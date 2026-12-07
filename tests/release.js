@@ -62,8 +62,8 @@ for (const f of files) {
   try { txt = fs.readFileSync(path.join(REPO, f), 'utf8'); } catch (e) { continue; }
   txt.split('\n').forEach((l, i) => { for (const [re, label] of PRIVATE) if (re.test(l)) hits.push(`${f}:${i + 1}（${label}）：${l.trim().slice(0, 100)}`); });
 }
-// 提交訊息和提交者：整段歷史都會上傳，全部掃
-const log = git('log', '--all', '--format=%an <%ae>|%cn <%ce>|%B');
+// 提交訊息和提交者：掃還沒上傳的提交（GitHub 上已經有的不用再擋）
+const log = git('log', '--all', '--not', '--remotes', '--format=%an <%ae>|%cn <%ce>|%B');
 for (const l of log.split('\n')) for (const [re, label] of PRIVATE) if (re.test(l)) hits.push(`提交（${label}）：${l.trim().slice(0, 100)}`);
 const who = [...new Set(git('log', '--all', '--format=%ae\n%ce').split('\n').filter(Boolean))];
 ok(who.every(e => /users\.noreply\.github\.com$/.test(e)), `提交者都是 GitHub noreply（${who.join('、')}）`, '用 git config user.email 設成 yang8629@users.noreply.github.com；舊提交要改寫（見 docs/進度.md）');
