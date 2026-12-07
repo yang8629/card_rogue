@@ -19,7 +19,7 @@ const App = {
 // 自己的角色：讀鍵盤滑鼠交給 stepPlayer（移動、衝刺、出招都在自己電腦算）
 function localControl(p, dt) {
   const wp = R.toWorld(Input.mx, Input.my), mv = Input.move();
-  stepPlayer(p, { mx: mv.mx, my: mv.my, dash: Input.take('dashQ'), lmb: Input.lmb, rmb: Input.take('rmbQ'), aim: Math.atan2(wp.y - p.y, wp.x - p.x), ax: wp.x, ay: wp.y }, dt);
+  stepPlayer(p, { mx: mv.mx, my: mv.my, dash: Input.take('dashQ'), lmb: Input.lmb, lmbP: Input.take('lmbQ'), rmb: Input.take('rmbQ'), aim: Math.atan2(wp.y - p.y, wp.x - p.x), ax: wp.x, ay: wp.y }, dt);
 }
 
 function frame(now) {
@@ -28,7 +28,9 @@ function frame(now) {
   if (App.screen === 'fight' || App.screen === 'result') {
     const me = playerBySlot(Net.mySlot);
     if (App.screen === 'fight' && me && W.mode === 'fight') localControl(me, dt);
-    if (Net.isClient()) clientExtrapolate(dt); else worldUpdate(dt);
+    // 單人時打中的停頓連整個世界一起停（多人只停自己的招，不影響別人）
+    const wdt = !Net.active() && me && me.hitStop > 0 ? dt * 0.08 : dt;
+    if (Net.isClient()) clientExtrapolate(wdt); else worldUpdate(wdt);
     Net.tick(dt);
     renderFight(dt);
     if (App.screen === 'fight' && W.mode === 'end') { App.endT += dt; if (App.endT > 2) UI.result(); }
@@ -55,6 +57,11 @@ addEventListener('load', () => {
   W.report = (p, m) => { if (Net.isClient()) Net.send({ t: 'act', m }); else applyAct(p, m); };
   // 出招判定照畫面上的敵人位置（隊友那邊快照之間會補位，看到什麼就打到什麼）
   W.viewPos = e => (Net.isClient() ? viewPos(e) : e);
+  // 自己的刀打中：馬上畫火花、震一下（傷害數字等房主算完才出現）
+  W.onLocalHit = (p, ids, act, blocked) => {
+    for (const id of ids) { const e = enemyById(id); if (e) Fx.hitSpark(viewPos(e), act.a, !!act.def.heavy, shieldBlocks(e, p)); }
+    Fx.shake = Math.max(Fx.shake, blocked ? 2 : act.def.heavy ? 8 : 3.5);
+  };
   UI.menu();
   requestAnimationFrame(t => { App.last = t; frame(t); });
 });

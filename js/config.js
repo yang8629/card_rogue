@@ -7,7 +7,7 @@ const CFG = {
   NET: { rate: 1 / 30, prefix: 'bossdump-proto-v2-', codeChars: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', codeLen: 4 },
   MAX_PLAYERS: 4,
   COLORS: ['#4fd1ff', '#ffa94d', '#8cf06a', '#ff6bd6'],
-  PLAYER: { r: 16, hitInv: 0.5, dash: { speed: 820, time: 0.17, cd: 0.85, inv: 0.26 }, actSlow: 0.35 },
+  PLAYER: { r: 16, hitInv: 0.5, dash: { speed: 820, time: 0.17, cd: 0.85, inv: 0.26 }, actSlow: 0.35, buffer: 0.3 },   // buffer：太早按的左鍵／右鍵／衝刺先記住，這麼多秒內能出就出
   // 共用狀態
   STATUS: {
     str: { per: 3, dur: 10 },        // 力量：每層每一下 +3 傷害，持續 10 秒（再拿到會重新計時）

@@ -156,25 +156,34 @@ function stepPlayer(p, inp, dt) {
   const P = CFG.PLAYER, D = P.dash, C = CHARS[p.char];
   p.dashCd = Math.max(0, p.dashCd - dt); p.dashT = Math.max(0, p.dashT - dt); p.dInv = Math.max(0, p.dInv - dt);
   p.cd = Math.max(0, p.cd - dt); p.lmbCd = Math.max(0, p.lmbCd - dt); p.comboT = Math.max(0, p.comboT - dt);
+  // 按鍵緩衝：揮砍中、冷卻快好時按的鍵先記住，能出的時候馬上出
+  const B = P.buffer;
+  p.bufL = inp.lmbP ? B : Math.max(0, (p.bufL || 0) - dt);
+  p.bufR = inp.rmb ? B : Math.max(0, (p.bufR || 0) - dt);
+  p.bufD = inp.dash ? B : Math.max(0, (p.bufD || 0) - dt);
   if (p.down || p.gone) { p.vx = p.vy = p.kx = p.ky = 0; p.act = null; return; }
   if (!p.act || p.act.kind !== 'dashslash') p.aim = inp.aim;
   p.aimX = inp.ax; p.aimY = inp.ay;
   let mx = inp.mx, my = inp.my; const l = Math.hypot(mx, my);
   if (l > 1) { mx /= l; my /= l; }
   // 衝刺：可以取消揮砍（突進斬中不行）
-  if (inp.dash && p.dashCd <= 0 && !(p.act && p.act.kind === 'dashslash')) {
-    p.act = null;
+  if (p.bufD > 0 && p.dashCd <= 0 && !(p.act && p.act.kind === 'dashslash')) {
+    p.act = null; p.bufD = 0; p.hitStop = 0;
     p.dashT = D.time; p.dashCd = D.cd; p.dInv = D.inv; p.dashA = l > 0.1 ? Math.atan2(my, mx) : p.aim;
   }
   if (p.dashT <= 0) {
-    if (inp.rmb && p.cd <= 0 && !p.act) startRmb(p, C);
-    if (inp.lmb && !p.act && p.lmbCd <= 0) startLmb(p, C);
+    const free = !p.act || (p.act.kind === 'swing' && p.act.def.cancel && p.act.t >= p.act.def.cancel && !p.hitStop);
+    if (p.bufR > 0 && p.cd <= 0 && free) { p.bufR = 0; startRmb(p, C); }
+    else if ((inp.lmb || p.bufL > 0) && free && p.lmbCd <= 0) { p.bufL = 0; startLmb(p, C); }
   }
-  if (p.act) stepAct(p, C, dt);
+  // 打中的停頓：招式的時間和往前踏都停一下
+  const stop = p.hitStop > 0;
+  if (stop) p.hitStop = Math.max(0, p.hitStop - dt);
+  if (p.act) stepAct(p, C, stop ? 0 : dt);
   // 速度：衝刺 > 招式自帶的位移 > 走路（出招時走路變慢）
   let vx, vy;
   if (p.dashT > 0) { vx = Math.cos(p.dashA) * D.speed; vy = Math.sin(p.dashA) * D.speed; }
-  else if (p.act && p.act.moveT && p.act.t < p.act.moveT && !(p.act.kind === 'swing' && enemyAhead(p, p.act.a))) { vx = p.act.vx; vy = p.act.vy; }
+  else if (p.act && p.act.moveT && p.act.t < p.act.moveT) { const k = stop || (p.act.kind === 'swing' && enemyAhead(p, p.act.a)) ? 0 : 1; vx = p.act.vx * k; vy = p.act.vy * k; }
   else { const sp = C.speed * (p.act ? P.actSlow : 1); vx = mx * sp; vy = my * sp; }
   p.vx = vx; p.vy = vy;
   p.x = clamp(p.x + (vx + p.kx) * dt, p.r, A.w - p.r);
@@ -203,9 +212,15 @@ function pushOutOfEnemies(p) {
 function startLmb(p, C) {
   const L = C.lmb, a = p.aim;
   if (L.kind === 'combo') {
-    const step = p.comboT > 0 ? (p.comboStep + 1) % L.steps.length : 0, s = L.steps[step], mt = s.dur * 0.6;
+    const step = p.comboT > 0 ? (p.comboStep + 1) % L.steps.length : 0, s = L.steps[step], mt = s.hitAt;
     p.comboStep = step; p.comboT = s.dur + L.window;
-    p.act = { kind: 'swing', key: 'lmb' + step, def: s, t: 0, dur: s.dur, a, done: false, moveT: mt, vx: Math.cos(a) * s.lunge / mt, vy: Math.sin(a) * s.lunge / mt };
+    // 往前踏：前面最近的敵人已經在刀的範圍裡就不踏，不然踏到剛好砍得到（最多 lunge）
+    let lunge = s.lunge;
+    for (const e of allEnemies()) {
+      const v = W.viewPos(e), d = Math.hypot(v.x - p.x, v.y - p.y);
+      if (Math.abs(angDiff(a, Math.atan2(v.y - p.y, v.x - p.x))) < s.arc / 2) lunge = Math.min(lunge, Math.max(0, d - e.r - s.range * 0.7));
+    }
+    p.act = { kind: 'swing', key: 'lmb' + step, def: s, t: 0, dur: s.dur, a, done: false, moveT: mt, vx: Math.cos(a) * lunge / mt, vy: Math.sin(a) * lunge / mt };
   } else if (L.kind === 'bash') {
     p.lmbCd = L.every;
     p.act = { kind: 'swing', key: 'lmb', def: L, t: 0, dur: L.dur, a, done: false };
@@ -236,7 +251,13 @@ function stepAct(p, C, dt) {
   if (act.kind === 'swing' && !act.done && act.t >= act.def.hitAt) {
     act.done = true;
     const ids = coneHits(p, act.a, act.def.range, act.def.arc);
-    if (ids.length) report(p, { k: 'hit', key: act.key, ids, a: +act.a.toFixed(3) });
+    if (ids.length) {
+      report(p, { k: 'hit', key: act.key, ids, a: +act.a.toFixed(3) });
+      // 手感：自己電腦馬上停頓＋火花（不等房主）；砍到盾只有一點點停頓
+      const blocked = ids.every(id => { const e = enemyById(id); return e && shieldBlocks(e, p); });
+      p.hitStop = (act.def.hitStop || 0) * (blocked ? 0.5 : 1);
+      if (W.onLocalHit) W.onLocalHit(p, ids, act, blocked);
+    }
   }
   if (act.t >= act.dur) {
     if (act.kind === 'dashslash') {

@@ -42,10 +42,16 @@ const STATUS_C = { vuln: '#ffb14a', weak: '#7aa8ff', poison: '#8cff5a', str: '#f
 
 // ---------- 特效 ----------
 const Fx = {
-  parts: [], rings: [], nums: [], banners: [], arcs: [], anims: {}, shake: 0, hurtFlash: 0,
-  reset() { this.parts = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.anims = {}; this.shake = 0; this.hurtFlash = 0; },
+  parts: [], rings: [], nums: [], banners: [], arcs: [], slashes: [], anims: {}, shake: 0, hurtFlash: 0,
+  reset() { this.parts = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.anims = {}; this.shake = 0; this.hurtFlash = 0; },
   burst(x, y, n, color, sp, life, size) { for (let i = 0; i < n; i++) { const a = rand(0, 7), v = rand(sp * 0.3, sp); this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life, max: life, size: rand(size * 0.5, size), color }); } },
   ring(x, y, r0, r1, life, color, wd = 4) { this.rings.push({ x, y, r0, r1, life, max: life, color, wd }); },
+  // 刀打中：沿著揮的方向噴白色刀屑＋一道斜的閃光
+  hitSpark(v, a, heavy, blocked) {
+    const c = blocked ? '#9fb0d0' : heavy ? '#ffd2a0' : '#ffffff';
+    for (let i = 0; i < (heavy ? 14 : 7); i++) { const q = a + rand(-0.7, 0.7), sp = rand(150, heavy ? 520 : 360); this.parts.push({ x: v.x, y: v.y, vx: Math.cos(q) * sp, vy: Math.sin(q) * sp, life: 0.22, max: 0.22, size: rand(2, heavy ? 5 : 3.5), color: c }); }
+    this.slashes.push({ x: v.x, y: v.y, a: a + Math.PI / 2 + rand(-0.4, 0.4), len: heavy ? 70 : 44, life: 0.12, max: 0.12, c });
+  },
   banner(text, sub, color, life = 2) { this.banners.push({ text, sub, color, life, max: life }); if (this.banners.length > 3) this.banners.shift(); },
   add(ev) {
     const me = Net.mySlot, pl = s => playerBySlot(s);
@@ -78,9 +84,11 @@ const Fx = {
     this.parts = this.parts.filter(p => p.life > 0); if (this.parts.length > 1500) this.parts.splice(0, this.parts.length - 1500);
     for (const r of this.rings) r.life -= dt; this.rings = this.rings.filter(r => r.life > 0);
     for (const a of this.arcs) a.life -= dt; this.arcs = this.arcs.filter(a => a.life > 0);
+    for (const s of this.slashes) s.life -= dt; this.slashes = this.slashes.filter(s => s.life > 0);
     for (const n of this.nums) { n.life -= dt; n.y += n.vy * dt; } this.nums = this.nums.filter(n => n.life > 0); if (this.nums.length > 150) this.nums.splice(0, this.nums.length - 150);
     for (const b of this.banners) b.life -= dt; this.banners = this.banners.filter(b => b.life > 0);
-    for (const k in this.anims) { this.anims[k].t += dt; if (this.anims[k].t > 0.5) delete this.anims[k]; }
+    const me = playerBySlot(Net.mySlot), frozen = me && me.hitStop > 0;   // 自己打中停頓時，自己的揮刀動畫也停
+    for (const k in this.anims) { if (frozen && +k === me.slot) continue; this.anims[k].t += dt; if (this.anims[k].t > 0.6) delete this.anims[k]; }
     this.shake = Math.max(0, this.shake - dt * 40); this.hurtFlash = Math.max(0, this.hurtFlash - dt);
   },
 };
@@ -207,10 +215,10 @@ function drawMech(ctx, p, x, y, mine, anim) {
   // 武器
   if (ch === 'blade') {
     // 揮砍時劍從一邊掃到另一邊（第二下反手）
-    const swinging = anim && (anim.key || '').startsWith('lmb') && anim.t < 0.3;
-    const step = swinging ? Number(anim.key.slice(3)) : 0, dir = step === 1 ? -1 : 1;
-    const arcW = step === 2 ? 2.7 : 2.1;
-    const sa = swinging ? dir * (-arcW / 2 + arcW * k) : 0.9;
+    // 揮砍：劍在「打中的那一刻」剛好掃完（第二下反手），之後停在終點，收招時回到待機
+    const def = anim && attackDef(ch, anim.key), swinging = def && def.arc && anim.t < def.dur + 0.05;
+    let sa = 0.9;
+    if (swinging) { const sw = swingInfo(anim, def); sa = angDiff(a, sw.cur); }
     ctx.save(); ctx.rotate(sa);
     ctx.strokeStyle = '#03050c'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(r * 0.5, r * 0.3); ctx.lineTo(r * 2.9, r * 0.3); ctx.stroke();
     ctx.strokeStyle = '#e8f4ff'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(r * 0.7, r * 0.3); ctx.lineTo(r * 2.8, r * 0.3); ctx.stroke();
@@ -250,17 +258,25 @@ function drawPlayer(ctx, p, mine, dt) {
   if (!mine) { ctx.fillStyle = '#300'; ctx.fillRect(e.x - 18, e.y + 24, 36, 4); ctx.fillStyle = '#6bff8f'; ctx.fillRect(e.x - 18, e.y + 24, 36 * p.hp / p.maxhp, 4); }
 }
 
+// 揮的進度：起點 → 現在掃到哪（打中的時間點剛好掃完）、刀光還剩多亮
+function swingInfo(anim, def) {
+  const dir = anim.key === 'lmb1' ? -1 : 1, end = def.hitAt + 0.03;
+  const x = clamp(anim.t / end, 0, 1), k = 1 - (1 - x) * (1 - x) * (1 - x);
+  const start = anim.a - dir * def.arc / 2;
+  return { dir, start, cur: start + dir * def.arc * k, fade: anim.t < end ? 1 : clamp(1 - (anim.t - end) / 0.16, 0, 1) };
+}
 function drawSlash(ctx, p, e, anim) {
   const def = attackDef(p.char, anim.key);
   if (!def || !def.arc) return;
-  const k = clamp(anim.t / (def.dur || 0.25), 0, 1);
-  if (k >= 1) return;
+  const sw = swingInfo(anim, def);
+  if (sw.fade <= 0) return;
   const heavy = def.heavy, col = p.char === 'guard' ? '255,230,140' : heavy ? '255,190,120' : '200,230,255';
+  const a0 = Math.min(sw.start, sw.cur), a1 = Math.max(sw.start, sw.cur), R1 = def.range, R0 = def.range * (heavy ? 0.35 : 0.5);
   ctx.globalCompositeOperation = 'lighter';
-  ctx.fillStyle = `rgba(${col},${0.35 * (1 - k)})`;
-  ctx.beginPath(); ctx.arc(e.x, e.y, def.range, anim.a - def.arc / 2, anim.a + def.arc / 2); ctx.arc(e.x, e.y, def.range * 0.45, anim.a + def.arc / 2, anim.a - def.arc / 2, true); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = `rgba(${col},${0.9 * (1 - k)})`; ctx.lineWidth = heavy ? 5 : 3;
-  ctx.beginPath(); ctx.arc(e.x, e.y, def.range, anim.a - def.arc / 2, anim.a + def.arc / 2); ctx.stroke();
+  ctx.fillStyle = `rgba(${col},${0.4 * sw.fade})`;
+  ctx.beginPath(); ctx.arc(e.x, e.y, R1, a0, a1); ctx.arc(e.x, e.y, R0, a1, a0, true); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = `rgba(${col},${sw.fade})`; ctx.lineWidth = heavy ? 6 : 3.5;
+  ctx.beginPath(); ctx.arc(e.x, e.y, R1, a0, a1); ctx.stroke();
   ctx.globalCompositeOperation = 'source-over';
 }
 
@@ -313,7 +329,7 @@ function drawEnemyStatus(ctx, e) {
   if (e.poison > 0) tags.push(['毒' + e.poison, STATUS_C.poison]);
   if (e.vuln > 0) tags.push(['易傷', STATUS_C.vuln]);
   if (e.weak > 0) tags.push(['虛弱', STATUS_C.weak]);
-  if (e.stun > 0) tags.push(['暈', '#ffd84d']);
+  if (e.stun > 0.25) tags.push(['暈', '#ffd84d']);
   ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
   let x = v.x - (tags.length - 1) * 17;
   for (const [t, c] of tags) {
@@ -382,6 +398,7 @@ function drawFx(ctx) {
   for (const p of Fx.parts) { ctx.globalAlpha = clamp(p.life / p.max, 0, 1); ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (0.4 + 0.6 * p.life / p.max), 0, 7); ctx.fill(); }
   for (const r of Fx.rings) { const k = 1 - r.life / r.max; ctx.globalAlpha = 1 - k; ctx.strokeStyle = r.color; ctx.lineWidth = r.wd * (1 - k) + 1; ctx.beginPath(); ctx.arc(r.x, r.y, lerp(r.r0, r.r1, Math.sqrt(k)), 0, 7); ctx.stroke(); }
   for (const a of Fx.arcs) { ctx.globalAlpha = a.life / a.max; ctx.fillStyle = a.c; wedge(ctx, a.x, a.y, a.a, a.r, a.arc); ctx.fill(); }
+  for (const s of Fx.slashes) { const k = s.life / s.max, dx = Math.cos(s.a) * s.len / 2, dy = Math.sin(s.a) * s.len / 2; ctx.globalAlpha = k; ctx.strokeStyle = s.c; ctx.lineWidth = 2 + 5 * k; ctx.beginPath(); ctx.moveTo(s.x - dx, s.y - dy); ctx.lineTo(s.x + dx, s.y + dy); ctx.stroke(); }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
 function drawNums(ctx) {

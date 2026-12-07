@@ -11,9 +11,10 @@ const CHARS = {
     lmb: {
       kind: 'combo', name: '三段斬', window: 0.42,
       steps: [
-        { dmg: 14, range: 82, arc: 2.1, dur: 0.24, hitAt: 0.08, lunge: 60 },
-        { dmg: 14, range: 82, arc: 2.1, dur: 0.24, hitAt: 0.08, lunge: 60 },
-        { dmg: 30, range: 98, arc: 2.7, dur: 0.38, hitAt: 0.15, lunge: 110, vuln: 3, stun: 0.45, kb: 280, heavy: 1 },
+        // hitAt：揮出去打中的時間；cancel：之後就能接下一刀；lunge：最多往前踏多遠（前面有敵人就只踏到夠砍）；hitStop：打中時停頓
+        { dmg: 14, range: 86, arc: 2.1, dur: 0.26, hitAt: 0.07, cancel: 0.17, lunge: 14, kb: 35, stun: 0.15, hitStop: 0.045 },
+        { dmg: 14, range: 86, arc: 2.1, dur: 0.26, hitAt: 0.07, cancel: 0.17, lunge: 14, kb: 35, stun: 0.15, hitStop: 0.045 },
+        { dmg: 30, range: 100, arc: 2.7, dur: 0.4, hitAt: 0.14, lunge: 32, hitStop: 0.1, vuln: 3, stun: 0.45, kb: 170, heavy: 1 },
       ],
     },
     rmb: { kind: 'dashslash', name: '突進斬', cd: 5, dist: 250, dur: 0.16, dmg: 26, width: 46, vuln: 2 },
