@@ -24,29 +24,19 @@ await page.click(`[data-char="${CH}"]`); await wait(200);
 await page.screenshot({ path: path.join(OUT, '2_選角色.png') });
 await page.click('#go'); await wait(500);
 await page.screenshot({ path: path.join(OUT, '3_工廠.png') });
-// 工廠：選完獎勵，用真的滑鼠放到分數最高的位置（右鍵旋轉到對的方向）
+// 工廠：選完獎勵（機體、感應器、酬載），用真的滑鼠點手上的模組、再點組裝台裝上去
 while (await page.evaluate(() => !!Fac.offers[1])) { await page.click('[data-pick="0"]'); await wait(150); }
-const cellXY = i => page.evaluate(i => { const g = FacUI.geo; return { x: g.xs[0] + (i % FN + 0.5) * g.cs, y: g.top + (Math.floor(i / FN) + 0.5) * g.cs }; }, i);
+const bayXY = d => page.evaluate(d => { const r = FacUI.geo.bays[d]; return { x: r.x + r.w / 2, y: r.y + 60 }; }, d);
 for (let n = 0; n < 3; n++) {
-  const spot = await page.evaluate(() => {
-    const t = FacUI.held(), b = Fac.boards[1]; let best = null, bv = -1;
-    for (let i = 0; i < FN * FN; i++) for (let d = 0; d < 4; d++) if (canPlace(1, t, i, d)) {
-      const j = tileSecond(i, d); b[i] = { c: t.c[0], s: t.s[0] }; b[j] = { c: t.c[1], s: t.s[1] }; Fac.recalc();
-      const v = COLOR_KEYS.reduce((a, k) => a + Fac.fx[1][k].score, 0) + Math.random() * 0.01; b[i] = b[j] = null;
-      if (v > bv) { bv = v; best = { i, d }; }
-    }
-    Fac.recalc(); return best;
-  });
-  if (!spot) break;
-  const c = await cellXY(spot.i);
+  await page.evaluate(() => document.querySelector('[data-hand="0"]').click()); await wait(120);
+  const c = await bayXY(0);
   await page.mouse.move(c.x, c.y);
-  while (await page.evaluate(() => FacUI.dir) !== spot.d) { await page.mouse.click(c.x, c.y, { button: 'right' }); await wait(50); }
-  if (n === 2) { await wait(150); await page.screenshot({ path: path.join(OUT, '3b_工廠_拿著板塊.png') }); }
+  if (n === 1) { await wait(150); await page.screenshot({ path: path.join(OUT, '3b_工廠_拿著模組.png') }); }
   await page.mouse.click(c.x, c.y); await wait(150);
 }
-{ const c = await cellXY(await page.evaluate(() => Fac.boards[1].findIndex(x => x && x.c))); await page.mouse.move(c.x + 3, c.y + 3); await wait(200); }
-const lineInfo = await page.evaluate(() => facDesc(1).map(o => COLORS[o.k].st + ' ' + o.f.score + '分→' + o.f.v).join('、') + '；放了 ' + Fac.boards[1].filter(x => x && x.c).length + ' 格');
-await page.screenshot({ path: path.join(OUT, '4_工廠_放好.png') });
+{ const h = await page.evaluate(() => { const r = FacUI.geo.hits.find(x => x.d === 0 && x.part === 'pay'); return { x: r.x + 30, y: r.y + 12 }; }); await page.mouse.move(h.x, h.y); await wait(200); }
+const lineInfo = await page.evaluate(() => (Fac.drones[1] || []).map(droneText).join('｜') + '；手上還有 ' + Fac.hands[1].length + ' 個');
+await page.screenshot({ path: path.join(OUT, '4_工廠_組好.png') });
 await page.click('#facGo'); await wait(2200);
 // 朝最近的敵人打：每 0.25 秒對準一次，按住左鍵；偶爾右鍵
 const nearest = () => page.evaluate(() => { const me = playerBySlot(1); let b = null, bd = 1e9; for (const e of allEnemies()) { const d = dist(e, me); if (d < bd) { bd = d; b = e; } } if (!b) return null; return { x: (b.x - R.camX) * R.Z + R.w / 2, y: (b.y - R.camY) * R.Z + R.h / 2, d: bd }; });
@@ -71,10 +61,10 @@ await page.screenshot({ path: path.join(OUT, '5_第一波.png') });
 // 打完第一間 → 回工廠（看航線和招式變化）→ 直接跳到王
 await page.evaluate(() => { for (const e of W.enemies) e.hp = 0, e.dead = true; W.pending = []; W.waveT = 0.05; });
 await wait(800);
-await page.evaluate(() => { const b = Fac.boards[1]; for (const i of [CORE - FN - 1, CORE - FN, CORE - FN + 1, CORE - 1, CORE + 1]) if (!b[i]) b[i] = { c: CHARS[Fac.chars[1]].colors[0], s: i === CORE - FN ? 1 : 0, t: 99, v: 0 }; Fac.changed(); });
+await page.evaluate(() => { const c = CHARS[Fac.chars[1]].colors; Fac.drones[1].push({ body: { k: 'body', id: 'dart', v: 0 }, sens: [{ k: 'sens', id: 'hit', v: 0 }], pay: [{ k: 'pay', id: c[0], v: 0 }, { k: 'pay', id: c[1], v: 0 }] }); Fac.drones[1][0].pay.push({ k: 'pay', id: 'boom', v: 0 }); Fac.changed(); });
 await page.mouse.up(); await page.mouse.move(200, 700); await wait(300);
 await page.screenshot({ path: path.join(OUT, '5b_工廠_航線.png') });
-const room2 = await page.evaluate(() => ({ mode: W.mode, next: (Fac.next || []).map(r => r.name).join('／'), ul: unlockList(1).filter(o => o.tier).map(o => o.U.name).join('、') }));
+const room2 = await page.evaluate(() => ({ mode: W.mode, next: (Fac.next || []).map(r => r.name).join('／'), drones: (W.drones || []).length }));
 await page.click('#facGo'); await wait(1800); await page.mouse.down();
 // 直接跳到王
 await page.evaluate(() => { for (const e of W.enemies) e.hp = 0, e.dead = true; jumpToBoss(); const me = playerBySlot(1); me.hp = me.maxhp; me.inv = 3; });
@@ -100,7 +90,7 @@ await wait(300);
 await page.screenshot({ path: path.join(OUT, '11_第2章工廠_商店事件.png') });
 await page.click('[data-buy="0"]'); await wait(200);
 await page.click('[data-ev="1"]'); await wait(200);
-const ch2 = await page.evaluate(() => ({ ch: Fac.ch, open: Fac.open, parts: Fac.parts, hand: Fac.hands[1].length, ev: Fac.event.done }));
+const ch2 = await page.evaluate(() => ({ ch: Fac.ch, max: Fac.maxDrones(), parts: Fac.parts, hand: Fac.hands[1].length, ev: Fac.event.done }));
 // 第 2 章的王：鑽地巨蟲
 await page.evaluate(() => { for (const p of W.players) p.hp = p.maxhp; jumpToBoss(); playerBySlot(1).inv = 4; });
 await wait(1300);
@@ -115,7 +105,7 @@ await wait(2600);
 await page.screenshot({ path: path.join(OUT, '10_結算.png') });
 console.log('機關盡出：' + allout + '；第 2 章：' + JSON.stringify(ch2));
 // (滑鼠在機關盡出前已放開)
-console.log('工廠：' + lineInfo);
+console.log('子機：' + lineInfo);
 console.log('第一間打完：' + JSON.stringify(room2));
 console.log(JSON.stringify(info));
 console.log(errors.length ? '錯誤：\n' + errors.join('\n') : '沒有錯誤');

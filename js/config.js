@@ -19,27 +19,22 @@ const CFG = {
   REVIVE: { r: 70, time: 2.2, hp: 0.4, inv: 1.5 },
   HP_PER_PLAYER: 0.4,                // 敵人血量：每多一個玩家 +40%
   WAVE_GAP: 2.2,                     // 清完一波到下一波的間隔（秒）
-  // 工廠＝升級系統（多米諾王國式：每人 5×5，同色最大區塊「格數 × 星星」＝分數）
+  // 工廠＝升級系統：子機產線。每次回母艦拿模組（機體、感應器、酬載），組成跟著自己的子機（drones.js）
   FAC: {
-    size: 7,                         // 每人的工廠最大幾格見方（正中間是機兵核心；每章開放的範圍見 CHAPTERS.open）
-    picks: 2, firstPicks: 3, offer: 3, // 每次進工廠每人選幾塊（第一次多一點）、每次幾選一
-    affinity: 0.6, same: 0.45,       // 板塊顏色：有多少機率是角色的主色、兩格同色的機率
-    star1: 0.55, star2: 0.15,         // 一顆星、兩格都有星的機率
-    // 分數換成效果：中毒、力量每幾分 1 層；易傷、虛弱每分幾秒；護甲每分幾點。max＝上限（跨工廠的大區塊分數會很高）
-    per: { poison: 5, vuln: 0.25, weak: 0.3, str: 6, armor: 0.5 },
-    max: { poison: 6, vuln: 5, weak: 5, str: 4, armor: 15 },
-    buffCd: 3, buffR: 220,           // 力量、護甲：打中時給自己和多近的隊友，每人幾秒一次
+    picks: 2, firstPicks: 3, offer: 3, // 每次進工廠每人選幾個模組（第一次 3 個：機體、感應器、酬載各一）、每次幾選一
+    weight: { body: 0.25, sens: 0.3, pay: 0.45 },   // 獎勵是哪種模組的機率（已經滿台時不出機體）
+    affinity: 0.55,                  // 酬載有多少機率是角色的主色
     heal: 0.3,                       // 進工廠回幾成血（倒地的會站起來）
-    unlock: [5, 9],                  // 招式變化：同色最大區塊滿幾格解鎖第 1、2 級（跨工廠相連的格子也算）
-    eliteStar: 0.25,                 // 精英房的獎勵：星星機率多加多少
     parts: { fight: 5, elite: 9, boss: 12 }, partsPer: 0.5,   // 打完房間全隊拿到的零件（每多一人 +50%）
-    scrap: 3,                        // 拆掉一塊放好的板塊要幾個零件
-    shop: { tiles: 4, price: [3, 5, 8], heal: 6, healPct: 0.4 },   // 商店：幾塊板塊、0／1／2 顆星的價錢；全隊回血
-    allout: { r: 480, dmg: 2, maxDmg: 500, poison: 0.6, maxPoison: 40, sec: 0.5, maxSec: 10, str: 3, maxStr: 8, strDur: 14, armor: 2, maxArmor: 60, unlockMul: 3 },
+    scrap: 3,                        // 拆下以前裝好的模組（放回手上）要幾個零件
+    shop: { items: 4, price: { body: 6, sens: 4, pay: 4 }, heal: 6, healPct: 0.4 },   // 商店：幾個模組、價錢；全隊回血
   },
+  // 子機：sens／pay＝一台最多幾個感應器、酬載；gap＝一台子機兩次發動最少隔幾秒；buffCd＝力量、護甲酬載每台幾秒一次；buffR＝給多近的隊友
+  //   allMul、allR：機關盡出（Q）時每台子機的效果、範圍倍數
+  DRONE: { sens: 2, pay: 3, gap: 0.35, buffCd: 3, buffR: 170, allMul: 3, allR: 1.6 },
   // 航線：打王前有幾間房，每次從幾個選一個；房間裡的蟲分批出來（場上少於 batchMin 隻就放下一批，每批最多 batch 隻）
-  // 章：每章幾間房、章末打哪隻王（boss.js 的 BOSSES）；open＝這章工廠開到中間幾格見方（核心往外幾格）
-  CHAPTERS: [{ rooms: 5, boss: 'mother', open: 2 }, { rooms: 5, boss: 'worm', open: 3 }],
+  // 章：每章幾間房、章末打哪隻王（boss.js 的 BOSSES）；drones＝這章每人最多幾台子機
+  CHAPTERS: [{ rooms: 5, boss: 'mother', drones: 2 }, { rooms: 5, boss: 'worm', drones: 3 }],
   ROUTE: { perPlayer: 0.7, choices: 3, budget: 7, budgetPer: 2.2, batch: 9, batchMin: 3, hpPerRoom: 0.06 },
 };
 

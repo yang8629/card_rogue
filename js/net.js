@@ -126,6 +126,7 @@ function packSnap(fx) {
     e: W.enemies.map(packEnemy),
     b: b ? packEnemy(b).concat([b.phase, b.m ? b.m.id : '', b.m ? b.m.st : '', b.m ? r2(b.m.t) : 0, b.m && b.m.a != null ? r2(b.m.a) : 0, b.kind, b.under ? 1 : 0]) : null,
     eb: W.eb.map(e => [r1(e.x), r1(e.y), r1(e.vx), r1(e.vy), e.r]),
+    dr: (W.drones || []).map(d => [d.id, d.slot, d.body, r1(d.x), r1(d.y), r2(d.a || 0), mainPay(d), d.fl > 0 ? 1 : 0]),
     lo: W.lobs.map(o => [o.id, r1(o.x0), r1(o.y0), r1(o.x1), r1(o.y1), r2(o.t), r2(o.dur)]),
     tg: W.tele.map(c => [c.id, r1(c.x), r1(c.y), c.r, r2(c.t), c.dur]),
     st: W.mode === 'end' ? W.stats : undefined,
@@ -152,6 +153,7 @@ function applySnap(s) {
     W.boss = b;
   } else W.boss = null;
   W.eb = s.eb.map(a => ({ x: a[0], y: a[1], vx: a[2], vy: a[3], r: a[4] }));
+  W.drones = (s.dr || []).map(a => ({ id: a[0], slot: a[1], body: a[2], x: a[3], y: a[4], a: a[5], main: a[6], fl: a[7] ? 0.2 : 0, pay: {} }));
   W.lobs = (s.lo || []).map(a => ({ id: a[0], x0: a[1], y0: a[2], x1: a[3], y1: a[4], t: a[5], dur: a[6] }));
   W.tele = s.tg.map(a => ({ id: a[0], x: a[1], y: a[2], r: a[3], t: a[4], dur: a[5] }));
   if (s.st) W.stats = s.st;

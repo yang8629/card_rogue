@@ -62,7 +62,6 @@
   #factory .mach.ev.on { outline: 2px solid #d090ff; } #factory .mach:disabled { opacity: 0.45; }
   #factory .mach.room.on { outline: 2px solid #ffd84d; background: #2a2a12; } #factory .mach.room b { margin-right: 8px; }
   #factory .ul { color: #7d88a8; font-size: 13px; } #factory .ul.on { color: #e8eeff; }
-  #factory .tile { display: inline-flex; gap: 2px; margin-right: 8px; vertical-align: middle; } #factory .tile i { float: none; display: inline-block; width: 22px; height: 22px; border-radius: 3px; color: #1a1206; font-style: normal; font-size: 14px; line-height: 22px; text-align: center; font-weight: bold; }
   #factory .hand { display: flex; gap: 4px; align-items: center; } #factory .hand .chip { flex: 1; text-align: left; } #factory .toss { padding: 5px 8px; font-size: 12px; background: #2a1420; border-color: #5a2a3a; }
   #facGo { width: 100%; font-size: 20px; padding: 10px; border-color: #ff3d7f; background: #5a1530; } #facGo.on { background: #1d4a2a; border-color: #6bff8f; }
 </style>
@@ -81,10 +80,10 @@
     <div class="keys">
       WASD 移動　滑鼠瞄準　左鍵普攻（按住連續出招）　右鍵技能<br>
       Space 衝刺（衝刺中不會受傷，可以取消揮砍）<br>
-      打完一間房回母艦工廠：拼顏色板塊，同色區塊越大、星星越多，攻擊帶的狀態越強；區塊夠大會解鎖招式變化<br>
+      打完一間房回母艦工廠：用模組組子機（機體＝怎麼動、感應器＝你做什麼動作時出手、酬載＝放出什麼狀態），子機跟著你一起打<br>
       航線：每次選下一間房（戰鬥、精英、整修、商店、事件），每章走完 5 間打王；共 2 章<br>
       M：靜音<br>
-      Q：王戰時「機關盡出」——整座工廠一次放出去（每場王戰每人一次，之後這場工廠沒效果）<br>
+      Q：王戰時「機關盡出」——自己所有子機全力發動（每場王戰每人一次，之後這場子機停機）<br>
       紅色的地方＝敵人要打過來了：看到就閃<br>
       隊友倒地：靠近他就能救起來
     </div>
@@ -126,6 +125,7 @@
 <script src="js/chars.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/factory.js"></script>
+<script src="js/drones.js"></script>
 <script src="js/enemies.js"></script>
 <script src="js/boss.js"></script>
 <script src="js/net.js"></script>

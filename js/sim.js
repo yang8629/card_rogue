@@ -6,7 +6,7 @@
 
 const W = {
   mode: 'idle',      // 'factory'（工廠）| 'fight' | 'end'
-  facCd: {},   // 工廠增益（力量、護甲）的冷卻：每人幾秒一次
+  drones: [],   // 子機（drones.js；房主算，隊友看快照）
   t: 0, players: [], enemies: [], boss: null, eb: [], lobs: [], tele: [],
   wave: -1, waveT: 0, started: false, pending: [], spent: {}, hpMul: 1, nextId: 1, stats: {}, result: null,
   onFx: null, onLocalFx: null,
@@ -20,7 +20,7 @@ const A = CFG.ARENA, S = CFG.STATUS;
 
 function worldStart(roster) {
   const n = roster.length;
-  Object.assign(W, { mode: 'fight', t: 0, enemies: [], boss: null, eb: [], lobs: [], tele: [], wave: -1, waveT: 1.2, nextId: 1, result: null, hpMul: 1 + CFG.HP_PER_PLAYER * (n - 1), facCd: {}, unCd: {}, started: false, pending: [], spent: {} });
+  Object.assign(W, { mode: 'fight', t: 0, enemies: [], boss: null, eb: [], lobs: [], tele: [], wave: -1, waveT: 1.2, nextId: 1, result: null, hpMul: 1 + CFG.HP_PER_PLAYER * (n - 1), drones: [], started: false, pending: [], spent: {} });
   W.players = roster.map((r, i) => {
     const ch = CHARS[r.char] ? r.char : 'blade', C = CHARS[ch];
     return {
@@ -33,7 +33,7 @@ function worldStart(roster) {
   W.stats = {};
   for (const p of W.players) W.stats[p.slot] = { dmg: 0, assist: 0, poison: 0, taken: 0, downs: 0, status: { vuln: 0, weak: 0, poison: 0, str: 0 } };
   Fac.init(roster);
-  enterFactory();   // 開局先進工廠：選第一批板塊、選第一間房
+  enterFactory();   // 開局先進工廠：組第一台子機、選第一間房
 }
 
 const alivePlayers = () => W.players.filter(p => !p.down && !p.gone);
@@ -93,6 +93,7 @@ function hurtPlayer(p, dmg, src) {
   p.hp -= dmg; p.inv = CFG.PLAYER.hitInv;
   W.stats[p.slot].taken += dmg;
   emitFx({ k: 'hurt', s: p.slot, x: Math.round(p.x), y: Math.round(p.y), v: Math.round(dmg), arm: absorbed > 0 ? 1 : 0 });
+  if (p.hp > 0) droneTrigger(p, src && src.hp > 0 ? [src] : [], 'hurt');
   if (p.hp <= 0) {
     p.hp = 0; p.down = true; p.rev = 0; p.act = null; W.stats[p.slot].downs++;
     emitFx({ k: 'down', s: p.slot, x: Math.round(p.x), y: Math.round(p.y) });
@@ -113,7 +114,7 @@ function giveStr(p, n, by) {
 }
 
 // ---------- 套用玩家的招（房主） ----------
-// m = { k: 'hit', key, ids, a } | { k: 'vial', tx, ty } | { k: 'detonate' } | { k: 'roar' } | { k: 'allout' }
+// m = { k: 'hit', key, ids, a } | { k: 'vial', tx, ty } | { k: 'detonate' } | { k: 'roar' } | { k: 'dash' } | { k: 'allout' }
 const ACT_APPLY = {
   hit(p, m) {
     const def = attackDef(p.char, m.key);
@@ -128,7 +129,7 @@ const ACT_APPLY = {
       if (def.ignoreShield || !shieldBlocks(e, from)) got.push(e);
       hitEnemy(e, def.dmg, p.slot, Object.assign({ from }, def));
     }
-    applyFac(p, got, m.key);
+    droneTrigger(p, got, m.key);
   },
   vial(p, m) {
     const L = CHARS.alch.lmb, tx = +m.tx || p.x, ty = +m.ty || p.y, d = Math.hypot(tx - p.x, ty - p.y), k = d > L.range ? L.range / d : 1;
@@ -144,15 +145,16 @@ const ACT_APPLY = {
       hitEnemy(e, n * D.per, p.slot, { ignoreShield: 1, heavy: 1, noStr: 1 });
       got.push(e);
     }
-    applyFac(p, got, 'rmb');
+    droneTrigger(p, got, 'rmb');
   },
   allout(p) { allOut(p); },   // 機關盡出（王戰，Q）
+  dash(p) { droneTrigger(p, [], 'dash'); },   // 衝刺：只給子機的感應器用
   roar(p) {
     const R0 = CHARS.guard.rmb, r = R0.r, got = [];
     emitFx({ k: 'roar', s: p.slot, x: Math.round(p.x), y: Math.round(p.y), r });
     for (const q of alivePlayers()) if (dist(q, p) <= r) { giveStr(q, R0.str, p.slot); q.armor = Math.min(S.armor.max, q.armor + R0.armor); }
     for (const e of allEnemies()) if (dist(e, p) <= r + 120) { e.taunt = R0.taunt; e.tauntBy = p.slot; got.push(e); }
-    applyFac(p, got, 'rmb');
+    droneTrigger(p, got, 'rmb');
   },
 };
 function applyAct(p, m) {
@@ -181,6 +183,7 @@ function stepPlayer(p, inp, dt) {
   if (p.bufD > 0 && p.dashCd <= 0 && !(p.act && p.act.kind === 'dashslash')) {
     p.act = null; p.bufD = 0; p.hitStop = 0;
     p.dashT = D.time; p.dashCd = D.cd; p.dInv = D.inv; p.dashA = l > 0.1 ? Math.atan2(my, mx) : p.aim;
+    report(p, { k: 'dash' });
   }
   if (p.dashT <= 0) {
     const free = !p.act || (p.act.kind === 'swing' && p.act.def.cancel && p.act.t >= p.act.def.cancel && !p.hitStop);
@@ -304,8 +307,6 @@ function worldUpdate(dt) {
   updateWaves(dt);
   if (W.mode !== 'fight') return;   // 剛進工廠
   updateStatuses(dt);
-  for (const k in W.facCd) W.facCd[k] -= dt;
-  for (const k in W.unCd) W.unCd[k] -= dt;
   for (const e of W.enemies) if (!e.dead) {
     e.bumped = false;
     updateEnemy(e, dt);
@@ -317,6 +318,7 @@ function worldUpdate(dt) {
   if (W.boss && W.boss.hp > 0) updateBoss(dt);
   W.enemies = W.enemies.filter(e => !e.dead);
   updateLobs(dt);
+  updateDrones(dt);
   updateBullets(dt);
   updateTele(dt);
   updateRevive(dt);
@@ -388,7 +390,7 @@ function updateLobs(dt) {
     const r = L.r, got = [];
     emitFx({ k: 'splash', x: Math.round(o.x1), y: Math.round(o.y1), r });
     for (const e of allEnemies()) if (Math.hypot(e.x - o.x1, e.y - o.y1) < r + e.r) { hitEnemy(e, L.dmg, o.slot, { poison: L.poison, ignoreShield: 1 }); got.push(e); }
-    applyFac(playerBySlot(o.slot), got, 'lmb');
+    droneTrigger(playerBySlot(o.slot), got, 'lmb');
   }
   W.lobs = W.lobs.filter(o => !o.done);
 }

@@ -76,8 +76,10 @@ const Fx = {
       case 'bossin': { const B = BOSSES[ev.kind] || BOSSES.mother; this.banner(B.name + '出現', B.intro + '｜按 Q 機關盡出', B.col, 3); this.shake = 14; } break;
       case 'phase': { const B = W.boss && BOSSES[W.boss.kind] || BOSSES.mother; this.banner(B.name + '發狂了', B.p2, B.col, 2.4); } break;
       case 'dig': this.burst(ev.x, ev.y, 30, '#a07a4a', 260, 0.6, 6); this.shake = Math.max(this.shake, 6); break;
-      case 'allout': { const p = pl(ev.s); ev.cols.forEach((c, i) => this.ring(ev.x, ev.y, 20 + i * 15, ev.r - i * 30, 0.8 + i * 0.1, COLORS[c].col, 10)); this.burst(ev.x, ev.y, 80, '#ffd84d', 700, 0.9, 7); this.banner(`${p ? p.name : ''} 機關盡出！`, ev.cols.length ? ev.cols.map(c => COLORS[c].st).join('、') + ' 全部放出去（這場王戰工廠不再有效果）' : '工廠是空的…', '#ffd84d', 2.2); this.shake = 18; } break;
-      case 'chapter': this.banner(`第 ${ev.n + 1} 章`, `工廠開到 ${CFG.CHAPTERS[ev.n].open * 2 + 1}×${CFG.CHAPTERS[ev.n].open * 2 + 1}；章末的王：${BOSSES[CFG.CHAPTERS[ev.n].boss].name}`, '#ffd84d', 3); break;
+      case 'allout': { const p = pl(ev.s); ev.cols.forEach((c, i) => this.ring(ev.x, ev.y, 20 + i * 15, ev.r - i * 30, 0.8 + i * 0.1, PAYLOADS[c].col, 10)); this.burst(ev.x, ev.y, 80, '#ffd84d', 700, 0.9, 7); this.banner(`${p ? p.name : ''} 機關盡出！`, '所有子機全力發動：' + ev.cols.map(c => PAYLOADS[c].st).join('、') + '（這場王戰子機停機）', '#ffd84d', 2.2); this.shake = 18; } break;
+      case 'drone': if (ev.arc) this.arcs.push({ x: ev.x, y: ev.y, a: ev.a, r: ev.r, arc: ev.arc, life: 0.25, max: 0.25, c: ev.c }); else this.ring(ev.x, ev.y, 8, ev.r, 0.3, ev.c, 4); this.burst(ev.x, ev.y, 8, ev.c, 160, 0.3, 3); break;
+      case 'dlaunch': this.burst(ev.x, ev.y, 5, ev.c, 120, 0.2, 3); break;
+      case 'chapter': this.banner(`第 ${ev.n + 1} 章`, `每人的子機上限 ${CFG.CHAPTERS[ev.n].drones} 台；章末的王：${BOSSES[CFG.CHAPTERS[ev.n].boss].name}`, '#ffd84d', 3); break;
       case 'wave': { const w = Fac.rooms[ev.n]; if (w && !w.boss) this.banner(w.name, roomList(w), ROOM_TYPES[w.type].col, 1.8); } break;
       case 'uring': this.ring(ev.x, ev.y, 10, ev.r, 0.4, ev.c, 4); break;
       case 'rest': { const T = ROOM_TYPES[ev.type] || ROOM_TYPES.rest; this.banner(T.name, T.desc, T.col, 1.6); } break;
@@ -122,6 +124,7 @@ function renderFight(dt) {
   for (const [x, y, r] of CFG.PILLARS) drawPillar(ctx, x, y, r);
   for (const e of W.enemies) drawEnemy(ctx, e, dt);
   if (W.boss && W.boss.hp > 0) drawBoss(ctx, W.boss, dt);
+  for (const d of W.drones || []) drawDrone(ctx, d, dt);
   for (const p of W.players) drawPlayer(ctx, p, p === me, dt);
   drawBullets(ctx);
   for (const o of W.lobs) drawLob(ctx, o);
@@ -463,6 +466,20 @@ function drawWorm(ctx, b, dt) {
   ctx.globalCompositeOperation = 'source-over';
 }
 
+// 子機：機體不同形狀，顏色＝最多的酬載；停機時變暗
+function drawDrone(ctx, d, dt) {
+  const v = R.eased('d' + d.id, d.x, d.y, dt), col = PAYLOADS[d.main || mainPay(d)].col, off = W.spent[d.slot];
+  ctx.save(); ctx.translate(v.x, v.y); ctx.rotate(d.a || 0); ctx.scale(1.35, 1.35);
+  ctx.globalAlpha = off ? 0.35 : 1;
+  ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(3, 5, 11, 8, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#03050c'; ctx.lineWidth = 2.5; ctx.fillStyle = d.fl > 0 ? '#fff' : '#c8d2ea';
+  if (d.body === 'wall') { ctx.fillRect(-5, -16, 10, 32); ctx.strokeRect(-5, -16, 10, 32); ctx.fillStyle = col; ctx.fillRect(-2, -12, 4, 24); }
+  else if (d.body === 'dart') { ctx.beginPath(); ctx.moveTo(13, 0); ctx.lineTo(-9, -8); ctx.lineTo(-5, 0); ctx.lineTo(-9, 8); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(-1, 0, 3, 0, 7); ctx.fill(); }
+  else { ctx.beginPath(); ctx.arc(0, 0, 9, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, 7); ctx.fill(); }
+  ctx.restore();
+  if (!off) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, v.x, v.y, col, 6); ctx.globalCompositeOperation = 'source-over'; }
+}
+
 // ---------- HUD ----------
 function drawHud(ctx, me) {
   const w = R.w, h = R.h, b = W.boss;
@@ -528,21 +545,18 @@ function drawHud(ctx, me) {
     ctx.strokeStyle = ok ? '#ffd84d' : '#2a3350'; ctx.lineWidth = 2; ctx.strokeRect(x, gy, 140, 76);
     ctx.textAlign = 'center'; ctx.fillStyle = '#9aa4c0'; ctx.font = 'bold 11px sans-serif'; ctx.fillText('Q', x + 70, gy + 13);
     ctx.fillStyle = ok ? '#ffd84d' : '#5a6280'; ctx.font = 'bold 15px sans-serif'; ctx.fillText('機關盡出', x + 70, gy + 38);
-    ctx.font = '11px sans-serif'; ctx.fillText(used ? '已經用掉了' : '整座工廠一次放出去', x + 70, gy + 58);
+    ctx.font = '11px sans-serif'; ctx.fillText(used ? '已經用掉了' : ok ? '所有子機全力發動' : '沒有子機', x + 70, gy + 58);
   }
-  // 工廠的效果（打中時帶的狀態）
-  const ff = W.spent[me.slot] ? [] : facDesc(me.slot).filter(o => o.f.v), ul = W.spent[me.slot] ? [] : unlockList(me.slot).filter(o => o.tier);
-  if (ul.length) {
-    ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd84d';
-    ctx.fillText(ul.map(o => o.U.name + (o.tier > 1 ? ' II' : '')).join('　'), w / 2, gy - 30);
-  }
-  if (ff.length) {
-    ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'left';
-    const parts = ff.map(o => [COLORS[o.k].st + ' ' + o.f.v + (o.k === 'vuln' || o.k === 'weak' ? '秒' : ''), COLORS[o.k].col]);
-    let tw = ctx.measureText('工廠 ').width; for (const [t] of parts) tw += ctx.measureText(t + '　').width;
-    let tx = (w - tw) / 2;
-    ctx.fillStyle = '#7d88a8'; ctx.fillText('工廠 ', tx, gy - 12); tx += ctx.measureText('工廠 ').width;
-    for (const [t, col] of parts) { ctx.fillStyle = col; ctx.fillText(t, tx, gy - 12); tx += ctx.measureText(t + '　').width; }
+  // 自己的子機：什麼時候出手
+  const myD = (Fac.drones[me.slot] || []).filter(droneReady);
+  if (myD.length) {
+    ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
+    const off = W.spent[me.slot];
+    myD.forEach((dr, i) => {
+      const c = payCount(dr), main = Object.keys(c).sort((x, y) => c[y] - c[x])[0];
+      ctx.fillStyle = off ? '#5a6280' : PAYLOADS[main].col;
+      ctx.fillText(`${BODIES[dr.body.id].name}：${dr.sens.map(m => SENSORS[m.id].name).join('或')} → ${payText(dr)}${off ? '（停機）' : ''}`, w / 2, gy - 12 - (myD.length - 1 - i) * 17);
+    });
   }
   ctx.textAlign = 'left';
   // 準星

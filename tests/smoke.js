@@ -1,5 +1,5 @@
 // 電腦玩家打一整局（工廠 → 兩波小怪 → 工廠 → 蟲母），抓程式錯誤、看大概打多久
-//   工廠：電腦挑放下去分數最高的板塊、放在最好的位置；下一間房隨機選
+//   工廠：電腦先湊齊能動的子機、再多裝酬載（facAuto）；下一間房隨機選
 //   node smoke.js [--n=5] [--team=blade,alch]
 //   電腦不太會躲，真人應該比較強；這裡只看「跑得完、數字合理」
 'use strict';
@@ -36,7 +36,7 @@ function bot(G, p, b, t) {
 }
 
 const G0 = loadGame();
-let wins = 0; const times = [], waves = [], dmg = {}, assist = {}, lines = [], routes = [], taken = {};
+let wins = 0; const times = [], waves = [], dmg = {}, assist = {}, drone = {}, lines = [], routes = [], taken = {};
 for (let g = 0; g < N; g++) {
   const G = loadGame(), { W } = G;
   G.worldStart(TEAM.map((c, i) => ({ slot: i + 1, name: c, char: c })));
@@ -54,13 +54,13 @@ for (let g = 0; g < N; g++) {
     if (!process.env.NOQ && W.boss && W.boss.hp < W.boss.maxhp * 0.6) for (const p of W.players) if (!W.spent[p.slot]) G.applyAct(p, { k: 'allout' });
     G.worldUpdate(DT); t += DT;
   }
-  lines.push(W.players.map(p => p.char + '：' + (G.facDesc(p.slot).map(o => G.COLORS[o.k].st + ' ' + o.f.n + '格×' + o.f.stars + '★=' + o.f.score + '→' + o.f.v).join('、') || '（沒有效果）') + '；解鎖：' + (G.unlockList(p.slot).filter(o => o.tier).map(o => o.U.name + o.tier).join('、') || '無')).join(String.fromCharCode(10)));
+  lines.push(W.players.map(p => p.char + '：' + ((G.Fac.drones[p.slot] || []).map(dr => G.droneText(dr) || '（不完整）').join('｜') || '（沒有子機）')).join(String.fromCharCode(10)));
   if (W.result && W.result.win) wins++;
   times.push(t); waves.push(W.wave); routes.push(G.Fac.rooms.map(r => r.boss ? '王' : G.ROOM_TYPES[r.type].name[0]).join(''));
-  for (const p of W.players) { taken[p.char] = (taken[p.char] || 0) + W.stats[p.slot].taken; dmg[p.char] = (dmg[p.char] || 0) + W.stats[p.slot].dmg; assist[p.char] = (assist[p.char] || 0) + W.stats[p.slot].assist; }
+  for (const p of W.players) { taken[p.char] = (taken[p.char] || 0) + W.stats[p.slot].taken; dmg[p.char] = (dmg[p.char] || 0) + W.stats[p.slot].dmg; assist[p.char] = (assist[p.char] || 0) + W.stats[p.slot].assist; drone[p.char] = (drone[p.char] || 0) + (W.stats[p.slot].drone || 0); }
 }
 console.log(`隊伍：${TEAM.join('＋')}，${N} 局：通關 ${wins}；平均 ${(times.reduce((a, b) => a + b, 0) / N).toFixed(0)} 秒；打到第幾間（0 起算，${G0.CFG.CHAPTERS.reduce((a, c) => a + c.rooms + 1, 0) - 1} = 最後的王）：${waves.join(',')}`);
 console.log('走過的路：' + routes.join(' '));
-console.log('最後一局的工廠：');
+console.log('最後一局的子機：');
 console.log(lines[lines.length - 1]);
-console.log('每局平均傷害：' + Object.keys(dmg).map(k => `${k} ${(dmg[k] / N).toFixed(0)}（幫隊友多打 ${(assist[k] / N).toFixed(0)}，受傷 ${(taken[k] / N).toFixed(0)}）`).join('、'));
+console.log('每局平均傷害：' + Object.keys(dmg).map(k => `${k} ${(dmg[k] / N).toFixed(0)}（子機打的 ${(drone[k] / N).toFixed(0)}，幫隊友多打 ${(assist[k] / N).toFixed(0)}，受傷 ${(taken[k] / N).toFixed(0)}）`).join('、'));

@@ -17,12 +17,13 @@ const SFX_TABLE = {
   revive: { type: 'triangle', f: 300, f2: 900, d: 0.35, v: 0.08 },
   win: { type: 'triangle', f: 520, f2: 1040, d: 0.8, v: 0.1 },
   ui: { type: 'triangle', f: 700, f2: 900, d: 0.05, v: 0.04 },
+  drone: { type: 'square', f: 900, f2: 500, d: 0.07, v: 0.035 },
 };
 // Fx 事件代號 → 用哪個聲音
 const SFX_EVENT = {
   num: ev => (ev.big ? 'heavy' : 'hit'), hurt: 'hurt', die: 'die', eboom: 'boom', pop: 'boom', detonate: 'boom', thud: 'boom', dig: 'boom',
   guardbreak: 'guardbreak', roar: 'roar', bossin: 'bossin', phase: 'phase', allout: 'allout', down: 'down', revive: 'revive',
-  bossdie: 'win', factory: 'ui', leaveFactory: 'ui',
+  bossdie: 'win', factory: 'ui', leaveFactory: 'ui', drone: 'drone', dlaunch: 'drone',
 };
 
 const Sfx = {

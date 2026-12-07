@@ -28,7 +28,7 @@ const CHARS = {
     name: '毒師', colors: ['poison', 'vuln'], hp: 100, speed: 235, look: 'alch',
     role: '遠程丟毒瓶疊中毒；引爆只炸身邊的毒，要衝進去收割',
     // cast：丟的動作多久（這段時間走路變慢，邊跑邊丟會被追上）
-    lmb: { kind: 'vial', name: '毒瓶', every: 0.5, cast: 0.3, range: 330, r: 52, dmg: 5, poison: 1, fly: 0.32 },
+    lmb: { kind: 'vial', name: '毒瓶', every: 0.5, cast: 0.3, range: 330, r: 52, dmg: 6, poison: 4, fly: 0.32 },
     // 引爆以自己為中心：遠程佈毒、近身收割（不能一直躲在遠處）
     rmb: { kind: 'detonate', name: '引爆', cd: 7, r: 190, per: 4 },
     desc(c) {
