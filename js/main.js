@@ -60,7 +60,7 @@ addEventListener('load', () => {
   // 自己的刀打中：馬上畫火花、震一下（傷害數字等房主算完才出現）
   W.onLocalHit = (p, ids, act, blocked) => {
     for (const id of ids) { const e = enemyById(id); if (e) Fx.hitSpark(viewPos(e), act.a, !!act.def.heavy, shieldBlocks(e, p)); }
-    Fx.shake = Math.max(Fx.shake, blocked ? 2 : act.def.heavy ? 8 : 3.5);
+    if (act.def.heavy && !blocked) Fx.shake = Math.max(Fx.shake, 3);   // 只有重擊震一點點，輕刀不震（會像畫面在抖）
   };
   UI.menu();
   requestAnimationFrame(t => { App.last = t; frame(t); });

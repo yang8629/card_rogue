@@ -1,6 +1,6 @@
 // 機關盡出 · chars.js：角色表
 //   每個角色：血量、速度、左鍵（lmb）、右鍵（rmb）；招的差別寫在表裡，流程（sim.js 的 stepPlayer／applyAct）只查表
-//   招的欄位：dmg 傷害、range 距離、arc 揮砍角度（弧度）、dur 動作多久、hitAt 第幾秒判定、lunge 往前衝多遠
+//   招的欄位：dmg 傷害、range 距離、arc 揮砍角度（弧度）、dur 動作多久、hitAt 第幾秒判定、cancel 之後能接下一刀、hitStop 打中停頓
 //            狀態：vuln 易傷秒數、weak 虛弱秒數、poison 中毒層數、stun 暈幾秒、kb 擊退力道
 'use strict';
 
@@ -11,10 +11,10 @@ const CHARS = {
     lmb: {
       kind: 'combo', name: '三段斬', window: 0.42,
       steps: [
-        // hitAt：揮出去打中的時間；cancel：之後就能接下一刀；lunge：最多往前踏多遠（前面有敵人就只踏到夠砍）；hitStop：打中時停頓
-        { dmg: 14, range: 86, arc: 2.1, dur: 0.26, hitAt: 0.07, cancel: 0.17, lunge: 14, kb: 35, stun: 0.15, hitStop: 0.045 },
-        { dmg: 14, range: 86, arc: 2.1, dur: 0.26, hitAt: 0.07, cancel: 0.17, lunge: 14, kb: 35, stun: 0.15, hitStop: 0.045 },
-        { dmg: 30, range: 100, arc: 2.7, dur: 0.4, hitAt: 0.14, lunge: 32, hitStop: 0.1, vuln: 3, stun: 0.45, kb: 170, heavy: 1 },
+        // hitAt：揮出去打中的時間；cancel：之後就能接下一刀；hitStop：打中時停頓
+        { dmg: 14, range: 86, arc: 2.1, dur: 0.26, hitAt: 0.07, cancel: 0.17, kb: 35, stun: 0.15, hitStop: 0.045 },
+        { dmg: 14, range: 86, arc: 2.1, dur: 0.26, hitAt: 0.07, cancel: 0.17, kb: 35, stun: 0.15, hitStop: 0.045 },
+        { dmg: 30, range: 100, arc: 2.7, dur: 0.4, hitAt: 0.14, hitStop: 0.1, vuln: 3, stun: 0.45, kb: 170, heavy: 1 },
       ],
     },
     rmb: { kind: 'dashslash', name: '突進斬', cd: 5, dist: 250, dur: 0.16, dmg: 26, width: 46, vuln: 2 },

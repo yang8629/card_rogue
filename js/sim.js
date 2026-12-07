@@ -183,7 +183,7 @@ function stepPlayer(p, inp, dt) {
   // 速度：衝刺 > 招式自帶的位移 > 走路（出招時走路變慢）
   let vx, vy;
   if (p.dashT > 0) { vx = Math.cos(p.dashA) * D.speed; vy = Math.sin(p.dashA) * D.speed; }
-  else if (p.act && p.act.moveT && p.act.t < p.act.moveT) { const k = stop || (p.act.kind === 'swing' && enemyAhead(p, p.act.a)) ? 0 : 1; vx = p.act.vx * k; vy = p.act.vy * k; }
+  else if (p.act && p.act.moveT && p.act.t < p.act.moveT) { const k = stop ? 0 : 1; vx = p.act.vx * k; vy = p.act.vy * k; }
   else { const sp = C.speed * (p.act ? P.actSlow : 1); vx = mx * sp; vy = my * sp; }
   p.vx = vx; p.vy = vy;
   p.x = clamp(p.x + (vx + p.kx) * dt, p.r, A.w - p.r);
@@ -193,14 +193,6 @@ function stepPlayer(p, inp, dt) {
   const k = decay(0.003, dt); p.kx *= k; p.ky *= k;
 }
 
-// 揮砍往前衝時，前面已經貼著敵人就停下（不會衝過頭穿過去）
-function enemyAhead(p, a) {
-  for (const e of allEnemies()) {
-    const v = W.viewPos(e), d = Math.hypot(v.x - p.x, v.y - p.y);
-    if (d < p.r + e.r + 14 && Math.abs(angDiff(a, Math.atan2(v.y - p.y, v.x - p.x))) < 1.2) return true;
-  }
-  return false;
-}
 // 角色不能穿過敵人（衝刺、突進斬可以）
 function pushOutOfEnemies(p) {
   for (const e of allEnemies()) {
@@ -212,15 +204,9 @@ function pushOutOfEnemies(p) {
 function startLmb(p, C) {
   const L = C.lmb, a = p.aim;
   if (L.kind === 'combo') {
-    const step = p.comboT > 0 ? (p.comboStep + 1) % L.steps.length : 0, s = L.steps[step], mt = s.hitAt;
+    const step = p.comboT > 0 ? (p.comboStep + 1) % L.steps.length : 0, s = L.steps[step];
     p.comboStep = step; p.comboT = s.dur + L.window;
-    // 往前踏：前面最近的敵人已經在刀的範圍裡就不踏，不然踏到剛好砍得到（最多 lunge）
-    let lunge = s.lunge;
-    for (const e of allEnemies()) {
-      const v = W.viewPos(e), d = Math.hypot(v.x - p.x, v.y - p.y);
-      if (Math.abs(angDiff(a, Math.atan2(v.y - p.y, v.x - p.x))) < s.arc / 2) lunge = Math.min(lunge, Math.max(0, d - e.r - s.range * 0.7));
-    }
-    p.act = { kind: 'swing', key: 'lmb' + step, def: s, t: 0, dur: s.dur, a, done: false, moveT: mt, vx: Math.cos(a) * lunge / mt, vy: Math.sin(a) * lunge / mt };
+    p.act = { kind: 'swing', key: 'lmb' + step, def: s, t: 0, dur: s.dur, a, done: false };   // 普攻不位移：出招時照常走，只是變慢
   } else if (L.kind === 'bash') {
     p.lmbCd = L.every;
     p.act = { kind: 'swing', key: 'lmb', def: L, t: 0, dur: L.dur, a, done: false };
