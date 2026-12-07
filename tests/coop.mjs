@@ -44,13 +44,13 @@ await mate.click('[data-pick="0"]'); await wait(600);
 check(await host.evaluate(() => Fac.hands[2].length === 1 && Fac.left[2] === CFG.FAC.firstPicks - 1), '隊友選的板塊進了自己手上（房主那邊看到）');
 await mate.evaluate(() => facDo({ k: 'toss', h: 0 })); await wait(500);
 check(await host.evaluate(() => Fac.hands[2].length === 0), '隊友丟掉板塊');
-// 跨邊界：房主（1P，左邊）在右邊界放綠★綠★，隊友（2P，右邊）在左邊界放綠★綠 → 同一塊綠色區塊 4 格 × 3★，兩人都算
-await host.evaluate(() => { Fac.hands[1].push({ c: ['poison', 'poison'], s: [1, 1] }); Fac.hands[2].push({ c: ['poison', 'poison'], s: [1, 0] }); facOp(1, { k: 'place', h: Fac.hands[1].length - 1, i: 13, d: 0 }); });
+// 跨邊界：房主（1P，左邊）在右邊界放綠★綠★，隊友（2P，右邊）在左邊界放綠★綠 → 同一塊綠色區塊 4 格，兩人都算；星星各算各的（房主 2★、隊友 1★）
+await host.evaluate(() => { Fac.hands[1].push({ c: ['poison', 'poison'], s: [1, 1] }); Fac.hands[2].push({ c: ['poison', 'poison'], s: [1, 1] }); Fac.hands[1][Fac.hands[1].length - 1].s = [1, 0]; facOp(1, { k: 'place', h: Fac.hands[1].length - 1, i: 13, d: 0 }); });
 await wait(500);
 await mate.evaluate(() => facDo({ k: 'place', h: Fac.hands[2].length - 1, i: 10, d: 0 }));
 await wait(700);
-const md = await mate.evaluate(() => { const f = Fac.fx[2].poison, h = Fac.fx[1].poison; return { n: f.n, stars: f.stars, v: f.v, hv: h.v, both: Fac.regions[f.rid] && Fac.regions[f.rid].slots.size }; });
-check(md.n === 4 && md.stars === 3 && md.v >= 2 && md.hv === md.v && md.both === 2, '跨邊界的綠色區塊兩人都算：' + JSON.stringify(md));
+const md = await mate.evaluate(() => { const f = Fac.fx[2].poison, h = Fac.fx[1].poison; return { n: f.n, hn: h.n, stars: f.stars, hstars: h.stars, v: f.v, hv: h.v, both: Fac.regions[f.rid] && Fac.regions[f.rid].slots.size }; });
+check(md.n === 4 && md.hn === 4 && md.stars === 2 && md.hstars === 1 && md.v === 1 && md.hv === 0 && md.both === 2, '跨邊界的綠色區塊：格數兩人都算 4，星星各算各的：' + JSON.stringify(md));
 await mate.mouse.move(...(await mate.evaluate(() => { const g = FacUI.geo; return [g.xs[1] + 0.5 * g.cs, g.top + 2.5 * g.cs]; }))); await wait(200);
 await mate.screenshot({ path: path.join(OUT, 'coop_工廠.png') });
 await mate.click('#facGo'); await wait(400);
@@ -58,7 +58,7 @@ check(await host.evaluate(() => W.mode === 'factory' && Fac.ready[2]), '隊友�
 await host.click('#facGo'); await wait(800);
 check(await mate.evaluate(() => W.mode === 'fight' && !FacUI.on), '兩人都準備 → 出發');
 // 房主：不要自動生怪，在隊友前面放一隻很硬的測試怪
-await host.evaluate(() => { W.waveT = 999; W.wave = 0; W.facAfter = 0; W.enemies = []; });
+await host.evaluate(() => { W.waveT = 999; W.started = false; W.enemies = []; });
 await mate.evaluate(() => { const p = playerBySlot(2); p.x = 800; p.y = 600; });
 await wait(400);
 await host.evaluate(() => { const p = playerBySlot(1); p.x = 760; p.y = 600; const e = spawnEnemy('mite', 860, 600); e.hp = e.maxhp = 2000; e.spawnT = 0; e.id = 777; ENEMIES.mite.speed = 0; ENEMIES.mite.dmg = 0; });
@@ -87,7 +87,7 @@ check(assist > 0, `守衛打中劍士上過易傷的怪 → 劍士「幫隊友�
 await mate.screenshot({ path: path.join(OUT, 'coop_隊友畫面.png') });
 await host.screenshot({ path: path.join(OUT, 'coop_房主畫面.png') });
 // 打完：生王、打死，兩邊都看到結算
-await host.evaluate(() => { W.enemies = []; W.wave = 1; W.facAfter = 1; W.waveT = 0.05; });
+await host.evaluate(() => { jumpToBoss(); });
 await wait(800);
 await host.evaluate(() => { W.boss.hp = 0; });
 await wait(2800);

@@ -51,11 +51,16 @@ const FacUI = {
   // ---------- 右邊的面板 ----------
   refresh() {
     if (!this.on) return;
-    const me = Net.mySlot, nextW = WAVES[W.wave + 1], H = Fac.hands[me] || [];
+    const me = Net.mySlot, H = Fac.hands[me] || [];
     if (this.sel >= H.length) this.sel = -1;
     if (this.sel < 0 && H.length) this.sel = H.length - 1;   // 手上有板塊就直接拿著
     let h = `<div class="fhead"><b>工廠</b></div>`;
-    h += `<div class="dim">下一場：${nextW ? nextW.name : '—'}${nextW && nextW.boss ? '（王戰）' : ''}</div>`;
+    // 航線：走過的房間＋下一間的選項
+    const RT = CFG.ROUTE, done = Fac.rooms.length;
+    h += `<div class="route">` + Array.from({ length: RT.rooms + 1 }, (_, i) => { const r = Fac.rooms[i], T = r && ROOM_TYPES[r.type]; return `<i class="${i === done ? 'now' : ''}" style="${T ? 'background:' + T.col : i === RT.rooms ? 'background:#ff3d7f' : ''}">${i === RT.rooms ? '王' : T ? T.name[0] : i + 1}</i>`; }).join('') + '</div>';
+    const nx = Fac.next || [];
+    if (nx.length && nx[0].boss) h += `<h3>下一場：<b style="color:#ff3d7f">${CFG.BOSS.name}（王戰）</b></h3>`;
+    else if (nx.length) h += `<h3>下一間房（第 ${done + 1}／${RT.rooms} 間，全隊一起選）</h3>` + nx.map((r, n) => { const T = ROOM_TYPES[r.type]; return `<button class="mach room${n === Fac.nextSel ? ' on' : ''}" data-room="${n}"><b style="color:${T.col}">${T.name}</b>${esc(T.desc)}<span>${T.rest ? '' : esc(roomList(r))}</span></button>`; }).join('');
     const offers = Fac.offers[me];
     if (offers) h += `<h3>獎勵：選一塊（這次還能選 ${Fac.left[me]} 塊）</h3>` + offers.map((t, n) => `<button class="mach" data-pick="${n}">${tileHtml(t)}<b>${tileName(t)}</b></button>`).join('');
     h += `<h3>手上的板塊（點一下拿起來）</h3>`;
@@ -67,11 +72,14 @@ const FacUI = {
       h += L.length ? L.map(({ k, f, text }) => `<div><b style="color:${COLORS[k].col}">${COLORS[k].name}・${COLORS[k].st}</b> ${f.n} 格 × ${f.stars}★ = <b>${f.score}</b> 分：${esc(text)}</div>`).join('') : '<div class="dim">還沒有效果（區塊裡要有星星才有分數）</div>';
       h += '</div>';
     }
+    // 招式變化：同色區塊滿幾格解鎖
+    h += `<h3>你的招式變化（同色區塊滿 ${FC.unlock[0]}／${FC.unlock[1]} 格解鎖，跨工廠的格子也算）</h3><div class="lines">`;
+    h += unlockList(me).map(({ c, U, tier, size }) => `<div class="ul${tier ? ' on' : ''}"><b style="color:${COLORS[c].col}">${COLORS[c].name} ${size}/${FC.unlock[tier >= 1 ? 1 : 0]}</b> <b>${U.name}${tier > 1 ? ' II' : ''}</b>${tier ? ' ✓' : ''}：${esc(unlockText(U, tier || 1))}${tier === 1 ? `（滿 ${FC.unlock[1]} 格：${esc(U.text(U.vals[1], U))}）` : ''}</div>`).join('') + '</div>';
     h += `<h3>分數怎麼換成效果</h3><div class="lines">` + COLOR_KEYS.map(k => `<div><b style="color:${COLORS[k].col}">${COLORS[k].name}＝${COLORS[k].st}</b>：${colorRule(k)}</div>`).join('') + '</div>';
-    h += `<div class="help">每種顏色只算碰到你工廠的最大同色區塊：格數 × 星星數＝分數<br>新板塊要貼著核心，或至少一格貼著同色的格子<br>左鍵：放下／點這次放的板塊拿回來　右鍵或 R：旋轉${Fac.order.length > 1 ? '<br>工廠邊界相連的同色區塊，兩邊的人都算整塊' + (Fac.order.length >= 3 ? '（最右邊接回最左邊）' : '') : ''}</div>`;
+    h += `<div class="help">每種顏色只算碰到你工廠的最大同色區塊：格數 × 你工廠裡的星星數＝分數<br>新板塊要貼著核心，或至少一格貼著同色的格子<br>左鍵：放下／點這次放的板塊拿回來　右鍵或 R：旋轉${Fac.order.length > 1 ? '<br>工廠邊界相連的同色區塊，格數兩邊都算，星星各算各的' + (Fac.order.length >= 3 ? '（最右邊接回最左邊）' : '') : ''}</div>`;
     const here = W.players.filter(p => !p.gone), ready = !!Fac.ready[me];
-    h += `<div class="team">` + here.map(p => `<span style="color:${p.color}">${esc(p.name)} ${Fac.ready[p.slot] ? '✓' : '…'}</span>`).join('　') + `</div>`;
-    h += `<button id="facGo" class="${ready ? 'on' : ''}">${here.length > 1 ? (ready ? '取消準備' : '準備好了') : '出發！'}</button>`;
+    h += `<div class="go"><div class="team">` + here.map(p => `<span style="color:${p.color}">${esc(p.name)} ${Fac.ready[p.slot] ? '✓' : '…'}</span>`).join('　') + `</div>`;
+    h += `<button id="facGo" class="${ready ? 'on' : ''}">${here.length > 1 ? (ready ? '取消準備' : '準備好了') : '出發！'}</button></div>`;
     $('factory').innerHTML = h;
   },
 
@@ -81,6 +89,7 @@ const FacUI = {
       if (!b || b.disabled) return;
       const d = b.dataset;
       if (d.pick != null) { this.sel = -1; facDo({ k: 'pick', n: +d.pick }); }
+      else if (d.room != null) facDo({ k: 'room', n: +d.room });
       else if (d.hand != null) { this.sel = +d.hand; this.refresh(); }
       else if (d.toss != null) { this.sel = -1; facDo({ k: 'toss', h: +d.toss }); }
       else if (b.id === 'facGo') facDo({ k: 'ready', v: !Fac.ready[Net.mySlot] });
@@ -98,7 +107,7 @@ function renderFactory(dt) {
   ctx.fillStyle = '#070a16'; ctx.fillRect(0, 0, R.w, R.h);
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   ctx.font = '900 28px sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText('母艦工廠', 28, 40);
-  ctx.font = '14px sans-serif'; ctx.fillStyle = '#9aa4c0'; ctx.fillText('同色區塊越大、星星越多，攻擊帶的狀態越強（格數 × 星星＝分數）', 170, 42);
+  ctx.font = '14px sans-serif'; ctx.fillStyle = '#9aa4c0'; ctx.fillText('同色區塊越大、星星越多，攻擊帶的狀態越強（格數 × 星星＝分數）；區塊夠大會解鎖招式變化', 170, 42);
   const hov = FacUI.hover = FacUI.cellAt(Input.mx, Input.my);
   const px = (k, i) => g.xs[k] + (i % FN) * cs, py = i => g.top + Math.floor(i / FN) * cs;
   const hovR = hov ? Fac.regionAt[hov.k + ':' + hov.i] : undefined, hovRegion = hovR != null ? Fac.regions[hovR] : null;
@@ -157,8 +166,9 @@ function renderFactory(dt) {
   // 游標說明
   if (hovRegion) {
     const names = [...hovRegion.slots].map(s => (s === me ? '你' : (playerBySlot(s) || {}).name || s + 'P'));
-    const rows = [[`${COLORS[hovRegion.c].name}色區塊（${COLORS[hovRegion.c].st}）：${hovRegion.cells.length} 格 × ${hovRegion.stars}★ = ${hovRegion.score} 分`, COLORS[hovRegion.c].col]];
-    if (names.length > 1) rows.push([`跨工廠相連：${names.join('、')} 都算這一塊`, '#dfe6ff']);
+    const myS = hovRegion.starsBy[me] || 0;
+    const rows = [[`${COLORS[hovRegion.c].name}色區塊（${COLORS[hovRegion.c].st}）：${hovRegion.cells.length} 格` + (hovRegion.slots.has(me) ? ` × 你的 ${myS}★ = ${hovRegion.cells.length * myS} 分` : ''), COLORS[hovRegion.c].col]];
+    if (names.length > 1) rows.push([`跨工廠相連：${names.join('、')} 都算這 ${hovRegion.cells.length} 格（星星各算各的）`, '#dfe6ff']);
     const mineF = Fac.fx[me] && Fac.fx[me][hovRegion.c];
     if (hovRegion.slots.has(me)) rows.push([mineF && mineF.rid === hovR ? '這是你最大的' + COLORS[hovRegion.c].name + '色區塊（有算分）' : '你有更大的' + COLORS[hovRegion.c].name + '色區塊，這塊不算', '#9aa4c0']);
     ctx.font = '13px sans-serif';

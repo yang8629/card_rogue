@@ -7,8 +7,8 @@
 const W = {
   mode: 'idle',      // 'factory'（工廠）| 'fight' | 'end'
   facCd: {},   // 工廠增益（力量、護甲）的冷卻：每人幾秒一次
-  t: 0, players: [], enemies: [], boss: null, eb: [], lobs: [], tele: [],
-  wave: 0, waveT: 0, hpMul: 1, nextId: 1, stats: {}, result: null,
+  t: 0, players: [], enemies: [], boss: null, eb: [], tele: [],
+  wave: -1, waveT: 0, started: false, pending: [], hpMul: 1, nextId: 1, stats: {}, result: null,
   onFx: null, onLocalFx: null,
   report: null,      // (p, msg)：自己的招打中誰 → 交給房主（單人、房主直接 applyAct）
   viewPos: e => e,   // 出招判定用的敵人位置（隊友那邊用畫面上的位置：看到什麼就打到什麼）
@@ -20,7 +20,7 @@ const A = CFG.ARENA, S = CFG.STATUS;
 
 function worldStart(roster) {
   const n = roster.length;
-  Object.assign(W, { mode: 'fight', t: 0, enemies: [], boss: null, eb: [], lobs: [], tele: [], wave: -1, waveT: 1.2, nextId: 1, result: null, hpMul: 1 + CFG.HP_PER_PLAYER * (n - 1), facCd: {}, facAfter: -1 });
+  Object.assign(W, { mode: 'fight', t: 0, enemies: [], boss: null, eb: [], tele: [], wave: -1, waveT: 1.2, nextId: 1, result: null, hpMul: 1 + CFG.HP_PER_PLAYER * (n - 1), facCd: {}, unCd: {}, started: false, pending: [] });
   W.players = roster.map((r, i) => {
     const ch = CHARS[r.char] ? r.char : 'blade', C = CHARS[ch];
     return {
@@ -33,12 +33,13 @@ function worldStart(roster) {
   W.stats = {};
   for (const p of W.players) W.stats[p.slot] = { dmg: 0, assist: 0, poison: 0, taken: 0, downs: 0, status: { vuln: 0, weak: 0, poison: 0, str: 0 } };
   Fac.init(roster);
-  enterFactory();   // 開局先進工廠：拿第一台機器
+  enterFactory();   // 開局先進工廠：選第一批板塊、選第一間房
 }
 
 const alivePlayers = () => W.players.filter(p => !p.down && !p.gone);
 const playerBySlot = s => W.players.find(p => p.slot === s);
 const allEnemies = () => (W.boss && W.boss.hp > 0 ? [W.boss] : []).concat(W.enemies.filter(e => !e.dead && !(e.spawnT > 0)));
+const curRoom = () => (W.wave >= 0 && Fac.rooms[W.wave]) || null;
 const enemyById = id => (W.boss && W.boss.id === id ? W.boss : W.enemies.find(e => e.id === id));
 
 // ---------- 傷害與狀態 ----------
@@ -112,7 +113,7 @@ function giveStr(p, n, by) {
 }
 
 // ---------- 套用玩家的招（房主） ----------
-// m = { k: 'hit', key, ids, a } | { k: 'vial', tx, ty } | { k: 'detonate' } | { k: 'roar' }
+// m = { k: 'hit', key, ids, a } | { k: 'detonate' } | { k: 'roar' }
 const ACT_APPLY = {
   hit(p, m) {
     const def = attackDef(p.char, m.key);
@@ -124,33 +125,29 @@ const ACT_APPLY = {
     for (const id of m.ids.slice(0, 30)) {
       const e = enemyById(id);
       if (!e || dist(e, p) > (def.range || def.dist || 100) + e.r + 160) continue;   // 太遠的不算（隊友畫面和房主差太多）
-      if (!shieldBlocks(e, from)) got.push(e);
+      if (def.ignoreShield || !shieldBlocks(e, from)) got.push(e);
       hitEnemy(e, def.dmg, p.slot, Object.assign({ from }, def));
     }
-    applyFac(p, got);
-  },
-  vial(p, m) {
-    const L = CHARS.alch.lmb, tx = +m.tx || p.x, ty = +m.ty || p.y, d = Math.hypot(tx - p.x, ty - p.y), k = d > L.range ? L.range / d : 1;
-    W.lobs.push({ id: nid(), slot: p.slot, x0: p.x, y0: p.y, x1: p.x + (tx - p.x) * k, y1: p.y + (ty - p.y) * k, t: 0, dur: L.fly });
+    applyFac(p, got, m.key);
   },
   detonate(p) {
     const D = CHARS.alch.rmb, r = D.r, got = [];
     emitFx({ k: 'detonate', x: Math.round(p.x), y: Math.round(p.y), r });
     for (const e of allEnemies()) {
       if (e.poison <= 0 || dist(e, p) > r) continue;
-      const n = e.poison; e.poison = 0;
+      const n = e.poison; e.poison = 0; e.popped = n;
       emitFx({ k: 'pop', x: Math.round(e.x), y: Math.round(e.y), n });
       hitEnemy(e, n * D.per, p.slot, { ignoreShield: 1, heavy: 1, noStr: 1 });
       got.push(e);
     }
-    applyFac(p, got);
+    applyFac(p, got, 'rmb');
   },
   roar(p) {
     const R0 = CHARS.guard.rmb, r = R0.r, got = [];
     emitFx({ k: 'roar', s: p.slot, x: Math.round(p.x), y: Math.round(p.y), r });
     for (const q of alivePlayers()) if (dist(q, p) <= r) { giveStr(q, R0.str, p.slot); q.armor = Math.min(S.armor.max, q.armor + R0.armor); }
     for (const e of allEnemies()) if (dist(e, p) <= r + 120) { e.taunt = R0.taunt; e.tauntBy = p.slot; got.push(e); }
-    applyFac(p, got);
+    applyFac(p, got, 'rmb');
   },
 };
 function applyAct(p, m) {
@@ -219,10 +216,6 @@ function startLmb(p, C) {
   } else if (L.kind === 'bash') {
     p.lmbCd = L.every;
     p.act = { kind: 'swing', key: 'lmb', def: L, t: 0, dur: L.dur, a, done: false };
-  } else if (L.kind === 'vial') {
-    p.lmbCd = L.every;
-    p.act = { kind: 'throw', key: 'lmb', t: 0, dur: L.cast, a };
-    report(p, { k: 'vial', tx: Math.round(p.aimX), ty: Math.round(p.aimY) });
   }
   emitLocal({ k: 'act', s: p.slot, key: p.act.key, a: +a.toFixed(2) });
 }
@@ -303,6 +296,7 @@ function worldUpdate(dt) {
   if (W.mode !== 'fight') return;   // 剛進工廠
   updateStatuses(dt);
   for (const k in W.facCd) W.facCd[k] -= dt;
+  for (const k in W.unCd) W.unCd[k] -= dt;
   for (const e of W.enemies) if (!e.dead) {
     e.bumped = false;
     updateEnemy(e, dt);
@@ -313,24 +307,30 @@ function worldUpdate(dt) {
   separate();
   if (W.boss && W.boss.hp > 0) updateBoss(dt);
   W.enemies = W.enemies.filter(e => !e.dead);
-  updateLobs(dt);
   updateBullets(dt);
   updateTele(dt);
   updateRevive(dt);
   checkEnd();
 }
 
+// 房間：進場等一下 → 分批放蟲 → 清完等一下 → 回工廠（王房打到結束）
 function updateWaves(dt) {
-  const left = W.enemies.length + (W.boss && W.boss.hp > 0 ? 1 : 0);
-  if (left > 0 || W.wave >= WAVES.length - 1) return;
+  const room = curRoom();
+  if (!room) return;
+  if (!W.started) {
+    W.waveT -= dt;
+    if (W.waveT > 0) return;
+    W.started = true; W.waveT = CFG.WAVE_GAP;
+    emitFx({ k: 'wave', n: W.wave });
+    if (room.boss) spawnBoss(); else { W.pending = roomQueue(room); spawnBatch(); }
+    return;
+  }
+  if (room.boss) return;
+  const alive = W.enemies.filter(e => !e.dead).length;
+  if (W.pending.length && alive < CFG.ROUTE.batchMin) spawnBatch();
+  if (alive > 0 || W.pending.length) return;
   W.waveT -= dt;
-  if (W.waveT > 0) return;
-  // 每清完一波小怪先回工廠
-  if (W.wave >= 0 && W.facAfter !== W.wave) { W.facAfter = W.wave; enterFactory(); return; }
-  W.wave++; W.waveT = CFG.WAVE_GAP;
-  const w = WAVES[W.wave];
-  emitFx({ k: 'wave', n: W.wave });
-  if (w.boss) spawnBoss(); else spawnWave(w);
+  if (W.waveT <= 0) enterFactory();
 }
 
 function updateStatuses(dt) {
@@ -360,20 +360,6 @@ function separate() {
     const a = L[i], b = L[j], d = Math.hypot(a.x - b.x, a.y - b.y), R = a.r + b.r;
     if (d < R && d > 0.01) { const k = (R - d) / d * 0.5, ox = (a.x - b.x) * k, oy = (a.y - b.y) * k; a.x += ox / 2; a.y += oy / 2; b.x -= ox / 2; b.y -= oy / 2; }
   }
-}
-
-function updateLobs(dt) {
-  const L = CHARS.alch.lmb;
-  for (const o of W.lobs) {
-    o.t += dt;
-    if (o.t < o.dur) continue;
-    o.done = true;
-    const r = o.r || L.r, got = [];
-    emitFx({ k: 'splash', x: Math.round(o.x1), y: Math.round(o.y1), r });
-    for (const e of allEnemies()) if (Math.hypot(e.x - o.x1, e.y - o.y1) < r + e.r) { hitEnemy(e, L.dmg, o.slot, { poison: L.poison, ignoreShield: 1 }); got.push(e); }
-    applyFac(playerBySlot(o.slot), got);
-  }
-  W.lobs = W.lobs.filter(o => !o.done);
 }
 
 function updateBullets(dt) {

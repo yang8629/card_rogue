@@ -30,7 +30,11 @@ const CFG = {
     max: { poison: 6, vuln: 5, weak: 5, str: 4, armor: 30 },
     buffCd: 3, buffR: 220,           // 力量、護甲：打中時給自己和多近的隊友，每人幾秒一次
     heal: 0.3,                       // 進工廠回幾成血（倒地的會站起來）
+    unlock: [5, 9],                  // 招式變化：同色最大區塊滿幾格解鎖第 1、2 級（跨工廠相連的格子也算）
+    eliteStar: 0.25,                 // 精英房的獎勵：星星機率多加多少
   },
+  // 航線：打王前有幾間房，每次從幾個選一個；房間裡的蟲分批出來（場上少於 batchMin 隻就放下一批，每批最多 batch 隻）
+  ROUTE: { rooms: 6, choices: 2, budget: 7, budgetPer: 2.2, batch: 9, batchMin: 3, hpPerRoom: 0.06 },
   BOSS: { name: '蟲母', hpBase: 1500, hpPer: 1500, r: 54, speed: 95, phase2: 0.5, rest: [1.1, 0.8] },
 };
 
@@ -39,6 +43,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 // angTo(a, b) = 從 a 看向 b 的角度
 const angTo = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
 // angDiff(a, b) = 從角度 a 轉到 b 要轉多少（-π～π）

@@ -74,7 +74,9 @@ const Fx = {
       case 'brood': this.ring(ev.x, ev.y, 40, 130, 0.5, '#b6ff5c', 5); break;
       case 'bossin': this.banner('蟲母出現', '注意地上的紅圈和牠蓄力的方向', '#ff3d7f', 2.6); this.shake = 14; break;
       case 'phase': this.banner('蟲母發狂了', '新招式：連續衝撞、酸雨', '#ff3d7f', 2.4); break;
-      case 'wave': { const w = WAVES[ev.n]; if (w && !w.boss) this.banner(w.name, '', '#9fb4ff', 1.6); } break;
+      case 'wave': { const w = Fac.rooms[ev.n]; if (w && !w.boss) this.banner(w.name, roomList(w), ROOM_TYPES[w.type].col, 1.8); } break;
+      case 'uring': this.ring(ev.x, ev.y, 10, ev.r, 0.4, ev.c, 4); break;
+      case 'rest': this.banner('整修', '回血、再選一塊板塊', '#6bff8f', 1.6); break;
       case 'bossdie': this.burst(ev.x, ev.y, 120, '#ff5ad1', 600, 1.4, 9); this.ring(ev.x, ev.y, 20, 400, 1, '#ffd84d', 12); this.shake = 20; break;
       case 'buff': { const p = pl(ev.s); this.ring(ev.x, ev.y, 10, ev.r, 0.4, '#ff8a8a', 4); } break;
       case 'left': { const p = pl(ev.s); this.banner((p ? p.name : '') + ' 斷線了', '', '#9aa4c0', 2); } break;
@@ -112,13 +114,11 @@ function renderFight(dt) {
   for (const c of W.tele) drawTele(ctx, c);
   for (const e of W.enemies) drawEnemyTelegraph(ctx, e, dt);
   if (W.boss && W.boss.hp > 0) drawBossTelegraph(ctx, W.boss);
-  for (const o of W.lobs) drawLobShadow(ctx, o);
   for (const [x, y, r] of CFG.PILLARS) drawPillar(ctx, x, y, r);
   for (const e of W.enemies) drawEnemy(ctx, e, dt);
   if (W.boss && W.boss.hp > 0) drawBoss(ctx, W.boss, dt);
   for (const p of W.players) drawPlayer(ctx, p, p === me, dt);
   drawBullets(ctx);
-  for (const o of W.lobs) drawLob(ctx, o);
   drawFx(ctx);
   for (const e of W.enemies) drawEnemyStatus(ctx, e);
   if (W.boss && W.boss.hp > 0) drawEnemyStatus(ctx, W.boss);
@@ -272,7 +272,7 @@ function drawSlash(ctx, p, e, anim) {
   if (!def || !def.arc) return;
   const sw = swingInfo(anim, def);
   if (sw.fade <= 0) return;
-  const heavy = def.heavy, col = anim.key === 'dash' ? '160,255,220' : p.char === 'guard' ? '255,230,140' : heavy ? '255,190,120' : '200,230,255';
+  const heavy = def.heavy, col = anim.key === 'dash' ? '160,255,220' : p.char === 'guard' ? '255,230,140' : p.char === 'alch' ? '140,255,90' : heavy ? '255,190,120' : '200,230,255';
   const big = 1, a0 = Math.min(sw.start, sw.cur), a1 = Math.max(sw.start, sw.cur), R1 = def.range * big, R0 = R1 * (heavy ? 0.35 : 0.5);
   ctx.globalCompositeOperation = 'lighter';
   ctx.fillStyle = `rgba(${col},${0.4 * sw.fade})`;
@@ -384,16 +384,6 @@ function drawBullets(ctx) {
 }
 
 const lobPos = o => { const k = clamp(o.t / o.dur, 0, 1); return { x: lerp(o.x0, o.x1, k), y: lerp(o.y0, o.y1, k), h: Math.sin(Math.PI * k) * 50 }; };
-function drawLobShadow(ctx, o) {
-  const p = lobPos(o);
-  ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, 7, 4, 0, 0, 7); ctx.fill();
-  ctx.strokeStyle = 'rgba(140,255,90,0.35)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(o.x1, o.y1, o.r || CHARS.alch.lmb.r, 0, 7); ctx.stroke();
-}
-function drawLob(ctx, o) {
-  const p = lobPos(o);
-  ctx.fillStyle = '#3c5a3c'; ctx.strokeStyle = '#03050c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y - p.h, 6, 0, 7); ctx.fill(); ctx.stroke();
-  glow(ctx, p.x, p.y - p.h, '#8cff5a', 7);
-}
 
 function drawFx(ctx) {
   ctx.globalCompositeOperation = 'lighter';
@@ -434,9 +424,9 @@ function drawHud(ctx, me) {
     ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText(`${CFG.BOSS.name}　${Math.ceil(hp)} / ${max}`, w / 2, by + 9);
     if (b) drawStatusRow(ctx, b, w / 2, by + 34);
   } else {
-    const wv = WAVES[Math.max(0, W.wave)], left = W.enemies.length;
-    ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#9fb4ff';
-    ctx.fillText(W.wave < 0 ? '準備…' : left ? `${wv.name}　剩 ${left} 隻` : (WAVES[W.wave + 1] && WAVES[W.wave + 1].boss ? '王要來了…' : '下一波…'), w / 2, 32);
+    const wv = curRoom(), left = W.enemies.length + (W.pending ? W.pending.length : 0);
+    ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = wv && ROOM_TYPES[wv.type] ? ROOM_TYPES[wv.type].col : '#9fb4ff';
+    ctx.fillText(!wv ? '準備…' : wv.boss ? '王要來了…' : left ? `${wv.name}　剩 ${left} 隻` : `${wv.name}　清完了！`, w / 2, 32);
   }
   ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'right'; ctx.fillStyle = '#9aa4c0'; ctx.fillText(fmtTime(W.t), w - 20, 34);
   // 隊伍
@@ -477,7 +467,11 @@ function drawHud(ctx, me) {
     if (cdv > 0) { ctx.fillStyle = '#ffd84d'; ctx.font = 'bold 12px sans-serif'; ctx.fillText(cdv.toFixed(1), x + S / 2, gy + 58); }
   });
   // 工廠的效果（打中時帶的狀態）
-  const ff = facDesc(me.slot).filter(o => o.f.v);
+  const ff = facDesc(me.slot).filter(o => o.f.v), ul = unlockList(me.slot).filter(o => o.tier);
+  if (ul.length) {
+    ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd84d';
+    ctx.fillText(ul.map(o => o.U.name + (o.tier > 1 ? ' II' : '')).join('　'), w / 2, gy - 30);
+  }
   if (ff.length) {
     ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'left';
     const parts = ff.map(o => [COLORS[o.k].st + ' ' + o.f.v + (o.k === 'vuln' || o.k === 'weak' ? '秒' : ''), COLORS[o.k].col]);

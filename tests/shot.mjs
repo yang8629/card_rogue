@@ -56,7 +56,7 @@ async function fight(ms) {
     const t = await nearest();
     if (t) {
       await page.mouse.move(t.x, t.y);
-      const far = t.d > (CH === 'alch' ? 380 : 90), near = t.d < (CH === 'alch' ? 250 : 40);
+      const far = t.d > 90, near = t.d < 40;
       const sx = t.x - 720, sy = t.y - 450, k = far ? 1 : near ? -1 : 0;
       for (const [key, on] of [['d', sx * k > 20], ['a', sx * k < -20], ['s', sy * k > 20], ['w', sy * k < -20]]) await (on ? page.keyboard.down(key) : page.keyboard.up(key));
       if (Math.random() < 0.08) { await page.mouse.down({ button: 'right' }); await page.mouse.up({ button: 'right' }); }
@@ -68,8 +68,16 @@ async function fight(ms) {
 await page.mouse.down();
 await fight(2500);
 await page.screenshot({ path: path.join(OUT, '5_第一波.png') });
+// 打完第一間 → 回工廠（看航線和招式變化）→ 直接跳到王
+await page.evaluate(() => { for (const e of W.enemies) e.hp = 0, e.dead = true; W.pending = []; W.waveT = 0.05; });
+await wait(800);
+await page.evaluate(() => { const b = Fac.boards[1]; for (const i of [6, 7, 8, 11, 13]) if (!b[i]) b[i] = { c: CHARS[Fac.chars[1]].colors[0], s: i === 7 ? 1 : 0, t: 99, v: 0 }; Fac.changed(); });
+await page.mouse.up(); await page.mouse.move(200, 700); await wait(300);
+await page.screenshot({ path: path.join(OUT, '5b_工廠_航線.png') });
+const room2 = await page.evaluate(() => ({ mode: W.mode, next: (Fac.next || []).map(r => r.name).join('／'), ul: unlockList(1).filter(o => o.tier).map(o => o.U.name).join('、') }));
+await page.click('#facGo'); await wait(1800); await page.mouse.down();
 // 直接跳到王
-await page.evaluate(() => { for (const e of W.enemies) e.hp = 0, e.dead = true; W.enemies = []; W.wave = 1; W.facAfter = 1; W.waveT = 0.1; const me = playerBySlot(1); me.hp = me.maxhp; me.inv = 3; });
+await page.evaluate(() => { for (const e of W.enemies) e.hp = 0, e.dead = true; jumpToBoss(); const me = playerBySlot(1); me.hp = me.maxhp; me.inv = 3; });
 await wait(1500);
 await page.screenshot({ path: path.join(OUT, '6_王出現.png') });
 await fight(2500);
@@ -83,6 +91,7 @@ await wait(2600);
 await page.screenshot({ path: path.join(OUT, '10_結算.png') });
 await page.mouse.up();
 console.log('工廠：' + lineInfo);
+console.log('第一間打完：' + JSON.stringify(room2));
 console.log(JSON.stringify(info));
 console.log(errors.length ? '錯誤：\n' + errors.join('\n') : '沒有錯誤');
 await browser.close();

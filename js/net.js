@@ -121,12 +121,11 @@ const unpackEnemy = a => ({ id: a[0], type: a[1], x: a[2], y: a[3], a: a[4], hp:
 function packSnap(fx) {
   const b = W.boss;
   return {
-    t: 's', tm: r2(W.t), mode: W.mode, res: W.result, wave: W.wave, waveT: r2(W.waveT),
+    t: 's', tm: r2(W.t), mode: W.mode, res: W.result, wave: W.wave, waveT: r2(W.waveT), pd: W.pending.length,
     p: W.players.map(p => [p.slot, r1(p.x), r1(p.y), r2(p.aim), Math.ceil(p.hp), p.down ? 1 : 0, r2(p.rev), p.gone ? 1 : 0, r2(p.inv), p.str, r2(p.strT), Math.round(p.armor)]),
     e: W.enemies.map(packEnemy),
     b: b ? packEnemy(b).concat([b.phase, b.m ? b.m.id : '', b.m ? b.m.st : '', b.m ? r2(b.m.t) : 0, b.m && b.m.a != null ? r2(b.m.a) : 0]) : null,
     eb: W.eb.map(e => [r1(e.x), r1(e.y), r1(e.vx), r1(e.vy), e.r]),
-    lo: W.lobs.map(o => [o.id, r1(o.x0), r1(o.y0), r1(o.x1), r1(o.y1), r2(o.t), r2(o.dur), o.r]),
     tg: W.tele.map(c => [c.id, r1(c.x), r1(c.y), c.r, r2(c.t), c.dur]),
     st: W.mode === 'end' ? W.stats : undefined,
     fx,
@@ -135,7 +134,7 @@ function packSnap(fx) {
 
 function applySnap(s) {
   if (!W.players.length) return;
-  W.t = s.tm; W.mode = s.mode; W.result = s.res; W.wave = s.wave; W.waveT = s.waveT;
+  W.t = s.tm; W.mode = s.mode; W.result = s.res; W.wave = s.wave; W.waveT = s.waveT; W.pending = new Array(s.pd || 0).fill(0);
   for (const a of s.p) {
     const p = playerBySlot(a[0]);
     if (!p) continue;
@@ -151,7 +150,6 @@ function applySnap(s) {
     W.boss = b;
   } else W.boss = null;
   W.eb = s.eb.map(a => ({ x: a[0], y: a[1], vx: a[2], vy: a[3], r: a[4] }));
-  W.lobs = s.lo.map(a => ({ id: a[0], x0: a[1], y0: a[2], x1: a[3], y1: a[4], t: a[5], dur: a[6], r: a[7] }));
   W.tele = s.tg.map(a => ({ id: a[0], x: a[1], y: a[2], r: a[3], t: a[4], dur: a[5] }));
   if (s.st) W.stats = s.st;
   const me = playerBySlot(Net.mySlot);
@@ -164,7 +162,6 @@ function applySnap(s) {
 // 隊友：兩次快照之間，子彈和計時照速度往前推
 function clientExtrapolate(dt) {
   for (const e of W.eb) { e.x += e.vx * dt; e.y += e.vy * dt; }
-  for (const o of W.lobs) o.t = Math.min(o.dur, o.t + dt);
   for (const c of W.tele) c.t += dt;
   for (const e of W.enemies) e.t += dt;
   if (W.boss && W.boss.m) W.boss.m.t += dt;
