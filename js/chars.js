@@ -25,19 +25,21 @@ const CHARS = {
     },
   },
   alch: {
-    name: '毒師', colors: ['poison', 'vuln'], hp: 100, speed: 235, look: 'alch',
-    role: '近身噴毒霧疊中毒，引爆附近的毒',
-    lmb: { kind: 'bash', name: '毒霧', every: 0.32, range: 115, arc: 1.9, dur: 0.24, hitAt: 0.07, dmg: 7, poison: 1, ignoreShield: 1, kb: 30, hitStop: 0.02 },
-    rmb: { kind: 'detonate', name: '引爆', cd: 8, r: 300, per: 3 },
+    name: '毒師', colors: ['poison', 'vuln'], hp: 85, speed: 235, look: 'alch',
+    role: '遠程丟毒瓶疊中毒；引爆只炸身邊的毒，要衝進去收割',
+    // cast：丟的動作多久（這段時間走路變慢，邊跑邊丟會被追上）
+    lmb: { kind: 'vial', name: '毒瓶', every: 0.5, cast: 0.3, range: 330, r: 52, dmg: 5, poison: 1, fly: 0.32 },
+    // 引爆以自己為中心：遠程佈毒、近身收割（不能一直躲在遠處）
+    rmb: { kind: 'detonate', name: '引爆', cd: 7, r: 190, per: 4 },
     desc(c) {
-      return [`左鍵 ${c.lmb.name}：往前噴 ${c.lmb.range}，敵人受 ${c.lmb.dmg} 傷害、中毒 +${c.lmb.poison} 層（毒不怕盾）`,
-        `右鍵 ${c.rmb.name}：${c.rmb.r} 內每隻敵人身上的毒一次爆掉，每層 ${c.rmb.per} 傷害（冷卻 ${c.rmb.cd} 秒）`];
+      return [`左鍵 ${c.lmb.name}：丟到準星（最遠 ${c.lmb.range}），半徑 ${c.lmb.r} 內敵人受 ${c.lmb.dmg} 傷害、中毒 +${c.lmb.poison} 層（毒不怕盾）`,
+        `右鍵 ${c.rmb.name}：自己身邊 ${c.rmb.r} 內每隻敵人身上的毒一次爆掉，每層 ${c.rmb.per} 傷害（冷卻 ${c.rmb.cd} 秒）`];
     },
   },
   guard: {
     name: '守衛', colors: ['weak', 'armor'], hp: 140, speed: 228, look: 'guard', shieldArc: 1.75,
     role: '盾擊上虛弱、打暈盾蟲；戰吼給隊友力量和護甲',
-    lmb: { kind: 'bash', name: '盾擊', every: 0.5, range: 72, arc: 1.9, dur: 0.3, hitAt: 0.1, dmg: 12, weak: 3, stun: 1.1, kb: 330, breakShield: 1 },
+    lmb: { kind: 'bash', name: '盾擊', every: 0.5, range: 72, arc: 1.9, dur: 0.3, hitAt: 0.1, dmg: 12, weak: 3, stun: 0.45, kb: 260, breakShield: 1 },
     rmb: { kind: 'roar', name: '戰吼', cd: 9, r: 240, str: 2, armor: 20, taunt: 3 },
     desc(c) {
       return [`左鍵 ${c.lmb.name}：${c.lmb.dmg} 傷害、虛弱 ${c.lmb.weak} 秒、把小怪打暈（盾蟲的盾也擋不住）`,

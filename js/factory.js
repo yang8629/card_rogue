@@ -178,7 +178,7 @@ const UNLOCKS = {
   alch: {
     poison: { name: '殘毒', keys: ['rmb'], vals: [40, 70], text: v => `引爆後，每隻敵人留下 ${v}% 的毒`,
       run(p, es, v) { for (const e of es) if (e.popped && !e.dead) { e.poison += Math.round(e.popped * v / 100); e.poisonBy = p.slot; } } },
-    vuln: { name: '蝕骨', keys: ['lmb'], vals: [1.5, 3], need: 6, text: (v, U) => `毒霧打中中毒 ${U.need} 層以上的敵人時，易傷 ${v} 秒`,
+    vuln: { name: '蝕骨', keys: ['lmb'], vals: [1.5, 3], need: 6, text: (v, U) => `毒瓶砸中中毒 ${U.need} 層以上的敵人時，易傷 ${v} 秒`,
       run(p, es, v, U) { for (const e of es) if (e.poison >= U.need) hitEnemy(e, 0, p.slot, Object.assign({ vuln: v }, NOHIT)); } },
     weak: { name: '麻痺', keys: ['rmb'], vals: [3, 5], text: v => `引爆炸到的敵人虛弱 ${v} 秒`,
       run(p, es, v) { for (const e of es) hitEnemy(e, 0, p.slot, Object.assign({ weak: v }, NOHIT)); } },
@@ -297,7 +297,7 @@ function facOp(slot, op) {
 function enterFactory() {
   const room = curRoom(), T = room && ROOM_TYPES[room.type];
   W.mode = 'factory';
-  W.eb = []; W.tele = []; W.facCd = {}; W.unCd = {}; W.pending = [];
+  W.eb = []; W.lobs = []; W.tele = []; W.facCd = {}; W.unCd = {}; W.pending = [];
   for (const p of W.players) {
     if (p.gone) continue;
     if (p.down) { p.down = false; p.rev = 0; p.hp = 0; }

@@ -15,15 +15,20 @@ function bot(G, p, b, t) {
   if (!es.length) { inp.mx = (G.CFG.ARENA.w / 2 - p.x) / 300; inp.my = (G.CFG.ARENA.h / 2 - p.y) / 300; return inp; }
   let e = es[0], bd = Infinity;
   for (const x of es) { const d = G.dist(x, p); if (d < bd) { bd = d; e = x; } }
-  const a = G.angTo(p, e); inp.aim = a; inp.ax = e.x; inp.ay = e.y;
-  const want = 50 + e.r;
+  let a = G.angTo(p, e); inp.aim = a; inp.ax = e.x; inp.ay = e.y;
+  // 毒師：平常保持距離丟毒瓶；引爆好了、附近毒夠多就衝進去炸
+  const R0 = C.rmb, poisoned = p.char === 'alch' ? es.filter(x => x.poison >= 3) : [];
+  const dive = p.char === 'alch' && p.cd <= 0 && poisoned.reduce((s, x) => s + x.poison, 0) >= 12;
+  let tgt = e;
+  if (dive) { tgt = poisoned.reduce((b0, x) => (G.dist(x, p) < G.dist(b0, p) ? x : b0)); a = G.angTo(p, tgt); bd = G.dist(tgt, p); }
+  const want = p.char === 'alch' ? (dive ? 60 : 280) : 50 + e.r;
   const radial = bd > want + 20 ? 1 : bd < want - 40 ? -1 : 0;
   inp.mx = Math.cos(a) * radial + Math.cos(a + Math.PI / 2) * b.side * 0.5; inp.my = Math.sin(a) * radial + Math.sin(a + Math.PI / 2) * b.side * 0.5;
   if (Math.random() < 0.005) b.side *= -1;
-  inp.lmb = bd < 110 + e.r;
+  inp.lmb = p.char === 'alch' ? bd < C.lmb.range + 40 : bd < 110 + e.r;
   if (p.char === 'blade') inp.rmb = bd < 230;
   if (p.char === 'guard') inp.rmb = bd < 200;
-  if (p.char === 'alch') inp.rmb = es.reduce((s, x) => s + (G.dist(x, p) < 560 ? x.poison : 0), 0) > 18;
+  if (p.char === 'alch') inp.rmb = dive && es.reduce((s, x) => s + (G.dist(x, p) < R0.r ? x.poison : 0), 0) >= 10;
   // 躲：附近有子彈、怪在蓄力、紅圈
   const danger = W.eb.some(x => Math.hypot(x.x - p.x, x.y - p.y) < 60) || es.some(x => x.st === 'wind' && G.dist(x, p) < 150 && x.t > 0.4) || W.tele.some(c => Math.hypot(c.x - p.x, c.y - p.y) < c.r + 10 && c.t > c.dur - 0.3);
   if (danger && Math.random() < 0.3) inp.dash = true;
@@ -31,7 +36,7 @@ function bot(G, p, b, t) {
 }
 
 const G0 = loadGame();
-let wins = 0; const times = [], waves = [], dmg = {}, assist = {}, lines = [], routes = [], unl = [];
+let wins = 0; const times = [], waves = [], dmg = {}, assist = {}, lines = [], routes = [], taken = {};
 for (let g = 0; g < N; g++) {
   const G = loadGame(), { W } = G;
   G.worldStart(TEAM.map((c, i) => ({ slot: i + 1, name: c, char: c })));
@@ -50,10 +55,10 @@ for (let g = 0; g < N; g++) {
   lines.push(W.players.map(p => p.char + '：' + (G.facDesc(p.slot).map(o => G.COLORS[o.k].st + ' ' + o.f.n + '格×' + o.f.stars + '★=' + o.f.score + '→' + o.f.v).join('、') || '（沒有效果）') + '；解鎖：' + (G.unlockList(p.slot).filter(o => o.tier).map(o => o.U.name + o.tier).join('、') || '無')).join(String.fromCharCode(10)));
   if (W.result && W.result.win) wins++;
   times.push(t); waves.push(W.wave); routes.push(G.Fac.rooms.map(r => r.boss ? '王' : G.ROOM_TYPES[r.type].name[0]).join(''));
-  for (const p of W.players) { dmg[p.char] = (dmg[p.char] || 0) + W.stats[p.slot].dmg; assist[p.char] = (assist[p.char] || 0) + W.stats[p.slot].assist; }
+  for (const p of W.players) { taken[p.char] = (taken[p.char] || 0) + W.stats[p.slot].taken; dmg[p.char] = (dmg[p.char] || 0) + W.stats[p.slot].dmg; assist[p.char] = (assist[p.char] || 0) + W.stats[p.slot].assist; }
 }
 console.log(`隊伍：${TEAM.join('＋')}，${N} 局：通關 ${wins}；平均 ${(times.reduce((a, b) => a + b, 0) / N).toFixed(0)} 秒；打到第幾間（0 起算，${G0.CFG.ROUTE.rooms} = 王）：${waves.join(',')}`);
 console.log('走過的路：' + routes.join(' '));
 console.log('最後一局的工廠：');
 console.log(lines[lines.length - 1]);
-console.log('每局平均傷害：' + Object.keys(dmg).map(k => `${k} ${(dmg[k] / N).toFixed(0)}（幫隊友多打 ${(assist[k] / N).toFixed(0)}）`).join('、'));
+console.log('每局平均傷害：' + Object.keys(dmg).map(k => `${k} ${(dmg[k] / N).toFixed(0)}（幫隊友多打 ${(assist[k] / N).toFixed(0)}，受傷 ${(taken[k] / N).toFixed(0)}）`).join('、'));

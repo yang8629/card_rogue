@@ -26,8 +26,8 @@ const CFG = {
     affinity: 0.6, same: 0.45,       // 板塊顏色：有多少機率是角色的主色、兩格同色的機率
     star1: 0.55, star2: 0.15,         // 一顆星、兩格都有星的機率
     // 分數換成效果：中毒、力量每幾分 1 層；易傷、虛弱每分幾秒；護甲每分幾點。max＝上限（跨工廠的大區塊分數會很高）
-    per: { poison: 5, vuln: 0.25, weak: 0.3, str: 6, armor: 1 },
-    max: { poison: 6, vuln: 5, weak: 5, str: 4, armor: 30 },
+    per: { poison: 5, vuln: 0.25, weak: 0.3, str: 6, armor: 0.5 },
+    max: { poison: 6, vuln: 5, weak: 5, str: 4, armor: 15 },
     buffCd: 3, buffR: 220,           // 力量、護甲：打中時給自己和多近的隊友，每人幾秒一次
     heal: 0.3,                       // 進工廠回幾成血（倒地的會站起來）
     unlock: [5, 9],                  // 招式變化：同色最大區塊滿幾格解鎖第 1、2 級（跨工廠相連的格子也算）

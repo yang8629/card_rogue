@@ -114,11 +114,13 @@ function renderFight(dt) {
   for (const c of W.tele) drawTele(ctx, c);
   for (const e of W.enemies) drawEnemyTelegraph(ctx, e, dt);
   if (W.boss && W.boss.hp > 0) drawBossTelegraph(ctx, W.boss);
+  for (const o of W.lobs) drawLobShadow(ctx, o);
   for (const [x, y, r] of CFG.PILLARS) drawPillar(ctx, x, y, r);
   for (const e of W.enemies) drawEnemy(ctx, e, dt);
   if (W.boss && W.boss.hp > 0) drawBoss(ctx, W.boss, dt);
   for (const p of W.players) drawPlayer(ctx, p, p === me, dt);
   drawBullets(ctx);
+  for (const o of W.lobs) drawLob(ctx, o);
   drawFx(ctx);
   for (const e of W.enemies) drawEnemyStatus(ctx, e);
   if (W.boss && W.boss.hp > 0) drawEnemyStatus(ctx, W.boss);
@@ -248,6 +250,8 @@ function drawPlayer(ctx, p, mine, dt) {
     ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ff8098'; ctx.fillText('倒地', e.x, e.y - 32);
     return;
   }
+  // 毒師：引爆好了就畫出引爆範圍（要走進去才炸得到）
+  if (mine && CHARS[p.char].rmb.kind === 'detonate' && p.cd <= 0) { ctx.strokeStyle = 'rgba(140,255,90,0.35)'; ctx.lineWidth = 2; ctx.setLineDash([8, 8]); ctx.beginPath(); ctx.arc(e.x, e.y, CHARS[p.char].rmb.r, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
   // 揮砍的刀光（畫在角色底下）
   if (anim) drawSlash(ctx, p, e, anim);
   if (p.str > 0) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, e.x, e.y, '#ff5a5a', 20, 0.35 + 0.1 * Math.sin(W.t * 8)); ctx.globalCompositeOperation = 'source-over'; }
@@ -383,7 +387,18 @@ function drawBullets(ctx) {
   for (const e of W.eb) { ctx.beginPath(); ctx.arc(e.x, e.y, e.r * 0.55, 0, 7); ctx.fill(); }
 }
 
+
 const lobPos = o => { const k = clamp(o.t / o.dur, 0, 1); return { x: lerp(o.x0, o.x1, k), y: lerp(o.y0, o.y1, k), h: Math.sin(Math.PI * k) * 50 }; };
+function drawLobShadow(ctx, o) {
+  const p = lobPos(o);
+  ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, 7, 4, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(140,255,90,0.35)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(o.x1, o.y1, CHARS.alch.lmb.r, 0, 7); ctx.stroke();
+}
+function drawLob(ctx, o) {
+  const p = lobPos(o);
+  ctx.fillStyle = '#3c5a3c'; ctx.strokeStyle = '#03050c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y - p.h, 6, 0, 7); ctx.fill(); ctx.stroke();
+  glow(ctx, p.x, p.y - p.h, '#8cff5a', 7);
+}
 
 function drawFx(ctx) {
   ctx.globalCompositeOperation = 'lighter';

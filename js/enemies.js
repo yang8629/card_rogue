@@ -5,9 +5,9 @@
 
 const ENEMIES = {
   mite: { name: '小蟲', hp: 22, r: 10, speed: 185, dmg: 6, ai: 'chase', every: 0.8 },
-  charger: { name: '衝撞蟲', hp: 70, r: 16, speed: 105, dmg: 16, ai: 'charge', reach: 290, wind: 0.65, dashSpeed: 640, dashTime: 0.4, rec: 0.9 },
+  charger: { name: '衝撞蟲', aim: 'far', hp: 70, r: 16, speed: 105, dmg: 16, ai: 'charge', reach: 290, wind: 0.65, dashSpeed: 640, dashTime: 0.4, rec: 0.9 },
   shield: { name: '盾蟲', hp: 110, r: 18, speed: 78, dmg: 14, ai: 'shield', turn: 2.0, arc: 2.2, reach: 74, wind: 0.55, swing: 1.9, rec: 0.75 },
-  spitter: { name: '射手蟲', hp: 45, r: 14, speed: 120, dmg: 9, ai: 'spit', keep: 340, every: 2.6, wind: 0.8, shots: 3, bulletSpeed: 470 },
+  spitter: { name: '射手蟲', aim: 'swap', hp: 45, r: 14, speed: 120, dmg: 9, ai: 'spit', keep: 340, every: 2.6, wind: 0.8, shots: 3, bulletSpeed: 470 },
 };
 
 // 房間種類：航線上每次從幾間選一間（看得到裡面有什麼蟲）
@@ -50,11 +50,19 @@ function makeChoices(depth) {
 }
 const roomList = room => (room.list || []).map(([k, n]) => `${ENEMIES[k].name}×${n}`).join('、');
 
-// 敵人找目標：被戰吼嘲諷的打守衛，不然打最近的活人
+// 敵人找目標：被戰吼嘲諷的打守衛；不然照表上的 aim：
+//   'far' 找最遠的（衝撞蟲專衝後排，遠程不能一直躲在隊友後面）；'swap' 每幾秒隨機換一個；沒寫就打最近的
+const AIM_SWAP = 4;
 function enemyTarget(e) {
   if (e.taunt > 0) { const p = playerBySlot(e.tauntBy); if (p && !p.down && !p.gone) return p; }
+  const ps = alivePlayers(), T = ENEMIES[e.type] || {};
+  if (!ps.length) return null;
+  if (T.aim === 'far' && e.st === 'move') e.tgt = ps.reduce((b, p) => (dist(p, e) > dist(b, e) ? p : b)).slot;
+  else if (T.aim === 'swap' && !((e.tgtT -= 1 / 60) > 0)) { e.tgt = pick(ps).slot; e.tgtT = AIM_SWAP; }
+  const t = e.tgt && ps.find(p => p.slot === e.tgt);
+  if (t) return t;
   let best = null, bd = Infinity;
-  for (const p of alivePlayers()) { const d = dist(p, e); if (d < bd) { bd = d; best = p; } }
+  for (const p of ps) { const d = dist(p, e); if (d < bd) { bd = d; best = p; } }
   return best;
 }
 

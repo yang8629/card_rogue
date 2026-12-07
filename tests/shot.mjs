@@ -56,7 +56,7 @@ async function fight(ms) {
     const t = await nearest();
     if (t) {
       await page.mouse.move(t.x, t.y);
-      const far = t.d > 90, near = t.d < 40;
+      const far = t.d > (CH === 'alch' ? 330 : 90), near = t.d < (CH === 'alch' ? 220 : 40);
       const sx = t.x - 720, sy = t.y - 450, k = far ? 1 : near ? -1 : 0;
       for (const [key, on] of [['d', sx * k > 20], ['a', sx * k < -20], ['s', sy * k > 20], ['w', sy * k < -20]]) await (on ? page.keyboard.down(key) : page.keyboard.up(key));
       if (Math.random() < 0.08) { await page.mouse.down({ button: 'right' }); await page.mouse.up({ button: 'right' }); }

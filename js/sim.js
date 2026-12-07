@@ -7,7 +7,7 @@
 const W = {
   mode: 'idle',      // 'factory'（工廠）| 'fight' | 'end'
   facCd: {},   // 工廠增益（力量、護甲）的冷卻：每人幾秒一次
-  t: 0, players: [], enemies: [], boss: null, eb: [], tele: [],
+  t: 0, players: [], enemies: [], boss: null, eb: [], lobs: [], tele: [],
   wave: -1, waveT: 0, started: false, pending: [], hpMul: 1, nextId: 1, stats: {}, result: null,
   onFx: null, onLocalFx: null,
   report: null,      // (p, msg)：自己的招打中誰 → 交給房主（單人、房主直接 applyAct）
@@ -20,7 +20,7 @@ const A = CFG.ARENA, S = CFG.STATUS;
 
 function worldStart(roster) {
   const n = roster.length;
-  Object.assign(W, { mode: 'fight', t: 0, enemies: [], boss: null, eb: [], tele: [], wave: -1, waveT: 1.2, nextId: 1, result: null, hpMul: 1 + CFG.HP_PER_PLAYER * (n - 1), facCd: {}, unCd: {}, started: false, pending: [] });
+  Object.assign(W, { mode: 'fight', t: 0, enemies: [], boss: null, eb: [], lobs: [], tele: [], wave: -1, waveT: 1.2, nextId: 1, result: null, hpMul: 1 + CFG.HP_PER_PLAYER * (n - 1), facCd: {}, unCd: {}, started: false, pending: [] });
   W.players = roster.map((r, i) => {
     const ch = CHARS[r.char] ? r.char : 'blade', C = CHARS[ch];
     return {
@@ -113,7 +113,7 @@ function giveStr(p, n, by) {
 }
 
 // ---------- 套用玩家的招（房主） ----------
-// m = { k: 'hit', key, ids, a } | { k: 'detonate' } | { k: 'roar' }
+// m = { k: 'hit', key, ids, a } | { k: 'vial', tx, ty } | { k: 'detonate' } | { k: 'roar' }
 const ACT_APPLY = {
   hit(p, m) {
     const def = attackDef(p.char, m.key);
@@ -129,6 +129,10 @@ const ACT_APPLY = {
       hitEnemy(e, def.dmg, p.slot, Object.assign({ from }, def));
     }
     applyFac(p, got, m.key);
+  },
+  vial(p, m) {
+    const L = CHARS.alch.lmb, tx = +m.tx || p.x, ty = +m.ty || p.y, d = Math.hypot(tx - p.x, ty - p.y), k = d > L.range ? L.range / d : 1;
+    W.lobs.push({ id: nid(), slot: p.slot, x0: p.x, y0: p.y, x1: p.x + (tx - p.x) * k, y1: p.y + (ty - p.y) * k, t: 0, dur: L.fly });
   },
   detonate(p) {
     const D = CHARS.alch.rmb, r = D.r, got = [];
@@ -216,6 +220,10 @@ function startLmb(p, C) {
   } else if (L.kind === 'bash') {
     p.lmbCd = L.every;
     p.act = { kind: 'swing', key: 'lmb', def: L, t: 0, dur: L.dur, a, done: false };
+  } else if (L.kind === 'vial') {
+    p.lmbCd = L.every;
+    p.act = { kind: 'throw', key: 'lmb', t: 0, dur: L.cast, a };
+    report(p, { k: 'vial', tx: Math.round(p.aimX), ty: Math.round(p.aimY) });
   }
   emitLocal({ k: 'act', s: p.slot, key: p.act.key, a: +a.toFixed(2) });
 }
@@ -307,6 +315,7 @@ function worldUpdate(dt) {
   separate();
   if (W.boss && W.boss.hp > 0) updateBoss(dt);
   W.enemies = W.enemies.filter(e => !e.dead);
+  updateLobs(dt);
   updateBullets(dt);
   updateTele(dt);
   updateRevive(dt);
@@ -360,6 +369,20 @@ function separate() {
     const a = L[i], b = L[j], d = Math.hypot(a.x - b.x, a.y - b.y), R = a.r + b.r;
     if (d < R && d > 0.01) { const k = (R - d) / d * 0.5, ox = (a.x - b.x) * k, oy = (a.y - b.y) * k; a.x += ox / 2; a.y += oy / 2; b.x -= ox / 2; b.y -= oy / 2; }
   }
+}
+
+function updateLobs(dt) {
+  const L = CHARS.alch.lmb;
+  for (const o of W.lobs) {
+    o.t += dt;
+    if (o.t < o.dur) continue;
+    o.done = true;
+    const r = L.r, got = [];
+    emitFx({ k: 'splash', x: Math.round(o.x1), y: Math.round(o.y1), r });
+    for (const e of allEnemies()) if (Math.hypot(e.x - o.x1, e.y - o.y1) < r + e.r) { hitEnemy(e, L.dmg, o.slot, { poison: L.poison, ignoreShield: 1 }); got.push(e); }
+    applyFac(playerBySlot(o.slot), got, 'lmb');
+  }
+  W.lobs = W.lobs.filter(o => !o.done);
 }
 
 function updateBullets(dt) {
