@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>機關盡出（原型）</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05070f; color: #dfe6ff; font-family: "Microsoft JhengHei", "PingFang TC", sans-serif; }
+  #cv { position: fixed; inset: 0; cursor: none; }
+  .screen { position: fixed; inset: 0; display: none; overflow: auto; padding: 28px; background: rgba(5, 7, 15, 0.55); }
+  .screen.on { display: block; }
+  h1 { font-size: 44px; margin: 0 0 6px; letter-spacing: 2px; color: #fff; text-shadow: 0 0 18px #ff3d7f; }
+  h2 { margin: 0 0 10px; font-size: 18px; color: #9fb4ff; }
+  button { font: inherit; font-weight: bold; color: #fff; background: #23305a; border: 2px solid #4fd1ff; border-radius: 6px; padding: 8px 16px; cursor: pointer; }
+  button:hover { background: #2f4180; }
+  button:disabled { opacity: 0.4; cursor: default; }
+  input { font: inherit; color: #fff; background: #10172c; border: 2px solid #34406a; border-radius: 6px; padding: 8px 10px; }
+  .dim { color: #7d88a8; }
+  /* 選單 */
+  #menu .box { max-width: 520px; margin: 9vh auto 0; background: rgba(12, 17, 34, 0.92); border: 2px solid #2b3a66; border-radius: 12px; padding: 28px; }
+  #menu .row { display: flex; gap: 10px; margin-top: 14px; align-items: center; }
+  #menu .row > * { flex: 1; }
+  #menu .keys { margin-top: 22px; font-size: 14px; line-height: 1.8; color: #aab4d4; }
+  #menuMsg { color: #ff8098; margin-top: 12px; min-height: 1.2em; }
+  /* 大廳 */
+  #lobby .wrap { display: grid; grid-template-columns: 1.3fr 1fr; gap: 20px; max-width: 1280px; margin: 0 auto; }
+  .panel { background: rgba(12, 17, 34, 0.92); border: 2px solid #2b3a66; border-radius: 12px; padding: 16px; }
+  #chars { display: grid; grid-template-columns: 1fr; gap: 10px; }
+  .char { padding: 12px 14px; border: 2px solid #26304f; border-radius: 10px; background: #0e1426; cursor: pointer; }
+  .char:hover { border-color: #4fd1ff; } .char.on { border-color: #ffd84d; background: #1b2240; }
+  .char .cn { font-size: 20px; font-weight: 900; color: #fff; } .char .cr { color: #ffd84d; font-size: 13px; margin: 2px 0 6px; }
+  .char .cd { color: #b9c3e3; font-size: 13px; line-height: 1.6; }
+  #statusInfo { font-size: 13px; line-height: 1.75; color: #b9c3e3; margin-top: 14px; }
+  .mate { padding: 8px 0; border-bottom: 1px solid #222c4a; }
+  .mate i { font-style: normal; font-size: 12px; color: #7d88a8; margin-left: 6px; }
+  .mate i.ok { color: #6bff8f; }
+  #roomCode { font-size: 18px; } #roomCode b { font-size: 26px; color: #ffd84d; letter-spacing: 4px; }
+  #netStatus { font-size: 13px; color: #7d88a8; margin: 4px 0 10px; }
+  .bar { display: flex; gap: 10px; justify-content: space-between; align-items: center; }
+  #go { font-size: 20px; padding: 12px 26px; border-color: #ff3d7f; background: #5a1530; }
+  /* 結算 */
+  #result .box { max-width: 900px; margin: 7vh auto 0; background: rgba(12, 17, 34, 0.94); border: 2px solid #2b3a66; border-radius: 12px; padding: 26px; }
+  #resTitle { font-size: 40px; font-weight: 900; } #resTitle.win { color: #ffd84d; } #resTitle.lose { color: #ff5470; }
+  #resTable { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 15px; }
+  #resTable th, #resTable td { padding: 7px 8px; text-align: right; border-bottom: 1px solid #222c4a; }
+  #resTable th:first-child, #resTable td:first-child { text-align: left; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="menu" class="screen">
+  <div class="box">
+    <h1>機關盡出</h1>
+    <div class="dim">原型：選一個角色，跟朋友用共用狀態互相變強，打兩波小怪和蟲母</div>
+    <div class="row"><label style="flex:0 0 auto">名字</label><input id="name" maxlength="10"></div>
+    <div class="row"><button id="solo">單人練習</button><button id="hostBtn">開房間</button></div>
+    <div class="row"><input id="code" maxlength="4" placeholder="房號（4 碼）" style="text-transform:uppercase"><button id="joinBtn">加入</button></div>
+    <div id="menuMsg"></div>
+    <div class="keys">
+      WASD 移動　滑鼠瞄準　左鍵普攻（按住連續出招）　右鍵技能<br>
+      Space 衝刺（衝刺中不會受傷，可以取消揮砍）<br>
+      紅色的地方＝敵人要打過來了：看到就閃<br>
+      隊友倒地：靠近他就能救起來
+    </div>
+  </div>
+</div>
+
+<div id="lobby" class="screen">
+  <div class="wrap">
+    <div class="panel">
+      <h2>選角色（點一下）</h2>
+      <div id="chars"></div>
+    </div>
+    <div>
+      <div class="panel">
+        <div id="roomCode"></div>
+        <div id="netStatus"></div>
+        <div id="team"></div>
+        <div class="bar" style="margin-top:14px"><button id="back">離開</button><button id="go">出發！</button></div>
+      </div>
+      <div class="panel" style="margin-top:16px"><div id="statusInfo"></div></div>
+    </div>
+  </div>
+</div>
+
+<div id="result" class="screen">
+  <div class="box">
+    <div id="resTitle"></div>
+    <div id="resSub" class="dim"></div>
+    <table id="resTable"></table>
+    <div class="dim" style="font-size:13px">幫隊友多打：你上的易傷、你給的力量，讓隊友多打出來的傷害</div>
+    <div class="bar" style="margin-top:20px"><button id="resMenu">回選單</button><span id="resWait" class="dim">等房主按「再打一次」</span><button id="again">再打一次</button></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/chars.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/enemies.js"></script>
+<script src="js/boss.js"></script>
+<script src="js/net.js"></script>
+<script src="js/input.js"></script>
+<script src="js/render.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

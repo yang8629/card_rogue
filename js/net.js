@@ -1,0 +1,170 @@
+// 機關盡出 · net.js：多人連線（PeerJS 點對點）
+//   房主：跑整個世界（敵人、王、子彈、狀態、傷害），每秒 30 次把快照傳給隊友
+//   隊友：自己的角色在自己電腦上動、出招判定也自己算（看到什麼就打到什麼），把「打中誰」送給房主套用
+'use strict';
+
+const Net = {
+  role: null,        // null = 單人；'host'；'client'
+  peer: null, conn: null, peers: [],   // 房主：peers = [{ conn, slot }]
+  code: '', mySlot: 1, acc: 0, fxBuf: [],
+  onLobby: null, onStart: null, onToLobby: null, onClose: null, onStatus: null,
+
+  active() { return !!this.role; },
+  isClient() { return this.role === 'client'; },
+  newCode() { const C = CFG.NET.codeChars; let s = ''; for (let i = 0; i < CFG.NET.codeLen; i++) s += C[Math.floor(Math.random() * C.length)]; return s; },
+
+  host() {
+    this.leave();
+    this.role = 'host'; this.mySlot = 1; this.code = this.newCode();
+    this.status('開房中…');
+    const peer = this.peer = new Peer(CFG.NET.prefix + this.code);
+    peer.on('open', () => this.status(`房號 ${this.code}：把房號給朋友`));
+    peer.on('error', err => { if (err.type === 'unavailable-id') return this.host(); this.status('連線錯誤：' + err.type); });
+    peer.on('connection', conn => {
+      conn.on('open', () => {
+        const used = [1, ...this.peers.map(q => q.slot)];
+        let slot = 2; while (used.includes(slot)) slot++;
+        if (slot > CFG.MAX_PLAYERS || App.screen === 'fight') { conn.send({ t: 'full', why: slot > CFG.MAX_PLAYERS ? '房間滿了' : '戰鬥進行中，等這場打完再加入' }); setTimeout(() => conn.close(), 300); return; }
+        const q = { conn, slot };
+        this.peers.push(q);
+        conn.send({ t: 'welcome', slot });
+        conn.on('data', m => this.onHostMsg(q, m));
+        conn.on('close', () => this.dropPeer(q));
+        conn.on('error', () => this.dropPeer(q));
+      });
+    });
+  },
+
+  join(code) {
+    this.leave();
+    this.role = 'client'; this.code = code.toUpperCase().trim();
+    this.status('連線中…');
+    const peer = this.peer = new Peer();
+    peer.on('error', err => this.status('連線錯誤：' + err.type));
+    peer.on('open', () => {
+      const conn = this.conn = peer.connect(CFG.NET.prefix + this.code, { reliable: true });
+      const t = setTimeout(() => { if (!conn.open) this.status('找不到房間（房號對嗎？）'); }, 8000);
+      conn.on('open', () => { clearTimeout(t); this.status('已加入房間 ' + this.code); });
+      conn.on('data', m => this.onClientMsg(m));
+      conn.on('close', () => { const was = this.role; this.leave(); if (was && this.onClose) this.onClose('房主離開了'); });
+    });
+  },
+
+  leave() {
+    try { if (this.conn) this.conn.close(); } catch (e) {}
+    for (const q of this.peers) try { q.conn.close(); } catch (e) {}
+    try { if (this.peer) this.peer.destroy(); } catch (e) {}
+    Object.assign(this, { role: null, peer: null, conn: null, peers: [], code: '', mySlot: 1, fxBuf: [] });
+  },
+
+  status(s) { if (this.onStatus) this.onStatus(s); },
+  send(m) { try { if (this.conn && this.conn.open) this.conn.send(m); } catch (e) {} },
+  broadcast(m) { for (const q of this.peers) try { if (q.conn.open) q.conn.send(m); } catch (e) {} },
+
+  dropPeer(q) {
+    if (!this.peers.includes(q)) return;
+    this.peers = this.peers.filter(x => x !== q);
+    Lobby.remove(q.slot);
+    const p = playerBySlot(q.slot);
+    if (p && W.mode === 'fight') { p.gone = true; emitFx({ k: 'left', s: q.slot }); }
+    this.broadcastLobby();
+  },
+
+  // ---------- 房主收到 ----------
+  onHostMsg(q, m) {
+    if (!m || typeof m !== 'object') return;
+    if (m.t === 'load') { Lobby.set(q.slot, m.name, m.char, m.ready); this.broadcastLobby(); return; }
+    const p = playerBySlot(q.slot);
+    if (!p || W.mode !== 'fight') return;
+    if (m.t === 'in') {
+      if (!p.down) { p.x = clamp(+m.x || 0, 0, A.w); p.y = clamp(+m.y || 0, 0, A.h); }
+      p.aim = +m.a || 0; p.dInv = +m.di || 0;
+    } else if (m.t === 'act') applyAct(p, m.m);           // 隊友的招打中誰
+    else if (m.t === 'anim') emitFx({ k: 'act', s: p.slot, key: String(m.key), a: +m.a || 0 });   // 隊友出招的動作：轉給其他人畫
+  },
+  broadcastLobby() { if (this.role === 'host') this.broadcast({ t: 'lobby', list: Lobby.list }); if (this.onLobby) this.onLobby(); },
+  startFight(roster) { this.broadcast({ t: 'start', roster }); },
+  toLobby() { this.broadcast({ t: 'toLobby' }); },
+
+  // ---------- 隊友收到 ----------
+  onClientMsg(m) {
+    if (!m || typeof m !== 'object') return;
+    if (m.t === 'welcome') { this.mySlot = m.slot; Lobby.sendMine(); }
+    else if (m.t === 'full') { this.leave(); if (this.onClose) this.onClose(m.why); }
+    else if (m.t === 'lobby') { Lobby.list = m.list; if (this.onLobby) this.onLobby(); }
+    else if (m.t === 'start') { if (this.onStart) this.onStart(m.roster); }
+    else if (m.t === 'toLobby') { if (this.onToLobby) this.onToLobby(); }
+    else if (m.t === 's') applySnap(m);
+  },
+
+  // 每幀：房主送快照，隊友送自己的位置
+  tick(dt) {
+    if (!this.role || W.mode === 'idle') return;
+    this.acc += dt;
+    if (this.acc < CFG.NET.rate) return;
+    this.acc = 0;
+    if (this.role === 'host') { const s = packSnap(this.fxBuf); this.fxBuf = []; this.broadcast(s); }
+    else {
+      const p = playerBySlot(this.mySlot);
+      if (p) this.send({ t: 'in', x: Math.round(p.x), y: Math.round(p.y), a: +p.aim.toFixed(3), di: +(p.dInv || 0).toFixed(2) });
+    }
+  },
+  queueFx(ev) { if (this.role === 'host' && this.peers.length && this.fxBuf.length < 300) this.fxBuf.push(ev); },
+};
+
+// ---------- 快照 ----------
+const r1 = v => Math.round(v), r2 = v => Math.round(v * 100) / 100;
+const packEnemy = e => [e.id, e.type, r1(e.x), r1(e.y), r2(e.a), r1(e.hp), e.maxhp, e.st, r2(e.t), r2(e.stun), r2(e.vuln), r2(e.weak), e.poison, r2(e.spawnT), r2(e.taunt), e.tauntBy || 0];
+const unpackEnemy = a => ({ id: a[0], type: a[1], x: a[2], y: a[3], a: a[4], hp: a[5], maxhp: a[6], st: a[7], t: a[8], stun: a[9], vuln: a[10], weak: a[11], poison: a[12], spawnT: a[13], taunt: a[14], tauntBy: a[15], r: a[1] === 'boss' ? CFG.BOSS.r : ENEMIES[a[1]].r });
+function packSnap(fx) {
+  const b = W.boss;
+  return {
+    t: 's', tm: r2(W.t), mode: W.mode, res: W.result, wave: W.wave, waveT: r2(W.waveT),
+    p: W.players.map(p => [p.slot, r1(p.x), r1(p.y), r2(p.aim), Math.ceil(p.hp), p.down ? 1 : 0, r2(p.rev), p.gone ? 1 : 0, r2(p.inv), p.str, r2(p.strT), Math.round(p.armor)]),
+    e: W.enemies.map(packEnemy),
+    b: b ? packEnemy(b).concat([b.phase, b.m ? b.m.id : '', b.m ? b.m.st : '', b.m ? r2(b.m.t) : 0, b.m && b.m.a != null ? r2(b.m.a) : 0]) : null,
+    eb: W.eb.map(e => [r1(e.x), r1(e.y), r1(e.vx), r1(e.vy), e.r]),
+    lo: W.lobs.map(o => [o.id, r1(o.x0), r1(o.y0), r1(o.x1), r1(o.y1), r2(o.t), r2(o.dur)]),
+    tg: W.tele.map(c => [c.id, r1(c.x), r1(c.y), c.r, r2(c.t), c.dur]),
+    st: W.mode === 'end' ? W.stats : undefined,
+    fx,
+  };
+}
+
+function applySnap(s) {
+  if (!W.players.length) return;
+  W.t = s.tm; W.mode = s.mode; W.result = s.res; W.wave = s.wave; W.waveT = s.waveT;
+  for (const a of s.p) {
+    const p = playerBySlot(a[0]);
+    if (!p) continue;
+    const mine = a[0] === Net.mySlot;
+    if (!mine || a[5]) { p.x = a[1]; p.y = a[2]; }   // 自己的位置自己算；倒地時照房主的
+    if (!mine) p.aim = a[3];
+    Object.assign(p, { hp: a[4], down: !!a[5], rev: a[6], gone: !!a[7], inv: a[8], str: a[9], strT: a[10], armor: a[11] });
+  }
+  W.enemies = s.e.map(unpackEnemy);
+  if (s.b) {
+    const b = unpackEnemy(s.b);
+    b.phase = s.b[16]; b.m = s.b[17] ? { id: s.b[17], st: s.b[18], t: s.b[19], a: s.b[20] } : null;
+    W.boss = b;
+  } else W.boss = null;
+  W.eb = s.eb.map(a => ({ x: a[0], y: a[1], vx: a[2], vy: a[3], r: a[4] }));
+  W.lobs = s.lo.map(a => ({ id: a[0], x0: a[1], y0: a[2], x1: a[3], y1: a[4], t: a[5], dur: a[6] }));
+  W.tele = s.tg.map(a => ({ id: a[0], x: a[1], y: a[2], r: a[3], t: a[4], dur: a[5] }));
+  if (s.st) W.stats = s.st;
+  const me = playerBySlot(Net.mySlot);
+  for (const ev of s.fx || []) {
+    if (ev.k === 'push' && me && ev.s === Net.mySlot) { me.kx += ev.vx; me.ky += ev.vy; }
+    Fx.add(ev);
+  }
+}
+
+// 隊友：兩次快照之間，子彈和計時照速度往前推
+function clientExtrapolate(dt) {
+  for (const e of W.eb) { e.x += e.vx * dt; e.y += e.vy * dt; }
+  for (const o of W.lobs) o.t = Math.min(o.dur, o.t + dt);
+  for (const c of W.tele) c.t += dt;
+  for (const e of W.enemies) e.t += dt;
+  if (W.boss && W.boss.m) W.boss.m.t += dt;
+  W.t += dt;
+}

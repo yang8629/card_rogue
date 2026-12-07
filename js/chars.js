@@ -1,0 +1,57 @@
+// 機關盡出 · chars.js：角色表
+//   每個角色：血量、速度、左鍵（lmb）、右鍵（rmb）；招的差別寫在表裡，流程（sim.js 的 stepPlayer／applyAct）只查表
+//   招的欄位：dmg 傷害、range 距離、arc 揮砍角度（弧度）、dur 動作多久、hitAt 第幾秒判定、lunge 往前衝多遠
+//            狀態：vuln 易傷秒數、weak 虛弱秒數、poison 中毒層數、stun 暈幾秒、kb 擊退力道
+'use strict';
+
+const CHARS = {
+  blade: {
+    name: '劍士', hp: 110, speed: 255, look: 'blade',
+    role: '近戰連段，第三下重擊給敵人上易傷',
+    lmb: {
+      kind: 'combo', name: '三段斬', window: 0.42,
+      steps: [
+        { dmg: 14, range: 82, arc: 2.1, dur: 0.24, hitAt: 0.08, lunge: 60 },
+        { dmg: 14, range: 82, arc: 2.1, dur: 0.24, hitAt: 0.08, lunge: 60 },
+        { dmg: 30, range: 98, arc: 2.7, dur: 0.38, hitAt: 0.15, lunge: 110, vuln: 3, stun: 0.45, kb: 280, heavy: 1 },
+      ],
+    },
+    rmb: { kind: 'dashslash', name: '突進斬', cd: 5, dist: 250, dur: 0.16, dmg: 26, width: 46, vuln: 2 },
+    desc(c) {
+      const s = c.lmb.steps;
+      return [`左鍵 ${c.lmb.name}：${s[0].dmg}／${s[1].dmg}／${s[2].dmg}，第三下上易傷 ${s[2].vuln} 秒、把小怪打暈`,
+        `右鍵 ${c.rmb.name}：往前衝 ${c.rmb.dist}，沿路的敵人受 ${c.rmb.dmg} 傷害、易傷 ${c.rmb.vuln} 秒（冷卻 ${c.rmb.cd} 秒，衝的時候不會受傷）`];
+    },
+  },
+  alch: {
+    name: '毒師', hp: 85, speed: 245, look: 'alch',
+    role: '遠程丟毒瓶疊中毒，引爆全場的毒',
+    lmb: { kind: 'vial', name: '毒瓶', every: 0.42, range: 430, r: 58, dmg: 6, poison: 2, fly: 0.3 },
+    rmb: { kind: 'detonate', name: '引爆', cd: 7, r: 560, per: 4 },
+    desc(c) {
+      return [`左鍵 ${c.lmb.name}：丟到準星，半徑 ${c.lmb.r} 內敵人受 ${c.lmb.dmg} 傷害、中毒 +${c.lmb.poison} 層（毒不怕盾）`,
+        `右鍵 ${c.rmb.name}：${c.rmb.r} 內每隻敵人身上的毒一次爆掉，每層 ${c.rmb.per} 傷害（冷卻 ${c.rmb.cd} 秒）`];
+    },
+  },
+  guard: {
+    name: '守衛', hp: 140, speed: 228, look: 'guard', shieldArc: 1.75,
+    role: '盾擊上虛弱、打暈盾蟲；戰吼給隊友力量和護甲',
+    lmb: { kind: 'bash', name: '盾擊', every: 0.5, range: 72, arc: 1.9, dur: 0.3, hitAt: 0.1, dmg: 12, weak: 3, stun: 1.1, kb: 330, breakShield: 1 },
+    rmb: { kind: 'roar', name: '戰吼', cd: 9, r: 240, str: 2, armor: 20, taunt: 3 },
+    desc(c) {
+      return [`左鍵 ${c.lmb.name}：${c.lmb.dmg} 傷害、虛弱 ${c.lmb.weak} 秒、把小怪打暈（盾蟲的盾也擋不住）`,
+        `右鍵 ${c.rmb.name}：${c.rmb.r} 內的隊友（含自己）力量 +${c.rmb.str}、護甲 +${c.rmb.armor}；附近敵人改打你 ${c.rmb.taunt} 秒（冷卻 ${c.rmb.cd} 秒）`,
+        `被動：盾牌擋下正面飛來的子彈`];
+    },
+  },
+};
+const CHAR_IDS = Object.keys(CHARS);
+// 招的代號（打中時回報給房主用）→ 招的資料
+function attackDef(ch, key) {
+  const c = CHARS[ch];
+  if (!c) return null;
+  if (key === 'rmb') return c.rmb;
+  if (key === 'lmb') return c.lmb;
+  const m = /^lmb(\d)$/.exec(key);
+  return m && c.lmb.steps ? c.lmb.steps[Number(m[1])] : null;
+}

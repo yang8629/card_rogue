@@ -1,0 +1,6 @@
+{
+  "name": "bossdump-tests",
+  "private": true,
+  "description": "打王原型的模擬與截圖：第一次先 npm install",
+  "devDependencies": { "puppeteer-core": "25.12.0" }
+}

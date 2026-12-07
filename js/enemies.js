@@ -1,0 +1,122 @@
+// 機關盡出 · enemies.js：小怪表、行動（AI）、波次
+//   每種怪的差別寫在 ENEMIES（數值＋ai 名稱），行動寫在 ENEMY_AI；流程只查表
+//   e.st：'move' 走位 → 'wind' 蓄力（畫預兆） → 'act' 出招 → 'rec' 收招（破綻）
+'use strict';
+
+const ENEMIES = {
+  mite: { name: '小蟲', hp: 22, r: 10, speed: 165, dmg: 6, ai: 'chase', every: 0.8 },
+  charger: { name: '衝撞蟲', hp: 70, r: 16, speed: 105, dmg: 16, ai: 'charge', reach: 290, wind: 0.65, dashSpeed: 640, dashTime: 0.4, rec: 0.9 },
+  shield: { name: '盾蟲', hp: 110, r: 18, speed: 78, dmg: 14, ai: 'shield', turn: 2.0, arc: 2.2, reach: 74, wind: 0.55, swing: 1.9, rec: 0.75 },
+  spitter: { name: '射手蟲', hp: 45, r: 14, speed: 120, dmg: 9, ai: 'spit', keep: 340, every: 2.6, wind: 0.8, shots: 3, bulletSpeed: 470 },
+};
+
+// 每一波：[種類, 幾隻（1 人時）]；人越多隻數越多
+const WAVES = [
+  { name: '第 1 波', list: [['charger', 2], ['spitter', 1], ['mite', 5]] },
+  { name: '第 2 波', list: [['shield', 2], ['charger', 1], ['spitter', 2], ['mite', 3]] },
+  { name: '蟲母', boss: true },
+];
+
+// 敵人找目標：被戰吼嘲諷的打守衛，不然打最近的活人
+function enemyTarget(e) {
+  if (e.taunt > 0) { const p = playerBySlot(e.tauntBy); if (p && !p.down && !p.gone) return p; }
+  let best = null, bd = Infinity;
+  for (const p of alivePlayers()) { const d = dist(p, e); if (d < bd) { bd = d; best = p; } }
+  return best;
+}
+
+function walk(e, a, sp, dt) { e.x += Math.cos(a) * sp * dt; e.y += Math.sin(a) * sp * dt; }
+
+const ENEMY_AI = {
+  chase(e, T, t, dt) {
+    const a = angTo(e, t); e.a = a;
+    if (dist(e, t) > e.r + t.r + 2) walk(e, a, T.speed, dt);
+    else if (e.cd <= 0) { e.cd = T.every; hurtPlayer(t, T.dmg, e); }
+  },
+  charge(e, T, t, dt) {
+    if (e.st === 'move') {
+      e.a = angTo(e, t); walk(e, e.a, T.speed, dt);
+      if (dist(e, t) < T.reach && e.cd <= 0) { e.st = 'wind'; e.t = 0; e.hit = {}; }
+    } else if (e.st === 'wind') {
+      if (e.t < T.wind * 0.7) e.a = angTo(e, t);   // 最後 30% 鎖定方向，留時間給玩家閃
+      if (e.t >= T.wind) { e.st = 'act'; e.t = 0; }
+    } else if (e.st === 'act') {
+      walk(e, e.a, T.dashSpeed, dt);
+      for (const p of alivePlayers()) if (!e.hit[p.slot] && dist(p, e) < p.r + e.r) { if (hurtPlayer(p, T.dmg, e)) { e.hit[p.slot] = 1; pushPlayer(p, e.x, e.y, 420); } }
+      if (e.t >= T.dashTime || e.bumped) { e.st = 'rec'; e.t = 0; }
+    } else if (e.t >= T.rec) { e.st = 'move'; e.cd = 1.2; }
+  },
+  shield(e, T, t, dt) {
+    // 轉身很慢：繞到側面就打得到
+    const want = angTo(e, t);
+    e.a += clamp(angDiff(e.a, want), -T.turn * dt, T.turn * dt);
+    if (e.st === 'move') {
+      if (dist(e, t) > T.reach - 10) walk(e, e.a, T.speed, dt);
+      if (dist(e, t) < T.reach + t.r && e.cd <= 0) { e.st = 'wind'; e.t = 0; }
+    } else if (e.st === 'wind') {
+      if (e.t >= T.wind) {
+        e.st = 'act'; e.t = 0;
+        for (const p of alivePlayers()) if (dist(p, e) < T.reach + p.r + 6 && Math.abs(angDiff(e.a, angTo(e, p))) < T.swing / 2) hurtPlayer(p, T.dmg, e);
+        emitFx({ k: 'eswing', x: Math.round(e.x), y: Math.round(e.y), a: +e.a.toFixed(2), r: T.reach, arc: T.swing });
+      }
+    } else if (e.st === 'act') { if (e.t > 0.1) { e.st = 'rec'; e.t = 0; } }
+    else if (e.t >= T.rec) { e.st = 'move'; e.cd = 0.6; }
+  },
+  spit(e, T, t, dt) {
+    const d = dist(e, t), a = angTo(e, t);
+    if (e.st === 'move') {
+      e.a = a;
+      const fwd = d > T.keep + 60 ? 1 : d < T.keep - 60 ? -1 : 0;
+      e.side = e.side || (Math.random() < 0.5 ? 1 : -1);
+      walk(e, a + (fwd === 0 ? Math.PI / 2 * e.side : fwd < 0 ? Math.PI : 0), T.speed * (fwd === 0 ? 0.5 : 1), dt);
+      if (e.cd <= 0 && d < T.keep + 220) { e.st = 'wind'; e.t = 0; e.shot = 0; }
+    } else if (e.st === 'wind') {
+      if (e.t < T.wind * 0.75) e.a = a;      // 瞄準線跟著玩家，最後一段鎖定
+      if (e.t >= T.wind) { e.st = 'act'; e.t = 0; }
+    } else if (e.st === 'act') {
+      if (e.t >= e.shot * 0.1 && e.shot < T.shots) { enemyShoot(e, e.a, T.bulletSpeed, T.dmg, 6); e.shot++; }
+      if (e.shot >= T.shots) { e.st = 'rec'; e.t = 0; }
+    } else if (e.t >= 0.5) { e.st = 'move'; e.cd = T.every; e.side = -e.side; }
+  },
+};
+
+function enemyShoot(e, a, speed, dmg, r) {
+  W.eb.push({ x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: r || 7, dmg, life: 4, from: e.id });
+}
+
+function spawnEnemy(type, x, y) {
+  const T = ENEMIES[type], hp = Math.round(T.hp * W.hpMul);
+  const e = newEnemy({ type, x, y, r: T.r, hp, maxhp: hp, spawnT: 0.8 });
+  W.enemies.push(e);
+  return e;
+}
+function newEnemy(o) {
+  return Object.assign({ id: nid(), a: Math.PI / 2, st: 'move', t: 0, cd: rand(0.5, 1.5), kx: 0, ky: 0, stun: 0, vuln: 0, weak: 0, poison: 0, poisonT: 0, taunt: 0, spawnT: 0 }, o);
+}
+
+// 從場地邊緣、離玩家遠的地方生出來
+function spawnWave(w) {
+  const n = W.players.length, list = [];
+  for (const [type, k] of w.list) for (let i = 0; i < Math.round(k * (1 + 0.5 * (n - 1))); i++) list.push(type);
+  for (const type of list) {
+    let best = null;
+    for (let tries = 0; tries < 12; tries++) {
+      const side = Math.floor(Math.random() * 4);
+      const x = side === 0 ? 60 : side === 1 ? A.w - 60 : rand(80, A.w - 80), y = side === 2 ? 60 : side === 3 ? A.h - 60 : rand(80, A.h - 80);
+      const far = Math.min(...W.players.map(p => Math.hypot(p.x - x, p.y - y)));
+      if (!best || far > best.far) best = { x, y, far };
+      if (far > 420) break;
+    }
+    spawnEnemy(type, best.x, best.y);
+  }
+}
+
+function updateEnemy(e, dt) {
+  const T = ENEMIES[e.type];
+  e.t += dt; e.cd -= dt;
+  if (e.spawnT > 0) { e.spawnT -= dt; return; }
+  if (e.stun > 0) { e.stun -= dt; return; }
+  const t = enemyTarget(e);
+  if (!t) return;
+  ENEMY_AI[T.ai](e, T, t, dt);
+}
