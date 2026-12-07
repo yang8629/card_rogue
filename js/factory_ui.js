@@ -7,13 +7,13 @@ const tileHtml = t => `<span class="tile">${t.c.map((c, h) => `<i style="backgro
 const tileName = t => t.c.map((c, h) => COLORS[c].name + (t.s[h] ? '★' : '')).join('＋');
 
 const FacUI = {
-  on: false, sel: -1, dir: 0, hover: null, geo: null,
+  on: false, sel: -1, dir: 0, hover: null, geo: null, scrapSel: -1,
 
   // 每幀：照 W.mode 開關工廠面板
   sync() {
     const want = W.mode === 'factory' && App.screen === 'fight';
     if (want === this.on) return;
-    this.on = want; this.sel = -1; this.dir = 0;
+    this.on = want; this.sel = -1; this.dir = 0; this.scrapSel = -1;
     $('factory').style.display = want ? 'block' : 'none';
     R.cv.style.cursor = want ? 'default' : 'none';
     Input.clear(); Input.lmb = false;
@@ -45,7 +45,9 @@ const FacUI = {
     if (!h || h.slot !== me) return;
     const t = this.held(), c = Fac.boards[me][h.i];
     if (t && canPlace(me, t, h.i, this.dir)) { const n = this.sel; this.sel = -1; facDo({ k: 'place', h: n, i: h.i, d: this.dir }); return; }
-    if (c && !c.core && c.v === Fac.visits) facDo({ k: 'take', i: h.i });
+    if (c && !c.core && c.v === Fac.visits) { facDo({ k: 'take', i: h.i }); return; }
+    // 以前放的板塊：點一下選起來，面板上可以花零件拆掉
+    if (c && !c.core) { this.scrapSel = this.scrapSel === h.i ? -1 : h.i; this.refresh(); }
   },
 
   // ---------- 右邊的面板 ----------
@@ -54,13 +56,20 @@ const FacUI = {
     const me = Net.mySlot, H = Fac.hands[me] || [];
     if (this.sel >= H.length) this.sel = -1;
     if (this.sel < 0 && H.length) this.sel = H.length - 1;   // 手上有板塊就直接拿著
-    let h = `<div class="fhead"><b>工廠</b></div>`;
+    if (this.scrapSel >= 0 && !(Fac.boards[me] || [])[this.scrapSel]) this.scrapSel = -1;
+    const C = CFG.CHAPTERS[Fac.ch], side = Fac.open * 2 + 1;
+    let h = `<div class="fhead"><b>工廠</b>　<span class="dim">第 ${Fac.ch + 1}／${CFG.CHAPTERS.length} 章（${side}×${side}）</span>　零件 <b class="parts">${Fac.parts}</b></div>`;
     // 航線：走過的房間＋下一間的選項
-    const RT = CFG.ROUTE, done = Fac.rooms.length;
-    h += `<div class="route">` + Array.from({ length: RT.rooms + 1 }, (_, i) => { const r = Fac.rooms[i], T = r && ROOM_TYPES[r.type]; return `<i class="${i === done ? 'now' : ''}" style="${T ? 'background:' + T.col : i === RT.rooms ? 'background:#ff3d7f' : ''}">${i === RT.rooms ? '王' : T ? T.name[0] : i + 1}</i>`; }).join('') + '</div>';
+    const done = Fac.rooms.length - Fac.chStart;
+    h += `<div class="route">` + Array.from({ length: C.rooms + 1 }, (_, i) => { const r = Fac.rooms[Fac.chStart + i], T = r && ROOM_TYPES[r.type]; return `<i class="${i === done ? 'now' : ''}" style="${T ? 'background:' + T.col : i === C.rooms ? 'background:#ff3d7f' : ''}">${i === C.rooms ? '王' : T ? T.name[0] : i + 1}</i>`; }).join('') + '</div>';
+    h += `<div class="dim">這章的王：<b style="color:${BOSSES[C.boss].col}">${BOSSES[C.boss].name}</b>（王戰按 Q 機關盡出：整座工廠一次放出去）</div>`;
     const nx = Fac.next || [];
-    if (nx.length && nx[0].boss) h += `<h3>下一場：<b style="color:#ff3d7f">${CFG.BOSS.name}（王戰）</b></h3>`;
-    else if (nx.length) h += `<h3>下一間房（第 ${done + 1}／${RT.rooms} 間，全隊一起選）</h3>` + nx.map((r, n) => { const T = ROOM_TYPES[r.type]; return `<button class="mach room${n === Fac.nextSel ? ' on' : ''}" data-room="${n}"><b style="color:${T.col}">${T.name}</b>${esc(T.desc)}<span>${T.rest ? '' : esc(roomList(r))}</span></button>`; }).join('');
+    if (nx.length && nx[0].boss) h += `<h3>下一場：<b style="color:#ff3d7f">${nx[0].name}（王戰）</b></h3>`;
+    else if (nx.length) h += `<h3>下一間房（第 ${done + 1}／${C.rooms} 間，全隊一起選）</h3>` + nx.map((r, n) => { const T = ROOM_TYPES[r.type]; return `<button class="mach room${n === Fac.nextSel ? ' on' : ''}" data-room="${n}"><b style="color:${T.col}">${T.name}</b>${esc(T.desc)}<span>${T.rest ? '' : esc(roomList(r))}</span></button>`; }).join('');
+    const E = Fac.event && EVENTS[Fac.event.id];
+    if (E) h += `<h3 style="color:#d090ff">事件：${E.name}</h3><div class="dim">${E.text}</div>` + E.opts.map((o, n) => `<button class="mach ev${Fac.event.done === n ? ' on' : ''}" data-ev="${n}" ${Fac.event.done >= 0 || Fac.parts < (o.cost || 0) ? 'disabled' : ''}>${esc(o.text)}</button>`).join('') + (Fac.event.done < 0 ? '<div class="dim">全隊一起選一個（誰點都算）</div>' : '');
+    if (Fac.shop) h += `<h3 style="color:#ffd84d">商店（全隊共用零件，買的板塊進你手上）</h3>` + Fac.shop.map((it, n) => it ? `<button class="mach" data-buy="${n}" ${Fac.parts < it.cost ? 'disabled' : ''}>${it.kind === 'tile' ? tileHtml(it.t) + '<b>' + tileName(it.t) + '</b>' : '<b>' + shopText(it) + '</b>'}<i>${it.cost} 零件</i></button>` : '').join('');
+    if (this.scrapSel >= 0) h += `<button class="mach" data-scrap="1" ${Fac.parts < FC.scrap ? 'disabled' : ''}><b style="color:#ff8098">拆掉選起來的板塊</b><i>${FC.scrap} 零件</i><span>板塊會不見；拆掉後可以放別的</span></button>`;
     const offers = Fac.offers[me];
     if (offers) h += `<h3>獎勵：選一塊（這次還能選 ${Fac.left[me]} 塊）</h3>` + offers.map((t, n) => `<button class="mach" data-pick="${n}">${tileHtml(t)}<b>${tileName(t)}</b></button>`).join('');
     h += `<h3>手上的板塊（點一下拿起來）</h3>`;
@@ -76,7 +85,7 @@ const FacUI = {
     h += `<h3>你的招式變化（同色區塊滿 ${FC.unlock[0]}／${FC.unlock[1]} 格解鎖，跨工廠的格子也算）</h3><div class="lines">`;
     h += unlockList(me).map(({ c, U, tier, size }) => `<div class="ul${tier ? ' on' : ''}"><b style="color:${COLORS[c].col}">${COLORS[c].name} ${size}/${FC.unlock[tier >= 1 ? 1 : 0]}</b> <b>${U.name}${tier > 1 ? ' II' : ''}</b>${tier ? ' ✓' : ''}：${esc(unlockText(U, tier || 1))}${tier === 1 ? `（滿 ${FC.unlock[1]} 格：${esc(U.text(U.vals[1], U))}）` : ''}</div>`).join('') + '</div>';
     h += `<h3>分數怎麼換成效果</h3><div class="lines">` + COLOR_KEYS.map(k => `<div><b style="color:${COLORS[k].col}">${COLORS[k].name}＝${COLORS[k].st}</b>：${colorRule(k)}</div>`).join('') + '</div>';
-    h += `<div class="help">每種顏色只算碰到你工廠的最大同色區塊：格數 × 你工廠裡的星星數＝分數<br>新板塊要貼著核心，或至少一格貼著同色的格子<br>左鍵：放下／點這次放的板塊拿回來　右鍵或 R：旋轉${Fac.order.length > 1 ? '<br>工廠邊界相連的同色區塊，格數兩邊都算，星星各算各的' + (Fac.order.length >= 3 ? '（最右邊接回最左邊）' : '') : ''}</div>`;
+    h += `<div class="help">每種顏色只算碰到你工廠的最大同色區塊：格數 × 你工廠裡的星星數＝分數<br>新板塊要貼著核心，或至少一格貼著同色的格子<br>左鍵：放下／點這次放的板塊拿回來／點以前放的板塊可以花零件拆掉　右鍵或 R：旋轉${Fac.order.length > 1 ? '<br>工廠邊界相連的同色區塊，格數兩邊都算，星星各算各的' + (Fac.order.length >= 3 ? '（最右邊接回最左邊）' : '') : ''}</div>`;
     const here = W.players.filter(p => !p.gone), ready = !!Fac.ready[me];
     h += `<div class="go"><div class="team">` + here.map(p => `<span style="color:${p.color}">${esc(p.name)} ${Fac.ready[p.slot] ? '✓' : '…'}</span>`).join('　') + `</div>`;
     h += `<button id="facGo" class="${ready ? 'on' : ''}">${here.length > 1 ? (ready ? '取消準備' : '準備好了') : '出發！'}</button></div>`;
@@ -90,6 +99,9 @@ const FacUI = {
       const d = b.dataset;
       if (d.pick != null) { this.sel = -1; facDo({ k: 'pick', n: +d.pick }); }
       else if (d.room != null) facDo({ k: 'room', n: +d.room });
+      else if (d.buy != null) facDo({ k: 'buy', n: +d.buy });
+      else if (d.ev != null) facDo({ k: 'event', n: +d.ev });
+      else if (d.scrap) { const i = this.scrapSel; this.scrapSel = -1; facDo({ k: 'scrap', i }); }
       else if (d.hand != null) { this.sel = +d.hand; this.refresh(); }
       else if (d.toss != null) { this.sel = -1; facDo({ k: 'toss', h: +d.toss }); }
       else if (b.id === 'facGo') facDo({ k: 'ready', v: !Fac.ready[Net.mySlot] });
@@ -113,8 +125,9 @@ function renderFactory(dt) {
   const hovR = hov ? Fac.regionAt[hov.k + ':' + hov.i] : undefined, hovRegion = hovR != null ? Fac.regions[hovR] : null;
 
   // 邊界的橋：隔壁工廠邊上同色的格子
-  for (let k = 0; k + 1 < g.n; k++) for (let y = 0; y < FN; y++) {
-    const a = Fac.cellAt(k, y * FN + FN - 1), b = Fac.cellAt(k + 1, y * FN);
+  const lo = Fac.lo(), hi = Fac.hi();
+  for (let k = 0; k + 1 < g.n; k++) for (let y = lo; y <= hi; y++) {
+    const a = Fac.cellAt(k, y * FN + hi), b = Fac.cellAt(k + 1, y * FN + lo);
     if (a && b && a.c && a.c === b.c) { ctx.fillStyle = COLORS[a.c].col; ctx.globalAlpha = 0.7; ctx.fillRect(g.xs[k] + g.bw - 3, g.top + y * cs + cs * 0.3, g.gap + 6, cs * 0.4); ctx.globalAlpha = 1; }
   }
   for (let k = 0; k < g.n; k++) {
@@ -126,6 +139,7 @@ function renderFactory(dt) {
     ctx.strokeRect(x0 - 3, g.top - 3, g.bw + 6, g.bw + 6); ctx.globalAlpha = 1;
     for (let i = 0; i < FN * FN; i++) {
       const c = b[i], x = px(k, i), y = py(i);
+      if (!Fac.isOpen(i)) { ctx.fillStyle = '#080b16'; ctx.fillRect(x + 1, y + 1, cs - 2, cs - 2); ctx.strokeStyle = '#141a2c'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + 4, y + cs - 4); ctx.lineTo(x + cs - 4, y + 4); ctx.stroke(); continue; }
       ctx.fillStyle = '#0d1328'; ctx.fillRect(x + 1, y + 1, cs - 2, cs - 2);
       if (!c) continue;
       if (c.core) {
@@ -134,6 +148,7 @@ function renderFactory(dt) {
         continue;
       }
       drawTileCell(ctx, c, x, y, cs);
+      if (mine && FacUI.scrapSel >= 0 && b[FacUI.scrapSel] && b[FacUI.scrapSel].t === c.t) { ctx.strokeStyle = '#ff5470'; ctx.lineWidth = 3; ctx.strokeRect(x + 3, y + 3, cs - 6, cs - 6); }
       if (mine && c.v === Fac.visits) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x + cs - 7, y + 7, 2.5, 0, 7); ctx.fill(); }   // 這次放的：可以拿回來
     }
   }

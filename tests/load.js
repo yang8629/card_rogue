@@ -13,7 +13,7 @@ function loadGame() {
     vm.runInContext(src, ctx, { filename: f });
   }
   // 頂層的 const 不會掛在 ctx 上：用一段程式把要的名字拿出來
-  const out = vm.runInContext('({ CFG, W, CHARS, CHAR_IDS, ENEMIES, ROOM_TYPES, BOSS_MOVES, worldStart, worldUpdate, Fac, COLORS, COLOR_KEYS, FAC_OPS, canPlace, tileSecond, facOp, facAuto, facDesc, unlockList, jumpToBoss, playerBySlot, stepPlayer, applyAct, allEnemies, alivePlayers, angTo, angDiff, dist })', ctx);
+  const out = vm.runInContext('({ CFG, W, CHARS, CHAR_IDS, ENEMIES, ROOM_TYPES, BOSSES, worldStart, worldUpdate, Fac, COLORS, COLOR_KEYS, FAC_OPS, canPlace, tileSecond, facOp, facAuto, facDesc, unlockList, jumpToBoss, playerBySlot, stepPlayer, applyAct, allEnemies, alivePlayers, angTo, angDiff, dist })', ctx);
   out.vm = name => vm.runInContext(name, ctx);   // 拿其他頂層的名字
   return out;
 }

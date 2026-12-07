@@ -21,7 +21,7 @@ const CFG = {
   WAVE_GAP: 2.2,                     // 清完一波到下一波的間隔（秒）
   // 工廠＝升級系統（多米諾王國式：每人 5×5，同色最大區塊「格數 × 星星」＝分數）
   FAC: {
-    size: 5,                         // 每人的工廠幾格見方（正中間是機兵核心）
+    size: 7,                         // 每人的工廠最大幾格見方（正中間是機兵核心；每章開放的範圍見 CHAPTERS.open）
     picks: 2, firstPicks: 3, offer: 3, // 每次進工廠每人選幾塊（第一次多一點）、每次幾選一
     affinity: 0.6, same: 0.45,       // 板塊顏色：有多少機率是角色的主色、兩格同色的機率
     star1: 0.55, star2: 0.15,         // 一顆星、兩格都有星的機率
@@ -32,10 +32,15 @@ const CFG = {
     heal: 0.3,                       // 進工廠回幾成血（倒地的會站起來）
     unlock: [5, 9],                  // 招式變化：同色最大區塊滿幾格解鎖第 1、2 級（跨工廠相連的格子也算）
     eliteStar: 0.25,                 // 精英房的獎勵：星星機率多加多少
+    parts: { fight: 5, elite: 9, boss: 12 }, partsPer: 0.5,   // 打完房間全隊拿到的零件（每多一人 +50%）
+    scrap: 3,                        // 拆掉一塊放好的板塊要幾個零件
+    shop: { tiles: 4, price: [3, 5, 8], heal: 6, healPct: 0.4 },   // 商店：幾塊板塊、0／1／2 顆星的價錢；全隊回血
+    allout: { r: 480, dmg: 2, maxDmg: 500, poison: 0.6, maxPoison: 40, sec: 0.5, maxSec: 10, str: 3, maxStr: 8, strDur: 14, armor: 2, maxArmor: 60, unlockMul: 3 },
   },
   // 航線：打王前有幾間房，每次從幾個選一個；房間裡的蟲分批出來（場上少於 batchMin 隻就放下一批，每批最多 batch 隻）
-  ROUTE: { rooms: 6, choices: 2, budget: 7, budgetPer: 2.2, batch: 9, batchMin: 3, hpPerRoom: 0.06 },
-  BOSS: { name: '蟲母', hpBase: 1500, hpPer: 1500, r: 54, speed: 95, phase2: 0.5, rest: [1.1, 0.8] },
+  // 章：每章幾間房、章末打哪隻王（boss.js 的 BOSSES）；open＝這章工廠開到中間幾格見方（核心往外幾格）
+  CHAPTERS: [{ rooms: 5, boss: 'mother', open: 2 }, { rooms: 5, boss: 'worm', open: 3 }],
+  ROUTE: { perPlayer: 0.7, choices: 3, budget: 7, budgetPer: 2.2, batch: 9, batchMin: 3, hpPerRoom: 0.06 },
 };
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);

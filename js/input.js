@@ -2,13 +2,14 @@
 'use strict';
 
 const Input = {
-  keys: {}, mx: 0, my: 0, lmb: false, lmbQ: false, rmbQ: false, dashQ: false,
+  keys: {}, mx: 0, my: 0, lmb: false, lmbQ: false, rmbQ: false, dashQ: false, allQ: false,
   init(canvas) {
     addEventListener('keydown', e => {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
       const k = e.key.toLowerCase();
       this.keys[k] = true;
       if (k === ' ' || k === 'shift') { this.dashQ = true; e.preventDefault(); }
+      if (k === 'q' && !e.repeat) this.allQ = true;   // 機關盡出（王戰）
     });
     addEventListener('keyup', e => { this.keys[e.key.toLowerCase()] = false; });
     addEventListener('blur', () => { this.keys = {}; this.lmb = false; });
@@ -26,5 +27,5 @@ const Input = {
     return { mx: (k.d || k.arrowright ? 1 : 0) - (k.a || k.arrowleft ? 1 : 0), my: (k.s || k.arrowdown ? 1 : 0) - (k.w || k.arrowup ? 1 : 0) };
   },
   take(name) { const v = this[name]; this[name] = false; return v; },
-  clear() { this.dashQ = false; this.rmbQ = false; this.lmbQ = false; },
+  clear() { this.dashQ = false; this.rmbQ = false; this.lmbQ = false; this.allQ = false; },
 };

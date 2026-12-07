@@ -1,14 +1,14 @@
 // 機關盡出 · factory.js：工廠＝升級系統（規則部分，不碰畫面和網路）
-//   多米諾王國式：每人一塊自己的 5×5 工廠，中間是機兵核心。板塊是兩格的骨牌，每格一個顏色（＝共用狀態），有些格子帶星星。
+//   多米諾王國式：每人一塊自己的工廠（第 1 章中間 5×5，第 2 章開到 7×7），中間是機兵核心。板塊是兩格的骨牌，每格一個顏色（＝共用狀態），有些格子帶星星。
 //   每種顏色只算「碰到你工廠的最大同色區塊」：格數 × 你自己工廠裡的星星數＝分數，分數換成打中時的效果。
 //   區塊滿 FC.unlock 格解鎖角色的招式變化（UNLOCKS）。
 //   多人：工廠並排（3 人以上圍成一圈），跨邊界相連的同色區塊格數兩邊都算，星星各算各的。
-//   也管航線：每次進工廠選下一間房（Fac.next），走過的房間記在 Fac.rooms。
+//   也管航線：每次進工廠選下一間房（Fac.next），走過的房間記在 Fac.rooms；全隊共用的零件（商店、事件、拆板塊）；王戰的機關盡出。
 //   房主（或單人）是正本：隊友的操作送 facOp 給房主，房主改完用 Fac.onChange 廣播。
 'use strict';
 
 const FC = CFG.FAC;
-const FN = FC.size, CORE = Math.floor(FN * FN / 2);
+const FN = FC.size, CORE = Math.floor(FN * FN / 2), FC0 = (FN - 1) / 2;   // FC0：核心在第幾行／列
 const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];   // 板塊第二格在第一格的：0 右、1 下、2 左、3 上
 
 // 顏色表：顏色＝共用狀態。v(分數) 換成效果數值，text(v) 是說明
@@ -29,6 +29,7 @@ const colorRule = k => ({
 
 const Fac = {
   order: [], chars: {}, boards: {}, hands: {}, offers: {}, left: {}, ready: {}, visits: 0, seq: 0, rooms: [], next: null, nextSel: 0,
+  ch: 0, chStart: 0, open: 2, parts: 0, shop: null, event: null, more: 1,
   fx: {}, regions: [], regionAt: {},   // 由 recalc 算出來
   onChange: null,
   changed() { this.recalc(); if (this.onChange) this.onChange(); },
@@ -44,30 +45,36 @@ const Fac = {
     }
     this.offers = {}; this.left = {}; this.ready = {}; this.visits = 0; this.seq = 0;
     this.rooms = []; this.next = null; this.nextSel = 0;
+    this.ch = 0; this.chStart = 0; this.open = CFG.CHAPTERS[0].open; this.parts = 0; this.shop = null; this.event = null; this.more = 1;
     this.recalc();
   },
-  // 每次進工廠：每人選 picks 塊（每次 FC.offer 選一；star＝星星機率多加），排好下一間房的選項
-  visit(roster, picks, star) {
+  // 每次進工廠：每人選 picks 塊（每次 FC.offer 選一；star＝星星機率多加），排好下一間房的選項；shop／event：商店、事件
+  visit(roster, picks, star, shop, event) {
     this.visits++;
     this.ready = {}; this.star = star || 0;
+    this.shop = shop ? makeShop() : null;
+    this.event = event ? { id: pick(Object.keys(EVENTS)), done: -1 } : null;
     for (const r of roster) {
       if (!this.boards[r.slot]) continue;
       this.left[r.slot] = picks;
       this.offers[r.slot] = picks > 0 ? makeOffer(r.slot) : null;
     }
-    this.next = makeChoices(this.rooms.length); this.nextSel = 0;
+    this.next = makeChoices(this.ch, this.rooms.length - this.chStart, this.rooms.length); this.nextSel = 0;
     this.changed();
   },
 
-  // 第 k 塊工廠的第 i 格的鄰居（左右邊界接到隔壁的工廠）
+  // 這章開放的範圍：核心往外 open 格
+  lo() { return FC0 - this.open; }, hi() { return FC0 + this.open; },
+  isOpen(i) { const x = i % FN, y = (i - x) / FN; return x >= this.lo() && x <= this.hi() && y >= this.lo() && y <= this.hi(); },
+  // 第 k 塊工廠的第 i 格的鄰居（開放範圍的左右邊界接到隔壁的工廠）
   neighbors(k, i) {
-    const n = this.order.length, x = i % FN, y = (i - x) / FN, out = [];
+    const n = this.order.length, x = i % FN, y = (i - x) / FN, out = [], lo = this.lo(), hi = this.hi();
     for (const [dx, dy] of DIRS) {
       let kk = k, nx = x + dx;
       const ny = y + dy;
-      if (ny < 0 || ny >= FN) continue;
-      if (nx >= FN) { kk = k + 1 < n ? k + 1 : n >= 3 ? 0 : -1; nx = 0; }
-      else if (nx < 0) { kk = k > 0 ? k - 1 : n >= 3 ? n - 1 : -1; nx = FN - 1; }
+      if (ny < lo || ny > hi) continue;
+      if (nx > hi) { kk = k + 1 < n ? k + 1 : n >= 3 ? 0 : -1; nx = lo; }
+      else if (nx < lo) { kk = k > 0 ? k - 1 : n >= 3 ? n - 1 : -1; nx = hi; }
       if (kk < 0) continue;
       out.push([kk, ny * FN + nx]);
     }
@@ -112,7 +119,7 @@ const Fac = {
     }
   },
 
-  pack() { return { order: this.order, chars: this.chars, boards: this.boards, hands: this.hands, offers: this.offers, left: this.left, ready: this.ready, visits: this.visits, seq: this.seq, star: this.star, rooms: this.rooms, next: this.next, nextSel: this.nextSel }; },
+  pack() { return { order: this.order, chars: this.chars, boards: this.boards, hands: this.hands, offers: this.offers, left: this.left, ready: this.ready, visits: this.visits, seq: this.seq, star: this.star, rooms: this.rooms, next: this.next, nextSel: this.nextSel, ch: this.ch, chStart: this.chStart, open: this.open, parts: this.parts, shop: this.shop, event: this.event, more: this.more }; },
   unpack(f) { Object.assign(this, f); this.recalc(); },
 };
 
@@ -130,15 +137,15 @@ function makeTile(char, star = 0) {
 }
 const makeOffer = slot => Array.from({ length: FC.offer }, () => makeTile(Fac.chars[slot], Fac.star));
 
-// 板塊第一格放在 i、第二格往 d 方向：第二格的位置（出界回 -1）
+// 板塊第一格放在 i、第二格往 d 方向：第二格的位置（出界、還沒開放回 -1）
 function tileSecond(i, d) {
   const x = (i % FN) + DIRS[d][0], y = Math.floor(i / FN) + DIRS[d][1];
-  return x < 0 || y < 0 || x >= FN || y >= FN ? -1 : y * FN + x;
+  return x < 0 || y < 0 || x >= FN || y >= FN || !Fac.isOpen(y * FN + x) ? -1 : y * FN + x;
 }
 // 放的規則：兩格都要是空的；至少一格貼著核心，或貼著同色的格子（隔壁工廠的邊也算）
 function canPlace(slot, t, i, d) {
   const b = Fac.boards[slot], k = Fac.order.indexOf(slot);
-  if (!b || !t || i == null || i < 0 || i >= FN * FN || d < 0 || d > 3) return false;
+  if (!b || !t || i == null || i < 0 || i >= FN * FN || d < 0 || d > 3 || !Fac.isOpen(i)) return false;
   const j = tileSecond(i, d);
   if (j < 0 || b[i] || b[j]) return false;
   const halves = [[i, t.c[0]], [j, t.c[1]]];
@@ -212,7 +219,7 @@ const unlockText = (U, tier) => U.text(U.vals[Math.max(0, tier - 1)], U);
 function applyFac(p, es, key) {
   if (!p) return;
   const F = Fac.fx[p.slot];
-  if (!F) return;
+  if (!F || W.spent[p.slot]) return;
   es = es || [];
   if (es.length) {
     const mods = Object.assign({ vuln: F.vuln.v, weak: F.weak.v, poison: F.poison.v }, NOHIT);
@@ -242,6 +249,59 @@ function facDesc(slot) {
   const F = Fac.fx[slot];
   if (!F) return [];
   return COLOR_KEYS.filter(k => F[k].score > 0).map(k => ({ k, f: F[k], text: F[k].v ? COLORS[k].text(F[k].v) : '還沒有效果' }));
+}
+
+// ---------- 商店（全隊共用零件） ----------
+// 商品：板塊（星星越多越貴）、全隊回血
+function makeShop() {
+  const S0 = FC.shop, items = [];
+  for (let i = 0; i < S0.tiles; i++) { const t = makeTile(Fac.chars[pick(Fac.order)], 0.15); items.push({ kind: 'tile', t, cost: S0.price[t.s[0] + t.s[1]] }); }
+  items.push({ kind: 'heal', cost: S0.heal });
+  return items;
+}
+const shopText = it => (it.kind === 'heal' ? `全隊回 ${Math.round(FC.shop.healPct * 100)}% 血` : '板塊');
+
+// ---------- 事件（全隊一起選一個） ----------
+//   opts：text 說明、cost 要幾個零件、run() 房主算
+const giveAll = f => { for (const slot of Fac.order) if (Fac.hands[slot]) f(slot); };
+const EVENTS = {
+  pod: { name: '墜毀的補給艙', text: '艙門卡住了，裡面好像有好東西。', opts: [
+    { text: '硬撬開：每人手上多一塊兩格都有★的板塊，每人受 15 傷害', run() { giveAll(s => { const t = makeTile(Fac.chars[s]); if (t.c[0] === t.c[1]) t.c[1] = pick(COLOR_KEYS.filter(k => k !== t.c[0])); t.s = [1, 1]; Fac.hands[s].push(t); }); for (const p of W.players) if (!p.gone) p.hp = Math.max(1, p.hp - 15); } },
+    { text: '拆零件：零件 +8', run() { Fac.parts += 8; } } ] },
+  nest: { name: '蟲巢裂縫', text: '裂縫深處有一堆零件，但會吵醒蟲群。', opts: [
+    { text: '挖下去：零件 +14，下一間房的蟲多 50%', run() { Fac.parts += 14; Fac.more = 1.5; } },
+    { text: '繞過去：什麼都不做', run() {} } ] },
+  medic: { name: '受損的維修機', text: '還能動，修好就能幫大家整修。', opts: [
+    { text: '修好它（6 零件）：全隊回滿血', cost: 6, run() { for (const p of W.players) if (!p.gone) p.hp = p.maxhp; } },
+    { text: '拆了它：零件 +5', run() { Fac.parts += 5; } } ] },
+  paint: { name: '噴漆站', text: '可以把板塊噴成想要的顏色。', opts: [
+    { text: '每人手上的板塊全部噴成自己的第一個主色', run() { giveAll(s => { const c = CHARS[Fac.chars[s]].colors[0]; for (const t of Fac.hands[s]) t.c = [c, c]; }); } },
+    { text: '每人多一塊自己主色的板塊（一顆★）', run() { giveAll(s => { const c = CHARS[Fac.chars[s]].colors; Fac.hands[s].push({ c: [c[0], c[1]], s: [1, 0] }); }); } } ] },
+  chip: { name: '來路不明的晶片', text: '看起來很值錢，也可能是陷阱。', opts: [
+    { text: '賭一把：每人隨機拿 1～3 塊板塊', run() { giveAll(s => { const n = 1 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) Fac.hands[s].push(makeTile(Fac.chars[s], 0.2)); }); } },
+    { text: '賣掉：零件 +6', run() { Fac.parts += 6; } } ] },
+};
+
+// ---------- 機關盡出（王戰：每人一次，把整座工廠一次放出去；之後這場王戰工廠不再有效果） ----------
+function canAllOut(p) { return !!(p && W.mode === 'fight' && W.boss && W.boss.hp > 0 && !W.spent[p.slot] && !p.down); }
+function allOut(p) {
+  if (!canAllOut(p)) return;
+  const F = Fac.fx[p.slot], O = FC.allout, got = allEnemies().filter(e => dist(e, p) <= O.r);
+  W.spent[p.slot] = 1;
+  const mods = Object.assign({}, NOHIT);
+  if (F.poison.score) mods.poison = Math.min(O.maxPoison, Math.round(F.poison.score * O.poison));
+  if (F.vuln.score) mods.vuln = Math.min(O.maxSec, F.vuln.score * O.sec);
+  if (F.weak.score) mods.weak = Math.min(O.maxSec, F.weak.score * O.sec);
+  // 直接傷害：工廠五種顏色的分數加起來越高越痛（易傷也算）
+  const total = COLOR_KEYS.reduce((a, c) => a + F[c].score, 0), boom = Math.min(O.maxDmg, total * O.dmg);
+  for (const e of got) hitEnemy(e, boom, p.slot, Object.assign({ heavy: 1 }, mods));
+  const team = nearP(p, O.r);
+  if (F.str.score) { const n = Math.min(O.maxStr, Math.ceil(F.str.score / O.str)); for (const q of team) { giveStr(q, n, p.slot); q.strT = O.strDur; } }
+  if (F.armor.score) for (const q of team) addArmor(q, Math.min(O.maxArmor, F.armor.score * O.armor));
+  // 解鎖的招式變化：每種用最高級的數值放 unlockMul 次
+  const U = UNLOCKS[p.char] || {};
+  for (const c of COLOR_KEYS) { const u = U[c], tier = F[c].tier; if (u && tier && (got.length || u.always)) for (let i = 0; i < O.unlockMul; i++) u.run(p, got.length ? got : [], u.vals[tier - 1], u); }
+  emitFx({ k: 'allout', s: p.slot, x: Math.round(p.x), y: Math.round(p.y), r: O.r, cols: COLOR_KEYS.filter(c => F[c].score || F[c].tier) });
 }
 
 // ---------- 工廠的操作（房主算；隊友送 fop 過來） ----------
@@ -280,6 +340,31 @@ const FAC_OPS = {
     H.splice(op.h, 1);
     return true;
   },
+  // 拆掉自己工廠上一塊以前放的板塊（花零件，板塊沒了）
+  scrap(slot, op) {
+    const b = Fac.boards[slot], c = b && b[op.i];
+    if (!c || c.core || Fac.parts < FC.scrap) return false;
+    Fac.parts -= FC.scrap;
+    b.forEach((x, i) => { if (x && x.t === c.t) b[i] = null; });
+    return true;
+  },
+  buy(slot, op) {
+    const it = Fac.shop && Fac.shop[op.n];
+    if (!it || Fac.parts < it.cost) return false;
+    Fac.parts -= it.cost;
+    if (it.kind === 'tile') Fac.hands[slot].push(it.t);
+    else for (const p of W.players) if (!p.gone) p.hp = Math.min(p.maxhp, p.hp + p.maxhp * FC.shop.healPct);
+    Fac.shop[op.n] = null;
+    return true;
+  },
+  event(slot, op) {
+    const E = Fac.event, o = E && E.done < 0 && EVENTS[E.id].opts[op.n];
+    if (!o || Fac.parts < (o.cost || 0)) return false;
+    Fac.parts -= o.cost || 0;
+    o.run(); E.done = op.n;
+    for (const s of Fac.order) if (Fac.hands[s]) Fac.hands[s] = Fac.hands[s].filter(Boolean);
+    return true;
+  },
   room(slot, op) { if (!Fac.next || !Fac.next[op.n]) return false; Fac.nextSel = op.n; return true; },   // 全隊共用：誰點都算
   ready(slot, op) { Fac.ready[slot] = !!op.v; return true; },
 };
@@ -293,36 +378,41 @@ function facOp(slot, op) {
 }
 
 // ---------- 進出工廠（房主算） ----------
-// 打完一間房（或開局、整修）：回血、選板塊、選下一間房
+// 打完一間房（或開局、整修、商店、事件）：回血、拿零件、選板塊、選下一間房；打完王就進下一章（工廠開大）
 function enterFactory() {
-  const room = curRoom(), T = room && ROOM_TYPES[room.type];
+  const room = curRoom(), T = room && ROOM_TYPES[room.type], n = W.players.filter(p => !p.gone).length;
   W.mode = 'factory';
-  W.eb = []; W.lobs = []; W.tele = []; W.facCd = {}; W.unCd = {}; W.pending = [];
+  W.eb = []; W.lobs = []; W.tele = []; W.facCd = {}; W.unCd = {}; W.pending = []; W.spent = {}; W.boss = null;
   for (const p of W.players) {
     if (p.gone) continue;
     if (p.down) { p.down = false; p.rev = 0; p.hp = 0; }
     p.hp = Math.min(p.maxhp, p.hp + p.maxhp * (FC.heal + (T && T.heal || 0)));
     p.str = 0; p.strT = 0; p.armor = 0; p.act = null;
   }
-  Fac.visit(W.players.filter(p => !p.gone).map(p => ({ slot: p.slot })), T ? T.picks : FC.firstPicks, T && T.star || 0);
+  if (T && FC.parts[room.type]) Fac.parts += Math.round(FC.parts[room.type] * (1 + FC.partsPer * (n - 1)));
+  if (T && !T.rest) Fac.more = 1;   // 「蟲多 50%」只算一間
+  if (T && T.boss) { Fac.ch++; Fac.chStart = Fac.rooms.length; Fac.open = CFG.CHAPTERS[Fac.ch].open; emitFx({ k: 'chapter', n: Fac.ch }); }
+  Fac.visit(W.players.filter(p => !p.gone).map(p => ({ slot: p.slot })), T ? T.picks : FC.firstPicks, T && T.star || 0, T && T.shop, T && T.event);
   emitFx({ k: 'factory' });
 }
-// 出發：走進選好的房間（整修房不打仗，直接回工廠）
+// 出發：走進選好的房間（整修、商店、事件不打仗，直接回工廠）
 function leaveFactory() {
-  const room = (Fac.next && Fac.next[Fac.nextSel]) || bossRoom();
+  const room = (Fac.next && Fac.next[Fac.nextSel]) || bossRoom(Fac.ch, Fac.rooms.length);
+  if (Fac.more > 1) room.more = Fac.more;
   Fac.rooms.push(room);
   W.wave = Fac.rooms.length - 1;
-  if (room.type !== 'boss' && ROOM_TYPES[room.type].rest) { emitFx({ k: 'rest' }); enterFactory(); return; }
+  if (ROOM_TYPES[room.type].rest) { emitFx({ k: 'rest', type: room.type }); enterFactory(); return; }
   W.mode = 'fight';
-  W.started = false; W.waveT = 1.2; W.pending = [];
+  W.started = false; W.waveT = 1.2; W.pending = []; W.spent = {};
   W.players.forEach((p, i) => { p.x = A.w / 2 + (i - (W.players.length - 1) / 2) * 70; p.y = A.h / 2 + 120; p.inv = 1; });
   Fac.changed();
   emitFx({ k: 'leaveFactory' });
 }
-// 測試用：直接走到王房
+const isLastChapter = () => Fac.ch >= CFG.CHAPTERS.length - 1;
+// 測試用：直接走到這章的王房
 function jumpToBoss() {
-  while (Fac.rooms.length < CFG.ROUTE.rooms) Fac.rooms.push(makeRoom('fight', Fac.rooms.length));
-  Fac.next = [bossRoom()]; Fac.nextSel = 0;
+  while (Fac.rooms.length - Fac.chStart < CFG.CHAPTERS[Fac.ch].rooms) Fac.rooms.push(makeRoom('fight', Fac.rooms.length));
+  Fac.next = [bossRoom(Fac.ch, Fac.rooms.length)]; Fac.nextSel = 0;
   W.enemies = []; W.pending = [];
   leaveFactory();
   W.waveT = 0.1;
@@ -351,6 +441,8 @@ function facAuto(slot) {
     const vals = Fac.offers[slot].map(t => best(t).bv);
     FAC_OPS.pick(slot, { n: vals.indexOf(Math.max(...vals)) });
   }
+  if (Fac.event && Fac.event.done < 0) FAC_OPS.event(slot, { n: Math.floor(Math.random() * EVENTS[Fac.event.id].opts.length) });
+  if (Fac.shop) Fac.shop.forEach((it, n) => { if (it && it.kind === 'tile' && Fac.parts >= it.cost + 4 && it.t.s[0] + it.t.s[1] > 0) FAC_OPS.buy(slot, { n }); });
   const H = Fac.hands[slot];
   while (H.length) {
     const r = best(H[0]);

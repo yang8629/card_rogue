@@ -19,6 +19,7 @@ const App = {
 // 自己的角色：讀鍵盤滑鼠交給 stepPlayer（移動、衝刺、出招都在自己電腦算）
 function localControl(p, dt) {
   const wp = R.toWorld(Input.mx, Input.my), mv = Input.move();
+  if (Input.take('allQ') && canAllOut(p)) report(p, { k: 'allout' });
   stepPlayer(p, { mx: mv.mx, my: mv.my, dash: Input.take('dashQ'), lmb: Input.lmb, lmbP: Input.take('lmbQ'), rmb: Input.take('rmbQ'), aim: Math.atan2(wp.y - p.y, wp.x - p.x), ax: wp.x, ay: wp.y }, dt);
 }
 
@@ -46,7 +47,7 @@ function frame(now) {
 
 addEventListener('load', () => {
   const cv = document.getElementById('cv');
-  R.init(cv); Input.init(cv); UI.init(); FacUI.init();
+  R.init(cv); Input.init(cv); Sfx.init(); UI.init(); FacUI.init();
   // 工廠改了：房主廣播給隊友；面板重畫
   Fac.onChange = () => { if (Net.role === 'host') Net.broadcast({ t: 'fac', f: Fac.pack() }); FacUI.refresh(); };
   Net.onFac = () => FacUI.refresh();

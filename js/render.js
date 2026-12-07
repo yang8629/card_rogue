@@ -54,6 +54,7 @@ const Fx = {
   },
   banner(text, sub, color, life = 2) { this.banners.push({ text, sub, color, life, max: life }); if (this.banners.length > 3) this.banners.shift(); },
   add(ev) {
+    if (typeof Sfx !== 'undefined') Sfx.event(ev);
     const me = Net.mySlot, pl = s => playerBySlot(s);
     switch (ev.k) {
       case 'num': this.nums.push({ x: ev.x, y: ev.y, v: ev.v, c: ev.c, life: ev.big ? 1 : 0.7, vy: -70, big: ev.big }); if (ev.big) this.shake = Math.max(this.shake, 5); break;
@@ -72,12 +73,15 @@ const Fx = {
       case 'eboom': this.ring(ev.x, ev.y, 10, ev.r, 0.35, '#ff3b5c', 6); this.burst(ev.x, ev.y, 18, '#ff6a3d', ev.r * 2.5, 0.5, 5); this.shake = Math.max(this.shake, 5); break;
       case 'thud': this.shake = Math.max(this.shake, 10); this.burst(ev.x, ev.y, 16, '#9aa4c0', 260, 0.5, 5); break;
       case 'brood': this.ring(ev.x, ev.y, 40, 130, 0.5, '#b6ff5c', 5); break;
-      case 'bossin': this.banner('蟲母出現', '注意地上的紅圈和牠蓄力的方向', '#ff3d7f', 2.6); this.shake = 14; break;
-      case 'phase': this.banner('蟲母發狂了', '新招式：連續衝撞、酸雨', '#ff3d7f', 2.4); break;
+      case 'bossin': { const B = BOSSES[ev.kind] || BOSSES.mother; this.banner(B.name + '出現', B.intro + '｜按 Q 機關盡出', B.col, 3); this.shake = 14; } break;
+      case 'phase': { const B = W.boss && BOSSES[W.boss.kind] || BOSSES.mother; this.banner(B.name + '發狂了', B.p2, B.col, 2.4); } break;
+      case 'dig': this.burst(ev.x, ev.y, 30, '#a07a4a', 260, 0.6, 6); this.shake = Math.max(this.shake, 6); break;
+      case 'allout': { const p = pl(ev.s); ev.cols.forEach((c, i) => this.ring(ev.x, ev.y, 20 + i * 15, ev.r - i * 30, 0.8 + i * 0.1, COLORS[c].col, 10)); this.burst(ev.x, ev.y, 80, '#ffd84d', 700, 0.9, 7); this.banner(`${p ? p.name : ''} 機關盡出！`, ev.cols.length ? ev.cols.map(c => COLORS[c].st).join('、') + ' 全部放出去（這場王戰工廠不再有效果）' : '工廠是空的…', '#ffd84d', 2.2); this.shake = 18; } break;
+      case 'chapter': this.banner(`第 ${ev.n + 1} 章`, `工廠開到 ${CFG.CHAPTERS[ev.n].open * 2 + 1}×${CFG.CHAPTERS[ev.n].open * 2 + 1}；章末的王：${BOSSES[CFG.CHAPTERS[ev.n].boss].name}`, '#ffd84d', 3); break;
       case 'wave': { const w = Fac.rooms[ev.n]; if (w && !w.boss) this.banner(w.name, roomList(w), ROOM_TYPES[w.type].col, 1.8); } break;
       case 'uring': this.ring(ev.x, ev.y, 10, ev.r, 0.4, ev.c, 4); break;
-      case 'rest': this.banner('整修', '回血、再選一塊板塊', '#6bff8f', 1.6); break;
-      case 'bossdie': this.burst(ev.x, ev.y, 120, '#ff5ad1', 600, 1.4, 9); this.ring(ev.x, ev.y, 20, 400, 1, '#ffd84d', 12); this.shake = 20; break;
+      case 'rest': { const T = ROOM_TYPES[ev.type] || ROOM_TYPES.rest; this.banner(T.name, T.desc, T.col, 1.6); } break;
+      case 'bossdie': this.burst(ev.x, ev.y, 120, '#ff5ad1', 600, 1.4, 9); this.ring(ev.x, ev.y, 20, 400, 1, '#ffd84d', 12); this.shake = 20; if (ev.mid) this.banner(`打倒${BOSSES[ev.kind].name}！`, '回工廠，準備下一章', '#ffd84d', 2.4); break;
       case 'buff': { const p = pl(ev.s); this.ring(ev.x, ev.y, 10, ev.r, 0.4, '#ff8a8a', 4); } break;
       case 'left': { const p = pl(ev.s); this.banner((p ? p.name : '') + ' 斷線了', '', '#9aa4c0', 2); } break;
     }
@@ -292,6 +296,8 @@ const ENEMY_LOOK = {
   charger: { body: '#c0603a', shell: '#ff9a5a', leg: '#6a3420' },
   shield: { body: '#4f6a8a', shell: '#8fb0d8', leg: '#2c3c52' },
   spitter: { body: '#8a4ab0', shell: '#d090ff', leg: '#4a2862' },
+  bomber: { body: '#c03a3a', shell: '#ffb04a', leg: '#6a2020' },
+  leaper: { body: '#2a8a7a', shell: '#6bffd8', leg: '#1a4a42' },
 };
 function drawEnemy(ctx, e, dt) {
   const v = R.eased('e' + e.id, e.x, e.y, dt), L = ENEMY_LOOK[e.type], r = e.r;
@@ -300,8 +306,9 @@ function drawEnemy(ctx, e, dt) {
     ctx.strokeStyle = `rgba(182,255,92,${0.4 + 0.4 * Math.sin(W.t * 20)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(v.x, v.y, r + 14 * (1 - k), 0, 7); ctx.stroke();
     ctx.globalAlpha = k * 0.6;
   }
-  const shake = e.st === 'wind' && e.type === 'charger' ? rand(-2, 2) : 0;
-  ctx.save(); ctx.translate(v.x + shake, v.y); ctx.rotate(e.a);
+  const shake = e.st === 'wind' && (e.type === 'charger' || e.type === 'bomber') ? rand(-2, 2) : 0;
+  const lift = e.type === 'leaper' && e.st === 'act' ? Math.sin(clamp(e.t / ENEMIES.leaper.air, 0, 1) * Math.PI) * 40 : 0;
+  ctx.save(); ctx.translate(v.x + shake, v.y - lift); ctx.rotate(e.a);
   ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(3, 4, r * 1.1, r * 0.85, 0, 0, 7); ctx.fill();
   const wig = e.stun > 0 ? 0 : Math.sin(W.t * 18 + e.id) * r * 0.22;
   ctx.strokeStyle = L.leg; ctx.lineWidth = Math.max(2, r * 0.18); ctx.lineCap = 'round'; ctx.beginPath();
@@ -312,6 +319,8 @@ function drawEnemy(ctx, e, dt) {
   ctx.beginPath(); ctx.ellipse(-r * 0.15, 0, r * 1.05, r * 0.8, 0, 0, 7); ctx.fill(); ctx.stroke();
   ctx.fillStyle = flash ? '#ffffff' : L.shell; ctx.beginPath(); ctx.ellipse(-r * 0.3, -r * 0.15, r * 0.55, r * 0.35, 0, 0, 7); ctx.fill();
   if (e.type === 'charger') { ctx.fillStyle = '#ffe0c0'; ctx.beginPath(); ctx.moveTo(r * 0.8, -r * 0.25); ctx.lineTo(r * 1.7, 0); ctx.lineTo(r * 0.8, r * 0.25); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  if (e.type === 'bomber') { const on = e.st === 'wind' && Math.sin(W.t * 40) > 0; ctx.fillStyle = on ? '#ffffff' : '#ff6a3d'; ctx.beginPath(); ctx.arc(-r * 0.2, 0, r * 0.45, 0, 7); ctx.fill(); }
+  if (e.type === 'leaper') { ctx.strokeStyle = '#03050c'; ctx.lineWidth = 4; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(-r * 0.3, s * r * 0.6); ctx.lineTo(-r * 1.2, s * r * 1.4); ctx.lineTo(-r * 0.2, s * r * 1.6); ctx.stroke(); } }
   if (e.type === 'spitter') { ctx.fillStyle = '#5a2a78'; ctx.fillRect(r * 0.7, -r * 0.22, r * 0.7, r * 0.44); ctx.strokeRect(r * 0.7, -r * 0.22, r * 0.7, r * 0.44); }
   if (e.type === 'shield') {
     // 正面的大盾（被打暈時盾放下、變暗）
@@ -347,6 +356,7 @@ function drawEnemyStatus(ctx, e) {
 }
 
 function drawBoss(ctx, b, dt) {
+  if (b.kind === 'worm') return drawWorm(ctx, b, dt);
   const v = R.eased('b' + b.id, b.x, b.y, dt), r = b.r;
   const air = b.m && b.m.id === 'pounce' && b.m.st === 'air', lift = air ? Math.sin(clamp(b.m.t / 0.55, 0, 1) * Math.PI) * 50 : 0;
   ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(v.x + 6, v.y + 10, r * 1.3, r, 0, 0, 7); ctx.fill();
@@ -424,6 +434,35 @@ function drawNums(ctx) {
   ctx.globalAlpha = 1; ctx.textBaseline = 'alphabetic';
 }
 
+// 鑽地巨蟲：頭＋一節一節的身體（跟著頭走過的路）；鑽在地下時只看到土堆在動
+const wormTrail = [];
+function drawWorm(ctx, b, dt) {
+  const v = R.eased('b' + b.id, b.x, b.y, dt), r = b.r, fl = b.flash > 0;
+  const last = wormTrail[0];
+  if (!last || Math.hypot(last.x - v.x, last.y - v.y) > 6) { wormTrail.unshift({ x: v.x, y: v.y }); if (wormTrail.length > 60) wormTrail.pop(); }
+  if (b.under) {
+    for (let i = 0; i < 5; i++) { const q = wormTrail[i * 3] || v; ctx.fillStyle = `rgba(120,90,50,${0.7 - i * 0.12})`; ctx.beginPath(); ctx.ellipse(q.x, q.y, r * (0.9 - i * 0.1), r * (0.6 - i * 0.07), 0, 0, 7); ctx.fill(); }
+    ctx.strokeStyle = 'rgba(255,177,74,0.6)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(v.x, v.y, r * 0.9 + Math.sin(W.t * 12) * 4, 0, 7); ctx.stroke();
+    return;
+  }
+  for (let i = 7; i >= 1; i--) {
+    const q = wormTrail[Math.min(wormTrail.length - 1, i * 5)] || v, rr = r * (1 - i * 0.08);
+    ctx.fillStyle = fl ? '#fff' : i % 2 ? '#7a4a2a' : '#946038'; ctx.strokeStyle = '#03050c'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(q.x, q.y, rr, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#c08a50'; ctx.beginPath(); ctx.arc(q.x, q.y, rr * 0.35, 0, 7); ctx.fill();
+  }
+  ctx.save(); ctx.translate(v.x, v.y); ctx.rotate(b.a);
+  ctx.fillStyle = fl ? '#fff' : '#a8683a'; ctx.strokeStyle = '#03050c'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill(); ctx.stroke();
+  const open = 0.3 + Math.sin(W.t * 7) * 0.1 + (b.m ? 0.25 : 0);
+  ctx.fillStyle = '#2a1410'; ctx.beginPath(); ctx.moveTo(r * 0.2, 0); ctx.arc(0, 0, r * 0.95, -open, open); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ffe0a0'; for (let i = -2; i <= 2; i++) { const a = i * open / 2.5; ctx.beginPath(); ctx.moveTo(Math.cos(a) * r * 0.95, Math.sin(a) * r * 0.95); ctx.lineTo(Math.cos(a) * r * 0.6, Math.sin(a) * r * 0.6 + 3); ctx.lineTo(Math.cos(a) * r * 0.6, Math.sin(a) * r * 0.6 - 3); ctx.fill(); }
+  ctx.restore();
+  ctx.globalCompositeOperation = 'lighter';
+  glow(ctx, v.x - Math.cos(b.a) * r * 0.4, v.y - Math.sin(b.a) * r * 0.4, b.phase === 2 ? '#ff2a4a' : '#ffb14a', 12 * (1 + Math.sin(W.t * (b.phase === 2 ? 14 : 5)) * 0.2));
+  ctx.globalCompositeOperation = 'source-over';
+}
+
 // ---------- HUD ----------
 function drawHud(ctx, me) {
   const w = R.w, h = R.h, b = W.boss;
@@ -435,8 +474,9 @@ function drawHud(ctx, me) {
     ctx.fillStyle = 'rgba(5,7,15,0.85)'; ctx.fillRect(bx - 4, by - 4, bw + 8, 26);
     ctx.fillStyle = '#3a0d1c'; ctx.fillRect(bx, by, bw, 18);
     ctx.fillStyle = b && b.phase === 2 ? '#ff2a4a' : '#ff3d7f'; ctx.fillRect(bx, by, bw * clamp(hp / max, 0, 1), 18);
-    ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(bx + bw * CFG.BOSS.phase2 - 1, by, 2, 18);
-    ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText(`${CFG.BOSS.name}　${Math.ceil(hp)} / ${max}`, w / 2, by + 9);
+    const BB = BOSSES[b ? b.kind : 'mother'] || BOSSES.mother;
+    ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(bx + bw * BB.phase2 - 1, by, 2, 18);
+    ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText(`${BB.name}　${Math.ceil(hp)} / ${max}${b && b.under ? '（在地下）' : ''}`, w / 2, by + 9);
     if (b) drawStatusRow(ctx, b, w / 2, by + 34);
   } else {
     const wv = curRoom(), left = W.enemies.length + (W.pending ? W.pending.length : 0);
@@ -481,8 +521,17 @@ function drawHud(ctx, me) {
     ctx.fillStyle = cdk > 0 ? '#5a6280' : '#fff'; ctx.font = 'bold 15px sans-serif'; ctx.fillText(name, x + S / 2, gy + 38);
     if (cdv > 0) { ctx.fillStyle = '#ffd84d'; ctx.font = 'bold 12px sans-serif'; ctx.fillText(cdv.toFixed(1), x + S / 2, gy + 58); }
   });
+  // 機關盡出（王戰）
+  if (W.boss && W.boss.hp > 0) {
+    const x = gx + slots.length * S + 8, ok = canAllOut(me), used = W.spent[me.slot];
+    ctx.fillStyle = ok ? `rgba(90,70,10,${0.75 + 0.2 * Math.sin(W.t * 8)})` : 'rgba(18,26,48,0.92)'; ctx.fillRect(x, gy, 140, 76);
+    ctx.strokeStyle = ok ? '#ffd84d' : '#2a3350'; ctx.lineWidth = 2; ctx.strokeRect(x, gy, 140, 76);
+    ctx.textAlign = 'center'; ctx.fillStyle = '#9aa4c0'; ctx.font = 'bold 11px sans-serif'; ctx.fillText('Q', x + 70, gy + 13);
+    ctx.fillStyle = ok ? '#ffd84d' : '#5a6280'; ctx.font = 'bold 15px sans-serif'; ctx.fillText('機關盡出', x + 70, gy + 38);
+    ctx.font = '11px sans-serif'; ctx.fillText(used ? '已經用掉了' : '整座工廠一次放出去', x + 70, gy + 58);
+  }
   // 工廠的效果（打中時帶的狀態）
-  const ff = facDesc(me.slot).filter(o => o.f.v), ul = unlockList(me.slot).filter(o => o.tier);
+  const ff = W.spent[me.slot] ? [] : facDesc(me.slot).filter(o => o.f.v), ul = W.spent[me.slot] ? [] : unlockList(me.slot).filter(o => o.tier);
   if (ul.length) {
     ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd84d';
     ctx.fillText(ul.map(o => o.U.name + (o.tier > 1 ? ' II' : '')).join('　'), w / 2, gy - 30);

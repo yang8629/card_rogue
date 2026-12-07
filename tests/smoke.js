@@ -50,6 +50,8 @@ for (let g = 0; g < N; g++) {
       continue;
     }
     W.players.forEach((p, i) => G.stepPlayer(p, bot(G, p, bs[i], t), DT));
+    // 機關盡出：王剩六成血以下就按
+    if (!process.env.NOQ && W.boss && W.boss.hp < W.boss.maxhp * 0.6) for (const p of W.players) if (!W.spent[p.slot]) G.applyAct(p, { k: 'allout' });
     G.worldUpdate(DT); t += DT;
   }
   lines.push(W.players.map(p => p.char + '：' + (G.facDesc(p.slot).map(o => G.COLORS[o.k].st + ' ' + o.f.n + '格×' + o.f.stars + '★=' + o.f.score + '→' + o.f.v).join('、') || '（沒有效果）') + '；解鎖：' + (G.unlockList(p.slot).filter(o => o.tier).map(o => o.U.name + o.tier).join('、') || '無')).join(String.fromCharCode(10)));
@@ -57,7 +59,7 @@ for (let g = 0; g < N; g++) {
   times.push(t); waves.push(W.wave); routes.push(G.Fac.rooms.map(r => r.boss ? '王' : G.ROOM_TYPES[r.type].name[0]).join(''));
   for (const p of W.players) { taken[p.char] = (taken[p.char] || 0) + W.stats[p.slot].taken; dmg[p.char] = (dmg[p.char] || 0) + W.stats[p.slot].dmg; assist[p.char] = (assist[p.char] || 0) + W.stats[p.slot].assist; }
 }
-console.log(`隊伍：${TEAM.join('＋')}，${N} 局：通關 ${wins}；平均 ${(times.reduce((a, b) => a + b, 0) / N).toFixed(0)} 秒；打到第幾間（0 起算，${G0.CFG.ROUTE.rooms} = 王）：${waves.join(',')}`);
+console.log(`隊伍：${TEAM.join('＋')}，${N} 局：通關 ${wins}；平均 ${(times.reduce((a, b) => a + b, 0) / N).toFixed(0)} 秒；打到第幾間（0 起算，${G0.CFG.CHAPTERS.reduce((a, c) => a + c.rooms + 1, 0) - 1} = 最後的王）：${waves.join(',')}`);
 console.log('走過的路：' + routes.join(' '));
 console.log('最後一局的工廠：');
 console.log(lines[lines.length - 1]);

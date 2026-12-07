@@ -45,13 +45,13 @@ check(await host.evaluate(() => Fac.hands[2].length === 1 && Fac.left[2] === CFG
 await mate.evaluate(() => facDo({ k: 'toss', h: 0 })); await wait(500);
 check(await host.evaluate(() => Fac.hands[2].length === 0), '隊友丟掉板塊');
 // 跨邊界：房主（1P，左邊）在右邊界放綠★綠★，隊友（2P，右邊）在左邊界放綠★綠 → 同一塊綠色區塊 4 格，兩人都算；星星各算各的（房主 2★、隊友 1★）
-await host.evaluate(() => { Fac.hands[1].push({ c: ['poison', 'poison'], s: [1, 1] }); Fac.hands[2].push({ c: ['poison', 'poison'], s: [1, 1] }); Fac.hands[1][Fac.hands[1].length - 1].s = [1, 0]; facOp(1, { k: 'place', h: Fac.hands[1].length - 1, i: 13, d: 0 }); });
+await host.evaluate(() => { Fac.hands[1].push({ c: ['poison', 'poison'], s: [1, 1] }); Fac.hands[2].push({ c: ['poison', 'poison'], s: [1, 1] }); Fac.hands[1][Fac.hands[1].length - 1].s = [1, 0]; facOp(1, { k: 'place', h: Fac.hands[1].length - 1, i: CORE + 1, d: 0 }); });
 await wait(500);
-await mate.evaluate(() => facDo({ k: 'place', h: Fac.hands[2].length - 1, i: 10, d: 0 }));
+await mate.evaluate(() => facDo({ k: 'place', h: Fac.hands[2].length - 1, i: CORE - 2, d: 0 }));
 await wait(700);
 const md = await mate.evaluate(() => { const f = Fac.fx[2].poison, h = Fac.fx[1].poison; return { n: f.n, hn: h.n, stars: f.stars, hstars: h.stars, v: f.v, hv: h.v, both: Fac.regions[f.rid] && Fac.regions[f.rid].slots.size }; });
 check(md.n === 4 && md.hn === 4 && md.stars === 2 && md.hstars === 1 && md.v === 1 && md.hv === 0 && md.both === 2, '跨邊界的綠色區塊：格數兩人都算 4，星星各算各的：' + JSON.stringify(md));
-await mate.mouse.move(...(await mate.evaluate(() => { const g = FacUI.geo; return [g.xs[1] + 0.5 * g.cs, g.top + 2.5 * g.cs]; }))); await wait(200);
+await mate.mouse.move(...(await mate.evaluate(() => { const g = FacUI.geo; return [g.xs[1] + (Fac.lo() + 0.5) * g.cs, g.top + 3.5 * g.cs]; }))); await wait(200);
 await mate.screenshot({ path: path.join(OUT, 'coop_工廠.png') });
 await mate.click('#facGo'); await wait(400);
 check(await host.evaluate(() => W.mode === 'factory' && Fac.ready[2]), '隊友按準備（還要等房主）');
@@ -86,13 +86,36 @@ const assist = await host.evaluate(() => Math.round(W.stats[2].assist));
 check(assist > 0, `守衛打中劍士上過易傷的怪 → 劍士「幫隊友多打」${assist}`);
 await mate.screenshot({ path: path.join(OUT, 'coop_隊友畫面.png') });
 await host.screenshot({ path: path.join(OUT, 'coop_房主畫面.png') });
-// 打完：生王、打死，兩邊都看到結算
+// 第 1 章的王：隊友按 Q 機關盡出 → 房主那邊記下來、王掉血
+await host.evaluate(() => { jumpToBoss(); for (const p of W.players) { p.hp = p.maxhp; p.inv = 5; } });
+await wait(1500);
+await host.evaluate(() => { const m = playerBySlot(2); W.boss.x = m.x + 120; W.boss.y = m.y; W.boss.cd = 99; W.boss.m = null; });
+await wait(400);
+const bhp = await host.evaluate(() => W.boss.hp);
+await mate.keyboard.press('q'); await wait(800);
+const ao = await host.evaluate(() => ({ spent: !!W.spent[2], hp: W.boss.hp }));
+const aoM = await mate.evaluate(() => !!W.spent[2]);
+check(ao.spent && aoM && ao.hp < bhp, `隊友機關盡出：房主記下、隊友也看到用掉了（王 ${Math.round(bhp)}→${Math.round(ao.hp)}）`);
+// 打倒蟲母 → 兩邊都進第 2 章的工廠（開到 7×7）
+await host.evaluate(() => { W.boss.hp = 0; });
+await wait(3500);
+const ch2 = await mate.evaluate(() => ({ mode: W.mode, ch: Fac.ch, open: Fac.open, ui: FacUI.on, parts: Fac.parts }));
+check(ch2.mode === 'factory' && ch2.ch === 1 && ch2.open === 3 && ch2.ui && ch2.parts > 0, '打倒蟲母 → 隊友也進第 2 章工廠：' + JSON.stringify(ch2));
+// 商店：隊友買東西，房主扣零件
+await host.evaluate(() => { Fac.parts = 20; Fac.shop = makeShop(); Fac.changed(); });
+await wait(600);
+await mate.click('[data-buy="0"]'); await wait(700);
+const buy = await host.evaluate(() => ({ parts: Fac.parts, hand: Fac.hands[2].length, sold: !Fac.shop[0] }));
+check(buy.parts < 20 && buy.sold && buy.hand >= 1, '隊友在商店買板塊：' + JSON.stringify(buy));
+// 最後的王（鑽地巨蟲）：打死，兩邊都看到結算
 await host.evaluate(() => { jumpToBoss(); });
-await wait(800);
+await wait(1000);
+const k2 = await mate.evaluate(() => W.boss && W.boss.kind);
+check(k2 === 'worm', '隊友看到第 2 章的王：' + k2);
 await host.evaluate(() => { W.boss.hp = 0; });
 await wait(2800);
 const endM = await mate.evaluate(() => ({ screen: App.screen, title: document.getElementById('resTitle').textContent, table: document.getElementById('resTable').textContent }));
-check(endM.screen === 'result' && endM.title.includes('打倒'), '隊友看到結算：' + endM.title);
+check(endM.screen === 'result' && endM.title.includes('通關'), '隊友看到結算：' + endM.title);
 await mate.screenshot({ path: path.join(OUT, 'coop_結算.png') });
 await host.click('#again'); await wait(800);
 check(await mate.evaluate(() => App.screen) === 'lobby', '房主按再打一次，隊友回到大廳');

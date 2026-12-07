@@ -77,10 +77,11 @@ const UI = {
     App.screen = 'result';
     this.show('result');
     const r = W.result || { win: false, t: W.t, bossLeft: 1, wave: 0 };
-    $('resTitle').textContent = r.win ? '打倒蟲母！' : '全滅了…';
+    const lastBoss = BOSSES[CFG.CHAPTERS[CFG.CHAPTERS.length - 1].boss].name;
+    $('resTitle').textContent = r.win ? `打倒${lastBoss}，通關！` : '全滅了…';
     $('resTitle').className = r.win ? 'win' : 'lose';
     const rm = Fac.rooms[Math.max(0, r.wave)], where = r.win ? '' : rm && rm.boss ? `王還剩 ${Math.round(r.bossLeft * 100)}% 血` : `倒在${rm ? rm.name : '第 1 間'}`;
-    $('resSub').textContent = `${fmtTime(r.t)}　${where}`;
+    $('resSub').textContent = `${fmtTime(r.t)}　第 ${Fac.ch + 1}／${CFG.CHAPTERS.length} 章　${where}`;
     $('resTable').innerHTML = `<tr><th></th><th>角色</th><th>傷害</th><th>其中毒</th><th>幫隊友多打</th><th>上的狀態</th><th>被打</th><th>倒地</th></tr>` + W.players.map(p => {
       const s = W.stats[p.slot] || { dmg: 0, assist: 0, poison: 0, taken: 0, downs: 0, status: {} }, t = s.status || {};
       const tags = [['易傷', t.vuln, STATUS_C.vuln], ['虛弱', t.weak, STATUS_C.weak], ['毒', t.poison, STATUS_C.poison], ['力量', t.str, STATUS_C.str]].filter(x => x[1]).map(([n, v, c]) => `<span style="color:${c}">${n}×${v}</span>`).join(' ');

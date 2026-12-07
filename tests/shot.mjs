@@ -71,7 +71,7 @@ await page.screenshot({ path: path.join(OUT, '5_第一波.png') });
 // 打完第一間 → 回工廠（看航線和招式變化）→ 直接跳到王
 await page.evaluate(() => { for (const e of W.enemies) e.hp = 0, e.dead = true; W.pending = []; W.waveT = 0.05; });
 await wait(800);
-await page.evaluate(() => { const b = Fac.boards[1]; for (const i of [6, 7, 8, 11, 13]) if (!b[i]) b[i] = { c: CHARS[Fac.chars[1]].colors[0], s: i === 7 ? 1 : 0, t: 99, v: 0 }; Fac.changed(); });
+await page.evaluate(() => { const b = Fac.boards[1]; for (const i of [CORE - FN - 1, CORE - FN, CORE - FN + 1, CORE - 1, CORE + 1]) if (!b[i]) b[i] = { c: CHARS[Fac.chars[1]].colors[0], s: i === CORE - FN ? 1 : 0, t: 99, v: 0 }; Fac.changed(); });
 await page.mouse.up(); await page.mouse.move(200, 700); await wait(300);
 await page.screenshot({ path: path.join(OUT, '5b_工廠_航線.png') });
 const room2 = await page.evaluate(() => ({ mode: W.mode, next: (Fac.next || []).map(r => r.name).join('／'), ul: unlockList(1).filter(o => o.tier).map(o => o.U.name).join('、') }));
@@ -86,10 +86,35 @@ await page.evaluate(() => { W.boss.hp = W.boss.maxhp * 0.4; playerBySlot(1).hp =
 await fight(3500);
 await page.screenshot({ path: path.join(OUT, '9_王第二階段.png') });
 const info = await page.evaluate(() => ({ wave: W.wave, boss: W.boss && Math.round(W.boss.hp), stats: W.stats[1], mode: W.mode }));
+// 機關盡出（Q）
+await page.mouse.up();
+await page.evaluate(() => { const me = playerBySlot(1); W.boss.x = me.x; W.boss.y = me.y - 150; me.inv = 3; });
+await page.keyboard.press('q'); await wait(450);
+await page.screenshot({ path: path.join(OUT, '9b_機關盡出.png') });
+const allout = await page.evaluate(() => !!W.spent[1]);
+// 打倒蟲母 → 第 2 章：工廠開大、商店、事件
+await page.evaluate(() => { W.boss.hp = 0; });
+await wait(3200);
+await page.evaluate(() => { Fac.parts = 20; Fac.shop = makeShop(); Fac.event = { id: 'medic', done: -1 }; Fac.changed(); });
+await wait(300);
+await page.screenshot({ path: path.join(OUT, '11_第2章工廠_商店事件.png') });
+await page.click('[data-buy="0"]'); await wait(200);
+await page.click('[data-ev="1"]'); await wait(200);
+const ch2 = await page.evaluate(() => ({ ch: Fac.ch, open: Fac.open, parts: Fac.parts, hand: Fac.hands[1].length, ev: Fac.event.done }));
+// 第 2 章的王：鑽地巨蟲
+await page.evaluate(() => { for (const p of W.players) p.hp = p.maxhp; jumpToBoss(); playerBySlot(1).inv = 4; });
+await wait(1300);
+await page.evaluate(() => { W.boss.cd = 99; W.boss.x = playerBySlot(1).x + 60; W.boss.y = playerBySlot(1).y - 260; });
+await wait(1200);
+await page.screenshot({ path: path.join(OUT, '12_鑽地巨蟲.png') });
+await page.evaluate(() => { const b = W.boss; b.m = Object.assign({ id: 'burrow' }, BOSSES.worm.moves.burrow.start(b, playerBySlot(1))); playerBySlot(1).inv = 3; });
+await wait(500);
+await page.screenshot({ path: path.join(OUT, '12b_鑽地巨蟲_鑽地.png') });
 await page.evaluate(() => { W.boss.hp = 0; });
 await wait(2600);
 await page.screenshot({ path: path.join(OUT, '10_結算.png') });
-await page.mouse.up();
+console.log('機關盡出：' + allout + '；第 2 章：' + JSON.stringify(ch2));
+// (滑鼠在機關盡出前已放開)
 console.log('工廠：' + lineInfo);
 console.log('第一間打完：' + JSON.stringify(room2));
 console.log(JSON.stringify(info));

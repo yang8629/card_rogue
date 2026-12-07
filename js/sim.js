@@ -8,7 +8,7 @@ const W = {
   mode: 'idle',      // 'factory'（工廠）| 'fight' | 'end'
   facCd: {},   // 工廠增益（力量、護甲）的冷卻：每人幾秒一次
   t: 0, players: [], enemies: [], boss: null, eb: [], lobs: [], tele: [],
-  wave: -1, waveT: 0, started: false, pending: [], hpMul: 1, nextId: 1, stats: {}, result: null,
+  wave: -1, waveT: 0, started: false, pending: [], spent: {}, hpMul: 1, nextId: 1, stats: {}, result: null,
   onFx: null, onLocalFx: null,
   report: null,      // (p, msg)：自己的招打中誰 → 交給房主（單人、房主直接 applyAct）
   viewPos: e => e,   // 出招判定用的敵人位置（隊友那邊用畫面上的位置：看到什麼就打到什麼）
@@ -20,7 +20,7 @@ const A = CFG.ARENA, S = CFG.STATUS;
 
 function worldStart(roster) {
   const n = roster.length;
-  Object.assign(W, { mode: 'fight', t: 0, enemies: [], boss: null, eb: [], lobs: [], tele: [], wave: -1, waveT: 1.2, nextId: 1, result: null, hpMul: 1 + CFG.HP_PER_PLAYER * (n - 1), facCd: {}, unCd: {}, started: false, pending: [] });
+  Object.assign(W, { mode: 'fight', t: 0, enemies: [], boss: null, eb: [], lobs: [], tele: [], wave: -1, waveT: 1.2, nextId: 1, result: null, hpMul: 1 + CFG.HP_PER_PLAYER * (n - 1), facCd: {}, unCd: {}, started: false, pending: [], spent: {} });
   W.players = roster.map((r, i) => {
     const ch = CHARS[r.char] ? r.char : 'blade', C = CHARS[ch];
     return {
@@ -38,7 +38,7 @@ function worldStart(roster) {
 
 const alivePlayers = () => W.players.filter(p => !p.down && !p.gone);
 const playerBySlot = s => W.players.find(p => p.slot === s);
-const allEnemies = () => (W.boss && W.boss.hp > 0 ? [W.boss] : []).concat(W.enemies.filter(e => !e.dead && !(e.spawnT > 0)));
+const allEnemies = () => (W.boss && W.boss.hp > 0 && !W.boss.under ? [W.boss] : []).concat(W.enemies.filter(e => !e.dead && !(e.spawnT > 0)));
 const curRoom = () => (W.wave >= 0 && Fac.rooms[W.wave]) || null;
 const enemyById = id => (W.boss && W.boss.id === id ? W.boss : W.enemies.find(e => e.id === id));
 
@@ -113,7 +113,7 @@ function giveStr(p, n, by) {
 }
 
 // ---------- 套用玩家的招（房主） ----------
-// m = { k: 'hit', key, ids, a } | { k: 'vial', tx, ty } | { k: 'detonate' } | { k: 'roar' }
+// m = { k: 'hit', key, ids, a } | { k: 'vial', tx, ty } | { k: 'detonate' } | { k: 'roar' } | { k: 'allout' }
 const ACT_APPLY = {
   hit(p, m) {
     const def = attackDef(p.char, m.key);
@@ -146,6 +146,7 @@ const ACT_APPLY = {
     }
     applyFac(p, got, 'rmb');
   },
+  allout(p) { allOut(p); },   // 機關盡出（王戰，Q）
   roar(p) {
     const R0 = CHARS.guard.rmb, r = R0.r, got = [];
     emitFx({ k: 'roar', s: p.slot, x: Math.round(p.x), y: Math.round(p.y), r });
@@ -331,10 +332,17 @@ function updateWaves(dt) {
     if (W.waveT > 0) return;
     W.started = true; W.waveT = CFG.WAVE_GAP;
     emitFx({ k: 'wave', n: W.wave });
-    if (room.boss) spawnBoss(); else { W.pending = roomQueue(room); spawnBatch(); }
+    if (room.boss) spawnBoss(room.boss); else { W.pending = roomQueue(room); spawnBatch(); }
     return;
   }
-  if (room.boss) return;
+  // 王：最後一章打倒就贏（checkEnd）；不是最後一章就清掉小怪、回工廠進下一章
+  if (room.boss) {
+    if (!W.boss || W.boss.hp > 0 || isLastChapter()) return;
+    if (!W.bossDown) { W.bossDown = true; W.waveT = 2.5; for (const e of W.enemies) e.dead = true; emitFx({ k: 'bossdie', x: Math.round(W.boss.x), y: Math.round(W.boss.y), mid: 1, kind: W.boss.kind }); }
+    W.waveT -= dt;
+    if (W.waveT <= 0) { W.bossDown = false; enterFactory(); }
+    return;
+  }
   const alive = W.enemies.filter(e => !e.dead).length;
   if (W.pending.length && alive < CFG.ROUTE.batchMin) spawnBatch();
   if (alive > 0 || W.pending.length) return;
@@ -406,8 +414,16 @@ function updateTele(dt) {
     c.t += dt;
     if (c.t < c.dur) continue;
     c.done = true;
+    // 自爆蟲：還活著才炸，炸完自己死掉，旁邊的蟲也會痛
+    if (c.boom) {
+      const e = W.enemies.find(x => x.id === c.boom);
+      if (!e || e.dead) continue;
+      e.hp = 0; checkDeath(e);
+      for (const o of allEnemies()) if (o !== e && Math.hypot(o.x - c.x, o.y - c.y) < c.r + o.r) hitEnemy(o, ENEMIES.bomber.friendly, 0, { ignoreShield: 1 });
+    }
     emitFx({ k: 'eboom', x: Math.round(c.x), y: Math.round(c.y), r: c.r });
-    for (const p of W.players) if (Math.hypot(p.x - c.x, p.y - c.y) < c.r + p.r * 0.5) hurtPlayer(p, c.dmg, W.boss);
+    const src = c.src ? enemyById(c.src) : W.boss;
+    for (const p of W.players) if (Math.hypot(p.x - c.x, p.y - c.y) < c.r + p.r * 0.5) { if (hurtPlayer(p, c.dmg, src) && c.kb) pushPlayer(p, c.x, c.y, c.kb); }
   }
   W.tele = W.tele.filter(c => !c.done);
 }
@@ -423,7 +439,7 @@ function updateRevive(dt) {
 }
 
 function checkEnd() {
-  if (W.boss && W.boss.hp <= 0) return endFight(true);
+  if (W.boss && W.boss.hp <= 0 && isLastChapter()) return endFight(true);
   if (!W.players.some(p => !p.down && !p.gone)) return endFight(false);
 }
 function endFight(win) {

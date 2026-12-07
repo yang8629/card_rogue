@@ -59,6 +59,7 @@
   #factory .team { margin: 0 0 8px; }
   #factory .go { position: sticky; bottom: -18px; margin: 14px -18px -18px; padding: 10px 18px 18px; background: rgba(10, 14, 30, 0.98); border-top: 1px solid #2b3a66; }
   #factory .route { display: flex; gap: 4px; margin: 8px 0 2px; } #factory .route i { flex: 1; text-align: center; font-style: normal; font-size: 12px; padding: 3px 0; border-radius: 3px; background: #1a2240; color: #0a0d18; font-weight: bold; } #factory .route i.now { outline: 2px solid #ffd84d; color: #ffd84d; }
+  #factory .mach.ev.on { outline: 2px solid #d090ff; } #factory .mach:disabled { opacity: 0.45; }
   #factory .mach.room.on { outline: 2px solid #ffd84d; background: #2a2a12; } #factory .mach.room b { margin-right: 8px; }
   #factory .ul { color: #7d88a8; font-size: 13px; } #factory .ul.on { color: #e8eeff; }
   #factory .tile { display: inline-flex; gap: 2px; margin-right: 8px; vertical-align: middle; } #factory .tile i { float: none; display: inline-block; width: 22px; height: 22px; border-radius: 3px; color: #1a1206; font-style: normal; font-size: 14px; line-height: 22px; text-align: center; font-weight: bold; }
@@ -81,7 +82,9 @@
       WASD 移動　滑鼠瞄準　左鍵普攻（按住連續出招）　右鍵技能<br>
       Space 衝刺（衝刺中不會受傷，可以取消揮砍）<br>
       打完一間房回母艦工廠：拼顏色板塊，同色區塊越大、星星越多，攻擊帶的狀態越強；區塊夠大會解鎖招式變化<br>
-      航線：每次選下一間房（戰鬥、精英、整修），走完 6 間打王<br>
+      航線：每次選下一間房（戰鬥、精英、整修、商店、事件），每章走完 5 間打王；共 2 章<br>
+      M：靜音<br>
+      Q：王戰時「機關盡出」——整座工廠一次放出去（每場王戰每人一次，之後這場工廠沒效果）<br>
       紅色的地方＝敵人要打過來了：看到就閃<br>
       隊友倒地：靠近他就能救起來
     </div>
@@ -127,6 +130,7 @@
 <script src="js/boss.js"></script>
 <script src="js/net.js"></script>
 <script src="js/input.js"></script>
+<script src="js/sfx.js"></script>
 <script src="js/render.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/factory_ui.js"></script>
