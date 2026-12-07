@@ -57,6 +57,8 @@
   #factory .lines { margin: 6px 0; line-height: 1.7; } #factory .lines .k { display: inline-block; width: 40px; color: #7d88a8; }
   #factory .help { margin-top: 14px; font-size: 12px; color: #7d88a8; line-height: 1.7; }
   #factory .team { margin: 14px 0 8px; }
+  #factory .tile { display: inline-flex; gap: 2px; margin-right: 8px; vertical-align: middle; } #factory .tile i { float: none; display: inline-block; width: 22px; height: 22px; border-radius: 3px; color: #1a1206; font-style: normal; font-size: 14px; line-height: 22px; text-align: center; font-weight: bold; }
+  #factory .hand { display: flex; gap: 4px; align-items: center; } #factory .hand .chip { flex: 1; text-align: left; } #factory .toss { padding: 5px 8px; font-size: 12px; background: #2a1420; border-color: #5a2a3a; }
   #facGo { width: 100%; font-size: 20px; padding: 10px; border-color: #ff3d7f; background: #5a1530; } #facGo.on { background: #1d4a2a; border-color: #6bff8f; }
 </style>
 </head>
@@ -74,8 +76,7 @@
     <div class="keys">
       WASD 移動　滑鼠瞄準　左鍵普攻（按住連續出招）　右鍵技能<br>
       Space 衝刺（衝刺中不會受傷，可以取消揮砍）<br>
-      打怪之間回母艦工廠：把機器放到自己招式的線上<br>
-      Q／E／R：超載左鍵／右鍵／衝刺的線（效果 ×3、10 秒，結束燒掉一台機器，回工廠花零件修）<br>
+      打怪之間回母艦工廠：拼顏色板塊，同色區塊越大、星星越多，攻擊帶的狀態越強<br>
       紅色的地方＝敵人要打過來了：看到就閃<br>
       隊友倒地：靠近他就能救起來
     </div>

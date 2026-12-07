@@ -1,5 +1,5 @@
 // 電腦玩家打一整局（工廠 → 兩波小怪 → 工廠 → 蟲母），抓程式錯誤、看大概打多久
-//   工廠：電腦拿第一個獎勵、隨便放在自己的線上、有錢就修；戰鬥中隨機超載
+//   工廠：電腦挑放下去分數最高的板塊、放在最好的位置
 //   node smoke.js [--n=5] [--team=blade,alch]
 //   電腦不太會躲，真人應該比較強；這裡只看「跑得完、數字合理」
 'use strict';
@@ -30,30 +30,23 @@ function bot(G, p, b, t) {
   return inp;
 }
 
-let wins = 0; const times = [], waves = [], dmg = {}, assist = {}, burns = [], lines = [];
+let wins = 0; const times = [], waves = [], dmg = {}, assist = {}, lines = [];
 for (let g = 0; g < N; g++) {
   const G = loadGame(), { W } = G;
   G.worldStart(TEAM.map((c, i) => ({ slot: i + 1, name: c, char: c })));
   const bs = W.players.map((p, i) => ({ side: i % 2 ? 1 : -1 }));
   let t = 0;
-  let nb = 0;
-  const onFx = ev => { if (ev.k === 'burn') nb++; };
-  W.onFx = onFx;
   while ((W.mode === 'fight' || W.mode === 'factory') && t < 900) {
     if (W.mode === 'factory') { for (const p of W.players) G.facAuto(p.slot); for (const p of W.players) G.facOp(p.slot, { k: 'ready', v: true }); continue; }
     W.players.forEach((p, i) => G.stepPlayer(p, bot(G, p, bs[i], t), DT));
-    // 隨機超載（王戰比較常按）
-    if (Math.random() < (W.boss && W.boss.hp > 0 ? 1 : 0.2)) for (const p of W.players) for (const k of G.LINE_KEYS) if (Math.random() < 0.002) G.applyAct(p, { k: 'ov', key: k });
     G.worldUpdate(DT); t += DT;
   }
-  burns.push(nb);
-  lines.push(W.players.map(p => p.char + '：' + G.LINE_KEYS.map(k => k + ' ' + G.lineDesc(p.slot, k)).join('／')).join(String.fromCharCode(10)));
+  lines.push(W.players.map(p => p.char + '：' + (G.facDesc(p.slot).map(o => G.COLORS[o.k].st + ' ' + o.f.n + '格×' + o.f.stars + '★=' + o.f.score + '→' + o.f.v).join('、') || '（沒有效果）')).join(String.fromCharCode(10)));
   if (W.result && W.result.win) wins++;
   times.push(t); waves.push(W.wave);
   for (const p of W.players) { dmg[p.char] = (dmg[p.char] || 0) + W.stats[p.slot].dmg; assist[p.char] = (assist[p.char] || 0) + W.stats[p.slot].assist; }
 }
 console.log(`隊伍：${TEAM.join('＋')}，${N} 局：通關 ${wins}；平均 ${(times.reduce((a, b) => a + b, 0) / N).toFixed(0)} 秒；打到第幾波（0 起算，2 = 王）：${waves.join(',')}`);
-console.log('燒壞的機器：' + burns.join(','));
-console.log('最後一局的線：');
+console.log('最後一局的工廠：');
 console.log(lines[lines.length - 1]);
 console.log('每局平均傷害：' + Object.keys(dmg).map(k => `${k} ${(dmg[k] / N).toFixed(0)}（幫隊友多打 ${(assist[k] / N).toFixed(0)}）`).join('、'));

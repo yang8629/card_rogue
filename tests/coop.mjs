@@ -41,13 +41,17 @@ check(st.screen === 'fight' && st.chars.join() === 'guard,blade' && st.slot === 
 // 工廠
 check(await mate.evaluate(() => W.mode === 'factory' && FacUI.on), '開局兩邊都在工廠');
 await mate.click('[data-pick="0"]'); await wait(600);
-check(await host.evaluate(() => Fac.inv.length === 2 && !Fac.picks[2]), '隊友拿的獎勵進了全隊倉庫（房主那邊看到）');
-// 房主在隊友（劍士）左鍵線上放一台中毒機、在自己右鍵線上放力量機；隊友把倉庫的保險絲放到自己左鍵線
-await host.evaluate(() => { Fac.inv.push({ m: 'poison', b: false }, { m: 'str', b: false }); facOp(1, { k: 'place', i: Fac.lines[lineId(2, 'lmb')].cells[2], n: Fac.inv.length - 2 }); facOp(1, { k: 'place', i: Fac.lines[lineId(1, 'rmb')].cells[0], n: Fac.inv.length - 1 }); });
-await mate.evaluate(() => facDo({ k: 'place', i: Fac.lines[lineId(2, 'lmb')].cells[4], n: Fac.inv.findIndex(it => it.m === 'fuse') }));
+check(await host.evaluate(() => Fac.hands[2].length === 1 && Fac.left[2] === CFG.FAC.firstPicks - 1), '隊友選的板塊進了自己手上（房主那邊看到）');
+await mate.evaluate(() => facDo({ k: 'toss', h: 0 })); await wait(500);
+check(await host.evaluate(() => Fac.hands[2].length === 0), '隊友丟掉板塊');
+// 跨邊界：房主（1P，左邊）在右邊界放綠★綠★，隊友（2P，右邊）在左邊界放綠★綠 → 同一塊綠色區塊 4 格 × 3★，兩人都算
+await host.evaluate(() => { Fac.hands[1].push({ c: ['poison', 'poison'], s: [1, 1] }); Fac.hands[2].push({ c: ['poison', 'poison'], s: [1, 0] }); facOp(1, { k: 'place', h: Fac.hands[1].length - 1, i: 13, d: 0 }); });
+await wait(500);
+await mate.evaluate(() => facDo({ k: 'place', h: Fac.hands[2].length - 1, i: 10, d: 0 }));
 await wait(700);
-const md = await mate.evaluate(() => lineDesc(2, 'lmb'));
-check(md.includes('中毒') && md.includes('保險絲'), '隊友那邊看到自己左鍵線：' + md);
+const md = await mate.evaluate(() => { const f = Fac.fx[2].poison, h = Fac.fx[1].poison; return { n: f.n, stars: f.stars, v: f.v, hv: h.v, both: Fac.regions[f.rid] && Fac.regions[f.rid].slots.size }; });
+check(md.n === 4 && md.stars === 3 && md.v >= 2 && md.hv === md.v && md.both === 2, '跨邊界的綠色區塊兩人都算：' + JSON.stringify(md));
+await mate.mouse.move(...(await mate.evaluate(() => { const g = FacUI.geo; return [g.xs[1] + 0.5 * g.cs, g.top + 2.5 * g.cs]; }))); await wait(200);
 await mate.screenshot({ path: path.join(OUT, 'coop_工廠.png') });
 await mate.click('#facGo'); await wait(400);
 check(await host.evaluate(() => W.mode === 'factory' && Fac.ready[2]), '隊友按準備（還要等房主）');
@@ -66,7 +70,7 @@ await mate.mouse.move(s.x, s.y); await mate.mouse.down(); await wait(1100); awai
 const e1 = await host.evaluate(() => { const e = enemyById(777); return { hp: Math.round(e.hp), vuln: e.vuln, vulnBy: e.vulnBy, poison: e.poison }; });
 check(e1.hp < 2000, `隊友的刀在房主那邊打到怪（剩 ${e1.hp}）`);
 check(e1.vulnBy === 2, `第三下重擊上了易傷（易傷 ${e1.vuln.toFixed(1)} 秒，誰上的：${e1.vulnBy}P）`);
-check(e1.poison > 0, `隊友左鍵線上的中毒機生效（中毒 ${e1.poison} 層）`);
+check(e1.poison > 0, `隊友工廠的綠色區塊生效（中毒 ${e1.poison} 層）`);
 // 房主（守衛）戰吼：隊友拿到力量
 s = await toScreen(host, 860, 600); await host.mouse.move(s.x, s.y);
 await host.mouse.down({ button: 'right' }); await host.mouse.up({ button: 'right' }); await wait(500);
@@ -85,13 +89,6 @@ await host.screenshot({ path: path.join(OUT, 'coop_房主畫面.png') });
 // 打完：生王、打死，兩邊都看到結算
 await host.evaluate(() => { W.enemies = []; W.wave = 1; W.facAfter = 1; W.waveT = 0.05; });
 await wait(800);
-// 王戰：隊友按 Q 超載左鍵線 → 房主那邊開始計時；時間到燒保險絲，兩邊都看到
-await mate.keyboard.press('q'); await wait(500);
-check(await host.evaluate(() => W.ov[lineId(2, 'lmb')] > 0), '隊友按 Q → 房主那邊左鍵線超載中');
-await host.evaluate(() => { W.ov[lineId(2, 'lmb')] = 0.05; });
-await wait(700);
-const mb = await mate.evaluate(() => lineDesc(2, 'lmb'));
-check(mb.includes('燒壞 1 台') && !mb.includes('保險絲'), '超載結束先燒保險絲，隊友那邊看到：' + mb);
 await host.evaluate(() => { W.boss.hp = 0; });
 await wait(2800);
 const endM = await mate.evaluate(() => ({ screen: App.screen, title: document.getElementById('resTitle').textContent, table: document.getElementById('resTable').textContent }));

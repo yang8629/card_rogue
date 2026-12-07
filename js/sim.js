@@ -6,7 +6,7 @@
 
 const W = {
   mode: 'idle',      // 'factory'（工廠）| 'fight' | 'end'
-  ov: {}, lineCd: {},   // 超載中的線（剩幾秒）、增益／連動的冷卻
+  facCd: {},   // 工廠增益（力量、護甲）的冷卻：每人幾秒一次
   t: 0, players: [], enemies: [], boss: null, eb: [], lobs: [], tele: [],
   wave: 0, waveT: 0, hpMul: 1, nextId: 1, stats: {}, result: null,
   onFx: null, onLocalFx: null,
@@ -20,7 +20,7 @@ const A = CFG.ARENA, S = CFG.STATUS;
 
 function worldStart(roster) {
   const n = roster.length;
-  Object.assign(W, { mode: 'fight', t: 0, enemies: [], boss: null, eb: [], lobs: [], tele: [], wave: -1, waveT: 1.2, nextId: 1, result: null, hpMul: 1 + CFG.HP_PER_PLAYER * (n - 1), ov: {}, lineCd: {}, facAfter: -1 });
+  Object.assign(W, { mode: 'fight', t: 0, enemies: [], boss: null, eb: [], lobs: [], tele: [], wave: -1, waveT: 1.2, nextId: 1, result: null, hpMul: 1 + CFG.HP_PER_PLAYER * (n - 1), facCd: {}, facAfter: -1 });
   W.players = roster.map((r, i) => {
     const ch = CHARS[r.char] ? r.char : 'blade', C = CHARS[ch];
     return {
@@ -120,21 +120,21 @@ const ACT_APPLY = {
     const a = +m.a || 0;
     // 突進斬從背後看是從起點砍過來的：盾蟲照起點判斷擋不擋
     const from = m.key === 'rmb' ? { x: p.x - Math.cos(a) * def.dist, y: p.y - Math.sin(a) * def.dist } : p;
-    const big = lineBig(p.slot, m.key), got = [];
+    const got = [];
     for (const id of m.ids.slice(0, 30)) {
       const e = enemyById(id);
-      if (!e || dist(e, p) > (def.range || def.dist || 100) * big + e.r + 160) continue;   // 太遠的不算（隊友畫面和房主差太多）
+      if (!e || dist(e, p) > (def.range || def.dist || 100) + e.r + 160) continue;   // 太遠的不算（隊友畫面和房主差太多）
       if (!shieldBlocks(e, from)) got.push(e);
       hitEnemy(e, def.dmg, p.slot, Object.assign({ from }, def));
     }
-    applyLine(p, m.key, got, def.dmg);
+    applyFac(p, got);
   },
   vial(p, m) {
     const L = CHARS.alch.lmb, tx = +m.tx || p.x, ty = +m.ty || p.y, d = Math.hypot(tx - p.x, ty - p.y), k = d > L.range ? L.range / d : 1;
-    W.lobs.push({ id: nid(), slot: p.slot, x0: p.x, y0: p.y, x1: p.x + (tx - p.x) * k, y1: p.y + (ty - p.y) * k, t: 0, dur: L.fly, r: Math.round(L.r * lineBig(p.slot, 'lmb')) });
+    W.lobs.push({ id: nid(), slot: p.slot, x0: p.x, y0: p.y, x1: p.x + (tx - p.x) * k, y1: p.y + (ty - p.y) * k, t: 0, dur: L.fly });
   },
   detonate(p) {
-    const D = CHARS.alch.rmb, r = D.r * lineBig(p.slot, 'rmb'), got = [];
+    const D = CHARS.alch.rmb, r = D.r, got = [];
     emitFx({ k: 'detonate', x: Math.round(p.x), y: Math.round(p.y), r });
     for (const e of allEnemies()) {
       if (e.poison <= 0 || dist(e, p) > r) continue;
@@ -143,16 +143,15 @@ const ACT_APPLY = {
       hitEnemy(e, n * D.per, p.slot, { ignoreShield: 1, heavy: 1, noStr: 1 });
       got.push(e);
     }
-    applyLine(p, 'rmb', got, D.per * 3);
+    applyFac(p, got);
   },
   roar(p) {
-    const R0 = CHARS.guard.rmb, r = R0.r * lineBig(p.slot, 'rmb'), got = [];
+    const R0 = CHARS.guard.rmb, r = R0.r, got = [];
     emitFx({ k: 'roar', s: p.slot, x: Math.round(p.x), y: Math.round(p.y), r });
     for (const q of alivePlayers()) if (dist(q, p) <= r) { giveStr(q, R0.str, p.slot); q.armor = Math.min(S.armor.max, q.armor + R0.armor); }
     for (const e of allEnemies()) if (dist(e, p) <= r + 120) { e.taunt = R0.taunt; e.tauntBy = p.slot; got.push(e); }
-    applyLine(p, 'rmb', got, 0);
+    applyFac(p, got);
   },
-  ov(p, m) { if (LINE_KEYS.includes(m.key)) startOverload(p, m.key); },   // 超載（Q／E／R）
 };
 function applyAct(p, m) {
   if (!p || p.down || p.gone || W.mode !== 'fight' || !m || !ACT_APPLY[m.k]) return;
@@ -181,13 +180,6 @@ function stepPlayer(p, inp, dt) {
     p.act = null; p.bufD = 0; p.hitStop = 0;
     p.dashT = D.time; p.dashCd = D.cd; p.dInv = D.inv; p.dashA = l > 0.1 ? Math.atan2(my, mx) : p.aim;
   }
-  // 衝刺線上有機器：衝刺結束時在腳下放一圈
-  if (p.wasDash && p.dashT <= 0 && lineFx(p.slot, 'dash').n > 0) {
-    const D = CFG.FAC.dashPulse, ids = coneHits(p, 0, D.range * lineBig(p.slot, 'dash'), D.arc);
-    emitLocal({ k: 'act', s: p.slot, key: 'dash', a: 0 });
-    if (ids.length) report(p, { k: 'hit', key: 'dash', ids, a: 0 });
-  }
-  p.wasDash = p.dashT > 0;
   if (p.dashT <= 0) {
     const free = !p.act || (p.act.kind === 'swing' && p.act.def.cancel && p.act.t >= p.act.def.cancel && !p.hitStop);
     if (p.bufR > 0 && p.cd <= 0 && free) { p.bufR = 0; startRmb(p, C); }
@@ -253,7 +245,7 @@ function stepAct(p, C, dt) {
   act.t += dt;
   if (act.kind === 'swing' && !act.done && act.t >= act.def.hitAt) {
     act.done = true;
-    const ids = coneHits(p, act.a, act.def.range * lineBig(p.slot, act.key), act.def.arc);
+    const ids = coneHits(p, act.a, act.def.range, act.def.arc);
     if (ids.length) {
       report(p, { k: 'hit', key: act.key, ids, a: +act.a.toFixed(3) });
       // 手感：自己電腦馬上停頓＋火花（不等房主）；砍到盾只有一點點停頓
@@ -264,7 +256,7 @@ function stepAct(p, C, dt) {
   }
   if (act.t >= act.dur) {
     if (act.kind === 'dashslash') {
-      const ids = segmentHits(act.x0, act.y0, p.x, p.y, C.rmb.width * lineBig(p.slot, 'rmb'));
+      const ids = segmentHits(act.x0, act.y0, p.x, p.y, C.rmb.width);
       if (ids.length) report(p, { k: 'hit', key: 'rmb', ids, a: +act.a.toFixed(3) });
     }
     p.act = null;
@@ -310,7 +302,7 @@ function worldUpdate(dt) {
   updateWaves(dt);
   if (W.mode !== 'fight') return;   // 剛進工廠
   updateStatuses(dt);
-  updateOverload(dt);
+  for (const k in W.facCd) W.facCd[k] -= dt;
   for (const e of W.enemies) if (!e.dead) {
     e.bumped = false;
     updateEnemy(e, dt);
@@ -379,7 +371,7 @@ function updateLobs(dt) {
     const r = o.r || L.r, got = [];
     emitFx({ k: 'splash', x: Math.round(o.x1), y: Math.round(o.y1), r });
     for (const e of allEnemies()) if (Math.hypot(e.x - o.x1, e.y - o.y1) < r + e.r) { hitEnemy(e, L.dmg, o.slot, { poison: L.poison, ignoreShield: 1 }); got.push(e); }
-    applyLine(playerBySlot(o.slot), 'lmb', got, L.dmg);
+    applyFac(playerBySlot(o.slot), got);
   }
   W.lobs = W.lobs.filter(o => !o.done);
 }

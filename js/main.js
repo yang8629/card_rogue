@@ -19,8 +19,6 @@ const App = {
 // 自己的角色：讀鍵盤滑鼠交給 stepPlayer（移動、衝刺、出招都在自己電腦算）
 function localControl(p, dt) {
   const wp = R.toWorld(Input.mx, Input.my), mv = Input.move();
-  const ov = Input.take('ovQ');   // 超載：Q／E／R
-  if (ov && !p.down) report(p, { k: 'ov', key: ov });
   stepPlayer(p, { mx: mv.mx, my: mv.my, dash: Input.take('dashQ'), lmb: Input.lmb, lmbP: Input.take('lmbQ'), rmb: Input.take('rmbQ'), aim: Math.atan2(wp.y - p.y, wp.x - p.x), ax: wp.x, ay: wp.y }, dt);
 }
 

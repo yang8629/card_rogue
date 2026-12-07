@@ -1,278 +1,219 @@
 // 機關盡出 · factory.js：工廠＝升級系統（規則部分，不碰畫面和網路）
-//   全隊共用一座工廠（方格）。每個角色的左鍵、右鍵、衝刺各有一個起點在工廠邊緣，
-//   線從起點直走（轉向帶會轉彎），經過的機器都加到那個招上；兩條線交叉的機器兩個招都吃得到。
+//   多米諾王國式：每人一塊自己的 5×5 工廠，中間是機兵核心。板塊是兩格的骨牌，每格一個顏色（＝共用狀態），有些格子帶星星。
+//   每種顏色只算「碰到你工廠的最大同色區塊」：格數 × 星星數＝分數，分數換成打中時的效果。
+//   多人：工廠並排（3 人以上圍成一圈），跨邊界相連的同色區塊兩邊都算整塊。
 //   房主（或單人）是正本：隊友的操作送 facOp 給房主，房主改完用 Fac.onChange 廣播。
 'use strict';
 
 const FC = CFG.FAC;
-const LINE_KEYS = ['lmb', 'rmb', 'dash'];
-const KEY_NAME = { lmb: '左鍵', rmb: '右鍵', dash: '衝刺' };
-const OV_KEY = { lmb: 'Q', rmb: 'E', dash: 'R' };
-const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];   // 轉向帶：0 右、1 下、2 左、3 上
-const DIR_ARROW = ['→', '↓', '←', '↑'];
+const FN = FC.size, CORE = Math.floor(FN * FN / 2);
+const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];   // 板塊第二格在第一格的：0 右、1 下、2 左、3 上
 
-// 機器表：kind = status（打中上狀態）、buff（打中時給自己和附近隊友增益）、shape（改招的樣子）、link（連動兩條線）、fuse（保險絲）
-const MACHINES = {
-  poison: { kind: 'status', name: '中毒機', short: '毒', color: '#8cff5a', cost: 6, poison: 2, desc: m => `打中的敵人中毒 +${m.poison} 層` },
-  vuln: { kind: 'status', name: '易傷機', short: '傷', color: '#ffb14a', cost: 6, vuln: 2, desc: m => `打中的敵人易傷 ${m.vuln} 秒` },
-  weak: { kind: 'status', name: '虛弱機', short: '弱', color: '#7aa8ff', cost: 6, weak: 3, desc: m => `打中的敵人虛弱 ${m.weak} 秒` },
-  str: { kind: 'buff', name: '力量機', short: '力', color: '#ff5a5a', cost: 7, str: 1, desc: m => `打中時，自己和 ${FC.buffR} 內的隊友力量 +${m.str}（同一條線 ${FC.buffCd} 秒一次）` },
-  armor: { kind: 'buff', name: '護甲機', short: '甲', color: '#cfd8f5', cost: 6, armor: 10, desc: m => `打中時，自己和 ${FC.buffR} 內的隊友護甲 +${m.armor}（同一條線 ${FC.buffCd} 秒一次）` },
-  big: { kind: 'shape', name: '擴大機', short: '擴', color: '#4fd1ff', cost: 7, big: 0.3, desc: m => `這招的範圍 +${Math.round(m.big * 100)}%` },
-  chain: { kind: 'shape', name: '連鎖機', short: '鏈', color: '#ffe14d', cost: 7, chain: 1, desc: m => `打中時跳到 ${FC.chainR} 內另外 ${m.chain} 隻敵人（傷害 ${Math.round(FC.chainMul * 100)}%，這條線的狀態也會上）` },
-  ext: { kind: 'shape', name: '延長機', short: '延', color: '#d090ff', cost: 6, ext: 0.5, desc: m => `這條線上機器給的狀態 +${Math.round(m.ext * 100)}%（秒數、層數）` },
-  linkStr: { kind: 'link', name: '連動・力量', short: '連力', color: '#ff7a9a', cost: 7, str: 1, desc: m => `經過這格的兩條線：一條的招打中時，另一條線的主人力量 +${m.str}（這格 ${FC.buffCd} 秒一次）` },
-  linkCd: { kind: 'link', name: '連動・充能', short: '連充', color: '#6bffd8', cost: 7, cdr: 1, desc: m => `經過這格的兩條線：一條的招打中時，另一條線的招冷卻 -${m.cdr} 秒（這格 ${FC.buffCd} 秒一次）` },
-  fuse: { kind: 'fuse', name: '保險絲', short: '絲', color: '#9aa4c0', cost: FC.fuseCost, desc: () => `沒有效果。超載結束時，線上有保險絲就先燒它（修理只要 ${FC.repair.fuse} 零件）` },
+// 顏色表：顏色＝共用狀態。v(分數) 換成效果數值，text(v) 是說明
+const COLORS = {
+  poison: { name: '綠', st: '中毒', col: '#8cff5a', v: s => Math.min(FC.max.poison, Math.floor(s / FC.per.poison)), text: v => `打中的敵人中毒 +${v} 層`, step: FC.per.poison },
+  vuln: { name: '橘', st: '易傷', col: '#ffb14a', v: s => Math.min(FC.max.vuln, +(s * FC.per.vuln).toFixed(1)), text: v => `打中的敵人易傷 ${v} 秒` },
+  weak: { name: '藍', st: '虛弱', col: '#7aa8ff', v: s => Math.min(FC.max.weak, +(s * FC.per.weak).toFixed(1)), text: v => `打中的敵人虛弱 ${v} 秒` },
+  str: { name: '紅', st: '力量', col: '#ff5a5a', v: s => Math.min(FC.max.str, Math.floor(s / FC.per.str)), text: v => `打中時，自己和 ${FC.buffR} 內的隊友力量 +${v}（${FC.buffCd} 秒一次）`, step: FC.per.str },
+  armor: { name: '白', st: '護甲', col: '#e8eeff', v: s => Math.min(FC.max.armor, Math.round(s * FC.per.armor)), text: v => `打中時，自己和 ${FC.buffR} 內的隊友護甲 +${v}（${FC.buffCd} 秒一次）` },
 };
-const MACHINE_POOL = Object.keys(MACHINES).filter(k => k !== 'fuse');
-const lineId = (slot, key) => slot + ':' + key;
-const baseKey = key => (key.startsWith('lmb') ? 'lmb' : key);
+const COLOR_KEYS = Object.keys(COLORS);
+const DEBUFFS = ['poison', 'vuln', 'weak'];
+// 分數怎麼換：給畫面說明用（從數字產生）
+const colorRule = k => ({
+  poison: `每 ${FC.per.poison} 分 1 層`, vuln: `每分 ${FC.per.vuln} 秒`, weak: `每分 ${FC.per.weak} 秒`,
+  str: `每 ${FC.per.str} 分 1 層`, armor: `每分 ${FC.per.armor} 點`,
+}[k] + `，最多 ${FC.max[k]}`);
 
 const Fac = {
-  G: 6, cells: [], starts: [], inv: [], parts: 0, picks: {}, shop: [], ready: {}, visits: 0,
-  lines: {}, cellLines: {},   // 由 recalc 算出來：每條線經過哪些格子、每格有哪些線
+  order: [], chars: {}, boards: {}, hands: {}, offers: {}, left: {}, ready: {}, visits: 0, seq: 0,
+  fx: {}, regions: [], regionAt: {},   // 由 recalc 算出來
   onChange: null,
   changed() { this.recalc(); if (this.onChange) this.onChange(); },
 
-  // 開局：照人數決定格子大小和起點位置（橫的起點在左邊、直的在上面）
   init(roster) {
-    const H = [], V = [];
-    roster.forEach((r, k) => {
-      H.push({ slot: r.slot, key: 'lmb' }); V.push({ slot: r.slot, key: 'rmb' });
-      (k % 2 ? V : H).push({ slot: r.slot, key: 'dash' });
-    });
-    const G = this.G = Math.max(FC.sizeMin, 2 * Math.max(H.length, V.length) + 2);
-    const at = (i, n) => Math.floor((i + 0.5) * G / n);
-    this.starts = H.map((s, i) => Object.assign(s, { side: 'L', at: at(i, H.length) })).concat(V.map((s, i) => Object.assign(s, { side: 'T', at: at(i, V.length) })));
-    this.cells = new Array(G * G).fill(null);
-    this.inv = FC.startInv.map(m => ({ m, b: false }));
-    this.parts = FC.startParts; this.visits = 0;
-    this.picks = {}; this.shop = []; this.ready = {};
+    this.order = roster.map(r => r.slot);
+    this.chars = {}; this.boards = {}; this.hands = {};
+    for (const r of roster) {
+      this.chars[r.slot] = CHARS[r.char] ? r.char : 'blade';
+      const b = new Array(FN * FN).fill(null);
+      b[CORE] = { core: 1 };
+      this.boards[r.slot] = b; this.hands[r.slot] = [];
+    }
+    this.offers = {}; this.left = {}; this.ready = {}; this.visits = 0; this.seq = 0;
     this.recalc();
   },
-  // 每次進工廠：給零件、每人三選一、商店換貨
+  // 每次進工廠：每人選 FC.picks 塊（第一次 FC.firstPicks 塊；每次 FC.offer 選一）
   visit(roster) {
-    if (this.visits > 0) this.parts += FC.partsPerRoom;
     this.visits++;
     this.ready = {};
-    this.picks = {};
-    for (const r of roster) this.picks[r.slot] = shuffle(MACHINE_POOL.slice()).slice(0, FC.pickN);
-    this.shop = shuffle(MACHINE_POOL.slice()).slice(0, FC.shopN);
+    for (const r of roster) {
+      if (!this.boards[r.slot]) continue;
+      this.left[r.slot] = this.visits === 1 ? FC.firstPicks : FC.picks;
+      this.offers[r.slot] = makeOffer(r.slot);
+    }
     this.changed();
   },
 
-  // 線怎麼走：從起點直走，遇到轉向帶轉彎，走出格子或繞回同一格同方向就停
-  trace(s) {
-    const G = this.G, out = [], seen = new Set();
-    let x = s.side === 'L' ? 0 : s.at, y = s.side === 'L' ? s.at : 0, d = s.side === 'L' ? 0 : 1;
-    while (x >= 0 && y >= 0 && x < G && y < G) {
-      const i = y * G + x, c = this.cells[i];
-      if (c && c.belt != null) d = c.belt;
-      if (seen.has(i * 4 + d)) break;
-      seen.add(i * 4 + d); out.push(i);
-      x += DIRS[d][0]; y += DIRS[d][1];
+  // 第 k 塊工廠的第 i 格的鄰居（左右邊界接到隔壁的工廠）
+  neighbors(k, i) {
+    const n = this.order.length, x = i % FN, y = (i - x) / FN, out = [];
+    for (const [dx, dy] of DIRS) {
+      let kk = k, nx = x + dx;
+      const ny = y + dy;
+      if (ny < 0 || ny >= FN) continue;
+      if (nx >= FN) { kk = k + 1 < n ? k + 1 : n >= 3 ? 0 : -1; nx = 0; }
+      else if (nx < 0) { kk = k > 0 ? k - 1 : n >= 3 ? n - 1 : -1; nx = FN - 1; }
+      if (kk < 0) continue;
+      out.push([kk, ny * FN + nx]);
     }
     return out;
   },
+  cellAt(k, i) { const b = this.boards[this.order[k]]; return b ? b[i] : null; },
+
+  // 找出所有同色區塊，算每個人每種顏色的最大分數
   recalc() {
-    this.lines = {}; this.cellLines = {};
-    for (const s of this.starts) {
-      const id = lineId(s.slot, s.key), cells = this.trace(s);
-      this.lines[id] = { slot: s.slot, key: s.key, cells };
-      for (const i of new Set(cells)) (this.cellLines[i] = this.cellLines[i] || []).push(id);
+    const n = this.order.length, seen = {}, regions = [], regionAt = {};
+    for (let k = 0; k < n; k++) for (let i = 0; i < FN * FN; i++) {
+      const c = this.cellAt(k, i), key = k + ':' + i;
+      if (!c || !c.c || seen[key]) continue;
+      const R = { c: c.c, cells: [], stars: 0, slots: new Set() }, st = [[k, i]];
+      seen[key] = 1;
+      while (st.length) {
+        const [kk, ii] = st.pop(), cc = this.cellAt(kk, ii);
+        R.cells.push([kk, ii]); R.stars += cc.s || 0; R.slots.add(this.order[kk]);
+        regionAt[kk + ':' + ii] = regions.length;
+        for (const [k2, i2] of this.neighbors(kk, ii)) {
+          const c2 = this.cellAt(k2, i2), key2 = k2 + ':' + i2;
+          if (c2 && c2.c === R.c && !seen[key2]) { seen[key2] = 1; st.push([k2, i2]); }
+        }
+      }
+      R.score = R.cells.length * R.stars;
+      regions.push(R);
     }
-    this.fxCache = {};
-  },
-  // 一條線上的機器（不重複算同一格）
-  machinesOn(id) {
-    const L = this.lines[id];
-    if (!L) return [];
-    return [...new Set(L.cells)].map(i => ({ i, c: this.cells[i] })).filter(o => o.c && o.c.m);
+    this.regions = regions; this.regionAt = regionAt;
+    this.fx = {};
+    for (const slot of this.order) {
+      const F = {};
+      for (const ck of COLOR_KEYS) F[ck] = { score: 0, n: 0, stars: 0, rid: -1, v: 0 };
+      regions.forEach((R, rid) => {
+        const f = F[R.c];
+        if (R.slots.has(slot) && (R.score > f.score || (R.score === f.score && R.cells.length > f.n))) Object.assign(f, { score: R.score, n: R.cells.length, stars: R.stars, rid });
+      });
+      for (const ck of COLOR_KEYS) F[ck].v = COLORS[ck].v(F[ck].score);
+      this.fx[slot] = F;
+    }
   },
 
-  pack() { return { G: this.G, cells: this.cells, starts: this.starts, inv: this.inv, parts: this.parts, picks: this.picks, shop: this.shop, ready: this.ready, visits: this.visits }; },
+  pack() { return { order: this.order, chars: this.chars, boards: this.boards, hands: this.hands, offers: this.offers, left: this.left, ready: this.ready, visits: this.visits, seq: this.seq }; },
   unpack(f) { Object.assign(this, f); this.recalc(); },
 };
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
-// 一條線加起來的效果（燒壞的、保險絲不算）
-function lineFx(slot, key) {
-  const id = lineId(slot, baseKey(key));
-  if (Fac.fxCache && Fac.fxCache[id]) return Fac.fxCache[id];
-  const F = { id, n: 0, poison: 0, vuln: 0, weak: 0, str: 0, armor: 0, big: 0, chain: 0, ext: 0, links: [], list: [] };
-  for (const { i, c } of Fac.machinesOn(id)) {
-    F.list.push(c);
-    if (c.b || c.m === 'fuse') continue;
-    const M = MACHINES[c.m];
-    F.n++;
-    if (M.kind === 'link') { F.links.push({ i, M, others: (Fac.cellLines[i] || []).filter(x => x !== id) }); continue; }
-    for (const k of ['poison', 'vuln', 'weak', 'str', 'armor', 'big', 'chain', 'ext']) if (M[k]) F[k] += M[k];
-  }
-  if (Fac.fxCache) Fac.fxCache[id] = F;
-  return F;
+// ---------- 板塊 ----------
+// 板塊 = { c: [顏色, 顏色], s: [星, 星] }。角色的主色比較常出現；兩格都有星的板塊一定是兩種顏色
+function makeTile(char) {
+  const main = (CHARS[char] && CHARS[char].colors) || [];
+  const col = () => (main.length && Math.random() < FC.affinity ? pick(main) : pick(COLOR_KEYS));
+  const a = col();
+  let b = Math.random() < FC.same ? a : col();
+  const s = [0, 0], r = Math.random();
+  if (r < FC.star2) { s[0] = s[1] = 1; if (b === a) b = pick(COLOR_KEYS.filter(k => k !== a)); }
+  else if (r < FC.star2 + FC.star1) s[Math.random() < 0.5 ? 0 : 1] = 1;
+  return { c: [a, b], s };
 }
-// 範圍倍率（出招判定在自己電腦算，所以兩邊都要能算）
-const lineBig = (slot, key) => { const F = lineFx(slot, key); return 1 + F.big * ovMul(slot, key); };
-const ovMul = (slot, key) => (W.ov && W.ov[lineId(slot, baseKey(key))] > 0 ? FC.ov.mul : 1);
+const makeOffer = slot => Array.from({ length: FC.offer }, () => makeTile(Fac.chars[slot]));
 
-// 一條線的效果說明（工廠、HUD 用）
-function lineDesc(slot, key) {
-  const F = lineFx(slot, key), ext = 1 + F.ext, out = [];
-  if (F.poison) out.push(`中毒 +${Math.round(F.poison * ext)}`);
-  if (F.vuln) out.push(`易傷 ${+(F.vuln * ext).toFixed(1)} 秒`);
-  if (F.weak) out.push(`虛弱 ${+(F.weak * ext).toFixed(1)} 秒`);
-  if (F.str) out.push(`給力量 +${F.str}`);
-  if (F.armor) out.push(`給護甲 +${F.armor}`);
-  if (F.big) out.push(`範圍 +${Math.round(F.big * 100)}%`);
-  if (F.chain) out.push(`連鎖 ${F.chain} 隻`);
-  for (const L of F.links) for (const o of L.others) { const l = Fac.lines[o], p = playerBySlot(l.slot); out.push(`${L.M.name}→${p ? p.name : l.slot + 'P'}的${KEY_NAME[l.key]}`); }
-  const burnt = F.list.filter(c => c.b).length, fuses = F.list.filter(c => c.m === 'fuse' && !c.b).length;
-  if (fuses) out.push(`保險絲 ×${fuses}`);
-  if (burnt) out.push(`燒壞 ${burnt} 台`);
-  return out.length ? out.join('、') : '（沒有機器）';
+// 板塊第一格放在 i、第二格往 d 方向：第二格的位置（出界回 -1）
+function tileSecond(i, d) {
+  const x = (i % FN) + DIRS[d][0], y = Math.floor(i / FN) + DIRS[d][1];
+  return x < 0 || y < 0 || x >= FN || y >= FN ? -1 : y * FN + x;
+}
+// 放的規則：兩格都要是空的；至少一格貼著核心，或貼著同色的格子（隔壁工廠的邊也算）
+function canPlace(slot, t, i, d) {
+  const b = Fac.boards[slot], k = Fac.order.indexOf(slot);
+  if (!b || !t || i == null || i < 0 || i >= FN * FN || d < 0 || d > 3) return false;
+  const j = tileSecond(i, d);
+  if (j < 0 || b[i] || b[j]) return false;
+  const halves = [[i, t.c[0]], [j, t.c[1]]];
+  for (const [ci, col] of halves) for (const [k2, i2] of Fac.neighbors(k, ci)) {
+    if (k2 === k && (i2 === i || i2 === j)) continue;
+    const c = Fac.cellAt(k2, i2);
+    if (c && (c.core || c.c === col)) return true;
+  }
+  return false;
+}
+function canPlaceAny(slot, t) {
+  for (let i = 0; i < FN * FN; i++) for (let d = 0; d < 4; d++) if (canPlace(slot, t, i, d)) return true;
+  return false;
 }
 
-// ---------- 打中時套用線上的機器（房主算） ----------
-// es：這招真的打中的敵人；dmg：這招的基礎傷害（連鎖用）
-function applyLine(p, key, es, dmg) {
-  if (!es.length || !p) return;
-  const F = lineFx(p.slot, key), ov = ovMul(p.slot, key);
-  if (!F.n) return;
-  const ext = 1 + F.ext;
-  const mods = { vuln: F.vuln * ext * ov, weak: F.weak * ext * ov, poison: Math.round(F.poison * ext * ov), ignoreShield: 1, noStr: 1 };
-  const any = mods.vuln || mods.weak || mods.poison;
-  if (any) for (const e of es) hitEnemy(e, 0, p.slot, mods);
-  // 連鎖：從第一隻打中的跳到附近沒被打到的
-  if (F.chain) {
-    let from = es[0];
-    const hit = new Set(es.map(e => e.id));
-    for (let j = 0; j < F.chain * ov; j++) {
-      let best = null, bd = FC.chainR;
-      for (const e of allEnemies()) { if (hit.has(e.id)) continue; const d = dist(e, from); if (d < bd) { bd = d; best = e; } }
-      if (!best) break;
-      hit.add(best.id);
-      emitFx({ k: 'chain', x0: Math.round(from.x), y0: Math.round(from.y), x1: Math.round(best.x), y1: Math.round(best.y) });
-      hitEnemy(best, dmg * FC.chainMul, p.slot, mods);
-      from = best;
-    }
-  }
-  // 增益：同一條線幾秒一次
-  if ((F.str || F.armor) && !(W.lineCd[F.id] > 0)) {
-    W.lineCd[F.id] = FC.buffCd;
+// ---------- 打中時套用工廠的效果（房主算） ----------
+// es：這招真的打中的敵人
+function applyFac(p, es) {
+  if (!p || !es || !es.length) return;
+  const F = Fac.fx[p.slot];
+  if (!F) return;
+  const mods = { vuln: F.vuln.v, weak: F.weak.v, poison: F.poison.v, ignoreShield: 1, noStr: 1 };
+  if (mods.vuln || mods.weak || mods.poison) for (const e of es) hitEnemy(e, 0, p.slot, mods);
+  // 力量、護甲：打中時給自己和附近隊友，每人幾秒一次
+  if ((F.str.v || F.armor.v) && !(W.facCd[p.slot] > 0)) {
+    W.facCd[p.slot] = FC.buffCd;
     for (const q of alivePlayers()) if (dist(q, p) <= FC.buffR) {
-      if (F.str) giveStr(q, F.str * ov, p.slot);
-      if (F.armor) q.armor = Math.min(S.armor.max, q.armor + F.armor * ov);
+      if (F.str.v) giveStr(q, F.str.v, p.slot);
+      if (F.armor.v) q.armor = Math.min(S.armor.max, q.armor + F.armor.v);
     }
     emitFx({ k: 'buff', s: p.slot, x: Math.round(p.x), y: Math.round(p.y), r: FC.buffR });
   }
-  // 連動：另一條線的主人得到效果
-  for (const L of F.links) {
-    const cdKey = 'c' + L.i;
-    if (W.lineCd[cdKey] > 0 || !L.others.length) continue;
-    W.lineCd[cdKey] = FC.buffCd;
-    for (const o of L.others) {
-      const l = Fac.lines[o], q = playerBySlot(l.slot);
-      if (!q || q.down || q.gone) continue;
-      if (L.M.str) giveStr(q, L.M.str * ov, p.slot);
-      if (L.M.cdr) reduceCd(q, l.key, L.M.cdr * ov);
-      emitFx({ k: 'link', s: p.slot, to: q.slot, x0: Math.round(p.x), y0: Math.round(p.y), x1: Math.round(q.x), y1: Math.round(q.y), m: L.M.short });
-    }
-  }
 }
-// 冷卻在每個人自己的電腦算：房主這邊直接改，隊友那邊收到 cdr 事件自己改
-function reduceCd(q, key, v) { reduceCdLocal(q, key, v); emitFx({ k: 'cdr', s: q.slot, key, v }); }
-function reduceCdLocal(q, key, v) {
-  if (key === 'rmb') q.cd = Math.max(0, q.cd - v);
-  else if (key === 'dash') q.dashCd = Math.max(0, q.dashCd - v);
-  else q.lmbCd = Math.max(0, q.lmbCd - v);
-}
-
-// ---------- 超載（隨時：Q／E／R） ----------
-function canOverload(slot, key) {
-  const F = lineFx(slot, key);
-  return W.mode === 'fight' && F.n > 0 && !(W.ov[F.id] > 0);
-}
-function startOverload(p, key) {
-  if (!canOverload(p.slot, key)) return;
-  const id = lineId(p.slot, key);
-  W.ov[id] = FC.ov.time;
-  Fac.fxCache = {};
-  emitFx({ k: 'ov', s: p.slot, key, x: Math.round(p.x), y: Math.round(p.y) });
-}
-function updateOverload(dt) {
-  for (const id in W.lineCd) W.lineCd[id] -= dt;
-  for (const id in W.ov) {
-    if (!(W.ov[id] > 0)) continue;
-    W.ov[id] -= dt;
-    if (W.ov[id] <= 0) { W.ov[id] = 0; Fac.fxCache = {}; burnOne(id); }
-  }
-}
-// 超載結束：燒掉線上一台（有保險絲先燒保險絲，不然隨機）
-function burnOne(id) {
-  const ok = Fac.machinesOn(id).filter(o => !o.c.b);
-  if (!ok.length) return;
-  const fuses = ok.filter(o => o.c.m === 'fuse'), o = fuses.length ? pick(fuses) : pick(ok);
-  o.c.b = true;
-  const l = Fac.lines[id], shared = (Fac.cellLines[o.i] || []).filter(x => x !== id).map(x => Fac.lines[x].slot).filter(s => s !== l.slot);
-  emitFx({ k: 'burn', s: l.slot, key: l.key, m: o.c.m, shared: [...new Set(shared)] });
-  Fac.changed();
+// 一個人的工廠效果（畫面用）：[{ k, f, text }]，只列有分數的
+function facDesc(slot) {
+  const F = Fac.fx[slot];
+  if (!F) return [];
+  return COLOR_KEYS.filter(k => F[k].score > 0).map(k => ({ k, f: F[k], text: F[k].v ? COLORS[k].text(F[k].v) : '還沒有效果' }));
 }
 
 // ---------- 工廠的操作（房主算；隊友送 fop 過來） ----------
-// op = { k: 'place', i, n（倉庫第幾個） } | { k: 'take', i } | { k: 'belt', i } | { k: 'pick', n } | { k: 'buy', n } | { k: 'fuse' } | { k: 'repair', i } | { k: 'ready', v }
+// op = { k: 'pick', n } | { k: 'place', h（手上第幾塊）, i, d } | { k: 'take', i } | { k: 'toss', h } | { k: 'ready', v }
+//   每個人只能動自己的工廠
 const FAC_OPS = {
-  place(slot, op) {
-    const c = Fac.cells[op.i], it = Fac.inv[op.n];
-    if (!it || op.i == null || op.i < 0 || op.i >= Fac.cells.length || (c && (c.m || c.belt != null))) return false;
-    Fac.cells[op.i] = { m: it.m, b: it.b };
-    Fac.inv.splice(op.n, 1);
-    return true;
-  },
-  take(slot, op) {
-    const c = Fac.cells[op.i];
-    if (!c || !c.m) return false;
-    Fac.inv.push({ m: c.m, b: c.b }); Fac.cells[op.i] = null;
-    return true;
-  },
-  belt(slot, op) {
-    const c = Fac.cells[op.i];
-    if (op.i == null || op.i < 0 || op.i >= Fac.cells.length || (c && c.m)) return false;
-    const d = c ? c.belt : -1;
-    Fac.cells[op.i] = d >= 3 ? null : { belt: d + 1 };
-    return true;
-  },
   pick(slot, op) {
-    const L = Fac.picks[slot];
-    if (!L || !L[op.n]) return false;
-    Fac.inv.push({ m: L[op.n], b: false }); Fac.picks[slot] = null;
+    const L = Fac.offers[slot], H = Fac.hands[slot];
+    if (!L || !L[op.n] || !H) return false;
+    H.push(L[op.n]);
+    Fac.left[slot] = (Fac.left[slot] || 1) - 1;
+    Fac.offers[slot] = Fac.left[slot] > 0 ? makeOffer(slot) : null;
     return true;
   },
-  buy(slot, op) {
-    const m = Fac.shop[op.n];
-    if (!m || Fac.parts < MACHINES[m].cost) return false;
-    Fac.parts -= MACHINES[m].cost; Fac.inv.push({ m, b: false }); Fac.shop[op.n] = null;
+  place(slot, op) {
+    const H = Fac.hands[slot], t = H && H[op.h];
+    if (!t || !canPlace(slot, t, op.i, op.d)) return false;
+    const b = Fac.boards[slot], j = tileSecond(op.i, op.d), id = ++Fac.seq;
+    b[op.i] = { c: t.c[0], s: t.s[0], t: id, v: Fac.visits, h: 0, d: op.d };
+    b[j] = { c: t.c[1], s: t.s[1], t: id, v: Fac.visits, h: 1, d: op.d };
+    H.splice(op.h, 1);
     return true;
   },
-  fuse() {
-    if (Fac.parts < FC.fuseCost) return false;
-    Fac.parts -= FC.fuseCost; Fac.inv.push({ m: 'fuse', b: false });
+  // 拿回這次進工廠放的板塊（之後放的也一起拿回來，免得留下接不上的板塊）
+  take(slot, op) {
+    const b = Fac.boards[slot], c = b && b[op.i];
+    if (!c || c.core || c.v !== Fac.visits) return false;
+    const back = {};
+    b.forEach((x, i) => { if (x && !x.core && x.v === Fac.visits && x.t >= c.t) { (back[x.t] = back[x.t] || [])[x.h] = x; b[i] = null; } });
+    for (const t of Object.keys(back).sort((a, z) => a - z)) { const [p, q] = back[t]; Fac.hands[slot].push({ c: [p.c, q.c], s: [p.s, q.s] }); }
     return true;
   },
-  repair(slot, op) {
-    const it = op.i != null ? Fac.cells[op.i] : Fac.inv[op.n];
-    if (!it || !it.m || !it.b) return false;
-    const cost = repairCost(it.m);
-    if (Fac.parts < cost) return false;
-    Fac.parts -= cost; it.b = false;
+  toss(slot, op) {
+    const H = Fac.hands[slot];
+    if (!H || !H[op.h]) return false;
+    H.splice(op.h, 1);
     return true;
   },
   ready(slot, op) { Fac.ready[slot] = !!op.v; return true; },
 };
-const repairCost = m => (m === 'fuse' ? FC.repair.fuse : FC.repair.machine);
 function facOp(slot, op) {
   if (W.mode !== 'factory' || !op || !FAC_OPS[op.k]) return;
-  if (op.k !== 'ready') Fac.ready = {};   // 有人改了工廠，大家要重新按準備
+  if (op.k !== 'ready') Fac.ready[slot] = false;   // 自己改了工廠就取消自己的準備
   if (FAC_OPS[op.k](slot, op)) Fac.changed();
   const here = W.players.filter(p => !p.gone);
   if (here.length && here.every(p => Fac.ready[p.slot])) leaveFactory();
@@ -281,7 +222,7 @@ function facOp(slot, op) {
 // ---------- 進出工廠（房主算） ----------
 function enterFactory() {
   W.mode = 'factory';
-  W.eb = []; W.lobs = []; W.tele = [];
+  W.eb = []; W.lobs = []; W.tele = []; W.facCd = {};
   for (const p of W.players) {
     if (p.gone) continue;
     if (p.down) { p.down = false; p.rev = 0; p.hp = 0; }
@@ -298,16 +239,33 @@ function leaveFactory() {
   emitFx({ k: 'leaveFactory' });
 }
 
-// 電腦玩家用：拿第一個獎勵、有錢就買、把倉庫的機器放到自己的線上、按準備
+// 電腦玩家用：挑放下去分數最高的板塊、放在最好的位置，放不下就丟掉
 function facAuto(slot) {
-  if (Fac.picks[slot]) FAC_OPS.pick(slot, { n: 0 });
-  if (Fac.parts >= FC.fuseCost + 6) { const n = Fac.shop.findIndex(m => m && MACHINES[m].cost <= Fac.parts); if (n >= 0) FAC_OPS.buy(slot, { n }); }
-  for (let i = 0; i < Fac.cells.length; i++) { const c = Fac.cells[i]; if (c && c.b && Fac.parts >= repairCost(c.m)) FAC_OPS.repair(slot, { i }); }
-  const mine = LINE_KEYS.map(k => lineId(slot, k));
-  while (Fac.inv.length) {
-    const id = mine[Math.floor(Math.random() * mine.length)], free = Fac.lines[id].cells.filter(i => !Fac.cells[i]);
-    if (!free.length) break;
-    FAC_OPS.place(slot, { i: pick(free), n: 0 }); Fac.recalc();
+  const main = (CHARS[Fac.chars[slot]] || {}).colors || [];
+  const value = () => { const F = Fac.fx[slot]; return COLOR_KEYS.reduce((a, k) => a + F[k].score * (main.includes(k) ? 1.5 : 1), 0); };
+  const best = t => {
+    const b = Fac.boards[slot];
+    let bv = -1, bm = null;
+    for (let i = 0; i < FN * FN; i++) for (let d = 0; d < 4; d++) {
+      if (!canPlace(slot, t, i, d)) continue;
+      const j = tileSecond(i, d);
+      b[i] = { c: t.c[0], s: t.s[0] }; b[j] = { c: t.c[1], s: t.s[1] };
+      Fac.recalc();
+      const v = value() + Math.random() * 0.01;
+      b[i] = b[j] = null;
+      if (v > bv) { bv = v; bm = { i, d }; }
+    }
+    Fac.recalc();
+    return { bv, bm };
+  };
+  while (Fac.offers[slot]) {
+    const vals = Fac.offers[slot].map(t => best(t).bv);
+    FAC_OPS.pick(slot, { n: vals.indexOf(Math.max(...vals)) });
+  }
+  const H = Fac.hands[slot];
+  while (H.length) {
+    const r = best(H[0]);
+    if (r.bm) FAC_OPS.place(slot, { h: 0, i: r.bm.i, d: r.bm.d }); else FAC_OPS.toss(slot, { h: 0 });
   }
   Fac.recalc();
 }

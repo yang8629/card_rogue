@@ -127,7 +127,6 @@ function packSnap(fx) {
     b: b ? packEnemy(b).concat([b.phase, b.m ? b.m.id : '', b.m ? b.m.st : '', b.m ? r2(b.m.t) : 0, b.m && b.m.a != null ? r2(b.m.a) : 0]) : null,
     eb: W.eb.map(e => [r1(e.x), r1(e.y), r1(e.vx), r1(e.vy), e.r]),
     lo: W.lobs.map(o => [o.id, r1(o.x0), r1(o.y0), r1(o.x1), r1(o.y1), r2(o.t), r2(o.dur), o.r]),
-    ov: W.ov,
     tg: W.tele.map(c => [c.id, r1(c.x), r1(c.y), c.r, r2(c.t), c.dur]),
     st: W.mode === 'end' ? W.stats : undefined,
     fx,
@@ -153,13 +152,11 @@ function applySnap(s) {
   } else W.boss = null;
   W.eb = s.eb.map(a => ({ x: a[0], y: a[1], vx: a[2], vy: a[3], r: a[4] }));
   W.lobs = s.lo.map(a => ({ id: a[0], x0: a[1], y0: a[2], x1: a[3], y1: a[4], t: a[5], dur: a[6], r: a[7] }));
-  W.ov = s.ov || {};
   W.tele = s.tg.map(a => ({ id: a[0], x: a[1], y: a[2], r: a[3], t: a[4], dur: a[5] }));
   if (s.st) W.stats = s.st;
   const me = playerBySlot(Net.mySlot);
   for (const ev of s.fx || []) {
     if (ev.k === 'push' && me && ev.s === Net.mySlot) { me.kx += ev.vx; me.ky += ev.vy; }
-    if (ev.k === 'cdr' && me && ev.s === Net.mySlot) reduceCdLocal(me, ev.key, ev.v);   // 連動・充能
     Fx.add(ev);
   }
 }
@@ -170,7 +167,6 @@ function clientExtrapolate(dt) {
   for (const o of W.lobs) o.t = Math.min(o.dur, o.t + dt);
   for (const c of W.tele) c.t += dt;
   for (const e of W.enemies) e.t += dt;
-  for (const id in W.ov) if (W.ov[id] > 0) W.ov[id] = Math.max(0, W.ov[id] - dt);
   if (W.boss && W.boss.m) W.boss.m.t += dt;
   W.t += dt;
 }

@@ -19,17 +19,16 @@ const CFG = {
   REVIVE: { r: 70, time: 2.2, hp: 0.4, inv: 1.5 },
   HP_PER_PLAYER: 0.4,                // 敵人血量：每多一個玩家 +40%
   WAVE_GAP: 2.2,                     // 清完一波到下一波的間隔（秒）
-  // 工廠＝升級系統
+  // 工廠＝升級系統（多米諾王國式：每人 5×5，同色最大區塊「格數 × 星星」＝分數）
   FAC: {
-    sizeMin: 6,                      // 工廠最小幾格見方（人多會變大）
-    startParts: 6, partsPerRoom: 8,  // 零件：開局有多少、之後每次進工廠全隊拿多少
-    startInv: ['fuse'],              // 開局倉庫裡的機器
-    pickN: 3, shopN: 3,              // 每人獎勵幾選一、商店賣幾台
-    fuseCost: 2, repair: { machine: 4, fuse: 1 },   // 保險絲價錢、修理價錢
-    buffCd: 3, buffR: 220,           // 增益機、連動機：同一條線（同一格）幾秒觸發一次；增益給多近的隊友
-    chainR: 180, chainMul: 0.5,      // 連鎖：跳多遠、傷害幾成
-    dashPulse: { range: 90, arc: 7, dmg: 0, dur: 0.25, hitAt: 0.04 },   // 衝刺線上有機器時：衝刺結束在腳下放一圈，碰到的敵人吃這條線的效果
-    ov: { mul: 3, time: 10 },        // 超載：線上機器效果 ×3、幾秒，結束燒掉一台
+    size: 5,                         // 每人的工廠幾格見方（正中間是機兵核心）
+    picks: 2, firstPicks: 3, offer: 3, // 每次進工廠每人選幾塊（第一次多一點）、每次幾選一
+    affinity: 0.6, same: 0.45,       // 板塊顏色：有多少機率是角色的主色、兩格同色的機率
+    star1: 0.55, star2: 0.15,         // 一顆星、兩格都有星的機率
+    // 分數換成效果：中毒、力量每幾分 1 層；易傷、虛弱每分幾秒；護甲每分幾點。max＝上限（跨工廠的大區塊分數會很高）
+    per: { poison: 5, vuln: 0.25, weak: 0.3, str: 6, armor: 1 },
+    max: { poison: 6, vuln: 5, weak: 5, str: 4, armor: 30 },
+    buffCd: 3, buffR: 220,           // 力量、護甲：打中時給自己和多近的隊友，每人幾秒一次
     heal: 0.3,                       // 進工廠回幾成血（倒地的會站起來）
   },
   BOSS: { name: '蟲母', hpBase: 1500, hpPer: 1500, r: 54, speed: 95, phase2: 0.5, rest: [1.1, 0.8] },

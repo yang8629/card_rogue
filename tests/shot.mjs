@@ -1,4 +1,4 @@
-// 用真的 Chrome 開遊戲、跑一段單人：工廠裝機器 → 打小怪 → 王戰超載，截圖（存到 tests/out/）
+// 用真的 Chrome 開遊戲、跑一段單人：工廠選板塊、放板塊 → 打小怪 → 王戰，截圖（存到 tests/out/）
 //   node shot.mjs [角色 blade|alch|guard]
 import puppeteer from 'puppeteer-core';
 import path from 'path';
@@ -24,15 +24,28 @@ await page.click(`[data-char="${CH}"]`); await wait(200);
 await page.screenshot({ path: path.join(OUT, '2_選角色.png') });
 await page.click('#go'); await wait(500);
 await page.screenshot({ path: path.join(OUT, '3_工廠.png') });
-// 工廠：拿第一個獎勵，放在左鍵線的第 2 格；保險絲放第 4 格；右鍵在右鍵線第 3 格放一個轉向帶
-await page.click('[data-pick="0"]'); await wait(150);
-const cellXY = (key, k) => page.evaluate((key, k) => { const g = FacUI.geo, L = Fac.lines[lineId(1, key)], i = L.cells[Math.min(k, L.cells.length - 1)]; return { x: g.x + (i % g.G + 0.5) * g.cs, y: g.y + (Math.floor(i / g.G) + 0.5) * g.cs }; }, key, k);
-for (const [n, k] of [[1, 1], [0, 3]]) {
-  await page.click(`[data-inv="${n === 1 ? (await page.evaluate(() => Fac.inv.length - 1)) : 0}"]`); await wait(100);
-  const c = await cellXY('lmb', k); await page.mouse.click(c.x, c.y); await wait(150);
+// 工廠：選完獎勵，用真的滑鼠放到分數最高的位置（右鍵旋轉到對的方向）
+while (await page.evaluate(() => !!Fac.offers[1])) { await page.click('[data-pick="0"]'); await wait(150); }
+const cellXY = i => page.evaluate(i => { const g = FacUI.geo; return { x: g.xs[0] + (i % FN + 0.5) * g.cs, y: g.top + (Math.floor(i / FN) + 0.5) * g.cs }; }, i);
+for (let n = 0; n < 3; n++) {
+  const spot = await page.evaluate(() => {
+    const t = FacUI.held(), b = Fac.boards[1]; let best = null, bv = -1;
+    for (let i = 0; i < FN * FN; i++) for (let d = 0; d < 4; d++) if (canPlace(1, t, i, d)) {
+      const j = tileSecond(i, d); b[i] = { c: t.c[0], s: t.s[0] }; b[j] = { c: t.c[1], s: t.s[1] }; Fac.recalc();
+      const v = COLOR_KEYS.reduce((a, k) => a + Fac.fx[1][k].score, 0) + Math.random() * 0.01; b[i] = b[j] = null;
+      if (v > bv) { bv = v; best = { i, d }; }
+    }
+    Fac.recalc(); return best;
+  });
+  if (!spot) break;
+  const c = await cellXY(spot.i);
+  await page.mouse.move(c.x, c.y);
+  while (await page.evaluate(() => FacUI.dir) !== spot.d) { await page.mouse.click(c.x, c.y, { button: 'right' }); await wait(50); }
+  if (n === 2) { await wait(150); await page.screenshot({ path: path.join(OUT, '3b_工廠_拿著板塊.png') }); }
+  await page.mouse.click(c.x, c.y); await wait(150);
 }
-{ const c = await cellXY('rmb', 2); await page.mouse.click(c.x, c.y, { button: 'right' }); await page.mouse.click(c.x, c.y, { button: 'right' }); await page.mouse.click(c.x, c.y, { button: 'right' }); await page.mouse.move(c.x + 5, c.y + 5); await wait(200); }
-const lineInfo = await page.evaluate(() => LINE_KEYS.map(k => k + '：' + lineDesc(1, k)).join('／'));
+{ const c = await cellXY(await page.evaluate(() => Fac.boards[1].findIndex(x => x && x.c))); await page.mouse.move(c.x + 3, c.y + 3); await wait(200); }
+const lineInfo = await page.evaluate(() => facDesc(1).map(o => COLORS[o.k].st + ' ' + o.f.score + '分→' + o.f.v).join('、') + '；放了 ' + Fac.boards[1].filter(x => x && x.c).length + ' 格');
 await page.screenshot({ path: path.join(OUT, '4_工廠_放好.png') });
 await page.click('#facGo'); await wait(2200);
 // 朝最近的敵人打：每 0.25 秒對準一次，按住左鍵；偶爾右鍵
@@ -59,14 +72,8 @@ await page.screenshot({ path: path.join(OUT, '5_第一波.png') });
 await page.evaluate(() => { for (const e of W.enemies) e.hp = 0, e.dead = true; W.enemies = []; W.wave = 1; W.facAfter = 1; W.waveT = 0.1; const me = playerBySlot(1); me.hp = me.maxhp; me.inv = 3; });
 await wait(1500);
 await page.screenshot({ path: path.join(OUT, '6_王出現.png') });
-await page.keyboard.press('q'); await wait(300);
 await fight(2500);
-await page.screenshot({ path: path.join(OUT, '7_超載.png') });
-const ovOk = await page.evaluate(() => W.ov[lineId(1, 'lmb')] > 0);
-await page.evaluate(() => { W.ov[lineId(1, 'lmb')] = 0.05; playerBySlot(1).inv = 3; });
-await wait(400);
-await page.screenshot({ path: path.join(OUT, '8_燒壞.png') });
-const burnt = await page.evaluate(() => lineDesc(1, 'lmb'));
+await page.screenshot({ path: path.join(OUT, '7_王戰.png') });
 await page.evaluate(() => { W.boss.hp = W.boss.maxhp * 0.4; playerBySlot(1).hp = 100; playerBySlot(1).inv = 2; });
 await fight(3500);
 await page.screenshot({ path: path.join(OUT, '9_王第二階段.png') });
@@ -75,8 +82,7 @@ await page.evaluate(() => { W.boss.hp = 0; });
 await wait(2600);
 await page.screenshot({ path: path.join(OUT, '10_結算.png') });
 await page.mouse.up();
-console.log('工廠裝好的線：' + lineInfo);
-console.log('Q 超載有沒有開：' + ovOk + '；超載結束後左鍵線：' + burnt);
+console.log('工廠：' + lineInfo);
 console.log(JSON.stringify(info));
 console.log(errors.length ? '錯誤：\n' + errors.join('\n') : '沒有錯誤');
 await browser.close();

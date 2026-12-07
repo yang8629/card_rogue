@@ -6,7 +6,7 @@
 
 const CHARS = {
   blade: {
-    name: '劍士', hp: 110, speed: 255, look: 'blade',
+    name: '劍士', colors: ['vuln', 'str'], hp: 110, speed: 255, look: 'blade',
     role: '近戰連段，第三下重擊給敵人上易傷',
     lmb: {
       kind: 'combo', name: '三段斬', window: 0.42,
@@ -25,7 +25,7 @@ const CHARS = {
     },
   },
   alch: {
-    name: '毒師', hp: 85, speed: 235, look: 'alch',
+    name: '毒師', colors: ['poison', 'vuln'], hp: 85, speed: 235, look: 'alch',
     role: '遠程丟毒瓶疊中毒，引爆全場的毒',
     // cast：丟的動作多久（這段時間走路變慢，邊跑邊丟會被追上）
     lmb: { kind: 'vial', name: '毒瓶', every: 0.5, cast: 0.3, range: 330, r: 52, dmg: 5, poison: 1, fly: 0.32 },
@@ -36,7 +36,7 @@ const CHARS = {
     },
   },
   guard: {
-    name: '守衛', hp: 140, speed: 228, look: 'guard', shieldArc: 1.75,
+    name: '守衛', colors: ['weak', 'armor'], hp: 140, speed: 228, look: 'guard', shieldArc: 1.75,
     role: '盾擊上虛弱、打暈盾蟲；戰吼給隊友力量和護甲',
     lmb: { kind: 'bash', name: '盾擊', every: 0.5, range: 72, arc: 1.9, dur: 0.3, hitAt: 0.1, dmg: 12, weak: 3, stun: 1.1, kb: 330, breakShield: 1 },
     rmb: { kind: 'roar', name: '戰吼', cd: 9, r: 240, str: 2, armor: 20, taunt: 3 },
@@ -53,7 +53,6 @@ function attackDef(ch, key) {
   const c = CHARS[ch];
   if (!c) return null;
   if (key === 'rmb') return c.rmb;
-  if (key === 'dash') return CFG.FAC.dashPulse;
   if (key === 'lmb') return c.lmb;
   const m = /^lmb(\d)$/.exec(key);
   return m && c.lmb.steps ? c.lmb.steps[Number(m[1])] : null;

@@ -72,15 +72,11 @@ const Fx = {
       case 'eboom': this.ring(ev.x, ev.y, 10, ev.r, 0.35, '#ff3b5c', 6); this.burst(ev.x, ev.y, 18, '#ff6a3d', ev.r * 2.5, 0.5, 5); this.shake = Math.max(this.shake, 5); break;
       case 'thud': this.shake = Math.max(this.shake, 10); this.burst(ev.x, ev.y, 16, '#9aa4c0', 260, 0.5, 5); break;
       case 'brood': this.ring(ev.x, ev.y, 40, 130, 0.5, '#b6ff5c', 5); break;
-      case 'bossin': this.banner('蟲母出現', '機關盡出：Q／E／R 超載自己的線', '#ff3d7f', 2.6); this.shake = 14; break;
+      case 'bossin': this.banner('蟲母出現', '注意地上的紅圈和牠蓄力的方向', '#ff3d7f', 2.6); this.shake = 14; break;
       case 'phase': this.banner('蟲母發狂了', '新招式：連續衝撞、酸雨', '#ff3d7f', 2.4); break;
       case 'wave': { const w = WAVES[ev.n]; if (w && !w.boss) this.banner(w.name, '', '#9fb4ff', 1.6); } break;
       case 'bossdie': this.burst(ev.x, ev.y, 120, '#ff5ad1', 600, 1.4, 9); this.ring(ev.x, ev.y, 20, 400, 1, '#ffd84d', 12); this.shake = 20; break;
-      case 'chain': this.bolts.push({ x0: ev.x0, y0: ev.y0, x1: ev.x1, y1: ev.y1, life: 0.25, max: 0.25 }); this.burst(ev.x1, ev.y1, 8, '#ffe14d', 200, 0.3, 3); break;
       case 'buff': { const p = pl(ev.s); this.ring(ev.x, ev.y, 10, ev.r, 0.4, '#ff8a8a', 4); } break;
-      case 'link': this.bolts.push({ x0: ev.x0, y0: ev.y0, x1: ev.x1, y1: ev.y1, life: 0.4, max: 0.4, c: '#ff7a9a' }); { const q = pl(ev.to); if (q) this.nums.push({ x: q.x, y: q.y - 34, v: ev.m, c: '#ff9ab0', life: 0.9, vy: -40, big: 0 }); } break;
-      case 'ov': { const p = pl(ev.s); this.ring(ev.x, ev.y, 10, 160, 0.6, '#ffd84d', 8); this.banner(`${p ? p.name : ''} 超載！`, `${KEY_NAME[ev.key]}的線：機器效果 ×${FC.ov.mul}、${FC.ov.time} 秒`, '#ffd84d', 1.8); this.shake = Math.max(this.shake, 6); } break;
-      case 'burn': { const p = pl(ev.s), M = MACHINES[ev.m], names = (ev.shared || []).map(s => { const q = pl(s); return q ? q.name : s + 'P'; }); this.banner(`燒壞了：${M.name}`, `${p ? p.name : ''}的${KEY_NAME[ev.key]}線${ev.m === 'fuse' ? '（保險絲擋下來了）' : ''}${names.length ? '；' + names.join('、') + ' 的線也經過這台' : ''}`, ev.m === 'fuse' ? '#9aa4c0' : '#ff8a3d', 2.2); if (p) this.burst(p.x, p.y, 24, '#ff8a3d', 260, 0.6, 5); } break;
       case 'left': { const p = pl(ev.s); this.banner((p ? p.name : '') + ' 斷線了', '', '#9aa4c0', 2); } break;
     }
   },
@@ -254,7 +250,6 @@ function drawPlayer(ctx, p, mine, dt) {
   }
   // 揮砍的刀光（畫在角色底下）
   if (anim) drawSlash(ctx, p, e, anim);
-  if (LINE_KEYS.some(k => W.ov[lineId(p.slot, k)] > 0)) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, e.x, e.y, '#ffd84d', 28, 0.45 + 0.25 * Math.sin(W.t * 14)); ctx.globalCompositeOperation = 'source-over'; }
   if (p.str > 0) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, e.x, e.y, '#ff5a5a', 20, 0.35 + 0.1 * Math.sin(W.t * 8)); ctx.globalCompositeOperation = 'source-over'; }
   if (mine && p.dashT > 0) { ctx.globalAlpha = 0.3; drawMech(ctx, p, e.x - p.vx * 0.03, e.y - p.vy * 0.03, mine, null); ctx.globalAlpha = 1; }
   ctx.globalAlpha = p.inv > 0 && Math.sin(W.t * 60) > 0 ? 0.45 : 1;
@@ -278,7 +273,7 @@ function drawSlash(ctx, p, e, anim) {
   const sw = swingInfo(anim, def);
   if (sw.fade <= 0) return;
   const heavy = def.heavy, col = anim.key === 'dash' ? '160,255,220' : p.char === 'guard' ? '255,230,140' : heavy ? '255,190,120' : '200,230,255';
-  const big = lineBig(p.slot, anim.key), a0 = Math.min(sw.start, sw.cur), a1 = Math.max(sw.start, sw.cur), R1 = def.range * big, R0 = R1 * (heavy ? 0.35 : 0.5);
+  const big = 1, a0 = Math.min(sw.start, sw.cur), a1 = Math.max(sw.start, sw.cur), R1 = def.range * big, R0 = R1 * (heavy ? 0.35 : 0.5);
   ctx.globalCompositeOperation = 'lighter';
   ctx.fillStyle = `rgba(${col},${0.4 * sw.fade})`;
   ctx.beginPath(); ctx.arc(e.x, e.y, R1, a0, a1); ctx.arc(e.x, e.y, R0, a1, a0, true); ctx.closePath(); ctx.fill();
@@ -473,21 +468,24 @@ function drawHud(ctx, me) {
   const slots = [['lmb', '左鍵', C.lmb.name, me.lmbCd > 0 && C.lmb.every ? me.lmbCd / C.lmb.every : 0, 0], ['rmb', '右鍵', C.rmb.name, me.cd / C.rmb.cd, me.cd], ['dash', 'Space', '衝刺', me.dashCd / CFG.PLAYER.dash.cd, 0]];
   const S = 96, gx = (w - S * slots.length) / 2, gy = h - 76 - 16;
   slots.forEach(([lk, key, name, cdk, cdv], i) => {
-    const x = gx + i * S, id = lineId(me.slot, lk), ovT = W.ov[id] || 0, F = lineFx(me.slot, lk);
+    const x = gx + i * S;
     ctx.fillStyle = 'rgba(18,26,48,0.92)'; ctx.fillRect(x + 3, gy, S - 6, 76);
     if (cdk > 0) { ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x + 3, gy, S - 6, 76 * cdk); }
-    ctx.strokeStyle = ovT > 0 ? (Math.sin(W.t * 14) > 0 ? '#ffd84d' : '#ff8a3d') : cdk > 0 ? '#2a3350' : me.color; ctx.lineWidth = ovT > 0 ? 4 : 2; ctx.strokeRect(x + 3, gy, S - 6, 76);
+    ctx.strokeStyle = cdk > 0 ? '#2a3350' : me.color; ctx.lineWidth = 2; ctx.strokeRect(x + 3, gy, S - 6, 76);
     ctx.textAlign = 'center'; ctx.fillStyle = '#9aa4c0'; ctx.font = 'bold 11px sans-serif'; ctx.fillText(key, x + S / 2, gy + 13);
-    ctx.fillStyle = cdk > 0 ? '#5a6280' : '#fff'; ctx.font = 'bold 15px sans-serif'; ctx.fillText(name, x + S / 2, gy + 36);
-    if (cdv > 0) { ctx.fillStyle = '#ffd84d'; ctx.font = 'bold 12px sans-serif'; ctx.fillText(cdv.toFixed(1), x + S / 2, gy + 52); }
-    // 線上的機器（小方塊；燒壞的是灰色）
-    F.list.forEach((c, k) => { const M = MACHINES[c.m], bx = x + 10 + k * 13; if (bx > x + S - 16) return; ctx.fillStyle = c.b ? '#3a3d48' : M.color; ctx.fillRect(bx, gy + 60, 10, 10); });
-    // 超載：線上有機器才能用
-    const can = canOverload(me.slot, lk), tag = ovT > 0 ? `超載中 ${ovT.toFixed(1)}` : `${OV_KEY[lk]} 超載`;
-    ctx.font = 'bold 12px sans-serif'; const tw = ctx.measureText(tag).width + 14;
-    ctx.fillStyle = ovT > 0 ? '#ffd84d' : can ? '#5a4a10' : 'rgba(18,26,48,0.7)'; ctx.fillRect(x + S / 2 - tw / 2, gy - 20, tw, 17);
-    ctx.fillStyle = ovT > 0 ? '#1a1200' : can ? '#ffd84d' : '#4a5270'; ctx.fillText(tag, x + S / 2, gy - 11);
+    ctx.fillStyle = cdk > 0 ? '#5a6280' : '#fff'; ctx.font = 'bold 15px sans-serif'; ctx.fillText(name, x + S / 2, gy + 38);
+    if (cdv > 0) { ctx.fillStyle = '#ffd84d'; ctx.font = 'bold 12px sans-serif'; ctx.fillText(cdv.toFixed(1), x + S / 2, gy + 58); }
   });
+  // 工廠的效果（打中時帶的狀態）
+  const ff = facDesc(me.slot).filter(o => o.f.v);
+  if (ff.length) {
+    ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'left';
+    const parts = ff.map(o => [COLORS[o.k].st + ' ' + o.f.v + (o.k === 'vuln' || o.k === 'weak' ? '秒' : ''), COLORS[o.k].col]);
+    let tw = ctx.measureText('工廠 ').width; for (const [t] of parts) tw += ctx.measureText(t + '　').width;
+    let tx = (w - tw) / 2;
+    ctx.fillStyle = '#7d88a8'; ctx.fillText('工廠 ', tx, gy - 12); tx += ctx.measureText('工廠 ').width;
+    for (const [t, col] of parts) { ctx.fillStyle = col; ctx.fillText(t, tx, gy - 12); tx += ctx.measureText(t + '　').width; }
+  }
   ctx.textAlign = 'left';
   // 準星
   ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(Input.mx, Input.my, 9, 0, 7);
