@@ -19,6 +19,8 @@ const App = {
 // 自己的角色：讀鍵盤滑鼠交給 stepPlayer（移動、衝刺、出招都在自己電腦算）
 function localControl(p, dt) {
   const wp = R.toWorld(Input.mx, Input.my), mv = Input.move();
+  const ov = Input.take('ovQ');   // 超載：Q／E／R
+  if (ov && !p.down) report(p, { k: 'ov', key: ov });
   stepPlayer(p, { mx: mv.mx, my: mv.my, dash: Input.take('dashQ'), lmb: Input.lmb, lmbP: Input.take('lmbQ'), rmb: Input.take('rmbQ'), aim: Math.atan2(wp.y - p.y, wp.x - p.x), ax: wp.x, ay: wp.y }, dt);
 }
 
@@ -27,12 +29,13 @@ function frame(now) {
   App.last = now;
   if (App.screen === 'fight' || App.screen === 'result') {
     const me = playerBySlot(Net.mySlot);
+    FacUI.sync();
     if (App.screen === 'fight' && me && W.mode === 'fight') localControl(me, dt);
     // 單人時打中的停頓連整個世界一起停（多人只停自己的招，不影響別人）
     const wdt = !Net.active() && me && me.hitStop > 0 ? dt * 0.08 : dt;
     if (Net.isClient()) clientExtrapolate(wdt); else worldUpdate(wdt);
     Net.tick(dt);
-    renderFight(dt);
+    if (W.mode === 'factory') renderFactory(dt); else renderFight(dt);
     if (App.screen === 'fight' && W.mode === 'end') { App.endT += dt; if (App.endT > 2) UI.result(); }
   } else {
     const { ctx } = R;
@@ -45,7 +48,10 @@ function frame(now) {
 
 addEventListener('load', () => {
   const cv = document.getElementById('cv');
-  R.init(cv); Input.init(cv); UI.init();
+  R.init(cv); Input.init(cv); UI.init(); FacUI.init();
+  // 工廠改了：房主廣播給隊友；面板重畫
+  Fac.onChange = () => { if (Net.role === 'host') Net.broadcast({ t: 'fac', f: Fac.pack() }); FacUI.refresh(); };
+  Net.onFac = () => FacUI.refresh();
   // 世界的事件 → 畫面＋（房主）送給隊友
   W.onFx = ev => { Fx.add(ev); Net.queueFx(ev); };
   // 自己出招的動作 → 自己馬上畫；房主轉給隊友、隊友送給房主轉發

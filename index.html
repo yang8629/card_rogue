@@ -45,6 +45,19 @@
   #resTable { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 15px; }
   #resTable th, #resTable td { padding: 7px 8px; text-align: right; border-bottom: 1px solid #222c4a; }
   #resTable th:first-child, #resTable td:first-child { text-align: left; }
+  /* 工廠面板 */
+  #factory { display: none; position: fixed; top: 0; right: 0; bottom: 0; width: 400px; overflow: auto; padding: 18px; background: rgba(10, 14, 30, 0.97); border-left: 2px solid #2b3a66; font-size: 14px; }
+  #factory h3 { margin: 16px 0 6px; font-size: 14px; color: #9fb4ff; }
+  #factory .fhead { font-size: 22px; } #factory .parts { color: #ffd84d; }
+  #factory .mach { display: block; width: 100%; text-align: left; margin: 4px 0; padding: 6px 10px; border-color: #34406a; background: #10172c; font-weight: normal; }
+  #factory .mach:hover { background: #1b2448; } #factory .mach b { margin-right: 6px; } #factory .mach i { float: right; font-style: normal; color: #ffd84d; }
+  #factory .mach span { display: block; color: #9aa4c0; font-size: 12px; margin-top: 2px; }
+  #factory .chip { margin: 3px 4px 3px 0; padding: 5px 10px; font-size: 13px; background: #10172c; }
+  #factory .chip.on { background: #3a3a10; outline: 2px solid #ffd84d; } #factory .chip.broken { color: #ff8098; }
+  #factory .lines { margin: 6px 0; line-height: 1.7; } #factory .lines .k { display: inline-block; width: 40px; color: #7d88a8; }
+  #factory .help { margin-top: 14px; font-size: 12px; color: #7d88a8; line-height: 1.7; }
+  #factory .team { margin: 14px 0 8px; }
+  #facGo { width: 100%; font-size: 20px; padding: 10px; border-color: #ff3d7f; background: #5a1530; } #facGo.on { background: #1d4a2a; border-color: #6bff8f; }
 </style>
 </head>
 <body>
@@ -53,7 +66,7 @@
 <div id="menu" class="screen">
   <div class="box">
     <h1>機關盡出</h1>
-    <div class="dim">原型：選一個角色，跟朋友用共用狀態互相變強，打兩波小怪和蟲母</div>
+    <div class="dim">原型：選一個角色，跟朋友用共用狀態互相變強，在工廠裝機器、打兩波小怪和蟲母</div>
     <div class="row"><label style="flex:0 0 auto">名字</label><input id="name" maxlength="10"></div>
     <div class="row"><button id="solo">單人練習</button><button id="hostBtn">開房間</button></div>
     <div class="row"><input id="code" maxlength="4" placeholder="房號（4 碼）" style="text-transform:uppercase"><button id="joinBtn">加入</button></div>
@@ -61,6 +74,8 @@
     <div class="keys">
       WASD 移動　滑鼠瞄準　左鍵普攻（按住連續出招）　右鍵技能<br>
       Space 衝刺（衝刺中不會受傷，可以取消揮砍）<br>
+      打怪之間回母艦工廠：把機器放到自己招式的線上<br>
+      王戰中 Q／E／R：超載左鍵／右鍵／衝刺的線（效果 ×3、10 秒，結束燒掉一台機器）<br>
       紅色的地方＝敵人要打過來了：看到就閃<br>
       隊友倒地：靠近他就能救起來
     </div>
@@ -95,16 +110,20 @@
   </div>
 </div>
 
+<div id="factory"></div>
+
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="js/config.js"></script>
 <script src="js/chars.js"></script>
 <script src="js/sim.js"></script>
+<script src="js/factory.js"></script>
 <script src="js/enemies.js"></script>
 <script src="js/boss.js"></script>
 <script src="js/net.js"></script>
 <script src="js/input.js"></script>
 <script src="js/render.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/factory_ui.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

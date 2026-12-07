@@ -42,8 +42,8 @@ const STATUS_C = { vuln: '#ffb14a', weak: '#7aa8ff', poison: '#8cff5a', str: '#f
 
 // ---------- 特效 ----------
 const Fx = {
-  parts: [], rings: [], nums: [], banners: [], arcs: [], slashes: [], anims: {}, shake: 0, hurtFlash: 0,
-  reset() { this.parts = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.anims = {}; this.shake = 0; this.hurtFlash = 0; },
+  parts: [], rings: [], nums: [], banners: [], arcs: [], slashes: [], bolts: [], anims: {}, shake: 0, hurtFlash: 0,
+  reset() { this.parts = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = {}; this.shake = 0; this.hurtFlash = 0; },
   burst(x, y, n, color, sp, life, size) { for (let i = 0; i < n; i++) { const a = rand(0, 7), v = rand(sp * 0.3, sp); this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life, max: life, size: rand(size * 0.5, size), color }); } },
   ring(x, y, r0, r1, life, color, wd = 4) { this.rings.push({ x, y, r0, r1, life, max: life, color, wd }); },
   // 刀打中：沿著揮的方向噴白色刀屑＋一道斜的閃光
@@ -72,10 +72,15 @@ const Fx = {
       case 'eboom': this.ring(ev.x, ev.y, 10, ev.r, 0.35, '#ff3b5c', 6); this.burst(ev.x, ev.y, 18, '#ff6a3d', ev.r * 2.5, 0.5, 5); this.shake = Math.max(this.shake, 5); break;
       case 'thud': this.shake = Math.max(this.shake, 10); this.burst(ev.x, ev.y, 16, '#9aa4c0', 260, 0.5, 5); break;
       case 'brood': this.ring(ev.x, ev.y, 40, 130, 0.5, '#b6ff5c', 5); break;
-      case 'bossin': this.banner('蟲母出現', '注意地上的紅圈和牠蓄力的方向', '#ff3d7f', 2.6); this.shake = 14; break;
+      case 'bossin': this.banner('蟲母出現', '王戰：按 Q／E／R 超載自己的線（機關盡出！）', '#ff3d7f', 2.6); this.shake = 14; break;
       case 'phase': this.banner('蟲母發狂了', '新招式：連續衝撞、酸雨', '#ff3d7f', 2.4); break;
       case 'wave': { const w = WAVES[ev.n]; if (w && !w.boss) this.banner(w.name, '', '#9fb4ff', 1.6); } break;
       case 'bossdie': this.burst(ev.x, ev.y, 120, '#ff5ad1', 600, 1.4, 9); this.ring(ev.x, ev.y, 20, 400, 1, '#ffd84d', 12); this.shake = 20; break;
+      case 'chain': this.bolts.push({ x0: ev.x0, y0: ev.y0, x1: ev.x1, y1: ev.y1, life: 0.25, max: 0.25 }); this.burst(ev.x1, ev.y1, 8, '#ffe14d', 200, 0.3, 3); break;
+      case 'buff': { const p = pl(ev.s); this.ring(ev.x, ev.y, 10, ev.r, 0.4, '#ff8a8a', 4); } break;
+      case 'link': this.bolts.push({ x0: ev.x0, y0: ev.y0, x1: ev.x1, y1: ev.y1, life: 0.4, max: 0.4, c: '#ff7a9a' }); { const q = pl(ev.to); if (q) this.nums.push({ x: q.x, y: q.y - 34, v: ev.m, c: '#ff9ab0', life: 0.9, vy: -40, big: 0 }); } break;
+      case 'ov': { const p = pl(ev.s); this.ring(ev.x, ev.y, 10, 160, 0.6, '#ffd84d', 8); this.banner(`${p ? p.name : ''} 超載！`, `${KEY_NAME[ev.key]}的線：機器效果 ×${FC.ov.mul}、${FC.ov.time} 秒`, '#ffd84d', 1.8); this.shake = Math.max(this.shake, 6); } break;
+      case 'burn': { const p = pl(ev.s), M = MACHINES[ev.m], names = (ev.shared || []).map(s => { const q = pl(s); return q ? q.name : s + 'P'; }); this.banner(`燒壞了：${M.name}`, `${p ? p.name : ''}的${KEY_NAME[ev.key]}線${ev.m === 'fuse' ? '（保險絲擋下來了）' : ''}${names.length ? '；' + names.join('、') + ' 的線也經過這台' : ''}`, ev.m === 'fuse' ? '#9aa4c0' : '#ff8a3d', 2.2); if (p) this.burst(p.x, p.y, 24, '#ff8a3d', 260, 0.6, 5); } break;
       case 'left': { const p = pl(ev.s); this.banner((p ? p.name : '') + ' 斷線了', '', '#9aa4c0', 2); } break;
     }
   },
@@ -85,6 +90,7 @@ const Fx = {
     for (const r of this.rings) r.life -= dt; this.rings = this.rings.filter(r => r.life > 0);
     for (const a of this.arcs) a.life -= dt; this.arcs = this.arcs.filter(a => a.life > 0);
     for (const s of this.slashes) s.life -= dt; this.slashes = this.slashes.filter(s => s.life > 0);
+    for (const b of this.bolts) b.life -= dt; this.bolts = this.bolts.filter(b => b.life > 0);
     for (const n of this.nums) { n.life -= dt; n.y += n.vy * dt; } this.nums = this.nums.filter(n => n.life > 0); if (this.nums.length > 150) this.nums.splice(0, this.nums.length - 150);
     for (const b of this.banners) b.life -= dt; this.banners = this.banners.filter(b => b.life > 0);
     const me = playerBySlot(Net.mySlot), frozen = me && me.hitStop > 0;   // 自己打中停頓時，自己的揮刀動畫也停
@@ -248,6 +254,7 @@ function drawPlayer(ctx, p, mine, dt) {
   }
   // 揮砍的刀光（畫在角色底下）
   if (anim) drawSlash(ctx, p, e, anim);
+  if (LINE_KEYS.some(k => W.ov[lineId(p.slot, k)] > 0)) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, e.x, e.y, '#ffd84d', 28, 0.45 + 0.25 * Math.sin(W.t * 14)); ctx.globalCompositeOperation = 'source-over'; }
   if (p.str > 0) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, e.x, e.y, '#ff5a5a', 20, 0.35 + 0.1 * Math.sin(W.t * 8)); ctx.globalCompositeOperation = 'source-over'; }
   if (mine && p.dashT > 0) { ctx.globalAlpha = 0.3; drawMech(ctx, p, e.x - p.vx * 0.03, e.y - p.vy * 0.03, mine, null); ctx.globalAlpha = 1; }
   ctx.globalAlpha = p.inv > 0 && Math.sin(W.t * 60) > 0 ? 0.45 : 1;
@@ -270,8 +277,8 @@ function drawSlash(ctx, p, e, anim) {
   if (!def || !def.arc) return;
   const sw = swingInfo(anim, def);
   if (sw.fade <= 0) return;
-  const heavy = def.heavy, col = p.char === 'guard' ? '255,230,140' : heavy ? '255,190,120' : '200,230,255';
-  const a0 = Math.min(sw.start, sw.cur), a1 = Math.max(sw.start, sw.cur), R1 = def.range, R0 = def.range * (heavy ? 0.35 : 0.5);
+  const heavy = def.heavy, col = anim.key === 'dash' ? '160,255,220' : p.char === 'guard' ? '255,230,140' : heavy ? '255,190,120' : '200,230,255';
+  const big = lineBig(p.slot, anim.key), a0 = Math.min(sw.start, sw.cur), a1 = Math.max(sw.start, sw.cur), R1 = def.range * big, R0 = R1 * (heavy ? 0.35 : 0.5);
   ctx.globalCompositeOperation = 'lighter';
   ctx.fillStyle = `rgba(${col},${0.4 * sw.fade})`;
   ctx.beginPath(); ctx.arc(e.x, e.y, R1, a0, a1); ctx.arc(e.x, e.y, R0, a1, a0, true); ctx.closePath(); ctx.fill();
@@ -385,7 +392,7 @@ const lobPos = o => { const k = clamp(o.t / o.dur, 0, 1); return { x: lerp(o.x0,
 function drawLobShadow(ctx, o) {
   const p = lobPos(o);
   ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, 7, 4, 0, 0, 7); ctx.fill();
-  ctx.strokeStyle = 'rgba(140,255,90,0.35)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(o.x1, o.y1, CHARS.alch.lmb.r, 0, 7); ctx.stroke();
+  ctx.strokeStyle = 'rgba(140,255,90,0.35)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(o.x1, o.y1, o.r || CHARS.alch.lmb.r, 0, 7); ctx.stroke();
 }
 function drawLob(ctx, o) {
   const p = lobPos(o);
@@ -398,6 +405,12 @@ function drawFx(ctx) {
   for (const p of Fx.parts) { ctx.globalAlpha = clamp(p.life / p.max, 0, 1); ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (0.4 + 0.6 * p.life / p.max), 0, 7); ctx.fill(); }
   for (const r of Fx.rings) { const k = 1 - r.life / r.max; ctx.globalAlpha = 1 - k; ctx.strokeStyle = r.color; ctx.lineWidth = r.wd * (1 - k) + 1; ctx.beginPath(); ctx.arc(r.x, r.y, lerp(r.r0, r.r1, Math.sqrt(k)), 0, 7); ctx.stroke(); }
   for (const a of Fx.arcs) { ctx.globalAlpha = a.life / a.max; ctx.fillStyle = a.c; wedge(ctx, a.x, a.y, a.a, a.r, a.arc); ctx.fill(); }
+  // 閃電（連鎖、連動）：折幾下的線
+  for (const b of Fx.bolts) {
+    ctx.globalAlpha = b.life / b.max; ctx.strokeStyle = b.c || '#ffe14d'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(b.x0, b.y0);
+    for (let k = 1; k < 5; k++) ctx.lineTo(lerp(b.x0, b.x1, k / 5) + rand(-9, 9), lerp(b.y0, b.y1, k / 5) + rand(-9, 9));
+    ctx.lineTo(b.x1, b.y1); ctx.stroke();
+  }
   for (const s of Fx.slashes) { const k = s.life / s.max, dx = Math.cos(s.a) * s.len / 2, dy = Math.sin(s.a) * s.len / 2; ctx.globalAlpha = k; ctx.strokeStyle = s.c; ctx.lineWidth = 2 + 5 * k; ctx.beginPath(); ctx.moveTo(s.x - dx, s.y - dy); ctx.lineTo(s.x + dx, s.y + dy); ctx.stroke(); }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
@@ -457,16 +470,23 @@ function drawHud(ctx, me) {
   if (me.str > 0) { ctx.fillStyle = STATUS_C.str; ctx.fillText(`力量 ${me.str}（${Math.ceil(me.strT)}s）`, sx, hy + 32); sx += 110; }
   if (me.armor > 0) { ctx.fillStyle = STATUS_C.armor; ctx.fillText(`護甲 ${Math.ceil(me.armor)}`, sx, hy + 32); }
   // 招式
-  const slots = [['左鍵', C.lmb.name, me.lmbCd > 0 && C.lmb.every ? me.lmbCd / C.lmb.every : 0], ['右鍵', C.rmb.name, me.cd / C.rmb.cd], ['Space', '衝刺', me.dashCd / CFG.PLAYER.dash.cd]];
-  const S = 78, gx = (w - S * slots.length) / 2, gy = h - S - 16;
-  slots.forEach(([key, name, cdk], i) => {
-    const x = gx + i * S;
-    ctx.fillStyle = 'rgba(18,26,48,0.92)'; ctx.fillRect(x + 3, gy, S - 6, S);
-    if (cdk > 0) { ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x + 3, gy, S - 6, S * cdk); }
-    ctx.strokeStyle = cdk > 0 ? '#2a3350' : me.color; ctx.lineWidth = 2; ctx.strokeRect(x + 3, gy, S - 6, S);
-    ctx.textAlign = 'center'; ctx.fillStyle = '#9aa4c0'; ctx.font = 'bold 11px sans-serif'; ctx.fillText(key, x + S / 2, gy + 14);
-    ctx.fillStyle = cdk > 0 ? '#5a6280' : '#fff'; ctx.font = 'bold 15px sans-serif'; ctx.fillText(name, x + S / 2, gy + S / 2 + 4);
-    if (i === 1 && me.cd > 0) { ctx.fillStyle = '#ffd84d'; ctx.font = 'bold 13px sans-serif'; ctx.fillText(me.cd.toFixed(1), x + S / 2, gy + S - 14); }
+  const slots = [['lmb', '左鍵', C.lmb.name, me.lmbCd > 0 && C.lmb.every ? me.lmbCd / C.lmb.every : 0, 0], ['rmb', '右鍵', C.rmb.name, me.cd / C.rmb.cd, me.cd], ['dash', 'Space', '衝刺', me.dashCd / CFG.PLAYER.dash.cd, 0]];
+  const S = 96, gx = (w - S * slots.length) / 2, gy = h - 76 - 16;
+  slots.forEach(([lk, key, name, cdk, cdv], i) => {
+    const x = gx + i * S, id = lineId(me.slot, lk), ovT = W.ov[id] || 0, F = lineFx(me.slot, lk);
+    ctx.fillStyle = 'rgba(18,26,48,0.92)'; ctx.fillRect(x + 3, gy, S - 6, 76);
+    if (cdk > 0) { ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x + 3, gy, S - 6, 76 * cdk); }
+    ctx.strokeStyle = ovT > 0 ? (Math.sin(W.t * 14) > 0 ? '#ffd84d' : '#ff8a3d') : cdk > 0 ? '#2a3350' : me.color; ctx.lineWidth = ovT > 0 ? 4 : 2; ctx.strokeRect(x + 3, gy, S - 6, 76);
+    ctx.textAlign = 'center'; ctx.fillStyle = '#9aa4c0'; ctx.font = 'bold 11px sans-serif'; ctx.fillText(key, x + S / 2, gy + 13);
+    ctx.fillStyle = cdk > 0 ? '#5a6280' : '#fff'; ctx.font = 'bold 15px sans-serif'; ctx.fillText(name, x + S / 2, gy + 36);
+    if (cdv > 0) { ctx.fillStyle = '#ffd84d'; ctx.font = 'bold 12px sans-serif'; ctx.fillText(cdv.toFixed(1), x + S / 2, gy + 52); }
+    // 線上的機器（小方塊；燒壞的是灰色）
+    F.list.forEach((c, k) => { const M = MACHINES[c.m], bx = x + 10 + k * 13; if (bx > x + S - 16) return; ctx.fillStyle = c.b ? '#3a3d48' : M.color; ctx.fillRect(bx, gy + 60, 10, 10); });
+    // 超載：王戰中、線上有機器才能用
+    const can = canOverload(me.slot, lk), tag = ovT > 0 ? `超載中 ${ovT.toFixed(1)}` : `${OV_KEY[lk]} 超載`;
+    ctx.font = 'bold 12px sans-serif'; const tw = ctx.measureText(tag).width + 14;
+    ctx.fillStyle = ovT > 0 ? '#ffd84d' : can ? '#5a4a10' : 'rgba(18,26,48,0.7)'; ctx.fillRect(x + S / 2 - tw / 2, gy - 20, tw, 17);
+    ctx.fillStyle = ovT > 0 ? '#1a1200' : can ? '#ffd84d' : '#4a5270'; ctx.fillText(tag, x + S / 2, gy - 11);
   });
   ctx.textAlign = 'left';
   // 準星

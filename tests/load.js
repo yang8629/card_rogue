@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const RULE_FILES = ['config.js', 'chars.js', 'sim.js', 'enemies.js', 'boss.js'];
+const RULE_FILES = ['config.js', 'chars.js', 'sim.js', 'factory.js', 'enemies.js', 'boss.js'];
 
 function loadGame() {
   const ctx = vm.createContext({ console, Math, performance: { now: () => Date.now() } });
@@ -13,6 +13,6 @@ function loadGame() {
     vm.runInContext(src, ctx, { filename: f });
   }
   // 頂層的 const 不會掛在 ctx 上：用一段程式把要的名字拿出來
-  return vm.runInContext('({ CFG, W, CHARS, CHAR_IDS, ENEMIES, WAVES, BOSS_MOVES, worldStart, worldUpdate, stepPlayer, applyAct, allEnemies, alivePlayers, angTo, angDiff, dist })', ctx);
+  return vm.runInContext('({ CFG, W, CHARS, CHAR_IDS, ENEMIES, WAVES, BOSS_MOVES, worldStart, worldUpdate, Fac, MACHINES, LINE_KEYS, facOp, facAuto, lineFx, lineDesc, playerBySlot, stepPlayer, applyAct, allEnemies, alivePlayers, angTo, angDiff, dist })', ctx);
 }
 module.exports = { loadGame };

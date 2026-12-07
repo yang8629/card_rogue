@@ -52,6 +52,7 @@ function attackDef(ch, key) {
   const c = CHARS[ch];
   if (!c) return null;
   if (key === 'rmb') return c.rmb;
+  if (key === 'dash') return CFG.FAC.dashPulse;
   if (key === 'lmb') return c.lmb;
   const m = /^lmb(\d)$/.exec(key);
   return m && c.lmb.steps ? c.lmb.steps[Number(m[1])] : null;
