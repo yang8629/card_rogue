@@ -4,7 +4,7 @@
 'use strict';
 
 const ENEMIES = {
-  mite: { name: '小蟲', hp: 22, r: 10, speed: 165, dmg: 6, ai: 'chase', every: 0.8 },
+  mite: { name: '小蟲', hp: 22, r: 10, speed: 185, dmg: 6, ai: 'chase', every: 0.8 },
   charger: { name: '衝撞蟲', hp: 70, r: 16, speed: 105, dmg: 16, ai: 'charge', reach: 290, wind: 0.65, dashSpeed: 640, dashTime: 0.4, rec: 0.9 },
   shield: { name: '盾蟲', hp: 110, r: 18, speed: 78, dmg: 14, ai: 'shield', turn: 2.0, arc: 2.2, reach: 74, wind: 0.55, swing: 1.9, rec: 0.75 },
   spitter: { name: '射手蟲', hp: 45, r: 14, speed: 120, dmg: 9, ai: 'spit', keep: 340, every: 2.6, wind: 0.8, shots: 3, bulletSpeed: 470 },

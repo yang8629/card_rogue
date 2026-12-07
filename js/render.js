@@ -72,7 +72,7 @@ const Fx = {
       case 'eboom': this.ring(ev.x, ev.y, 10, ev.r, 0.35, '#ff3b5c', 6); this.burst(ev.x, ev.y, 18, '#ff6a3d', ev.r * 2.5, 0.5, 5); this.shake = Math.max(this.shake, 5); break;
       case 'thud': this.shake = Math.max(this.shake, 10); this.burst(ev.x, ev.y, 16, '#9aa4c0', 260, 0.5, 5); break;
       case 'brood': this.ring(ev.x, ev.y, 40, 130, 0.5, '#b6ff5c', 5); break;
-      case 'bossin': this.banner('蟲母出現', '王戰：按 Q／E／R 超載自己的線（機關盡出！）', '#ff3d7f', 2.6); this.shake = 14; break;
+      case 'bossin': this.banner('蟲母出現', '機關盡出：Q／E／R 超載自己的線', '#ff3d7f', 2.6); this.shake = 14; break;
       case 'phase': this.banner('蟲母發狂了', '新招式：連續衝撞、酸雨', '#ff3d7f', 2.4); break;
       case 'wave': { const w = WAVES[ev.n]; if (w && !w.boss) this.banner(w.name, '', '#9fb4ff', 1.6); } break;
       case 'bossdie': this.burst(ev.x, ev.y, 120, '#ff5ad1', 600, 1.4, 9); this.ring(ev.x, ev.y, 20, 400, 1, '#ffd84d', 12); this.shake = 20; break;
@@ -482,7 +482,7 @@ function drawHud(ctx, me) {
     if (cdv > 0) { ctx.fillStyle = '#ffd84d'; ctx.font = 'bold 12px sans-serif'; ctx.fillText(cdv.toFixed(1), x + S / 2, gy + 52); }
     // 線上的機器（小方塊；燒壞的是灰色）
     F.list.forEach((c, k) => { const M = MACHINES[c.m], bx = x + 10 + k * 13; if (bx > x + S - 16) return; ctx.fillStyle = c.b ? '#3a3d48' : M.color; ctx.fillRect(bx, gy + 60, 10, 10); });
-    // 超載：王戰中、線上有機器才能用
+    // 超載：線上有機器才能用
     const can = canOverload(me.slot, lk), tag = ovT > 0 ? `超載中 ${ovT.toFixed(1)}` : `${OV_KEY[lk]} 超載`;
     ctx.font = 'bold 12px sans-serif'; const tw = ctx.measureText(tag).width + 14;
     ctx.fillStyle = ovT > 0 ? '#ffd84d' : can ? '#5a4a10' : 'rgba(18,26,48,0.7)'; ctx.fillRect(x + S / 2 - tw / 2, gy - 20, tw, 17);

@@ -1,5 +1,5 @@
 // 電腦玩家打一整局（工廠 → 兩波小怪 → 工廠 → 蟲母），抓程式錯誤、看大概打多久
-//   工廠：電腦拿第一個獎勵、隨便放在自己的線上；王戰中隨機超載
+//   工廠：電腦拿第一個獎勵、隨便放在自己的線上、有錢就修；戰鬥中隨機超載
 //   node smoke.js [--n=5] [--team=blade,alch]
 //   電腦不太會躲，真人應該比較強；這裡只看「跑得完、數字合理」
 'use strict';
@@ -42,8 +42,8 @@ for (let g = 0; g < N; g++) {
   while ((W.mode === 'fight' || W.mode === 'factory') && t < 900) {
     if (W.mode === 'factory') { for (const p of W.players) G.facAuto(p.slot); for (const p of W.players) G.facOp(p.slot, { k: 'ready', v: true }); continue; }
     W.players.forEach((p, i) => G.stepPlayer(p, bot(G, p, bs[i], t), DT));
-    // 王戰：隨機超載
-    if (W.boss && W.boss.hp > 0) for (const p of W.players) for (const k of G.LINE_KEYS) if (Math.random() < 0.002) G.applyAct(p, { k: 'ov', key: k });
+    // 隨機超載（王戰比較常按）
+    if (Math.random() < (W.boss && W.boss.hp > 0 ? 1 : 0.2)) for (const p of W.players) for (const k of G.LINE_KEYS) if (Math.random() < 0.002) G.applyAct(p, { k: 'ov', key: k });
     G.worldUpdate(DT); t += DT;
   }
   burns.push(nb);

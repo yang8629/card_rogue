@@ -188,10 +188,10 @@ function reduceCdLocal(q, key, v) {
   else q.lmbCd = Math.max(0, q.lmbCd - v);
 }
 
-// ---------- 超載（王戰：Q／E／R） ----------
+// ---------- 超載（隨時：Q／E／R） ----------
 function canOverload(slot, key) {
   const F = lineFx(slot, key);
-  return W.boss && W.boss.hp > 0 && F.n > 0 && !(W.ov[F.id] > 0);
+  return W.mode === 'fight' && F.n > 0 && !(W.ov[F.id] > 0);
 }
 function startOverload(p, key) {
   if (!canOverload(p.slot, key)) return;

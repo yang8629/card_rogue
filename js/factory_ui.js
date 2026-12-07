@@ -48,7 +48,7 @@ const FacUI = {
     const me = Net.mySlot, nextW = WAVES[W.wave + 1];
     const mButton = (m, extra, attrs) => { const M = MACHINES[m]; return `<button class="mach" ${attrs}><b style="color:${M.color}">${M.name}</b>${extra || ''}<span>${esc(M.desc(M))}</span></button>`; };
     let h = `<div class="fhead"><b>工廠</b>　零件 <b class="parts">${Fac.parts}</b></div>`;
-    h += `<div class="dim">下一場：${nextW ? nextW.name : '—'}${nextW && nextW.boss ? '（王戰中可以按 Q／E／R 超載）' : ''}</div>`;
+    h += `<div class="dim">下一場：${nextW ? nextW.name : '—'}${nextW && nextW.boss ? '（王戰：機關盡出！）' : ''}</div>`;
     const picks = Fac.picks[me];
     if (picks) h += `<h3>獎勵：選一台（放進全隊倉庫）</h3>` + picks.map((m, n) => mButton(m, '', `data-pick="${n}"`)).join('');
     h += `<h3>倉庫（全隊共用，點一下再點格子放下）</h3>`;

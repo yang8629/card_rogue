@@ -25,10 +25,11 @@ const CHARS = {
     },
   },
   alch: {
-    name: '毒師', hp: 85, speed: 245, look: 'alch',
+    name: '毒師', hp: 85, speed: 235, look: 'alch',
     role: '遠程丟毒瓶疊中毒，引爆全場的毒',
-    lmb: { kind: 'vial', name: '毒瓶', every: 0.42, range: 430, r: 58, dmg: 6, poison: 2, fly: 0.3 },
-    rmb: { kind: 'detonate', name: '引爆', cd: 7, r: 560, per: 4 },
+    // cast：丟的動作多久（這段時間走路變慢，邊跑邊丟會被追上）
+    lmb: { kind: 'vial', name: '毒瓶', every: 0.5, cast: 0.3, range: 330, r: 52, dmg: 5, poison: 1, fly: 0.32 },
+    rmb: { kind: 'detonate', name: '引爆', cd: 8, r: 380, per: 3 },
     desc(c) {
       return [`左鍵 ${c.lmb.name}：丟到準星，半徑 ${c.lmb.r} 內敵人受 ${c.lmb.dmg} 傷害、中毒 +${c.lmb.poison} 層（毒不怕盾）`,
         `右鍵 ${c.rmb.name}：${c.rmb.r} 內每隻敵人身上的毒一次爆掉，每層 ${c.rmb.per} 傷害（冷卻 ${c.rmb.cd} 秒）`];

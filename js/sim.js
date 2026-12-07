@@ -229,7 +229,7 @@ function startLmb(p, C) {
     p.act = { kind: 'swing', key: 'lmb', def: L, t: 0, dur: L.dur, a, done: false };
   } else if (L.kind === 'vial') {
     p.lmbCd = L.every;
-    p.act = { kind: 'throw', key: 'lmb', t: 0, dur: 0.14, a };
+    p.act = { kind: 'throw', key: 'lmb', t: 0, dur: L.cast, a };
     report(p, { k: 'vial', tx: Math.round(p.aimX), ty: Math.round(p.aimY) });
   }
   emitLocal({ k: 'act', s: p.slot, key: p.act.key, a: +a.toFixed(2) });
