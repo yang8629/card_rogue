@@ -1,5 +1,6 @@
 // 電腦玩家打一整局（工廠 → 兩波小怪 → 工廠 → 蟲母），抓程式錯誤、看大概打多久
-//   工廠：電腦先湊齊能動的子機、再多裝酬載（facAuto）；下一間房隨機選
+//   工廠：電腦挑卡（facAuto：練過的型優先升級、相關的加成、照型挑加工）；下一間房隨機選
+//   印出：這局練了什麼型、每型打出幾次、連段倍率平均
 //   node smoke.js [--n=5] [--team=blade,alch]
 //   電腦不太會躲，真人應該比較強；這裡只看「跑得完、數字合理」
 'use strict';
@@ -32,11 +33,14 @@ function bot(G, p, b, t) {
   // 躲：附近有子彈、怪在蓄力、紅圈
   const danger = W.eb.some(x => Math.hypot(x.x - p.x, x.y - p.y) < 60) || es.some(x => x.st === 'wind' && G.dist(x, p) < 150 && x.t > 0.4) || W.tele.some(c => Math.hypot(c.x - p.x, c.y - p.y) < c.r + 10 && c.t > c.dur - 0.3);
   if (danger && Math.random() < 0.3) inp.dash = true;
+  // 練了「反」：偶爾往怪衝過去再砍（真人會更常這樣打）
+  const B = G.vm('build')(p.slot);
+  if (B.lv.counter && p.dashCd <= 0 && bd < 220 && Math.random() < 0.03) { inp.dash = true; inp.mx = Math.cos(a); inp.my = Math.sin(a); }
   return inp;
 }
 
 const G0 = loadGame();
-let wins = 0; const times = [], waves = [], dmg = {}, assist = {}, drone = {}, lines = [], routes = [], taken = {};
+let wins = 0; const times = [], waves = [], dmg = {}, assist = {}, lines = [], routes = [], taken = {}, tyN = {}, combo = {}, bossLeft = [];
 for (let g = 0; g < N; g++) {
   const G = loadGame(), { W } = G;
   G.worldStart(TEAM.map((c, i) => ({ slot: i + 1, name: c, char: c })));
@@ -50,17 +54,17 @@ for (let g = 0; g < N; g++) {
       continue;
     }
     W.players.forEach((p, i) => G.stepPlayer(p, bot(G, p, bs[i], t), DT));
-    // 機關盡出：王剩六成血以下就按
-    if (!process.env.NOQ && W.boss && W.boss.hp < W.boss.maxhp * 0.6) for (const p of W.players) if (!W.spent[p.slot]) G.applyAct(p, { k: 'allout' });
     G.worldUpdate(DT); t += DT;
   }
-  lines.push(W.players.map(p => p.char + '：' + ((G.Fac.drones[p.slot] || []).map(dr => G.droneText(dr) || '（不完整）').join('｜') || '（沒有子機）')).join(String.fromCharCode(10)));
+  lines.push(W.players.map(p => { const B = G.Fac.build[p.slot], st = W.stats[p.slot]; return `${p.char}：${G.TYPE_IDS.filter(t => B.lv[t]).map(t => `${G.PLAY_TYPES[t].name}Lv${B.lv[t]}（打出 ${st.types[t] || 0}）`).join('、') || '沒練型'}｜加成 ${B.bonus.map(id => G.BONUSES[id].name).join('、') || '無'}｜${['lmb', 'rmb'].map(k => G.moveText(p.char, k, B.mods)).join('；')}`; }).join(String.fromCharCode(10)));
   if (W.result && W.result.win) wins++;
+  else if (W.boss) bossLeft.push(Math.round(100 * W.boss.hp / W.boss.maxhp) + '%');
   times.push(t); waves.push(W.wave); routes.push(G.Fac.rooms.map(r => r.boss ? '王' : G.ROOM_TYPES[r.type].name[0]).join(''));
-  for (const p of W.players) { taken[p.char] = (taken[p.char] || 0) + W.stats[p.slot].taken; dmg[p.char] = (dmg[p.char] || 0) + W.stats[p.slot].dmg; assist[p.char] = (assist[p.char] || 0) + W.stats[p.slot].assist; drone[p.char] = (drone[p.char] || 0) + (W.stats[p.slot].drone || 0); }
+  for (const p of W.players) { taken[p.char] = (taken[p.char] || 0) + W.stats[p.slot].taken; dmg[p.char] = (dmg[p.char] || 0) + W.stats[p.slot].dmg; assist[p.char] = (assist[p.char] || 0) + W.stats[p.slot].assist; const st = W.stats[p.slot]; tyN[p.char] = (tyN[p.char] || 0) + Object.values(st.types).reduce((a, b) => a + b, 0); combo[p.char] = (combo[p.char] || [0, 0]); combo[p.char][0] += st.comboSum; combo[p.char][1] += st.comboN; }
 }
 console.log(`隊伍：${TEAM.join('＋')}，${N} 局：通關 ${wins}；平均 ${(times.reduce((a, b) => a + b, 0) / N).toFixed(0)} 秒；打到第幾間（0 起算，${G0.CFG.CHAPTERS.reduce((a, c) => a + c.rooms + 1, 0) - 1} = 最後的王）：${waves.join(',')}`);
 console.log('走過的路：' + routes.join(' '));
-console.log('最後一局的子機：');
+if (bossLeft.length) console.log('輸在王戰時王還剩：' + bossLeft.join(' '));
+console.log('最後一局的打法：');
 console.log(lines[lines.length - 1]);
-console.log('每局平均傷害：' + Object.keys(dmg).map(k => `${k} ${(dmg[k] / N).toFixed(0)}（子機打的 ${(drone[k] / N).toFixed(0)}，幫隊友多打 ${(assist[k] / N).toFixed(0)}，受傷 ${(taken[k] / N).toFixed(0)}）`).join('、'));
+console.log('每局平均傷害：' + Object.keys(dmg).map(k => `${k} ${(dmg[k] / N).toFixed(0)}（打出型 ${(tyN[k] / N).toFixed(0)} 次、連段倍率平均 ×${(combo[k][0] / Math.max(1, combo[k][1])).toFixed(2)}，幫隊友多打 ${(assist[k] / N).toFixed(0)}，受傷 ${(taken[k] / N).toFixed(0)}）`).join('、'));

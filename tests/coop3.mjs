@@ -1,4 +1,4 @@
-// 三個 Chrome 分頁真的連線（PeerJS 公用伺服器，要有網路）：3 人開局、子機同步（隊友用右鍵時觸發別人的子機）、
+// 三個 Chrome 分頁真的連線（PeerJS 公用伺服器，要有網路）：3 人開局、構築同步、隊友衝刺後打出「反」（隊友判斷、房主算倍率、第三人看到）、
 //   事件全隊同步、三人都準備才出發、兩個隊友都打得到怪、王的血量照人數、兩章打完三邊都看到結算
 //   node coop3.mjs
 import puppeteer from 'puppeteer-core';
@@ -43,13 +43,10 @@ await host.click('#go'); await wait(1500);
 const st = await Promise.all(all.map(pg => pg.evaluate(() => ({ screen: App.screen, n: W.players.length, mode: W.mode, slot: Net.mySlot }))));
 check(st.every(s => s.screen === 'fight' && s.n === 3 && s.mode === 'factory'), '三邊都進工廠：' + JSON.stringify(st));
 
-// 子機同步：3P 用自己的畫面組一台「隊友用右鍵時 → 毒」的子機，三邊都看到
-await host.evaluate(() => { Fac.hands[3].push({ k: 'body', id: 'orbit', v: Fac.visits }, { k: 'sens', id: 'ally', v: Fac.visits }, { k: 'pay', id: 'poison', v: Fac.visits }, { k: 'pay', id: 'poison', v: Fac.visits }); Fac.changed(); });
-await wait(600);
-const hn = await m3.evaluate(() => Fac.hands[3].length);
-for (let i = 0; i < 4; i++) { await m3.evaluate(n => facDo({ k: 'install', h: n, d: 0 }), hn - 4); await wait(400); }
-const dr = await Promise.all(all.map(pg => pg.evaluate(() => (Fac.drones[3] || []).map(droneText).join('｜'))));
-check(dr.every(x => x && x === dr[0] && x.includes('隊友用右鍵時')), '3P 組的子機三邊都看到：' + dr[0]);
+// 構築同步：3P 在自己的畫面選起始的型，三邊都看到
+await m3.evaluate(() => document.querySelector('[data-pick="0"]').click()); await wait(800);
+const bd = await Promise.all(all.map(pg => pg.evaluate(() => JSON.stringify(Fac.build[3].lv))));
+check(bd.every(x => x === bd[0] && x !== '{}'), '3P 選的型三邊都看到：' + bd[0]);
 await m3.screenshot({ path: path.join(OUT, 'coop3_工廠.png') });
 
 // 事件：3P 選，三邊都看到
@@ -62,7 +59,8 @@ const parts = await host.evaluate(() => Fac.parts);
 check(parts >= 6, '事件的零件加上去了：' + parts);
 
 // 三人都準備才出發
-await host.evaluate(() => { for (const s of Fac.order) { Fac.hands[s] = []; Fac.offers[s] = null; Fac.left[s] = 0; } Fac.changed(); });
+// 2P 只練「反」（衝刺後 1 秒內打中）：下面測衝刺在隊友電腦、倍率在房主
+await host.evaluate(() => { for (const s of Fac.order) { Fac.offers[s] = null; Fac.left[s] = 0; } Fac.build[2] = { lv: { counter: 1 }, bonus: [], mods: {} }; Fac.changed(); });
 await wait(500);
 for (const pg of [m2, m3]) await pg.evaluate(() => document.getElementById('facGo').click()); await wait(800);
 check(await host.evaluate(() => W.mode === 'factory'), '兩個隊友準備好、房主還沒：還在工廠');
@@ -82,13 +80,14 @@ for (const [pg, slot, y] of [[m2, 2, 400], [m3, 3, 800]]) {
   const hp = await host.evaluate(slot => { const e = enemyById(700 + slot); return e ? Math.round(e.hp) : -1; }, slot);
   check(hp >= 0 && hp < 3000, `${slot}P 在自己畫面出招，房主那邊的怪掉血（剩 ${hp}）`);
 }
-// 3P 的「隊友用右鍵時」子機：2P 出右鍵 → 3P 的子機放毒
-await m3.evaluate(() => { const p = playerBySlot(3); p.x = 820; p.y = 440; });
-await host.evaluate(() => { const e = enemyById(702); e.poison = 0; e.x = 860; e.y = 400; });
+// 2P 衝刺後馬上砍 → 「反」：隊友電腦判斷、房主算倍率，3P 的畫面上看到 2P 的連段倍率
+await host.evaluate(() => { const e = enemyById(702); e.x = 900; e.y = 400; });
+await m2.evaluate(() => { const p = playerBySlot(2); p.x = 690; p.y = 400; });   // 衝刺會往前 140 左右，衝完剛好在怪前面
 await wait(500);
-{ const sc = await toScreen(m2, 860, 400); await m2.mouse.move(sc.x, sc.y); await m2.mouse.down({ button: 'right' }); await m2.mouse.up({ button: 'right' }); await wait(900); }
-const allyPo = await host.evaluate(() => enemyById(702).poison);
-check(allyPo > 0, `2P 出右鍵 → 3P 的子機出手（怪中毒 ${allyPo} 層）`);
+{ const sc = await toScreen(m2, 900, 400); await m2.mouse.move(sc.x, sc.y); await m2.keyboard.press('Space'); await wait(80); await m2.mouse.down(); await wait(350); await m2.mouse.up(); await wait(700); }
+const ctr = await host.evaluate(() => W.stats[2].types.counter || 0);
+const seen3 = await m3.evaluate(() => (playerBySlot(2).recent || []).join());
+check(ctr > 0 && seen3.includes('counter'), `2P 衝刺後砍中 → 房主記到「反」${ctr} 次、3P 看到 2P 最近的型：${seen3}`);
 await host.evaluate(() => { W.enemies = []; });
 
 // 王的血量照人數；兩章打完三邊都看到結算

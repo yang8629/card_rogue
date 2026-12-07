@@ -1,4 +1,4 @@
-// 兩個 Chrome 分頁真的連線（PeerJS 公用伺服器，要有網路）：選角色、工廠（隊友組子機、兩邊同步）、開打、隊友出招打中、共用狀態互相加成、結算
+// 兩個 Chrome 分頁真的連線（PeerJS 公用伺服器，要有網路）：選角色、工廠（隊友選卡、兩邊同步）、開打、隊友出招打中、打法型（隊友判斷、房主算倍率）、共用狀態互相加成、結算
 //   node coop.mjs
 import puppeteer from 'puppeteer-core';
 import path from 'path';
@@ -40,23 +40,13 @@ const st = await mate.evaluate(() => ({ screen: App.screen, chars: W.players.map
 check(st.screen === 'fight' && st.chars.join() === 'guard,blade' && st.slot === 2, '隊友進入遊戲：' + JSON.stringify(st));
 // 工廠
 check(await mate.evaluate(() => W.mode === 'factory' && FacUI.on), '開局兩邊都在工廠');
-await mate.click('[data-pick="0"]'); await wait(600);
-check(await host.evaluate(() => Fac.hands[2].length === 1 && Fac.hands[2][0].k === 'body' && Fac.left[2] === CFG.FAC.firstPicks - 1), '隊友選的機體進了自己手上（房主那邊看到）');
-await mate.evaluate(() => facDo({ k: 'toss', h: 0 })); await wait(500);
-check(await host.evaluate(() => Fac.hands[2].length === 0), '隊友丟掉模組');
-// 隊友選完剩下的獎勵，用滑鼠點手上的模組、再點組裝台：組出一台子機，房主那邊看到
-await host.evaluate(() => { Fac.hands[2].push({ k: 'body', id: 'orbit', v: Fac.visits }); Fac.changed(); }); await wait(500);
-while (await mate.evaluate(() => !!Fac.offers[2])) { await mate.click('[data-pick="0"]'); await wait(500); }
-for (let i = 0; i < 3; i++) {
-  await mate.evaluate(() => document.querySelector('[data-hand="0"]').click()); await wait(150);
-  const c = await mate.evaluate(() => { const r = FacUI.geo.bays[0]; return { x: r.x + r.w / 2, y: r.y + 60 }; });
-  await mate.mouse.click(c.x, c.y); await wait(500);
-}
-const built = await host.evaluate(() => ({ ok: (Fac.drones[2] || []).length === 1 && droneReady(Fac.drones[2][0]), text: Fac.drones[2] && Fac.drones[2][0] && droneText(Fac.drones[2][0]) }));
-check(built.ok, '隊友組出一台子機，房主那邊看到：' + built.text);
-check(await host.evaluate(() => FacUI.refresh() || document.getElementById('factory').innerHTML.includes('的子機')), '房主的工廠面板列出隊友的子機');
-// 為了測得準：把隊友的子機換成「左鍵打中時 → 毒」
-await host.evaluate(() => { Fac.drones[2][0].sens = [{ k: 'sens', id: 'hit', v: 0 }]; Fac.drones[2][0].pay = [{ k: 'pay', id: 'poison', v: 0 }, { k: 'pay', id: 'poison', v: 0 }]; Fac.changed(); });
+const first = await mate.evaluate(() => Fac.offers[2].map(c => c.k + ':' + c.id).join());
+await mate.evaluate(() => document.querySelector('[data-pick="0"]').click()); await wait(600);
+check(await host.evaluate(() => Object.values(Fac.build[2].lv).reduce((a, b) => a + b, 0) === 1 && Fac.left[2] === CFG.FAC.firstPicks - 1), '隊友選起始的型，房主那邊看到（選項 ' + first + '）');
+while (await mate.evaluate(() => !!Fac.offers[2])) { await mate.evaluate(() => document.querySelector('[data-pick="0"]').click()); await wait(500); }
+{ const t = await host.evaluate(() => { FacUI.refresh(); const h = [...document.querySelectorAll('#factory h3')].find(x => x.textContent.includes('劍士')); return h ? h.nextElementSibling.textContent : ''; }); check(t.includes('Lv1'), '房主的工廠面板列出隊友練的型：' + t); }
+// 為了測得準：隊友只練「追」（同一隻連打第 4 下起）
+await host.evaluate(() => { Fac.build[2] = { lv: { chase: 1 }, bonus: [], mods: {} }; Fac.changed(); });
 await wait(400);
 await mate.screenshot({ path: path.join(OUT, 'coop_工廠.png') });
 await mate.click('#facGo'); await wait(400);
@@ -70,15 +60,18 @@ await wait(400);
 await host.evaluate(() => { const p = playerBySlot(1); p.x = 760; p.y = 600; const e = spawnEnemy('mite', 860, 600); e.hp = e.maxhp = 2000; e.spawnT = 0; e.id = 777; ENEMIES.mite.speed = 0; ENEMIES.mite.dmg = 0; });
 await wait(600);
 const toScreen = (pg, x, y) => pg.evaluate((x, y) => ({ x: (x - R.camX) * R.Z + R.w / 2, y: (y - R.camY) * R.Z + R.h / 2 }), x, y);
-// 隊友（劍士）砍三下：第三下上易傷
+// 隊友（劍士）一直砍同一隻：第三下上易傷、第 4 下起是「追」
 let s = await toScreen(mate, 860, 600);
-await mate.mouse.move(s.x, s.y); await mate.mouse.down(); await wait(1100); await mate.mouse.up(); await wait(400);
-const e1 = await host.evaluate(() => { const e = enemyById(777); return { hp: Math.round(e.hp), vuln: e.vuln, vulnBy: e.vulnBy, poison: e.poison }; });
+// 怪會被重擊打退：房主一直把牠放回原位
+await mate.mouse.move(s.x, s.y); await mate.mouse.down();
+for (let i = 0; i < 14; i++) { await host.evaluate(() => { const e = enemyById(777); e.x = 860; e.y = 600; e.kx = e.ky = 0; }); await wait(140); }
+await mate.mouse.up(); await wait(400);
+const e1 = await host.evaluate(() => { const e = enemyById(777); return { hp: Math.round(e.hp), vuln: e.vuln, vulnBy: e.vulnBy, chase: W.stats[2].types.chase || 0 }; });
 check(e1.hp < 2000, `隊友的刀在房主那邊打到怪（剩 ${e1.hp}）`);
 check(e1.vulnBy === 2, `第三下重擊上了易傷（易傷 ${e1.vuln.toFixed(1)} 秒，誰上的：${e1.vulnBy}P）`);
-check(e1.poison > 0, `隊友的子機（左鍵打中時 → 毒）在房主那邊生效（中毒 ${e1.poison} 層）`);
-const seen = await mate.evaluate(() => W.drones.filter(d => d.slot === 2).length);
-check(seen === 1, `隊友畫面上看得到自己的子機（快照裡 ${seen} 台）`);
+check(e1.chase > 0, `隊友在自己電腦判斷的「追」交給房主算倍率（房主記到 ${e1.chase} 次）`);
+const seen = await mate.evaluate(() => (playerBySlot(2).recent || []).join());
+check(seen.includes('chase'), `隊友畫面上的「最近的型」從快照來：${seen}`);
 // 房主（守衛）戰吼：隊友拿到力量
 s = await toScreen(host, 860, 600); await host.mouse.move(s.x, s.y);
 await host.mouse.down({ button: 'right' }); await host.mouse.up({ button: 'right' }); await wait(500);
@@ -94,27 +87,22 @@ const assist = await host.evaluate(() => Math.round(W.stats[2].assist));
 check(assist > 0, `守衛打中劍士上過易傷的怪 → 劍士「幫隊友多打」${assist}`);
 await mate.screenshot({ path: path.join(OUT, 'coop_隊友畫面.png') });
 await host.screenshot({ path: path.join(OUT, 'coop_房主畫面.png') });
-// 第 1 章的王：隊友按 Q 機關盡出 → 房主那邊記下來、王掉血
+// 第 1 章的王
 await host.evaluate(() => { jumpToBoss(); for (const p of W.players) { p.hp = p.maxhp; p.inv = 5; } });
 await wait(1500);
-await host.evaluate(() => { const m = playerBySlot(2); W.boss.x = m.x + 120; W.boss.y = m.y; W.boss.cd = 99; W.boss.m = null; });
-await wait(400);
-const bhp = await host.evaluate(() => W.boss.hp);
-await mate.keyboard.press('q'); await wait(800);
-const ao = await host.evaluate(() => ({ spent: !!W.spent[2], hp: W.boss.hp }));
-const aoM = await mate.evaluate(() => !!W.spent[2]);
-check(ao.spent && aoM && ao.hp < bhp, `隊友機關盡出：房主記下、隊友也看到用掉了（王 ${Math.round(bhp)}→${Math.round(ao.hp)}）`);
-// 打倒蟲母 → 兩邊都進第 2 章的工廠（子機最多 3 台）
+check(await mate.evaluate(() => W.boss && W.boss.kind === 'mother'), '隊友看到蟲母');
+// 打倒蟲母 → 兩邊都進第 2 章的工廠
 await host.evaluate(() => { W.boss.hp = 0; });
 await wait(3500);
-const ch2 = await mate.evaluate(() => ({ mode: W.mode, ch: Fac.ch, max: Fac.maxDrones(), ui: FacUI.on, parts: Fac.parts }));
-check(ch2.mode === 'factory' && ch2.ch === 1 && ch2.max === 3 && ch2.ui && ch2.parts > 0, '打倒蟲母 → 隊友也進第 2 章工廠：' + JSON.stringify(ch2));
+const ch2 = await mate.evaluate(() => ({ mode: W.mode, ch: Fac.ch, ui: FacUI.on, parts: Fac.parts }));
+check(ch2.mode === 'factory' && ch2.ch === 1 && ch2.ui && ch2.parts > 0, '打倒蟲母 → 隊友也進第 2 章工廠：' + JSON.stringify(ch2));
 // 商店：隊友買東西，房主扣零件
 await host.evaluate(() => { Fac.parts = 20; Fac.shop = makeShop(); Fac.changed(); });
 await wait(600);
-await mate.click('[data-buy="0"]'); await wait(700);
-const buy = await host.evaluate(() => ({ parts: Fac.parts, hand: Fac.hands[2].length, sold: !Fac.shop[0] }));
-check(buy.parts < 20 && buy.sold && buy.hand >= 1, '隊友在商店買模組：' + JSON.stringify(buy));
+const b0 = await host.evaluate(() => JSON.stringify(Fac.build[2]));
+await mate.evaluate(() => document.querySelector('[data-buy="0"]').click()); await wait(700);
+const buy = await host.evaluate(b0 => ({ parts: Fac.parts, got: JSON.stringify(Fac.build[2]) !== b0, sold: !Fac.shop[0] }), b0);
+check(buy.parts < 20 && buy.sold && buy.got, '隊友在商店買卡：' + JSON.stringify(buy));
 // 最後的王（鑽地巨蟲）：打死，兩邊都看到結算
 await host.evaluate(() => { jumpToBoss(); });
 await wait(1000);

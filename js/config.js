@@ -19,22 +19,31 @@ const CFG = {
   REVIVE: { r: 70, time: 2.2, hp: 0.4, inv: 1.5 },
   HP_PER_PLAYER: 0.4,                // 敵人血量：每多一個玩家 +40%
   WAVE_GAP: 2.2,                     // 清完一波到下一波的間隔（秒）
-  // 工廠＝升級系統：子機產線。每次回母艦拿模組（機體、感應器、酬載），組成跟著自己的子機（drones.js）
+  // 打法型（types.js）：型 Lv1 ×base、每升一級 +per；連段倍率換型 +step、同型 −step（×1～max），hold 秒沒打出型就歸零
+  //   sweep.n 掃要打中幾隻；chase.n 追從第幾下算、gap 秒沒打就重算；counter.t 衝刺後幾秒內算反；
+  //   slam：被打退後 t 秒內撞牆、撞的時候還要有 speed 以上的速度，撞牆再受 dmg 傷害；練了這型擊退 ×kb（不然根本推不到牆）
+  //   mod：招式加工的數字（拉長 ext 倍、角度 extArc 倍；切割多的一段距離 segDist、傷害 segDmg；旋轉 spinR 半徑、spinDmg 傷害、spinRange 範圍）
+  TYPES: {
+    lv: { base: 1.5, per: 0.5 },
+    combo: { step: 0.25, max: 3, hold: 3 },
+    sweep: { n: 3 }, chase: { n: 4, gap: 1.5 }, counter: { t: 1.0 }, slam: { t: 0.6, speed: 40, dmg: 14, kb: 2.5 },
+    executeHp: 0.3,
+    mod: { ext: 1.25, extArc: 1.15, segDist: 0.6, segDmg: 0.7, spinR: 95, spinDmg: 0.6, spinRange: 0.9 },
+  },
+  // 工廠＝升級：每次回母艦三選一拿卡片（型升級、條件加成、招式加工），拿了就一直在
   FAC: {
-    picks: 2, firstPicks: 3, offer: 3, // 每次進工廠每人選幾個模組（第一次 3 個：機體、感應器、酬載各一）、每次幾選一
-    weight: { body: 0.25, sens: 0.3, pay: 0.45 },   // 獎勵是哪種模組的機率（已經滿台時不出機體）
-    affinity: 0.55,                  // 酬載有多少機率是角色的主色
+    offer: 3,                        // 每次幾選一（每間房選幾張看 ROOM_TYPES.picks）
+    firstPicks: 2,                   // 開局選幾張（第一張一定是起始的型）
+    weight: { lv: 0.42, bonus: 0.33, mod: 0.25 },   // 卡片是哪一種的機率
+    rare: 0.35,                      // 改規則的加成出現的機會（相對）
     heal: 0.3,                       // 進工廠回幾成血（倒地的會站起來）
     parts: { fight: 5, elite: 9, boss: 12 }, partsPer: 0.5,   // 打完房間全隊拿到的零件（每多一人 +50%）
-    scrap: 3,                        // 拆下以前裝好的模組（放回手上）要幾個零件
-    shop: { items: 4, price: { body: 6, sens: 4, pay: 4 }, heal: 6, healPct: 0.4 },   // 商店：幾個模組、價錢；全隊回血
+    reroll: 2,                       // 重抽獎勵要幾個零件
+    shop: { items: 4, price: { lv: 5, bonus: 7, mod: 6 }, heal: 6, healPct: 0.4 },   // 商店：幾張卡、價錢；全隊回血
   },
-  // 子機：sens／pay＝一台最多幾個感應器、酬載；gap＝一台子機兩次發動最少隔幾秒；buffCd＝力量、護甲酬載每台幾秒一次；buffR＝給多近的隊友
-  //   allMul、allR：機關盡出（Q）時每台子機的效果、範圍倍數
-  DRONE: { sens: 2, pay: 3, gap: 0.35, buffCd: 3, buffR: 170, allMul: 3, allR: 1.6 },
   // 航線：打王前有幾間房，每次從幾個選一個；房間裡的蟲分批出來（場上少於 batchMin 隻就放下一批，每批最多 batch 隻）
-  // 章：每章幾間房、章末打哪隻王（boss.js 的 BOSSES）；drones＝這章每人最多幾台子機
-  CHAPTERS: [{ rooms: 5, boss: 'mother', drones: 2 }, { rooms: 5, boss: 'worm', drones: 3 }],
+  // 章：每章幾間房、章末打哪隻王（boss.js 的 BOSSES）
+  CHAPTERS: [{ rooms: 5, boss: 'mother' }, { rooms: 5, boss: 'worm' }],
   ROUTE: { perPlayer: 0.7, choices: 3, budget: 7, budgetPer: 2.2, batch: 9, batchMin: 3, hpPerRoom: 0.06 },
 };
 

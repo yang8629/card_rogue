@@ -12,18 +12,18 @@ const SFX_TABLE = {
   roar: { type: 'sawtooth', f: 110, f2: 70, d: 0.45, v: 0.1, noise: 0.05 },
   bossin: { type: 'sawtooth', f: 70, f2: 45, d: 1.2, v: 0.14, noise: 0.06 },
   phase: { type: 'sawtooth', f: 140, f2: 60, d: 0.8, v: 0.12 },
-  allout: { type: 'square', f: 200, f2: 1200, d: 0.6, v: 0.1, noise: 0.1 },
   down: { type: 'triangle', f: 400, f2: 100, d: 0.5, v: 0.1 },
   revive: { type: 'triangle', f: 300, f2: 900, d: 0.35, v: 0.08 },
   win: { type: 'triangle', f: 520, f2: 1040, d: 0.8, v: 0.1 },
   ui: { type: 'triangle', f: 700, f2: 900, d: 0.05, v: 0.04 },
-  drone: { type: 'square', f: 900, f2: 500, d: 0.07, v: 0.035 },
+  type: { type: 'triangle', f: 660, f2: 1320, d: 0.12, v: 0.06 },
+  slam: { type: 'sawtooth', f: 150, f2: 50, d: 0.22, v: 0.1, noise: 0.1 },
 };
 // Fx 事件代號 → 用哪個聲音
 const SFX_EVENT = {
   num: ev => (ev.big ? 'heavy' : 'hit'), hurt: 'hurt', die: 'die', eboom: 'boom', pop: 'boom', detonate: 'boom', thud: 'boom', dig: 'boom',
-  guardbreak: 'guardbreak', roar: 'roar', bossin: 'bossin', phase: 'phase', allout: 'allout', down: 'down', revive: 'revive',
-  bossdie: 'win', factory: 'ui', leaveFactory: 'ui', drone: 'drone', dlaunch: 'drone',
+  guardbreak: 'guardbreak', roar: 'roar', bossin: 'bossin', phase: 'phase', down: 'down', revive: 'revive',
+  bossdie: 'win', factory: 'ui', leaveFactory: 'ui', type: 'type', slam: 'slam',
 };
 
 const Sfx = {

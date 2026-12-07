@@ -6,9 +6,8 @@
 
 const W = {
   mode: 'idle',      // 'factory'（工廠）| 'fight' | 'end'
-  drones: [],   // 子機（drones.js；房主算，隊友看快照）
   t: 0, players: [], enemies: [], boss: null, eb: [], lobs: [], tele: [],
-  wave: -1, waveT: 0, started: false, pending: [], spent: {}, hpMul: 1, nextId: 1, stats: {}, result: null,
+  wave: -1, waveT: 0, started: false, pending: [], hpMul: 1, nextId: 1, stats: {}, result: null,
   onFx: null, onLocalFx: null,
   report: null,      // (p, msg)：自己的招打中誰 → 交給房主（單人、房主直接 applyAct）
   viewPos: e => e,   // 出招判定用的敵人位置（隊友那邊用畫面上的位置：看到什麼就打到什麼）
@@ -20,7 +19,7 @@ const A = CFG.ARENA, S = CFG.STATUS;
 
 function worldStart(roster) {
   const n = roster.length;
-  Object.assign(W, { mode: 'fight', t: 0, enemies: [], boss: null, eb: [], lobs: [], tele: [], wave: -1, waveT: 1.2, nextId: 1, result: null, hpMul: 1 + CFG.HP_PER_PLAYER * (n - 1), drones: [], started: false, pending: [], spent: {} });
+  Object.assign(W, { mode: 'fight', t: 0, enemies: [], boss: null, eb: [], lobs: [], tele: [], wave: -1, waveT: 1.2, nextId: 1, result: null, hpMul: 1 + CFG.HP_PER_PLAYER * (n - 1), started: false, pending: [] });
   W.players = roster.map((r, i) => {
     const ch = CHARS[r.char] ? r.char : 'blade', C = CHARS[ch];
     return {
@@ -28,12 +27,14 @@ function worldStart(roster) {
       x: A.w / 2 + (i - (n - 1) / 2) * 70, y: A.h / 2 + 120, r: CFG.PLAYER.r, aim: -Math.PI / 2, aimX: A.w / 2, aimY: 0,
       vx: 0, vy: 0, kx: 0, ky: 0, dashT: 0, dashCd: 0, dInv: 0, inv: 1, hp: C.hp, maxhp: C.hp, down: false, rev: 0, gone: false,
       str: 0, strT: 0, strBy: 0, armor: 0, cd: 0, lmbCd: 0, act: null, comboStep: -1, comboT: 0,
+      // 打法型：連段倍率（房主算）、追的計數和衝刺後的時間（自己電腦算）
+      combo: 1, cLast: null, cT: 0, recent: [], chaseId: 0, chaseN: 0, chaseT: 0, dashAge: 99, lastDashW: -99,
     };
   });
   W.stats = {};
-  for (const p of W.players) W.stats[p.slot] = { dmg: 0, assist: 0, poison: 0, taken: 0, downs: 0, status: { vuln: 0, weak: 0, poison: 0, str: 0 } };
+  for (const p of W.players) W.stats[p.slot] = { dmg: 0, assist: 0, poison: 0, taken: 0, downs: 0, status: { vuln: 0, weak: 0, poison: 0, str: 0 }, types: {}, comboSum: 0, comboN: 0 };
   Fac.init(roster);
-  enterFactory();   // 開局先進工廠：組第一台子機、選第一間房
+  enterFactory();   // 開局先進工廠：選起始的型、選第一間房
 }
 
 const alivePlayers = () => W.players.filter(p => !p.down && !p.gone);
@@ -49,7 +50,7 @@ function shieldBlocks(e, from) {
   return Math.abs(angDiff(e.a, angTo(e, from))) < ENEMIES.shield.arc / 2;
 }
 
-// 打敵人：(基礎傷害 ＋ 力量) × 易傷；mods 帶狀態（vuln/weak 秒數、poison 層數、stun、kb）
+// 打敵人：(基礎傷害 ＋ 力量) × 易傷 × 打法型的倍率（mods.mul）；mods 帶狀態（vuln/weak 秒數、poison 層數、stun、kb）
 function hitEnemy(e, base, slot, mods = {}) {
   if (!e || e.dead || e.hp <= 0) return 0;
   const P = playerBySlot(slot), st = W.stats[slot], boss = e === W.boss;
@@ -60,21 +61,22 @@ function hitEnemy(e, base, slot, mods = {}) {
   }
   const str = P && P.str > 0 && !mods.noStr ? P.str : 0;
   const vul = e.vuln > 0 ? S.vuln.mul : 1;
-  const dmg = (base + str * S.str.per) * vul;
+  const dmg = (base + str * S.str.per) * vul * (mods.mul || 1);
   if (dmg > 0) {
     e.hp -= dmg; e.flash = 0.1;
     if (st) st.dmg += dmg;
     // 隊友加成：別人上的易傷、別人給的力量，多打出來的那部分記在他名下
     if (vul > 1 && e.vulnBy && e.vulnBy !== slot && W.stats[e.vulnBy]) W.stats[e.vulnBy].assist += dmg - dmg / vul;
     if (str && P.strBy && P.strBy !== slot && W.stats[P.strBy]) W.stats[P.strBy].assist += str * S.str.per * vul;
-    emitFx({ k: 'num', x: Math.round(e.x + rand(-10, 10)), y: Math.round(e.y - e.r), v: Math.round(dmg), c: vul > 1 ? '#ffb14a' : '#ffffff', big: mods.heavy ? 1 : 0 });
+    emitFx({ k: 'num', x: Math.round(e.x + rand(-10, 10)), y: Math.round(e.y - e.r), v: Math.round(dmg), c: (mods.mul || 1) > 1 ? '#ffd84d' : vul > 1 ? '#ffb14a' : '#ffffff', big: mods.heavy || (mods.mul || 1) >= 3 ? 1 : 0 });
   }
   if (mods.vuln) { e.vuln = Math.max(e.vuln, mods.vuln); e.vulnBy = slot; if (st) st.status.vuln++; }
   if (mods.weak) { e.weak = Math.max(e.weak, mods.weak); e.weakBy = slot; if (st) st.status.weak++; }
   if (mods.poison) { e.poison += mods.poison; e.poisonBy = slot; if (st) st.status.poison += mods.poison; }
   if (!boss) {
     if (mods.stun) { e.stun = Math.max(e.stun, mods.stun); e.st = 'move'; e.t = 0; }
-    if (mods.kb && mods.from) { const a = angTo(mods.from, e); e.kx += Math.cos(a) * mods.kb; e.ky += Math.sin(a) * mods.kb; }
+    // 擊退：記下是誰打退的（撞牆型，types.js 的 checkSlam）
+    if (mods.kb && mods.from) { const a = angTo(mods.from, e), kb = mods.kb * (P ? kbMul(build(slot)) : 1); e.kx += Math.cos(a) * kb; e.ky += Math.sin(a) * kb; e.kbBy = slot; e.kbT = W.t; }
   }
   checkDeath(e);
   return dmg;
@@ -93,7 +95,6 @@ function hurtPlayer(p, dmg, src) {
   p.hp -= dmg; p.inv = CFG.PLAYER.hitInv;
   W.stats[p.slot].taken += dmg;
   emitFx({ k: 'hurt', s: p.slot, x: Math.round(p.x), y: Math.round(p.y), v: Math.round(dmg), arm: absorbed > 0 ? 1 : 0 });
-  if (p.hp > 0) droneTrigger(p, src && src.hp > 0 ? [src] : [], 'hurt');
   if (p.hp <= 0) {
     p.hp = 0; p.down = true; p.rev = 0; p.act = null; W.stats[p.slot].downs++;
     emitFx({ k: 'down', s: p.slot, x: Math.round(p.x), y: Math.round(p.y) });
@@ -114,47 +115,51 @@ function giveStr(p, n, by) {
 }
 
 // ---------- 套用玩家的招（房主） ----------
-// m = { k: 'hit', key, ids, a } | { k: 'vial', tx, ty } | { k: 'detonate' } | { k: 'roar' } | { k: 'dash' } | { k: 'allout' }
+// m = { k: 'hit', key, ids, a, ty（自己電腦判斷的型） } | { k: 'vial', tx, ty } | { k: 'detonate' } | { k: 'roar' } | { k: 'dash' }
+// 房主自己判斷的型（毒瓶、引爆這種在房主算打中誰的）：掃、反
+function hostTypes(p, n) {
+  const B = build(p.slot), out = [];
+  if (n >= sweepN(B)) out.push('sweep');
+  if (W.t - p.lastDashW <= counterT(B)) out.push('counter');
+  return out;
+}
 const ACT_APPLY = {
   hit(p, m) {
-    const def = attackDef(p.char, m.key);
+    const def = moveDef(p, m.key);
     if (!def || !Array.isArray(m.ids)) return;
     const a = +m.a || 0;
     // 突進斬從背後看是從起點砍過來的：盾蟲照起點判斷擋不擋
-    const from = m.key === 'rmb' ? { x: p.x - Math.cos(a) * def.dist, y: p.y - Math.sin(a) * def.dist } : p;
+    const from = def.dist ? { x: p.x - Math.cos(a) * def.dist, y: p.y - Math.sin(a) * def.dist } : p;
     const got = [];
     for (const id of m.ids.slice(0, 30)) {
       const e = enemyById(id);
-      if (!e || dist(e, p) > (def.range || def.dist || 100) + e.r + 160) continue;   // 太遠的不算（隊友畫面和房主差太多）
-      if (def.ignoreShield || !shieldBlocks(e, from)) got.push(e);
-      hitEnemy(e, def.dmg, p.slot, Object.assign({ from }, def));
+      if (e && dist(e, p) <= (def.range || def.dist || 100) + e.r + 160) got.push(e);   // 太遠的不算（隊友畫面和房主差太多）
     }
-    droneTrigger(p, got, m.key);
+    const tm = typeMul(p, Array.isArray(m.ty) ? m.ty : [], got.length);
+    if (tm) typeFx(p, tm, got[0]);
+    for (const e of got) hitEnemy(e, def.dmg, p.slot, Object.assign({ from }, def, tm ? { mul: tm.all * tm.perE(e) } : {}));
   },
   vial(p, m) {
-    const L = CHARS.alch.lmb, tx = +m.tx || p.x, ty = +m.ty || p.y, d = Math.hypot(tx - p.x, ty - p.y), k = d > L.range ? L.range / d : 1;
+    const L = moveDef(p, 'lmb'), tx = +m.tx || p.x, ty = +m.ty || p.y, d = Math.hypot(tx - p.x, ty - p.y), k = d > L.range ? L.range / d : 1;
     W.lobs.push({ id: nid(), slot: p.slot, x0: p.x, y0: p.y, x1: p.x + (tx - p.x) * k, y1: p.y + (ty - p.y) * k, t: 0, dur: L.fly });
   },
   detonate(p) {
-    const D = CHARS.alch.rmb, r = D.r, got = [];
-    emitFx({ k: 'detonate', x: Math.round(p.x), y: Math.round(p.y), r });
-    for (const e of allEnemies()) {
-      if (e.poison <= 0 || dist(e, p) > r) continue;
+    const D = moveDef(p, 'rmb'), r = D.r, got = allEnemies().filter(e => e.poison > 0 && dist(e, p) <= r);
+    emitFx({ k: 'detonate', x: Math.round(p.x), y: Math.round(p.y), r: Math.round(r) });
+    const tm = typeMul(p, hostTypes(p, got.length), got.length);
+    if (tm) typeFx(p, tm, got[0]);
+    for (const e of got) {
       const n = e.poison; e.poison = 0; e.popped = n;
       emitFx({ k: 'pop', x: Math.round(e.x), y: Math.round(e.y), n });
-      hitEnemy(e, n * D.per, p.slot, { ignoreShield: 1, heavy: 1, noStr: 1 });
-      got.push(e);
+      hitEnemy(e, n * D.per, p.slot, { ignoreShield: 1, heavy: 1, noStr: 1, mul: tm ? tm.all * tm.perE(e) : 1 });
     }
-    droneTrigger(p, got, 'rmb');
   },
-  allout(p) { allOut(p); },   // 機關盡出（王戰，Q）
-  dash(p) { droneTrigger(p, [], 'dash'); },   // 衝刺：只給子機的感應器用
+  dash(p) { p.lastDashW = W.t; },   // 衝刺：房主記下時間（房主算的招要判斷「反」）
   roar(p) {
-    const R0 = CHARS.guard.rmb, r = R0.r, got = [];
-    emitFx({ k: 'roar', s: p.slot, x: Math.round(p.x), y: Math.round(p.y), r });
+    const R0 = moveDef(p, 'rmb'), r = R0.r;
+    emitFx({ k: 'roar', s: p.slot, x: Math.round(p.x), y: Math.round(p.y), r: Math.round(r) });
     for (const q of alivePlayers()) if (dist(q, p) <= r) { giveStr(q, R0.str, p.slot); q.armor = Math.min(S.armor.max, q.armor + R0.armor); }
-    for (const e of allEnemies()) if (dist(e, p) <= r + 120) { e.taunt = R0.taunt; e.tauntBy = p.slot; got.push(e); }
-    droneTrigger(p, got, 'rmb');
+    for (const e of allEnemies()) if (dist(e, p) <= r + 120) { e.taunt = R0.taunt; e.tauntBy = p.slot; }
   },
 };
 function applyAct(p, m) {
@@ -166,9 +171,10 @@ const report = (p, m) => (W.report ? W.report(p, m) : applyAct(p, m));
 // ---------- 自己的角色：移動、衝刺、出招（在自己的電腦算） ----------
 // inp = { mx, my, dash, lmb（按住）, rmb（這幀按下）, aim, ax, ay（準星的世界座標） }
 function stepPlayer(p, inp, dt) {
-  const P = CFG.PLAYER, D = P.dash, C = CHARS[p.char];
+  const P = CFG.PLAYER, D = P.dash, C = movesOf(p);
   p.dashCd = Math.max(0, p.dashCd - dt); p.dashT = Math.max(0, p.dashT - dt); p.dInv = Math.max(0, p.dInv - dt);
   p.cd = Math.max(0, p.cd - dt); p.lmbCd = Math.max(0, p.lmbCd - dt); p.comboT = Math.max(0, p.comboT - dt);
+  p.dashAge += dt; p.chaseT -= dt; if (p.chaseT <= 0) { p.chaseN = 0; p.chaseId = 0; }
   // 按鍵緩衝：揮砍中、冷卻快好時按的鍵先記住，能出的時候馬上出
   const B = P.buffer;
   p.bufL = inp.lmbP ? B : Math.max(0, (p.bufL || 0) - dt);
@@ -182,7 +188,7 @@ function stepPlayer(p, inp, dt) {
   // 衝刺：可以取消揮砍（突進斬中不行）
   if (p.bufD > 0 && p.dashCd <= 0 && !(p.act && p.act.kind === 'dashslash')) {
     p.act = null; p.bufD = 0; p.hitStop = 0;
-    p.dashT = D.time; p.dashCd = D.cd; p.dInv = D.inv; p.dashA = l > 0.1 ? Math.atan2(my, mx) : p.aim;
+    p.dashT = D.time; p.dashCd = D.cd; p.dInv = D.inv; p.dashA = l > 0.1 ? Math.atan2(my, mx) : p.aim; p.dashAge = 0;
     report(p, { k: 'dash' });
   }
   if (p.dashT <= 0) {
@@ -198,7 +204,7 @@ function stepPlayer(p, inp, dt) {
   let vx, vy;
   if (p.dashT > 0) { vx = Math.cos(p.dashA) * D.speed; vy = Math.sin(p.dashA) * D.speed; }
   else if (p.act && p.act.moveT && p.act.t < p.act.moveT) { const k = stop ? 0 : 1; vx = p.act.vx * k; vy = p.act.vy * k; }
-  else { const sp = C.speed * (p.act ? P.actSlow : 1); vx = mx * sp; vy = my * sp; }
+  else { const sp = CHARS[p.char].speed * (p.act ? P.actSlow : 1); vx = mx * sp; vy = my * sp; }
   p.vx = vx; p.vy = vy;
   p.x = clamp(p.x + (vx + p.kx) * dt, p.r, A.w - p.r);
   p.y = clamp(p.y + (vy + p.ky) * dt, p.r, A.h - p.r);
@@ -236,8 +242,7 @@ function startRmb(p, C) {
   const R0 = C.rmb, a = p.aim;
   p.cd = R0.cd;
   if (R0.kind === 'dashslash') {
-    p.act = { kind: 'dashslash', key: 'rmb', t: 0, dur: R0.dur, a, x0: p.x, y0: p.y, moveT: R0.dur, vx: Math.cos(a) * R0.dist / R0.dur, vy: Math.sin(a) * R0.dist / R0.dur };
-    p.dInv = R0.dur + 0.1;
+    startDashSeg(p, R0, a, 0);
   } else {
     p.act = { kind: 'cast', key: 'rmb', t: 0, dur: 0.25, a };
     report(p, { k: R0.kind });
@@ -245,6 +250,15 @@ function startRmb(p, C) {
   emitLocal({ k: 'act', s: p.slot, key: 'rmb', a: +a.toFixed(2) });
 }
 
+// 突進斬的一段（加工「切割」會多幾段）：seg＝第幾段，招式代號 rmb、rmb1、rmb2…
+function startDashSeg(p, R0, a, seg) {
+  const d = seg ? movesOf(p).defs['rmb' + seg] : R0;
+  p.act = { kind: 'dashslash', key: seg ? 'rmb' + seg : 'rmb', def: d, seg, t: 0, dur: R0.dur, a, x0: p.x, y0: p.y, moveT: R0.dur, vx: Math.cos(a) * d.dist / R0.dur, vy: Math.sin(a) * d.dist / R0.dur };
+  p.dInv = R0.dur + 0.1;
+  if (seg) emitLocal({ k: 'act', s: p.slot, key: p.act.key, a: +a.toFixed(2) });
+}
+// 打中：判斷型（自己電腦），跟打中誰一起交給房主
+const reportHit = (p, key, ids, a) => report(p, { k: 'hit', key, ids, a: +a.toFixed(3), ty: judgeHit(p, ids) });
 function stepAct(p, C, dt) {
   const act = p.act;
   act.t += dt;
@@ -252,7 +266,7 @@ function stepAct(p, C, dt) {
     act.done = true;
     const ids = coneHits(p, act.a, act.def.range, act.def.arc);
     if (ids.length) {
-      report(p, { k: 'hit', key: act.key, ids, a: +act.a.toFixed(3) });
+      reportHit(p, act.key, ids, act.a);
       // 手感：自己電腦馬上停頓＋火花（不等房主）；砍到盾只有一點點停頓
       const blocked = ids.every(id => { const e = enemyById(id); return e && shieldBlocks(e, p); });
       p.hitStop = (act.def.hitStop || 0) * (blocked ? 0.5 : 1);
@@ -260,11 +274,14 @@ function stepAct(p, C, dt) {
     }
   }
   if (act.t >= act.dur) {
-    if (act.kind === 'dashslash') {
-      const ids = segmentHits(act.x0, act.y0, p.x, p.y, C.rmb.width);
-      if (ids.length) report(p, { k: 'hit', key: 'rmb', ids, a: +act.a.toFixed(3) });
-    }
     p.act = null;
+    if (act.kind === 'dashslash') {
+      const ids = segmentHits(act.x0, act.y0, p.x, p.y, act.def.width);
+      if (ids.length) reportHit(p, act.key, ids, act.a);
+      // 加工：再衝一段、或衝完轉一圈
+      if (act.seg + 1 < (C.rmb.segs || 1)) startDashSeg(p, C.rmb, act.a, act.seg + 1);
+      else if (C.defs.rmbS) { const d = C.defs.rmbS; p.act = { kind: 'swing', key: 'rmbS', def: d, t: 0, dur: d.dur, a: act.a, done: false }; emitLocal({ k: 'act', s: p.slot, key: 'rmbS', a: +act.a.toFixed(2) }); }
+    }
   }
 }
 
@@ -311,14 +328,16 @@ function worldUpdate(dt) {
     e.bumped = false;
     updateEnemy(e, dt);
     e.x += e.kx * dt; e.y += e.ky * dt; const k = decay(0.01, dt); e.kx *= k; e.ky *= k;
+    const x0 = e.x, y0 = e.y;
     e.x = clamp(e.x, e.r, A.w - e.r); e.y = clamp(e.y, e.r, A.h - e.r);
     pushOutOfPillars(e);
+    checkSlam(e, e.x !== x0 || e.y !== y0 || e.bumped);
   }
   separate();
   if (W.boss && W.boss.hp > 0) updateBoss(dt);
   W.enemies = W.enemies.filter(e => !e.dead);
   updateLobs(dt);
-  updateDrones(dt);
+  updateCombo(dt);
   updateBullets(dt);
   updateTele(dt);
   updateRevive(dt);
@@ -382,15 +401,17 @@ function separate() {
 }
 
 function updateLobs(dt) {
-  const L = CHARS.alch.lmb;
   for (const o of W.lobs) {
     o.t += dt;
     if (o.t < o.dur) continue;
     o.done = true;
-    const r = L.r, got = [];
-    emitFx({ k: 'splash', x: Math.round(o.x1), y: Math.round(o.y1), r });
-    for (const e of allEnemies()) if (Math.hypot(e.x - o.x1, e.y - o.y1) < r + e.r) { hitEnemy(e, L.dmg, o.slot, { poison: L.poison, ignoreShield: 1 }); got.push(e); }
-    droneTrigger(playerBySlot(o.slot), got, 'lmb');
+    const p = playerBySlot(o.slot);
+    if (!p) continue;
+    const L = moveDef(p, 'lmb'), r = L.r, got = allEnemies().filter(e => Math.hypot(e.x - o.x1, e.y - o.y1) < r + e.r);
+    emitFx({ k: 'splash', x: Math.round(o.x1), y: Math.round(o.y1), r: Math.round(r) });
+    const tm = typeMul(p, hostTypes(p, got.length), got.length);
+    if (tm) typeFx(p, tm, got[0]);
+    for (const e of got) hitEnemy(e, L.dmg, o.slot, { poison: L.poison, ignoreShield: 1, mul: tm ? tm.all * tm.perE(e) : 1 });
   }
   W.lobs = W.lobs.filter(o => !o.done);
 }

@@ -1,106 +1,54 @@
-// 機關盡出 · factory_ui.js：工廠畫面（左邊畫布上是自己的組裝台：每台子機一格；右邊 HTML 面板）
+// 機關盡出 · factory_ui.js：工廠畫面（左邊畫布：自己這局的打法——型、招式、加成；右邊 HTML 面板：選卡、航線、商店、事件）
 //   操作送 facDo：單人／房主直接改，隊友送給房主
 'use strict';
 
 const facDo = op => (Net.isClient() ? Net.send({ t: 'fop', op }) : facOp(Net.mySlot, op));
-// 模組的說明（從表裡的數字產生）
-function modDesc(m) {
-  if (m.k === 'body') { const B = BODIES[m.id]; return `${B.text(B)}；基本傷害 ${B.dmg}`; }
-  if (m.k === 'sens') { const S0 = SENSORS[m.id]; return `你${S0.name}，子機出手${S0.cd ? `（同一台 ${S0.cd} 秒最多一次）` : ''}${S0.solo ? `；${S0.solo}` : ''}`; }
-  const P = PAYLOADS[m.id];
-  return `每裝一個：${P.text(P.per)}${P.buff ? `（每台 ${DR.buffCd} 秒一次）` : ''}`;
-}
-const modLabel = m => `${PART_KIND[m.k]}・${modName(m)}`;
 
 const FacUI = {
-  on: false, sel: -1, hover: null, geo: null, scrapSel: null,
+  on: false,
 
   // 每幀：照 W.mode 開關工廠面板
   sync() {
     const want = W.mode === 'factory' && App.screen === 'fight';
     if (want === this.on) return;
-    this.on = want; this.sel = -1; this.scrapSel = null;
+    this.on = want;
     $('factory').style.display = want ? 'block' : 'none';
     R.cv.style.cursor = want ? 'default' : 'none';
     Input.clear(); Input.lmb = false;
     if (want) this.refresh();
   },
 
-  // 組裝台的位置：每台子機一格（這章還沒開放的也畫出來，鎖著）
-  layout() {
-    const total = CFG.CHAPTERS[CFG.CHAPTERS.length - 1].drones, panelW = 400, left = 36, top = 96, gap = 16;
-    const bw = clamp(Math.floor((R.w - panelW - left - 30 - gap * (total - 1)) / total), 170, 260), bh = 400;
-    const bays = [], hits = [];
-    for (let d = 0; d < total; d++) {
-      const x = left + d * (bw + gap), y = top;
-      bays.push({ d, x, y, w: bw, h: bh });
-      let yy = y + 120;
-      hits.push({ d, part: 'body', i: 0, x: x + 10, y: yy, w: bw - 20, h: 40 }); yy += 66;
-      for (let i = 0; i < DR.sens; i++) { hits.push({ d, part: 'sens', i, x: x + 10, y: yy, w: bw - 20, h: 34 }); yy += 38; }
-      yy += 24;
-      for (let i = 0; i < DR.pay; i++) { hits.push({ d, part: 'pay', i, x: x + 10, y: yy, w: bw - 20, h: 34 }); yy += 38; }
-    }
-    return this.geo = { bays, hits, top, bw, bh };
-  },
-  at(mx, my) {
-    const g = this.geo;
-    if (!g) return null;
-    const hit = g.hits.find(r => mx >= r.x && my >= r.y && mx < r.x + r.w && my < r.y + r.h);
-    const bay = g.bays.find(r => mx >= r.x && my >= r.y && mx < r.x + r.w && my < r.y + r.h);
-    return bay ? { bay, hit } : null;
-  },
-  held() { const H = Fac.hands[Net.mySlot]; return H && H[this.sel]; },
-
-  click(button, mx, my) {
-    if (!this.on || button !== 0) return;
-    const h = this.at(mx, my), me = Net.mySlot;
-    if (!h) return;
-    const m = this.held(), D = Fac.drones[me] || [];
-    // 拿著模組：點組裝台就裝上去（機體＝開新的一台）
-    if (m) {
-      const d = m.k === 'body' ? D.length : h.bay.d;
-      if (canInstall(me, m, d) && (m.k === 'body' || h.bay.d < D.length)) { const n = this.sel; this.sel = -1; facDo({ k: 'install', h: n, d }); return; }
-    }
-    // 點已經裝好的模組：這次裝的拿回來；以前裝的選起來（面板上可以花零件拆下）
-    const x = h.hit && modAt(me, h.hit.d, h.hit.part, h.hit.i);
-    if (!x) return;
-    if (x.v === Fac.visits) { facDo({ k: 'take', d: h.hit.d, part: h.hit.part, i: h.hit.i }); return; }
-    const s = this.scrapSel;
-    this.scrapSel = s && s.d === h.hit.d && s.part === h.hit.part && s.i === h.hit.i ? null : { d: h.hit.d, part: h.hit.part, i: h.hit.i };
-    this.refresh();
-  },
-
   // ---------- 右邊的面板 ----------
   refresh() {
     if (!this.on) return;
-    const me = Net.mySlot, H = Fac.hands[me] || [];
-    if (this.sel >= H.length) this.sel = -1;
-    if (this.sel < 0 && H.length) this.sel = 0;   // 手上有模組就直接拿著第一個
-    if (this.scrapSel && !modAt(me, this.scrapSel.d, this.scrapSel.part, this.scrapSel.i)) this.scrapSel = null;
-    const C = CFG.CHAPTERS[Fac.ch];
-    let h = `<div class="fhead"><b>工廠</b>　<span class="dim">第 ${Fac.ch + 1}／${CFG.CHAPTERS.length} 章（子機最多 ${C.drones} 台）</span>　零件 <b class="parts">${Fac.parts}</b></div>`;
+    const me = Net.mySlot, C = CFG.CHAPTERS[Fac.ch], ch = Fac.chars[me] || 'blade';
+    const card = (c, attr, extra = '') => `<button class="mach card" ${attr} style="border-left-color:${cardCol(c)}"><small>${CARD_KIND[c.k]}</small><b style="color:${cardCol(c)}">${esc(cardName(c, ch))}</b>${extra}<span>${esc(cardText(c, me))}</span></button>`;
+    let h = `<div class="fhead"><b>工廠</b>　<span class="dim">第 ${Fac.ch + 1}／${CFG.CHAPTERS.length} 章</span>　零件 <b class="parts">${Fac.parts}</b></div>`;
     // 航線：走過的房間＋下一間的選項
     const done = Fac.rooms.length - Fac.chStart;
     h += `<div class="route">` + Array.from({ length: C.rooms + 1 }, (_, i) => { const r = Fac.rooms[Fac.chStart + i], T = r && ROOM_TYPES[r.type]; return `<i class="${i === done ? 'now' : ''}" style="${T ? 'background:' + T.col : i === C.rooms ? 'background:#ff3d7f' : ''}">${i === C.rooms ? '王' : T ? T.name[0] : i + 1}</i>`; }).join('') + '</div>';
-    h += `<div class="dim">這章的王：<b style="color:${BOSSES[C.boss].col}">${BOSSES[C.boss].name}</b>（王戰按 Q 機關盡出：所有子機全力發動）</div>`;
+    const BB = BOSSES[C.boss];
+    h += `<div class="dim">這章的王：<b style="color:${BB.col}">${BB.name}</b>（${bossTypeText(BB)}）</div>`;
     const nx = Fac.next || [];
     if (nx.length && nx[0].boss) h += `<h3>下一場：<b style="color:#ff3d7f">${nx[0].name}（王戰）</b></h3>`;
     else if (nx.length) h += `<h3>下一間房（第 ${done + 1}／${C.rooms} 間，全隊一起選）</h3>` + nx.map((r, n) => { const T = ROOM_TYPES[r.type]; return `<button class="mach room${n === Fac.nextSel ? ' on' : ''}" data-room="${n}"><b style="color:${T.col}">${T.name}</b>${esc(T.desc)}<span>${T.rest ? '' : esc(roomList(r))}</span></button>`; }).join('');
     const E = Fac.event && EVENTS[Fac.event.id];
     if (E) h += `<h3 style="color:#d090ff">事件：${E.name}</h3><div class="dim">${E.text}</div>` + E.opts.map((o, n) => `<button class="mach ev${Fac.event.done === n ? ' on' : ''}" data-ev="${n}" ${Fac.event.done >= 0 || Fac.parts < (o.cost || 0) ? 'disabled' : ''}>${esc(o.text)}</button>`).join('') + (Fac.event.done < 0 ? '<div class="dim">全隊一起選一個（誰點都算）</div>' : '');
-    if (Fac.shop) h += `<h3 style="color:#ffd84d">商店（全隊共用零件，買的模組進你手上）</h3>` + Fac.shop.map((it, n) => it ? `<button class="mach" data-buy="${n}" ${Fac.parts < it.cost ? 'disabled' : ''}><b style="color:${it.kind === 'mod' ? modCol(it.m) : '#6bff8f'}">${it.kind === 'mod' ? modLabel(it.m) : shopText(it)}</b><i>${it.cost} 零件</i>${it.kind === 'mod' ? `<span>${esc(modDesc(it.m))}</span>` : ''}</button>` : '').join('');
-    if (this.scrapSel) { const x = modAt(me, this.scrapSel.d, this.scrapSel.part, this.scrapSel.i); h += `<button class="mach" data-scrap="1" ${Fac.parts < FC.scrap ? 'disabled' : ''}><b style="color:#ff8098">拆下「${modName(x)}」放回手上</b><i>${FC.scrap} 零件</i><span>${this.scrapSel.part === 'body' ? '拆機體＝整台拆掉，上面的模組全部回到手上' : '拆下來之後可以裝到別台'}</span></button>`; }
+    if (Fac.shop) h += `<h3 style="color:#ffd84d">商店（全隊共用零件，買的卡給自己）</h3>` + Fac.shop.map((it, n) => !it ? '' : it.kind === 'card'
+      ? card(it.c, `data-buy="${n}" ${Fac.parts < it.cost ? 'disabled' : ''}`, `<i>${it.cost} 零件</i>`)
+      : `<button class="mach" data-buy="${n}" ${Fac.parts < it.cost ? 'disabled' : ''}><b style="color:#6bff8f">全隊回 ${Math.round(FC.shop.healPct * 100)}% 血</b><i>${it.cost} 零件</i></button>`).join('');
     const offers = Fac.offers[me];
-    if (offers) h += `<h3>獎勵：選一個模組（這次還能選 ${Fac.left[me]} 個）</h3>` + offers.map((m, n) => `<button class="mach" data-pick="${n}"><b style="color:${modCol(m)}">${modLabel(m)}</b><span>${esc(modDesc(m))}</span></button>`).join('');
-    h += `<h3>手上的模組（點一下拿起來，再點左邊的組裝台裝上去）</h3>`;
-    h += H.length ? H.map((m, n) => `<div class="hand"><button class="chip${n === this.sel ? ' on' : ''}" data-hand="${n}"><b style="color:${modCol(m)}">${modLabel(m)}</b>${canInstallAny(me, m) ? '' : '（裝不上）'}</button><button class="toss" data-toss="${n}">丟掉</button></div>`).join('') : '<div class="dim">沒有</div>';
-    // 隊友的子機
+    if (offers) {
+      h += `<h3>${Fac.first[me] ? '選你這局的起始的型' : `獎勵：選一張（這次還能選 ${Fac.left[me]} 張）`}</h3>` + offers.map((c, n) => card(c, `data-pick="${n}"`)).join('');
+      if (!Fac.first[me]) h += `<button class="reroll" data-reroll="1" ${Fac.parts < FC.reroll ? 'disabled' : ''}>重抽（${FC.reroll} 零件）</button>`;
+    }
+    // 隊友的打法
     for (const p of W.players) {
       if (p.slot === me) continue;
-      const D = (Fac.drones[p.slot] || []).filter(droneReady);
-      h += `<h3 style="color:${p.color}">${esc(p.name)}（${CHARS[p.char].name}）的子機</h3><div class="lines">` + (D.length ? D.map(dr => `<div>${esc(droneText(dr))}</div>`).join('') : '<div class="dim">還沒有能動的子機</div>') + '</div>';
+      const B = build(p.slot), tr = TYPE_IDS.filter(t => lvOf(B, t) > 0);
+      h += `<h3 style="color:${p.color}">${esc(p.name)}（${CHARS[p.char].name}）</h3><div class="lines">${tr.length ? tr.map(t => `<span style="color:${PLAY_TYPES[t].col}">${typeLine(B, t)}</span>`).join('　') : '<span class="dim">還沒練型</span>'}${B.bonus.length ? '<br>' + B.bonus.map(id => BONUSES[id].name).join('、') : ''}</div>`;
     }
-    h += `<div class="help">一台子機＝機體（怎麼動）＋感應器（你做什麼動作時出手）＋酬載（放出什麼）<br>同樣的酬載裝越多越強；感應器最多 ${DR.sens} 個、酬載最多 ${DR.pay} 個<br>這次裝的可以點一下拿回來；以前裝的要花零件拆下${Fac.order.length > 1 ? '<br>「隊友用右鍵時」的感應器：隊友出右鍵，你的子機就出手' : ''}</div>`;
+    h += `<div class="help">打出練過的型就有倍率；換不同的型接著打，連段倍率往上加（最高 ×${TY.combo.max}），同一型一直打會往下掉<br>型升級＝那一型倍率更高；條件加成＝某些條件下更痛、或改規則；招式加工＝改招式的形狀（讓某些型更好打出來）<br>拿了就一直在，不用替換</div>`;
     const here = W.players.filter(p => !p.gone), ready = !!Fac.ready[me];
     h += `<div class="go"><div class="team">` + here.map(p => `<span style="color:${p.color}">${esc(p.name)} ${Fac.ready[p.slot] ? '✓' : '…'}</span>`).join('　') + `</div>`;
     h += `<button id="facGo" class="${ready ? 'on' : ''}">${here.length > 1 ? (ready ? '取消準備' : '準備好了') : '出發！'}</button></div>`;
@@ -112,21 +60,18 @@ const FacUI = {
       const b = e.target.closest('button');
       if (!b || b.disabled) return;
       const d = b.dataset;
-      if (d.pick != null) { this.sel = -1; facDo({ k: 'pick', n: +d.pick }); }
+      if (d.pick != null) facDo({ k: 'pick', n: +d.pick });
+      else if (d.reroll) facDo({ k: 'reroll' });
       else if (d.room != null) facDo({ k: 'room', n: +d.room });
       else if (d.buy != null) facDo({ k: 'buy', n: +d.buy });
       else if (d.ev != null) facDo({ k: 'event', n: +d.ev });
-      else if (d.scrap) { const s = this.scrapSel; this.scrapSel = null; facDo(Object.assign({ k: 'scrap' }, s)); }
-      else if (d.hand != null) { this.sel = +d.hand; this.refresh(); }
-      else if (d.toss != null) { this.sel = -1; facDo({ k: 'toss', h: +d.toss }); }
       else if (b.id === 'facGo') facDo({ k: 'ready', v: !Fac.ready[Net.mySlot] });
     });
-    R.cv.addEventListener('mousedown', e => this.click(e.button, e.clientX, e.clientY));
   },
 };
 
-// ---------- 畫工廠 ----------
-// 文字自動換行
+// ---------- 畫工廠（左邊：自己這局的打法） ----------
+// 文字自動換行，回傳下一行的 y
 function wrapText(ctx, text, x, y, w, lh) {
   let line = '';
   for (const ch of text) {
@@ -135,61 +80,63 @@ function wrapText(ctx, text, x, y, w, lh) {
   if (line) ctx.fillText(line, x, y);
   return y + lh;
 }
+// 招式的樣子：扇形（轉一圈＝整個圓）、突進斬＝一段一段的長條（衝完轉一圈＝最後一個圓）
+function drawMoveIcon(ctx, d, x, y, k) {
+  ctx.strokeStyle = '#03050c'; ctx.lineWidth = 2;
+  if (d.kind === 'dashslash') {
+    let px = x;
+    for (let i = 0; i < (d.segs || 1); i++) { const L = (i ? d.dist * TY.mod.segDist : d.dist) * k; ctx.fillStyle = i ? '#ffd2a0' : '#9fd8ff'; ctx.fillRect(px, y - d.width * k / 2, L, d.width * k); ctx.strokeRect(px, y - d.width * k / 2, L, d.width * k); px += L + 3; }
+    if (d.spinN) { ctx.fillStyle = 'rgba(79,209,255,0.45)'; ctx.beginPath(); ctx.arc(px, y, TY.mod.spinR * k, 0, 7); ctx.fill(); ctx.stroke(); }
+    return;
+  }
+  const r = (d.r || d.range) * k, arc = d.arc || Math.PI * 2;   // 毒瓶有射程也有爆炸半徑：畫爆炸半徑
+  ctx.fillStyle = d.spin ? 'rgba(79,209,255,0.55)' : d.heavy ? 'rgba(255,190,120,0.6)' : 'rgba(200,230,255,0.45)';
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, r, -Math.PI / 2 - arc / 2, -Math.PI / 2 + arc / 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+}
 function renderFactory(dt) {
-  const { ctx } = R, g = FacUI.layout(), me = Net.mySlot, D = Fac.drones[me] || [], m = FacUI.held();
+  const { ctx } = R, me = Net.mySlot, B = build(me), ch = Fac.chars[me] || 'blade', M = moveSet(ch, B.mods);
+  const W0 = Math.max(520, R.w - 420);
   Fx.update(dt);
   ctx.setTransform(R.dpr, 0, 0, R.dpr, 0, 0);
   ctx.fillStyle = '#070a16'; ctx.fillRect(0, 0, R.w, R.h);
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.font = '900 28px sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText('母艦工廠・子機產線', 28, 40);
-  ctx.font = '14px sans-serif'; ctx.fillStyle = '#9aa4c0'; ctx.fillText('用模組組子機：機體決定怎麼動、感應器決定你做什麼時出手、酬載決定放出什麼', 30, 72);
-  const hov = FacUI.hover = FacUI.at(Input.mx, Input.my);
-  for (const bay of g.bays) {
-    const { d, x, y, w, h } = bay, dr = D[d], locked = d >= Fac.maxDrones(), isNew = !dr && d === D.length && !locked;
-    const ok = m && !locked && (m.k === 'body' ? isNew : dr && canInstall(me, m, d));
-    ctx.fillStyle = locked ? '#080b16' : '#0d1328'; ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = ok ? '#6bff8f' : dr ? '#3a4a7a' : '#1e2848'; ctx.lineWidth = ok ? 3 : 1.5;
-    if (ok) ctx.setLineDash([6, 4]);
-    ctx.strokeRect(x, y, w, h); ctx.setLineDash([]);
-    ctx.textAlign = 'center'; ctx.font = 'bold 15px sans-serif';
-    if (locked) { ctx.fillStyle = '#3a4466'; ctx.fillText(`第 ${d + 1} 台`, x + w / 2, y + 24); ctx.font = '13px sans-serif'; ctx.fillText(`第 ${CFG.CHAPTERS.findIndex(c => c.drones > d) + 1} 章開放`, x + w / 2, y + h / 2); continue; }
-    const st = !dr ? '空的' : !dr.sens.length ? '缺感應器' : !dr.pay.length ? '缺酬載' : '可以出動';
-    ctx.fillStyle = '#dfe6ff'; ctx.fillText(`第 ${d + 1} 台`, x + w / 2, y + 22);
-    ctx.font = '12px sans-serif'; ctx.fillStyle = droneReady(dr) ? '#6bff8f' : '#ffb14a'; ctx.fillText(st, x + w / 2, y + 42);
-    // 子機的樣子
-    if (dr) {
-      const c = payCount(dr), main = Object.keys(c).sort((a, b) => c[b] - c[a])[0];
-      ctx.save(); ctx.translate(x + w / 2, y + 82); ctx.scale(2.4, 2.4);
-      drawDrone(ctx, { id: 'fac' + d, body: dr.body.id, main: main || 'armor', x: 0, y: 0, a: -Math.PI / 2 + (dr.body.id === 'wall' ? Math.PI / 2 : 0), slot: -1 }, 0);
-      ctx.restore();
-    } else if (isNew) { ctx.font = '13px sans-serif'; ctx.fillStyle = '#7d88a8'; ctx.fillText('放一個機體開一台新的', x + w / 2, y + 82); }
-    // 模組格
-    ctx.textAlign = 'left'; ctx.font = '12px sans-serif'; ctx.fillStyle = '#7d88a8';
-    const rows = g.hits.filter(r => r.d === d);
-    ctx.fillText('機體', x + 12, rows[0].y - 10);
-    ctx.fillText(`感應器（最多 ${DR.sens}）`, x + 12, rows[1].y - 10);
-    ctx.fillText(`酬載（最多 ${DR.pay}，同樣的越多越強）`, x + 12, rows[1 + DR.sens].y - 10);
-    for (const r of rows) {
-      const x2 = modAt(me, r.d, r.part, r.i), sel = FacUI.scrapSel && FacUI.scrapSel.d === r.d && FacUI.scrapSel.part === r.part && FacUI.scrapSel.i === r.i;
-      ctx.fillStyle = x2 ? '#16203c' : '#0a0f20'; ctx.fillRect(r.x, r.y, r.w, r.h);
-      ctx.strokeStyle = sel ? '#ff5470' : hov && hov.hit === r ? '#9fb4ff' : '#1e2848'; ctx.lineWidth = sel ? 2.5 : 1; ctx.strokeRect(r.x, r.y, r.w, r.h);
-      if (!x2) continue;
-      ctx.fillStyle = modCol(x2); ctx.fillRect(r.x, r.y, 5, r.h);
-      ctx.font = 'bold 14px sans-serif'; ctx.fillStyle = '#e8eeff'; ctx.fillText(modName(x2), r.x + 14, r.y + r.h / 2);
-      if (x2.v === Fac.visits) { ctx.font = '11px sans-serif'; ctx.fillStyle = '#7d88a8'; ctx.textAlign = 'right'; ctx.fillText('點一下拿回', r.x + r.w - 8, r.y + r.h / 2); ctx.textAlign = 'left'; }
-    }
-    if (droneReady(dr)) { ctx.font = '12px sans-serif'; ctx.fillStyle = '#cfe0ff'; wrapText(ctx, droneText(dr), x + 10, y + h + 18, w - 20, 16); }
+  ctx.font = '900 28px sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText('母艦工廠・我的打法', 28, 40);
+  ctx.font = '14px sans-serif'; ctx.fillStyle = '#9aa4c0'; ctx.fillText('練型 → 加工招式讓那些型更好打出來 → 收集讓那些型更痛的加成', 30, 72);
+  // 型：四張
+  const tw = Math.min(220, (W0 - 60 - 3 * 12) / 4), th = 150, ty0 = 100;
+  TYPE_IDS.forEach((t, i) => {
+    const x = 30 + i * (tw + 12), lv = lvOf(B, t), T = PLAY_TYPES[t], can = CHARS[ch].types.includes(t);
+    ctx.fillStyle = lv ? '#111a34' : '#0a0e1c'; ctx.fillRect(x, ty0, tw, th);
+    ctx.strokeStyle = lv ? T.col : '#1e2848'; ctx.lineWidth = lv ? 2.5 : 1; ctx.strokeRect(x, ty0, tw, th);
+    ctx.font = '900 30px sans-serif'; ctx.fillStyle = lv ? T.col : '#3a4466'; ctx.fillText(T.name, x + 14, ty0 + 30);
+    const nw = ctx.measureText(T.name).width;
+    ctx.font = 'bold 14px sans-serif'; ctx.fillStyle = lv ? '#fff' : '#3a4466'; ctx.fillText(lv ? `Lv${lv}　×${lvMul(lv)}` : can ? '還沒練' : `${CHARS[ch].name}打不出來`, x + 24 + nw, ty0 + 30);
+    const st = W.stats[me];
+    if (lv && st) { ctx.font = '12px sans-serif'; ctx.fillStyle = '#7d88a8'; ctx.textAlign = 'right'; ctx.fillText(`這局打出 ${st.types[t] || 0} 次`, x + tw - 10, ty0 + th - 14); ctx.textAlign = 'left'; }
+    ctx.font = '12px sans-serif'; ctx.fillStyle = lv ? '#b8c2de' : '#3a4466'; wrapText(ctx, T.text(B), x + 14, ty0 + 62, tw - 28, 17);
+  });
+  // 招式（加工後的樣子）
+  let y = ty0 + th + 36;
+  ctx.font = 'bold 16px sans-serif'; ctx.fillStyle = '#9fb4ff'; ctx.fillText(`${CHARS[ch].name}的招式（加工後）`, 30, y);
+  y += 22;
+  for (const key of MOVE_KEYS) {
+    const d = M[key], mods = B.mods[key] || {}, k = 0.28;
+    ctx.fillStyle = '#0d1328'; ctx.fillRect(30, y, W0 - 60, 84);
+    ctx.font = 'bold 14px sans-serif'; ctx.fillStyle = '#e8eeff'; ctx.fillText(`${key === 'lmb' ? '左鍵' : '右鍵'}：${moveText(ch, key, B.mods)}`, 44, y + 20);
+    const done = Object.keys(mods).filter(id => mods[id]).map(id => `${MODS[id].name}×${mods[id]}`).join('、');
+    ctx.font = '12px sans-serif'; ctx.fillStyle = '#7d88a8'; ctx.fillText(done ? `加工：${done}` : '還沒加工', 44, y + 44);
+    ctx.save(); ctx.beginPath(); ctx.rect(30, y, W0 - 60, 84); ctx.clip();
+    if (d.kind === 'combo') d.steps.forEach((s, i) => drawMoveIcon(ctx, s, W0 - 70 - (d.steps.length - 1 - i) * 62, y + 56, k));
+    else if (d.kind === 'dashslash') drawMoveIcon(ctx, d, W0 - 300, y + 50, k);
+    else drawMoveIcon(ctx, d, W0 - 100, y + (d.arc ? 70 : 42), k * (d.arc ? 1 : 0.5));
+    ctx.restore();
+    y += 94;
   }
-  // 下方提示
-  ctx.textAlign = 'left'; ctx.font = '14px sans-serif'; ctx.fillStyle = '#7d88a8';
-  const by = g.top + g.bh + 110;
-  ctx.fillText(m ? `拿著：${modLabel(m)}　點綠色虛線的組裝台裝上去` : Fac.offers[me] ? '從右邊選一個模組' : (Fac.hands[me] || []).length ? '點右邊手上的模組拿起來' : '組好了就按右下角的按鈕出發', 36, Math.min(by, R.h - 24));
-  // 游標說明
-  const tip = hov && hov.hit && modAt(me, hov.hit.d, hov.hit.part, hov.hit.i);
-  if (tip) {
-    ctx.font = '13px sans-serif';
-    const t = `${modLabel(tip)}：${modDesc(tip)}`, w = Math.min(380, ctx.measureText(t).width + 20), bx = Math.min(Input.mx + 16, R.w - 410 - w), by2 = Input.my + 18;
-    ctx.fillStyle = 'rgba(5,7,15,0.94)'; ctx.fillRect(bx, by2, w, Math.ceil(ctx.measureText(t).width / (w - 20) + 0.5) * 18 + 12);
-    ctx.fillStyle = '#dfe6ff'; wrapText(ctx, t, bx + 10, by2 + 15, w - 20, 18);
-  }
+  // 條件加成
+  y += 14;
+  ctx.font = 'bold 16px sans-serif'; ctx.fillStyle = '#ffd84d'; ctx.fillText('條件加成', 30, y);
+  y += 24;
+  ctx.font = '13px sans-serif';
+  if (!B.bonus.length) { ctx.fillStyle = '#5a6280'; ctx.fillText('還沒有', 30, y); }
+  for (const id of B.bonus) { if (y > R.h - 20) break; ctx.fillStyle = BONUSES[id].rare ? '#ff8ad8' : '#ffd84d'; ctx.fillText(BONUSES[id].name, 30, y); ctx.fillStyle = '#b8c2de'; y = wrapText(ctx, bonusText(id), 130, y, W0 - 180, 18) + 4; }
 }

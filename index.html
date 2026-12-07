@@ -62,7 +62,8 @@
   #factory .mach.ev.on { outline: 2px solid #d090ff; } #factory .mach:disabled { opacity: 0.45; }
   #factory .mach.room.on { outline: 2px solid #ffd84d; background: #2a2a12; } #factory .mach.room b { margin-right: 8px; }
   #factory .ul { color: #7d88a8; font-size: 13px; } #factory .ul.on { color: #e8eeff; }
-  #factory .hand { display: flex; gap: 4px; align-items: center; } #factory .hand .chip { flex: 1; text-align: left; } #factory .toss { padding: 5px 8px; font-size: 12px; background: #2a1420; border-color: #5a2a3a; }
+  #factory .card { border-left: 5px solid #34406a; } #factory .card small { color: #7d88a8; margin-right: 6px; }
+  #factory .reroll { margin: 6px 0; padding: 4px 10px; font-size: 12px; }
   #facGo { width: 100%; font-size: 20px; padding: 10px; border-color: #ff3d7f; background: #5a1530; } #facGo.on { background: #1d4a2a; border-color: #6bff8f; }
 </style>
 </head>
@@ -72,7 +73,7 @@
 <div id="menu" class="screen">
   <div class="box">
     <h1>機關盡出</h1>
-    <div class="dim">原型：選一個角色，跟朋友用共用狀態互相變強，在工廠裝機器、打兩波小怪和蟲母</div>
+    <div class="dim">原型：選一個角色，練自己的打法型，跟朋友用共用狀態互相變強，打兩章、兩隻王</div>
     <div class="row"><label style="flex:0 0 auto">名字</label><input id="name" maxlength="10"></div>
     <div class="row"><button id="solo">單人練習</button><button id="hostBtn">開房間</button></div>
     <div class="row"><input id="code" maxlength="4" placeholder="房號（4 碼）" style="text-transform:uppercase"><button id="joinBtn">加入</button></div>
@@ -80,10 +81,11 @@
     <div class="keys">
       WASD 移動　滑鼠瞄準　左鍵普攻（按住連續出招）　右鍵技能<br>
       Space 衝刺（衝刺中不會受傷，可以取消揮砍）<br>
-      打完一間房回母艦工廠：用模組組子機（機體＝怎麼動、感應器＝你做什麼動作時出手、酬載＝放出什麼狀態），子機跟著你一起打<br>
+      打法型：一招打中 3 隻＝掃、同一隻連打＝追、衝刺後馬上打中＝反、把怪打到牆上＝撞牆；練過的型打出來會噴倍率<br>
+      換不同的型接著打，連段倍率往上加；同一型一直打會往下掉<br>
+      打完一間房回母艦工廠三選一：型升級、條件加成、招式加工（改招式的形狀）<br>
       航線：每次選下一間房（戰鬥、精英、整修、商店、事件），每章走完 5 間打王；共 2 章<br>
       M：靜音<br>
-      Q：王戰時「機關盡出」——自己所有子機全力發動（每場王戰每人一次，之後這場子機停機）<br>
       紅色的地方＝敵人要打過來了：看到就閃<br>
       隊友倒地：靠近他就能救起來
     </div>
@@ -125,7 +127,7 @@
 <script src="js/chars.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/factory.js"></script>
-<script src="js/drones.js"></script>
+<script src="js/types.js"></script>
 <script src="js/enemies.js"></script>
 <script src="js/boss.js"></script>
 <script src="js/net.js"></script>

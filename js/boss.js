@@ -6,7 +6,8 @@
 const BOSSES = {
   // 第 1 章：蟲母
   mother: {
-    name: '蟲母', col: '#ff3d7f', hpBase: 800, hpPer: 1700, r: 54, speed: 95, phase2: 0.5, rest: [1.1, 0.8], touch: 12,
+    // typeMul：這型打牠的倍率（開章公開）
+    name: '蟲母', col: '#ff3d7f', typeMul: { sweep: 1.5, counter: 0.5 }, hpBase: 300, hpPer: 1700, r: 54, speed: 95, phase2: 0.5, rest: [1.1, 0.8], touch: 12,
     intro: '注意地上的紅圈和牠蓄力的方向', p2: '新招式：連續衝撞、酸雨',
     moves: {
       // 撲擊：目標腳下出現紅圈，跳過去砸下來
@@ -99,7 +100,7 @@ const BOSSES = {
   },
   // 第 2 章：鑽地巨蟲（鑽到地下時打不到）
   worm: {
-    name: '鑽地巨蟲', col: '#ffb14a', hpBase: 1700, hpPer: 2400, r: 44, speed: 125, phase2: 0.5, rest: [1.0, 0.7], touch: 14,
+    name: '鑽地巨蟲', col: '#ffb14a', typeMul: { counter: 1.5, sweep: 0.5 }, hpBase: 1700, hpPer: 2400, r: 44, speed: 125, phase2: 0.5, rest: [1.0, 0.7], touch: 14,
     intro: '牠鑽到地下時打不到：看地上的紅圈躲開，牠鑽出來後有破綻', p2: '新招式：連鑽兩次、生自爆蟲；酸液變三圈',
     moves: {
       // 鑽地：鑽下去（打不到），在目標腳下鑽出來；第 2 階段連鑽兩次

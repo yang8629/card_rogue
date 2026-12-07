@@ -15,12 +15,12 @@ const ENEMIES = {
 };
 
 // 房間種類：航線上每次從幾間選一間（看得到裡面有什麼蟲）
-//   budget：蟲的點數倍率；picks：打完選幾個模組；offer：獎勵多幾選一；heal：回幾成血；rest：不打仗
+//   budget：蟲的點數倍率；picks：打完選幾張卡；offer：獎勵多幾選一；heal：回幾成血；rest：不打仗
 const ROOM_TYPES = {
   fight: { name: '戰鬥', col: '#9fb4ff', budget: 1, picks: 2, w: 0.38, desc: '一般的蟲群' },
   elite: { name: '精英', col: '#ff8a3d', budget: 1.5, picks: 2, offer: 1, hp: 1.25, w: 0.22, desc: '蟲比較多、比較硬；獎勵多一個選擇' },
-  rest: { name: '整修', col: '#6bff8f', picks: 1, heal: 0.6, rest: 1, w: 0.12, desc: '不打仗：回 60% 血、選 1 個模組' },
-  shop: { name: '商店', col: '#ffd84d', picks: 0, rest: 1, shop: 1, w: 0.14, desc: '不打仗：用零件買模組、全隊回血' },
+  rest: { name: '整修', col: '#6bff8f', picks: 1, heal: 0.6, rest: 1, w: 0.12, desc: '不打仗：回 60% 血、選 1 張卡' },
+  shop: { name: '商店', col: '#ffd84d', picks: 0, rest: 1, shop: 1, w: 0.14, desc: '不打仗：用零件買卡、全隊回血' },
   event: { name: '事件', col: '#d090ff', picks: 0, rest: 1, event: 1, w: 0.14, desc: '不打仗：遇到一件事，全隊一起選怎麼做' },
   boss: { name: '王', col: '#ff3d7f', picks: 2, w: 0, boss: 1 },
 };
@@ -153,7 +153,7 @@ function enemyShoot(e, a, speed, dmg, r) {
 
 function spawnEnemy(type, x, y) {
   const T = ENEMIES[type], room = curRoom(), hp = Math.round(T.hp * W.hpMul * (1 + CFG.ROUTE.hpPerRoom * (room ? room.depth : 0)) * (room && ROOM_TYPES[room.type] && ROOM_TYPES[room.type].hp || 1));
-  const e = newEnemy({ type, x, y, r: T.r, hp, maxhp: hp, spawnT: 0.8 });
+  const e = newEnemy({ type, x, y, r: T.r, hp, maxhp: hp, spawnT: 0.8, elite: room && room.type === 'elite' ? 1 : 0 });
   W.enemies.push(e);
   return e;
 }

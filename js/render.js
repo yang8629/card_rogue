@@ -73,13 +73,13 @@ const Fx = {
       case 'eboom': this.ring(ev.x, ev.y, 10, ev.r, 0.35, '#ff3b5c', 6); this.burst(ev.x, ev.y, 18, '#ff6a3d', ev.r * 2.5, 0.5, 5); this.shake = Math.max(this.shake, 5); break;
       case 'thud': this.shake = Math.max(this.shake, 10); this.burst(ev.x, ev.y, 16, '#9aa4c0', 260, 0.5, 5); break;
       case 'brood': this.ring(ev.x, ev.y, 40, 130, 0.5, '#b6ff5c', 5); break;
-      case 'bossin': { const B = BOSSES[ev.kind] || BOSSES.mother; this.banner(B.name + '出現', B.intro + '｜按 Q 機關盡出', B.col, 3); this.shake = 14; } break;
+      case 'bossin': { const B = BOSSES[ev.kind] || BOSSES.mother; this.banner(B.name + '出現', B.intro + '｜' + bossTypeText(B), B.col, 3); this.shake = 14; } break;
       case 'phase': { const B = W.boss && BOSSES[W.boss.kind] || BOSSES.mother; this.banner(B.name + '發狂了', B.p2, B.col, 2.4); } break;
       case 'dig': this.burst(ev.x, ev.y, 30, '#a07a4a', 260, 0.6, 6); this.shake = Math.max(this.shake, 6); break;
-      case 'allout': { const p = pl(ev.s); ev.cols.forEach((c, i) => this.ring(ev.x, ev.y, 20 + i * 15, ev.r - i * 30, 0.8 + i * 0.1, PAYLOADS[c].col, 10)); this.burst(ev.x, ev.y, 80, '#ffd84d', 700, 0.9, 7); this.banner(`${p ? p.name : ''} 機關盡出！`, '所有子機全力發動：' + ev.cols.map(c => PAYLOADS[c].st).join('、') + '（這場王戰子機停機）', '#ffd84d', 2.2); this.shake = 18; } break;
-      case 'drone': if (ev.arc) this.arcs.push({ x: ev.x, y: ev.y, a: ev.a, r: ev.r, arc: ev.arc, life: 0.25, max: 0.25, c: ev.c }); else this.ring(ev.x, ev.y, 8, ev.r, 0.3, ev.c, 4); this.burst(ev.x, ev.y, 8, ev.c, 160, 0.3, 3); break;
-      case 'dlaunch': this.burst(ev.x, ev.y, 5, ev.c, 120, 0.2, 3); break;
-      case 'chapter': this.banner(`第 ${ev.n + 1} 章`, `每人的子機上限 ${CFG.CHAPTERS[ev.n].drones} 台；章末的王：${BOSSES[CFG.CHAPTERS[ev.n].boss].name}`, '#ffd84d', 3); break;
+      // 打出型：在敵人頭上跳「掃＋追！×3.5」
+      case 'type': { const names = ev.ty.map(t => PLAY_TYPES[t].name).join('＋'); this.nums.push({ x: ev.x, y: ev.y, v: `${names}！×${ev.mul}`, c: PLAY_TYPES[ev.ty[0]].col, life: 0.9, vy: -45, big: 1 }); } break;
+      case 'slam': this.ring(ev.x, ev.y, 6, 54, 0.3, PLAY_TYPES.slam.col, 6); this.burst(ev.x, ev.y, 16, '#ff9aa8', 260, 0.4, 5); this.shake = Math.max(this.shake, 7); break;
+      case 'chapter': { const B = BOSSES[CFG.CHAPTERS[ev.n].boss]; this.banner(`第 ${ev.n + 1} 章`, `章末的王：${B.name}（${bossTypeText(B)}）`, '#ffd84d', 3); } break;
       case 'wave': { const w = Fac.rooms[ev.n]; if (w && !w.boss) this.banner(w.name, roomList(w), ROOM_TYPES[w.type].col, 1.8); } break;
       case 'uring': this.ring(ev.x, ev.y, 10, ev.r, 0.4, ev.c, 4); break;
       case 'rest': { const T = ROOM_TYPES[ev.type] || ROOM_TYPES.rest; this.banner(T.name, T.desc, T.col, 1.6); } break;
@@ -124,8 +124,8 @@ function renderFight(dt) {
   for (const [x, y, r] of CFG.PILLARS) drawPillar(ctx, x, y, r);
   for (const e of W.enemies) drawEnemy(ctx, e, dt);
   if (W.boss && W.boss.hp > 0) drawBoss(ctx, W.boss, dt);
-  for (const d of W.drones || []) drawDrone(ctx, d, dt);
   for (const p of W.players) drawPlayer(ctx, p, p === me, dt);
+  if (me && !me.down) drawTypeHints(ctx, me);
   drawBullets(ctx);
   for (const o of W.lobs) drawLob(ctx, o);
   drawFx(ctx);
@@ -227,7 +227,7 @@ function drawMech(ctx, p, x, y, mine, anim) {
   if (ch === 'blade') {
     // 揮砍時劍從一邊掃到另一邊（第二下反手）
     // 揮砍：劍在「打中的那一刻」剛好掃完（第二下反手），之後停在終點，收招時回到待機
-    const def = anim && attackDef(ch, anim.key), swinging = def && def.arc && anim.t < def.dur + 0.05;
+    const def = anim && moveDef(p, anim.key), swinging = def && def.arc && anim.t < def.dur + 0.05;
     let sa = 0.9;
     if (swinging) { const sw = swingInfo(anim, def); sa = angDiff(a, sw.cur); }
     ctx.save(); ctx.rotate(sa);
@@ -273,13 +273,13 @@ function drawPlayer(ctx, p, mine, dt) {
 
 // 揮的進度：起點 → 現在掃到哪（打中的時間點剛好掃完）、刀光還剩多亮
 function swingInfo(anim, def) {
-  const dir = anim.key === 'lmb1' ? -1 : 1, end = def.hitAt + 0.03;
+  const dir = /^lmb\d*[13579]$/.test(anim.key) ? -1 : 1, end = def.hitAt + 0.03;   // 三段斬：單數刀反手
   const x = clamp(anim.t / end, 0, 1), k = 1 - (1 - x) * (1 - x) * (1 - x);
   const start = anim.a - dir * def.arc / 2;
   return { dir, start, cur: start + dir * def.arc * k, fade: anim.t < end ? 1 : clamp(1 - (anim.t - end) / 0.16, 0, 1) };
 }
 function drawSlash(ctx, p, e, anim) {
-  const def = attackDef(p.char, anim.key);
+  const def = moveDef(p, anim.key);
   if (!def || !def.arc) return;
   const sw = swingInfo(anim, def);
   if (sw.fade <= 0) return;
@@ -466,18 +466,20 @@ function drawWorm(ctx, b, dt) {
   ctx.globalCompositeOperation = 'source-over';
 }
 
-// 子機：機體不同形狀，顏色＝最多的酬載；停機時變暗
-function drawDrone(ctx, d, dt) {
-  const v = R.eased('d' + d.id, d.x, d.y, dt), col = PAYLOADS[d.main || mainPay(d)].col, off = W.spent[d.slot];
-  ctx.save(); ctx.translate(v.x, v.y); ctx.rotate(d.a || 0); ctx.scale(1.35, 1.35);
-  ctx.globalAlpha = off ? 0.35 : 1;
-  ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(3, 5, 11, 8, 0, 0, 7); ctx.fill();
-  ctx.strokeStyle = '#03050c'; ctx.lineWidth = 2.5; ctx.fillStyle = d.fl > 0 ? '#fff' : '#c8d2ea';
-  if (d.body === 'wall') { ctx.fillRect(-5, -16, 10, 32); ctx.strokeRect(-5, -16, 10, 32); ctx.fillStyle = col; ctx.fillRect(-2, -12, 4, 24); }
-  else if (d.body === 'dart') { ctx.beginPath(); ctx.moveTo(13, 0); ctx.lineTo(-9, -8); ctx.lineTo(-5, 0); ctx.lineTo(-9, 8); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(-1, 0, 3, 0, 7); ctx.fill(); }
-  else { ctx.beginPath(); ctx.arc(0, 0, 9, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, 7); ctx.fill(); }
-  ctx.restore();
-  if (!off) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, v.x, v.y, col, 6); ctx.globalCompositeOperation = 'source-over'; }
+// 出手前預告（世界座標，只畫自己的）：追的目標頭上「追 2/4」、衝刺後的「反」倒數圈；只畫練過的型
+function drawTypeHints(ctx, me) {
+  const B = build(me.slot);
+  ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center';
+  if (lvOf(B, 'chase') && me.chaseN > 0) {
+    const e = enemyById(me.chaseId);
+    if (e && !e.dead) { const v = viewPos(e), n = chaseN(B), ok = me.chaseN >= n; ctx.lineWidth = 4; ctx.strokeStyle = '#03050c'; const t = ok ? `追 ×${me.chaseN}` : `追 ${me.chaseN}/${n}`; ctx.strokeText(t, v.x, v.y - e.r - 46); ctx.fillStyle = ok ? PLAY_TYPES.chase.col : '#c8a070'; ctx.fillText(t, v.x, v.y - e.r - 46); }
+  }
+  const T = counterT(B);
+  if (lvOf(B, 'counter') && me.dashAge <= T) {
+    const k = 1 - me.dashAge / T;
+    ctx.strokeStyle = PLAY_TYPES.counter.col; ctx.lineWidth = 3; ctx.globalAlpha = 0.85;
+    ctx.beginPath(); ctx.arc(me.x, me.y, me.r + 14, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.stroke(); ctx.globalAlpha = 1;
+  }
 }
 
 // ---------- HUD ----------
@@ -527,7 +529,7 @@ function drawHud(ctx, me) {
   if (me.str > 0) { ctx.fillStyle = STATUS_C.str; ctx.fillText(`力量 ${me.str}（${Math.ceil(me.strT)}s）`, sx, hy + 32); sx += 110; }
   if (me.armor > 0) { ctx.fillStyle = STATUS_C.armor; ctx.fillText(`護甲 ${Math.ceil(me.armor)}`, sx, hy + 32); }
   // 招式
-  const slots = [['lmb', '左鍵', C.lmb.name, me.lmbCd > 0 && C.lmb.every ? me.lmbCd / C.lmb.every : 0, 0], ['rmb', '右鍵', C.rmb.name, me.cd / C.rmb.cd, me.cd], ['dash', 'Space', '衝刺', me.dashCd / CFG.PLAYER.dash.cd, 0]];
+  const slots = [['lmb', '左鍵', C.lmb.kind === 'combo' ? `${movesOf(me).lmb.steps.length} 段斬` : C.lmb.name, me.lmbCd > 0 && C.lmb.every ? me.lmbCd / C.lmb.every : 0, 0], ['rmb', '右鍵', C.rmb.name, me.cd / C.rmb.cd, me.cd], ['dash', 'Space', '衝刺', me.dashCd / CFG.PLAYER.dash.cd, 0]];
   const S = 96, gx = (w - S * slots.length) / 2, gy = h - 76 - 16;
   slots.forEach(([lk, key, name, cdk, cdv], i) => {
     const x = gx + i * S;
@@ -538,26 +540,23 @@ function drawHud(ctx, me) {
     ctx.fillStyle = cdk > 0 ? '#5a6280' : '#fff'; ctx.font = 'bold 15px sans-serif'; ctx.fillText(name, x + S / 2, gy + 38);
     if (cdv > 0) { ctx.fillStyle = '#ffd84d'; ctx.font = 'bold 12px sans-serif'; ctx.fillText(cdv.toFixed(1), x + S / 2, gy + 58); }
   });
-  // 機關盡出（王戰）
-  if (W.boss && W.boss.hp > 0) {
-    const x = gx + slots.length * S + 8, ok = canAllOut(me), used = W.spent[me.slot];
-    ctx.fillStyle = ok ? `rgba(90,70,10,${0.75 + 0.2 * Math.sin(W.t * 8)})` : 'rgba(18,26,48,0.92)'; ctx.fillRect(x, gy, 140, 76);
-    ctx.strokeStyle = ok ? '#ffd84d' : '#2a3350'; ctx.lineWidth = 2; ctx.strokeRect(x, gy, 140, 76);
-    ctx.textAlign = 'center'; ctx.fillStyle = '#9aa4c0'; ctx.font = 'bold 11px sans-serif'; ctx.fillText('Q', x + 70, gy + 13);
-    ctx.fillStyle = ok ? '#ffd84d' : '#5a6280'; ctx.font = 'bold 15px sans-serif'; ctx.fillText('機關盡出', x + 70, gy + 38);
-    ctx.font = '11px sans-serif'; ctx.fillText(used ? '已經用掉了' : ok ? '所有子機全力發動' : '沒有子機', x + 70, gy + 58);
+  // 連段倍率＋最近打出的型（技能格上面）
+  const B = build(me.slot), trained = TYPE_IDS.filter(t => lvOf(B, t) > 0);
+  if (trained.length) {
+    const cm = comboMax(B), cv = me.combo || 1, cw = 260, cx = (w - cw) / 2, cy = gy - 30;
+    ctx.fillStyle = 'rgba(5,7,15,0.8)'; ctx.fillRect(cx - 6, cy - 16, cw + 12, 30);
+    ctx.fillStyle = '#1a2238'; ctx.fillRect(cx + 90, cy - 5, cw - 96, 10);
+    ctx.fillStyle = cv >= cm ? '#ff5ad1' : '#ffd84d'; ctx.fillRect(cx + 90, cy - 5, (cw - 96) * (cv - 1) / (cm - 1), 10);
+    ctx.textAlign = 'left'; ctx.font = 'bold 14px sans-serif'; ctx.fillStyle = cv > 1 ? '#ffd84d' : '#7d88a8'; ctx.fillText(`連段 ×${cv.toFixed(2)}`, cx, cy);
+    (me.recent || []).slice(0, 3).forEach((t, i) => { if (!PLAY_TYPES[t]) return; ctx.fillStyle = PLAY_TYPES[t].col; ctx.globalAlpha = 1 - i * 0.3; ctx.font = `bold ${16 - i * 2}px sans-serif`; ctx.fillText(PLAY_TYPES[t].name, cx + cw + 14 + i * 34, cy); });
+    ctx.globalAlpha = 1;
+    // 練的型（左下，血條上面）
+    ctx.font = 'bold 13px sans-serif';
+    trained.forEach((t, i) => { ctx.fillStyle = 'rgba(5,7,15,0.8)'; ctx.fillRect(hx - 8, hy - 52 - i * 22, 150, 20); ctx.fillStyle = PLAY_TYPES[t].col; ctx.fillText(typeLine(B, t), hx, hy - 42 - i * 22); });
   }
-  // 自己的子機：什麼時候出手
-  const myD = (Fac.drones[me.slot] || []).filter(droneReady);
-  if (myD.length) {
-    ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
-    const off = W.spent[me.slot];
-    myD.forEach((dr, i) => {
-      const c = payCount(dr), main = Object.keys(c).sort((x, y) => c[y] - c[x])[0];
-      ctx.fillStyle = off ? '#5a6280' : PAYLOADS[main].col;
-      ctx.fillText(`${BODIES[dr.body.id].name}：${dr.sens.map(m => SENSORS[m.id].name).join('或')} → ${payText(dr)}${off ? '（停機）' : ''}`, w / 2, gy - 12 - (myD.length - 1 - i) * 17);
-    });
-  }
+  // 準星旁：這下打中會是哪些型
+  const pv = me.down ? [] : previewTypes(me);
+  if (pv.length) { ctx.textAlign = 'left'; ctx.font = 'bold 15px sans-serif'; pv.forEach((t, i) => { ctx.lineWidth = 4; ctx.strokeStyle = '#03050c'; ctx.strokeText(PLAY_TYPES[t].name, Input.mx + 16 + i * 30, Input.my + 20); ctx.fillStyle = PLAY_TYPES[t].col; ctx.fillText(PLAY_TYPES[t].name, Input.mx + 16 + i * 30, Input.my + 20); }); }
   ctx.textAlign = 'left';
   // 準星
   ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(Input.mx, Input.my, 9, 0, 7);
