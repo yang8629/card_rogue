@@ -1,17 +1,18 @@
-# 機關盡出（打王原型）
+# DECKSTRIKE（打王原型）
 
 新的多人動作 Rogue（取代舊作 space_rogue；舊作在使用者原本那台電腦的 `桌面\space_rogue`，換電腦可能沒有，它的核心整理在 `docs/設計方向.md`「跟 space_rogue 的界線」）。網頁原型，GitHub：`yang8629/card_rogue`。測試在 `tests/`（跑出來的截圖、log 放 `tests/out/`）。文件在 `docs/`：
 
 | 文件 | 內容 | 誰改 |
 |---|---|---|
 | `設計方向.md` | 遊戲目標、定義、主要玩法、還沒決定的、不採用的、跟 space_rogue 的界線 | 表格和定義只有使用者能改；其他照使用者說的記 |
+| `開發規定.md` | 寫程式一定要守的規定（照多人寫、計算跟畫面快慢無關…），每條附原因和擋它的測試（`tests/rules.js`） | 踩到新的同類問題就加一條，能寫成檢查就寫進 `rules.js` |
 | `架構.md` | 每個檔案管什麼、一幀的流程、一招打出去到扣血、多人同步 | 檔案的責任改了，同一個提交裡改 |
 | `開發規劃.md` | 每樣東西可以改變什麼；正在做的功能的規格、步驟、驗收 | 做完的那一節刪掉，寫進版本紀錄 |
 | `進度.md` | 交接檔（見下面） | 每做完一步更新 |
 | `試玩清單.md` | 等使用者真人玩過才知道的 | 使用者確認完就刪那條 |
 | `版本紀錄.md` | 每次改了什麼 | 提交時寫 |
 
-現在的遊戲：Sephiria 式戰鬥（劍士、守衛近身；毒師遠程佈毒、引爆要靠近）＋共用狀態（力量、護甲、易傷、虛弱、中毒）＋航線（2 章，每章 5 間後打王：蟲母、鑽地巨蟲）＋零件、商店、事件。升級＝**打法型**（`js/types.js`），使用者說很奇怪，**要換成「牌組連段」**（提案在 `docs/開發規劃.md`，使用者點頭前不寫程式）。
+現在的遊戲：**牌組連段**（12-08 原型）——左鍵每按一下從牌組翻一張牌，那一刀就是那張牌（形狀＋特性）；右鍵、衝刺固定。戰鬥外拿牌、刪牌、融合、排順序、拿遺物（改牌組規則）；多人之間不能送牌。地圖一層一層的房間自己走（2 層：蟲母、鑽地巨蟲）。角色（照搬 Cubeborn 的職業，墓穴題材）：竊影者、守墓騎士、驅魔神官近身；祕術師遠程佈毒；盜墓遊俠遠程射箭。畫面是 2.5D 斜俯視（參考 Sephiria）。共用狀態：力量、護甲、易傷、虛弱、中毒。程式一律照多人寫（使用者 12-08）：見 `docs/開發規定.md`。
 
 ## 檔案：只讀要改的
 
@@ -19,12 +20,12 @@
 
 ## 程式碼規則
 
-1. **同類東西的差別寫在表裡，流程只查表**：`CHARS`、`ENEMIES`／`ENEMY_AI`、`BOSSES`、`ROOM_TYPES`、`EVENTS`、`ACT_APPLY`、`FAC_OPS`、`SFX_TABLE`。新增一種只改表，流程不寫 `if (kind === …)`。
+1. **同類東西的差別寫在表裡，流程只查表**：`CHARS`、`CARDS`／`TRAITS`／`SHAPES`／`RECIPES`、`RELICS`、`ENEMIES`／`ENEMY_AI`、`BOSSES`、`ROOM_KINDS`、`ACT_APPLY`、`RUN_OPS`、`SFX_TABLE`。新增一種只改表，流程不寫 `if (kind === …)`。
 2. **數字放 `CFG` 或表，說明文字從數字產生**（畫面不寫死數字）。
 3. **模擬層不碰畫面和網路**：要畫面做事就 `emitFx`；node 測試直接載入模擬層跑。
-4. **多人同步**：出招判定在自己電腦（`stepPlayer` → `report`），效果在房主（`applyAct`）；隊友那邊的畫面只讀快照欄位（`packSnap`／`applySnap`）。工廠改了一律走 `facOp`（房主）／`facDo`（畫面），改完 `Fac.changed()` 廣播。
+4. **多人同步**（細節和原因：`docs/開發規定.md`）：出招判定在自己電腦（`stepPlayer` → `report`），效果在房主（`applyAct`）；隊友那邊的畫面只讀快照欄位（`packSnap`／`applySnap`）。戰鬥外的操作一律走 `runOp`（房主）／`runDo`（畫面），改完 `Run.changed()` 廣播。牌堆（翻到哪張）只在自己電腦，房主用 `moveDef` 從牌組查招式。
 5. **拿掉功能要拿乾淨**：說明、畫面、多人同步、電腦玩家、測試一起改，不留空殼函式。
-6. **新機制要有測試**：每一種（型、加成、加工…）「有」和「沒有」各跑一次，結果要不一樣。
+6. **新機制要有測試**：每一種（特性、遺物、配方…）「有」和「沒有」各跑一次，結果要不一樣。
 7. **註解用中文，寫為什麼**；畫面上的說明只寫現在的規則，舊的寫進 `docs/版本紀錄.md`。
 
 ## 跟使用者合作
@@ -47,17 +48,18 @@
 
 ## 改完之後
 
-1. 測試（在 `tests/`，第一次先 `npm install`）。上傳前跑 `node release.js`（systems、types、smoke＋私人資訊掃描＋沒有 Claude 署名）：
-   - `node systems.js`：零件、商店、拆東西、每個事件選項、換章、鑽地、自爆蟲、跳蟲。
-   - `node types.js`：打法型：每一型有／沒有、連段倍率、每個加成、每種加工（新增的沒寫檢查會失敗）。
-   - `node smoke.js --n=5 --team=blade,alch,guard`：電腦玩家打整局，抓程式錯誤、看通關數、打多久、走過的路、輸的時候王還剩多少、這局練了什麼型（每型打出幾次、連段倍率平均）、「幫隊友多打」多少。電腦不太會躲，真人應該比較強。
-   - `node shot.mjs [blade|alch|guard]`：真的 Chrome 跑一段單人（工廠＝我的打法、第一間房、預告、跳型和連段、選卡、王戰、第 2 章、商店、事件、鑽地巨蟲）並截圖到 `tests/out/`。
-   - `node coop.mjs`、`node coop3.mjs`：兩個／三個分頁真的連線（要網路，PeerJS 公用伺服器）：選角色、選卡同步、隊友出招打中、隊友打出的型（追、反）房主算倍率、共用狀態跨玩家加成、換章、商店、事件、結算。
+1. 測試（在 `tests/`，第一次先 `npm install`）。上傳前跑 `node release.js`（systems、cards、rules、smoke＋私人資訊掃描＋沒有 Claude 署名）：
+   - `node systems.js`：地圖、走門（只帶自己、剛進來不彈回去）、一個人先進去打（同時只打一間、精英拉人、倒地躺著、全隊拿獎勵）、流程表、戰鬥房關門、清完、寶箱、休息、商店、密室、換層、鑽地、爆屍、墓穴蜘蛛。
+   - `node cards.js`：每個特性、每個遺物有／沒有（新增的沒寫檢查會失敗）、形狀、融合和配方、隊友的牌房主查得到。
+   - `node rules.js`：`docs/開發規定.md` 的檢查（固定步長、別台電腦在算的玩家、畫面檔不改模擬狀態）。
+   - `node smoke.js --n=5 --team=blade,alch,guard`（角色代號：blade 竊影者、alch 祕術師、guard 守墓騎士、gunner 盜墓遊俠、medic 驅魔神官）：電腦玩家打整局，抓程式錯誤、看通關數、打多久、走過的房間、輸的時候王還剩多少、最後的牌組、每張牌翻到幾次、「幫隊友多打」多少、倒地幾次、祈禱回多少血。電腦不太會躲，真人應該比較強。
+   - `node shot.mjs [blade|alch|guard|gunner|medic]`：真的 Chrome 跑一段單人（起點、翻牌、各種刀光、選牌、融合、商店、裂牆和密室、小地圖、王、洞、第 2 層、結算）並截圖到 `tests/out/`。
+   - `node coop.mjs`、`node coop3.mjs`：兩個／三個分頁真的連線（要網路，PeerJS 公用伺服器）：選角色、同一張地圖、一個人先進去打（隊友開打、房主進來幫忙）、隊友翻牌打中、飛出去的刀光、共用狀態跨玩家、寶箱各開各的、融合、裂牆、房主切到背景、換層、王的血量照人數、結算。
 2. 寫 `docs/版本紀錄.md` 的「（下一版）」；`docs/進度.md` 刪掉結束的條目。
 3. 提交訊息不加 Claude 署名。上傳到 `yang8629/card_rogue`（使用者 12-08 指定），用 `node release.js --push`；**上傳前檢查個人資訊**：提交者一律 `yang8629 <yang8629@users.noreply.github.com>`（本 repo 的 git config 已設好，換電腦要重設），不放 email、真名、本機路徑、`.claude/settings.local.json`。
 
 ## 踩過的坑
 
-- puppeteer 點工廠的按鈕：面板每次 `refresh` 會重畫，`page.click` 會遇到「Node is detached」→ 用 `page.evaluate(() => document.querySelector(…).click())`。
+- puppeteer 點牌組面板的按鈕：面板每次 `refresh` 會重畫，`page.click` 會遇到「Node is detached」→ 用 `page.evaluate(() => document.querySelector(…).click())`。
 - puppeteer `mouse.down` 之後不要再補一個 `mouse.up`（會報「'left' is not pressed」）。
 - 新的「打中時」函式參數順序跟著既有慣例：`(玩家, 打中的敵人, 招式代號)`（舊的子機 `droneTrigger` 寫反過一次，smoke 才抓到）。

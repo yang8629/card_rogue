@@ -1,13 +1,14 @@
-// 機關盡出 · net.js：多人連線（PeerJS 點對點）
+// DECKSTRIKE · net.js：多人連線（PeerJS 點對點）
 //   房主：跑整個世界（敵人、王、子彈、狀態、傷害），每秒 30 次把快照傳給隊友
-//   隊友：自己的角色在自己電腦上動、出招判定也自己算（看到什麼就打到什麼），把「打中誰」送給房主套用
+//   隊友：自己的角色在自己電腦上動、翻牌、出招判定也自己算（看到什麼就打到什麼），把「打中誰」送給房主套用
+//   一局的狀態（地圖、每人的牌組、遺物、金幣、獎勵）在房主的 Run，有改就整包廣播（'run'）；隊友的操作送 'rop' 給房主
 'use strict';
 
 const Net = {
   role: null,        // null = 單人；'host'；'client'
   peer: null, conn: null, peers: [],   // 房主：peers = [{ conn, slot }]
   code: '', mySlot: 1, acc: 0, fxBuf: [],
-  onLobby: null, onFac: null, onStart: null, onToLobby: null, onClose: null, onStatus: null,
+  onLobby: null, onRun: null, onStart: null, onToLobby: null, onClose: null, onStatus: null,
 
   active() { return !!this.role; },
   isClient() { return this.role === 'client'; },
@@ -74,14 +75,15 @@ const Net = {
   onHostMsg(q, m) {
     if (!m || typeof m !== 'object') return;
     if (m.t === 'load') { Lobby.set(q.slot, m.name, m.char, m.ready); this.broadcastLobby(); return; }
-    if (m.t === 'fop') { facOp(q.slot, m.op); return; }   // 隊友在工廠的操作
+    if (m.t === 'rop') { runOp(q.slot, m.op); return; }   // 隊友整理牌組、用房間的東西
     const p = playerBySlot(q.slot);
     if (!p || W.mode !== 'fight') return;
     if (m.t === 'in') {
       if (!p.down) { p.x = clamp(+m.x || 0, 0, A.w); p.y = clamp(+m.y || 0, 0, A.h); }
-      p.aim = +m.a || 0; p.dInv = +m.di || 0;
+      p.aim = +m.a || 0; p.dInv = +m.di || 0; p.stance = m.st ? 1 : 0;
     } else if (m.t === 'act') applyAct(p, m.m);           // 隊友的招打中誰
-    else if (m.t === 'anim') emitFx({ k: 'act', s: p.slot, key: String(m.key), a: +m.a || 0 });   // 隊友出招的動作：轉給其他人畫
+    else if (m.t === 'prep') emitFx({ k: 'prep', s: p.slot, m: m.m === 'stance' ? 'stance' : 'hold', x: +m.x || p.x, y: +m.y || p.y });   // 隊友開始蓄力／擺架勢：轉給其他人畫
+    else if (m.t === 'anim') emitFx({ k: 'act', s: p.slot, key: String(m.key), a: +m.a || 0, x: +m.x || p.x, y: +m.y || p.y });   // 隊友出招的動作：轉給其他人畫
   },
   broadcastLobby() { if (this.role === 'host') this.broadcast({ t: 'lobby', list: Lobby.list }); if (this.onLobby) this.onLobby(); },
   startFight(roster) { this.broadcast({ t: 'start', roster }); },
@@ -96,7 +98,7 @@ const Net = {
     else if (m.t === 'start') { if (this.onStart) this.onStart(m.roster); }
     else if (m.t === 'toLobby') { if (this.onToLobby) this.onToLobby(); }
     else if (m.t === 's') applySnap(m);
-    else if (m.t === 'fac') { Fac.unpack(m.f); if (this.onFac) this.onFac(); }
+    else if (m.t === 'run') { Run.unpack(m.f); if (this.onRun) this.onRun(); }
   },
 
   // 每幀：房主送快照，隊友送自己的位置
@@ -104,11 +106,12 @@ const Net = {
     if (!this.role || W.mode === 'idle') return;
     this.acc += dt;
     if (this.acc < CFG.NET.rate) return;
-    this.acc = 0;
+    // 只扣一次的份量、留著零頭（直接歸零的話，叫的間隔剛好跟 rate 差不多時會常常多等一輪，實際只送一半）；落後太多不補送
+    this.acc = Math.min(this.acc - CFG.NET.rate, CFG.NET.rate);
     if (this.role === 'host') { const s = packSnap(this.fxBuf); this.fxBuf = []; this.broadcast(s); }
     else {
       const p = playerBySlot(this.mySlot);
-      if (p) this.send({ t: 'in', x: Math.round(p.x), y: Math.round(p.y), a: +p.aim.toFixed(3), di: +(p.dInv || 0).toFixed(2) });
+      if (p) this.send({ t: 'in', x: Math.round(p.x), y: Math.round(p.y), a: +p.aim.toFixed(3), di: +(p.dInv || 0).toFixed(2), st: p.stance ? 1 : 0 });
     }
   },
   queueFx(ev) { if (this.role === 'host' && this.peers.length && this.fxBuf.length < 300) this.fxBuf.push(ev); },
@@ -121,12 +124,13 @@ const unpackEnemy = a => ({ id: a[0], type: a[1], x: a[2], y: a[3], a: a[4], hp:
 function packSnap(fx) {
   const b = W.boss;
   return {
-    t: 's', tm: r2(W.t), mode: W.mode, res: W.result, wave: W.wave, waveT: r2(W.waveT), pd: W.pending.length,
-    p: W.players.map(p => [p.slot, r1(p.x), r1(p.y), r2(p.aim), Math.ceil(p.hp), p.down ? 1 : 0, r2(p.rev), p.gone ? 1 : 0, r2(p.inv), p.str, r2(p.strT), Math.round(p.armor), r2(p.combo || 1), (p.recent || []).join(',')]),
+    t: 's', tm: r2(W.t), mode: W.mode, res: W.result, rm: W.room, pd: W.pending.length,
+    // 每個人：…、在哪間、正在往哪走（[去哪, 哪個門, 剩幾秒]）、蓄爆幾層
+    p: W.players.map(p => [p.slot, r1(p.x), r1(p.y), r2(p.aim), Math.ceil(p.hp), p.down ? 1 : 0, r2(p.rev), p.gone ? 1 : 0, r2(p.inv), p.str, r2(p.strT), Math.round(p.armor), p.room, p.go ? [p.go.to, p.go.d || '', r2(p.go.t)] : 0, p.prime || 0]),
     e: W.enemies.map(packEnemy),
     b: b ? packEnemy(b).concat([b.phase, b.m ? b.m.id : '', b.m ? b.m.st : '', b.m ? r2(b.m.t) : 0, b.m && b.m.a != null ? r2(b.m.a) : 0, b.kind, b.under ? 1 : 0]) : null,
     eb: W.eb.map(e => [r1(e.x), r1(e.y), r1(e.vx), r1(e.vy), e.r]),
-    lo: W.lobs.map(o => [o.id, r1(o.x0), r1(o.y0), r1(o.x1), r1(o.y1), r2(o.t), r2(o.dur)]),
+    lo: W.lobs.map(o => [o.id, r1(o.x0), r1(o.y0), r1(o.x1), r1(o.y1), r2(o.t), r2(o.dur), o.slot, o.key, r2(o.fz || 0)]),
     tg: W.tele.map(c => [c.id, r1(c.x), r1(c.y), c.r, r2(c.t), c.dur]),
     st: W.mode === 'end' ? W.stats : undefined,
     fx,
@@ -135,14 +139,14 @@ function packSnap(fx) {
 
 function applySnap(s) {
   if (!W.players.length) return;
-  W.t = s.tm; W.mode = s.mode; W.result = s.res; W.wave = s.wave; W.waveT = s.waveT; W.pending = new Array(s.pd || 0).fill(0);
+  W.t = s.tm; W.mode = s.mode; W.result = s.res; W.room = s.rm; W.pending = new Array(s.pd || 0).fill(0);
   for (const a of s.p) {
     const p = playerBySlot(a[0]);
     if (!p) continue;
     const mine = a[0] === Net.mySlot;
     if (!mine || a[5]) { p.x = a[1]; p.y = a[2]; }   // 自己的位置自己算；倒地時照房主的
     if (!mine) p.aim = a[3];
-    Object.assign(p, { hp: a[4], down: !!a[5], rev: a[6], gone: !!a[7], inv: a[8], str: a[9], strT: a[10], armor: a[11], combo: a[12], recent: a[13] ? a[13].split(',') : [] });
+    Object.assign(p, { hp: a[4], down: !!a[5], rev: a[6], gone: !!a[7], inv: a[8], str: a[9], strT: a[10], armor: a[11], room: a[12], go: a[13] ? { to: a[13][0], d: a[13][1], t: a[13][2] } : null, prime: a[14] || 0 });
   }
   W.enemies = s.e.map(unpackEnemy);
   if (s.b) {
@@ -152,12 +156,12 @@ function applySnap(s) {
     W.boss = b;
   } else W.boss = null;
   W.eb = s.eb.map(a => ({ x: a[0], y: a[1], vx: a[2], vy: a[3], r: a[4] }));
-  W.lobs = (s.lo || []).map(a => ({ id: a[0], x0: a[1], y0: a[2], x1: a[3], y1: a[4], t: a[5], dur: a[6] }));
+  W.lobs = (s.lo || []).map(a => ({ id: a[0], x0: a[1], y0: a[2], x1: a[3], y1: a[4], t: a[5], dur: a[6], slot: a[7], key: a[8], fz: +a[9] || 0 }));
   W.tele = s.tg.map(a => ({ id: a[0], x: a[1], y: a[2], r: a[3], t: a[4], dur: a[5] }));
   if (s.st) W.stats = s.st;
   const me = playerBySlot(Net.mySlot);
   for (const ev of s.fx || []) {
-    if (ev.k === 'push' && me && ev.s === Net.mySlot) { me.kx += ev.vx; me.ky += ev.vy; }
+    applyOwnFx(me, ev);   // 房主改到我的角色（推開、換房間、被打）：我的角色在我這裡算，照事件改
     Fx.add(ev);
   }
 }
@@ -165,7 +169,7 @@ function applySnap(s) {
 // 隊友：兩次快照之間，子彈和計時照速度往前推
 function clientExtrapolate(dt) {
   for (const e of W.eb) { e.x += e.vx * dt; e.y += e.vy * dt; }
-  for (const o of W.lobs) o.t = Math.min(o.dur, o.t + dt);
+  for (const o of W.lobs) o.t = Math.min(o.dur + (o.fz || 0), o.t + dt);
   for (const c of W.tele) c.t += dt;
   for (const e of W.enemies) e.t += dt;
   if (W.boss && W.boss.m) W.boss.m.t += dt;

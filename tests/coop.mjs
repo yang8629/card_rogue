@@ -1,4 +1,7 @@
-// 兩個 Chrome 分頁真的連線（PeerJS 公用伺服器，要有網路）：選角色、工廠（隊友選卡、兩邊同步）、開打、隊友出招打中、打法型（隊友判斷、房主算倍率）、共用狀態互相加成、結算
+// 兩個 Chrome 分頁真的連線（PeerJS 公用伺服器，要有網路）：
+//   選角色 → 兩邊同一張地圖 → 隊友走進門、全隊倒數一起過去 → 隊友翻牌出招（房主算傷害、易傷算誰的）→ 飛出去的刀光也算 →
+//   守墓騎士戰吼給隊友力量 → 吃隊友的易傷算「幫隊友多打」→ 清完兩邊都拿金幣 → 隊友按 E 開寶箱、在自己面板選牌，房主那邊牌組跟著變 →
+//   隊友在融合台融合 → 隊友對裂牆揮刀打開密室 → 王 → 隊友跳進洞、兩邊到第 2 層 → 結算 → 再打一次
 //   node coop.mjs
 import puppeteer from 'puppeteer-core';
 import path from 'path';
@@ -24,7 +27,7 @@ async function open(name) {
   await page.evaluate(n => { const el = document.getElementById('name'); el.value = n; el.dispatchEvent(new Event('input')); }, name);
   return page;
 }
-const host = await open('守衛'), mate = await open('劍士');
+const host = await open('守墓騎士'), mate = await open('竊影者');
 await host.click('#hostBtn'); await host.click('[data-char="guard"]');
 let code = '';
 for (let i = 0; i < 40 && !code; i++) { await wait(250); code = await host.evaluate(() => Net.peer && Net.peer.open ? Net.code : ''); }
@@ -34,83 +37,147 @@ let n = 0;
 for (let i = 0; i < 60 && n < 2; i++) { await wait(250); n = await host.evaluate(() => Lobby.list.length); }
 check(n === 2, '隊友加入，大廳有 2 人');
 await mate.click('[data-char="blade"]'); await mate.click('#go'); await wait(800);
-check(await host.evaluate(() => !document.getElementById('go').disabled && Lobby.list.find(e => e.slot === 2).char === 'blade'), '隊友選劍士、準備好後房主可以出發');
-await host.click('#go'); await wait(1200);
-const st = await mate.evaluate(() => ({ screen: App.screen, chars: W.players.map(p => p.char), slot: Net.mySlot }));
-check(st.screen === 'fight' && st.chars.join() === 'guard,blade' && st.slot === 2, '隊友進入遊戲：' + JSON.stringify(st));
-// 工廠
-check(await mate.evaluate(() => W.mode === 'factory' && FacUI.on), '開局兩邊都在工廠');
-const first = await mate.evaluate(() => Fac.offers[2].map(c => c.k + ':' + c.id).join());
-await mate.evaluate(() => document.querySelector('[data-pick="0"]').click()); await wait(600);
-check(await host.evaluate(() => Object.values(Fac.build[2].lv).reduce((a, b) => a + b, 0) === 1 && Fac.left[2] === CFG.FAC.firstPicks - 1), '隊友選起始的型，房主那邊看到（選項 ' + first + '）');
-while (await mate.evaluate(() => !!Fac.offers[2])) { await mate.evaluate(() => document.querySelector('[data-pick="0"]').click()); await wait(500); }
-{ const t = await host.evaluate(() => { FacUI.refresh(); const h = [...document.querySelectorAll('#factory h3')].find(x => x.textContent.includes('劍士')); return h ? h.nextElementSibling.textContent : ''; }); check(t.includes('Lv1'), '房主的工廠面板列出隊友練的型：' + t); }
-// 為了測得準：隊友只練「追」（同一隻連打第 4 下起）
-await host.evaluate(() => { Fac.build[2] = { lv: { chase: 1 }, bonus: [], mods: {} }; Fac.changed(); });
-await wait(400);
-await mate.screenshot({ path: path.join(OUT, 'coop_工廠.png') });
-await mate.click('#facGo'); await wait(400);
-check(await host.evaluate(() => W.mode === 'factory' && Fac.ready[2]), '隊友按準備（還要等房主）');
-await host.click('#facGo'); await wait(800);
-check(await mate.evaluate(() => W.mode === 'fight' && !FacUI.on), '兩人都準備 → 出發');
+check(await host.evaluate(() => !document.getElementById('go').disabled && Lobby.list.find(e => e.slot === 2).char === 'blade'), '隊友選竊影者、準備好後房主可以出發');
+await host.click('#go'); await wait(1500);
+const st = await mate.evaluate(() => ({ screen: App.screen, chars: W.players.map(p => p.char), slot: Net.mySlot, mode: W.mode }));
+check(st.screen === 'fight' && st.chars.join() === 'guard,blade' && st.slot === 2 && st.mode === 'fight', '隊友進入遊戲：' + JSON.stringify(st));
+const mapOf = pg => pg.evaluate(() => JSON.stringify(Run.rooms.map(r => [r.kind, r.gx, r.gy])) + '@' + myRoom().id);
+check(await mapOf(host) === await mapOf(mate), '兩邊是同一張地圖、在同一間房');
+check(await mate.evaluate(() => { const st = ch => CHARS[ch].start.flatMap(([k, n]) => Array(n).fill(k)).join(); return deckOf(1).map(c => c.id).join() === st('guard') && deckOf(2).map(c => c.id).join() === st('blade'); }), '兩邊都看得到每個人的起始牌組');
+
+// 隊友自己走進門（往戰鬥房）：只有隊友過去，房主留在起點；房主再走同一個門進去幫忙
+const doorTo = (pg, kind) => pg.evaluate(k => openDoors(myRoom()).find(d => Run.rooms[myRoom().doors[d]].kind === k) || null, kind);
+async function mateWalk(d) {
+  await mate.evaluate(d => { const p = playerBySlot(Net.mySlot), dp = doorPos(d); p.x = clamp(dp.x, 17, A.w - 17); p.y = clamp(dp.y, 17, A.h - 17); }, d);
+}
+await wait(800);
+const d1 = await doorTo(mate, 'fight');
+await mateWalk(d1); await wait(300);
+await wait(1200);
+const split = await Promise.all([host, mate].map(pg => pg.evaluate(() => W.players.map(p => Run.rooms[p.room].kind).join())));
+const matePos = await mate.evaluate(d => { const p = playerBySlot(Net.mySlot), dp = doorPos({ n: 's', s: 'n', w: 'e', e: 'w' }[d]); return Math.round(Math.hypot(p.x - dp.x, p.y - dp.y)); }, d1);
+check(split.every(x => x === 'start,fight'), '隊友走進門 → 只有隊友到戰鬥房、房主還在起點（兩邊看到的一樣）：' + split.join('／'));
+check(matePos < 200, `隊友在自己的畫面站在進來的門口（離門 ${matePos}）`);
+await wait(1200);
+check(await host.evaluate(() => W.room != null && W.enemies.length > 0 && Run.rooms[W.room].kind === 'fight'), '隊友一個人開打：怪出來了');
+await host.screenshot({ path: path.join(OUT, 'coop_先進去打_房主在起點.png') });
+await mate.screenshot({ path: path.join(OUT, 'coop_先進去打_隊友在打.png') });
+await host.evaluate(d => { const p = playerBySlot(1), dp = doorPos(d); p.x = clamp(dp.x, 17, A.w - 17); p.y = clamp(dp.y, 17, A.h - 17); }, d1);
+await wait(1200);
+check(await mate.evaluate(() => W.players.every(p => p.room === W.room)), '房主走同一個門進來幫忙 → 兩人在同一間');
+
 // 房主：不要自動生怪，在隊友前面放一隻很硬的測試怪
-await host.evaluate(() => { W.waveT = 999; W.started = false; W.enemies = []; });
+await host.evaluate(() => { { const r = fightRoom(); r.step = ROOM_FLOW[r.kind].indexOf('intro'); W.stepOn = true; W.stepT = -1e9; } W.enemies = []; W.pending = []; ENEMIES.mite.speed = 0; ENEMIES.mite.dmg = 0; for (const p of W.players) p.inv = 99; });
 await mate.evaluate(() => { const p = playerBySlot(2); p.x = 800; p.y = 600; });
 await wait(400);
-await host.evaluate(() => { const p = playerBySlot(1); p.x = 760; p.y = 600; const e = spawnEnemy('mite', 860, 600); e.hp = e.maxhp = 2000; e.spawnT = 0; e.id = 777; ENEMIES.mite.speed = 0; ENEMIES.mite.dmg = 0; });
+await host.evaluate(() => { const p = playerBySlot(1); p.x = 760; p.y = 600; const e = spawnEnemy('mite', 860, 600); e.hp = e.maxhp = 3000; e.spawnT = 0; e.id = 777; });
 await wait(600);
-const toScreen = (pg, x, y) => pg.evaluate((x, y) => ({ x: (x - R.camX) * R.Z + R.w / 2, y: (y - R.camY) * R.Z + R.h / 2 }), x, y);
-// 隊友（劍士）一直砍同一隻：第三下上易傷、第 4 下起是「追」
+const toScreen = (pg, x, y) => pg.evaluate((x, y) => R.toScreen(x, y), x, y);
+// 隊友的牌組換成破甲斬：翻牌出招、上易傷
+await host.evaluate(() => { Run.decks[2] = [makeCard('rend'), makeCard('rend')]; Run.changed(); });
+await wait(500);
 let s = await toScreen(mate, 860, 600);
-// 怪會被重擊打退：房主一直把牠放回原位
 await mate.mouse.move(s.x, s.y); await mate.mouse.down();
-for (let i = 0; i < 14; i++) { await host.evaluate(() => { const e = enemyById(777); e.x = 860; e.y = 600; e.kx = e.ky = 0; }); await wait(140); }
+for (let i = 0; i < 8; i++) { await host.evaluate(() => { const e = enemyById(777); e.x = 860; e.y = 600; e.kx = e.ky = 0; }); await wait(140); }
 await mate.mouse.up(); await wait(400);
-const e1 = await host.evaluate(() => { const e = enemyById(777); return { hp: Math.round(e.hp), vuln: e.vuln, vulnBy: e.vulnBy, chase: W.stats[2].types.chase || 0 }; });
-check(e1.hp < 2000, `隊友的刀在房主那邊打到怪（剩 ${e1.hp}）`);
-check(e1.vulnBy === 2, `第三下重擊上了易傷（易傷 ${e1.vuln.toFixed(1)} 秒，誰上的：${e1.vulnBy}P）`);
-check(e1.chase > 0, `隊友在自己電腦判斷的「追」交給房主算倍率（房主記到 ${e1.chase} 次）`);
-const seen = await mate.evaluate(() => (playerBySlot(2).recent || []).join());
-check(seen.includes('chase'), `隊友畫面上的「最近的型」從快照來：${seen}`);
-// 房主（守衛）戰吼：隊友拿到力量
-s = await toScreen(host, 860, 600); await host.mouse.move(s.x, s.y);
+const e1 = await host.evaluate(() => { const e = enemyById(777); return { hp: Math.round(e.hp), vuln: +e.vuln.toFixed(1), vulnBy: e.vulnBy, played: W.stats[2].played }; });
+check(e1.hp < 3000, `隊友在自己電腦翻牌出招，房主那邊的怪掉血（剩 ${e1.hp}）`);
+check(e1.vulnBy === 2 && (e1.played.rend || 0) > 0, `隊友的破甲斬：易傷算隊友上的、房主記到翻了幾張：${JSON.stringify(e1.played)}`);
+// 飛出去的刀光：怪放在 250 外，只有刀光打得到；房主那邊也畫得出隊友的刀光
+await host.evaluate(() => { const c = makeCard('toss'); Run.decks[2] = [c]; Run.changed(); const e = enemyById(777); e.x = 1060; e.y = 600; e.hp = 3000; });
+await wait(500);
+s = await toScreen(mate, 1060, 600);
+await mate.mouse.move(s.x, s.y); await mate.mouse.down(); await wait(250);
+const seenFly = await host.evaluate(() => Fx.anims.some(an => an.s === 2 && an.part));
+await mate.mouse.up(); await wait(500);
+const flyHp = await host.evaluate(() => Math.round(enemyById(777).hp));
+check(flyHp < 3000, `隊友的投擲：飛出去的刀光打到 250 外的怪（剩 ${flyHp}）`);
+check(seenFly, '房主的畫面看得到隊友飛出去的刀光');
+await mate.screenshot({ path: path.join(OUT, 'coop_隊友畫面.png') });
+// 房主（守墓騎士）戰吼：隊友拿到力量
+s = await toScreen(host, 1060, 600); await host.mouse.move(s.x, s.y);
 await host.mouse.down({ button: 'right' }); await host.mouse.up({ button: 'right' }); await wait(500);
 const str = await mate.evaluate(() => playerBySlot(2).str);
-check(str >= 2, `守衛戰吼 → 隊友那邊看到自己有力量 ${str}`);
-// 房主再盾擊：吃到隊友上的易傷 → 隊友的「幫隊友多打」增加
-// 重擊會把怪打退：照怪現在的位置站到牠旁邊
+check(str >= 2, `守墓騎士戰吼 → 隊友那邊看到自己有力量 ${str}`);
+// 房主盾擊吃到隊友上的易傷 → 隊友的「幫隊友多打」增加
 const ep = await host.evaluate(() => { const e = enemyById(777); e.vuln = 3; e.vulnBy = 2; const p = playerBySlot(1); p.x = e.x - 40; p.y = e.y; return { x: e.x, y: e.y }; });
 await wait(100);
 s = await toScreen(host, ep.x, ep.y); await host.mouse.move(s.x, s.y);
 await host.mouse.down(); await wait(700); await host.mouse.up(); await wait(300);
 const assist = await host.evaluate(() => Math.round(W.stats[2].assist));
-check(assist > 0, `守衛打中劍士上過易傷的怪 → 劍士「幫隊友多打」${assist}`);
-await mate.screenshot({ path: path.join(OUT, 'coop_隊友畫面.png') });
+check(assist > 0, `守墓騎士打中竊影者上過易傷的怪 → 竊影者「幫隊友多打」${assist}`);
 await host.screenshot({ path: path.join(OUT, 'coop_房主畫面.png') });
-// 第 1 章的王
-await host.evaluate(() => { jumpToBoss(); for (const p of W.players) { p.hp = p.maxhp; p.inv = 5; } });
+// 清完：兩邊都拿金幣
+await host.evaluate(() => { for (const e of W.enemies) { e.hp = 0; e.dead = true; } W.pending = []; { const r = fightRoom(); if (r) { r.step = ROOM_FLOW[r.kind].indexOf('waves'); W.stepOn = true; } } });
+await wait(800 + 1000 * 2.2);
+const gold = await mate.evaluate(() => [Run.gold[1], Run.gold[2], myRoom().cleared]);
+check(gold[0] > 0 && gold[1] > 0 && gold[2], '清完 → 隊友那邊看到兩人都拿金幣、門開了：' + gold.join(','));
+
+// 房主切到背景：瀏覽器停掉 requestAnimationFrame（這裡手動停掉＋假裝 document.hidden），世界要靠計時器繼續跑、隊友繼續收到快照
+await host.evaluate(() => { window.__raf = window.requestAnimationFrame; window.requestAnimationFrame = () => 0; Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); window.__t0 = W.t; });
+await mate.evaluate(() => { const orig = applySnap; window.__snapN = 0; window.applySnap = (...a) => { window.__snapN++; return orig(...a); }; });
+const bgT0 = await host.evaluate(() => W.t);
 await wait(1500);
+const bg = await host.evaluate(t0 => +(W.t - t0).toFixed(2), bgT0), snapN = await mate.evaluate(() => window.__snapN);
+check(bg > 1 && snapN > 30, `房主切到背景 1.5 秒：房主的世界繼續跑（前進 ${bg} 秒）、隊友收到 ${snapN} 次快照`);
+await host.evaluate(() => { delete document.hidden; window.requestAnimationFrame = window.__raf; requestAnimationFrame(t => { App.last = t; frame(t); }); });
+await wait(300);
+
+// 寶箱：隊友站到中間按 E，在自己的面板選第一張 → 房主那邊隊友的牌組多一張
+await host.evaluate(() => { const r = Run.rooms.find(x => x.kind === 'chest'); for (const s of Run.order) Run.offers[s] = []; for (const q of W.players) enterRoom(q, r.id, null); });
+await wait(800);
+await mate.evaluate(() => { const p = playerBySlot(2); p.x = A.w / 2; p.y = A.h / 2 + 50; });
+await wait(300);
+const n0 = await host.evaluate(() => deckOf(2).length);
+await mate.keyboard.press('e'); await wait(700);
+check(await mate.evaluate(() => RoomUI.on && Run.offers[2].length === 1) && await host.evaluate(() => !Run.offers[1].length), '隊友按 E 開寶箱：只有隊友拿到三選一');
+await mate.screenshot({ path: path.join(OUT, 'coop_隊友開寶箱.png') });
+await mate.evaluate(() => document.querySelector('[data-pick="0,0"]').click()); await wait(700);
+check(await host.evaluate(n0 => deckOf(2).length === n0 + 1 && !Run.offers[2].length, n0), '隊友選牌 → 房主那邊隊友的牌組多一張');
+await mate.keyboard.press('Escape');
+
+// 融合台：隊友在自己的面板選兩張融合
+await host.evaluate(() => { const r = Run.rooms.find(x => x.kind === 'fusion'); for (const q of W.players) enterRoom(q, r.id, null); Run.decks[2].push(makeCard('whirl'), makeCard('toss')); Run.changed(); });
+await wait(800);
+await mate.evaluate(() => { const p = playerBySlot(2); p.x = A.w / 2; p.y = A.h / 2 + 50; });
+await wait(300);
+await mate.keyboard.press('e'); await wait(400);
+const us = await mate.evaluate(() => [deckOf(2).find(c => c.id === 'whirl').u, deckOf(2).find(c => c.id === 'toss').u]);
+for (const u of us) { await mate.evaluate(u => document.querySelector(`[data-card="${u}"]`).click(), u); await wait(150); }
+await mate.evaluate(() => document.querySelector('[data-fuse]').click()); await wait(700);
+check(await host.evaluate(u => { const c = findCard(2, u); return !!c && c.rc === 'boomerang' && !findCard(2, 0); }, us[0]), '隊友在融合台融出迴旋鏢 → 房主那邊看到');
+await mate.keyboard.press('Escape');
+
+// 密室：隊友對著裂牆揮刀 → 房主那邊牆打開
+const hasHidden = await host.evaluate(() => { const r = Run.rooms.find(x => x.hidden); if (!r) return false; for (const q of W.players) enterRoom(q, r.id, null); if (W.room === r.id) { r.step = ROOM_FLOW[r.kind].length; r.cleared = 1; W.room = null; W.enemies = []; } Run.changed(); return true; });
+if (hasHidden) {
+  await wait(900);
+  const cp = await mate.evaluate(() => { const r = myRoom(), dp = doorPos(r.hidden), p = playerBySlot(2); p.x = clamp(dp.x, 60, A.w - 60); p.y = clamp(dp.y, 60, A.h - 60); return dp; });
+  await wait(400);
+  s = await toScreen(mate, cp.x, cp.y);
+  await mate.mouse.move(Math.max(10, Math.min(1270, s.x)), Math.max(10, Math.min(790, s.y))); await mate.mouse.down(); await wait(400); await mate.mouse.up(); await wait(600);
+  check(await host.evaluate(() => !!Run.rooms.find(x => x.hidden).revealed), '隊友對裂牆揮刀 → 房主那邊密室的牆打開');
+}
+
+// 王 → 隊友跳進洞 → 兩邊都到第 2 層
+await host.evaluate(() => { const r = Run.rooms.find(x => x.kind === 'boss'); for (const q of W.players) enterRoom(q, r.id, null); for (const p of W.players) { p.hp = p.maxhp; p.inv = 9; } });
+await wait(2200);
 check(await mate.evaluate(() => W.boss && W.boss.kind === 'mother'), '隊友看到蟲母');
-// 打倒蟲母 → 兩邊都進第 2 章的工廠
 await host.evaluate(() => { W.boss.hp = 0; });
-await wait(3500);
-const ch2 = await mate.evaluate(() => ({ mode: W.mode, ch: Fac.ch, ui: FacUI.on, parts: Fac.parts }));
-check(ch2.mode === 'factory' && ch2.ch === 1 && ch2.ui && ch2.parts > 0, '打倒蟲母 → 隊友也進第 2 章工廠：' + JSON.stringify(ch2));
-// 商店：隊友買東西，房主扣零件
-await host.evaluate(() => { Fac.parts = 20; Fac.shop = makeShop(); Fac.changed(); });
-await wait(600);
-const b0 = await host.evaluate(() => JSON.stringify(Fac.build[2]));
-await mate.evaluate(() => document.querySelector('[data-buy="0"]').click()); await wait(700);
-const buy = await host.evaluate(b0 => ({ parts: Fac.parts, got: JSON.stringify(Fac.build[2]) !== b0, sold: !Fac.shop[0] }), b0);
-check(buy.parts < 20 && buy.sold && buy.got, '隊友在商店買卡：' + JSON.stringify(buy));
+await wait(800);
+check(await mate.evaluate(() => !!myRoom().stairs && Run.offers[2].some(o => o.k === 'relic')), '打倒蟲母 → 隊友看到中間的洞、拿到遺物三選一');
+await mate.evaluate(() => { const p = playerBySlot(2); p.x = A.w / 2; p.y = A.h / 2; });
+await wait(3600);
+const fl = await Promise.all([host, mate].map(pg => pg.evaluate(() => Run.floor + ':' + myRoom().kind)));
+check(fl.every(x => x === '1:start'), '隊友跳進洞 → 兩邊都到第 2 層：' + fl.join(','));
+check(await mapOf(host) === await mapOf(mate), '第 2 層兩邊也是同一張地圖');
 // 最後的王（鑽地巨蟲）：打死，兩邊都看到結算
-await host.evaluate(() => { jumpToBoss(); });
-await wait(1000);
-const k2 = await mate.evaluate(() => W.boss && W.boss.kind);
-check(k2 === 'worm', '隊友看到第 2 章的王：' + k2);
+await host.evaluate(() => { const r = Run.rooms.find(x => x.kind === 'boss'); for (const q of W.players) enterRoom(q, r.id, null); });
+await wait(2000);
+check(await mate.evaluate(() => W.boss && W.boss.kind) === 'worm', '隊友看到第 2 層的王：鑽地巨蟲');
 await host.evaluate(() => { W.boss.hp = 0; });
 await wait(2800);
-const endM = await mate.evaluate(() => ({ screen: App.screen, title: document.getElementById('resTitle').textContent, table: document.getElementById('resTable').textContent }));
+const endM = await mate.evaluate(() => ({ screen: App.screen, title: document.getElementById('resTitle').textContent }));
 check(endM.screen === 'result' && endM.title.includes('通關'), '隊友看到結算：' + endM.title);
 await mate.screenshot({ path: path.join(OUT, 'coop_結算.png') });
 await host.click('#again'); await wait(800);

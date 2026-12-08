@@ -1,4 +1,4 @@
-// 機關盡出 · ui.js：選單、選角色（大廳）、結算畫面（HTML 疊在畫布上）
+// DECKSTRIKE · ui.js：選單、選角色（大廳）、結算畫面（HTML 疊在畫布上）
 'use strict';
 
 const store = {
@@ -31,7 +31,7 @@ const Lobby = {
 
 const $ = id => document.getElementById(id);
 const UI = {
-  show(id) { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); },
+  show(id) { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); $('tip').style.display = 'none'; },   // 換畫面：滑鼠下的卡片不見了，提示也收掉
 
   menu(msg) {
     App.screen = 'menu'; W.mode = 'idle';
@@ -49,25 +49,33 @@ const UI = {
     Lobby.sendMine();
     this.renderChars(); this.renderLobby();
   },
+  // 選角色：角色本人（畫布畫的，跟遊戲裡同一個 drawHero）、血量和速度條、起始牌組（卡片）、右鍵技能
   renderChars() {
+    const maxHp = Math.max(...CHAR_IDS.map(id => CHARS[id].hp)), maxSp = Math.max(...CHAR_IDS.map(id => CHARS[id].speed));
     $('chars').innerHTML = CHAR_IDS.map(id => {
       const c = CHARS[id];
-      return `<div class="char${id === Lobby.myChar ? ' on' : ''}" data-char="${id}"><div class="cn">${c.name}</div><div class="cr">${esc(c.role)}　血 ${c.hp}</div>${c.desc(c).map(t => `<div class="cd">${esc(t)}</div>`).join('')}</div>`;
+      const deck = c.start.map(([k, n]) => `${cardHTML(baseCard(k), 's')}<span class="n">×${n}</span>`).join('');
+      const stat = (n, v, max, col) => `<div class="stat"><span>${n}</span><i style="--v:${Math.round(v / max * 100)}%;--c:${col}"></i><span>${v}</span></div>`;
+      return `<div class="char${id === Lobby.myChar ? ' on' : ''}" data-char="${id}">
+        <div class="portrait"><canvas data-portrait="${id}" width="300" height="300" style="width:130px;height:130px"></canvas></div>
+        <div class="cn">${c.name}<small>牌池 ${c.pool.length} 種</small></div>
+        <div class="cr">${esc(c.role)}</div>
+        ${stat('血量', c.hp, maxHp, '#6bff8f')}${stat('速度', c.speed, maxSp, '#e6b450')}
+        <div class="deck">${deck}</div>
+        <div class="skill"><b>右鍵 ${c.rmb.name}</b>　${esc(c.rmbText(c.rmb))}</div>
+        <div class="skill"><b>被動</b>　${esc(c.passive.text())}</div></div>`;
     }).join('');
-    const S = CFG.STATUS;
-    $('statusInfo').innerHTML = '<b>共用狀態</b>（誰上的都對大家有效：我上易傷，你打也痛）' + [
-      ['力量', STATUS_C.str, `每層每一下 +${S.str.per} 傷害，${S.str.dur} 秒`],
-      ['護甲', STATUS_C.armor, `先扣護甲再扣血（最多 ${S.armor.max}）`],
-      ['易傷', STATUS_C.vuln, `受到任何人的傷害 ×${S.vuln.mul}`],
-      ['虛弱', STATUS_C.weak, `打人的傷害 ×${S.weak.mul}`],
-      ['中毒', STATUS_C.poison, '每秒扣「層數」的血，然後少一層'],
-    ].map(([n, c, d]) => `<div><span style="color:${c}">■ ${n}</span>：${d}</div>`).join('');
+    for (const cv of document.querySelectorAll('[data-portrait]')) {
+      const ctx = cv.getContext('2d'), id = cv.dataset.portrait;
+      ctx.setTransform(5, 0, 0, 5, 0, 0);
+      drawHero(ctx, { aim: 0.5, color: id === Lobby.myChar ? '#ffd84d' : '#c8b898', char: id, r: 16 }, 30, 50, true, null);
+    }
   },
   renderLobby() {
     if (App.screen !== 'lobby') return;
     const me = Net.mySlot;
     $('roomCode').innerHTML = Net.role === 'host' ? `房號 <b>${Net.code || '…'}</b>` : Net.role === 'client' ? `房間 <b>${Net.code}</b>` : '單人練習';
-    $('team').innerHTML = Lobby.list.map(e => `<div class="mate"><span style="color:${CFG.COLORS[(e.slot - 1) % 4]}">${esc(e.name)}${e.slot === me ? '（你）' : ''}</span>　${CHARS[e.char].name} ${e.slot === 1 && Net.active() ? '<i>房主</i>' : e.ready ? '<i class="ok">準備好了</i>' : Net.active() ? '<i>選角色中</i>' : ''}</div>`).join('');
+    $('team').innerHTML = Lobby.list.map(e => `<div class="mate" style="--mc:${CFG.COLORS[(e.slot - 1) % 4]}"><b>${esc(e.name)}${e.slot === me ? '（你）' : ''}</b>　${CHARS[e.char].name}${e.slot === 1 && Net.active() ? '<i>房主</i>' : e.ready ? '<i class="ok">準備好了</i>' : Net.active() ? '<i>選角色中</i>' : '<i class="ok">單人</i>'}</div>`).join('');
     const btn = $('go');
     if (Net.isClient()) { btn.textContent = Lobby.myReady ? '取消準備' : '準備好了'; btn.disabled = false; }
     else { const wait = Lobby.list.filter(e => e.slot !== 1 && !e.ready).length; btn.textContent = wait ? `等 ${wait} 人準備` : '出發！'; btn.disabled = !!wait; }
@@ -77,15 +85,24 @@ const UI = {
     App.screen = 'result';
     this.show('result');
     const r = W.result || { win: false, t: W.t, bossLeft: 1, wave: 0 };
-    const lastBoss = BOSSES[CFG.CHAPTERS[CFG.CHAPTERS.length - 1].boss].name;
+    const lastBoss = BOSSES[CFG.FLOORS[CFG.FLOORS.length - 1].boss].name;
     $('resTitle').textContent = r.win ? `打倒${lastBoss}，通關！` : '全滅了…';
     $('resTitle').className = r.win ? 'win' : 'lose';
-    const rm = Fac.rooms[Math.max(0, r.wave)], where = r.win ? '' : rm && rm.boss ? `王還剩 ${Math.round(r.bossLeft * 100)}% 血` : `倒在${rm ? rm.name : '第 1 間'}`;
-    $('resSub').textContent = `${fmtTime(r.t)}　第 ${Fac.ch + 1}／${CFG.CHAPTERS.length} 章　${where}`;
-    $('resTable').innerHTML = `<tr><th></th><th>角色</th><th>傷害</th><th>其中毒</th><th>幫隊友多打</th><th>上的狀態</th><th>被打</th><th>倒地</th></tr>` + W.players.map(p => {
+    const rm = Run.rooms[r.room], where = r.win ? '' : rm && ROOM_KINDS[rm.kind].boss ? `王還剩 ${Math.round(r.bossLeft * 100)}% 血` : `倒在${rm ? ROOM_KINDS[rm.kind].name + '房' : '起點'}`;
+    $('resSub').textContent = `${fmtTime(r.t)}　第 ${(r.floor || 0) + 1}／${CFG.FLOORS.length} 層　${where}`;
+    // 每個人一塊：傷害、幫隊友多打、被打、倒地、上的狀態、最後的牌組（牌圖）
+    $('resTable').innerHTML = W.players.map(p => {
       const s = W.stats[p.slot] || { dmg: 0, assist: 0, poison: 0, taken: 0, downs: 0, status: {} }, t = s.status || {};
       const tags = [['易傷', t.vuln, STATUS_C.vuln], ['虛弱', t.weak, STATUS_C.weak], ['毒', t.poison, STATUS_C.poison], ['力量', t.str, STATUS_C.str]].filter(x => x[1]).map(([n, v, c]) => `<span style="color:${c}">${n}×${v}</span>`).join(' ');
-      return `<tr><td style="color:${p.color}">${esc(p.name)}</td><td>${CHARS[p.char].name}</td><td>${Math.round(s.dmg)}</td><td>${Math.round(s.poison)}</td><td><b>${Math.round(s.assist)}</b></td><td>${tags || '—'}</td><td>${Math.round(s.taken)}</td><td>${s.downs}</td></tr>`;
+      const D = deckOf(p.slot);
+      return `<div class="rp" style="--mc:${p.color}"><div class="nm">${esc(p.name)}<small>${CHARS[p.char].name}</small></div>
+        <div class="big">${Math.round(s.dmg)}<small>傷害</small></div>
+        <div class="ln as"><span>幫隊友多打</span><b>${Math.round(s.assist)}</b></div>
+        <div class="ln"><span>其中毒</span><b>${Math.round(s.poison)}</b></div>
+        <div class="ln"><span>被打／倒地</span><b>${Math.round(s.taken)}／${s.downs}</b></div>
+        <div class="ln"><span>上的狀態</span><b>${tags || '—'}</b></div>
+        <div class="ln"><span>牌組</span><b>${D.length} 張</b></div>
+        <div class="arts">${D.map(c => `<img src="${cardArtURL(c)}" title="${esc(cardName(c))}">`).join('')}</div></div>`;
     }).join('');
     $('again').style.display = Net.isClient() ? 'none' : '';
     $('resWait').style.display = Net.isClient() ? '' : 'none';
@@ -113,5 +130,15 @@ const UI = {
     Net.onStart = roster => App.startFight(roster);
     Net.onToLobby = () => this.lobby();
     Net.onClose = why => this.menu(why);
+    // 卡片的完整說明：滑鼠移上去才出現（大卡本來就寫在卡上）
+    const tip = $('tip');
+    addEventListener('mouseover', e => {
+      const c = e.target.closest && e.target.closest('.card');
+      if (!c || c.classList.contains('l')) { tip.style.display = 'none'; return; }
+      const d = c.querySelector('.c-desc'), n = c.querySelector('.c-name');
+      tip.innerHTML = `<b>${n ? n.textContent : ''}</b><br>${d ? d.textContent : ''}`; tip.style.display = 'block';
+      tip.style.left = Math.min(innerWidth - 300, e.clientX + 16) + 'px'; tip.style.top = Math.min(innerHeight - 120, e.clientY + 16) + 'px';
+    });
+    addEventListener('mousemove', e => { if (tip.style.display === 'block') { tip.style.left = Math.min(innerWidth - 300, e.clientX + 16) + 'px'; tip.style.top = Math.min(innerHeight - 120, e.clientY + 16) + 'px'; } });
   },
 };

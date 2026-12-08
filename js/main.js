@@ -1,8 +1,8 @@
-// 機關盡出 · main.js：啟動、每幀流程、把模擬接到畫面和網路
+// DECKSTRIKE · main.js：啟動、每幀流程、把模擬接到畫面和網路
 'use strict';
 
 const App = {
-  screen: 'menu', last: 0, endT: 0,
+  screen: 'menu', last: 0, endT: 0, clock: { acc: 0 },
   startHost() {
     const roster = Lobby.roster();
     if (!roster.length) return;
@@ -10,7 +10,7 @@ const App = {
     this.startFight(roster);
   },
   startFight(roster) {
-    Fx.reset(); R.ease.clear(); Input.clear();
+    Fx.reset(); R.ease.clear(); Input.clear(); App.clock.acc = 0;
     worldStart(roster);
     App.screen = 'fight'; App.endT = 0; UI.show('none');
   },
@@ -19,43 +19,60 @@ const App = {
 // 自己的角色：讀鍵盤滑鼠交給 stepPlayer（移動、衝刺、出招都在自己電腦算）
 function localControl(p, dt) {
   const wp = R.toWorld(Input.mx, Input.my), mv = Input.move();
-  stepPlayer(p, { mx: mv.mx, my: mv.my, dash: Input.take('dashQ'), lmb: Input.lmb, lmbP: Input.take('lmbQ'), rmb: Input.take('rmbQ'), aim: Math.atan2(wp.y - p.y, wp.x - p.x), ax: wp.x, ay: wp.y }, dt);
+  // 牌組畫面開著：角色站著不動（按鍵照樣吃掉，關掉之後不會突然衝出去）
+  const ui = RoomUI.on, dash = Input.take('dashQ'), lmbP = Input.take('lmbQ'), rmb = Input.take('rmbQ');
+  stepPlayer(p, ui ? { mx: 0, my: 0, aim: p.aim, ax: p.x, ay: p.y } : { mx: mv.mx, my: mv.my, dash, lmb: Input.lmb, lmbP, rmb, aim: Math.atan2(wp.y - p.y, wp.x - p.x), ax: wp.x, ay: wp.y }, dt);
 }
 
-function frame(now) {
-  const dt = Math.min(0.05, (now - App.last) / 1000 || 0);
+// 模擬照固定步長跑（runSteps），畫面照實際時間畫；draw = false 是分頁在背景時只推模擬、不畫
+function pump(now, draw) {
+  const real = Math.max(0, (now - App.last) / 1000 || 0);
   App.last = now;
   if (App.screen === 'fight' || App.screen === 'result') {
-    const me = playerBySlot(Net.mySlot);
-    FacUI.sync();
-    if (App.screen === 'fight' && me && W.mode === 'fight') localControl(me, dt);
-    // 單人時打中的停頓連整個世界一起停（多人只停自己的招，不影響別人）
-    const wdt = !Net.active() && me && me.hitStop > 0 ? dt * 0.08 : dt;
-    if (Net.isClient()) clientExtrapolate(wdt); else worldUpdate(wdt);
-    Net.tick(dt);
-    if (W.mode === 'factory') renderFactory(dt); else renderFight(dt);
-    if (App.screen === 'fight' && W.mode === 'end') { App.endT += dt; if (App.endT > 2) UI.result(); }
-  } else {
+    RoomUI.sync();
+    runSteps(App.clock, real, draw ? CFG.SIM.maxLag : CFG.SIM.bgLag, dt => {
+      const me = playerBySlot(Net.mySlot);
+      if (App.screen === 'fight' && me && W.mode === 'fight') localControl(me, dt);
+      // 單人時打中的停頓連整個世界一起停（多人只停自己的招，不影響別人）
+      const wdt = !Net.active() && me && me.hitStop > 0 ? dt * 0.08 : dt;
+      if (Net.isClient()) clientExtrapolate(wdt); else worldUpdate(wdt);
+      if (App.screen === 'fight' && W.mode === 'end') { App.endT += dt; if (App.endT > 2) UI.result(); }
+    });
+    Net.tick(real);   // 送快照照實際時間（每秒 30 次）
+    if (draw) renderFight(Math.min(real, 0.1));
+  } else if (draw) {
     const { ctx } = R;
     ctx.setTransform(R.dpr, 0, 0, R.dpr, 0, 0);
     ctx.fillStyle = '#05070f'; ctx.fillRect(0, 0, R.w, R.h);
-    for (const s of R.stars) { ctx.fillStyle = `rgba(180,200,255,${s.d * 0.6})`; ctx.fillRect(s.x / A.w * R.w, s.y / A.h * R.h, s.s, s.s); }
+    drawMenuBg(ctx, now / 1000);
   }
-  requestAnimationFrame(frame);
+}
+function frame(now) { pump(now, true); requestAnimationFrame(frame); }
+
+// 分頁在背景：requestAnimationFrame 停了，房主的世界不能跟著停（隊友還在打）。
+//   一般的 setInterval 在背景會被瀏覽器降到每秒 1 次（隊友看到的怪一頓一頓），Worker 裡的計時器不會 → 用 Worker 叫醒；開不了 Worker 才退回 setInterval
+function startBgTimer() {
+  const ms = Math.round(CFG.SIM.bgEvery * 1000), tick = () => { if (document.hidden) pump(performance.now(), false); };
+  let fallback = false;
+  const useInterval = () => { if (!fallback) { fallback = true; setInterval(tick, ms); } };
+  try {
+    const w = new Worker(URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${ms});`], { type: 'text/javascript' })));
+    w.onmessage = tick; w.onerror = useInterval;
+  } catch (e) { useInterval(); }
 }
 
 addEventListener('load', () => {
   const cv = document.getElementById('cv');
-  R.init(cv); Input.init(cv); Sfx.init(); UI.init(); FacUI.init();
-  // 工廠改了：房主廣播給隊友；面板重畫
-  Fac.onChange = () => { if (Net.role === 'host') Net.broadcast({ t: 'fac', f: Fac.pack() }); FacUI.refresh(); };
-  Net.onFac = () => FacUI.refresh();
+  R.init(cv); Input.init(cv); Sfx.init(); UI.init(); RoomUI.init();
+  // 一局的狀態（地圖、牌組、遺物、金幣、獎勵）改了：房主廣播給隊友；面板重畫
+  Run.onChange = () => { if (Net.role === 'host') Net.broadcast({ t: 'run', f: Run.pack() }); RoomUI.refresh(); };
+  Net.onRun = () => RoomUI.refresh();
   // 世界的事件 → 畫面＋（房主）送給隊友
   W.onFx = ev => { Fx.add(ev); Net.queueFx(ev); };
   // 自己出招的動作 → 自己馬上畫；房主轉給隊友、隊友送給房主轉發
   W.onLocalFx = ev => {
     Fx.add(Object.assign({ local: true }, ev));
-    if (Net.isClient()) Net.send({ t: 'anim', key: ev.key, a: ev.a }); else Net.queueFx(ev);
+    if (Net.isClient()) { if (ev.k === 'act') Net.send({ t: 'anim', key: ev.key, a: ev.a, x: ev.x, y: ev.y }); else if (ev.k === 'prep') Net.send({ t: 'prep', m: ev.m, x: ev.x, y: ev.y }); } else Net.queueFx(ev);
   };
   // 自己的招打中誰：隊友送給房主，單人／房主直接套用
   W.report = (p, m) => { if (Net.isClient()) Net.send({ t: 'act', m }); else applyAct(p, m); };
@@ -63,9 +80,10 @@ addEventListener('load', () => {
   W.viewPos = e => (Net.isClient() ? viewPos(e) : e);
   // 自己的刀打中：馬上畫火花、震一下（傷害數字等房主算完才出現）
   W.onLocalHit = (p, ids, act, blocked) => {
-    for (const id of ids) { const e = enemyById(id); if (e) Fx.hitSpark(viewPos(e), act.a, !!act.def.heavy, shieldBlocks(e, p)); }
+    for (const id of ids) { const e = enemyById(id); if (e) Fx.hitSpark(viewPos(e), act.a, !!act.def.heavy, !act.def.ignoreShield && shieldBlocks(e, p)); }
     if (act.def.heavy && !blocked) Fx.shake = Math.max(Fx.shake, 3);   // 只有重擊震一點點，輕刀不震（會像畫面在抖）
   };
   UI.menu();
   requestAnimationFrame(t => { App.last = t; frame(t); });
+  startBgTimer();
 });

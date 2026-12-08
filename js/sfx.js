@@ -1,4 +1,4 @@
-// 機關盡出 · sfx.js：音效（WebAudio 現場合成，不用音檔）；M 靜音
+// DECKSTRIKE · sfx.js：音效（WebAudio 現場合成，不用音檔）；M 靜音
 //   SFX_TABLE：特效事件 → 怎麼發聲（type 波形、f 起始頻率、f2 結束頻率、d 長度、v 音量、noise 雜音）
 'use strict';
 
@@ -16,14 +16,16 @@ const SFX_TABLE = {
   revive: { type: 'triangle', f: 300, f2: 900, d: 0.35, v: 0.08 },
   win: { type: 'triangle', f: 520, f2: 1040, d: 0.8, v: 0.1 },
   ui: { type: 'triangle', f: 700, f2: 900, d: 0.05, v: 0.04 },
-  type: { type: 'triangle', f: 660, f2: 1320, d: 0.12, v: 0.06 },
-  slam: { type: 'sawtooth', f: 150, f2: 50, d: 0.22, v: 0.1, noise: 0.1 },
+  chain: { type: 'triangle', f: 620, f2: 820, d: 0.06, v: 0.04 },
+  chainGo: { type: 'sawtooth', f: 240, f2: 90, d: 0.25, v: 0.1, noise: 0.06 },
 };
 // Fx 事件代號 → 用哪個聲音
 const SFX_EVENT = {
   num: ev => (ev.big ? 'heavy' : 'hit'), hurt: 'hurt', die: 'die', eboom: 'boom', pop: 'boom', detonate: 'boom', thud: 'boom', dig: 'boom',
   guardbreak: 'guardbreak', roar: 'roar', bossin: 'bossin', phase: 'phase', down: 'down', revive: 'revive',
-  bossdie: 'win', factory: 'ui', leaveFactory: 'ui', type: 'type', slam: 'slam',
+  bossdie: 'win', enter: 'ui', clear: 'revive', travel: 'ui', crack: 'guardbreak', repair: 'revive', heal: '', counter: 'guardbreak', block: 'hit',
+  // 連擊只有自己聽得到（房主的會轉給隊友）
+  chain: ev => (ev.s === Net.mySlot ? 'chain' : ''), chainGo: ev => (ev.s === Net.mySlot ? 'chainGo' : ''),
 };
 
 const Sfx = {
@@ -31,7 +33,15 @@ const Sfx = {
   init() {
     const wake = () => { if (!this.ctx) try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); };
     addEventListener('pointerdown', wake); addEventListener('keydown', wake);
-    addEventListener('keydown', e => { if (e.key.toLowerCase() === 'm' && !(e.target && e.target.tagName === 'INPUT')) this.mute = !this.mute; });
+    const b = document.getElementById('muteBtn');
+    if (b) b.onclick = e => { this.toggle(); b.blur(); };
+    this.toggle(this.mute);
+  },
+  // 不給參數＝切換；按鈕上寫現在的狀態
+  toggle(v = !this.mute) {
+    this.mute = v;
+    const b = document.getElementById('muteBtn');
+    if (b) b.textContent = `音效：${v ? '關' : '開'}`;
   },
   event(ev) {
     const k = SFX_EVENT[ev.k];

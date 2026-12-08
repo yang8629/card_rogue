@@ -1,5 +1,5 @@
-// 三個 Chrome 分頁真的連線（PeerJS 公用伺服器，要有網路）：3 人開局、構築同步、隊友衝刺後打出「反」（隊友判斷、房主算倍率、第三人看到）、
-//   事件全隊同步、三人都準備才出發、兩個隊友都打得到怪、王的血量照人數、兩章打完三邊都看到結算
+// 三個 Chrome 分頁真的連線（PeerJS 公用伺服器，要有網路）：3 人開局、房主走門三人一起過去、兩個隊友都打得到怪、
+//   寶箱各開各的（一人選了不影響別人）、王的血量照人數、兩層打完三邊都看到結算
 //   node coop3.mjs
 import puppeteer from 'puppeteer-core';
 import path from 'path';
@@ -25,51 +25,35 @@ async function open(name) {
   await page.evaluate(n => { const el = document.getElementById('name'); el.value = n; el.dispatchEvent(new Event('input')); }, name);
   return page;
 }
-const host = await open('毒師'), m2 = await open('劍士'), m3 = await open('守衛');
+const host = await open('祕術師'), m2 = await open('竊影者A'), m3 = await open('竊影者B');
 const all = [host, m2, m3];
 await host.click('#hostBtn'); await host.click('[data-char="alch"]');
 let code = '';
 for (let i = 0; i < 40 && !code; i++) { await wait(250); code = await host.evaluate(() => Net.peer && Net.peer.open ? Net.code : ''); }
 check(!!code, '房主開房（房號 ' + code + '）');
-for (const [pg, ch] of [[m2, 'blade'], [m3, 'guard']]) {
+for (const pg of [m2, m3]) {
   await pg.type('#code', code); await pg.click('#joinBtn');
   for (let i = 0; i < 60; i++) { await wait(250); if (await pg.evaluate(() => Net.mySlot > 1 && document.querySelector('[data-char]') != null)) break; }
-  await wait(500); await pg.click(`[data-char="${ch}"]`); await pg.click('#go'); await wait(600);
+  await wait(500); await pg.click('[data-char="blade"]'); await pg.click('#go'); await wait(600);
 }
 let n = 0;
 for (let i = 0; i < 40 && n < 3; i++) { await wait(250); n = await host.evaluate(() => Lobby.list.filter(e => e.ready || e.slot === 1).length); }
 check(n === 3, '三人都在大廳、準備好');
 await host.click('#go'); await wait(1500);
-const st = await Promise.all(all.map(pg => pg.evaluate(() => ({ screen: App.screen, n: W.players.length, mode: W.mode, slot: Net.mySlot }))));
-check(st.every(s => s.screen === 'fight' && s.n === 3 && s.mode === 'factory'), '三邊都進工廠：' + JSON.stringify(st));
+const st = await Promise.all(all.map(pg => pg.evaluate(() => ({ screen: App.screen, n: W.players.length, room: myRoom().kind, slot: Net.mySlot }))));
+check(st.every(s => s.screen === 'fight' && s.n === 3 && s.room === 'start'), '三邊都在起點：' + JSON.stringify(st));
 
-// 構築同步：3P 在自己的畫面選起始的型，三邊都看到
-await m3.evaluate(() => document.querySelector('[data-pick="0"]').click()); await wait(800);
-const bd = await Promise.all(all.map(pg => pg.evaluate(() => JSON.stringify(Fac.build[3].lv))));
-check(bd.every(x => x === bd[0] && x !== '{}'), '3P 選的型三邊都看到：' + bd[0]);
-await m3.screenshot({ path: path.join(OUT, 'coop3_工廠.png') });
+// 三個人各自走進同一個門（每個人只帶自己過去）
+await wait(800);
+const d1 = await host.evaluate(() => openDoors(myRoom()).find(d => Run.rooms[myRoom().doors[d]].kind === 'fight'));
+for (const pg of all) await pg.evaluate(d => { const p = playerBySlot(Net.mySlot), dp = doorPos(d); p.x = clamp(dp.x, 17, A.w - 17); p.y = clamp(dp.y, 17, A.h - 17); }, d1);
+await wait(1500);
+const rm = await Promise.all(all.map(pg => pg.evaluate(() => myRoom().kind + ':' + myRoom().id)));
+check(rm.every(x => x === rm[0] && x.startsWith('fight')), '三人走進門 → 三邊都到戰鬥房：' + rm.join(','));
 
-// 事件：3P 選，三邊都看到
-await host.evaluate(() => { Fac.event = { id: 'chip', done: -1 }; Fac.changed(); });
-await wait(600);
-await m3.click('[data-ev="1"]'); await wait(800);
-const ev = await Promise.all(all.map(pg => pg.evaluate(() => Fac.event && Fac.event.done)));
-check(ev.every(x => x === 1), '3P 選了事件，三邊都看到：' + ev.join(','));
-const parts = await host.evaluate(() => Fac.parts);
-check(parts >= 6, '事件的零件加上去了：' + parts);
-
-// 三人都準備才出發
-// 2P 只練「反」（衝刺後 1 秒內打中）：下面測衝刺在隊友電腦、倍率在房主
-await host.evaluate(() => { for (const s of Fac.order) { Fac.offers[s] = null; Fac.left[s] = 0; } Fac.build[2] = { lv: { counter: 1 }, bonus: [], mods: {} }; Fac.changed(); });
-await wait(500);
-for (const pg of [m2, m3]) await pg.evaluate(() => document.getElementById('facGo').click()); await wait(800);
-check(await host.evaluate(() => W.mode === 'factory'), '兩個隊友準備好、房主還沒：還在工廠');
-await host.evaluate(() => document.getElementById('facGo').click()); await wait(1000);
-check((await Promise.all(all.map(pg => pg.evaluate(() => W.mode)))).every(m => m === 'fight'), '三人都準備 → 三邊都出發');
-
-// 兩個隊友都打得到怪（mate 自己移到定點，房主在旁邊放一隻不會動的硬怪）
-await host.evaluate(() => { W.waveT = 999; W.started = false; W.enemies = []; W.pending = []; ENEMIES.mite.speed = 0; ENEMIES.mite.dmg = 0; for (const p of W.players) p.inv = 99; });
-const toScreen = (pg, x, y) => pg.evaluate((x, y) => ({ x: (x - R.camX) * R.Z + R.w / 2, y: (y - R.camY) * R.Z + R.h / 2 }), x, y);
+// 兩個隊友都打得到怪（隊友自己移到定點，房主在旁邊放一隻不會動的硬怪）
+await host.evaluate(() => { { const r = fightRoom(); r.step = ROOM_FLOW[r.kind].indexOf('intro'); W.stepOn = true; W.stepT = -1e9; } W.enemies = []; W.pending = []; ENEMIES.mite.speed = 0; ENEMIES.mite.dmg = 0; for (const p of W.players) p.inv = 99; });
+const toScreen = (pg, x, y) => pg.evaluate((x, y) => R.toScreen(x, y), x, y);
 for (const [pg, slot, y] of [[m2, 2, 400], [m3, 3, 800]]) {
   await pg.evaluate(y => { const p = playerBySlot(Net.mySlot); p.x = 800; p.y = y; }, y);
   await wait(400);
@@ -78,29 +62,40 @@ for (const [pg, slot, y] of [[m2, 2, 400], [m3, 3, 800]]) {
   const sc = await toScreen(pg, 860, y);
   await pg.mouse.move(sc.x, sc.y); await pg.mouse.down(); await wait(1100); await pg.mouse.up(); await wait(500);
   const hp = await host.evaluate(slot => { const e = enemyById(700 + slot); return e ? Math.round(e.hp) : -1; }, slot);
-  check(hp >= 0 && hp < 3000, `${slot}P 在自己畫面出招，房主那邊的怪掉血（剩 ${hp}）`);
+  check(hp >= 0 && hp < 3000, `${slot}P 在自己畫面翻牌出招，房主那邊的怪掉血（剩 ${hp}）`);
 }
-// 2P 衝刺後馬上砍 → 「反」：隊友電腦判斷、房主算倍率，3P 的畫面上看到 2P 的連段倍率
-await host.evaluate(() => { const e = enemyById(702); e.x = 900; e.y = 400; });
-await m2.evaluate(() => { const p = playerBySlot(2); p.x = 690; p.y = 400; });   // 衝刺會往前 140 左右，衝完剛好在怪前面
-await wait(500);
-{ const sc = await toScreen(m2, 900, 400); await m2.mouse.move(sc.x, sc.y); await m2.keyboard.press('Space'); await wait(80); await m2.mouse.down(); await wait(350); await m2.mouse.up(); await wait(700); }
-const ctr = await host.evaluate(() => W.stats[2].types.counter || 0);
-const seen3 = await m3.evaluate(() => (playerBySlot(2).recent || []).join());
-check(ctr > 0 && seen3.includes('counter'), `2P 衝刺後砍中 → 房主記到「反」${ctr} 次、3P 看到 2P 最近的型：${seen3}`);
-await host.evaluate(() => { W.enemies = []; });
+await host.evaluate(() => { for (const e of W.enemies) { e.hp = 0; e.dead = true; } W.pending = []; { const r = fightRoom(); if (r) { r.step = ROOM_FLOW[r.kind].indexOf('waves'); W.stepOn = true; } } });
+await wait(800 + 1000 * 2.2);
 
-// 王的血量照人數；兩章打完三邊都看到結算
-await host.evaluate(() => { jumpToBoss(); });
-await wait(1500);
+// 寶箱：2P 開了選牌，3P 還沒開、自己的寶箱還在
+await host.evaluate(() => { const r = Run.rooms.find(x => x.kind === 'chest'); for (const s of Run.order) Run.offers[s] = []; for (const q of W.players) enterRoom(q, r.id, null); });
+await wait(900);
+await m2.evaluate(() => { const p = playerBySlot(2); p.x = A.w / 2; p.y = A.h / 2 + 50; });
+await wait(300);
+await m2.keyboard.press('e'); await wait(700);
+await m2.evaluate(() => document.querySelector('[data-pick="0,0"]').click()); await wait(700);
+const ch = await m3.evaluate(() => ({ used2: !!myRoom().used[2], used3: !!myRoom().used[3], d2: deckOf(2).length, start: CHARS[Run.chars[2]].start.reduce((t, [, n]) => t + n, 0), offers3: Run.offers[3].length }));
+check(ch.used2 && !ch.used3 && ch.d2 === ch.start + 1 && ch.offers3 === 0, '2P 開寶箱選了牌，3P 那邊看到 2P 牌組多一張、自己的寶箱還沒開：' + JSON.stringify(ch));
+await m2.keyboard.press('Escape'); await wait(300);
+
+// 牌組（Tab）：看得到隊友，但沒有送牌
+await m2.keyboard.press('Tab'); await wait(400);
+check(await m2.evaluate(() => document.querySelectorAll('.mate-card').length === 2 && !document.querySelector('[data-mode="give"],[data-give]')), '2P 的牌組畫面看得到兩個隊友、沒有送牌按鈕');
+await m2.keyboard.press('Escape');
+
+// 王的血量照人數；兩層打完三邊都看到結算
+await host.evaluate(() => { const r = Run.rooms.find(x => x.kind === 'boss'); for (const q of W.players) enterRoom(q, r.id, null); });
+await wait(2200);
 const bh = await m2.evaluate(() => ({ hp: W.boss && W.boss.maxhp, want: BOSSES.mother.hpBase + BOSSES.mother.hpPer * 3 }));
 check(bh.hp === bh.want, '3 人時蟲母的血量：' + JSON.stringify(bh));
 await host.evaluate(() => { W.boss.hp = 0; });
-await wait(3500);
-const c2 = await Promise.all(all.map(pg => pg.evaluate(() => W.mode + ':' + Fac.ch)));
-check(c2.every(x => x === 'factory:1'), '打倒蟲母 → 三邊都進第 2 章工廠：' + c2.join(','));
-await host.evaluate(() => { jumpToBoss(); });
-await wait(1500);
+await wait(800);
+await host.evaluate(() => { const p = playerBySlot(1); p.x = A.w / 2; p.y = A.h / 2; });
+await wait(3600);
+const fl = await Promise.all(all.map(pg => pg.evaluate(() => Run.floor + ':' + myRoom().kind)));
+check(fl.every(x => x === '1:start'), '房主跳進洞 → 三邊都到第 2 層：' + fl.join(','));
+await host.evaluate(() => { const r = Run.rooms.find(x => x.kind === 'boss'); for (const q of W.players) enterRoom(q, r.id, null); });
+await wait(2200);
 await host.evaluate(() => { W.boss.hp = 0; });
 await wait(3000);
 const ends = await Promise.all(all.map(pg => pg.evaluate(() => App.screen + ':' + document.getElementById('resTitle').textContent)));

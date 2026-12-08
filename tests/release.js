@@ -34,7 +34,7 @@ const git = (...a) => {
 };
 
 // ---- 1. 測試（只跑模擬層的，幾十秒內跑完） ----
-const TESTS = [['systems.js'], ['types.js'], ['smoke.js', '--n=2', '--team=blade,alch,guard']];
+const TESTS = [['systems.js'], ['cards.js'], ['rules.js'], ['smoke.js', '--n=2', '--team=blade,alch,guard']];
 for (const [f, ...a] of TESTS) {
   if (!fs.existsSync(path.join(__dirname, f))) continue;   // 換系統時測試檔可能改名
   const t0 = Date.now(), r = spawnSync(process.execPath, [f, ...a], { cwd: __dirname, encoding: 'utf8' });

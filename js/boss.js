@@ -1,13 +1,12 @@
-// 機關盡出 · boss.js：章末的王（近戰和子彈都有，每招都有預兆）
+// DECKSTRIKE · boss.js：每層的王（近戰和子彈都有，每招都有預兆）
 //   王的差別寫在 BOSSES（數值＋招式表 moves：從第幾階段開始、權重、start、update），updateBoss 只查表
 //   b.m = 正在出的招 { id, st, t, a, ... }；快照送 id／st／t／a，隊友照這幾個欄位畫預兆
 'use strict';
 
 const BOSSES = {
-  // 第 1 章：蟲母
+  // 第 1 層：蟲母
   mother: {
-    // typeMul：這型打牠的倍率（開章公開）
-    name: '蟲母', col: '#ff3d7f', typeMul: { sweep: 1.5, counter: 0.5 }, hpBase: 300, hpPer: 1700, r: 54, speed: 95, phase2: 0.5, rest: [1.1, 0.8], touch: 12,
+    name: '蟲母', col: '#e8503a', hpBase: 300, hpPer: 1700, r: 54, speed: 95, phase2: 0.5, rest: [1.1, 0.8], touch: 12,
     intro: '注意地上的紅圈和牠蓄力的方向', p2: '新招式：連續衝撞、酸雨',
     moves: {
       // 撲擊：目標腳下出現紅圈，跳過去砸下來
@@ -33,7 +32,7 @@ const BOSSES = {
             if (m.t < 0.5 && t) m.a = angTo(b, t);
             if (m.t >= 0.8) {
               m.st = 'rec'; m.t = 0;
-              for (const p of alivePlayers()) if (dist(p, b) < m.r + p.r && Math.abs(angDiff(m.a, angTo(b, p))) < m.arc / 2) { if (hurtPlayer(p, 22, b)) pushPlayer(p, b.x, b.y, 520); }
+              for (const p of fighters()) if (dist(p, b) < m.r + p.r && Math.abs(angDiff(m.a, angTo(b, p))) < m.arc / 2) { if (hurtPlayer(p, 22, b)) pushPlayer(p, b.x, b.y, 520); }
               emitFx({ k: 'eswing', x: Math.round(b.x), y: Math.round(b.y), a: +m.a.toFixed(2), r: m.r, arc: m.arc });
             }
             return false;
@@ -54,7 +53,7 @@ const BOSSES = {
           return m.n >= 3 && m.t >= 1.5;
         },
       },
-      // 生小蟲
+      // 生屍蟲
       brood: {
         from: 1, w: 2, ok: () => W.enemies.length <= 8,
         start() { return { st: 'wind', t: 0 }; },
@@ -76,7 +75,7 @@ const BOSSES = {
             const wall = b.x < b.r || b.y < b.r || b.x > A.w - b.r || b.y > A.h - b.r;
             b.x = clamp(b.x, b.r, A.w - b.r); b.y = clamp(b.y, b.r, A.h - b.r);
             b.bumped = false; pushOutOfPillars(b);
-            for (const p of alivePlayers()) if (!m.hit[p.slot] && dist(p, b) < b.r + p.r + 4) { if (hurtPlayer(p, 24, b)) { m.hit[p.slot] = 1; pushPlayer(p, b.x, b.y, 650); } }
+            for (const p of fighters()) if (!m.hit[p.slot] && dist(p, b) < b.r + p.r + 4) { if (hurtPlayer(p, 24, b)) { m.hit[p.slot] = 1; pushPlayer(p, b.x, b.y, 650); } }
             if (wall || b.bumped || m.go >= 720) { m.st = 'rec'; m.t = 0; m.n++; if (wall || b.bumped) emitFx({ k: 'thud', x: Math.round(b.x), y: Math.round(b.y) }); }
             return false;
           }
@@ -88,7 +87,7 @@ const BOSSES = {
       rain: {
         from: 2, w: 2,
         start() {
-          for (const p of alivePlayers()) for (let i = 0; i < 2; i++) {
+          for (const p of fighters()) for (let i = 0; i < 2; i++) {
             const x = clamp(p.x + (i ? rand(-200, 200) : 0), 60, A.w - 60), y = clamp(p.y + (i ? rand(-200, 200) : 0), 60, A.h - 60);
             W.tele.push({ id: nid(), x, y, r: 90, t: 0, dur: 1.2 + i * 0.3, dmg: 18 });
           }
@@ -98,10 +97,10 @@ const BOSSES = {
       },
     },
   },
-  // 第 2 章：鑽地巨蟲（鑽到地下時打不到）
+  // 第 2 層：鑽地巨蟲（鑽到地下時打不到）
   worm: {
-    name: '鑽地巨蟲', col: '#ffb14a', typeMul: { counter: 1.5, sweep: 0.5 }, hpBase: 1700, hpPer: 2400, r: 44, speed: 125, phase2: 0.5, rest: [1.0, 0.7], touch: 14,
-    intro: '牠鑽到地下時打不到：看地上的紅圈躲開，牠鑽出來後有破綻', p2: '新招式：連鑽兩次、生自爆蟲；酸液變三圈',
+    name: '鑽地巨蟲', col: '#ffb14a', hpBase: 1700, hpPer: 2400, r: 44, speed: 125, phase2: 0.5, rest: [1.0, 0.7], touch: 14,
+    intro: '牠鑽到地下時打不到：看地上的紅圈躲開，牠鑽出來後有破綻', p2: '新招式：連鑽兩次、生爆屍；酸液變三圈',
     moves: {
       // 鑽地：鑽下去（打不到），在目標腳下鑽出來；第 2 階段連鑽兩次
       burrow: {
@@ -122,7 +121,7 @@ const BOSSES = {
       spikes: {
         from: 1, w: 3,
         start(b) {
-          for (const p of alivePlayers().slice(0, 3)) {
+          for (const p of fighters().slice(0, 3)) {
             const a = angTo(b, p);
             for (let i = 1; i <= 7; i++) W.tele.push({ id: nid(), x: clamp(b.x + Math.cos(a) * i * 78, 40, A.w - 40), y: clamp(b.y + Math.sin(a) * i * 78, 40, A.h - 40), r: 44, t: 0, dur: 0.75 + i * 0.1, dmg: 16 });
           }
@@ -149,7 +148,7 @@ const BOSSES = {
         start(b) { W.tele.push({ id: nid(), x: b.x, y: b.y, r: 200, t: 0, dur: 1.0, dmg: 24, kb: 520 }); return { st: 'wind', t: 0 }; },
         update(b, m) { return m.t >= 1.5; },
       },
-      // 第 2 階段：生自爆蟲
+      // 第 2 階段：生爆屍
       brood: {
         from: 2, w: 2, ok: () => W.enemies.length <= 6,
         start() { return { st: 'wind', t: 0 }; },
@@ -190,7 +189,7 @@ function updateBoss(dt) {
   const t = enemyTarget(b);
   if (t && !b.m) b.a = angTo(b, t);
   // 撞到玩家（鑽在地下時不會）
-  if (!b.under) for (const p of alivePlayers()) if (dist(p, b) < b.r + p.r) { if (hurtPlayer(p, B.touch, b)) pushPlayer(p, b.x, b.y, 380); }
+  if (!b.under) for (const p of fighters()) if (dist(p, b) < b.r + p.r) { if (hurtPlayer(p, B.touch, b)) pushPlayer(p, b.x, b.y, 380); }
   if (b.m) {
     const m = b.m; m.t += dt;
     if (B.moves[m.id].update(b, m, t, dt)) { b.last = m.id; b.m = null; b.cd = B.rest[b.phase - 1]; }

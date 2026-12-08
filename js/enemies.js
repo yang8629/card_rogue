@@ -1,37 +1,26 @@
-// 機關盡出 · enemies.js：小怪表、行動（AI）、波次
+// DECKSTRIKE · enemies.js：小怪表、行動（AI）、波次
 //   每種怪的差別寫在 ENEMIES（數值＋ai 名稱），行動寫在 ENEMY_AI；流程只查表
 //   e.st：'move' 走位 → 'wind' 蓄力（畫預兆） → 'act' 出招 → 'rec' 收招（破綻）
 'use strict';
 
 const ENEMIES = {
-  mite: { name: '小蟲', hp: 22, r: 10, speed: 185, dmg: 6, ai: 'chase', every: 0.8 },
-  charger: { name: '衝撞蟲', aim: 'far', hp: 70, r: 16, speed: 105, dmg: 16, ai: 'charge', reach: 290, wind: 0.65, dashSpeed: 640, dashTime: 0.4, rec: 0.9 },
-  shield: { name: '盾蟲', hp: 110, r: 18, speed: 78, dmg: 14, ai: 'shield', turn: 2.0, arc: 2.2, reach: 74, wind: 0.55, swing: 1.9, rec: 0.75 },
-  spitter: { name: '射手蟲', aim: 'swap', hp: 45, r: 14, speed: 120, dmg: 9, ai: 'spit', keep: 340, every: 2.6, wind: 0.8, shots: 3, bulletSpeed: 470 },
-  // 自爆蟲：衝到身邊停下來閃紅圈，時間到就炸（炸到別的蟲也會痛）；在炸之前打死就不會炸
-  bomber: { name: '自爆蟲', hp: 26, r: 11, speed: 215, dmg: 20, ai: 'bomb', reach: 60, wind: 0.8, blast: 80, friendly: 25 },
-  // 跳蟲：專跳最遠的玩家（後排），落點先出紅圈
-  leaper: { name: '跳蟲', aim: 'far', hp: 55, r: 13, speed: 150, dmg: 15, ai: 'leap', reach: 420, wind: 0.55, air: 0.5, rec: 1.0, blast: 66 },
+  mite: { name: '屍蟲', hp: 22, r: 10, speed: 185, dmg: 6, ai: 'chase', every: 0.8 },
+  charger: { name: '屍甲蟲', aim: 'far', hp: 70, r: 16, speed: 105, dmg: 16, ai: 'charge', reach: 290, wind: 0.65, dashSpeed: 640, dashTime: 0.4, rec: 0.9 },
+  shield: { name: '骷髏盾兵', hp: 110, r: 18, speed: 78, dmg: 14, ai: 'shield', turn: 2.0, arc: 2.2, reach: 74, wind: 0.55, swing: 1.9, rec: 0.75 },
+  spitter: { name: '吐酸蟲', aim: 'swap', hp: 45, r: 14, speed: 120, dmg: 9, ai: 'spit', keep: 340, every: 2.6, wind: 0.8, shots: 3, bulletSpeed: 470 },
+  // 爆屍：衝到身邊停下來閃紅圈，時間到就炸（炸到別的蟲也會痛）；在炸之前打死就不會炸
+  bomber: { name: '爆屍', hp: 26, r: 11, speed: 215, dmg: 20, ai: 'bomb', reach: 60, wind: 0.8, blast: 80, friendly: 25 },
+  // 墓穴蜘蛛：專跳最遠的玩家（後排），落點先出紅圈
+  leaper: { name: '墓穴蜘蛛', aim: 'far', hp: 55, r: 13, speed: 150, dmg: 15, ai: 'leap', reach: 420, wind: 0.55, air: 0.5, rec: 1.0, blast: 66 },
 };
 
-// 房間種類：航線上每次從幾間選一間（看得到裡面有什麼蟲）
-//   budget：蟲的點數倍率；picks：打完選幾張卡；offer：獎勵多幾選一；heal：回幾成血；rest：不打仗
-const ROOM_TYPES = {
-  fight: { name: '戰鬥', col: '#9fb4ff', budget: 1, picks: 2, w: 0.38, desc: '一般的蟲群' },
-  elite: { name: '精英', col: '#ff8a3d', budget: 1.5, picks: 2, offer: 1, hp: 1.25, w: 0.22, desc: '蟲比較多、比較硬；獎勵多一個選擇' },
-  rest: { name: '整修', col: '#6bff8f', picks: 1, heal: 0.6, rest: 1, w: 0.12, desc: '不打仗：回 60% 血、選 1 張卡' },
-  shop: { name: '商店', col: '#ffd84d', picks: 0, rest: 1, shop: 1, w: 0.14, desc: '不打仗：用零件買卡、全隊回血' },
-  event: { name: '事件', col: '#d090ff', picks: 0, rest: 1, event: 1, w: 0.14, desc: '不打仗：遇到一件事，全隊一起選怎麼做' },
-  boss: { name: '王', col: '#ff3d7f', picks: 2, w: 0, boss: 1 },
-};
-// 每種蟲幾點、從第幾間開始出現
+// 每種蟲幾點、從深度幾開始出現（深度＝離起點幾間＋每層 CFG.FLOOR.depthPer）
 const ENEMY_COST = { mite: { cost: 1, from: 0 }, spitter: { cost: 2.5, from: 0 }, charger: { cost: 3, from: 0 }, shield: { cost: 3.5, from: 1 }, bomber: { cost: 1.5, from: 2 }, leaper: { cost: 3, from: 4 } };
 
-// 做一間房：type 種類、depth 第幾間（0 起算）
-function makeRoom(type, depth) {
-  const T = ROOM_TYPES[type], RT = CFG.ROUTE, room = { type, depth, name: `第 ${depth + 1} 間・${T.name}` };
-  if (T.rest) return room;
-  let pts = (RT.budget + RT.budgetPer * depth) * T.budget;
+// 一間戰鬥房的蟲：kind 房間種類（floor.js 的 ROOM_KINDS）、depth 深度 → [[種類, 隻數]]
+function roomEnemies(kind, depth) {
+  const WV = CFG.WAVES;
+  let pts = (WV.budget + WV.budgetPer * depth) * (ROOM_KINDS[kind].budget || 1);
   const kinds = Object.keys(ENEMY_COST).filter(k => ENEMY_COST[k].from <= depth), list = {};
   // 每種先放一隻（有點數的話），剩下的隨機
   for (const k of shuffle(kinds.slice())) if (k !== 'mite' && pts >= ENEMY_COST[k].cost) { list[k] = 1; pts -= ENEMY_COST[k].cost; }
@@ -39,30 +28,16 @@ function makeRoom(type, depth) {
     const ok = kinds.filter(k => ENEMY_COST[k].cost <= pts), k = pick(ok);
     list[k] = (list[k] || 0) + 1; pts -= ENEMY_COST[k].cost;
   }
-  room.list = Object.entries(list);
-  return room;
-}
-const bossRoom = (ch, depth) => { const C = CFG.CHAPTERS[ch] || CFG.CHAPTERS[0]; return { type: 'boss', boss: C.boss, name: BOSSES[C.boss].name, depth, ch }; };
-// 下一間的選項（不重複種類；每章第一間只給戰鬥、精英）：ch 第幾章、inCh 這章第幾間、depth 全部第幾間
-function makeChoices(ch, inCh, depth) {
-  if (inCh >= CFG.CHAPTERS[ch].rooms) return [bossRoom(ch, depth)];
-  const out = [], used = new Set();
-  for (let tries = 0; out.length < CFG.ROUTE.choices && tries < 30; tries++) {
-    let r = Math.random(), type = 'fight';
-    for (const [k, T] of Object.entries(ROOM_TYPES)) { if (r < T.w) { type = k; break; } r -= T.w; }
-    if (used.has(type) || (inCh === 0 && ROOM_TYPES[type].rest)) continue;
-    used.add(type); out.push(makeRoom(type, depth));
-  }
-  return out;
+  return Object.entries(list);
 }
 const roomList = room => (room.list || []).map(([k, n]) => `${ENEMIES[k].name}×${n}`).join('、');
 
-// 敵人找目標：被戰吼嘲諷的打守衛；不然照表上的 aim：
-//   'far' 找最遠的（衝撞蟲專衝後排，遠程不能一直躲在隊友後面）；'swap' 每幾秒隨機換一個；沒寫就打最近的
+// 敵人找目標：被戰吼嘲諷的打守墓騎士；不然照表上的 aim：
+//   'far' 找最遠的（屍甲蟲專衝後排，遠程不能一直躲在隊友後面）；'swap' 每幾秒隨機換一個；沒寫就打最近的
 const AIM_SWAP = 4;
 function enemyTarget(e) {
-  if (e.taunt > 0) { const p = playerBySlot(e.tauntBy); if (p && !p.down && !p.gone) return p; }
-  const ps = alivePlayers(), T = ENEMIES[e.type] || {};
+  if (e.taunt > 0) { const p = playerBySlot(e.tauntBy); if (p && !p.down && !p.gone && p.room === W.room) return p; }
+  const ps = fighters(), T = ENEMIES[e.type] || {};
   if (!ps.length) return null;
   if (T.aim === 'far' && e.st === 'move') e.tgt = ps.reduce((b, p) => (dist(p, e) > dist(b, e) ? p : b)).slot;
   else if (T.aim === 'swap' && !((e.tgtT -= 1 / 60) > 0)) { e.tgt = pick(ps).slot; e.tgtT = AIM_SWAP; }
@@ -90,7 +65,7 @@ const ENEMY_AI = {
       if (e.t >= T.wind) { e.st = 'act'; e.t = 0; }
     } else if (e.st === 'act') {
       walk(e, e.a, T.dashSpeed, dt);
-      for (const p of alivePlayers()) if (!e.hit[p.slot] && dist(p, e) < p.r + e.r) { if (hurtPlayer(p, T.dmg, e)) { e.hit[p.slot] = 1; pushPlayer(p, e.x, e.y, 420); } }
+      for (const p of fighters()) if (!e.hit[p.slot] && dist(p, e) < p.r + e.r) { if (hurtPlayer(p, T.dmg, e)) { e.hit[p.slot] = 1; pushPlayer(p, e.x, e.y, 420); } }
       if (e.t >= T.dashTime || e.bumped) { e.st = 'rec'; e.t = 0; }
     } else if (e.t >= T.rec) { e.st = 'move'; e.cd = 1.2; }
   },
@@ -104,7 +79,7 @@ const ENEMY_AI = {
     } else if (e.st === 'wind') {
       if (e.t >= T.wind) {
         e.st = 'act'; e.t = 0;
-        for (const p of alivePlayers()) if (dist(p, e) < T.reach + p.r + 6 && Math.abs(angDiff(e.a, angTo(e, p))) < T.swing / 2) hurtPlayer(p, T.dmg, e);
+        for (const p of fighters()) if (dist(p, e) < T.reach + p.r + 6 && Math.abs(angDiff(e.a, angTo(e, p))) < T.swing / 2) hurtPlayer(p, T.dmg, e);
         emitFx({ k: 'eswing', x: Math.round(e.x), y: Math.round(e.y), a: +e.a.toFixed(2), r: T.reach, arc: T.swing });
       }
     } else if (e.st === 'act') { if (e.t > 0.1) { e.st = 'rec'; e.t = 0; } }
@@ -152,8 +127,8 @@ function enemyShoot(e, a, speed, dmg, r) {
 }
 
 function spawnEnemy(type, x, y) {
-  const T = ENEMIES[type], room = curRoom(), hp = Math.round(T.hp * W.hpMul * (1 + CFG.ROUTE.hpPerRoom * (room ? room.depth : 0)) * (room && ROOM_TYPES[room.type] && ROOM_TYPES[room.type].hp || 1));
-  const e = newEnemy({ type, x, y, r: T.r, hp, maxhp: hp, spawnT: 0.8, elite: room && room.type === 'elite' ? 1 : 0 });
+  const T = ENEMIES[type], room = fightRoom(), hp = Math.round(T.hp * W.hpMul * (1 + CFG.WAVES.hpPerDepth * (room ? room.depth : 0)) * (room && ROOM_KINDS[room.kind].hp || 1));
+  const e = newEnemy({ type, x, y, r: T.r, hp, maxhp: hp, spawnT: 0.8, elite: room && room.kind === 'elite' ? 1 : 0 });
   W.enemies.push(e);
   return e;
 }
@@ -163,19 +138,19 @@ function newEnemy(o) {
 
 // 房間的蟲：人越多隻數越多，打亂後分批出來
 function roomQueue(room) {
-  const n = W.players.length, list = [], more = room.more || 1;
-  for (const [type, k] of room.list) for (let i = 0; i < Math.round(k * (1 + CFG.ROUTE.perPlayer * (n - 1)) * more); i++) list.push(type);
+  const n = W.players.length, list = [];
+  for (const [type, k] of room.list) for (let i = 0; i < Math.round(k * (1 + CFG.WAVES.perPlayer * (n - 1))); i++) list.push(type);
   return shuffle(list);
 }
 // 從場地邊緣、離玩家遠的地方生出來
 function spawnBatch() {
-  const RT = CFG.ROUTE, n = Math.min(W.pending.length, RT.batch);
+  const n = Math.min(W.pending.length, CFG.WAVES.batch);
   for (const type of W.pending.splice(0, n)) {
     let best = null;
     for (let tries = 0; tries < 12; tries++) {
       const side = Math.floor(Math.random() * 4);
       const x = side === 0 ? 60 : side === 1 ? A.w - 60 : rand(80, A.w - 80), y = side === 2 ? 60 : side === 3 ? A.h - 60 : rand(80, A.h - 80);
-      const far = Math.min(...W.players.map(p => Math.hypot(p.x - x, p.y - y)));
+      const far = Math.min(...W.players.filter(p => p.room === W.room).map(p => Math.hypot(p.x - x, p.y - y)));
       if (!best || far > best.far) best = { x, y, far };
       if (far > 420) break;
     }

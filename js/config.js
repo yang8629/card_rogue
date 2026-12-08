@@ -1,11 +1,17 @@
-// 機關盡出 · config.js：所有數值（說明文字從這些數字產生），和共用的小工具
+// DECKSTRIKE · config.js：所有數值（說明文字從這些數字產生），和共用的小工具
 'use strict';
 
 const CFG = {
   ARENA: { w: 1600, h: 1000 },
+  // 畫面（只影響怎麼畫，不影響計算）：tilt 斜著看的程度，地面的上下壓成幾倍（1 = 正上方往下看；學 Sephiria 的斜俯視）
+  //   pixel：世界先畫在小一號的畫布上、每格放大成幾個畫面點（像素感，學 Sephiria；1 = 不要像素感），字另外用原本的解析度畫
+  VIEW: { tilt: 0.72, pixel: 3 },
   PILLARS: [[380, 300, 42], [1220, 300, 42], [380, 700, 42], [1220, 700, 42]],   // 場上的柱子 [x, y, 半徑]：擋人、擋子彈
-  NET: { rate: 1 / 30, prefix: 'bossdump-proto-v2-', codeChars: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', codeLen: 4 },
+  NET: { rate: 1 / 30, prefix: 'bossdump-proto-v3-', codeChars: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', codeLen: 4 },
   MAX_PLAYERS: 4,
+  // 模擬固定每步 step 秒（每台電腦畫面快慢不同，算出來要一樣）；一幀最多補 maxLag 秒；
+  //   分頁在背景時瀏覽器會停掉 requestAnimationFrame，改成每 bgEvery 秒推一次（跟送快照一樣快）、最多補 bgLag 秒（房主切走，隊友的世界不能停）
+  SIM: { step: 1 / 60, maxLag: 0.25, bgEvery: 1 / 30, bgLag: 2 },
   COLORS: ['#4fd1ff', '#ffa94d', '#8cf06a', '#ff6bd6'],
   PLAYER: { r: 16, hitInv: 0.5, dash: { speed: 820, time: 0.17, cd: 0.85, inv: 0.26 }, actSlow: 0.35, buffer: 0.3 },   // buffer：太早按的左鍵／右鍵／衝刺先記住，這麼多秒內能出就出
   // 共用狀態
@@ -19,32 +25,36 @@ const CFG = {
   REVIVE: { r: 70, time: 2.2, hp: 0.4, inv: 1.5 },
   HP_PER_PLAYER: 0.4,                // 敵人血量：每多一個玩家 +40%
   WAVE_GAP: 2.2,                     // 清完一波到下一波的間隔（秒）
-  // 打法型（types.js）：型 Lv1 ×base、每升一級 +per；連段倍率換型 +step、同型 −step（×1～max），hold 秒沒打出型就歸零
-  //   sweep.n 掃要打中幾隻；chase.n 追從第幾下算、gap 秒沒打就重算；counter.t 衝刺後幾秒內算反；
-  //   slam：被打退後 t 秒內撞牆、撞的時候還要有 speed 以上的速度，撞牆再受 dmg 傷害；練了這型擊退 ×kb（不然根本推不到牆）
-  //   mod：招式加工的數字（拉長 ext 倍、角度 extArc 倍；切割多的一段距離 segDist、傷害 segDmg；旋轉 spinR 半徑、spinDmg 傷害、spinRange 範圍）
-  TYPES: {
-    lv: { base: 1.5, per: 0.5 },
-    combo: { step: 0.25, max: 3, hold: 3 },
-    sweep: { n: 3 }, chase: { n: 4, gap: 1.5 }, counter: { t: 1.0 }, slam: { t: 0.6, speed: 40, dmg: 14, kb: 2.5 },
-    executeHp: 0.3,
-    mod: { ext: 1.25, extArc: 1.15, segDist: 0.6, segDmg: 0.7, spinR: 95, spinDmg: 0.6, spinRange: 0.9 },
+  // 房間裡的蟲：點數 budget＋budgetPer×深度，人越多隻數越多（每多一人 ×perPlayer），分批出來（場上少於 batchMin 隻就放下一批，每批最多 batch 隻）
+  WAVES: { perPlayer: 0.7, budget: 7, budgetPer: 2.2, batch: 9, batchMin: 3, hpPerDepth: 0.06 },
+  // 牌（cards.js）：牌組最少幾張（刪牌不能低於這個）、看得到後面幾張、起手式（遺物）停手幾秒回到第一張
+  DECK: { min: 2, preview: 1, reset: 1.5 },
+  // 連擊（特性）：chainMax 最多存幾層、chainDmg 用掉時每層加幾點傷害
+  // 給隊友（接力、充能）：giftR 給多遠內的隊友、giftCd 右鍵冷卻少幾秒（連擊一次給 1 層）
+  // 蓄爆 primeMax 最多存幾層、primePer 每層讓下一次右鍵引爆每層毒多幾點；上甲 plateArm 打中給幾點護甲；甲擊 slamMul 每點護甲變成幾點傷害
+  // 特性的數字：maxTr 一張牌最多幾個特性；spin 轉一圈（半徑、傷害倍率、打中後幾秒）；fly 飛出去（距離、寬、傷害倍率、速度）；
+  //   back 迴旋鏢回來（幾秒後）；fan3 千刃的張角；step 往前踏的距離；hop 往後跳（距離、秒、無敵秒）；twice 多打一次（幾秒後、傷害倍率）；
+  //   parry 格擋（出手時無敵幾秒）；kb／kbStun 擊退的力道、小怪暈幾秒；stun 暈的秒數；vuln 破甲上幾秒易傷；pierce 貫穿的距離倍率；big 收尾的範圍倍率
+  CARD: {
+    maxTr: 3, chainMax: 5, chainDmg: 8, giftR: 300, giftCd: 1, primeMax: 5, primePer: 1, plateArm: 8, slamMul: 1, spinR: 95, spinDmg: 0.6, spinAt: 0.1, flyLen: 300, flyW: 22, flyDmg: 0.7, flySpeed: 1000, backAt: 0.42, fan3: 0.35,
+    step: 95, hop: 140, hopT: 0.16, hopInv: 0.3, twiceAt: 0.14, twiceDmg: 0.6, parry: 0.3, kb: 200, kbStun: 0.35, stun: 0.9, vuln: 3, pierce: 1.25, big: 2, heavyMul: 2,   // heavyMul：重箭（一輪最後一張）傷害倍率
+    // 出招方式（牌本身的，融合跟著主牌）：hold 蓄力最久幾秒、蓄滿傷害多幾倍、範圍多幾倍；tri 三段的第二、三下在第幾秒、傷害倍率（第三下重擊）；
+    //   lunge 突進衝多遠；stance 架勢擺多久、被打到反擊的傷害倍率；fuse 埋設落地後幾秒炸
+    holdT: 1.0, holdMul: 1, holdRange: 0.35, triAt: [0.11, 0.24], triDmg: [0.8, 1.6], lunge: 170, stance: 0.8, counterMul: 2.2, fuse: 0.7,
+    // 代價（特性，不扣血）：cost 有代價的牌傷害倍率；stiff 硬直多停幾秒；expose 破綻幾秒、被打多扣幾倍；purgeMul 清空的傷害倍率
+    //   lead 先手（一輪第一張）動作時間倍率；pull 拉近的力道；stunPart 斬彈：砍掉子彈
+    cost: 1.5, stiff: 0.45, expose: 2, exposeMul: 1.5, purgeMul: 1.7, lead: 0.5, pull: 190,
   },
-  // 工廠＝升級：每次回母艦三選一拿卡片（型升級、條件加成、招式加工），拿了就一直在
-  FAC: {
-    offer: 3,                        // 每次幾選一（每間房選幾張看 ROOM_TYPES.picks）
-    firstPicks: 2,                   // 開局選幾張（第一張一定是起始的型）
-    weight: { lv: 0.42, bonus: 0.33, mod: 0.25 },   // 卡片是哪一種的機率
-    rare: 0.35,                      // 改規則的加成出現的機會（相對）
-    heal: 0.3,                       // 進工廠回幾成血（倒地的會站起來）
-    parts: { fight: 5, elite: 9, boss: 12 }, partsPer: 0.5,   // 打完房間全隊拿到的零件（每多一人 +50%）
-    reroll: 2,                       // 重抽獎勵要幾個零件
-    shop: { items: 4, price: { lv: 5, bonus: 7, mod: 6 }, heal: 6, healPct: 0.4 },   // 商店：幾張卡、價錢；全隊回血
+  // 地圖（floor.js）：每層有哪些房間各幾間（另外有起點、王房、一間密室）；depthPer：每下一層，蟲的強度算深幾間
+  FLOOR: { rooms: { fight: 4, elite: 1, chest: 1, fusion: 1, rest: 1, shop: 1 }, depthPer: 5 },
+  FLOORS: [{ boss: 'mother' }, { boss: 'worm' }],
+  // 一局：offer 拿牌幾選一、relicOffer 遺物幾選一、fightOffer 打完戰鬥房有幾成機會拿牌；gold 打完房間每人拿多少金幣；price 商店價錢；
+  //   restHeal 休息回幾成血；floorHeal 往下一層時每人回幾成血（倒地的也站起來）；clearRevive 清完房間倒地的人站起來時的血；doorWait 精英／王房把全隊拉進來、往下一層的倒數；soloWait 自己走門、地圖傳送的倒數；intro 進戰鬥房幾秒後出怪；
+  //   door 門的寬度；objR 離房間中間的東西多近能按 E；crackR 離裂牆多近揮刀能打開
+  RUN: {
+    offer: 3, relicOffer: 2, fightOffer: 0.5, gold: { fight: 10, elite: 18, boss: 30 }, price: { card: 25, remove: 30, fuse: 35 }, shopCards: 3,
+    restHeal: 0.5, floorHeal: 0.5, clearRevive: 0.3, doorWait: 2.5, soloWait: 0.4, intro: 1.2, door: 130, objR: 110, crackR: 150,
   },
-  // 航線：打王前有幾間房，每次從幾個選一個；房間裡的蟲分批出來（場上少於 batchMin 隻就放下一批，每批最多 batch 隻）
-  // 章：每章幾間房、章末打哪隻王（boss.js 的 BOSSES）
-  CHAPTERS: [{ rooms: 5, boss: 'mother' }, { rooms: 5, boss: 'worm' }],
-  ROUTE: { perPlayer: 0.7, choices: 3, budget: 7, budgetPer: 2.2, batch: 9, batchMin: 3, hpPerRoom: 0.06 },
 };
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
