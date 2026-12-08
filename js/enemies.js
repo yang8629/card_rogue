@@ -70,9 +70,8 @@ const ENEMY_AI = {
     } else if (e.t >= T.rec) { e.st = 'move'; e.cd = 1.2; }
   },
   shield(e, T, t, dt) {
-    // 轉身很慢：繞到側面就打得到
-    const want = angTo(e, t);
-    e.a += clamp(angDiff(e.a, want), -T.turn * dt, T.turn * dt);
+    // 只在走路時慢慢轉身：繞到側面打得到，攻擊中繞過去躲得掉
+    if (e.st === 'move') e.a += clamp(angDiff(e.a, angTo(e, t)), -T.turn * dt, T.turn * dt);
     if (e.st === 'move') {
       if (dist(e, t) > T.reach - 10) walk(e, e.a, T.speed, dt);
       if (dist(e, t) < T.reach + t.r && e.cd <= 0) { e.st = 'wind'; e.t = 0; }
@@ -142,9 +141,10 @@ function roomQueue(room) {
   for (const [type, k] of room.list) for (let i = 0; i < Math.round(k * (1 + CFG.WAVES.perPlayer * (n - 1))); i++) list.push(type);
   return shuffle(list);
 }
-// 從場地邊緣、離玩家遠的地方生出來
+// 從場地邊緣、離玩家遠的地方生出來；帶著經驗（這種蟲的點數，人多隻數多所以照人數攤：升級快慢跟人數無關）
+//   王生出來的蟲不走這裡、沒有經驗（不然打王可以一直刷）
 function spawnBatch() {
-  const n = Math.min(W.pending.length, CFG.WAVES.batch);
+  const n = Math.min(W.pending.length, CFG.WAVES.batch), share = 1 + CFG.WAVES.perPlayer * (W.players.length - 1);
   for (const type of W.pending.splice(0, n)) {
     let best = null;
     for (let tries = 0; tries < 12; tries++) {
@@ -154,7 +154,7 @@ function spawnBatch() {
       if (!best || far > best.far) best = { x, y, far };
       if (far > 420) break;
     }
-    spawnEnemy(type, best.x, best.y);
+    spawnEnemy(type, best.x, best.y).xp = ENEMY_COST[type].cost / share;
   }
 }
 

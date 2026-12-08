@@ -65,6 +65,10 @@ function star(ctx, x, y, s, col) {
 
 // 每個特性：over＝畫在牌圖上（g＝這一刀的幾何），icon＝徽章的小圖示（畫在 s×s 的方格裡）
 const TRAIT_ART = {
+  orb: {
+    over(ctx, g, col) { for (const [dx, dy, r] of [[22, -26, 6], [34, -10, 4.5], [12, -40, 4]]) { ctx.fillStyle = col; ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.arc(g.x + dx, g.y + dy, r * 1.8, 0, 7); ctx.fill(); ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(g.x + dx, g.y + dy, r, 0, 7); ctx.fill(); } },
+    icon(ctx, s, col) { ctx.fillStyle = col; ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.arc(s * 0.5, s * 0.5, s * 0.45, 0, 7); ctx.fill(); ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(s * 0.5, s * 0.5, s * 0.26, 0, 7); ctx.fill(); },
+  },
   // 接力：往旁邊遞出去的箭頭
   rally: {
     over(ctx, g, col) { arrow(ctx, g.x + 10, g.y - 10, g.x + 38, g.y - 22, col); arrow(ctx, g.x - 10, g.y - 10, g.x - 38, g.y - 22, col); },

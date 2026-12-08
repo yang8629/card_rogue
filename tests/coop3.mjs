@@ -46,7 +46,7 @@ check(st.every(s => s.screen === 'fight' && s.n === 3 && s.room === 'start'), '�
 // 三個人各自走進同一個門（每個人只帶自己過去）
 await wait(800);
 const d1 = await host.evaluate(() => openDoors(myRoom()).find(d => Run.rooms[myRoom().doors[d]].kind === 'fight'));
-for (const pg of all) await pg.evaluate(d => { const p = playerBySlot(Net.mySlot), dp = doorPos(d); p.x = clamp(dp.x, 17, A.w - 17); p.y = clamp(dp.y, 17, A.h - 17); }, d1);
+for (const pg of all) await pg.evaluate(d => { const p = playerBySlot(Net.mySlot), dp = doorEnd(d); p.x = dp.x; p.y = dp.y; }, d1);
 await wait(1500);
 const rm = await Promise.all(all.map(pg => pg.evaluate(() => myRoom().kind + ':' + myRoom().id)));
 check(rm.every(x => x === rm[0] && x.startsWith('fight')), '三人走進門 → 三邊都到戰鬥房：' + rm.join(','));
@@ -90,7 +90,8 @@ const bh = await m2.evaluate(() => ({ hp: W.boss && W.boss.maxhp, want: BOSSES.m
 check(bh.hp === bh.want, '3 人時蟲母的血量：' + JSON.stringify(bh));
 await host.evaluate(() => { W.boss.hp = 0; });
 await wait(800);
-await host.evaluate(() => { const p = playerBySlot(1); p.x = A.w / 2; p.y = A.h / 2; });
+// 跳洞的人要先把遺物選完（沒選踩洞會跳出選牌畫面）；2P、3P 沒選的跟著到下一層
+await host.evaluate(() => { while (Run.offers[1].length) runOp(1, { k: 'pick', n: 0, c: 0 }); RoomUI.close(); const p = playerBySlot(1); p.x = A.w / 2; p.y = A.h / 2; });
 await wait(3600);
 const fl = await Promise.all(all.map(pg => pg.evaluate(() => Run.floor + ':' + myRoom().kind)));
 check(fl.every(x => x === '1:start'), '房主跳進洞 → 三邊都到第 2 層：' + fl.join(','));

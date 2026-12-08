@@ -1,6 +1,6 @@
 // 兩個 Chrome 分頁真的連線（PeerJS 公用伺服器，要有網路）：
 //   選角色 → 兩邊同一張地圖 → 隊友走進門、全隊倒數一起過去 → 隊友翻牌出招（房主算傷害、易傷算誰的）→ 飛出去的刀光也算 →
-//   守墓騎士戰吼給隊友力量 → 吃隊友的易傷算「幫隊友多打」→ 清完兩邊都拿金幣 → 隊友按 E 開寶箱、在自己面板選牌，房主那邊牌組跟著變 →
+//   守墓騎士衝撞（戰吼升級）給隊友力量 → 吃隊友的易傷算「幫隊友多打」→ 清完兩邊都拿金幣 → 隊友按 E 開寶箱、在自己面板選牌，房主那邊牌組跟著變 →
 //   隊友在融合台融合 → 隊友對裂牆揮刀打開密室 → 王 → 隊友跳進洞、兩邊到第 2 層 → 結算 → 再打一次
 //   node coop.mjs
 import puppeteer from 'puppeteer-core';
@@ -48,7 +48,7 @@ check(await mate.evaluate(() => { const st = ch => CHARS[ch].start.flatMap(([k, 
 // 隊友自己走進門（往戰鬥房）：只有隊友過去，房主留在起點；房主再走同一個門進去幫忙
 const doorTo = (pg, kind) => pg.evaluate(k => openDoors(myRoom()).find(d => Run.rooms[myRoom().doors[d]].kind === k) || null, kind);
 async function mateWalk(d) {
-  await mate.evaluate(d => { const p = playerBySlot(Net.mySlot), dp = doorPos(d); p.x = clamp(dp.x, 17, A.w - 17); p.y = clamp(dp.y, 17, A.h - 17); }, d);
+  await mate.evaluate(d => { const p = playerBySlot(Net.mySlot), dp = doorEnd(d); p.x = dp.x; p.y = dp.y; }, d);
 }
 await wait(800);
 const d1 = await doorTo(mate, 'fight');
@@ -62,7 +62,7 @@ await wait(1200);
 check(await host.evaluate(() => W.room != null && W.enemies.length > 0 && Run.rooms[W.room].kind === 'fight'), '隊友一個人開打：怪出來了');
 await host.screenshot({ path: path.join(OUT, 'coop_先進去打_房主在起點.png') });
 await mate.screenshot({ path: path.join(OUT, 'coop_先進去打_隊友在打.png') });
-await host.evaluate(d => { const p = playerBySlot(1), dp = doorPos(d); p.x = clamp(dp.x, 17, A.w - 17); p.y = clamp(dp.y, 17, A.h - 17); }, d1);
+await host.evaluate(d => { const p = playerBySlot(1), dp = doorEnd(d); p.x = dp.x; p.y = dp.y; }, d1);
 await wait(1200);
 check(await mate.evaluate(() => W.players.every(p => p.room === W.room)), '房主走同一個門進來幫忙 → 兩人在同一間');
 
@@ -73,7 +73,7 @@ await wait(400);
 await host.evaluate(() => { const p = playerBySlot(1); p.x = 760; p.y = 600; const e = spawnEnemy('mite', 860, 600); e.hp = e.maxhp = 3000; e.spawnT = 0; e.id = 777; });
 await wait(600);
 const toScreen = (pg, x, y) => pg.evaluate((x, y) => R.toScreen(x, y), x, y);
-// 隊友的牌組換成破甲斬：翻牌出招、上易傷
+// 隊友的牌組換成易傷斬：翻牌出招、上易傷
 await host.evaluate(() => { Run.decks[2] = [makeCard('rend'), makeCard('rend')]; Run.changed(); });
 await wait(500);
 let s = await toScreen(mate, 860, 600);
@@ -82,7 +82,7 @@ for (let i = 0; i < 8; i++) { await host.evaluate(() => { const e = enemyById(77
 await mate.mouse.up(); await wait(400);
 const e1 = await host.evaluate(() => { const e = enemyById(777); return { hp: Math.round(e.hp), vuln: +e.vuln.toFixed(1), vulnBy: e.vulnBy, played: W.stats[2].played }; });
 check(e1.hp < 3000, `隊友在自己電腦翻牌出招，房主那邊的怪掉血（剩 ${e1.hp}）`);
-check(e1.vulnBy === 2 && (e1.played.rend || 0) > 0, `隊友的破甲斬：易傷算隊友上的、房主記到翻了幾張：${JSON.stringify(e1.played)}`);
+check(e1.vulnBy === 2 && (e1.played.rend || 0) > 0, `隊友的易傷斬：易傷算隊友上的、房主記到翻了幾張：${JSON.stringify(e1.played)}`);
 // 飛出去的刀光：怪放在 250 外，只有刀光打得到；房主那邊也畫得出隊友的刀光
 await host.evaluate(() => { const c = makeCard('toss'); Run.decks[2] = [c]; Run.changed(); const e = enemyById(777); e.x = 1060; e.y = 600; e.hp = 3000; });
 await wait(500);
@@ -94,11 +94,31 @@ const flyHp = await host.evaluate(() => Math.round(enemyById(777).hp));
 check(flyHp < 3000, `隊友的投擲：飛出去的刀光打到 250 外的怪（剩 ${flyHp}）`);
 check(seenFly, '房主的畫面看得到隊友飛出去的刀光');
 await mate.screenshot({ path: path.join(OUT, 'coop_隊友畫面.png') });
-// 房主（守墓騎士）戰吼：隊友拿到力量
-s = await toScreen(host, 1060, 600); await host.mouse.move(s.x, s.y);
+// 光球（驅魔神官的特性）：房主那邊掉在隊友旁邊 → 隊友畫面看得到；受傷的隊友走過去撿，房主算回血、兩邊都不見
+await host.evaluate(() => { const q = playerBySlot(2); q.hp = 50; W.orbs.push({ id: 7001, slot: 1, rm: q.room, x: q.x + 200, y: q.y, t: 0 }); });
+await wait(500);
+const orbSeen = await mate.evaluate(() => W.orbs.some(o => o.id === 7001));
+await mate.keyboard.down('d'); await wait(900); await mate.keyboard.up('d'); await wait(500);
+const orbGot = await host.evaluate(() => ({ hp: Math.round(playerBySlot(2).hp), left: W.orbs.length }));
+const orbGone = await mate.evaluate(() => W.orbs.length);
+await mate.keyboard.down('a'); await wait(900); await mate.keyboard.up('a'); await wait(300);   // 走回去
+check(orbSeen && orbGot.hp > 50 && orbGot.left === 0 && orbGone === 0, `光球：隊友看得到、走過去撿到回血（${JSON.stringify(orbGot)}，隊友那邊剩 ${orbGone}）`);
+// 墓碑：房主那邊放的，隊友看得到；隊友在自己電腦走路會被擋住
+const sq = await host.evaluate(() => { const q = playerBySlot(2); W.stones.push({ id: 7100, slot: 1, rm: q.room, x: q.x + 80, y: q.y, r: CFG.CARD.stoneR, t: 0, life: 9 }); return { x: q.x + 80, y: q.y }; });
+await wait(400);
+await mate.keyboard.down('d'); await wait(600); await mate.keyboard.up('d'); await wait(200);
+const sb = await mate.evaluate(s => { const p = playerBySlot(Net.mySlot); return { seen: W.stones.some(x => x.id === 7100), d: Math.round(Math.hypot(p.x - s.x, p.y - s.y)), need: CFG.CARD.stoneR + p.r - 2 }; }, sq);
+check(sb.seen && sb.d >= sb.need, `墓碑：隊友看得到、往前走被擋住（離墓碑 ${sb.d}）`);
+await host.evaluate(() => { W.stones = []; });
+await mate.keyboard.down('a'); await wait(300); await mate.keyboard.up('a'); await wait(200);
+// 房主（守墓騎士）拿了右鍵升級「戰吼」，朝隊友衝撞，停下來時吼：隊友拿到力量
+// 從隊友後面 200 衝過去：停在隊友前面 100，吼得到隊友、撞不到右邊的測試怪
+const mp = await host.evaluate(() => { Run.ups[1].push('roar'); Run.changed(); const q = playerBySlot(2), p = playerBySlot(1); p.x = q.x - 200; p.y = q.y; return { x: q.x, y: q.y }; });
+await wait(200);
+s = await toScreen(host, mp.x, mp.y); await host.mouse.move(s.x, s.y);
 await host.mouse.down({ button: 'right' }); await host.mouse.up({ button: 'right' }); await wait(500);
 const str = await mate.evaluate(() => playerBySlot(2).str);
-check(str >= 2, `守墓騎士戰吼 → 隊友那邊看到自己有力量 ${str}`);
+check(str >= 2, `守墓騎士衝撞＋戰吼升級 → 隊友那邊看到自己有力量 ${str}`);
 // 房主盾擊吃到隊友上的易傷 → 隊友的「幫隊友多打」增加
 const ep = await host.evaluate(() => { const e = enemyById(777); e.vuln = 3; e.vulnBy = 2; const p = playerBySlot(1); p.x = e.x - 40; p.y = e.y; return { x: e.x, y: e.y }; });
 await wait(100);
@@ -107,6 +127,11 @@ await host.mouse.down(); await wait(700); await host.mouse.up(); await wait(300)
 const assist = await host.evaluate(() => Math.round(W.stats[2].assist));
 check(assist > 0, `守墓騎士打中竊影者上過易傷的怪 → 竊影者「幫隊友多打」${assist}`);
 await host.screenshot({ path: path.join(OUT, 'coop_房主畫面.png') });
+// 經驗：房主那邊打死一隻房間的怪剛好升級 → 隊友看到等級、經驗條、自己也排到一個拿牌
+const xp0 = await host.evaluate(() => { const e = W.enemies.find(x => !x.dead); if (!e) return null; e.xp = 1; Run.xp = xpNeed(Run.lv) - 0.01; e.hp = 1; hitEnemy(e, 99, 1, { ignoreShield: 1 }); return Run.lv; });
+await wait(700);
+const xpM = await mate.evaluate(() => [Run.lv, +Run.xp.toFixed(2), Run.offers[2].filter(o => o.k === 'card').length]);
+check(xp0 === 1 && xpM[0] === 1 && xpM[2] === 1, '打怪升級 → 隊友那邊看到 Lv、經驗，自己也有一個拿牌：' + JSON.stringify(xpM));
 // 清完：兩邊都拿金幣
 await host.evaluate(() => { for (const e of W.enemies) { e.hp = 0; e.dead = true; } W.pending = []; { const r = fightRoom(); if (r) { r.step = ROOM_FLOW[r.kind].indexOf('waves'); W.stepOn = true; } } });
 await wait(800 + 1000 * 2.2);
@@ -166,7 +191,13 @@ check(await mate.evaluate(() => W.boss && W.boss.kind === 'mother'), '隊友看�
 await host.evaluate(() => { W.boss.hp = 0; });
 await wait(800);
 check(await mate.evaluate(() => !!myRoom().stairs && Run.offers[2].some(o => o.k === 'relic')), '打倒蟲母 → 隊友看到中間的洞、拿到遺物三選一');
+// 遺物還沒選就踩洞：不會掉下去，隊友自己的選牌畫面跳出來；選了再踩才往下
 await mate.evaluate(() => { const p = playerBySlot(2); p.x = A.w / 2; p.y = A.h / 2; });
+await wait(1200);
+const owe = await Promise.all([host.evaluate(() => [Run.floor, !!playerBySlot(2).go]), mate.evaluate(() => RoomUI.on)]);
+check(owe[0][0] === 0 && !owe[0][1] && owe[1], '隊友沒選遺物就踩洞 → 不會往下、隊友的選牌畫面跳出來：' + JSON.stringify(owe));
+await mate.evaluate(() => document.querySelector('[data-pick="0,0"]').click()); await wait(700);
+await mate.evaluate(() => { RoomUI.close(); const p = playerBySlot(2); p.x = A.w / 2; p.y = A.h / 2; p.askT = 0; });
 await wait(3600);
 const fl = await Promise.all([host, mate].map(pg => pg.evaluate(() => Run.floor + ':' + myRoom().kind)));
 check(fl.every(x => x === '1:start'), '隊友跳進洞 → 兩邊都到第 2 層：' + fl.join(','));

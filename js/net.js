@@ -79,7 +79,8 @@ const Net = {
     const p = playerBySlot(q.slot);
     if (!p || W.mode !== 'fight') return;
     if (m.t === 'in') {
-      if (!p.down) { p.x = clamp(+m.x || 0, 0, A.w); p.y = clamp(+m.y || 0, 0, A.h); }
+      const H = CFG.RUN.hall + 80;
+      if (!p.down && (m.rm == null || m.rm === p.room)) { p.x = clamp(+m.x || 0, -H, A.w + H); p.y = clamp(+m.y || 0, -H, A.h + H); }
       p.aim = +m.a || 0; p.dInv = +m.di || 0; p.stance = m.st ? 1 : 0;
     } else if (m.t === 'act') applyAct(p, m.m);           // 隊友的招打中誰
     else if (m.t === 'prep') emitFx({ k: 'prep', s: p.slot, m: m.m === 'stance' ? 'stance' : 'hold', x: +m.x || p.x, y: +m.y || p.y });   // 隊友開始蓄力／擺架勢：轉給其他人畫
@@ -111,7 +112,7 @@ const Net = {
     if (this.role === 'host') { const s = packSnap(this.fxBuf); this.fxBuf = []; this.broadcast(s); }
     else {
       const p = playerBySlot(this.mySlot);
-      if (p) this.send({ t: 'in', x: Math.round(p.x), y: Math.round(p.y), a: +p.aim.toFixed(3), di: +(p.dInv || 0).toFixed(2), st: p.stance ? 1 : 0 });
+      if (p) this.send({ t: 'in', rm: p.room, x: Math.round(p.x), y: Math.round(p.y), a: +p.aim.toFixed(3), di: +(p.dInv || 0).toFixed(2), st: p.stance ? 1 : 0 });
     }
   },
   queueFx(ev) { if (this.role === 'host' && this.peers.length && this.fxBuf.length < 300) this.fxBuf.push(ev); },
@@ -130,15 +131,19 @@ function packSnap(fx) {
     e: W.enemies.map(packEnemy),
     b: b ? packEnemy(b).concat([b.phase, b.m ? b.m.id : '', b.m ? b.m.st : '', b.m ? r2(b.m.t) : 0, b.m && b.m.a != null ? r2(b.m.a) : 0, b.kind, b.under ? 1 : 0]) : null,
     eb: W.eb.map(e => [r1(e.x), r1(e.y), r1(e.vx), r1(e.vy), e.r]),
+    ob: W.orbs.map(o => [o.id, r1(o.x), r1(o.y), o.rm, r2(o.t)]),   // 隊友要畫、要判斷能不能祈禱
+    sn: W.stones.map(s => [s.id, r1(s.x), r1(s.y), s.rm, s.r, r2(s.t), s.life]),   // 隊友自己電腦算走路要被擋
     lo: W.lobs.map(o => [o.id, r1(o.x0), r1(o.y0), r1(o.x1), r1(o.y1), r2(o.t), r2(o.dur), o.slot, o.key, r2(o.fz || 0)]),
     tg: W.tele.map(c => [c.id, r1(c.x), r1(c.y), c.r, r2(c.t), c.dur]),
     st: W.mode === 'end' ? W.stats : undefined,
+    xp: [r2(Run.xp), Run.lv],   // 經驗條每殺一隻就變，不為它整包廣播 Run
     fx,
   };
 }
 
 function applySnap(s) {
   if (!W.players.length) return;
+  if (s.xp) { Run.xp = s.xp[0]; Run.lv = s.xp[1]; }
   W.t = s.tm; W.mode = s.mode; W.result = s.res; W.room = s.rm; W.pending = new Array(s.pd || 0).fill(0);
   for (const a of s.p) {
     const p = playerBySlot(a[0]);
@@ -156,6 +161,8 @@ function applySnap(s) {
     W.boss = b;
   } else W.boss = null;
   W.eb = s.eb.map(a => ({ x: a[0], y: a[1], vx: a[2], vy: a[3], r: a[4] }));
+  W.orbs = (s.ob || []).map(a => ({ id: a[0], x: a[1], y: a[2], rm: a[3], t: a[4] }));
+  W.stones = (s.sn || []).map(a => ({ id: a[0], x: a[1], y: a[2], rm: a[3], r: a[4], t: a[5], life: a[6] }));
   W.lobs = (s.lo || []).map(a => ({ id: a[0], x0: a[1], y0: a[2], x1: a[3], y1: a[4], t: a[5], dur: a[6], slot: a[7], key: a[8], fz: +a[9] || 0 }));
   W.tele = s.tg.map(a => ({ id: a[0], x: a[1], y: a[2], r: a[3], t: a[4], dur: a[5] }));
   if (s.st) W.stats = s.st;

@@ -49,22 +49,30 @@ const UI = {
     Lobby.sendMine();
     this.renderChars(); this.renderLobby();
   },
-  // 選角色：角色本人（畫布畫的，跟遊戲裡同一個 drawHero）、血量和速度條、起始牌組（卡片）、右鍵技能
+  // 選角色：上面一排角色，下面是選中角色的說明和牌池；牌的說明靠滑鼠移上去（#tip）
   renderChars() {
     const maxHp = Math.max(...CHAR_IDS.map(id => CHARS[id].hp)), maxSp = Math.max(...CHAR_IDS.map(id => CHARS[id].speed));
-    $('chars').innerHTML = CHAR_IDS.map(id => {
-      const c = CHARS[id];
-      const deck = c.start.map(([k, n]) => `${cardHTML(baseCard(k), 's')}<span class="n">×${n}</span>`).join('');
-      const stat = (n, v, max, col) => `<div class="stat"><span>${n}</span><i style="--v:${Math.round(v / max * 100)}%;--c:${col}"></i><span>${v}</span></div>`;
-      return `<div class="char${id === Lobby.myChar ? ' on' : ''}" data-char="${id}">
-        <div class="portrait"><canvas data-portrait="${id}" width="300" height="300" style="width:130px;height:130px"></canvas></div>
-        <div class="cn">${c.name}<small>牌池 ${c.pool.length} 種</small></div>
-        <div class="cr">${esc(c.role)}</div>
-        ${stat('血量', c.hp, maxHp, '#6bff8f')}${stat('速度', c.speed, maxSp, '#e6b450')}
-        <div class="deck">${deck}</div>
-        <div class="skill"><b>右鍵 ${c.rmb.name}</b>　${esc(c.rmbText(c.rmb))}</div>
-        <div class="skill"><b>被動</b>　${esc(c.passive.text())}</div></div>`;
-    }).join('');
+    const tabs = CHAR_IDS.map(id => `<div class="char${id === Lobby.myChar ? ' on' : ''}" data-char="${id}">
+      <canvas data-portrait="${id}" width="300" height="300" style="width:56px;height:56px"></canvas>
+      <div class="ct"><div class="cn">${CHARS[id].name}</div><div class="cr">${esc(CHARS[id].brief)}</div></div></div>`).join('')
+      + '<div class="char empty"></div>'.repeat(Math.max(0, CFG.LOBBY_SLOTS - CHAR_IDS.length));
+    const c = CHARS[Lobby.myChar];
+    const stat = (n, v, max, col) => `<div class="stat"><span>${n}</span><i style="--v:${Math.round(v / max * 100)}%;--c:${col}"></i><span>${v}</span></div>`;
+    // 一張一張排，最後一張的重箭數字才對
+    const L = c.start.flatMap(([k, n]) => Array(n).fill(k));
+    const deck = L.map((k, i) => cardHTML(baseCard(k), 's', '', '', '', { last: i === L.length - 1 })).join('');
+    const pool = c.pool.map(k => cardHTML(baseCard(k), 's')).join('');
+    $('chars').innerHTML = `<div class="char-tabs" style="--n:${Math.max(CFG.LOBBY_SLOTS, CHAR_IDS.length)}">${tabs}</div>
+      <div class="char-detail">
+        <div class="cd-side">
+          <div class="cd-name">${c.name}</div><div class="cd-role">${esc(c.role)}</div>
+          ${stat('血量', c.hp, maxHp, '#6bff8f')}${stat('速度', c.speed, maxSp, '#e6b450')}
+          <div class="skill"><b>右鍵 ${c.rmb.name}</b>　${esc(c.rmbText(c.rmb))}<br><span class="dim">升級時可能拿到：${Object.values(RMB_UPS).filter(u => u.ch === Lobby.myChar).map(u => `<i title="${esc(u.text(c.rmb))}">${u.name}</i>`).join('、')}</span></div>
+          <div class="skill"><b>被動</b>　${esc(c.passive.text())}</div>
+          <div class="cd-sec">起始牌組（照這個順序出招）</div><div class="cd-deck">${deck}</div>
+        </div>
+        <div class="cd-main"><div class="cd-sec">牌池 ${c.pool.length} 種（升級、寶箱、商店拿得到；滑鼠移到牌上看說明）</div><div class="pool">${pool}</div></div>
+      </div>`;
     for (const cv of document.querySelectorAll('[data-portrait]')) {
       const ctx = cv.getContext('2d'), id = cv.dataset.portrait;
       ctx.setTransform(5, 0, 0, 5, 0, 0);

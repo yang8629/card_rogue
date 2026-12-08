@@ -36,25 +36,29 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   ok('王房大多是死路', deadEnd >= 30, `${deadEnd}/40`);
 }
 
-// 2. 走門：只有自己過去（倒數 soloWait）、站在對面的門口；隊友留在原地；剛進來一秒內不會又被判走門
+// 2. 走門（一層是連起來的）：從門口往外走過走道，踏進隔壁就換到那間、位置接著走道（不傳送、不重擺）；隊友留在原地；剛進來一秒內不會又被判走門
 {
   const { G, W } = start(['blade', 'guard']), p = W.players[0], q = W.players[1], r0 = cur(G);
-  const d = G.openDoors(r0)[0], to = r0.doors[d], dp = G.doorPos(d);
-  p.x = dp.x; p.y = dp.y;
+  const d = G.openDoors(r0)[0], to = r0.doors[d], dp = G.doorPos(d), [dx, dy] = G.vm('DIRS')[d];
+  p.x = dp.x - dx * 40; p.y = dp.y - dy * 40;
   step(G, 1.1);   // 開局一秒內不理會
-  G.applyAct(p, { k: 'door', d });
-  ok('走進門 → 自己開始倒數', p.go && p.go.to === to && !q.go, JSON.stringify(p.go));
-  step(G, G.CFG.RUN.soloWait + 0.1);
+  const walk = () => { for (let i = 0; i < 150 && p.room === r0.id; i++) { G.stepPlayer(p, { mx: dx, my: dy, aim: 0, ax: p.x, ay: p.y }, 1 / 60); G.worldUpdate(1 / 60); } };
+  walk();
   const opp = { n: 's', s: 'n', w: 'e', e: 'w' }[d], ep = G.doorPos(opp);
-  ok('倒數完只有自己過去、站在對面的門口；隊友還在原本那間', p.room === to && q.room === r0.id && Math.hypot(p.x - ep.x, p.y - ep.y) < 200, `${p.room}/${q.room}`);
+  ok('往門外一直走：走過走道就到隔壁、站在對面的門口；隊友還在原本那間', p.room === to && q.room === r0.id && !p.go && Math.hypot(p.x - ep.x, p.y - ep.y) < 80, `${p.room}/${q.room} 離門口 ${Math.round(Math.hypot(p.x - ep.x, p.y - ep.y))}`);
+  // 門旁邊的牆走不出去
+  const S3 = start(['blade']), p3 = S3.W.players[0], r3 = cur(S3.G), d3 = S3.G.openDoors(r3)[0], dp3 = S3.G.doorPos(d3), [ex, ey] = S3.G.vm('DIRS')[d3];
+  p3.x = dp3.x + ey * 300 - ex * 40; p3.y = dp3.y + ex * 300 - ey * 40;   // 門旁邊 300
+  for (let i = 0; i < 60; i++) S3.G.stepPlayer(p3, { mx: ex, my: ey, aim: 0, ax: 0, ay: 0 }, 1 / 60);
+  ok('門旁邊是牆：走不出房間', p3.x >= 0 && p3.x <= S3.G.vm('A').w && p3.y >= 0 && p3.y <= S3.G.vm('A').h, `${Math.round(p3.x)},${Math.round(p3.y)}`);
   // 剛進來一秒內站在門口不算（新開一局：上面 1P 可能走進戰鬥房開打了，別的戰鬥房會進不去）
   const S2 = start(['blade', 'guard']), q2 = S2.W.players[1], calmRoom = goto(S2.G, 'chest');
   const d2 = S2.G.openDoors(calmRoom).find(x => S2.G.canEnter(S2.Run.rooms[calmRoom.doors[x]])), dp2 = S2.G.doorPos(d2);
-  q2.x = dp2.x; q2.y = dp2.y;
-  S2.G.applyAct(q2, { k: 'door', d: d2 });
-  const early = !q2.go;
-  step(S2.G, 1.05); S2.G.applyAct(q2, { k: 'door', d: d2 });
-  ok('剛進來一秒內不理會走門，一秒後才算', early && !!q2.go);
+  const e2 = S2.G.vm('doorEnd')(d2), at2 = { k: 'door', d: d2, x: e2.x, y: e2.y };
+  S2.G.applyAct(q2, at2);
+  const early = q2.room === calmRoom.id;
+  step(S2.G, 1.05); S2.G.applyAct(q2, at2);
+  ok('剛進來一秒內不理會走門，一秒後才算', early && q2.room !== calmRoom.id);
 }
 
 // 3. 戰鬥房：門關著；打完全隊拿金幣（不在房間裡的也有）、房間裡倒地的站起來、門打開
@@ -70,6 +74,8 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   clear(G);
   ok('清完：門開、每人拿金幣', r.cleared && Run.gold[1] === G.CFG.RUN.gold.fight && Run.gold[2] === G.CFG.RUN.gold.fight);
   ok('清完：倒地的人站起來', !W.players[1].down && W.players[1].hp > 0);
+  // 打完房間不給牌，牌從升級來（第 20 段）
+  ok('戰鬥房打完沒有牌可以拿（還沒升級）', Run.lv === 0 && !Run.offers[1].some(o => o.k === 'card'), `Lv ${Run.lv} 經驗 ${Run.xp.toFixed(1)}`);
 }
 
 // 4. 寶箱：每人自己開、各拿各的三選一；選了加進牌組；開過不能再開
@@ -97,7 +103,7 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   ok('牌組到下限就不能刪', !S2.G.runOp(1, { k: 'rest', v: 'remove', u: S2.Run.decks[1][0].u }));
 }
 
-// 6. 商店：每人自己的貨、用自己的金幣；買牌、刪牌、付錢融合
+// 6. 商店：每人自己的貨、用自己的金幣；買牌、刪牌；不能融合
 {
   const { G, W, Run } = start(['blade', 'alch']), r = goto(G, 'shop'), P = G.CFG.RUN.price;
   ok('商店：每人自己的貨（祕術師的是祕術師的牌）', Run.shops[r.id][1].length === G.CFG.RUN.shopCards && Run.shops[r.id][2].every(it => G.CHARS.alch.pool.includes(it.c.id)));
@@ -107,11 +113,11 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   ok('買牌：扣自己的金幣、加進牌組、賣掉的不能再買', G.runOp(1, { k: 'buy', n: 0 }) && Run.gold[1] === 200 - P.card && Run.decks[1].length === n0 + 1 && !G.runOp(1, { k: 'buy', n: 0 }) && Run.gold[2] === 0);
   ok('刪牌：扣錢', G.runOp(1, { k: 'remove', u: Run.decks[1][0].u }) && Run.gold[1] === 200 - P.card - P.remove);
   Run.decks[1].push(G.makeCard('toss'));
-  const m = Run.decks[1].find(c => c.id === 'slash');
-  ok('付錢融合：扣錢、可以再融', G.runOp(1, { k: 'fuse', u: [m.u, Run.decks[1].find(c => c.id === 'toss').u] }) && Run.gold[1] === 200 - P.card - P.remove - P.fuse && m.tr.includes('fly'));
+  const m = Run.decks[1].find(c => c.id === 'slash'), g = Run.gold[1], n1 = Run.decks[1].length;
+  ok('商店不能融合（有錢也不行）', !G.runOp(1, { k: 'fuse', u: [m.u, Run.decks[1].find(c => c.id === 'toss').u] }) && Run.gold[1] === g && Run.decks[1].length === n1 && !m.tr.includes('fly'));
 }
 
-// 7. 多人之間不能送牌（使用者 12-08）
+// 7. 多人之間不能送牌
 {
   const { G, Run } = start(['blade', 'blade']);
   ok('沒有送牌這個操作', !G.RUN_OPS.give && !G.runOp(1, { k: 'give', u: Run.decks[1][0].u, to: 2 }));
@@ -144,8 +150,9 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   W.boss.hp = 0; step(G, 0.2); clear(G);
   ok('打倒蟲母：房間清完、中間開洞、每人拿遺物', r.cleared && r.stairs && !W.result && Run.offers[1].some(o => o.k === 'relic'));
   const p = W.players[0]; p.x = 800; p.y = 500;
+  G.runOp(1, { k: 'pick', n: Run.offers[1].findIndex(o => o.k === 'relic'), c: 0 });   // 跳洞的人要先選完（第 19 段）；2P 沒選的跟著到下一層
   G.applyAct(p, { k: 'down' }); step(G, G.CFG.RUN.doorWait + 0.2);
-  ok('跳進洞：全隊到第 2 層、新的地圖、牌組和遺物留著', Run.floor === 1 && W.players.every(q => q.room === 0) && cur(G).kind === 'start' && Run.decks[1].length === G.CHARS.blade.start.reduce((t, [, n]) => t + n, 0) && Run.offers[1].length > 0);
+  ok('跳進洞：全隊到第 2 層、新的地圖、牌組和遺物留著、隊友沒選的獎勵還在', Run.floor === 1 && W.players.every(q => q.room === 0) && cur(G).kind === 'start' && Run.decks[1].length === G.CHARS.blade.start.reduce((t, [, n]) => t + n, 0) && Run.relics[1].length === 1 && Run.offers[2].length > 0);
   goto(G, 'boss'); step(G, 1.5);
   ok('第 2 層的王：鑽地巨蟲', W.boss && W.boss.kind === 'worm');
   W.boss.hp = 0; step(G, 0.1);
@@ -180,6 +187,10 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   const d0 = G.dist(lp, p);
   step(G, 1.2);
   ok('墓穴蜘蛛跳過來', G.dist(lp, p) < d0 - 150, `距離 ${Math.round(d0)}→${Math.round(G.dist(lp, p))}`);
+  // 骷髏盾兵：走路時慢慢轉向玩家；攻擊時（蓄力、揮、收招）不轉
+  const turnIn = st => { const sh = G.vm('spawnEnemy')('shield', 1000, 500); sh.spawnT = 0; sh.a = Math.PI; sh.st = st; sh.t = 0; sh.cd = 9; p.x = 1000; p.y = 380; p.inv = 9; const a0 = sh.a; step(G, 0.25); const d = Math.abs(sh.a - a0); sh.dead = true; return d; };
+  const walkTurn = turnIn('move'), windTurn = turnIn('wind');
+  ok('骷髏盾兵走路時會轉、蓄力攻擊時不轉', walkTurn > 0.3 && windTurn === 0, `走路轉 ${walkTurn.toFixed(2)}、蓄力轉 ${windTurn.toFixed(2)}`);
 }
 
 // 12. 「幫隊友多打」只算玩家打的：爆屍炸到別人上過易傷的蟲不算（單人結算曾出現幫隊友多打 25）
@@ -239,7 +250,7 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   ok('傳送：打仗中不行', !G.roomCalm(f) && !G.runOp(1, { k: 'warp', to: shop.id }));
 }
 
-// 17. 一個人先進去打（使用者 12-08：其他人可以交易、調招式，但不能開新的戰鬥）：同時只能在一間打架；精英／王房把全隊拉進來；一個人倒地就躺著；怪只打同一間的人
+// 17. 一個人先進去打：同時只能在一間打架；精英／王房把全隊拉進來；一個人倒地就躺著；怪只打同一間的人
 {
   const { G, W, Run } = start(['blade', 'guard']), [p, q] = W.players;
   const fights = Run.rooms.filter(r => r.kind === 'fight'), f1 = fights[0], f2 = fights[1], shop = Run.rooms.find(r => r.kind === 'shop');
@@ -258,7 +269,7 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   { const S = start(['blade', 'guard']), a = S.W.players[0], b = S.W.players[1], el = S.Run.rooms.find(r => r.kind === 'elite');
     S.G.ROOM_FLOW.elite = S.G.ROOM_FLOW.elite.filter(x => x !== 'pull');   // 不拉人，才測得到「不在房間裡」
     S.G.enterRoom(b, S.Run.rooms.find(r => r.kind === 'shop').id, null); S.G.enterRoom(a, el.id, null); step(S.G, 1.5); clear(S.G);
-    ok('不在房間裡的隊友也拿到一樣的獎勵（金幣、牌、遺物）', b.room !== el.id && S.Run.gold[2] === S.Run.gold[1] && S.Run.gold[2] > 0 && S.Run.offers[2].some(o => o.k === 'card') && S.Run.offers[2].some(o => o.k === 'relic'), `${S.Run.gold[1]}/${S.Run.gold[2]}`); }
+    ok('不在房間裡的隊友也拿到一樣的獎勵（金幣、遺物）', b.room !== el.id && S.Run.gold[2] === S.Run.gold[1] && S.Run.gold[2] > 0 && S.Run.offers[2].some(o => o.k === 'relic'), `${S.Run.gold[1]}/${S.Run.gold[2]}`); }
   G.enterRoom(q, f1.id, null);
   ok('2P 進來幫忙（可以進正在打的那間）', q.room === f1.id && W.room === f1.id);
   clear(G);
@@ -278,6 +289,53 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   const run = flow => { const { G, Run } = start(['blade']); if (flow) G.ROOM_FLOW.fight = flow; goto(G, 'fight'); step(G, 1.5); clear(G); return Run.gold[1]; };
   const full = run(null), noReward = run(['intro', 'waves', 'after', 'revive', 'open']);
   ok('流程表：有「reward」拿金幣、拿掉就沒有', full > 0 && noReward === 0, `${full} → ${noReward}`);
+}
+
+// 19. 還有獎勵沒選走不出去：
+//   走到門口不走、叫選牌畫面跳出來；選了（或都不要）才能走。走門、地圖傳送、跳洞都一樣；有／沒有各一次
+{
+  const { G, W, Run } = start(['blade']), p = W.players[0], ev = [];
+  W.onLocalFx = e => ev.push(e.k);
+  const r = goto(G, 'chest'), shop = Run.rooms.find(x => x.kind === 'shop');
+  shop.seen = 1;
+  const d = G.openDoors(r).find(x => G.canEnter(Run.rooms[r.doors[x]])), dp = G.doorPos(d);
+  step(G, 1.1);
+  const A = G.vm('A'), clamp = G.vm('clamp');
+  const [dx, dy] = G.vm('DIRS')[d], atDoor = () => { p.x = dp.x + dx * 150; p.y = dp.y + dy * 150; p.askT = 0; for (let i = 0; i < 60 && p.room === r.id; i++) G.stepPlayer(p, { mx: dx, my: dy, aim: 0, ax: p.x, ay: p.y }, 1 / 60); };   // 站在走道上往外走
+  G.runOp(1, { k: 'open' });
+  atDoor();
+  ok('有獎勵沒選：走過門不出去、選牌畫面跳出來', Run.offers[1].length === 1 && p.room === r.id && ev.includes('pickFirst'));
+  const e = G.vm('doorEnd')(d); G.applyAct(p, { k: 'door', d, x: e.x, y: e.y });
+  ok('有獎勵沒選：房主也不讓走門、不能傳送', p.room === r.id && !G.runOp(1, { k: 'warp', to: shop.id }));
+  G.runOp(1, { k: 'pick', n: 0, c: -1 });   // 都不要
+  ev.length = 0; atDoor();
+  ok('選完（都不要）：走過門就出去', !Run.offers[1].length && p.room !== r.id && !ev.includes('pickFirst'));
+  // 洞：王房打完有遺物要選 → 跳不下去；選了才往下一層
+  const S = start(['blade']), q = S.W.players[0], b = goto(S.G, 'boss');
+  b.step = S.G.ROOM_FLOW.boss.length; b.stairs = 1; b.cleared = 1; S.W.room = null;
+  S.G.vm('addRelicOffer')(1);
+  S.G.applyAct(q, { k: 'down', x: S.G.vm('A').w / 2, y: S.G.vm('A').h / 2 });
+  const blocked = !q.go;
+  S.Run.offers[1] = [];
+  S.G.applyAct(q, { k: 'down', x: S.G.vm('A').w / 2, y: S.G.vm('A').h / 2 });
+  ok('有遺物沒選跳不下洞、選了才能跳', blocked && q.go && q.go.to === 'down');
+}
+
+// 20. 經驗：全隊一條；打死房間的怪拿經驗，滿了升級、每人排一個三選一拿牌
+//   有／沒有：房間的怪有經驗、王生的沒有；人多怪多，但一間給的經驗一樣（照人數攤）
+{
+  const xpOfRoom = team => { const { G, Run } = start(team), r = goto(G, 'fight'); r.list = [['mite', 6], ['charger', 2]]; step(G, 1.5); const hit = G.vm('hitEnemy'); for (let i = 0; i < 1200 && G.W.room != null; i++) { for (const e of G.W.enemies) hit(e, 1e6, 1, { ignoreShield: 1 }); G.worldUpdate(1 / 60); } return +(Run.xp + [...Array(Run.lv).keys()].reduce((t, l) => t + G.vm('xpNeed')(l), 0)).toFixed(2); };
+  const one = xpOfRoom(['blade']), three = xpOfRoom(['blade', 'alch', 'guard']);
+  ok('打完一間拿經驗（屍蟲 ×6＋屍甲蟲 ×2＝12）；三人怪比較多、拿到的一樣', Math.abs(one - 12) < 0.01 && Math.abs(three - 12) < 0.6, `${one} / ${three}`);
+  const { G, W, Run } = start(['blade', 'alch']), need = G.vm('xpNeed');
+  goto(G, 'fight'); step(G, 1.5); hold(G);
+  const kill = e => { e.hp = 1; G.vm('hitEnemy')(e, 99, 1, {}); };
+  const spawn = G.vm('spawnEnemy'), e0 = spawn('mite', 300, 300);
+  kill(e0);
+  ok('王生的蟲（不是房間的）打死沒有經驗', Run.xp === 0);
+  Run.xp = need(0) - 0.5; W.pending = ['mite']; G.vm('spawnBatch')(); kill(W.enemies[W.enemies.length - 1]);
+  ok('經驗滿了升級：每人排一個三選一拿牌、經驗扣掉這級要的', Run.lv === 1 && Run.offers[1].filter(o => o.k === 'card').length === 1 && Run.offers[2].filter(o => o.k === 'card').length === 1 && Run.xp < need(1), `Lv ${Run.lv} 經驗 ${Run.xp.toFixed(2)}`);
+  ok('下一級要的經驗比較多', need(1) > need(0));
 }
 
 console.log(bad ? `沒過 ${bad} 項` : '全部通過');

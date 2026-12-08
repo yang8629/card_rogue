@@ -8,24 +8,32 @@
 const runDo = op => (Net.isClient() ? Net.send({ t: 'rop', op }) : runOp(Net.mySlot, op));
 
 // 一張牌的卡片（size：l 獎勵的大卡、m 一般、s 牌組那排）；attr 點擊用的 data-*；extra 疊在卡上的東西（主／副、確認刪除）
-function cardHTML(c, size = 'm', attr = '', extra = '', cls = '') {
-  const d = cardDef(c), S = SHAPES[d.shape];
+// at { last, p, next }：左上數字用 realDmg 算
+function cardHTML(c, size = 'm', attr = '', extra = '', cls = '', at = {}) {
+  const d = cardDef(c), S = SHAPES[d.shape], dmg = realDmg(c, at.last, at.p, at.next);
   const tr = c.tr.map(t => `<span class="tr" style="--tc:${TRAITS[t].col}"><img src="${traitIconURL(t)}" alt="">${TRAITS[t].name}</span>`).join('');
   return `<div class="card ${size}${c.rc ? ' rc' : ''} ${cls}" style="--sc:${S.col}" ${attr}>
-    <div class="c-top"><b class="c-dmg">${d.dmg}</b><span class="c-shape">${S.name}${d.mode ? '・' + MODES[d.mode].name : ''}</span></div>
+    <div class="c-top"><b class="c-dmg${dmg !== d.dmg ? ' up' : ''}">${dmg}</b><span class="c-shape">${S.name}${d.mode ? '・' + MODES[d.mode].name : ''}</span></div>
     <img class="c-art" src="${cardArtURL(c)}" alt="">
     <div class="c-name">${esc(cardName(c))}</div>
     <div class="c-tr">${tr}</div>
     <div class="c-desc">${esc(cardText(c))}</div>${extra}</div>`;
 }
 
+// 右鍵升級的牌（選獎勵、牌組總覽）：說明照這個人現在的右鍵數字寫
+function upHTML(id, p, attr, small) {
+  const U = RMB_UPS[id], C = CHARS[U.ch];
+  return `<div class="relic up${small ? '' : ' big'}" style="--rc:${UP_COL}" ${attr}><div class="r-orb">右</div><b>${U.name}</b><small>右鍵${C.rmb.name}升級</small><span>${esc(U.text(p && p.char === U.ch ? rmbDef(p) : C.rmb))}</span></div>`;
+}
+const UP_COL = '#ffb14a';
 const RoomUI = {
   on: false,
   obj: null,       // 用 E 打開的：房間中間的哪個東西
   drag: null,      // 正在拖的牌（編號）
   offerN: 0,       // 上一幀有幾個獎勵：變多了就等房間收尾演完自己跳出來
   auto: false,
-  pickMode: null,  // 在下面的牌組點牌是要做什麼：'fuse' 融合 | 'remove' 商店刪牌 | 'rest' 休息刪牌
+  want: false,     // 有獎勵沒選就走到門口：馬上跳出來（不等房間收尾演完）
+  pickMode: null,  // 在下面的牌組點牌是要做什麼：'fuse' 融合台 | 'remove' 商店刪牌 | 'rest' 休息刪牌
   sel: [],         // 選了哪幾張（融合：第一張是主牌）
   confirm: null,   // 刪牌：點第一次標起來，再點一次才刪（不小心點到不會直接刪掉）
 
@@ -49,12 +57,12 @@ const RoomUI = {
     const me = playerBySlot(Net.mySlot), ok = App.screen === 'fight' && W.mode === 'fight' && me && roomCalm(roomOf(me)) && !me.go;
     const tab = Input.take('tabQ'), use = Input.take('useQ'), esc = Input.take('escQ'), map = Input.take('mapQ');
     // 打完有獎勵：等這間的流程走完（怪死光、死掉的動畫和「清完了」演完）選牌畫面自己跳出來；按 Esc 關掉就不再彈，要選再按 Tab
-    //   （使用者 12-08：只在角落寫「按 Tab 選」，完全不知道要選；不要寫死秒數，要等房間流程結束）
     const n = me ? (Run.offers[Net.mySlot] || []).length : 0;
     if (n > this.offerN) this.auto = true;
     if (!n) this.auto = false;
     this.offerN = n;
-    if (!ok) { this.close(); return; }
+    if (!ok) { this.close(); this.want = false; return; }
+    if (this.want) { this.want = false; if (n) { this.auto = false; if (!this.on || this.obj === 'map') this.open(null); return; } }
     if (esc && this.on) this.close();
     else if (map) { if (this.on && this.obj === 'map') this.close(); else this.open('map'); }
     else if (tab) { if (this.on) this.close(); else this.open(nearObj(me)); }
@@ -68,10 +76,12 @@ const RoomUI = {
     const me = Net.mySlot, room = myRoom(), gold = Run.gold[me] || 0;
     const offers = Run.offers[me] || [], used = room && room.used[me];
     // 舞台：先選獎勵；再來是房間中間的東西；都沒有就是牌組總覽
+    // 地圖也排在獎勵後面：有獎勵沒選不能傳送（owesPick）
     let v;
-    if (this.obj === 'map') v = this.mapStage();
-    else if (offers.length) v = this.rewardStage(offers);
-    else if (this.pickMode === 'fuse') v = this.fuseStage(me, this.obj === 'shop');
+    const map = this.obj === 'map' && !offers.length;
+    if (offers.length) v = this.rewardStage(offers);
+    else if (map) v = this.mapStage();
+    else if (this.pickMode === 'fuse') v = this.fuseStage(me);
     else if (this.obj === 'rest') v = this.restStage(me, used);
     else if (this.obj === 'shop') v = this.shopStage(me, room, gold);
     else if (this.obj === 'fusion') v = ['融合台', '這個融合台你用過了', '#d090ff', ''];
@@ -82,7 +92,7 @@ const RoomUI = {
       <div class="ov-top" style="--oc:${col}"><div class="ov-title">${title}</div><div class="ov-sub">${sub}</div>
         <div class="ov-info"><span class="gold">◆ ${gold}</span><span>第 ${Run.floor + 1}／${CFG.FLOORS.length} 層</span><span><span class="key">Esc</span> 關閉</span></div></div>
       <div class="ov-stage">${stage}</div>
-      <div class="ov-hand"${this.obj === 'map' ? ' style="display:none"' : ''}><div class="hand-title">我的牌組 <b>${deckOf(me).length}</b> 張${hint ? `<span class="hint">${hint}</span>` : '<span class="dim">照這個順序出招，翻完接回第一張；拖曳換順序（改了就從第一張重新開始）</span>'}</div>
+      <div class="ov-hand"${map ?' style="display:none"' : ''}><div class="hand-title">我的牌組 <b>${deckOf(me).length}</b> 張${hint ? `<span class="hint">${hint}</span>` : '<span class="dim">照這個順序出招，翻完接回第一張；拖曳換順序（改了就從第一張重新開始）</span>'}</div>
         <div class="hand-row">${this.handHTML(me)}</div></div>`;
   },
 
@@ -122,26 +132,29 @@ const RoomUI = {
   // 下方的牌組照出招順序排；沒在選牌時可以拖曳換位置；下一招標起來
   handHTML(me) {
     const p = playerBySlot(me), nx = p && !p.force && peekCards(p, 1)[0], nu = nx && nx.card && nx.card.u;
-    return deckOf(me).map((c, i) => {
+    const L = deckOf(me);
+    return L.map((c, i) => {
       const k = this.sel.indexOf(c.u), cf = this.confirm === c.u;
       const tag = cf ? '<div class="c-tag warn">再點一次<br>刪掉</div>' : k >= 0 ? `<div class="c-tag">${this.pickMode === 'fuse' ? (k ? '副' : '主') : '✓'}</div>` : '';
-      return `<div class="slotw${this.pickMode ? '' : ' drag'}" ${this.pickMode ? '' : 'draggable="true"'} data-slot="${c.u}"><span class="ord${c.u === nu ? ' nx' : ''}">${c.u === nu ? '下一招' : i + 1}</span>${cardHTML(c, 's', `data-card="${c.u}"`, tag, `${this.pickMode ? 'pickable' : ''}${k >= 0 || cf ? ' on' : ''}`)}</div>`;
+      return `<div class="slotw${this.pickMode ? '' : ' drag'}" ${this.pickMode ? '' : 'draggable="true"'} data-slot="${c.u}"><span class="ord${c.u === nu ? ' nx' : ''}">${c.u === nu ? '下一招' : i + 1}</span>${cardHTML(c, 's', `data-card="${c.u}"`, tag, `${this.pickMode ? 'pickable' : ''}${k >= 0 || cf ? ' on' : ''}`, { last: i === L.length - 1, p, next: c.u === nu })}</div>`;
     }).join('');
   },
 
   // 獎勵：三張大卡（按 1～3 也能選）；遺物是三個圓牌
   rewardStage(offers) {
-    const o = offers[0], more = offers.length > 1 ? `（還有 ${offers.length - 1} 個）` : '';
-    const items = o.list.map((c, i) => o.k === 'card'
+    const o = offers[0], more = offers.length > 1 ? `（還有 ${offers.length - 1} 個）` : '', me = playerBySlot(Net.mySlot), hasUp = o.list.some(c => c.up);
+    const items = o.list.map((c, i) => c.up
+      ? `<div class="pick">${upHTML(c.up, me, `data-pick="0,${i}"`)}<span class="key">${i + 1}</span></div>`
+      : o.k === 'card'
       ? `<div class="pick">${cardHTML(c, 'l', `data-pick="0,${i}"`)}<span class="key">${i + 1}</span></div>`
       : `<div class="pick"><div class="relic big" style="--rc:${RELICS[c].col}" data-pick="0,${i}"><div class="r-orb">${RELICS[c].name[0]}</div><b>${RELICS[c].name}</b><span>${esc(RELICS[c].text())}</span></div><span class="key">${i + 1}</span></div>`).join('');
-    return [o.k === 'card' ? '選一張牌' : '選一個遺物', (o.k === 'card' ? '放到牌組最後面，可以拖曳換順序' : '遺物改變牌組的規則，整局都有效') + more, '#ffd84d',
+    return [o.k !== 'card' ? '選一個遺物' : hasUp ? '選一個' : '選一張牌', (o.k !== 'card' ? '遺物改變牌組的規則，整局都有效' : hasUp ? '牌放到牌組最後面；右鍵升級整局都有效，會跟之前拿的疊在一起' : '放到牌組最後面，可以拖曳換順序') + more,'#ffd84d',
       `<div class="picks">${items}</div><button class="ghost" data-pick="0,-1">都不要</button>`];
   },
 
   // 融合台：主牌 ＋ 副牌 ＝ 結果；下面寫清楚留下什麼、什麼不會留下
-  fuseStage(me, paid) {
-    const n = fuseN(me), mx = maxTrOf(me), P = CFG.RUN.price.fuse, sel = this.sel.map(u => findCard(me, u)).filter(Boolean);
+  fuseStage(me) {
+    const n = fuseN(me), mx = maxTrOf(me), sel = this.sel.map(u => findCard(me, u)).filter(Boolean);
     const slot = (i, label, note) => `<div class="slot${sel[i] ? ' full' : ''}"><div class="s-label">${label}<small>${note}</small></div>${sel[i] ? cardHTML(sel[i], 'm', `data-card="${sel[i].u}"`) : '<div class="s-empty">從下面的牌組<br>點一張牌</div>'}</div>`;
     let h = '<div class="altar">' + slot(0, '主牌', '留下形狀和傷害');
     for (let i = 1; i < n; i++) h += '<div class="op">＋</div>' + slot(i, '副牌', '只把特性給主牌');
@@ -161,8 +174,8 @@ const RoomUI = {
     }
     h += `<div class="op">＝</div><div class="slot res"><div class="s-label">結果<small>${n} 張變 1 張</small></div>${res}</div></div>`;
     h += `<div class="diff">${lines.join('<br>') || '主牌留下形狀和傷害，副牌只把特性加到主牌上（副牌的傷害不會留下）。<br>特別的兩張會融出有名字的招。'}</div>`;
-    if (ok) h += `<button class="big-btn" data-fuse="1" ${paid && (Run.gold[me] || 0) < P ? 'disabled' : ''}>融合${paid ? `　◆ ${P}` : ''}</button>`;
-    return [paid ? '商店：融合' : '融合台', paid ? `付 ${P} 金幣融一次（可以再融）` : '每人可以用一次：兩張牌融成一張', '#d090ff', h];
+    if (ok) h += '<button class="big-btn" data-fuse="1">融合</button>';
+    return ['融合台', '每人可以用一次：兩張牌融成一張', '#d090ff', h];
   },
 
   restStage(me, used) {
@@ -176,15 +189,19 @@ const RoomUI = {
   shopStage(me, room, gold) {
     const P = CFG.RUN.price, L = (Run.shops[room.id] || {})[me] || [], small = deckOf(me).length <= CFG.DECK.min;
     const shelf = L.map((it, n) => !it ? '<div class="ware"><div class="sold">賣掉了</div></div>' : `<div class="ware">${cardHTML(it.c, 'm', `data-buy="${n}"`, '', gold < it.cost ? 'dis' : '')}<div class="price${gold < it.cost ? ' no' : ''}">◆ ${it.cost}</div></div>`).join('');
-    return ['商店', '用自己的金幣', '#4fd1ff', `<div class="shelf">${shelf}</div><div class="choices sm">
-      <div class="choice${this.pickMode === 'remove' ? ' on' : ''}${gold < P.remove || small ? ' dis' : ''}" data-mode="remove" style="--cc:#ff8a8a"><b>刪一張牌</b><span class="price">◆ ${P.remove}</span></div>
-      <div class="choice${gold < P.fuse ? ' dis' : ''}" data-mode="fuse" style="--cc:#d090ff"><b>融合</b><span class="price">◆ ${P.fuse}</span></div></div>`];
+    // 按不了的寫原因（錢不夠只變灰的話看不出為什麼）
+    const why = (cost, extra) => (extra || (gold < cost ? `還差 ◆ ${cost - gold}` : ''));
+    const opt = (mode, name, cost, col, extra) => { const w = why(cost, extra); return `<div class="choice${this.pickMode === mode ? ' on' : ''}${w ? ' dis' : ''}" data-mode="${mode}" style="--cc:${col}"><b>${name}</b><span class="price">◆ ${cost}</span>${w ? `<small class="why">${w}</small>` : ''}</div>`; };
+    return ['商店', '用自己的金幣買牌、刪牌', '#4fd1ff', `<div class="shelf">${shelf}</div><div class="choices sm">
+      ${opt('remove', '刪一張牌', P.remove, '#ff8a8a', small ? `牌組最少 ${CFG.DECK.min} 張` : '')}</div>`];
   },
 
   // 牌組總覽（Tab）：遺物、隊友（看得到幾張、幾個遺物；不能送牌）
   deckStage(me) {
     const rel = relicsOf(me);
     let h = `<div class="sec">遺物</div><div class="relics">${rel.length ? rel.map(id => `<div class="relic" style="--rc:${RELICS[id].col}"><div class="r-orb">${RELICS[id].name[0]}</div><b>${RELICS[id].name}</b><span>${esc(RELICS[id].text())}</span></div>`).join('') : '<span class="dim">還沒有遺物：密室、精英房、王會給</span>'}</div>`;
+    const ups = upsOf(me), p0 = playerBySlot(me);
+    if (ups.length) h += `<div class="sec">右鍵升級</div><div class="relics">${ups.map(id => upHTML(id, p0, '', true)).join('')}</div>`;
     const mates = W.players.filter(p => p.slot !== me && !p.gone);
     if (mates.length) {
       h += `<div class="sec">隊友</div><div class="mates">`;

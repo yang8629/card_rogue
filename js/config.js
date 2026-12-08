@@ -2,6 +2,7 @@
 'use strict';
 
 const CFG = {
+  LOBBY_SLOTS: 7,   // 選角色的格子數，多的留給之後的角色
   ARENA: { w: 1600, h: 1000 },
   // 畫面（只影響怎麼畫，不影響計算）：tilt 斜著看的程度，地面的上下壓成幾倍（1 = 正上方往下看；學 Sephiria 的斜俯視）
   //   pixel：世界先畫在小一號的畫布上、每格放大成幾個畫面點（像素感，學 Sephiria；1 = 不要像素感），字另外用原本的解析度畫
@@ -30,14 +31,15 @@ const CFG = {
   // 牌（cards.js）：牌組最少幾張（刪牌不能低於這個）、看得到後面幾張、起手式（遺物）停手幾秒回到第一張
   DECK: { min: 2, preview: 1, reset: 1.5 },
   // 連擊（特性）：chainMax 最多存幾層、chainDmg 用掉時每層加幾點傷害
+  // 光球：一刀最多掉 orbMax 顆；orbPick 內撿到回 orbHeal（滿血撿不起來）；orbLife 秒消失；一間最多 orbCap 顆
   // 給隊友（接力、充能）：giftR 給多遠內的隊友、giftCd 右鍵冷卻少幾秒（連擊一次給 1 層）
   // 蓄爆 primeMax 最多存幾層、primePer 每層讓下一次右鍵引爆每層毒多幾點；上甲 plateArm 打中給幾點護甲；甲擊 slamMul 每點護甲變成幾點傷害
   // 特性的數字：maxTr 一張牌最多幾個特性；spin 轉一圈（半徑、傷害倍率、打中後幾秒）；fly 飛出去（距離、寬、傷害倍率、速度）；
   //   back 迴旋鏢回來（幾秒後）；fan3 千刃的張角；step 往前踏的距離；hop 往後跳（距離、秒、無敵秒）；twice 多打一次（幾秒後、傷害倍率）；
-  //   parry 格擋（出手時無敵幾秒）；kb／kbStun 擊退的力道、小怪暈幾秒；stun 暈的秒數；vuln 破甲上幾秒易傷；pierce 貫穿的距離倍率；big 收尾的範圍倍率
+  //   parry 格擋（出手時無敵幾秒）；kb／kbStun 擊退的力道、小怪暈幾秒；stun 暈的秒數；vuln 上幾秒易傷；big 收尾的範圍倍率
   CARD: {
-    maxTr: 3, chainMax: 5, chainDmg: 8, giftR: 300, giftCd: 1, primeMax: 5, primePer: 1, plateArm: 8, slamMul: 1, spinR: 95, spinDmg: 0.6, spinAt: 0.1, flyLen: 300, flyW: 22, flyDmg: 0.7, flySpeed: 1000, backAt: 0.42, fan3: 0.35,
-    step: 95, hop: 140, hopT: 0.16, hopInv: 0.3, twiceAt: 0.14, twiceDmg: 0.6, parry: 0.3, kb: 200, kbStun: 0.35, stun: 0.9, vuln: 3, pierce: 1.25, big: 2, heavyMul: 2,   // heavyMul：重箭（一輪最後一張）傷害倍率
+    maxTr: 3, chainMax: 5, chainDmg: 8, orbMax: 2, orbHeal: 4, orbLife: 8, orbPick: 26, orbCap: 24, giftR: 300, giftCd: 1, primeMax: 5, primePer: 1, plateArm: 8, slamMul: 1, spinR: 95, spinDmg: 0.6, spinAt: 0.1, flyLen: 300, flyW: 22, flyDmg: 0.7, flySpeed: 1000, backAt: 0.42, fan3: 0.35,
+    step: 95, hop: 140, hopT: 0.16, hopInv: 0.3, twiceAt: 0.14, twiceDmg: 0.6, parry: 0.3, kb: 200, kbStun: 0.35, stun: 0.9, vuln: 3, big: 2, heavyMul: 2, slamT: 0.6, slamV: 80, stoneR: 26, stoneLife: 6, stoneMax: 2,   // heavyMul：重箭（一輪最後一張）傷害倍率
     // 出招方式（牌本身的，融合跟著主牌）：hold 蓄力最久幾秒、蓄滿傷害多幾倍、範圍多幾倍；tri 三段的第二、三下在第幾秒、傷害倍率（第三下重擊）；
     //   lunge 突進衝多遠；stance 架勢擺多久、被打到反擊的傷害倍率；fuse 埋設落地後幾秒炸
     holdT: 1.0, holdMul: 1, holdRange: 0.35, triAt: [0.11, 0.24], triDmg: [0.8, 1.6], lunge: 170, stance: 0.8, counterMul: 2.2, fuse: 0.7,
@@ -48,12 +50,13 @@ const CFG = {
   // 地圖（floor.js）：每層有哪些房間各幾間（另外有起點、王房、一間密室）；depthPer：每下一層，蟲的強度算深幾間
   FLOOR: { rooms: { fight: 4, elite: 1, chest: 1, fusion: 1, rest: 1, shop: 1 }, depthPer: 5 },
   FLOORS: [{ boss: 'mother' }, { boss: 'worm' }],
-  // 一局：offer 拿牌幾選一、relicOffer 遺物幾選一、fightOffer 打完戰鬥房有幾成機會拿牌；gold 打完房間每人拿多少金幣；price 商店價錢；
+  // 一局：offer 拿牌幾選一、upChance 升級時其中一個換成右鍵升級的機率、relicOffer 遺物幾選一；gold 打完房間每人拿多少金幣；price 商店價錢；
   //   restHeal 休息回幾成血；floorHeal 往下一層時每人回幾成血（倒地的也站起來）；clearRevive 清完房間倒地的人站起來時的血；doorWait 精英／王房把全隊拉進來、往下一層的倒數；soloWait 自己走門、地圖傳送的倒數；intro 進戰鬥房幾秒後出怪；
-  //   door 門的寬度；objR 離房間中間的東西多近能按 E；crackR 離裂牆多近揮刀能打開
+  //   hall 門外走道多長（一層是連起來的地圖）；door 門的寬度；objR 離房間中間的東西多近能按 E；crackR 離裂牆多近揮刀能打開
+  //   xp 經驗：全隊一條，打死房間的怪拿那隻的點數（ENEMY_COST，照人數攤）；升第 n 級要 base＋grow×(n−1)，每升一級每人三選一拿一張牌
   RUN: {
-    offer: 3, relicOffer: 2, fightOffer: 0.5, gold: { fight: 10, elite: 18, boss: 30 }, price: { card: 25, remove: 30, fuse: 35 }, shopCards: 3,
-    restHeal: 0.5, floorHeal: 0.5, clearRevive: 0.3, doorWait: 2.5, soloWait: 0.4, intro: 1.2, door: 130, objR: 110, crackR: 150,
+    offer: 3, upChance: 0.4, relicOffer: 2, gold: { fight: 10, elite: 18, boss: 30 }, price: { card: 25, remove: 30 }, shopCards: 3, xp: { base: 25, grow: 15 },
+    restHeal: 0.5, floorHeal: 0.5, clearRevive: 0.3, doorWait: 2.5, soloWait: 0.4, intro: 1.2, door: 130, hall: 240, objR: 110, crackR: 150,
   },
 };
 

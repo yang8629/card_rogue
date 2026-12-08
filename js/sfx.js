@@ -22,7 +22,7 @@ const SFX_TABLE = {
 // Fx 事件代號 → 用哪個聲音
 const SFX_EVENT = {
   num: ev => (ev.big ? 'heavy' : 'hit'), hurt: 'hurt', die: 'die', eboom: 'boom', pop: 'boom', detonate: 'boom', thud: 'boom', dig: 'boom',
-  guardbreak: 'guardbreak', roar: 'roar', bossin: 'bossin', phase: 'phase', down: 'down', revive: 'revive',
+  guardbreak: 'guardbreak', wallslam: 'guardbreak', quake: 'boom', roar: 'roar', bossin: 'bossin', phase: 'phase', down: 'down', revive: 'revive',
   bossdie: 'win', enter: 'ui', clear: 'revive', travel: 'ui', crack: 'guardbreak', repair: 'revive', heal: '', counter: 'guardbreak', block: 'hit',
   // 連擊只有自己聽得到（房主的會轉給隊友）
   chain: ev => (ev.s === Net.mySlot ? 'chain' : ''), chainGo: ev => (ev.s === Net.mySlot ? 'chainGo' : ''),

@@ -1,46 +1,55 @@
 // DECKSTRIKE · floor.js：一局的流程（規則部分，不碰畫面和網路）
 //   地圖：一層＝一格一格連在一起的房間（Sephiria 那樣自己走），開層就公開這層的王。
-//   多人可以一個人先進去打、其他人留著交易調招式（每人 p.room，使用者 12-08）：走門、地圖傳送都只有自己過去；
+//   多人可以一個人先進去打、其他人留著交易調招式（每人 p.room）：走門、地圖傳送都只有自己過去；
 //     同時只能在一間打架（W.room）：有人在打，其他還沒打完的房間進不去（可以進去幫忙）；精英、王房一有人進去就把全隊拉進來。
 //   進房間之後照 ROOM_FLOW 一步一步走（出怪、清完、給獎勵、開門…），走完＝平靜。
-//   每人自己的：牌組 Run.decks、遺物 Run.relics、金幣 Run.gold、還沒選的獎勵 Run.offers（排著，換房間也不會不見）。
+//   全隊一條經驗 Run.xp／等級 Run.lv（打怪拿，升級每人三選一拿牌）。
+//   每人自己的：牌組 Run.decks、遺物 Run.relics、右鍵升級 Run.ups、金幣 Run.gold、還沒選的獎勵 Run.offers（排著，換房間也不會不見）。
 //   房間中間的東西（寶箱、融合台、休息、商店、遺物台）每人各用各的（room.used[slot]）。
 //   房主（或單人）是正本：隊友的操作送 runOp 給房主，房主改完用 Run.onChange 廣播。
 'use strict';
 
 const RN = CFG.RUN;
 
-// 房間種類：fight 要打仗；obj 房間中間的東西；gold 打完拿多少金幣（CFG.RUN.gold）；offer 打完拿牌的機會；relic 打完拿遺物
+// 房間種類：fight 要打仗；obj 房間中間的東西；gold 打完拿多少金幣（CFG.RUN.gold）；relic 打完拿遺物
+//   打完房間不給牌：牌從升級、寶箱、商店來
 //   budget：蟲的點數倍率；hp：蟲的血量倍率；hidden：藏在牆後面（密室）
 const ROOM_KINDS = {
   start: { name: '起點', col: '#c8b898', mark: '起', desc: '從這裡出發' },
-  fight: { name: '戰鬥', col: '#c8b898', mark: '戰', fight: 1, budget: 1, gold: 'fight', offer: RN.fightOffer, desc: '門會關起來，打完才開；掉金幣，有時三選一拿牌' },
-  elite: { name: '精英', col: '#ff8a3d', mark: '精', fight: 1, budget: 1.5, hp: 1.25, gold: 'elite', offer: 1, relic: 1, desc: '蟲比較多、比較硬；打完拿牌和遺物' },
+  fight: { name: '戰鬥', col: '#c8b898', mark: '戰', fight: 1, budget: 1, gold: 'fight', desc: '門會關起來，打完才開；掉金幣' },
+  elite: { name: '精英', col: '#ff8a3d', mark: '精', fight: 1, budget: 1.5, hp: 1.25, gold: 'elite', relic: 1, desc: '蟲比較多、比較硬；打完拿遺物' },
   chest: { name: '寶箱', col: '#ffd84d', mark: '寶', obj: 'chest', desc: '每人自己三選一拿一張牌' },
   fusion: { name: '融合台', col: '#d090ff', mark: '融', obj: 'fusion', desc: '每人可以把兩張牌融成一張（一次）' },
   rest: { name: '休息', col: '#6bff8f', mark: '休', obj: 'rest', desc: `每人選一個：刪一張牌、或回 ${Math.round(RN.restHeal * 100)}% 血` },
-  shop: { name: '商店', col: '#4fd1ff', mark: '店', obj: 'shop', desc: '用自己的金幣買牌、刪牌、融合' },
+  shop: { name: '商店', col: '#4fd1ff', mark: '店', obj: 'shop', desc: '用自己的金幣買牌、刪牌' },
   secret: { name: '密室', col: '#ff8ad8', mark: '密', obj: 'relic', hidden: 1, desc: '藏在牆後面（小地圖上的空缺）：每人選一個遺物' },
   boss: { name: '王', col: '#e8503a', mark: '王', fight: 1, boss: 1, gold: 'boss', relic: 1, desc: '打倒牠往下一層' },
 };
 const DIRS = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }, OPP = { n: 's', s: 'n', w: 'e', e: 'w' };
 // 門在場地邊上的哪裡
+// 一層是連起來的：房間照格子排、中間隔一段走道；每間用自己的座標，走過門時換算（roomShift）
+const roomShift = d => ({ x: DIRS[d][0] * (A.w + RN.hall), y: DIRS[d][1] * (A.h + RN.hall) });
+const roomOrg = room => ({ x: room.gx * (A.w + RN.hall), y: room.gy * (A.h + RN.hall) });
+// 離開房間邊緣往 d 走了多遠（在走道上＝正的）
+const outBy = (p, d) => (d === 'e' ? p.x - A.w : d === 'w' ? -p.x : d === 's' ? p.y - A.h : -p.y);
+// 隔壁房間裡面一點（這間的座標）：電腦玩家、測試直接站過去
+const doorEnd = d => { const dp = doorPos(d); return { x: dp.x + DIRS[d][0] * (RN.hall + 40), y: dp.y + DIRS[d][1] * (RN.hall + 40) }; };
 const doorPos = d => ({ n: { x: A.w / 2, y: 0 }, s: { x: A.w / 2, y: A.h }, w: { x: 0, y: A.h / 2 }, e: { x: A.w, y: A.h / 2 } }[d]);
 
 const Run = {
-  order: [], chars: {}, decks: {}, relics: {}, gold: {}, offers: {}, shops: {}, floor: 0, rooms: [], uid: 1,
+  order: [], chars: {}, decks: {}, relics: {}, ups: {}, gold: {}, offers: {}, shops: {}, floor: 0, rooms: [], uid: 1, xp: 0, lv: 0,
   onChange: null,
   changed() { if (this.onChange) this.onChange(); },
   init(roster) {
-    Object.assign(this, { order: roster.map(r => r.slot), chars: {}, decks: {}, relics: {}, gold: {}, offers: {}, shops: {}, floor: 0, rooms: [], uid: 1 });
+    Object.assign(this, { order: roster.map(r => r.slot), chars: {}, decks: {}, relics: {}, gold: {}, offers: {}, shops: {}, floor: 0, rooms: [], uid: 1, xp: 0, lv: 0 });
     for (const r of roster) {
       const ch = CHARS[r.char] ? r.char : 'blade';
-      this.chars[r.slot] = ch; this.relics[r.slot] = []; this.gold[r.slot] = 0; this.offers[r.slot] = [];
+      this.chars[r.slot] = ch; this.relics[r.slot] = []; this.ups[r.slot] = []; this.gold[r.slot] = 0; this.offers[r.slot] = [];
       this.decks[r.slot] = [];
       for (const [id, n] of CHARS[ch].start) for (let i = 0; i < n; i++) this.decks[r.slot].push(makeCard(id));
     }
   },
-  pack() { const o = {}; for (const k of ['order', 'chars', 'decks', 'relics', 'gold', 'offers', 'shops', 'floor', 'rooms', 'uid']) o[k] = this[k]; return o; },
+  pack() { const o = {}; for (const k of ['order', 'chars', 'decks', 'relics', 'ups', 'gold', 'offers', 'shops', 'floor', 'rooms', 'uid', 'xp', 'lv']) o[k] = this[k]; return o; },
   unpack(f) { Object.assign(this, f); },
 };
 const makeCard = id => ({ u: Run.uid++, id, tr: CARDS[id].tr.slice() });
@@ -59,7 +68,7 @@ const ROOM_FLOW = {
   boss: ['pull', 'intro', 'boss', 'revive', 'reward', 'open', 'stairs'],
 };
 const ROOM_STEPS = {
-  // 精英、王：不在這間的人全部拉進來（倒數 doorWait），到齊才往下（使用者 12-08）
+  // 精英、王：不在這間的人全部拉進來（倒數 doorWait），到齊才往下
   pull: {
     start(room) { for (const p of W.players) if (!p.gone && p.room !== room.id) { p.go = null; startTravel(p, room.id, null, RN.doorWait); } },
     tick(room) { return W.players.every(p => p.gone || p.room === room.id); },
@@ -98,7 +107,6 @@ const ROOM_STEPS = {
       const T = ROOM_KINDS[room.kind];
       for (const slot of Run.order) {
         if (T.gold) Run.gold[slot] = (Run.gold[slot] || 0) + RN.gold[T.gold];
-        if (T.offer && Math.random() < T.offer) addCardOffer(slot);
         if (T.relic) addRelicOffer(slot);
       }
     },
@@ -172,27 +180,30 @@ function startFloor(fl) {
   emitFx({ k: 'floor', n: fl, heal: fl > 0 ? Math.round(RN.floorHeal * 100) : 0 });
   for (const p of W.players) { p.go = null; enterRoom(p, 0, null); }
 }
-// p 走進 id 這間。from：從上一間的哪個門走過來（從對面的門進來）；沒有就站在中間
-function enterRoom(p, id, from) {
+// p 進 id 這間。walked：走過門進來的（位置已經換算好，不動）；from：傳送過來時從哪個門（站在對面的門口），沒有就站中間
+function enterRoom(p, id, from, walked) {
   const room = Run.rooms[id];
   if (!room || !p) return;
   p.room = id; room.seen = 1; room.known = 1;
   for (const d of openDoors(room)) Run.rooms[room.doors[d]].known = 1;
   // 同一個門／中間進來的人排開（照 slot，不會疊在一起）
   const n = W.players.length, off = (W.players.indexOf(p) - (n - 1) / 2) * 60, side = from ? OPP[from] : null;
-  if (!side) { p.x = A.w / 2 + off; p.y = A.h / 2 + 120; }
+  if (walked) { /* 走過來的 */ }
+  else if (!side) { p.x = A.w / 2 + off; p.y = A.h / 2 + 120; }
   else { const dp = doorPos(side), inX = side === 'w' ? 90 : side === 'e' ? -90 : 0, inY = side === 'n' ? 90 : side === 's' ? -90 : 0; p.x = dp.x + inX + (inX ? 0 : off); p.y = dp.y + inY + (inY ? 0 : off); }
   // enterT：剛進來的一秒內不理會「走進門」（那台電腦還沒收到換房間、還站在舊的門口）
-  p.inv = Math.max(p.inv, 1); p.act = null; p.later = []; p.kx = p.ky = 0; p.enterT = W.t; p.chain = 0;   // 換房間連擊歸零
+  if (!walked) { p.inv = Math.max(p.inv, 1); p.act = null; p.later = []; p.kx = p.ky = 0; }
+  p.enterT = W.t; p.chain = 0;   // 換房間連擊歸零
   if (!flowDone(room) && W.room == null) beginFlow(room);
   if (room.kind === 'shop' && !Run.shops[room.id]) { Run.shops[room.id] = {}; for (const s of Run.order) Run.shops[room.id][s] = makeShop(s); }
-  emitFx({ k: 'enter', id, s: p.slot, ps: { [p.slot]: [Math.round(p.x), Math.round(p.y)] } });
+  // sh：走過來的，那台電腦把自己的座標減掉這段（它在等回覆時還在走，不能直接設位置）
+  emitFx(walked ? { k: 'enter', id, s: p.slot, sh: [walked.x, walked.y] } : { k: 'enter', id, s: p.slot, ps: { [p.slot]: [Math.round(p.x), Math.round(p.y)] } });
   Run.changed();
 }
 // 這間開始走流程：打架用的世界清乾淨
 function beginFlow(room) {
   W.room = room.id; room.step = room.step || 0;
-  Object.assign(W, { eb: [], lobs: [], tele: [], pending: [], enemies: [], boss: null, stepOn: false, stepT: 0 });
+  Object.assign(W, { eb: [], lobs: [], tele: [], orbs: [], stones: [], pending: [], enemies: [], boss: null, stepOn: false, stepT: 0 });
 }
 // 每幀（房主）：每個人的走門倒數、正在打的那間的流程
 function updateRoom(dt) {
@@ -231,7 +242,26 @@ function cardChoices(slot, n) {
   const C = CHARS[Run.chars[slot]], pool = C.pool.filter(id => id !== C.basic);
   return shuffle(pool.slice()).slice(0, n).map(makeCard);
 }
+// ---------- 經驗（房主）：全隊一條；升級每人排一個三選一（打架中排著，房間打完才跳出來選） ----------
+//   隊友的經驗條靠快照（net.js 的 xp），升級才整包廣播
+const xpNeed = lv => RN.xp.base + RN.xp.grow * lv;   // 從 lv 升到 lv+1 要多少
+function gainXp(v) {
+  if (!(v > 0) || !Run.order.length) return;
+  Run.xp += v;
+  let up = 0;
+  while (Run.xp >= xpNeed(Run.lv)) { Run.xp -= xpNeed(Run.lv); Run.lv++; up++; for (const slot of Run.order) addLevelOffer(slot); }
+  if (up) { emitFx({ k: 'lvup', lv: Run.lv }); Run.changed(); }
+}
+// 還有獎勵沒選：走不出這間（走門、地圖傳送、跳洞都不行；選了或「都不要」才能走）
+const owesPick = slot => (Run.offers[slot] || []).length > 0;
 function addCardOffer(slot) { Run.offers[slot].push({ k: 'card', list: cardChoices(slot, RN.offer) }); }
+// 升級的三選一：偶爾把一張換成右鍵升級（{ up: 代號 }）
+function addLevelOffer(slot) {
+  const list = cardChoices(slot, RN.offer), left = upsLeft(slot);
+  if (left.length && Math.random() < RN.upChance) list[list.length - 1] = { up: pick(left) };
+  Run.offers[slot].push({ k: 'card', list });
+}
+const upsLeft = slot => Object.keys(RMB_UPS).filter(id => RMB_UPS[id].ch === Run.chars[slot] && !upsOf(slot).includes(id) && !Run.offers[slot].some(o => o.list.some(c => c && c.up === id)));
 function addRelicOffer(slot) {
   const left = RELIC_IDS.filter(id => !hasRelic(slot, id) && !Run.offers[slot].some(o => o.k === 'relic' && o.list.includes(id)));
   if (left.length) Run.offers[slot].push({ k: 'relic', list: shuffle(left).slice(0, RN.relicOffer) });
@@ -241,7 +271,7 @@ function makeShop(slot) { return cardChoices(slot, RN.shopCards).map(c => ({ c, 
 // ---------- 操作（房主算；隊友送 rop 過來） ----------
 //   都只能在平靜的房間做（戰鬥中不讀牌）
 //   open：打開房間中間的東西（寶箱、遺物台）　pick {n 第幾個獎勵, c 選第幾個（-1 不拿）}
-//   fuse {u: [主牌, 副牌…]}：融合台免費一次、商店要錢　rest {v: 'heal'|'remove', u}　buy {n}　remove {u}：商店刪牌（多人之間不能送牌，使用者 12-08）
+//   fuse {u: [主牌, 副牌…]}：只在融合台、每人一次（商店不行）　rest {v: 'heal'|'remove', u}　buy {n}　remove {u}：商店刪牌（多人之間不能送牌）
 const roomOfSlot = slot => roomOf(playerBySlot(slot));
 const myObj = (slot, obj) => { const r = roomOfSlot(slot); return r && ROOM_KINDS[r.kind].obj === obj && !r.used[slot] ? r : null; };
 const deckOk = slot => deckOf(slot).length > CFG.DECK.min;
@@ -257,7 +287,7 @@ const RUN_OPS = {
   // 地圖（M）點走過的房間：只有自己過去（有人在打的話，別的還沒打完的房間進不去）
   warp(slot, op) {
     const to = Run.rooms[op.to], p = playerBySlot(slot);
-    if (!p || !to || !to.seen || to.id === p.room || p.go || !canEnter(to)) return false;
+    if (!p || !to || !to.seen || to.id === p.room || p.go || owesPick(slot) || !canEnter(to)) return false;
     startTravel(p, to.id, null);
     return true;
   },
@@ -272,20 +302,24 @@ const RUN_OPS = {
     const L = Run.offers[slot], o = L && L[op.n];
     if (!o) return false;
     const c = o.list[op.c];
-    if (c != null) { if (o.k === 'card') Run.decks[slot].push(c); else if (!hasRelic(slot, c)) Run.relics[slot].push(c); }
+    if (c != null) {
+      if (o.k !== 'card') { if (!hasRelic(slot, c)) Run.relics[slot].push(c); }
+      else if (c.up) { if (!upsOf(slot).includes(c.up)) Run.ups[slot].push(c.up); }
+      else Run.decks[slot].push(c);
+    }
     L.splice(op.n, 1);
     return true;
   },
   fuse(slot, op) {
-    const r = roomOfSlot(slot), table = myObj(slot, 'fusion'), shop = r && r.kind === 'shop';
-    if (!table && !(shop && Run.gold[slot] >= RN.price.fuse)) return false;
+    const table = myObj(slot, 'fusion');
+    if (!table) return false;
     const us = Array.isArray(op.u) ? op.u.slice(0, fuseN(slot)) : [];
     const main = findCard(slot, us[0]), subs = us.slice(1).map(u => findCard(slot, u));
     if (!canFuse(main, subs, maxTrOf(slot))) return false;
     const res = fuseResult(main, subs, maxTrOf(slot));
     for (const s of subs) takeCard(slot, s.u);
     Object.assign(main, { tr: res.tr, rc: res.rc });   // 主牌原地變成融合後的牌（編號不變：牌堆裡的那張也跟著變）
-    if (table) table.used[slot] = 1; else Run.gold[slot] -= RN.price.fuse;
+    table.used[slot] = 1;
     return true;
   },
   rest(slot, op) {
@@ -318,7 +352,7 @@ function runOp(slot, op) {
 
 // ---------- 電腦玩家（測試用）：在平靜的房間把能做的都做掉 ----------
 //   拿牌：挑自己還沒有的特性；遺物隨便挑；融合：挑「多最多特性」的組合；休息：血少就回血，不然刪一張「斬」類的基本牌；商店：錢夠就買
-function cardValue(slot, c) { const have = new Set(deckOf(slot).flatMap(x => x.tr)); return c.tr.filter(t => !have.has(t)).length * 2 + c.tr.length + Math.random() * 0.5; }
+function cardValue(slot, c) { if (c.up) return 9; const have = new Set(deckOf(slot).flatMap(x => x.tr)); return c.tr.filter(t => !have.has(t)).length * 2 + c.tr.length + Math.random() * 0.5; }
 function bestFuse(slot) {
   const D = deckOf(slot), mx = maxTrOf(slot);
   let best = null;

@@ -1,7 +1,7 @@
 // 電腦玩家打一整局（每層：起點 → 自己走房間 → 王 → 下一層），抓程式錯誤、看大概打多久
 //   平靜的房間：電腦把能做的都做掉（runAuto：拿牌、遺物、融合、休息、商店），然後選一個門走（autoDoor：先走沒去過的，都去過就去王房）
 //   一半的機會去打開密室的裂牆
-//   印出：通關幾局、打多久、走過的房間、每人最後的牌組和遺物、每種牌翻到幾次
+//   印出：通關幾局、打多久、走過的房間、升到幾級、每人最後的牌組和遺物、每種牌翻到幾次
 //   node smoke.js [--n=5] [--team=blade,alch,guard]
 //   電腦不太會躲，真人應該比較強；這裡只看「跑得完、數字合理」
 'use strict';
@@ -32,7 +32,7 @@ function bot(G, p, b) {
   if (p.char === 'guard') inp.rmb = bd < 200;
   if (p.char === 'gunner') inp.rmb = bd < 300;
   // 驅魔神官：存到 2 層以上、旁邊有人（含自己）掉了 30 血以上就祈禱
-  if (p.char === 'medic') inp.rmb = p.chain >= 2 && W.players.some(q => !q.down && q.room === p.room && G.dist(q, p) < R0.r && q.maxhp - q.hp >= 30);
+  if (p.char === 'medic') inp.rmb = G.vm('nearOrbs')(p, R0.pull).length >= 2 && W.players.some(q => !q.down && q.room === p.room && G.dist(q, p) < R0.r && q.maxhp - q.hp >= 30);
   if (p.char === 'alch') inp.rmb = dive && es.reduce((s, x) => s + (G.dist(x, p) < R0.r ? x.poison : 0), 0) >= 10;
   // 躲：附近有子彈、怪在蓄力、紅圈
   const danger = W.eb.some(x => Math.hypot(x.x - p.x, x.y - p.y) < 60) || es.some(x => x.st === 'wind' && G.dist(x, p) < 150 && x.t > 0.4) || W.tele.some(c => Math.hypot(c.x - p.x, c.y - p.y) < c.r + 10 && c.t > c.dur - 0.3);
@@ -47,12 +47,12 @@ function calm(G, crack, p) {
   if (r.hidden && !r.revealed && crack) { const dp = G.doorPos(r.hidden); p.x = dp.x * 0.9 + 80; p.y = dp.y * 0.9 + 50; G.applyAct(p, { k: 'crack' }); }
   const d = G.autoDoor(p);
   if (d === 'down') { p.x = G.CFG.ARENA.w / 2; p.y = G.CFG.ARENA.h / 2; G.applyAct(p, { k: 'down' }); return; }
-  const dp = G.doorPos(d);
-  for (const q of W.players) if (!q.gone && q.room === p.room && !q.down) { q.x = dp.x; q.y = dp.y; G.applyAct(q, { k: 'door', d }); }
+  const e = G.vm('doorEnd')(d), from = p.room;   // 站到走道另一頭（隔壁裡面一點）
+  for (const q of W.players) if (!q.gone && q.room === from && !q.down) { q.x = e.x; q.y = e.y; G.applyAct(q, { k: 'door', d, x: e.x, y: e.y }); }
 }
 
 const G0 = loadGame();
-let wins = 0; const times = [], ends = [], dmg = {}, assist = {}, taken = {}, heal = {}, downs = {}, played = {}, routes = [], bossLeft = [];
+let wins = 0; const times = [], ends = [], dmg = {}, assist = {}, taken = {}, heal = {}, downs = {}, played = {}, routes = [], bossLeft = [], levels = [], deckN = [];
 let lastDecks = '';
 for (let g = 0; g < N; g++) {
   const G = loadGame(), { W, Run } = G;
@@ -68,7 +68,7 @@ for (let g = 0; g < N; g++) {
   }
   if (W.result && W.result.win) wins++;
   else if (W.boss) bossLeft.push(Math.round(100 * W.boss.hp / W.boss.maxhp) + '%');
-  times.push(t); routes.push(route);
+  times.push(t); routes.push(route); levels.push(`Lv${Run.lv + 1}`); deckN.push(Run.decks[1].length);
   ends.push(W.result ? `${W.result.floor + 1}層` : '超時');
   for (const p of W.players) {
     const st = W.stats[p.slot];
@@ -76,11 +76,12 @@ for (let g = 0; g < N; g++) {
     heal[p.char] = (heal[p.char] || 0) + st.heal; downs[p.char] = (downs[p.char] || 0) + st.downs;
     for (const [id, n] of Object.entries(st.played)) played[id] = (played[id] || 0) + n;
   }
-  lastDecks = W.players.map(p => `${p.char}（${Run.gold[p.slot]} 金）：${Run.decks[p.slot].map(c => G.cardName(c) + (c.tr.length ? '[' + c.tr.map(t => G.TRAITS[t].name).join('・') + ']' : '')).join('、')}｜遺物 ${Run.relics[p.slot].map(id => G.RELICS[id].name).join('、') || '無'}`).join('\n');
+  lastDecks = W.players.map(p => `${p.char}（${Run.gold[p.slot]} 金）：${Run.decks[p.slot].map(c => G.cardName(c) + (c.tr.length ? '[' + c.tr.map(t => G.TRAITS[t].name).join('・') + ']' : '')).join('、')}｜遺物 ${Run.relics[p.slot].map(id => G.RELICS[id].name).join('、') || '無'}｜右鍵升級 ${Run.ups[p.slot].map(id => G.vm('RMB_UPS')[id].name).join('、') || '無'}`).join('\n');
 }
 console.log(`隊伍：${TEAM.join('＋')}，${N} 局：通關 ${wins}；平均 ${(times.reduce((a, b) => a + b, 0) / N).toFixed(0)} 秒；結束在：${ends.join(',')}`);
 console.log('走過的房間：' + routes.join('  '));
 if (bossLeft.length) console.log('輸在王戰時王還剩：' + bossLeft.join(' '));
+console.log(`最後升到：${levels.join(' ')}；1P 最後幾張牌：${deckN.join(' ')}`);
 console.log('最後一局的牌組：');
 console.log(lastDecks);
 console.log('翻到幾次（全部局加起來）：' + Object.entries(played).sort((a, b) => b[1] - a[1]).map(([id, n]) => `${G0.CARDS[id].name} ${n}`).join('、'));

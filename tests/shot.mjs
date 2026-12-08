@@ -25,15 +25,20 @@ const shot = name => page.screenshot({ path: path.join(OUT, name + '.png') });
 await page.goto(GAME); await wait(600);
 await shot('1_選單');
 await page.click('#solo');
-await page.click(`[data-char="${CH}"]`); await wait(200);
+await page.click(`[data-char="${CH}"]`); await wait(300);
+// 選角色同一個畫面：下面是選中角色的說明和照流派分的牌池；網頁不能捲、出發固定在最下面
+const lobby = await page.evaluate(() => { const L = document.getElementById('lobby'), go = document.getElementById('go').getBoundingClientRect();
+  return { name: document.querySelector('.cd-name').textContent, pool: document.querySelectorAll('.cd-main .pool .card').length, deckDmg: [...document.querySelectorAll('.cd-deck .c-dmg')].map(b => b.textContent).join(','), scroll: L.scrollHeight > L.clientHeight + 1, goInView: go.bottom <= innerHeight }; });
+note('選角色', lobby);
+if (lobby.scroll || !lobby.goInView) note('錯誤', '選角色畫面會捲動，或出發按鈕在畫面外');
 await shot('2_選角色');
 await page.click('#go'); await wait(1200);
 await shot('3_起點');
 note('起點', await page.evaluate(() => ({ room: myRoom().kind, doors: openDoors(myRoom()), deck: deckOf(1).map(cardName).join('、') })));
 
-// 走到某個方向的門口（直接站過去＝走過去），等全隊（自己）過去
+// 站到某個門外走道的另一頭（＝走過去），等自己換到隔壁
 async function walkDoor(d) {
-  await page.evaluate(d => { const me = playerBySlot(1), dp = doorPos(d); me.x = clamp(dp.x, 20, A.w - 20); me.y = clamp(dp.y, 20, A.h - 20); }, d);
+  await page.evaluate(d => { const me = playerBySlot(1), dp = doorEnd(d); me.x = dp.x; me.y = dp.y; }, d);
   await wait(900);
 }
 // 朝最近的敵人打：每 0.12 秒對準一次，按住左鍵；偶爾右鍵
@@ -68,6 +73,15 @@ await page.evaluate(() => { playerBySlot(1).inv = 4; });
 await wait(1500);
 await fight(2500);
 await shot('4_戰鬥_翻牌');
+// 升級：經驗差一點，打死一隻房間的怪 → 升級的大字、左下 Lv 和經驗條；三選一排著，打完這間才跳出來
+note('升級', await page.evaluate(() => {
+  const e = W.enemies.find(x => !x.dead && x.xp);
+  if (!e) return '場上沒有房間的怪';
+  Run.xp = xpNeed(Run.lv) - 0.01; e.hp = 1; hitEnemy(e, 99, 1, { ignoreShield: 1 });
+  return { lv: Run.lv, xp: +Run.xp.toFixed(2), offers: Run.offers[1].length, panel: RoomUI.on };
+}));
+await wait(250);
+await shot('4c_升級');
 // 連擊：存了 3 層、下一張是重斬（腳下的格子、下一招寫多打幾點）
 await page.evaluate(() => { const me = playerBySlot(1); me.pile = []; skipCard(me); skipCard(me); me.chain = 3; me.inv = 4; });
 await wait(150);
@@ -150,6 +164,11 @@ await page.evaluate(() => { Run.gold[1] = 100; Run.changed(); });
 await visit('shop', '9_商店', async () => {
   await page.evaluate(() => document.querySelector('[data-buy="0"]').click()); await wait(200);
   note('商店買牌', await page.evaluate(() => ({ gold: Run.gold[1], deck: deckOf(1).length })));
+  note('商店沒有融合', await page.evaluate(() => !document.querySelector('[data-mode="fuse"]')));
+  // 錢不夠：按不了的寫還差多少
+  await page.evaluate(() => { Run.gold[1] = 5; Run.changed(); RoomUI.refresh(); }); await wait(150);
+  note('商店錢不夠', await page.evaluate(() => [...document.querySelectorAll('.choice .why')].map(x => x.textContent).join('／')));
+  await shot('9b_商店錢不夠');
 });
 await visit('chest', '10_寶箱', async () => {
   note('寶箱', await page.evaluate(() => (Run.offers[1][0] || { list: [] }).list.map(cardName).join('／')));
@@ -200,7 +219,14 @@ await page.evaluate(() => { const me = playerBySlot(1); me.x = A.w / 2 - 300; me
 await wait(1200);
 await shot('15_王倒下_洞');
 note('王倒下', await page.evaluate(() => ({ floor: Run.floor, stairs: !!myRoom().stairs })));
+// 遺物還沒選就踩洞：不會掉下去，選牌畫面直接跳出來；選了再踩才往下
 await page.evaluate(() => { const me = playerBySlot(1); me.x = A.w / 2; me.y = A.h / 2; });
+await wait(700);
+note('沒選遺物踩洞', await page.evaluate(() => ({ floor: Run.floor, panel: RoomUI.on, offers: Run.offers[1].length })));
+await shot('15b_沒選遺物踩洞');
+while (await page.evaluate(() => Run.offers[1].length)) { await page.evaluate(() => document.querySelector('[data-pick="0,0"]').click()); await wait(250); }
+await page.keyboard.press('Escape'); await wait(300);
+await page.evaluate(() => { const me = playerBySlot(1); me.x = A.w / 2; me.y = A.h / 2; me.askT = 0; });
 await wait(1200);
 await shot('16_第2層');
 note('第 2 層', await page.evaluate(() => ({ floor: Run.floor, room: myRoom().kind, rooms: Run.rooms.length })));
