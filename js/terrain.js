@@ -82,7 +82,7 @@ function pickPass(rnd, small) {
   for (const [k, w] of K) if ((x -= w) < 0) return k;
   return 'corridor';
 }
-// 整層的格子：0 石頭、1 房間地板、2 通路；pas 記通路的格子屬於哪一條（密室那條打開前算石頭）
+// 整層的格子：0 石頭、1 房間地板、2 通路；pas 記通路的格子屬於哪一條（密室那條整條打開前算石頭：只關空隙那段的話，小房型會露出一截通到裂縫的死巷）
 //   通路：兩間相鄰的房間之間，從這間的地板挖到隔壁的地板；形狀（PASS_SHAPES）、樣子（style）照兩間的種子抽
 let TERR = null;
 function terrain() {
@@ -111,13 +111,15 @@ function terrain() {
     while (sA > s0 - (horiz ? CW : CH) && !mid(sA)) sA--;
     while (sB < s0 + L + (horiz ? CW : CH) && !mid(sB)) sB++;
     sA--; sB++;   // 多挖進地板一格，接口才不會只碰到一個角
+    if (gate != null) { const s = (gate === r.id ? sA + 2 : sB - 1) * MT, c = C * MT; ps[id].crack = horiz ? { x: s, y: c } : { x: c, y: s }; }   // 裂縫：藏密室的那間，通路碰到牆的地方
     const N = sB - sA;
     for (let t = 0; t <= N; t++) {
       const sx = sA + t, gap = sx >= s0 && sx < s0 + L;
       for (const [lo, hi] of P.at(t / N, t, N, par)) for (let k = Math.ceil(C + lo - 0.5); k + 0.5 < C + hi; k++) {
         const [i, j] = horiz ? [sx, k] : [k, sx], q = idx(i, j);
-        if (!g[q]) g[q] = 2;
-        if (gap) pas[q] = id;
+        const was = g[q];
+        if (!was) g[q] = 2;
+        if (gap || (gate != null && !was)) pas[q] = id;
       }
     }
   }
@@ -128,6 +130,8 @@ function terrain() {
   TERR = { rooms: R, g, pas, ps, W: W0, H: H0, ox, oy, pil, flow: {}, spots: {} };
   return TERR;
 }
+// 裂牆的位置（世界座標）：room 是藏密室的那間
+function crackPos(room) { return terrain().ps.find(p => p.gate === room.id).crack; }
 // 房間在原地被改了（測試搬房間、換房型）要重算
 const terrainReset = () => { TERR = null; };
 // 這一格能不能走（世界座標 → 格子）：石頭、還沒打開的密室通路都不行

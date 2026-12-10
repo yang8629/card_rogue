@@ -146,7 +146,7 @@ function scenario(frames, rawDt = false) {
   }
   for (const [id, e] of Object.entries(ENDS)) if (!CARDS[id] || !/^[-RBY]{2}$/.test(e)) miss.push(`ENDS.${id}=${e}`);   // 沒寫的兩端都空白
   ok('每張牌有底層欄位（形狀、傷害、時間），兩端、效果名字都有對應的表', !miss.length, miss.slice(0, 12).join(' '));
-  // 形狀也一樣：流程不寫「是哪個形狀就怎樣」，差別寫在形狀表（SHAPE_SIM、SHAPES、SHAPE_DRAW、ART_GEOM）
+  // 形狀也一樣：流程不寫「是哪個形狀就怎樣」，差別寫在形狀表（SHAPE_SIM、SHAPES、SHAPE_DRAW）
   const shp = [];
   for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) for (const m of code(f).matchAll(/\.shape\s*[!=]==?\s*""/g)) shp.push(f);
   ok('流程不照形狀名字分支（查形狀表）', !shp.length, shp.join(' '));
@@ -157,7 +157,7 @@ function scenario(frames, rawDt = false) {
   const odd = Object.entries(CARD_FX).flatMap(([n, F]) => Object.keys(F).filter(k => !T.has(k)).map(k => `${n}.${k}`));
   ok('效果只掛在規定的時間點', !odd.length, odd.join(' '));
 }
-// ---------- 6. 角色一律有黑色描邊（docs/開發規定.md 第六節）----------
+// ---------- 6. 畫面：描邊、圖的框、解析度（docs/開發規定.md 第六節）----------
 {
   const r = code('render.js'), body = name => { const a = r.indexOf('function ' + name + '('), b = r.indexOf('\n}', a); return a < 0 ? '' : r.slice(a, b); };
   const st = body('drawStanding').split('\n'), pl = body('drawPlayer').split('\n');
@@ -165,6 +165,8 @@ function scenario(frames, rawDt = false) {
   ok('怪和王經過 drawOutlined 畫（有黑邊、白邊）', st.length > 1 && !raw.length, raw.join(' | ').slice(0, 120));
   const hero = pl.filter(l => /drawHero\(/.test(l) && !/drawOutlined\(/.test(l) && !/globalAlpha/.test(l));
   ok('玩家的角色本體經過 drawOutlined 畫（半透明的殘影除外）', pl.length > 1 && pl.some(l => /drawOutlined\(/.test(l)) && !hero.length, hero.join(' | ').slice(0, 120));
+  // 世界不能畫在小畫布再放大：那樣位置只能停在整格，走路一格一格跳
+  ok('世界畫在螢幕解析度（R.lo 跟畫面一樣大，貼上不縮放）', /R\.lo\.width = main\.canvas\.width/.test(r) && !/drawImage\(R\.lo(\s*,[^,)]+){3,}\)/.test(r));
 }
 
 console.log(bad ? `沒過 ${bad} 項` : '全部通過');

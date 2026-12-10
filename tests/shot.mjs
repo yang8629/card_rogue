@@ -23,6 +23,8 @@ page.on('pageerror', e => errors.push(String(e)));
 page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
 const shot = name => page.screenshot({ path: path.join(OUT, name + '.png') });
 await page.goto(GAME); await wait(600);
+await shot('0_標題');
+await page.click('#title'); await wait(200);
 await shot('1_選單');
 // 初始畫面也開得到圖鑑
 await page.click('#codexBtn'); await wait(200);
@@ -31,7 +33,7 @@ note('初始畫面的圖鑑', await page.evaluate(() => ({ on: Codex.on, cards: 
 await page.keyboard.press('Escape'); await wait(150);
 if (await page.evaluate(() => Codex.on)) note('錯誤', '初始畫面的圖鑑按 Esc 關不掉');
 // 設定：左上角按鈕打開；選「關」音效就關、記住；Esc 關掉
-await page.click('#setBtn'); await wait(200);
+await page.click('#menuSet'); await wait(200);
 await shot('1b_設定');
 await page.evaluate(() => document.querySelector('#settings [data-set="0"][data-v="1"]').click());
 note('設定', await page.evaluate(() => ({ mute: Sfx.mute, saved: localStorage.getItem('deckstrike.mute') })));
@@ -40,9 +42,9 @@ await page.keyboard.press('Escape'); await wait(150);
 note('設定關掉', await page.evaluate(() => ({ open: Settings.on, mute: Sfx.mute })));
 await page.click('#solo');
 await page.click(`[data-char="${CH}"]`); await wait(300);
-// 選角色同一個畫面：下面是選中角色的說明和照流派分的牌池；網頁不能捲、出發固定在最下面
+// 選角色同一個畫面：左名單、中站台、右說明（牌池只寫張數）；網頁不能捲、出發固定在最下面
 const lobby = await page.evaluate(() => { const L = document.getElementById('lobby'), go = document.getElementById('go').getBoundingClientRect();
-  return { name: document.querySelector('.cd-name').textContent, pool: document.querySelectorAll('.cd-main .pool .card').length, deckDmg: [...document.querySelectorAll('.cd-deck .c-dmg')].map(b => b.textContent).join(','), scroll: L.scrollHeight > L.clientHeight + 1, goInView: go.bottom <= innerHeight }; });
+  return { name: document.querySelector('.cs-stage .nm').textContent, pool: +document.querySelector('.cs-pool b').textContent, deckDmg: [...document.querySelectorAll('.cs-deck .c-dmg')].map(b => b.textContent).join(','), scroll: L.scrollHeight > L.clientHeight + 1, goInView: go.bottom <= innerHeight }; });
 note('選角色', lobby);
 if (lobby.scroll || !lobby.goInView) note('錯誤', '選角色畫面會捲動，或出發按鈕在畫面外');
 await shot('2_選角色');
@@ -89,8 +91,13 @@ await page.evaluate(() => { playerBySlot(1).inv = 4; });
 await wait(1500);
 await fight(2500);
 await shot('4_戰鬥_翻牌');
+{ // 狀態列：身上掛滿加成、弱化（只改畫面看的欄位，截完還原；沒有的欄位記成 0，undefined 傳不回來）
+  const keep = await page.evaluate(() => { const p = playerBySlot(Net.mySlot), k = ['str', 'strT', 'armor', 'vuln', 'weak', 'poison', 'chill', 'shock'], o = Object.fromEntries(k.map(x => [x, p[x] || 0])); Object.assign(p, { str: 2, strT: 6, armor: 30, vuln: 2, weak: 3, poison: 4, chill: 2, shock: 1.5 }); return o; });
+  await wait(120); await shot('4g_狀態列');
+  await page.evaluate(o => Object.assign(playerBySlot(Net.mySlot), o), keep);
+}
 // 角色和怪做過的圖（身體、武器、怪）：之後換手繪圖的範本
-for (const [name, url] of await page.evaluate(() => [['hero', 'hb|'], ['weapon', 'hw|'], ['monster', 'm|']].map(([n, p]) => [n, spriteSheet(p).toDataURL()]))) fs.writeFileSync(path.join(OUT, `sprites_${name}.png`), Buffer.from(url.split(',')[1], 'base64'));
+for (const [name, url] of await page.evaluate(() => [['hero', 'hb|'], ['head', 'hh|'], ['weapon', 'hw|'], ['monster', 'm|']].map(([n, p]) => [n, spriteSheet(p).toDataURL()]))) fs.writeFileSync(path.join(OUT, `sprites_${name}.png`), Buffer.from(url.split(',')[1], 'base64'));
 // 升級：經驗差一點，打死一隻房間的怪 → 升級的大字、左下 Lv 和經驗條；三選一排著，打完這間才跳出來
 note('升級', await page.evaluate(() => {
   const e = W.enemies.find(x => !x.dead && x.xp);
@@ -113,6 +120,8 @@ await shot('4d_Esc選單');
 // 圖鑑：先開自己的角色，再切到遺物；Esc 回到選單
 await page.evaluate(() => document.querySelector('#pause [data-go="codex"]').click()); await wait(200);
 await shot('4e_圖鑑_角色');
+{ const b = await page.evaluate(() => { const r = document.querySelector('#codex .cx-cards .card').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+  await page.mouse.move(b[0], b[1]); await wait(150); await shot('4e2_圖鑑_說明'); await page.mouse.move(5, 5); await wait(200); }
 await page.evaluate(() => document.querySelector('#codex [data-tab="relics"]').click()); await wait(200);
 await shot('4f_圖鑑_遺物');
 note('圖鑑', await page.evaluate(() => ({ tabs: [...document.querySelectorAll('#codex [data-tab]')].map(b => b.textContent).join('、'), relics: document.querySelectorAll('#codex .relic').length })));
@@ -129,6 +138,8 @@ await page.mouse.move(400, 500);
 await page.waitForFunction(() => RoomUI.on, { timeout: 5000 }).catch(() => {});   // 有獎勵：房間收尾演完，選牌畫面自己跳出來
 note('打完自己跳出選牌', await page.evaluate(() => RoomUI.on));
 await shot('5_清完_自己跳出選牌');
+{ const b = await page.evaluate(() => { const r = document.querySelector('#panel .hand-row .card').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+  await page.mouse.move(b[0], b[1]); await new Promise(r => setTimeout(r, 200)); await shot('5b_牌組說明框'); await page.mouse.move(5, 5); }
 note('獎勵', await page.evaluate(() => Run.offers[1].map(o => o.list.map(c => o.k === 'relic' ? RELICS[c].name : c.up ? RMB_UPS[c.up].name : cardName(c)).join('／'))));
 await page.evaluate(() => document.querySelector('[data-pick="0,0"]').click()); await wait(300);
 // 拖曳排順序：用滑鼠把剛拿到的（最後一張）拖到第一張前面；拖到一半截一張（牌浮起來、原位留空位）
@@ -168,9 +179,9 @@ note('共用牌', await page.evaluate(() => deckOf(1).map(c => cardName(c)).join
   await wait(300);
   const pre = await page.evaluate(() => [...document.querySelectorAll('#panel .slotw')].slice(0, 3).map(x => { const j = x.querySelector('.cj.pre'); return j && getComputedStyle(j).display !== 'none' ? 'x' : '-'; }).join(''));
   await shot('5d3_拖曳預告');
-  for (let i = 1; i <= 10; i++) { await page.mouse.move(to[2] + 8 + (from[0] - to[2] - 8) * i / 10, from[1]); await wait(16); }
+  for (let i = 1; i <= 10; i++) { await page.mouse.move(to[2] + 8 + (from[0] + 12 - to[2] - 8) * i / 10, from[1]); await wait(16); }   // 停在原位置中間偏右（正中間會碰到欄寬的小數點，左右半邊判斷不穩）
   await wait(250); await page.mouse.up(); await wait(300);
-  note('拖曳預告', { pre, after: await lk() });
+  note('拖曳預告', { pre, after: await lk(), order: await page.evaluate(() => deckOf(1).slice(0, 4).map(c => cardName(c)).join('→')) });
   if (pre !== '-x-' || await lk() !== 'RB-') note('錯誤', '拖曳中的接縫沒有照新位置預告');
 }
 { // 兩端的變化：踏步斬接左端白的迴旋（黃）；連刺右端半色藍黃，接連閃左黃（黃）；最後的突刺半色沒接上。暫時換一副牌看，看完換回來
@@ -206,11 +217,15 @@ if (SLASH_DECKS[CH]) {
     D.length = 0;
     for (const [id, tr] of list) { const c = makeCard(id); if (tr) c.tr = tr; if (c.tr.includes('boomerang')) c.rc = 'boomerang'; if (c.tr.includes('fan3')) c.rc = 'fan3'; D.push(c); }
     const me = playerBySlot(1); me.pile = []; me.inv = 9;
-    const r = myRoom(); r.cleared = 0; r.step = 0; beginFlow(r); r.step = ROOM_FLOW[r.kind].indexOf('intro'); W.stepOn = true; W.stepT = -1e9;   // 這間重新開打、停在出怪前（自己放硬怪）
+    // 地圖每次隨機，走到這裡時可能站在沒有戰鬥流程的房間（起點、休息…）：（或走道上）：先移到一間戰鬥房
+    const r0 = myRoom() || {}, r = ROOM_FLOW[r0.kind] ? r0 : Run.rooms.find(x => x.kind === 'fight');
+    if (r !== r0) { const m = roomMid(r); me.x = m.x; me.y = m.y; r.seen = r.known = true; window.__movedFrom = r0.kind || '走道'; }
+    r.cleared = 0; r.step = 0; beginFlow(r); r.step = ROOM_FLOW[r.kind].indexOf('intro'); W.stepOn = true; W.stepT = -1e9;   // 這間重新開打、停在出怪前（自己放硬怪）
     for (let i = 0; i < 6; i++) { const e = spawnEnemy('shield', me.x + 120 + (i % 3) * 60, me.y - 60 + Math.floor(i / 3) * 120); e.spawnT = 0; e.stun = 30; e.hp = e.maxhp = 3000; }
     Run.changed();
   }, SLASH_DECKS[CH]);
   await wait(300);
+  { const k = await page.evaluate(() => window.__movedFrom); if (k) note('刀光', `原本站在 ${k} 房，移到戰鬥房再截`); }
   await page.mouse.move(900, 450);
   if (CH === 'blade' || CH === 'guard') await page.evaluate(ch => { const me = playerBySlot(1); W.enemies.forEach((e, i) => { e.x = me.x + 50 + (i % 3) * 42; e.y = me.y - 30 + Math.floor(i / 3) * 60; e.a = 0; if (ch === 'blade') e.shock = 9; }); }, CH);   // 短刀、盾範圍小：擠在身邊、盾朝另一邊（打不穿盾）
   if (CH === 'digger') {
@@ -303,7 +318,7 @@ await visit('shop', '9_商店', async () => {
   note('商店沒有融合', await page.evaluate(() => !document.querySelector('[data-mode="fuse"]')));
   // 錢不夠：按不了的寫還差多少
   await page.evaluate(() => { Run.gold[1] = 5; Run.changed(); RoomUI.refresh(); }); await wait(150);
-  note('商店錢不夠', await page.evaluate(() => [...document.querySelectorAll('.choice .why')].map(x => x.textContent).join('／')));
+  note('商店錢不夠', await page.evaluate(() => [...document.querySelectorAll('.shop-ops .why, .ware .why')].map(x => x.textContent).join('／')));
   await shot('9b_商店錢不夠');
 });
 await visit('chest', '10_寶箱', async () => {
@@ -315,20 +330,30 @@ let cracked = await page.evaluate(() => {
   const r = Run.rooms.find(x => x.hidden);
   if (!r) return null;
   for (const q of W.players) enterRoom(q, r.id, null);
-  const me = playerBySlot(1), dp = doorPos(r, r.hidden); Object.assign(me, clampTo(r, dp.x, dp.y, 60));
+  const me = playerBySlot(1), dp = crackPos(r); Object.assign(me, clampTo(r, dp.x, dp.y, 60));
   if (W.room === r.id) { r.step = ROOM_FLOW[r.kind].length; r.cleared = 1; W.room = null; } W.pending = []; W.enemies = [];   // 裂牆那間如果是戰鬥房：當作打完了
   return {};
 });
 if (cracked) {
   await wait(500);
   // 鏡頭移過去之後才算裂縫在螢幕上的位置
-  const cp = await page.evaluate(() => { const r = myRoom(), dp = doorPos(r, r.hidden); return R.toScreen(dp.x, dp.y); });
+  const cp = await page.evaluate(() => { const r = myRoom(), dp = crackPos(r); return R.toScreen(dp.x, dp.y); });
   cracked.x = clamp0(cp.x, 1440); cracked.y = clamp0(cp.y, 900);
   await shot('11a_裂牆');
   await page.mouse.move(cracked.x, cracked.y); await page.mouse.down(); await wait(300); await page.mouse.up(); await wait(400);
   await shot('11b_牆打開');
   note('密室', await page.evaluate(() => { const r = Run.rooms.find(x => x.hidden); return { revealed: !!r.revealed, doors: openDoors(r) }; }));
-  await visit('secret', '11c_密室遺物', async () => { await page.evaluate(() => document.querySelector('[data-pick="0,0"]').click()); await wait(200); note('遺物', await page.evaluate(() => relicsOf(1).map(id => RELICS[id].name))); });
+  await visit('secret', '11c_密室遺物', async () => {
+    for (const [id, x, y] of await page.evaluate(() => [...document.querySelectorAll('[data-relic]')].map(e => { const r = e.getBoundingClientRect(); return [e.dataset.relic, r.x + r.width / 2, r.y + r.height / 2]; }))) {
+      await page.mouse.move(x, y); await wait(150); await shot(`11d_遺物示範_${id}`);
+    }
+    await page.mouse.move(5, 5); await wait(300);
+    for (const id of ['sidestep', 'recall', 'reverse', 'finale']) for (let k = 0; k < 5; k++) {   // 沒抽到的也看一次；面板重畫會洗掉，截完還在才算
+      await page.evaluate(id => RoomUI.relicDemo(id), id); await shot(`11d_遺物示範_${id}`);
+      if (await page.evaluate(() => !!document.querySelector('#panel .d-svg, #panel .d-tag'))) break;
+    }
+    await page.evaluate(() => RoomUI.relicDemo(null));
+    await page.evaluate(() => document.querySelector('[data-pick="0,0"]').click()); await wait(200); note('遺物', await page.evaluate(() => relicsOf(1).map(id => RELICS[id].name))); });
 }
 // 小地圖（全部打開來看）
 await page.evaluate(() => { for (const r of Run.rooms) { r.known = 1; } });
@@ -371,6 +396,14 @@ await shot('13_王出現');
 await fight(3000);
 await shot('14_王戰');
 note('王戰', await page.evaluate(() => ({ boss: W.boss && Math.round(W.boss.hp), hp: Math.round(playerBySlot(1).hp) })));
+{ // 大光暈最多 3 團：王＋6 顆光球登記了 7 團，只有 3 團照原大小畫，其他降成小光暈
+  await page.evaluate(() => { const me = playerBySlot(1); for (let i = 0; i < 6; i++) W.orbs.push({ id: 90000 + i, slot: 1, rm: me.room, t: 0, x: me.x - 150 + i * 60, y: me.y + 110 }); BIG.most = 0; });
+  await wait(300); await shot('14b_光暈上限');
+  const g = await page.evaluate(() => ({ registered: BIG.prev.size, most: BIG.most, max: GLOW_MAX }));
+  note('光暈上限', g);
+  if (g.most > g.max || g.registered <= g.max) note('錯誤', '大光暈同一幀超過上限，或沒有登記到超過上限的情況');
+  await page.evaluate(() => { W.orbs = W.orbs.filter(o => o.id < 90000); });
+}
 if (CH === 'digger') {
   await page.evaluate(() => { const me = playerBySlot(1), b = W.boss; me.inv = 4; me.cd = 0; W.enemies = []; b.cd = 99; b.x = me.x + b.r + 45; b.y = me.y; b.under = 0; });
   await page.mouse.move(1100, 450); await wait(100);

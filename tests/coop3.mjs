@@ -21,7 +21,7 @@ async function open(name) {
   const page = await ctx.newPage();
   await page.setViewport({ width: 1280, height: 800 });
   page.on('pageerror', e => errors.push(name + ': ' + e));
-  await page.goto(GAME); await wait(500);
+  await page.goto(GAME); await wait(500); await page.click('#title'); await wait(100);
   await page.evaluate(n => { const el = document.getElementById('name'); el.value = n; el.dispatchEvent(new Event('input')); }, name);
   return page;
 }

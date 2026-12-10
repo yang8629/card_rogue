@@ -85,7 +85,7 @@ addEventListener('load', () => {
     for (const id of ids) { const e = enemyById(id); if (e) Fx.hitSpark(viewPos(e), act.a, !!act.def.heavy, !act.def.ignoreShield && shieldBlocks(e, p)); }
     if (act.def.heavy && !blocked) Fx.shake = Math.max(Fx.shake, 3);   // 只有重擊震一點點，輕刀不震（會像畫面在抖）
   };
-  UI.menu();
+  UI.title();
   requestAnimationFrame(t => { App.last = t; frame(t); });
   startBgTimer();
 });

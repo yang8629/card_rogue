@@ -17,13 +17,13 @@ const RN = CFG.RUN;
 const SMALL_ROOMS = ['nook', 'den', 'alcove'];   // 只有一樣東西的房間用小房型（terrain.js）
 const ROOM_KINDS = {
   start: { name: '起點', col: '#c8b898', mark: '起', shapes: ['hall', 'round'], desc: '從這裡出發' },
-  fight: { name: '戰鬥', col: '#c8b898', mark: '戰', fight: 1, budget: 1, gold: 'fight', desc: '門會關起來，打完才開；掉金幣' },
-  elite: { name: '精英', col: '#ff8a3d', mark: '精', shapes: ['arena'], fight: 1, solo: 1, hp: 1.25, gold: 'elite', relic: 1, desc: '一隻精英怪（每層兩種抽一隻），會自己生小怪；打完拿遺物' },
-  chest: { name: '寶箱', col: '#ffd84d', mark: '寶', shapes: SMALL_ROOMS, obj: 'chest', desc: '每人自己三選一拿一張牌' },
-  fusion: { name: '融合台', col: '#d090ff', mark: '融', shapes: SMALL_ROOMS, obj: 'fusion', desc: '每人可以把兩張牌融成一張（一次）' },
+  fight: { name: '戰鬥', col: '#c8b898', mark: '戰', fight: 1, budget: 1, gold: 'fight', desc: '關門，打完才開・掉金幣' },
+  elite: { name: '精英', col: '#ff8a3d', mark: '精', shapes: ['arena'], fight: 1, solo: 1, hp: 1.25, gold: 'elite', relic: 1, desc: '一隻精英，會生小怪・打完拿遺物' },
+  chest: { name: '寶箱', col: '#ffd84d', mark: '寶', shapes: SMALL_ROOMS, obj: 'chest', desc: '每人三選一拿牌' },
+  fusion: { name: '融合台', col: '#d090ff', mark: '融', shapes: SMALL_ROOMS, obj: 'fusion', desc: '兩張牌融成一張' },
   rest: { name: '休息', col: '#6bff8f', mark: '休', shapes: SMALL_ROOMS, obj: 'rest', desc: `每人選一個：刪一張牌、或回 ${Math.round(RN.restHeal * 100)}% 血` },
-  shop: { name: '商店', col: '#4fd1ff', mark: '店', shapes: SMALL_ROOMS, obj: 'shop', desc: '買牌、刪牌；紅水瓶和遺物全隊搶（被買走就沒了）' },
-  secret: { name: '密室', col: '#ff8ad8', mark: '密', shapes: ['nook'], obj: 'relic', hidden: 1, desc: '藏在牆後面（牆上有發光的裂縫，揮刀打開）：每人選一個遺物' },
+  shop: { name: '商店', col: '#4fd1ff', mark: '店', shapes: SMALL_ROOMS, obj: 'shop', desc: '買牌、刪牌・紅水瓶和遺物全隊搶' },
+  secret: { name: '密室', col: '#ff8ad8', mark: '密', shapes: ['nook'], obj: 'relic', hidden: 1, desc: '藏在牆後，打裂縫打開・每人選一個遺物' },
   boss: { name: '王', col: '#e8503a', mark: '王', shapes: ['throne'], fight: 1, boss: 1, gold: 'boss', relic: 1, desc: '打倒牠往下一層' },
 };
 const DIRS = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }, OPP = { n: 's', s: 'n', w: 'e', e: 'w' };

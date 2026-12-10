@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Noto+Serif+TC:wght@900&display=swap">
 <meta charset="utf-8">
 <title>DECKSTRIKE</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -22,7 +24,7 @@
   button:hover:not(:disabled) { filter: brightness(1.3); transform: translateY(-1px); }
   button:active:not(:disabled) { transform: translateY(1px); }
   button:disabled { opacity: 0.35; cursor: default; }
-  .btn.main, #go { background: linear-gradient(180deg, #d8463c, #7a1418); box-shadow: inset 0 0 0 2px #f0a070, 0 0 24px #c8303a55; font-size: 20px; padding: 14px 30px; }
+  .btn.main, #go { font-family: "Noto Serif TC", serif; background: linear-gradient(180deg, #d8463c, #7a1418); box-shadow: inset 0 0 0 2px #f0a070, 0 0 24px #c8303a55; font-size: 20px; padding: 14px 30px; }
   .ghost { background: transparent; box-shadow: inset 0 0 0 2px #6e5b4a; font-weight: 700; padding: 8px 18px; color: #cbbeb3; }
   .ghost.on { box-shadow: inset 0 0 0 2px var(--gold); color: var(--gold); }
   input { font: inherit; font-weight: 700; color: #fff; background: #1d1610; border: 0; box-shadow: inset 0 0 0 2px #605041; padding: 12px 14px; outline: none; --cut: 8px;
@@ -33,16 +35,88 @@
 
   /* ---------- 選單 ---------- */
   #menu { align-items: center; justify-content: center; }
-  .menu-wrap { display: grid; grid-template-columns: 420px; gap: 34px; justify-items: center; }
-  .logo { grid-column: 1 / -1; text-align: center; }
-  .logo h1 { font-size: 88px; font-weight: 900; margin: 0; letter-spacing: 10px; color: #fff; line-height: 1;
-    color: #f3e6cc; text-shadow: 0 3px 0 #3a1a10, 0 0 18px #ff8a3d, 0 0 50px #c8303a99; font-style: italic; }   /* 骨白的字＋火把的光 */
-  .logo .sub { color: var(--accent); letter-spacing: 8px; font-weight: 900; font-size: 13px; margin-bottom: 8px; }
-  .logo .tag { margin-top: 12px; font-size: 18px; color: #ece0d6; letter-spacing: 2px; }
-  .logo .tag b { color: var(--gold); }
-  .menu-box { padding: 26px; display: grid; gap: 12px; }
-  .menu-box .field { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; color: var(--dim); font-weight: 700; }
-  .menu-box .join { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+  /* ---------- 標題、選模式、選角：照設計稿 1600×900 排，整塊等比縮放到螢幕（--ts） ---------- */
+  #title, #menu, #lobby { padding: 0; overflow: hidden; }
+  .stage { position: absolute; left: 50%; top: 50%; width: 1600px; height: 900px; flex: none; transform: translate(-50%, -50%) scale(var(--ts, 1)); }
+  .stage > * { position: absolute; }
+  #title { cursor: pointer; background: radial-gradient(ellipse 900px 620px at 50% 34%, #3a2716 0%, #1a120b 45%, #0a0705 100%); }
+  .t-floor { left: 0; right: 0; top: 640px; bottom: 0; background: repeating-linear-gradient(90deg, transparent 0 78px, rgba(0,0,0,.35) 78px 80px), repeating-linear-gradient(0deg, transparent 0 46px, rgba(0,0,0,.35) 46px 48px), linear-gradient(#1f160e, #0a0705); }
+  .t-floor::before { content: ''; position: absolute; left: 0; right: 0; top: -20px; height: 40px; background: linear-gradient(transparent, #0a0705); }
+  .t-door { left: 520px; top: 96px; width: 560px; height: 560px; background: #4a3a2c; box-shadow: inset 0 0 0 8px #2e241b; }   /* 墓穴的門：裡面暗、兩盞燈 */
+  .t-door::before { content: ''; position: absolute; left: 40px; right: 40px; top: 40px; bottom: 0; background: radial-gradient(ellipse 260px 200px at 50% 46%, #1b0f0c, #050302 70%); }
+  .t-lamp { position: absolute; top: 166px; width: 30px; height: 12px; border-radius: 50%; background: #ffe27a; box-shadow: 0 0 18px 6px #ffb02e99, 0 0 60px 10px #c8303a55; } .t-lamp.l { left: 86px; } .t-lamp.r { left: 444px; }
+  .t-fan { left: 728px; top: 88px; width: 144px; height: 204px; }   /* 一手牌：兩張牌背斜放，中間一張翻開的 */
+  .cback { position: absolute; left: 7px; top: 22px; width: 130px; height: 184px; transform-origin: 50% 100%; transform: rotate(var(--r)); background: repeating-linear-gradient(45deg, #3b2c1f 0 10px, #2c2016 10px 20px); box-shadow: inset 0 0 0 3px #8a6d4f, inset 0 0 0 7px #2a1f16, 0 10px 24px #000c; }
+  .cback i, .mcard > i { position: absolute; top: 0; bottom: 0; width: 8px; background: var(--st); } .cback .l, .mcard > .l { left: 0; } .cback .r, .mcard > .r { right: 0; }
+  #titleCard { position: absolute; inset: 0; } #titleCard .card { height: 100%; box-shadow: inset 0 0 0 3px var(--gold), 0 0 40px #ffb02e55; }
+  .t-shade { left: 330px; top: 314px; width: 940px; height: 180px; background: radial-gradient(ellipse 470px 90px at 50% 50%, rgba(8,5,3,.82), transparent 72%); }
+  .t-logo { left: 0; right: 0; top: 352px; text-align: center; }
+  .t-logo h1 { margin: 0; font-family: "Noto Serif TC", serif; font-size: 112px; font-weight: 900; letter-spacing: 14px; line-height: 1; color: #f3e6cc; text-shadow: 0 4px 0 #2a140c; }
+  .t-candle { top: 520px; width: 20px; height: 110px; background: linear-gradient(90deg, #d8cbb0, #9e8f74); box-shadow: 0 0 0 3px #3a2c20; } .t-candle.l { left: 330px; } .t-candle.r { left: 1250px; }
+  .t-candle::before { content: ''; position: absolute; left: 0; top: -24px; width: 20px; height: 26px; border-radius: 50% 50% 40% 40%; background: radial-gradient(circle at 50% 70%, #fff6c8, #ffb02e 55%, #ff6a1a); box-shadow: 0 0 40px 18px #ff8a3d55; }
+  #titleHeroes { inset: 0; pointer-events: none; } #titleHeroes canvas { position: absolute; width: 144px; height: 220px; } #titleHeroes .t-shadow { position: absolute; width: 120px; height: 28px; border-radius: 50%; background: #000a; }
+  .t-press { left: 0; right: 0; top: 838px; display: flex; gap: 12px; justify-content: center; align-items: center; font-size: 18px; font-weight: 700; color: #f3e6cc; animation: tpress 1.2s steps(2) infinite; }
+  .t-press .kc { padding: 2px 10px; font-size: 16px; font-weight: 900; color: #0d0a07; background: var(--gold); box-shadow: 0 3px 0 #8a6a12; }
+  @keyframes tpress { 50% { opacity: 0.45; } }
+  .t-tl { left: 28px; top: 24px; font-size: 14px; color: #9e9287; letter-spacing: 2px; } .t-br { right: 28px; bottom: 22px; font-size: 13px; color: #9e9287; }
+  #menu { background: radial-gradient(ellipse 1000px 560px at 50% 58%, #33231a 0%, #17100b 50%, #0a0705 100%); }
+  .m-head { left: 48px; top: 36px; display: flex; gap: 18px; align-items: baseline; } .m-head b { font-family: "Noto Serif TC", serif; font-size: 34px; letter-spacing: 6px; color: #f3e6cc; } .m-head span { font-size: 16px; color: #9e9287; }
+  .m-name { right: 48px; top: 30px; display: flex; gap: 12px; align-items: center; font-weight: 700; color: #ece0d6; } .m-name input { width: 200px; }
+  .m-ledge { left: 160px; right: 160px; top: 672px; height: 26px; background: linear-gradient(180deg, #4a3a2c, #2a2018); box-shadow: inset 0 2px 0 #5e4b39, 0 30px 60px #000; }
+  .m-cards { left: 0; right: 0; top: 242px; display: flex; justify-content: center; }   /* 兩種玩法是兩張接上的牌（藍接藍） */
+  .mcard { position: relative; width: 300px; height: 430px; text-align: center; color: #ece0d6; background: linear-gradient(180deg, #31261d, #1c150f); box-shadow: inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c, 0 20px 36px #000; }
+  .mcard.on { box-shadow: inset 0 0 0 3px var(--gold), 0 20px 36px #000; } .mcard.multi { width: 340px; } .mcard > i { width: 12px; }
+  .mcard .num { position: absolute; left: 32px; top: 20px; font-family: "Noto Serif TC", serif; font-size: 28px; font-weight: 900; color: #9e9287; } .mcard.on .num { color: var(--gold); }
+  .mcard .mt { position: absolute; left: 0; right: 0; top: 150px; font-family: "Noto Serif TC", serif; font-size: 44px; letter-spacing: 8px; color: #f3e6cc; }
+  .mcard p { position: absolute; left: 40px; right: 40px; top: 236px; margin: 0; font-size: 16px; line-height: 1.8; color: #ece0d6; }
+  .mcard .btn.main { position: absolute; left: 50px; right: 50px; bottom: 30px; font-size: 22px; }
+  .m-cols { position: absolute; left: 0; right: 0; top: 226px; display: flex; gap: 6px; justify-content: center; align-items: center; font-size: 13px; color: #9e9287; } .m-cols i { width: 14px; height: 14px; background: var(--c); } .m-cols i:last-of-type { margin-right: 6px; }
+  #hostBtn { position: absolute; left: 36px; right: 36px; top: 266px; }
+  .m-or { position: absolute; left: 0; right: 0; top: 326px; font-size: 13px; color: #9e9287; }
+  .mcard .join { position: absolute; left: 36px; right: 36px; top: 352px; display: flex; gap: 8px; } .mcard .join input { flex: 1; min-width: 0; }
+  .m-gem, .m-gem::before, .m-gem::after { position: absolute; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+  .m-gem { left: -17px; top: calc(50% - 17px); width: 34px; height: 34px; z-index: 2; background: #0d0a07; } .m-gem::before { content: ''; inset: 3px; background: var(--st); } .m-gem::after { content: ''; inset: 9px; background: #16100c; }
+  .m-link { left: 730px; width: 100px; top: 690px; text-align: center; font-size: 13px; color: #9e9287; }
+  #menuMsg { left: 0; right: 0; top: 740px; text-align: center; }
+  .m-foot { left: 0; right: 0; top: 788px; display: flex; gap: 16px; justify-content: center; } .m-foot .btn { min-width: 130px; }
+  #lobby { background: radial-gradient(ellipse 900px 700px at 36% 40%, #2c1f15 0%, #140e0a 55%, #0a0705 100%); }
+  .l-head { left: 40px; top: 26px; display: flex; gap: 18px; align-items: baseline; } .l-head h2 { margin: 0; font-family: "Noto Serif TC", serif; font-size: 40px; letter-spacing: 6px; color: #f3e6cc; }
+  #roomCode { font-size: 16px; color: #9e9287; } #roomCode b { font-size: 26px; color: #f3e6cc; letter-spacing: 6px; margin-left: 6px; }
+  #netStatus { font-size: 13px; color: #9e9287; }
+  .l-boss { right: 40px; top: 34px; font-size: 16px; color: #9e9287; } .l-boss b { font-family: "Noto Serif TC", serif; font-size: 24px; color: #f3e6cc; margin-left: 6px; }   /* 開局就公開這層的王 */
+  #chars { inset: 0; pointer-events: none; } #chars > * { position: absolute; pointer-events: auto; }
+  .cs-list { left: 40px; top: 96px; width: 280px; display: flex; flex-direction: column; gap: 16px; }
+  .cs-grp > span { font-size: 14px; letter-spacing: 4px; color: #9e9287; }
+  .cs-rows { margin-top: 8px; max-height: 374px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px; }   /* 一欄最多露 5 列，多了欄內捲 */
+  .cs-rows::-webkit-scrollbar { width: 3px; } .cs-rows::-webkit-scrollbar-thumb { background: #f3e6cc; }
+  .crow { flex: none; height: 70px; padding: 0 10px; display: grid; grid-template-columns: 56px 1fr; column-gap: 12px; align-content: center; cursor: pointer; background: linear-gradient(180deg, #31261d, #1c150f); box-shadow: inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c; }
+  .crow canvas { grid-row: span 2; width: 56px; height: 56px; background: #211b16; box-shadow: inset 2px 2px 0 #16100c, inset -2px -2px 0 #4a3e32; }
+  .crow b { align-self: end; font-family: "Noto Serif TC", serif; font-size: 20px; color: #f3e6cc; } .crow span { align-self: start; font-size: 12px; color: #9e9287; }
+  .crow.on { box-shadow: inset 0 0 0 3px var(--gold); }
+  .cs-stage { left: 340px; top: 90px; width: 480px; height: 690px; }   /* 點燈的站台：選中的角色放大、金色版，可以超出框 */
+  .cs-stage > * { position: absolute; }
+  .cs-stage .nm { left: 0; right: 0; top: 20px; text-align: center; font-family: "Noto Serif TC", serif; font-size: 48px; font-weight: 900; letter-spacing: 10px; color: #f3e6cc; }
+  .cs-stage .br { left: 0; right: 0; top: 90px; text-align: center; font-size: 16px; font-weight: 700; color: var(--sig); }
+  .cs-stage .light { left: 20px; right: 20px; top: 180px; bottom: 30px; background: radial-gradient(ellipse 50% 60% at 50% 72%, color-mix(in srgb, var(--sig) 45%, transparent), color-mix(in srgb, var(--sig) 12%, transparent) 55%, transparent 75%); }
+  .cs-stage .plat { left: 110px; top: 600px; width: 260px; height: 60px; border-radius: 50%; background: radial-gradient(ellipse, #3d2e21 0%, #1c150f 60%, transparent 72%); }
+  .cs-stage .plat::after { content: ''; position: absolute; left: 60px; top: 14px; width: 140px; height: 30px; border-radius: 50%; background: #000b; }
+  .cs-stage .hero { left: 90px; top: 210px; width: 300px; height: 420px; z-index: 2; }
+  .cs-info { left: 850px; top: 96px; width: 710px; display: flex; flex-direction: column; gap: 12px; }
+  .cs-info .role { font-size: 16px; line-height: 1.6; color: #ece0d6; }
+  .cs-info .stat { display: grid; grid-template-columns: 52px 1fr 48px; align-items: center; gap: 10px; font-size: 14px; color: #9e9287; }
+  .cs-info .stat i { position: relative; height: 10px; background: #2e241b; } .cs-info .stat i::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: var(--v); background: var(--c); } .cs-info .stat b { color: #f3e6cc; }
+  .cs-info .skill { padding: 12px 16px; background: linear-gradient(180deg, #31261d, #1c150f); box-shadow: inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c; }
+  .cs-info .tg { display: inline-block; margin-right: 10px; padding: 0 8px; font-size: 12px; font-weight: 900; line-height: 20px; color: #0d0a07; background: #f3e6cc; } .cs-info .tg.o { color: #f3e6cc; background: none; box-shadow: inset 0 0 0 1px #f3e6cc; }
+  .cs-info .skill b { font-family: "Noto Serif TC", serif; font-size: 18px; color: #f3e6cc; } .cs-info .skill p { margin: 6px 0 0; font-size: 14px; line-height: 1.6; color: #ece0d6; }
+  .cs-sec { display: flex; gap: 12px; align-items: baseline; margin-top: 4px; } .cs-sec b { font-family: "Noto Serif TC", serif; font-size: 18px; color: #f3e6cc; } .cs-sec span { font-size: 13px; color: #9e9287; }
+  .cs-deck { display: flex; gap: 14px; } .cs-deck .slot { width: 150px; display: flex; flex-direction: column; align-items: center; gap: 4px; } .cs-deck .slot small { font-size: 12px; font-weight: 700; color: #9e9287; }
+  .cs-pool { font-size: 14px; color: #9e9287; } .cs-pool b { font-size: 16px; color: #f3e6cc; }
+  .l-foot { left: 40px; right: 40px; top: 812px; display: flex; justify-content: space-between; align-items: center; }
+  #team { display: flex; gap: 10px; }
+  .mate { width: 220px; padding: 10px 14px; background: linear-gradient(180deg, #31261d, #1c150f); box-shadow: inset 4px 0 0 var(--mc), inset 0 0 0 1px #473b30; }   /* 左邊色條＝玩家顏色 */
+  .mate b { color: var(--mc); } .mate span { margin-left: 8px; color: #f3e6cc; } .mate i { display: block; margin-top: 2px; font-size: 12px; font-style: normal; color: #9e9287; } .mate i.ok { color: #6bff8f; }
+  .mate.wait { width: 170px; height: 58px; display: flex; align-items: center; justify-content: center; color: #6e5b4a; background: none; box-shadow: inset 0 0 0 2px #2e251d; }
+  .l-foot .btn.main { min-width: 200px; font-size: 24px; }
   #code { text-transform: uppercase; letter-spacing: 6px; }
   #menuMsg { color: #ff8098; min-height: 1.2em; font-weight: 700; }
   /* 左上角的設定按鈕（選單、遊戲裡都在）；設定畫面蓋在最上面 */
@@ -52,129 +126,111 @@
   #settings.on { display: flex; }
   #codex { display: none; position: fixed; inset: 0; z-index: 48; align-items: center; justify-content: center; background: rgba(6,4,3, 0.85); }
   #codex.on { display: flex; }
-  .codex-box { width: min(1500px, 94vw); height: 88vh; display: flex; flex-direction: column; gap: 14px; padding: 20px 26px; background: linear-gradient(160deg, #31261d, #17110c); box-shadow: inset 0 0 0 1px #836e5c, 0 20px 50px #000c; }
-  .codex-top { display: flex; align-items: center; gap: 24px; } .codex-top h2 { margin: 0; font-size: 26px; letter-spacing: 6px; color: #f5efe9; } .codex-top > button { margin-left: auto; }
-  .codex-tabs { display: flex; gap: 10px; } .codex-tabs button { min-width: 90px; }
+  .codex-box { width: min(1500px, 94vw); height: 88vh; display: flex; flex-direction: column; gap: 14px; padding: 20px 26px; background: linear-gradient(180deg, #31261d, #1c150f); box-shadow: inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c, 0 20px 50px #000c; }
+  .codex-top { display: flex; align-items: center; gap: 18px; } .codex-top h2 { margin: 0; font-family: "Noto Serif TC", serif; font-size: 26px; letter-spacing: 6px; color: #f3e6cc; }
+  .codex-tabs { flex: 1; min-width: 0; display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 4px; }   /* 角色多了左右捲；遺物分頁在外面、固定最右 */
+  .cx-av, .cx-tab { flex: none; padding: 0; background: none; box-shadow: none; clip-path: none; color: #9e9287; }
+  .cx-av { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; } .cx-av.on { color: #f3e6cc; }
+  .cx-av canvas { width: 40px; height: 40px; background: #211b16; box-shadow: inset 2px 2px 0 #16100c, inset -2px -2px 0 #4a3e32; } .cx-av.on canvas { box-shadow: inset 0 0 0 2px var(--gold); }
+  .cx-tab { padding: 6px 8px; font-size: 16px; border-bottom: 2px solid transparent; } .cx-tab.on { color: #f3e6cc; border-bottom-color: var(--gold); }
+  .cx-char { height: 100%; min-height: 0; display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 24px; }
+  .cx-side { min-height: 0; display: flex; flex-direction: column; gap: 10px; } .cx-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }   /* 上半段自己捲，說明框固定在底下 */ .cx-side .relics { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 8px; } .cx-side .relic.chip { width: auto; }
+  .cx-side .cx-hero { width: 150px; height: 190px; align-self: center; } .cx-side .hand-info { margin-top: 0; flex: none; }
+  .cx-cards { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; } .cx-cards .hand-row { max-height: none; overflow: visible; }
   .codex-body { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding-right: 8px; } .codex-body .sec { justify-content: center; } .codex-body .relics { max-width: none; }
   #pause { display: none; position: fixed; inset: 0; z-index: 45; align-items: center; justify-content: center; background: rgba(6,4,3, 0.7); backdrop-filter: blur(3px); }
   #pause.on { display: flex; } #pause .set-box { width: 320px; } #pause button { width: 100%; } #pause .dim { margin: -8px 0 0; text-align: center; font-size: 13px; color: #9e9287; }
-  .set-box { --cut: 14px; width: 420px; padding: 26px 30px; display: flex; flex-direction: column; gap: 18px; background: linear-gradient(160deg, #31261d, #17110c); box-shadow: inset 0 0 0 1px #836e5c, 0 20px 50px #000c;
+  .set-box { --cut: 14px; width: 420px; padding: 26px 30px; display: flex; flex-direction: column; gap: 18px; background: linear-gradient(180deg, #31261d, #1c150f); box-shadow: inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c, 0 20px 50px #000c;
     clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
-  .set-box h2 { margin: 0; text-align: center; font-size: 28px; letter-spacing: 8px; color: #f5efe9; }
+  .set-box h2 { margin: 0; text-align: center; font-family: "Noto Serif TC", serif; font-size: 28px; letter-spacing: 8px; color: #f3e6cc; }
+  .set-box .sep { width: 100%; height: 2px; margin: 2px 0; border: 0; background: #16100c; box-shadow: 0 1px 0 #4a3e32; } .btn.quit { background: #1c150f; box-shadow: inset 0 0 0 2px #7a1418; color: #ece0d6; }   /* 結束這局：分隔線下面、暗紅框 */
   .set-row { display: flex; justify-content: space-between; align-items: center; font-size: 16px; font-weight: 700; color: #dacdc2; }
   .set-opts { display: flex; gap: 6px; } .set-opts button { min-width: 64px; padding: 6px 12px; font-weight: 900; background: #1c150f; border: 1px solid #5a4734; color: var(--dim); cursor: pointer; }
   .set-opts button.on { background: var(--gold); border-color: var(--gold); color: #0d0a07; }
   .set-box .ghost { align-self: center; min-width: 140px; }
 
   /* ---------- 大廳（選角色） ---------- */
-  #lobby { flex-direction: column; align-items: center; gap: 14px; overflow: hidden; }   /* 網頁不捲：出發固定在最下面 */
-  .lobby-head { width: min(1240px, 100%); display: flex; align-items: baseline; gap: 22px; }
-  .lobby-head h2 { margin: 0; font-size: 30px; font-weight: 900; letter-spacing: 4px; color: #fff; }
-  #roomCode { font-size: 16px; color: #cbbeb3; } #roomCode b { font-size: 28px; color: var(--gold); letter-spacing: 6px; margin-left: 6px; }
-  #netStatus { font-size: 13px; color: var(--dim); }
-  #chars { width: min(1420px, 100%); flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
-  .char-tabs { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 8px; }
-  .char.empty { cursor: default; background: none; box-shadow: inset 0 0 0 2px #2e251d; } .char.empty:hover { transform: none; box-shadow: inset 0 0 0 2px #2e251d; }   /* 留給之後新增的角色 */
-  .char { --cut: 12px; min-height: 68px; padding: 6px 8px; cursor: pointer; display: flex; align-items: center; gap: 10px; transition: transform 0.1s;
-    background: linear-gradient(170deg, #403123, #1d1610 70%); box-shadow: inset 0 0 0 2px #473b30;
-    clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
-  .char:hover { transform: translateY(-3px); box-shadow: inset 0 0 0 2px var(--accent); }
-  .char.on { box-shadow: inset 0 0 0 3px var(--gold), inset 0 0 40px #ffd84d22; }
-  .char canvas { flex: none; background: radial-gradient(circle, #534132, transparent 70%); }
-  .char .ct { align-self: stretch; display: flex; flex-direction: column; justify-content: flex-start; padding-top: 6px; min-width: 0; }
-  .char .cn { font-size: 18px; font-weight: 900; color: #fff; letter-spacing: 2px; line-height: 1.3; white-space: nowrap; }
-  .char .cr { color: #cbbeb3; font-size: 12px; line-height: 1.4; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .char-detail { flex: 1; min-height: 0; display: grid; grid-template-columns: 330px 1fr; gap: 16px; padding: 14px;
-    background: linear-gradient(170deg, #3a2c20, #17110c 70%); box-shadow: inset 0 0 0 2px var(--gold); }
-  .cd-side { display: flex; flex-direction: column; gap: 9px; min-height: 0; overflow: hidden; }
-  .cd-name { font-size: 28px; font-weight: 900; color: #fff; letter-spacing: 3px; } .cd-role { font-size: 13px; color: #ece0d6; line-height: 1.55; }
-  .char-detail .stat { display: grid; grid-template-columns: 40px 1fr 34px; align-items: center; gap: 8px; font-size: 12px; color: var(--dim); font-weight: 700; }
-  .char-detail .stat i { height: 8px; background: #3c2f24; position: relative; } .char-detail .stat i::after { content: ''; position: absolute; inset: 0; width: var(--v); background: var(--c); box-shadow: 0 0 8px var(--c); }
-  .char-detail .skill { font-size: 12px; color: #dacdc2; line-height: 1.5; padding: 7px 10px; background: rgba(17,12,9, 0.6); border-left: 3px solid var(--blood); } .char-detail .skill b { color: #fff; }
-  .cd-sec { font-size: 14px; font-weight: 900; color: var(--gold); letter-spacing: 1px; }
-  .cd-deck { display: flex; gap: 6px; flex-wrap: wrap; } .cd-deck .card.s { width: 96px; }
-  .cd-main { min-height: 0; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
-  .cd-main .pool { display: flex; flex-wrap: wrap; gap: 8px; align-content: flex-start; } .cd-main .pool .card.s { width: clamp(84px, 11vh, 112px); }
-  .card .c-dmg.up { background: #ffd84d; box-shadow: 0 0 10px #ffd84d; }
+  .card .c-dmg.up { background: #ffd84d; }
   .card .c-why { font-size: 10px; font-weight: 700; color: #ffd84d; white-space: nowrap; margin-right: auto; margin-left: 5px; }   /* 數字跟說明不一樣的原因：底數＋連擊、最後一張… */
-  /* 螢幕矮時只捲牌池 */
-  .cd-main { overflow-y: auto; }
-  .lobby-foot { width: min(1240px, 100%); display: grid; grid-template-columns: 1fr auto; gap: 18px; align-items: end; }
-  #team { display: flex; gap: 10px; flex-wrap: wrap; }
-  .mate { --cut: 10px; padding: 10px 14px; min-width: 170px; background: linear-gradient(160deg, #31261d, #1c150f); box-shadow: inset 3px 0 0 var(--mc), inset 0 0 0 1px #473b30;
-    clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
-  .mate b { color: var(--mc); } .mate i { display: block; font-style: normal; font-size: 12px; color: var(--dim); margin-top: 2px; } .mate i.ok { color: #6bff8f; }
   .bar { display: flex; gap: 12px; justify-content: flex-end; align-items: center; }
 
   /* ---------- 結算 ---------- */
-  #result { flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
-  #resTitle { font-size: 56px; font-weight: 900; font-style: italic; letter-spacing: 4px; text-align: center; }
-  #resTitle.win { color: var(--gold); text-shadow: 0 0 30px #ffd84d88; } #resTitle.lose { color: #ff5470; text-shadow: 0 0 30px #ff547088; }
-  #resSub { font-size: 16px; color: #cbbeb3; text-align: center; }
+  #result { flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: rgba(6,4,3,0.72); backdrop-filter: blur(4px); }   /* 蓋在戰鬥畫面上 */
+  #resTitle { font-family: "Noto Serif TC", serif; font-size: 72px; font-weight: 900; letter-spacing: 16px; text-align: center; color: #f3e6cc; }
+  #resSub { font-size: 16px; color: #ece0d6; text-align: center; }
   #resTable { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
-  .rp { --cut: 16px; width: 260px; padding: 16px; display: grid; gap: 6px; background: linear-gradient(170deg, #403123, #1d1610); box-shadow: inset 0 3px 0 var(--mc), inset 0 0 0 1px #473b30;
+  .rp { --cut: 16px; width: 260px; padding: 16px; display: grid; gap: 6px; background: linear-gradient(180deg, #31261d, #1c150f); box-shadow: inset 0 3px 0 var(--mc), inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c;
     clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
-  .rp .nm { font-size: 20px; font-weight: 900; color: var(--mc); } .rp .nm small { color: var(--dim); font-size: 13px; margin-left: 6px; }
-  .rp .big { font-size: 34px; font-weight: 900; color: #fff; } .rp .big small { font-size: 13px; color: var(--dim); margin-left: 4px; }
+  .rp .nm { font-family: "Noto Serif TC", serif; font-size: 20px; font-weight: 900; color: #f3e6cc; } .rp .nm small { color: var(--dim); font-size: 13px; margin-left: 6px; }
+  .rp .big { font-size: 40px; font-weight: 900; color: #f3e6cc; } .rp .big small { font-size: 13px; color: var(--dim); margin-left: 4px; }
   .rp .ln { display: flex; justify-content: space-between; font-size: 13px; color: #dacdc2; } .rp .ln b { color: #fff; }
-  .rp .ln.as b { color: var(--gold); }
-  .rp .arts { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; } .rp .arts img { width: 36px; height: 25px; border: 1px solid #473b30; }
+  .rp .ln.as b { color: #f3e6cc; }
+  .rp .arts { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; } .rp .arts img { width: 36px; height: 24px; image-rendering: pixelated; box-shadow: 0 0 0 1px #16100c; }
   .res-note { font-size: 12px; color: var(--dim); }
 
   /* ---------- 卡片（room_ui.js 的 cardHTML） ---------- */
-  .card { --cut: 12px; position: relative; width: 150px; padding: 7px; display: flex; flex-direction: column; gap: 5px; cursor: default; flex: none;
-    background: linear-gradient(170deg, #463628, #1f1812 75%); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--sc) 45%, transparent);
-    clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); transition: transform 0.12s, box-shadow 0.12s; }
-  .card.rc { background: linear-gradient(170deg, #3a2f12, #1f1812 75%); box-shadow: inset 0 0 0 2px var(--gold); }
+  /* 牌身（docs/畫面規範.md 第五節）：平塗石板、左上亮邊右下暗邊、角切成一階一階；不用漸層、不發光 */
+  .card { --cut: 12px; --s: calc(var(--cut) / 3); --ak: 2; position: relative; width: 150px; padding: 7px; display: flex; flex-direction: column; gap: 5px; cursor: default; flex: none;
+    background: #2b231c; box-shadow: inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c;
+    clip-path: polygon(0 var(--cut), var(--s) var(--cut), var(--s) calc(var(--s) * 2), calc(var(--s) * 2) calc(var(--s) * 2), calc(var(--s) * 2) var(--s), var(--cut) var(--s), var(--cut) 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% calc(100% - var(--cut)), calc(100% - var(--s)) calc(100% - var(--cut)), calc(100% - var(--s)) calc(100% - var(--s) * 2), calc(100% - var(--s) * 2) calc(100% - var(--s) * 2), calc(100% - var(--s) * 2) calc(100% - var(--s)), calc(100% - var(--cut)) calc(100% - var(--s)), calc(100% - var(--cut)) 100%, 4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px)); transition: transform 0.12s; }
+  .card.rc { box-shadow: inset 0 0 0 2px var(--gold), inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c; }
   .card .c-top { display: flex; justify-content: space-between; align-items: center; }
   .card .c-dmg { min-width: 30px; height: 24px; padding: 0 6px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 900; color: #0d0a07;
-    background: var(--sc); clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
-  .card .c-shape { font-size: 11px; font-weight: 900; color: var(--sc); letter-spacing: 1px; }
-  .card .c-art { width: 100%; aspect-ratio: 140 / 96; display: block; box-shadow: 0 0 0 1px #473b30; image-rendering: pixelated; }
-  .card .c-name { font-size: 18px; font-weight: 900; color: #fff; text-align: center; letter-spacing: 2px; }
-  .card.rc .c-name { color: var(--gold); text-shadow: 0 0 10px #ffd84d88; }
-  .fuse-how { display: flex; gap: 14px; align-items: center; margin: 10px auto 0; max-width: 640px; padding: 10px; background: rgba(20,14,9,.6); box-shadow: inset 0 0 0 1px #d090ff55; }
+    background: #f3e6cc; box-shadow: inset 0 -2px 0 #9e9287; }
+  .card .c-shape { font-size: 11px; font-weight: 900; color: #9e9287; letter-spacing: 1px; }
+  /* 牌圖 54×36 格放大整數倍（--ak：大牌 3、其他 2），外面一圈凹進去的框（上左暗、下右亮） */
+  .card .c-art { width: calc(54px * var(--ak)); max-width: 100%; aspect-ratio: 54 / 36; align-self: center; margin: 2px 0; display: block; box-shadow: -2px -2px 0 #16100c, 2px 2px 0 #4a3e32; image-rendering: pixelated; }
+  .card .c-name { font-family: "Noto Serif TC", serif; font-size: 18px; font-weight: 900; color: #f3e6cc; text-align: center; letter-spacing: 2px; }
+  .card.rc .c-name { color: var(--gold); }
+  .card .c-feel { display: none; font-size: 12px; color: #9e9287; text-align: center; line-height: 1.4; }
+  .fuse-how { display: flex; gap: 14px; align-items: center; margin: 10px auto 0; max-width: 640px; padding: 10px; background: #1e1813; box-shadow: inset 2px 2px 0 #16100c, inset -2px -2px 0 #4a3e32; }
+  .fuse-how .lk { margin-right: 6px; padding: 0 5px; font-size: 12px; color: #0d0a07; background: var(--lc); }   /* 接法：接口顏色小標 */
   .fuse-how canvas { width: 100%; aspect-ratio: 620 / 200; flex: none; }
   .fuse-how ol { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.7; color: #eee; }
   .fuse-how small { display: block; flex-basis: 100%; }
   .fuse-how { flex-wrap: wrap; } .fuse-how small { font-size: 12px; color: #bbb; }
   .card .c-var { display: inline-block; margin-left: 5px; padding: 0 4px; font-size: 10px; letter-spacing: 0; vertical-align: middle; color: #1a110a; background: #d8ccb4; border-radius: 3px; }
-  .card .c-tr { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; min-height: 20px; }
+  .card .c-tr { display: flex; flex-wrap: nowrap; gap: 4px; justify-content: center; min-height: 20px; } .card .tr.more { --tc: #9e9287; padding: 1px 5px; }
+  .card .c-up { font-style: normal; font-size: .62em; color: #ff8a3d; margin-left: 2px; }   /* 有加成：算式寫在說明框 */
+  .card .c-foot { display: flex; gap: 3px; height: 14px; margin-top: auto; } .card.l .c-foot { height: 20px; align-items: center; }   /* 牌腳：升級、融合段數、遺物影響、這間限定 */
+  .card .cf { width: 12px; height: 12px; font-style: normal; font-size: 9px; font-weight: 900; line-height: 12px; text-align: center; color: #0d0a07; background: #f3e6cc; }
   .card .tr { display: inline-flex; align-items: center; gap: 2px; padding: 1px 6px 1px 3px; font-size: 11px; font-weight: 900; color: var(--tc); background: rgba(17,12,9, 0.7); box-shadow: inset 0 0 0 1px var(--tc); border-radius: 3px; }
   .card .tr img { width: 16px; height: 16px; image-rendering: pixelated; }
   .card .c-desc { display: none; font-size: 11px; color: #cabdb2; line-height: 1.45; }
-  .card.l { width: 210px; min-height: 318px; padding: 9px; gap: 7px; } .card.l .c-name { font-size: 24px; } .card.l .c-desc { display: block; } .card.l .c-dmg { font-size: 18px; height: 28px; }
-  .card.s { width: 112px; padding: 5px; gap: 3px; --cut: 9px; } .card.s .c-name { font-size: 14px; letter-spacing: 1px; } .card.s .c-shape { display: none; } .card.s .c-dmg { font-size: 12px; height: 19px; min-width: 24px; }
+  .card.l { --ak: 3; width: 192px; min-height: 284px; padding: 9px; gap: 7px; } .card.l .c-name { font-size: 24px; } .card.l .c-feel { display: block; } .card.l .c-dmg { font-size: 18px; height: 28px; }
+  .card.s { width: 136px; padding: 5px; gap: 3px; --cut: 9px; } .card.s .c-name { font-size: 14px; letter-spacing: 1px; } .card.s .c-shape { display: none; } .card.s .c-dmg { font-size: 12px; height: 19px; min-width: 24px; }
   .card.s .tr { font-size: 10px; padding: 0 4px 0 2px; } .card.s .tr img { width: 16px; height: 16px; }
   /* 面板右邊的牌組：說明直接寫在牌上 */
-  .card.h { width: 100%; padding: 6px; gap: 4px; --cut: 10px; }
-  .card.h .c-name { font-size: 16px; letter-spacing: 1px; } .card.h .c-desc { display: block; font-size: 10.5px; line-height: 1.4; } .card.h .c-dmg { font-size: 13px; height: 21px; }
+  .card.h { width: 100%; padding: 6px; gap: 4px; --cut: 9px; }
+  .card.h .c-name { font-size: 16px; letter-spacing: 1px; } .card.h .c-dmg { font-size: 13px; height: 21px; }
   .card.h .tr { font-size: 10px; padding: 0 4px 0 2px; } .card.h .tr img { width: 16px; height: 16px; }
-  /* 骨牌接法：牌左右兩側的色邊＝那一端的顏色；牌組裡接上的兩張中間蓋一塊同色色塊（上下兩端順著切角斜切），沒接上的那端暗掉 */
+  /* 骨牌接法：牌左右兩側的色邊＝那一端的顏色，中間刻半顆寶石凹槽；牌組裡接上的兩張中間一條直的同色接縫＋一顆接合寶石（兩個半顆合成），沒接上的那端暗掉 */
   .card, .card.h, .card.l { padding-left: 13px; padding-right: 13px; } .card.s { padding-left: 10px; padding-right: 10px; }
   .card .ce { position: absolute; top: 0; bottom: 0; width: 8px; z-index: 2; background: var(--st); }
   .card .ce.l { left: 0; box-shadow: inset -1.5px 0 0 #1a110a, inset -2.5px 0 0 rgba(240,200,130,.35); }
   .card .ce.r { right: 0; box-shadow: inset 1.5px 0 0 #1a110a, inset 2.5px 0 0 rgba(240,200,130,.35); }
   .card .ce.off { filter: saturate(.7) brightness(.6); }
-  /* 接上的那端照接縫色塊的斜線切掉（左邊那張的右上、右邊那張的左下沒有切角，不切會凸出去） */
-  .card .ce.r.on { clip-path: polygon(0 calc(var(--cut) + 8px), 100% var(--cut), 100% 100%, 0 100%); }
-  .card .ce.l.on { clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut) - 8px), 0 calc(100% - var(--cut))); }
-  .slotw .cj { position: absolute; top: 22px; bottom: 0; right: -9px; width: 18px; z-index: 4; background: var(--st); pointer-events: auto;
-    clip-path: polygon(0 19px, 100% 1px, 100% calc(100% - 19px), 0 calc(100% - 1px));
-    box-shadow: inset 1.5px 0 0 #1a110a, inset -1.5px 0 0 #1a110a, inset 2.5px 0 0 rgba(240,200,130,.4), inset -2.5px 0 0 rgba(240,200,130,.4); }
+  /* 半顆寶石凹槽 17×34（兩張接上時拼成一顆）：黑邊、接口色框、暗槽，尖端朝牌裡；之後的素材放這裡 */
+  .card .ce b, .card .ce b::before, .card .ce b::after { position: absolute; top: 50%; transform: translateY(-50%); }
+  .card .ce b { width: 17px; height: 34px; background: #0d0a07; } .card .ce b::before { content: ''; width: 14px; height: 28px; background: var(--st); } .card .ce b::after { content: ''; width: 8px; height: 16px; background: #16100c; }
+  .card .ce.l b, .card .ce.l b::before, .card .ce.l b::after { left: 0; clip-path: polygon(0 0, 100% 50%, 0 100%); } .card .ce.r b, .card .ce.r b::before, .card .ce.r b::after { right: 0; clip-path: polygon(100% 0, 0 50%, 100% 100%); }
+  .slotw .cj { position: absolute; top: 22px; bottom: 33px; right: -17px; width: 34px; z-index: 4; pointer-events: none; }
+  .slotw .cj::before { content: ''; position: absolute; left: 9px; width: 16px; top: 0; bottom: 0; background: var(--st); box-shadow: inset 1.5px 0 0 #1a110a, inset -1.5px 0 0 #1a110a; }   /* 兩條色條併成一條平塗色柱，蓋住兩張牌之間的細縫 */ .slotw .cj .gem { pointer-events: auto; }   /* 接合寶石：坐在兩張牌的交界正中間 */
+  .slotw .cj .gem, .slotw .cj .gem::before, .slotw .cj .gem::after { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+  .slotw .cj .gem { width: 34px; height: 34px; background: #0d0a07; } .slotw .cj .gem::before { content: ''; width: 28px; height: 28px; background: var(--st); } .slotw .cj .gem::after { content: ''; width: 16px; height: 16px; background: #16100c; }   /* 接合寶石：黑邊、接口色框、暗槽 */
   .slotw .cj.wrap, body.dragging .slotw .cj:not(.pre) { display: none; }
-  /* 拖曳中預告：放下去會接上的接縫一閃一閃 */
-  .slotw .cj.pre { animation: cjpre .5s ease-in-out infinite alternate; }
-  @keyframes cjpre { from { filter: brightness(1); } to { filter: brightness(1.8) drop-shadow(0 0 4px #ffe6a0); } }
+  /* 拖曳中預告：放下去會接上的接縫一階一階變亮（不發光） */
+  .slotw .cj.pre { animation: cjpre .6s steps(3) infinite alternate; }
+  @keyframes cjpre { from { filter: brightness(1); } to { filter: brightness(1.7); } }
   .slotw .flip { position: absolute; top: 0; right: 4px; height: 18px; padding: 0 6px; font-size: 12px; line-height: 18px; font-weight: 900; color: #cbbfae; background: #2a2018; border: 1px solid #5a4939; cursor: pointer; z-index: 5; }
   .slotw .flip:hover { color: #fff; border-color: var(--gold); }
   .card[data-pick], .card[data-buy], .card.pickable, .slot .card[data-card] { cursor: pointer; }
-  .card[data-pick]:hover, .card[data-buy]:hover:not(.dis), .card.pickable:hover { transform: translateY(-10px) scale(1.03); box-shadow: inset 0 0 0 2px var(--sc), inset 0 0 30px color-mix(in srgb, var(--sc) 30%, transparent); }
-  .card.on { transform: translateY(-14px); box-shadow: inset 0 0 0 3px var(--gold), inset 0 0 30px #ffd84d33; }
-  .card.dis { opacity: 0.45; }
-  .card.result { box-shadow: inset 0 0 0 3px #d090ff, inset 0 0 30px #d090ff44; }
-  .card .c-tag { position: absolute; top: 34%; left: 50%; transform: translate(-50%, -50%); padding: 6px 12px; font-size: 20px; font-weight: 900; color: #0d0a07; background: var(--gold); text-align: center; line-height: 1.2; box-shadow: 0 0 20px #ffd84d; }
-  .card .c-tag.warn { font-size: 13px; background: #ff5470; color: #fff; box-shadow: 0 0 20px #ff5470; }
+  .card[data-pick]:hover, .card[data-buy]:hover:not(.dis), .card.pickable:hover { transform: translateY(-6px); box-shadow: inset 0 0 0 2px #9f7f63, inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c; }
+  .card.on { transform: translateY(-12px); box-shadow: inset 0 0 0 3px var(--gold); }   /* 選中：3px 金色像素框 */
+  .card.dis { filter: brightness(0.45); }
+  .card.result { box-shadow: inset 0 0 0 3px var(--gold); }
+  .card .c-tag { position: absolute; top: 34%; left: 50%; transform: translate(-50%, -50%); padding: 6px 12px; font-size: 20px; font-weight: 900; color: #0d0a07; background: var(--gold); text-align: center; line-height: 1.2; }
+  .card .c-tag.warn { font-size: 13px; background: #ff5470; color: #fff; }
   #tip { position: fixed; display: none; z-index: 20; max-width: 280px; padding: 8px 12px; font-size: 13px; line-height: 1.5; color: #f5efe9; pointer-events: none;
     background: rgba(24,18,13, 0.96); box-shadow: inset 0 0 0 1px #836e5c, 0 6px 20px #000a; }
 
@@ -182,8 +238,8 @@
   #panel { display: none; position: fixed; inset: 0; z-index: 10; flex-direction: column; align-items: center;
     background: radial-gradient(ellipse at 50% 40%, rgba(22,16,11, 0.975), rgba(8,6,4, 0.99)); backdrop-filter: blur(6px); }
   .ov-top { width: 100%; padding: 22px 28px 0; text-align: center; position: relative; }
-  .ov-title { font-size: 40px; font-weight: 900; letter-spacing: 8px; color: var(--oc); text-shadow: 0 0 24px color-mix(in srgb, var(--oc) 60%, transparent); }
-  .ov-title::after { content: ''; display: block; width: 220px; height: 2px; margin: 6px auto 0; background: linear-gradient(90deg, transparent, var(--oc), transparent); }
+  .ov-title { font-family: "Noto Serif TC", serif; font-size: 40px; font-weight: 900; letter-spacing: 8px; color: #f3e6cc; }   /* 面板標題一律骨白宋體 */
+  .ov-title::after { content: ''; display: block; width: 220px; height: 2px; margin: 6px auto 0; background: #4a3e32; }
   .ov-sub { color: #cbbeb3; font-size: 15px; margin-top: 6px; min-height: 1.3em; }
   .ov-info { position: absolute; right: 28px; top: 22px; display: flex; gap: 18px; align-items: center; font-size: 14px; color: var(--dim); font-weight: 700; }
   .ov-info .gold { color: var(--gold); font-size: 22px; font-weight: 900; }
@@ -191,58 +247,77 @@
   /* 左邊：這一步要做的事（選獎勵、商店、融合、休息；沒事時放遺物）；右邊：牌組（每個面板都在這裡） */
   .ov-body { flex: 1; min-height: 0; width: 100%; display: grid; grid-template-columns: minmax(0, 48fr) minmax(0, 52fr); margin-top: 14px; }
   .ov-body > .ov-stage { width: auto; }
-  .ov-body .picks { gap: 16px; } .ov-body .card.l { width: clamp(150px, 12.5vw, 210px); } .ov-body .relic.big { width: clamp(160px, 12.5vw, 240px); }
+  .ov-body .picks { gap: 16px; } .ov-body .relic.big { width: clamp(160px, 12.5vw, 240px); }
   .ov-bag { min-height: 0; display: flex; flex-direction: column; padding: 16px 22px 12px; background: linear-gradient(180deg, #241b13, #17110c); box-shadow: inset 1px 0 0 #5a4734, -12px 0 30px #0009; }
   .hand-title { font-size: 13px; color: #cbbeb3; font-weight: 700; margin-bottom: 8px; text-align: center; } .hand-title b { color: #fff; font-size: 17px; }
-  .hand-title .hint { color: var(--gold); margin-left: 14px; } .hand-title .dim { margin-left: 14px; font-weight: 400; }
-  .hand-row { position: relative; flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 12px 0; align-content: start; padding: 4px 4px 12px; } .hand-row .slotw > .card { flex: 1; }
+  .hand-title .hint { color: var(--gold); margin-left: 14px; } .hand-title .tip { margin-left: 14px; font-weight: 400; color: #9e9287; } .hand-title .tip b { color: #ece0d6; font-size: 13px; }
+  .hand-info { flex: none; margin-top: 22px; padding: 12px 16px; font-size: 14px; line-height: 1.7; color: #ece0d6; background: #1e1813; box-shadow: inset 2px 2px 0 #16100c, inset -2px -2px 0 #4a3e32; }   /* 牌的說明：牌組正下方、不跟著捲 */
+  .hand-info .hi-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; } .hand-info .hi-head b { font-family: "Noto Serif TC", serif; font-size: 22px; font-weight: 900; color: #f3e6cc; } .hand-info .hi-head small { font-size: 13px; color: #9e9287; }
+  .hand-info ul { margin: 0; padding: 0; list-style: none; } .hand-info li::before { content: ''; display: inline-block; width: 4px; height: 4px; margin: 0 8px 3px 2px; background: #9e9287; }
+  .slotw.d-dim > .card { opacity: 0.45; } .slotw.d-on > .card { box-shadow: inset 0 0 0 3px var(--gold); }   /* 選遺物的牌組示範 */
+  .d-tag { position: absolute; left: 50%; top: -1px; z-index: 4; transform: translateX(-50%); padding: 0 8px; font-style: normal; font-size: 12px; font-weight: 900; line-height: 20px; white-space: nowrap; color: #0d0a07; background: #f3e6cc; } .d-tag.foot { top: auto; bottom: -8px; background: var(--gold); }
+  .hand-row.d-top { padding-top: 34px; }
+  .d-svg { position: absolute; left: 0; top: 0; z-index: 5; pointer-events: none; } .d-svg .ln { fill: none; stroke: var(--gold); stroke-width: 3; stroke-dasharray: 8 6; } .d-svg .hd { fill: var(--gold); }
+  .d-svg text { font-size: 13px; font-weight: 900; fill: var(--gold); paint-order: stroke; stroke: #0d0a07; stroke-width: 5px; }
+  .slotw.new .new-card { width: 136px; height: 196px; display: flex; align-items: center; justify-content: center; font-size: 13px; color: #9e9287; border: 2px dashed #6e5b4a; }
+  .hand-row { position: relative; flex: 0 1 auto; min-height: 0; max-height: 492px; overflow-y: auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 0; align-content: start; padding: 4px 4px 12px; } .hand-row .slotw > .card { flex: 1; }
   .bag { width: 100%; max-width: 1240px; display: flex; flex-direction: column; align-items: center; gap: 14px; } .bag .dim { font-size: 13px; }
   /* 牌組的一格：上面是第幾招；拖曳時左右出現插入線 */
-  .slotw { display: flex; flex-direction: column; align-items: center; gap: 4px; position: relative; user-select: none; touch-action: none; }
+  .slotw { display: flex; flex-direction: column; align-items: center; gap: 4px; position: relative; padding: 0 7px; user-select: none; touch-action: none; }
+  .slotw.lkl { padding-left: 0; } .slotw.lkr { padding-right: 0; }   /* 分開的牌之間有空隙，接上的貼在一起 */
+  .slotw .chain { align-self: stretch; position: relative; box-sizing: border-box; height: 9px; margin: 2px 0 18px; background: #f3e6cc; border: 2px solid #0a0705; }   /* 一招的托條，第一張下面寫「一招・N 張」 */
+  .slotw.lkl .chain { border-left: 0; } .slotw.lkr .chain { border-right: 0; }
+  .slotw .chain span { position: absolute; left: 0; top: 9px; font-size: 12px; line-height: 16px; font-weight: 900; font-style: normal; color: #f3e6cc; white-space: nowrap; }
   .slotw.drag { cursor: grab; } .slotw img { -webkit-user-drag: none; }
   /* 拿起來的那張：原位留一個虛線空位，牌本身浮在滑鼠上（.drag-ghost） */
   .slotw.lift > .card { opacity: 0.12; filter: grayscale(1); }
   .slotw.lift::after { content: ''; position: absolute; left: 0; right: 0; top: 22px; bottom: 0; border: 2px dashed var(--gold); border-radius: 4px; box-shadow: inset 0 0 18px #ffd84d33; }
   .drag-ghost { position: fixed; z-index: 40; pointer-events: none; transform: rotate(-4deg) scale(1.08); filter: drop-shadow(0 16px 24px #000d) drop-shadow(0 0 12px #ffd84d88); }
-  .drag-ghost > .card, .drag-ghost > .card.h { width: 100%; box-shadow: inset 0 0 0 2px var(--gold), inset 0 0 30px #ffd84d33; }
+  .drag-ghost > .card, .drag-ghost > .card.h { width: 100%; box-shadow: inset 0 0 0 3px var(--gold); }
   body.dragging, body.dragging * { cursor: grabbing !important; }
-  .slotw .ord { font-size: 12px; font-weight: 900; color: #9e9287; height: 18px; line-height: 18px; }
-  .slotw .ord.nx { color: #0d0a07; background: #ffd84d; padding: 0 8px; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+  .slotw .ord { position: relative; z-index: 3; font-size: 12px; font-weight: 900; color: #9e9287; height: 18px; line-height: 18px; }
+  .slotw .ord.nx { color: #0d0a07; background: #ffd84d; padding: 0 8px; }
+  .slotw .ord.sel { color: #0d0a07; background: #f3e6cc; padding: 0 8px; } .slotw .ord.warn { color: #fff; background: #c8303a; padding: 0 8px; }   /* 主牌／副牌／刪這張：牌上方的小標，不蓋牌圖 */
   .picks { display: flex; gap: 36px; align-items: stretch; }
   .pick { display: flex; flex-direction: column; align-items: center; gap: 12px; }
   .pick > :first-child { flex: 1; }
   .pick > .key { opacity: 0.7; }
-  .picks + .ghost { min-width: 150px; margin-top: 4px; }
+  .picks + .btn { min-width: 150px; margin-top: 4px; }
+  .btn.on { box-shadow: inset 0 0 0 3px var(--gold); }
+  .shop-ops { display: flex; gap: 10px; align-items: center; } .shop-ops .why { font-size: 13px; color: #e5484d; }
   .altar { display: flex; align-items: center; gap: 16px; }
   .slot { display: flex; flex-direction: column; align-items: center; gap: 8px; }
   .s-label { font-size: 18px; font-weight: 900; color: #fff; text-align: center; letter-spacing: 2px; } .s-label small { display: block; font-size: 12px; color: var(--dim); letter-spacing: 0; font-weight: 700; }
   .s-empty { width: 150px; height: 214px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 13px; color: var(--dim); border: 2px dashed #605041; }
   .s-empty.bad { color: #ff5470; border-color: #ff547088; font-size: 18px; font-weight: 900; }
   .slot.res .s-empty { font-size: 40px; color: #d090ff66; }
-  .op { font-size: 40px; font-weight: 900; color: #d090ff; text-shadow: 0 0 16px #d090ff; margin-top: 30px; }
+  .op { font-size: 40px; font-weight: 900; color: #9e9287; margin-top: 30px; }
   .diff { max-width: 680px; text-align: center; font-size: 14px; line-height: 1.8; color: #ece0d6; min-height: 3.6em; }
   .good { color: #6bff8f; } .bad { color: #ff7088; }
-  .big-btn { font-size: 22px; padding: 14px 46px; background: linear-gradient(180deg, #b36bff, #6a24b8); box-shadow: inset 0 0 0 2px #e0b8ff, 0 0 30px #b36bff66; }
   .choices { display: flex; gap: 28px; } .choices.sm { gap: 16px; }
   /* 地圖（M）：走過的房間可以點 */
   .map { position: relative; }
   .map .map-cv { position: absolute; left: 0; top: 0; }
+  .map-wrap { display: flex; gap: 28px; align-items: flex-start; } .map-legend { width: 250px; display: flex; flex-direction: column; gap: 12px; }   /* 右邊圖例：名字＋會發生什麼 */
+  .map-legend .lg { display: grid; grid-template-columns: 28px 1fr; column-gap: 10px; align-items: center; } .map-legend .lg > :first-child { grid-row: span 2; justify-self: center; }
+  .map-legend img { width: 28px; height: 28px; image-rendering: pixelated; } .map-legend b { font-family: "Noto Serif TC", serif; font-size: 15px; color: #f3e6cc; } .map-legend span { font-size: 12px; color: #9e9287; }
+  .map-legend .me-dot { width: 12px; height: 12px; border-radius: 50%; background: #f3e6cc; box-shadow: 0 0 0 2px #0a0705; }
   .choice { --cut: 16px; width: 250px; padding: 22px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; cursor: pointer; transition: transform 0.12s;
     background: linear-gradient(170deg, #403123, #1d1610); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--cc) 50%, transparent);
     clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
-  .choice:hover:not(.dis) { transform: translateY(-6px); box-shadow: inset 0 0 0 2px var(--cc), inset 0 0 40px color-mix(in srgb, var(--cc) 25%, transparent); }
+  .choice:hover:not(.dis) { transform: translateY(-6px); box-shadow: inset 0 0 0 2px #9f7f63; }
   .choice.on { box-shadow: inset 0 0 0 3px var(--gold); } .choice.dis { opacity: 0.4; cursor: default; }
-  .choice .ch-big { font-size: 54px; font-weight: 900; color: var(--cc); text-shadow: 0 0 20px var(--cc); line-height: 1; }
+  .choice .pix { width: 63px; height: 63px; } .choice .hpbar { position: relative; display: flex; width: 160px; height: 8px; background: #16100c; } .choice .hpbar i { display: block; height: 100%; background: #6bff8f; } .choice .hpbar i.add { background: #6bff8f66; }
   .choice b { font-size: 20px; color: #fff; } .choice span { font-size: 13px; color: #cbbeb3; line-height: 1.5; }
   .choices.sm .choice { width: 190px; padding: 14px; flex-direction: row; flex-wrap: wrap; justify-content: space-between; }
   .choice.dis:has(.why) { opacity: 0.75; } .choice .why { width: 100%; font-size: 13px; color: #ff8a8a; text-align: left; }
   .shelf { display: flex; gap: 26px; align-items: flex-end; }
   .ware { display: flex; flex-direction: column; align-items: center; gap: 8px; }
-  .price { font-weight: 900; color: var(--gold); font-size: 18px; } .price.no { color: #ff7088; }
+  .price { font-weight: 900; color: var(--gold); font-size: 18px; } .price.no { color: #e5484d; }
   .shelf.wares { flex-wrap: wrap; gap: 14px; align-items: flex-start; } .shelf.wares .relic.chip { width: 250px; cursor: pointer; } .relic.chip.dis { opacity: 0.55; cursor: default; }
   .sold.sm { width: 250px; height: 76px; } .price .why { font-size: 12px; color: #ff8a8a; }
   .sold { width: 150px; height: 214px; display: flex; align-items: center; justify-content: center; color: var(--dim); font-weight: 900; border: 2px dashed #473b30; }
-  .sec { font-size: 14px; font-weight: 900; letter-spacing: 3px; color: #cbbeb3; display: flex; gap: 14px; align-items: center; }
+  .sec { font-size: 14px; font-weight: 900; letter-spacing: 3px; color: #cbbeb3; display: flex; gap: 14px; align-items: center; } .sec small { font-size: 12px; font-weight: 400; letter-spacing: 0; color: #9e9287; margin-left: -6px; }
   .sec::before, .sec::after { content: ''; width: 90px; height: 1px; background: linear-gradient(90deg, transparent, #836e5c); } .sec::after { transform: scaleX(-1); }
   .relics { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; max-width: 1240px; }
   .relic.chip { --cut: 10px; width: 280px; flex-direction: row; align-items: flex-start; gap: 12px; padding: 12px 14px; text-align: left; background: linear-gradient(160deg, #31261d, #1c150f);
@@ -250,12 +325,12 @@
   .relic.chip .r-art { width: 48px; height: 48px; filter: none; }
   .relic.chip > div:last-child { display: flex; flex-direction: column; gap: 3px; } .relic.chip b { font-size: 15px; }
   .relic { width: 170px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
-  .relic b { color: var(--rc); font-size: 16px; } .relic span { font-size: 12px; color: #cbbeb3; line-height: 1.5; }
-  .relic.big { --cut: 14px; width: 240px; min-height: 320px; padding: 30px 18px 18px; gap: 10px; cursor: pointer; transition: transform 0.12s, box-shadow 0.12s;
-    background: radial-gradient(circle at 50% 24%, color-mix(in srgb, var(--rc) 26%, transparent), transparent 52%), linear-gradient(170deg, #3a2c20, #16100b);
-    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--rc) 55%, transparent), inset 0 3px 0 var(--rc);
-    clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
-  .relic.big:hover { transform: translateY(-8px); box-shadow: inset 0 0 0 2px var(--rc), inset 0 3px 0 var(--rc), inset 0 0 50px color-mix(in srgb, var(--rc) 22%, transparent); }
+  .relic b { font-family: "Noto Serif TC", serif; color: #f3e6cc; font-size: 16px; }   /* 名字骨白，遺物的顏色只留在圖示 */ .relic span { font-size: 12px; color: #cbbeb3; line-height: 1.5; }
+  /* 遺物、右鍵升級的大牌：跟牌一樣的石板牌身（不發光） */
+  .relic.big { --cut: 14px; --s: calc(var(--cut) / 3); width: 240px; min-height: 320px; padding: 30px 18px 18px; gap: 10px; cursor: pointer; transition: transform 0.12s;
+    background: #2b231c; box-shadow: inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c;
+    clip-path: polygon(0 var(--cut), var(--s) var(--cut), var(--s) calc(var(--s) * 2), calc(var(--s) * 2) calc(var(--s) * 2), calc(var(--s) * 2) var(--s), var(--cut) var(--s), var(--cut) 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% calc(100% - var(--cut)), calc(100% - var(--s)) calc(100% - var(--cut)), calc(100% - var(--s)) calc(100% - var(--s) * 2), calc(100% - var(--s) * 2) calc(100% - var(--s) * 2), calc(100% - var(--s) * 2) calc(100% - var(--s)), calc(100% - var(--cut)) calc(100% - var(--s)), calc(100% - var(--cut)) 100%, 4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px)); }
+  .relic.big:hover { transform: translateY(-6px); box-shadow: inset 0 0 0 2px #9f7f63, inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c; } .relic.big.on { transform: translateY(-12px); box-shadow: inset 0 0 0 3px var(--gold); }
   .relic.big > span { width: 100%; flex: 1; margin-top: 6px; padding: 12px 14px; font-size: 14px; color: #ece0d6; line-height: 1.65; text-align: left; background: rgba(0,0,0, 0.3); box-shadow: inset 0 0 0 1px #3a2e24; }
   .relic small { font-size: 11px; color: #a89887; margin-top: -4px; }
   .relic .r-art { width: 72px; height: 72px; display: block; flex: none; image-rendering: pixelated; }
@@ -268,37 +343,51 @@
 </style>
 </head>
 <body>
+<!-- 角色外形：透明度 2/3 以上算身體、塗白（render.js 的 drawOutlined 用） -->
+<svg width="0" height="0" style="position:absolute"><filter id="solid" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncA type="discrete" tableValues="0 0 0 0 0 0 1 1 1"/></feComponentTransfer><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0"/></filter></svg>
 <canvas id="cv"></canvas>
 
-<div id="menu" class="screen">
-  <div class="menu-wrap">
-    <div class="logo"><h1>DECKSTRIKE</h1><div class="tag">你的普攻連段，就是<b>一副牌</b></div></div>
-    <div class="menu-box plate">
-      <label class="field">名字<input id="name" maxlength="10"></label>
-      <button id="solo" class="btn main">單人開始</button>
-      <button id="hostBtn" class="btn">開房間（最多 4 人）</button>
-      <div class="join"><input id="code" maxlength="4" placeholder="房號"><button id="joinBtn" class="btn">加入</button></div>
-      <button id="codexBtn" class="btn">圖鑑</button>
-      <div id="menuMsg"></div>
-    </div>
-  </div>
-</div>
+<div id="title" class="screen"><div class="stage">
+  <div class="t-floor"></div>
+  <div class="t-door"><i class="t-lamp l"></i><i class="t-lamp r"></i></div>
+  <div class="t-fan"><i class="cback" style="--r:-16deg"><i class="l" data-end="B"></i><i class="r" data-end="Y"></i></i><i class="cback" style="--r:16deg"><i class="l" data-end="R"></i><i class="r" data-end="B"></i></i><div id="titleCard"></div></div>
+  <div class="t-shade"></div>
+  <div class="t-logo"><h1>DECKSTRIKE</h1></div>
+  <i class="t-candle l"></i><i class="t-candle r"></i>
+  <div id="titleHeroes"></div>
+  <div class="t-press">按 <span class="kc">左鍵</span> 開始</div>
+  <div class="t-tl">墓穴・合作動作 ROGUE・1–<span id="tMax"></span> 人</div><div class="t-br">網頁原型</div>
+</div></div>
 
-<div id="lobby" class="screen">
-  <div class="lobby-head"><h2>選擇角色</h2><div id="roomCode"></div><div id="netStatus"></div></div>
-  <div id="chars"></div>
-  <div class="lobby-foot">
-    <div id="team"></div>
-    <div class="bar"><button id="back" class="ghost">離開</button><button id="go">出發！</button></div>
+<div id="menu" class="screen"><div class="stage">
+  <div class="m-head"><b>DECKSTRIKE</b><span>選一張牌開始</span></div>
+  <label class="m-name">冒險者名字<input id="name" maxlength="10"></label>
+  <div class="m-ledge"></div>
+  <div class="m-cards">
+    <div class="mcard on"><i class="l" data-end="R"></i><i class="r" data-end="B"></i><span class="num">I</span><b class="mt">單人</b>
+      <p>自己一個人下墓穴，<br>先熟悉自己的牌組</p><button id="solo" class="btn main">開始</button></div>
+    <div class="mcard multi"><i class="l" data-end="B"></i><i class="r" data-end="Y"></i><b class="m-gem" data-end="B"></b><span class="num">II</span><b class="mt">多人遊戲</b>
+      <div id="mCols" class="m-cols"></div><button id="hostBtn" class="btn">開房間</button>
+      <span class="m-or">或輸入朋友給的房號</span><div class="join"><input id="code" maxlength="4" placeholder="房號"><button id="joinBtn" class="btn">加入</button></div></div>
   </div>
-</div>
+  <div class="m-link">藍 ↔ 藍</div>
+  <div id="menuMsg"></div>
+  <div class="m-foot"><button id="codexBtn" class="btn">圖鑑</button><button id="menuSet" class="btn">設定</button><button id="toTitle" class="btn ghost">回標題</button></div>
+</div></div>
+
+<div id="lobby" class="screen"><div class="stage">
+  <div class="l-head"><h2>選擇角色</h2><span id="roomCode"></span><span id="netStatus"></span></div>
+  <div id="bossInfo" class="l-boss"></div>
+  <div id="chars"></div>
+  <div class="l-foot"><div id="team"></div><div class="bar"><button id="back" class="btn">離開</button><button id="go" class="btn main">出發</button></div></div>
+</div></div>
 
 <div id="result" class="screen">
   <div id="resTitle"></div>
   <div id="resSub"></div>
   <div id="resTable"></div>
   <div class="res-note">幫隊友多打：你上的易傷、你給的力量，讓隊友多打出來的傷害</div>
-  <div class="bar"><button id="resMenu" class="ghost">回選單</button><span id="resWait" class="dim">等房主按「再打一次」</span><button id="again" class="btn main">再打一次</button></div>
+  <div class="bar"><button id="resMenu" class="btn">回選單</button><span id="resWait" class="dim">等房主按「再打一次」</span><button id="again" class="btn main">再打一次</button></div>
 </div>
 
 <div id="panel"></div>

@@ -241,11 +241,12 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   for (const q of W.players) G.enterRoom(q, r.id, null);
   clear(G);
   ok('密室的門打開前走不了', !G.openDoors(r).includes(r.hidden));
-  Object.assign(p, G.vm('roomMid')(r)); G.applyAct(p, { k: 'crack' });
-  const dp = G.doorPos(r, r.hidden);
+  const back = G.doorPos(r, { n: 's', s: 'n', e: 'w', w: 'e' }[r.hidden]);   // 房間另一頭（小房型的中間離裂縫很近，本來就打得開）
+  Object.assign(p, G.vm('clampTo')(r, back.x, back.y, 60)); G.applyAct(p, { k: 'crack' });
+  const dp = G.crackPos(r);
   const far = !r.revealed;
   Object.assign(p, G.vm('clampTo')(r, dp.x, dp.y, 60)); G.applyAct(p, { k: 'crack' });
-  ok('站太遠打不開、站在裂牆旁邊打得開', far && r.revealed && G.openDoors(r).includes(r.hidden));
+  ok('站太遠打不開、站在裂牆旁邊打得開', far && r.revealed && G.openDoors(r).includes(r.hidden), JSON.stringify({ far, rev: r.revealed, shape: r.shape, mid: G.vm('roomMid')(r), dp, p: { x: Math.round(p.x), y: Math.round(p.y) } }));
   goto(G, 'secret');
   // 裂牆那間如果是戰鬥房，打完的選牌會排在前面：找遺物那一個
   const rel = slot => Run.offers[slot].findIndex(o => o.k === 'relic');

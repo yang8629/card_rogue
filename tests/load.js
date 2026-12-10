@@ -13,7 +13,7 @@ function loadGame() {
     vm.runInContext(src, ctx, { filename: f });
   }
   // 頂層的 const 不會掛在 ctx 上：用一段程式把要的名字拿出來
-  const out = vm.runInContext('({ CFG, W, hasFx, CARD_FX, CHARS, CHAR_IDS, ENEMIES, ROOM_KINDS, BOSSES, worldStart, worldUpdate, Run, RUN_OPS, runOp, runAuto, autoDoor, CARDS, TRAITS, TRAIT_IDS, RECIPES, RELICS, RELIC_IDS, cardDef, moveDef, cardText, cardName, fuseResult, canFuse, makeCard, roomOf, fightRoom, canEnter, flowDone, ROOM_FLOW, roomCalm, openDoors, doorPos, enterRoom, startFloor, playerBySlot, stepPlayer, applyAct, runSteps, applyOwnFx, allEnemies, alivePlayers, angTo, angDiff, dist })', ctx);
+  const out = vm.runInContext('({ CFG, W, hasFx, CARD_FX, CHARS, CHAR_IDS, ENEMIES, ROOM_KINDS, BOSSES, worldStart, worldUpdate, Run, RUN_OPS, runOp, runAuto, autoDoor, CARDS, TRAITS, TRAIT_IDS, RECIPES, RELICS, RELIC_IDS, cardDef, moveDef, cardText, cardName, fuseResult, canFuse, makeCard, roomOf, fightRoom, canEnter, flowDone, ROOM_FLOW, roomCalm, openDoors, doorPos, crackPos, enterRoom, startFloor, playerBySlot, stepPlayer, applyAct, runSteps, applyOwnFx, allEnemies, alivePlayers, angTo, angDiff, dist })', ctx);
   out.vm = name => vm.runInContext(name, ctx);   // 拿其他頂層的名字
   return out;
 }

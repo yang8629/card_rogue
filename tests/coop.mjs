@@ -23,7 +23,7 @@ async function open(name) {
   const page = await ctx.newPage();
   await page.setViewport({ width: 1280, height: 800 });
   page.on('pageerror', e => errors.push(name + ': ' + e));
-  await page.goto(GAME); await wait(500);
+  await page.goto(GAME); await wait(500); await page.click('#title'); await wait(100);
   await page.evaluate(n => { const el = document.getElementById('name'); el.value = n; el.dispatchEvent(new Event('input')); }, name);
   return page;
 }
@@ -179,7 +179,7 @@ if (await mate.evaluate(() => RoomUI.on)) await mate.keyboard.press('Escape');
 const hasHidden = await host.evaluate(() => { const r = Run.rooms.find(x => x.hidden); if (!r) return false; for (const q of W.players) enterRoom(q, r.id, null); if (W.room === r.id) { r.step = ROOM_FLOW[r.kind].length; r.cleared = 1; W.room = null; W.enemies = []; } Run.changed(); return true; });
 if (hasHidden) {
   await wait(900);
-  const cp = await mate.evaluate(() => { const r = myRoom(), dp = doorPos(r, r.hidden), p = playerBySlot(2); Object.assign(p, clampTo(r, dp.x, dp.y, 60)); return dp; });
+  const cp = await mate.evaluate(() => { const r = myRoom(), dp = crackPos(r), p = playerBySlot(2); Object.assign(p, clampTo(r, dp.x, dp.y, 60)); return dp; });
   await wait(400);
   s = await toScreen(mate, cp.x, cp.y);
   await mate.mouse.move(Math.max(10, Math.min(1270, s.x)), Math.max(10, Math.min(790, s.y))); await mate.mouse.down(); await wait(400); await mate.mouse.up(); await wait(600);

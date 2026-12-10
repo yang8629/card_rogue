@@ -500,7 +500,7 @@ const ACT_APPLY = {
   crack(p, m) {
     const room = roomOf(p);
     if (!room || !room.hidden || room.revealed || !roomCalm(room)) return;
-    const dp = doorPos(room, room.hidden), at = posOf(p, m);
+    const dp = crackPos(room), at = posOf(p, m);
     if (Math.hypot(at.x - dp.x, at.y - dp.y) > CFG.RUN.crackR + 120) return;
     room.revealed = 1; Run.rooms[room.doors[room.hidden]].known = 1;
     emitFx({ k: 'crack', x: Math.round(dp.x), y: Math.round(dp.y), rm: room.id });
@@ -832,7 +832,7 @@ function cardHit(p, key, def, a, local, cb, at, lead) {
   }
   // 密室：對著裂牆揮刀就打開
   const room = roomOf(p);
-  if (local && room && room.hidden && !room.revealed && roomCalm(room)) { const dp = doorPos(room, room.hidden); if (Math.hypot(p.x - dp.x, p.y - dp.y) < CFG.RUN.crackR) report(p, { k: 'crack', x: Math.round(p.x), y: Math.round(p.y) }); }
+  if (local && room && room.hidden && !room.revealed && roomCalm(room)) { const dp = crackPos(room); if (Math.hypot(p.x - dp.x, p.y - dp.y) < CFG.RUN.crackR) report(p, { k: 'crack', x: Math.round(p.x), y: Math.round(p.y) }); }
 }
 function stepAct(p, dt) {
   const act = p.act, rush = passiveOf(p).rush;

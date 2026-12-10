@@ -2,12 +2,11 @@
 'use strict';
 
 const CFG = {
-  LOBBY_SLOTS: 7,   // 選角色的格子數，多的留給之後的角色
   ARENA: { w: 1600, h: 1000 },
   // 畫面（只影響怎麼畫，不影響計算）：tilt 斜著看的程度，地面的上下壓成幾倍（1 = 正上方往下看；學 Sephiria 的斜俯視）
   //   res：世界固定畫在這麼大的畫面上（像素感，跟 Godot 的 viewport 一樣；視窗比較寬／高就多看一點），再不平滑地放大到視窗；字另外用原本的解析度畫。worldPx：一個世界單位是幾個像素（地形一格 40 → 32×24 像素；跟 tilt 一起要讓一格是整數像素）
   // MAP：房間的格子。tile 每格多大；bite／bump 房型邊緣咬掉、凸出的機會；passKinds 通路形狀抽到的比重（terrain.js PASS_SHAPES）；passStyles 通路的樣子（畫面查 PASS_LOOK）
-  MAP: { tile: 40, bite: 0.22, bump: 0.14, passKinds: { corridor: 2, breach: 2, cave: 2, snake: 2, twin: 1.5, funnel: 1.5 }, passStyles: ['path', 'arcade', 'rubble'] },
+  MAP: { tile: 40, bite: 0.22, bump: 0.14, passKinds: { corridor: 2, breach: 2, cave: 2, snake: 2, twin: 1.5, funnel: 1.5 }, passStyles: ['arcade', 'rubble'] },
   VIEW: { tilt: 0.75, res: [960, 600], worldPx: 0.8, numMerge: 0.12, fusePrev: { lead: 0.4, tail: 1.2, toss: 170, gap: 46, dummies: 8 } },   // numMerge：同一隻怪幾秒內挨的好幾下合成一個數字（融合的幾段同一下打中）；fusePrev：融合台的出招動畫（出手前等幾秒、打完停幾秒、瓶子丟多遠、木樁至少隔多遠、最多幾根）
   PILLARS: [[380, 300, 42], [1220, 300, 42], [380, 700, 42], [1220, 700, 42]],   // 場上的柱子 [x, y, 半徑]：擋人、擋子彈
   NET: { rate: 1 / 30, prefix: 'bossdump-proto-v3-', codeChars: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', codeLen: 4 },

@@ -11,14 +11,49 @@ const runDo = op => (Net.isClient() ? Net.send({ t: 'rop', op }) : runOp(Net.myS
 // at { last, p, next }：左上數字用 realDmg 算
 function cardHTML(c, size = 'm', attr = '', extra = '', cls = '', at = {}) {
   const d = cardDef(c), S = SHAPES[d.shape], why = [], dmg = d.copy ? 0 : realDmg(c, at.last, at.p, at.next, why);
-  const tr = c.tr.map(t => `<span class="tr" style="--tc:${TRAITS[t].col}"><img src="${traitIconURL(t)}" alt="">${TRAITS[t].name}</span>`).join('');
-  const ends = cardEnds(c).map((k, i) => k === '-' ? '' : `<i class="ce ${'lr'[i]}${at.lk ? (at.lk[i] ? ' on' : ' off') : ''}" style="--st:${bandBg(k)}" title="${'左右'[i]}端 ${endTip(k)}"></i>`).join('');
-  return `<div class="card ${size}${c.rc ? ' rc' : ''} ${cls}" style="--sc:${S.col}" ${attr}>${ends}
-    <div class="c-top"><b class="c-dmg${dmg !== d.dmg ? ' up' : ''}">${hasFx(d, 'nock') ? '—' : d.copy ? '抄' : dmg}</b>${why.length ? `<span class="c-why">${d.dmg} ${why.join(' ')}</span>` : ''}<span class="c-shape">${S.name}${d.mode ? '・' + MODES[d.mode].name : ''}</span></div>
+  const trs = c.tr.map(t => `<span class="tr" style="--tc:${TRAITS[t].col}"><img src="${traitIconURL(t)}" alt="">${TRAITS[t].name}</span>`);
+  const tr = (trs.length > 3 ? trs.slice(0, 2).concat(`<span class="tr more">+${trs.length - 2}</span>`) : trs).join('');   // 一排最多 3 個，全部寫在說明框
+  const info = cardInfo(c, d, dmg, why, at.where);
+  const ends = at.pool ? '' : cardEnds(c).map((k, i) => k === '-' ? `<i class="ce ${'lr'[i]} blank" style="--st:#1e1813"></i>` : `<i class="ce ${'lr'[i]}${at.lk ? (at.lk[i] ? ' on' : ' off') : ''}" style="--st:${endFill(k)}" title="${'左右'[i]}端 ${endTip(k)}"><b></b></i>`).join('');   // at.pool：還沒拿到的牌（牌池、圖鑑）：顏色拿到時才抽，不畫接口（不是牌組順序，相鄰的凹槽會被看成接上）
+  return `<div class="card ${size}${c.rc ? ' rc' : ''} ${cls}" style="--sc:${S.col}" ${attr} data-info="${esc(info)}">${ends}
+    <div class="c-top"><b class="c-dmg">${hasFx(d, 'nock') ? '—' : d.copy ? '抄' : dmg}${dmg !== d.dmg && !d.copy && !hasFx(d, 'nock') ? '<i class="c-up">▲</i>' : ''}</b><span class="c-shape">${S.name}${d.mode ? '・' + MODES[d.mode].name : ''}</span></div>
     <img class="c-art" src="${cardArtURL(c)}" alt="">
     <div class="c-name">${esc(cardName(c))}${c.v ? `<small class="c-var" title="${END_VARIANTS[c.v].text}">${END_VARIANTS[c.v].name}</small>` : ''}</div>
     <div class="c-tr">${tr}</div>
-    <div class="c-desc">${esc(cardText(c))}</div>${extra}</div>`;
+    <div class="c-feel">${esc(CARDS[c.id].feel || '')}</div>
+    <div class="c-desc">${esc(cardText(c))}</div>
+    <div class="c-foot">${footIcons(c)}</div>${extra}</div>`;
+}
+// 說明框（牌組下面）寫的：名字、一行一件事、加成的算式
+// 第一行只寫形狀和範圍（傷害看牌上的數字）；特性名用特性的顏色
+function cardInfo(c, d, dmg, why, where) {
+  const lines = cardText(c).split('；');
+  if (!d.copy && !hasFx(d, 'nock')) lines[0] = SHAPES[d.shape].text(d);
+  const li = lines.map(l => { const T = c.tr.map(t => TRAITS[t]).find(T => l.startsWith(T.name + '：')); return `<li>${T ? `<b style="color:${T.col}">${esc(T.name)}</b>${esc(l.slice(T.name.length))}` : esc(l)}</li>`; });
+  if (why.length) li.push(`<li>加成：${d.dmg} ${esc(why.join(' '))} ＝ ${dmg}</li>`);
+  return infoHTML(cardName(c), where, li.join(''));
+}
+const infoHTML = (name, where, items) => `<div class="hi-head"><b>${esc(name)}</b>${where ? `<small>${esc(where)}</small>` : ''}</div><ul>${items}</ul>`;
+// 選遺物時滑鼠停著：右邊牌組直接標出它改了什麼（靜態，不播動畫）。n＝牌數、x＝下一招是第幾張（0 起算）
+// arc：金色虛線弧從哪張到哪張＋中間小字；tag：牌上方小標（foot＝標在牌腳旁）；gold：被標的牌加金框；arrow：牌組上方往左的箭頭
+const RELIC_DEMO = {
+  sidestep: { dim: (n, x) => [x], arc: (n, x) => [x, (x + 1) % n, '衝刺'], ex: '例：下一招變暗的那張，衝刺一下就跳過，左鍵直接出後面那張' },
+  recall: { arc: (n, x) => [x || Math.min(1, n - 1), 0, '右鍵'], ex: '例：牌組出到一半，按完右鍵，下一招回到第 1 張' },
+  finale: { tag: n => [[n - 1, `範圍 ×${CFG.CARD.big}`, 1]], ex: '例：每輪最後那張，打的範圍變大' },
+  twin: { tag: () => [[0, '×2']], ex: '例：每輪第 1 張連出兩次，才換第 2 張' },
+  reverse: { arrow: '下一輪倒著出', ex: '例：這輪 1→2→3，下一輪 3→2→1' },
+  riposte: { gold: 1, tag: (n, x) => [[x, '+格擋']], ex: '例：被打中之後，下一招這張多一個格擋' },
+  tireless: { gold: 1, tag: n => [[n - 1, '直接接第 1 張']], ex: `例：出完最後一張，不用等 ${CFG.DECK.wrap} 秒` },
+  dashcut: { gold: 1, tag: (n, x) => [[x, '衝刺完自動出']], ex: '例：衝刺一結束，下一招這張自己打出去' },
+  grow: { gold: 1, tag: () => [[0, '多一張']], ex: '例：每輪第 1 張多複製一張放進牌組，離開這間就消失' },
+  triple: { ex: '例：融合台放主牌＋兩張副牌，一次融三段' },
+  refuse: { ex: '例：融完一次，同一個融合台還能再融一次' },
+};
+// 牌腳的小圖示（最多 4 個：升級、融合段數、遺物影響、這間限定）；沒有就空著，牌高不變
+function footIcons(c) {
+  const out = [];
+  if (c.fu && c.fu.length) out.push(`<i class="cf" title="融了 ${c.fu.length + 1} 段">${c.fu.length + 1}</i>`);
+  return out.slice(0, 4).join('');
 }
 
 // 右鍵升級的牌（選獎勵、牌組總覽）：說明照這個人現在的右鍵數字寫
@@ -27,13 +62,30 @@ function upHTML(id, p, attr, small) {
   return `<div class="relic up${small ? '' : ' big'}" style="--rc:${UP_COL}" ${attr}><img class="r-art" src="${relicArtURL('_up')}" alt=""><b>${U.name}</b><small>右鍵${C.rmb.name}升級</small><span>${esc(U.text(p && p.char === U.ch ? rmbDef(p) : C.rmb))}</span></div>`;
 }
 const UP_COL = '#ffb14a';
-// 牌邊的色塊：斜紋（跟牌的切角同方向）＋左右壓暗＋上亮下暗＋底色
-const bandBg = k => bandTex + endFill(k);
+const deckSlots = row => [...row.children].filter(x => x.dataset.slot);   // 牌組那排的牌（不含最後的虛線格、示範的標記）
+// 接上的牌靠攏（中間那側不留空）、交界放接合寶石、底下托條＋「一招・N 張」；換到下一行的地方不畫寶石
+//   pre：拖曳中的預告（寶石一階一階變亮）
+function markChains(row, lk, pre) {
+  for (const x of row.querySelectorAll('.cj, .chain')) x.remove();
+  const S = deckSlots(row);
+  S.forEach((x, i) => {
+    const l = !!lk[i - 1], r = !!lk[i];
+    x.classList.toggle('lkl', l); x.classList.toggle('lkr', r);
+    if (r) x.insertAdjacentHTML('beforeend', `<i class="cj${pre ? ' pre' : ''}" style="--st:${endFill(lk[i])}" title="接上了：${linkName(lk[i])}・${[...lk[i]].map(k => LINKS[k].text).join('；')}"><b class="gem"></b></i>`);
+    if (!l && !r) return;
+    let n = 1; if (!l) while (lk[i + n - 1]) n++;
+    x.insertAdjacentHTML('beforeend', `<i class="chain">${l ? '' : `<span>一招・${n} 張</span>`}</i>`);
+  });
+  for (const j of row.querySelectorAll('.cj')) { const a = j.parentElement, b = a.nextElementSibling; j.classList.toggle('wrap', !b || b.offsetTop !== a.offsetTop); }
+}
+const INFO_EMPTY = '<span class="dim">滑鼠移到牌上看說明</span>';
+// 休息的像素圖示（一格 3px）
+const pixSvg = (rows, pal) => `<svg class="pix" viewBox="0 0 ${rows[0].length} ${rows.length}" shape-rendering="crispEdges">${rows.flatMap((r, y) => [...r].map((ch, x) => pal[ch] ? `<rect x="${x}" y="${y}" width="1" height="1" fill="${pal[ch]}"/>` : '')).join('')}</svg>`;
+const PIX_HEART = pixSvg(['.KK.KK.', 'KRRKRRK', 'KRWRRRK', 'KRRRRRK', '.KRRRK.', '..KRK..', '...K...'], { K: '#0a0705', R: '#e5484d', W: '#ffb0a0' });
+const PIX_CUT = pixSvg(['KKKKKK..', 'KSSSSK..', 'KSSSSK..', 'KSSKXK.X', 'KSSSKXKX', 'KSSSSKX.', 'KKKKKXKX', '.....X.X'], { K: '#0a0705', S: '#4a3e32', X: '#e5484d' });
 // 一端的底色：白端米白；半色上下兩段（中間一條暗縫隔開，像兩張書籤），上面那段＝兩種都對上時算的顏色
 const endFill = k => k === 'W' ? END_WHITE : k.length > 1 ? `linear-gradient(${LINKS[k[0]].col} calc(50% - 2px), #1a110a calc(50% - 2px) calc(50% + 2px), ${LINKS[k[1]].col} calc(50% + 2px))` : LINKS[k].col;
 const END_WHITE = '#d8ccb4';
-const bandTex = 'repeating-linear-gradient(135deg, rgba(20,12,6,.18) 0 1.5px, transparent 1.5px 8px), linear-gradient(90deg, rgba(20,12,6,.45), transparent 35%, transparent 65%, rgba(20,12,6,.45)), '
-  + 'linear-gradient(rgba(255,235,200,.16), transparent 30%, transparent 70%, rgba(0,0,0,.25)), ';
 const RoomUI = {
   on: false,
   obj: null,       // 用 E 打開的：房間中間的哪個東西
@@ -96,13 +148,24 @@ const RoomUI = {
     else if (this.obj === 'fusion') v = ['融合台', '這個融合台你用過了', '#d090ff', ''];
     else v = this.deckStage(me);
     const [title, sub, col, stage] = v;
-    const hint = { fuse: '點牌放上融合台：第一張是主牌，之後是副牌', remove: '點要刪的牌，再點一次確定', rest: '點要刪的牌，再點一次確定' }[this.pickMode];
+    const hint = { fuse: '點牌：先主牌，再副牌', remove: '點要刪的牌，再點一次確定', rest: '點要刪的牌，再點一次確定' }[this.pickMode];
+    const slotNew = offers.length && offers[0].k === 'card' ? '<div class="slotw new"><span class="ord"></span><div class="new-card">選的牌放這裡</div></div>' : '';
     $('panel').innerHTML = `
-      <div class="ov-top" style="--oc:${col}"><div class="ov-title">${title}</div><div class="ov-sub">${sub}</div>
+      <div class="ov-top"><div class="ov-title">${title}</div><div class="ov-sub">${sub}</div>
         <div class="ov-info"><span class="gold">◆ ${gold}</span><span>第 ${Run.floor + 1}／${CFG.FLOORS.length} 層</span><span><span class="key">Esc</span> 關閉</span></div></div>
       ${map ? `<div class="ov-stage">${stage}</div>` : `<div class="ov-body"><div class="ov-stage">${stage}</div>
-        <div class="ov-bag"><div class="hand-title">我的牌組 <b>${deckOf(me).length}</b> 張${hint ? `<span class="hint">${hint}</span>` : `<span class="dim">${this.rulesText()}</span>`}</div>
-        <div class="hand-row">${this.handHTML(me)}</div></div></div>`}`;
+        <div class="ov-bag"><div class="hand-title">我的牌組 <b>${deckOf(me).length}</b> 張${hint ? `<span class="hint">${hint}</span>` : this.rulesText()}</div>
+        <div class="hand-row">${this.handHTML(me)}${slotNew}</div>
+        <div class="hand-info">${INFO_EMPTY}</div></div></div>`}`;
+    const info = document.querySelector('#panel .hand-info');   // 說明框：滑鼠停在哪張寫哪張
+    if (this.demo && !document.querySelector(`#panel [data-relic="${this.demo}"]`)) this.demo = null;   // 面板重畫後滑鼠還停在同一個遺物上：照樣標
+    if (this.demo) this.relicDemo(this.demo);
+    $('panel').onmouseover = e => {
+      const r = e.target.closest('[data-relic]');
+      if (r) { if (this.demo !== r.dataset.relic) this.relicDemo(this.demo = r.dataset.relic); return; }
+      if (this.demo) this.relicDemo(this.demo = null);
+      if (!info) return; const c = e.target.closest('[data-info]'); info.innerHTML = c ? c.dataset.info : INFO_EMPTY;
+    };
     const fa = document.querySelector('#panel .fuse-anim');
     if (fa) fusePreview(fa, me, this.fusePrev);
     const mc = document.querySelector('#panel .map-cv');
@@ -111,21 +174,49 @@ const RoomUI = {
       mc.onmousemove = e => { const id = this.mapRoomAt(e, mc); if (id !== this.mapView.hover) { this.mapView.hover = id; mc.style.cursor = id == null ? '' : 'pointer'; drawBigMap(mc, this.mapView); } };
       mc.onclick = e => { const id = this.mapRoomAt(e, mc); if (id != null && this.click({ dataset: { warp: String(id) } }) === false) Sfx.play('ui'); };
     }
-    for (const j of document.querySelectorAll('#panel .cj')) { const a = j.parentElement, b = a.nextElementSibling; j.classList.toggle('wrap', !b || b.offsetTop !== a.offsetTop); }
+    const hr = document.querySelector('#panel .hand-row');
+    if (hr && !this.pickMode) markChains(hr, deckLinks(Net.mySlot));
   },
-  rulesText() {   // 接法的說明只在牌組裡有帶顏色的牌時才寫（起始的基本牌兩端空白，寫了看不懂）
+  relicDemo(id) {
+    const row = document.querySelector('#panel .hand-row'), info = document.querySelector('#panel .hand-info');
+    if (!row) return;
+    row.querySelectorAll('.d-svg, .d-tag').forEach(e => e.remove());
+    row.querySelectorAll('.d-dim, .d-on').forEach(e => e.classList.remove('d-dim', 'd-on')); row.classList.remove('d-top');
+    if (info) info.innerHTML = INFO_EMPTY;
+    const D = RELIC_DEMO[id], S = [...row.querySelectorAll('.slotw:not(.new)')], n = S.length;
+    if (!D || !n) return;
+    const x = Math.max(0, S.findIndex(s => s.querySelector('.ord.nx')));
+    if (D.arrow) row.classList.add('d-top');   // 牌組上面讓出一條放箭頭
+    for (const i of D.dim ? D.dim(n, x) : []) S[i].classList.add('d-dim');
+    for (const [i, t, foot] of D.tag ? D.tag(n, x) : []) { if (D.gold) S[i].classList.add('d-on'); S[i].insertAdjacentHTML('beforeend', `<i class="d-tag${foot ? ' foot' : ''}">${esc(t)}</i>`); }
+    const R0 = row.getBoundingClientRect(), at = i => { const r = S[i].querySelector('.card').getBoundingClientRect(); return { x: r.left - R0.left + row.scrollLeft + r.width / 2, y: r.top - R0.top + row.scrollTop, h: r.height, w: r.width }; };
+    const label = (lx, ly, t) => `<text x="${lx}" y="${ly}" text-anchor="middle" dominant-baseline="middle">${esc(t)}</text>`;
+    let g = '';
+    if (D.arc) {
+      const [a, b, t] = D.arc(n, x), A = at(a), B = at(b), y0 = A.y + A.h * 0.35, y1 = B.y + B.h * 0.35, mx = (A.x + B.x) / 2, my = Math.min(y0, y1) - 70;
+      g += `<path class="ln" d="M${A.x} ${y0} Q${mx} ${my} ${B.x} ${y1}" marker-end="url(#d-hd)"/>${label(mx, 0.25 * y0 + 0.5 * my + 0.25 * y1, t)}`;
+    }
+    if (D.arrow) { const A = at(0), B = at(n - 1), y = A.y - 40; g += `<path class="ln" d="M${B.x + B.w / 2} ${y} L${A.x - A.w / 2 + 6} ${y}" marker-end="url(#d-hd)"/>${label((A.x + B.x) / 2, y, D.arrow)}`; }
+    if (g) row.insertAdjacentHTML('beforeend', `<svg class="d-svg" width="${row.scrollWidth}" height="${row.scrollHeight}"><defs><marker id="d-hd" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="hd" d="M0 0L10 5L0 10z"/></marker></defs>${g}</svg>`);
+    if (info) info.innerHTML = infoHTML(RELICS[id].name, '遺物', `<li>${esc(RELICS[id].text())}</li><li>${esc(D.ex)}</li>`);
+  },
+
+  rulesText() {   // 操作說明拆成短句；接法只在牌組裡有帶顏色的牌時才寫（起始的基本牌兩端空白，寫了看不懂）
     const ends = deckOf(Net.mySlot).some(c => cardEnds(c).some(k => k !== '-'));
-    return `拖曳換順序・${ends ? `兩側顏色一樣就接成一招（最多 ${CFG.DECK.chainMax} 張；${Object.values(LINKS).map(l => `<b style="color:${l.fx}">${l.name}</b>`).join('、')}，滑鼠移到色邊看說明）・⇄ 翻面・` : ''}翻完一輪等 ${CFG.DECK.wrap} 秒・停手 ${CFG.DECK.reset} 秒回到第一張`; 
+    const tips = [['拖曳', '換順序'], ...(ends ? [['同色接上', `變成一招，最多 ${CFG.DECK.chainMax} 張`], ['⇄', '左右翻面']] : []), ['翻完一輪', `等 ${CFG.DECK.wrap} 秒`]];
+    return tips.map(([k, v]) => `<span class="tip"><b>${k}</b>：${v}</span>`).join('');
   },
 
   // 地圖：整層知道的地形（render.js drawBigMap 畫）；走過的房間點了就過去（全隊倒數），還沒進去過的不能點
   mapStage() {
-    const rooms = Run.rooms.filter(r => r.seen), cur = (myRoom() || {}).id, box = rooms.map(roomTiles);
+    const rooms = Run.rooms.filter(r => r.seen), cur = (myRoom() || {}).id, box = mapRooms().map(roomTiles);
     const i0 = Math.min(...box.map(b => b[0])), j0 = Math.min(...box.map(b => b[1])), wT = Math.max(...box.map(b => b[2])) - i0, hT = Math.max(...box.map(b => b[3])) - j0;
-    const k = Math.min(16, (innerWidth - 60) / wT, (innerHeight - 150) / hT), W0 = Math.round(wT * k), H0 = Math.round(hT * k);   // 整個畫面放得下多大就多大
+    const k = Math.min(16, (innerWidth - 360) / wT, (innerHeight - 150) / hT), W0 = Math.round(wT * k), H0 = Math.round(hT * k);   // 整個畫面放得下多大就多大
     this.mapView = { i0, j0, k, go: rooms.filter(r => r.seen && r.id !== cur && canEnter(r)).map(r => r.id), hover: null };
-    const sub = W.room != null ? '點走過的房間直接過去（有人在打架：還沒打完的房間進不去，可以去幫忙）' : '點走過的房間直接過去（只有你自己過去）';
-    return ['地圖', sub, '#e6b450', `<div class="map" style="width:${W0}px;height:${H0}px"><canvas class="map-cv" width="${W0 * 2}" height="${H0 * 2}" style="width:${W0}px;height:${H0}px"></canvas></div>`];
+    const sub = W.room != null ? '點房間過去・沒打完的進不去' : '點房間過去';
+    const kinds = [...new Set(mapRooms().map(r => r.kind))].filter(k => ROOM_ICON[k]);   // 圖例：這層知道的房間種類＋會發生什麼
+    const legend = kinds.map(k => `<div class="lg"><img src="${iconCanvas(k).toDataURL()}" alt=""><b>${ROOM_KINDS[k].name}</b><span>${esc(ROOM_KINDS[k].desc || '')}</span></div>`).join('');
+    return ['地圖', sub, '', `<div class="map-wrap"><div class="map" style="width:${W0}px;height:${H0}px"><canvas class="map-cv" width="${W0 * 2}" height="${H0 * 2}" style="width:${W0}px;height:${H0}px"></canvas></div><div class="map-legend">${legend}<div class="lg"><i class="me-dot"></i><b>你</b><span>隊友是各自顏色的圓點</span></div></div></div>`];
   },
   // 地圖上滑鼠指到哪間（照那間的格子範圍）：能傳送的才算
   mapRoomAt(e, cv) {
@@ -140,75 +231,73 @@ const RoomUI = {
     const L = deckOf(me), lk = deckLinks(me);
     return L.map((c, i) => {
       const k = this.sel.indexOf(c.u), cf = this.confirm === c.u;
-      const tag = cf ? '<div class="c-tag warn">再點一次<br>刪掉</div>' : k >= 0 ? `<div class="c-tag">${this.pickMode === 'fuse' ? (k ? '副' : '主') : '✓'}</div>` : '';
-      const e = cardEnds(c), flip = !this.pickMode && e[0] !== e[1] ? `<button class="flip" data-flip="${c.u}" title="左右翻面（兩端的顏色對調，招式不變）">⇄</button>` : '';
-      const join = lk[i] && !this.pickMode ? `<i class="cj" style="--st:${bandBg(lk[i])}" title="接上了：${linkName(lk[i])}・${[...lk[i]].map(k => LINKS[k].text).join('；')}"></i>` : '';
-      return `<div class="slotw${this.pickMode ? '' : ' drag'}" data-slot="${c.u}"><span class="ord${c.u === nu ? ' nx' : ''}">${c.u === nu ? '下一招' : i + 1}</span>${flip}${cardHTML(c, 'h', `data-card="${c.u}"`, tag, `${this.pickMode ? 'pickable' : ''}${k >= 0 || cf ? ' on' : ''}`, { last: i === L.length - 1, p, next: c.u === nu, lk: this.pickMode ? null : [!!lk[i - 1], !!lk[i]] })}${join}</div>`;
+      const tag = cf ? '再點一次刪掉' : k >= 0 ? (this.pickMode === 'fuse' ? (k ? '副牌' : '主牌') : '刪這張') : '';
+      const e = cardEnds(c), flip = !this.pickMode && e[0] !== e[1] ? `<button class="flip" data-flip="${c.u}" title="翻面">⇄</button>` : '';
+      return `<div class="slotw${this.pickMode ? '' : ' drag'}" data-slot="${c.u}"><span class="ord${tag ? (cf ? ' warn' : ' sel') : c.u === nu ? ' nx' : ''}">${tag || (c.u === nu ? '下一招' : i + 1)}</span>${flip}${cardHTML(c, 'h', `data-card="${c.u}"`, '', `${this.pickMode ? 'pickable' : ''}${k >= 0 || cf ? ' on' : ''}`, { last: i === L.length - 1, p, next: c.u === nu, lk: this.pickMode ? null : [!!lk[i - 1], !!lk[i]], where: `第 ${i + 1} 張${c.fu && c.fu.length ? '・融合' : ''}` })}</div>`;
     }).join('');
   },
 
   // 獎勵：三張大卡（按 1～3 也能選）；遺物是三個圓牌
   rewardStage(offers) {
-    const o = offers[0], more = offers.length > 1 ? `（還有 ${offers.length - 1} 個）` : '', me = playerBySlot(Net.mySlot), hasUp = o.list.some(c => c.up);
+    const o = offers[0], more = offers.length > 1 ? ` 還有 ${offers.length - 1} 個` : '', me = playerBySlot(Net.mySlot), hasUp = o.list.some(c => c.up);
     const items = o.list.map((c, i) => c.up
       ? `<div class="pick">${upHTML(c.up, me, `data-pick="0,${i}"`)}<span class="key">${i + 1}</span></div>`
       : o.k === 'card'
-      ? `<div class="pick">${cardHTML(c, 'l', `data-pick="0,${i}"`)}<span class="key">${i + 1}</span></div>`
-      : `<div class="pick"><div class="relic big" style="--rc:${RELICS[c].col}" data-pick="0,${i}"><img class="r-art" src="${relicArtURL(c)}" alt=""><b>${RELICS[c].name}</b><span>${esc(RELICS[c].text())}</span></div><span class="key">${i + 1}</span></div>`).join('');
-    return [o.k !== 'card' ? '選一個遺物' : hasUp ? '選一個' : '選一張牌', (o.k !== 'card' ? '遺物改變牌組的規則，整局都有效' : hasUp ? '牌放到牌組最後面；右鍵升級整局都有效，會跟之前拿的疊在一起' : '放到牌組最後面，可以拖曳換順序') + more,'#ffd84d',
-      `<div class="picks">${items}</div><button class="ghost" data-pick="0,-1">都不要</button>`];
+      ? `<div class="pick">${cardHTML(c, 'l', `data-pick="0,${i}"`, '', '', { where: '選牌' })}<span class="key">${i + 1}</span></div>`
+      : `<div class="pick"><div class="relic big" style="--rc:${RELICS[c].col}" data-pick="0,${i}" data-relic="${c}"><img class="r-art" src="${relicArtURL(c)}" alt=""><b>${RELICS[c].name}</b><span>${esc(RELICS[c].text())}</span></div><span class="key">${i + 1}</span></div>`).join('');
+    return [o.k !== 'card' ? '選一個遺物' : hasUp ? '選一個' : '選一張牌', more.trim(), '',
+      `<div class="picks">${items}</div><button class="btn" data-pick="0,-1">都不要</button>`];
   },
 
   // 融合台：主牌 ＋ 副牌 ＝ 結果；下面寫清楚融完這一刀怎麼打
   fuseStage(me) {
     const n = fuseN(me), cap = fuseCapOf(me), sel = this.sel.map(u => findCard(me, u)).filter(Boolean);
-    const slot = (i, label, note) => `<div class="slot${sel[i] ? ' full' : ''}"><div class="s-label">${label}<small>${note}</small></div>${sel[i] ? cardHTML(sel[i], 'm', `data-card="${sel[i].u}"`) : '<div class="s-empty">從下面的牌組<br>點一張牌</div>'}</div>`;
-    let h = '<div class="altar">' + slot(0, '主牌', '先打，留下左端的顏色');
-    for (let i = 1; i < n; i++) h += '<div class="op">＋</div>' + slot(i, '副牌', '右端碰左端的顏色決定怎麼接');
+    const slot = (i, label, note) => `<div class="slot${sel[i] ? ' full' : ''}"><div class="s-label">${label}<small>${note}</small></div>${sel[i] ? cardHTML(sel[i], 'm', `data-card="${sel[i].u}"`, '', '', { where: label }) : '<div class="s-empty">點一張牌</div>'}</div>`;
+    let h = '<div class="altar">' + slot(0, '主牌', '');
+    for (let i = 1; i < n; i++) h += '<div class="op">＋</div>' + slot(i, '副牌', '');
     let res = '<div class="s-empty">？</div>', ok = false, h2 = '';
     const lines = [];
     if (sel.length >= 2) {
       const main = sel[0], subs = sel.slice(1), r = Object.assign({ u: 0 }, fuseResult(main, subs, cap));
       ok = canFuse(main, subs, cap);
-      res = ok ? cardHTML(r, 'm', '', '', 'result') : '<div class="s-empty bad">融不了</div>';
+      res = ok ? cardHTML(r, 'm', '', '', 'result', { where: '融合結果' }) : '<div class="s-empty bad">融不了</div>';
       if (r.rc) lines.push(`<b class="good">特別配方！融出「${RECIPES[r.rc].name}」</b>`);
-      else if (ok) { this.fusePrev = r; h2 = `<div class="fuse-how"><canvas class="fuse-anim" width="1240" height="400"></canvas><ol>${[r, ...r.fu].map((x, i) => `<li>${i ? `<b style="color:${LINKS[x.col[0]].fx}">${linkName(x.col)}</b>：同一下${[...x.col].map(k => LINKS[k].fuse).join('、')}出` : '先出'}<b>${CARDS[x.id].name}</b>（${SHAPES[cardDef(x).shape].name}，傷害 ${cardDef(x).dmg}）</li>`).join('')}</ol><small>主牌右端碰副牌左端的顏色決定怎麼接：${Object.values(LINKS).map(l => `<b style="color:${l.fx}">${l.name}</b>＝${l.fuse}`).join('、')}。打在同一隻身上的幾段加起來跳一個大數字。</small></div>`; }
+      else if (ok) { this.fusePrev = r; h2 = `<div class="fuse-how"><canvas class="fuse-anim" width="1240" height="400"></canvas><ol>${[r, ...r.fu].map((x, i) => `<li>${i ? `<b class="lk" style="--lc:${LINKS[x.col[0]].fx}">${linkName(x.col)}</b>同一下${[...x.col].map(k => LINKS[k].fuse).join('、')}出` : '先出'}<b>${CARDS[x.id].name}</b></li>`).join('')}</ol></div>`; }
       const lost = subs.flatMap(s => [s, ...(s.fu || [])]).length - (r.fu.length - (main.fu || []).length);
       if (!r.rc && lost > 0 && ok) lines.push(`<span class="bad">一張牌最多 ${cap} 段：後面 ${lost} 段接不上</span>`);
-      lines.push('<span class="dim">副牌會消失；融好的牌左端是主牌的、右端是最後一段的</span>');
-      if (!ok) lines.push(`<span class="bad">${r.bad >= 0 ? `顏色對不上：${r.bad ? '前一張副牌' : '主牌'}的右端（${endName(r.bad ? cardEnds(subs[r.bad - 1])[1] : cardEnds(main)[1])}）碰「${esc(cardName(subs[r.bad]))}」的左端（${endName(cardEnds(subs[r.bad])[0])}）。翻面試試` : subs.some(s => s && !canTrail(s)) ? '有出招方式（蓄力、突進、架勢、三段）、搭箭、追身的牌不能當副牌' : CARDS[main.id].copy || subs.some(s => CARDS[s.id].copy) ? '照抄的牌不能融' : hasFx(cardDef(main), 'nock') ? '搭箭不出手，不能當主牌' : `主牌已經 ${cap} 段了：只能當副牌`}</span>`);
+      if (!ok) lines.push(`<span class="bad">${r.bad >= 0 ? `「${esc(cardName(subs[r.bad]))}」顏色對不上，翻面試試` : subs.some(s => s && !canTrail(s)) ? '蓄力、突進、架勢、三段、搭箭、追身的牌不能當副牌' : CARDS[main.id].copy || subs.some(s => CARDS[s.id].copy) ? '照抄的牌不能融' : hasFx(cardDef(main), 'nock') ? '搭箭不出手，不能當主牌' : `主牌已經 ${cap} 段了：只能當副牌`}</span>`);
     }
-    h += `<div class="op">＝</div><div class="slot res"><div class="s-label">結果<small>${n} 張變 1 張</small></div>${res}</div></div>`;
-    h += h2 + `<div class="diff">${lines.join('<br>') || `主牌右端碰副牌左端的顏色決定副牌怎麼接，同一下一起打出來：${Object.values(LINKS).map(l => `<b style="color:${l.fx}">${l.name}</b>＝${l.fuse}`).join('、')}（例：突刺右紅＋迴旋左紅＝刺到底的地方炸開一圈）。顏色對不上不能融，可以先翻面。一張牌最多 ${cap} 段。<br>特別的兩張會融出有名字的招。`}</div>`;
-    if (ok) h += '<button class="big-btn" data-fuse="1">融合</button>';
-    return ['融合台', `還可以用 ${objLeft(myRoom(), me)} 次：兩張牌融成一張`, '#d090ff', h];
+    h += `<div class="op">＝</div><div class="slot res"><div class="s-label">結果</div>${res}</div></div>`;
+    h += h2 + `<div class="diff">${lines.join('<br>') || h2 ? lines.join('<br>') : `主牌右端和副牌左端同色才能融，同一下打出：${Object.values(LINKS).map(l => `<b style="color:${l.fx}">${l.name}</b>${l.fuse}`).join('、')}。最多 ${cap} 段`}</div>`;
+    if (ok) h += '<button class="btn main" data-fuse="1">融合</button>';
+    return ['融合台', `剩 ${objLeft(myRoom(), me)} 次`, '#d090ff', h];
   },
 
   restStage(me, used) {
     if (used) return ['休息', '你休息過了', '#6bff8f', ''];
     const p = playerBySlot(me), heal = p ? Math.round(Math.min(p.maxhp - p.hp, p.maxhp * CFG.RUN.restHeal)) : 0, small = deckOf(me).length <= CFG.DECK.min;
     return ['休息', '選一個', '#6bff8f', `<div class="choices">
-      <div class="choice" data-rest="heal" style="--cc:#6bff8f"><div class="ch-big">${heal ? `＋${heal}` : '滿血'}</div><b>回血</b><span>回最多 ${Math.round(CFG.RUN.restHeal * 100)}% 血（現在 ${p ? Math.ceil(p.hp) : 0}／${p ? p.maxhp : 0}）</span></div>
-      <div class="choice${this.pickMode === 'rest' ? ' on' : ''}${small ? ' dis' : ''}" data-mode="rest" style="--cc:#ff8a8a"><div class="ch-big">－1</div><b>刪一張牌</b><span>${small ? `牌組最少 ${CFG.DECK.min} 張` : '牌越少，越常翻到想要的。點這裡，再點下面的牌'}</span></div></div>`];
+      <div class="choice" data-rest="heal">${PIX_HEART}<b>回血</b>${p ? `<i class="hpbar"><i style="width:${p.hp / p.maxhp * 100}%"></i><i class="add" style="width:${heal / p.maxhp * 100}%"></i></i>` : ''}<span>${heal ? `回 ${heal} 血` : '滿血'}</span></div>
+      <div class="choice${this.pickMode === 'rest' ? ' on' : ''}${small ? ' dis' : ''}" data-mode="rest">${PIX_CUT}<b>刪一張牌</b><span>${small ? `牌組最少 ${CFG.DECK.min} 張` : '點這裡，再點下面的牌'}</span></div></div>`];
   },
 
   shopStage(me, room, gold) {
     const P = CFG.RUN.price, S = Run.shops[room.id] || { cards: {}, wares: [] }, L = S.cards[me] || [], small = deckOf(me).length <= CFG.DECK.min;
-    const shelf = L.map((it, n) => !it ? '<div class="ware"><div class="sold">賣掉了</div></div>' : `<div class="ware">${cardHTML(it.c, 'm', `data-buy="${n}"`, '', gold < it.cost ? 'dis' : '')}<div class="price${gold < it.cost ? ' no' : ''}">◆ ${it.cost}</div></div>`).join('');
+    const shelf = L.map((it, n) => !it ? '<div class="ware"><div class="sold">賣掉了</div></div>' : `<div class="ware">${cardHTML(it.c, 'm', `data-buy="${n}"`, '', gold < it.cost ? 'dis' : '', { where: `商店・◆${it.cost}` })}<div class="price${gold < it.cost ? ' no' : ''}">◆ ${it.cost}</div></div>`).join('');
     // 共用貨架：紅水瓶、遺物（被隊友買走就變「賣掉了」）；買不了的寫原因
     const ware = (it, w) => {
       if (!it) return '<div class="ware"><div class="sold sm">賣掉了</div></div>';
       const pot = it.k === 'potion', col = pot ? POTION_COL : RELICS[it.id].col, no = !canBuy(me, it);
       const why = gold < it.cost ? `還差 ◆ ${it.cost - gold}` : pot && no ? `最多帶 ${CFG.RUN.potion.max} 瓶` : no ? '已經有了' : '';
-      const name = pot ? '紅水瓶' : RELICS[it.id].name, text = pot ? `按 Q 喝，回 ${Math.round(CFG.RUN.potion.heal * 100)}% 血（現在 ${Run.potions[me] || 0} 瓶）` : RELICS[it.id].text();
+      const name = pot ? '紅水瓶' : RELICS[it.id].name, text = pot ? `Q 喝，回 ${Math.round(CFG.RUN.potion.heal * 100)}% 血` : RELICS[it.id].text();
       return `<div class="ware"><div class="relic chip${no ? ' dis' : ''}" style="--rc:${col}" data-ware="${w}"><img class="r-art" src="${relicArtURL(pot ? '_potion' : it.id)}" alt=""><div><b>${name}</b><span>${esc(text)}</span></div></div><div class="price${no ? ' no' : ''}">◆ ${it.cost}${why ? `<small class="why"> ${why}</small>` : ''}</div></div>`;
     };
-    const shared = `<div class="sec">紅水瓶、遺物（全隊一起搶，被買走就沒了）</div><div class="shelf wares">${S.wares.map(ware).join('')}</div>`;
+    const shared = `<div class="sec">全隊搶<small>被買走就沒了</small></div><div class="shelf wares">${S.wares.map(ware).join('')}</div>`;
     // 按不了的寫原因（錢不夠只變灰的話看不出為什麼）
     const why = (cost, extra) => (extra || (gold < cost ? `還差 ◆ ${cost - gold}` : ''));
-    const opt = (mode, name, cost, col, extra) => { const w = why(cost, extra); return `<div class="choice${this.pickMode === mode ? ' on' : ''}${w ? ' dis' : ''}" data-mode="${mode}" style="--cc:${col}"><b>${name}</b><span class="price">◆ ${cost}</span>${w ? `<small class="why">${w}</small>` : ''}</div>`; };
-    return ['商店', '用自己的金幣買；牌是自己的，紅水瓶和遺物全隊搶', '#4fd1ff', `<div class="shelf">${shelf}</div>${shared}<div class="choices sm">
-      ${opt('remove', '刪一張牌', P.remove, '#ff8a8a', small ? `牌組最少 ${CFG.DECK.min} 張` : '')}</div>`];
+    const opt = (mode, name, cost, extra) => { const w = why(cost, extra); return `<button class="btn${this.pickMode === mode ? ' on' : ''}"${w ? ' disabled' : ''} data-mode="${mode}">${name} <span class="price${gold < cost ? ' no' : ''}">◆ ${cost}</span></button>${w ? `<small class="why">${w}</small>` : ''}`; };
+    return ['商店', '', '', `<div class="sec">牌<small>只賣給你</small></div><div class="shelf">${shelf}</div>${shared}<div class="shop-ops">
+      ${opt('remove', '刪一張牌', P.remove, small ? `牌組最少 ${CFG.DECK.min} 張` : '')}</div>`];
   },
 
   // 牌組總覽（Tab）：遺物、隊友（看得到幾張、幾個遺物；不能送牌）
@@ -224,7 +313,7 @@ const RoomUI = {
       side += '</div>';
     }
     // 牌組在右邊（每個面板都一樣）；左邊放牌以外的東西
-    return ['牌組', '牌組照順序出招；遺物、右鍵升級、隊友在左邊', '#9fb4ff', `<div class="bag">${side}</div>`];
+    return ['牌組', '', '', `<div class="bag">${side}</div>`];
   },
 
   // 點了什麼：回傳有沒有做事
@@ -281,7 +370,7 @@ const RoomUI = {
     // 找最近的那張（用排版位置，不用動畫中的位置，不然會來回跳）：滑鼠在它左半邊就插到前面、右半邊插到後面
     const R = d.row.getBoundingClientRect(), mx = e.clientX - R.left + d.row.scrollLeft, my = e.clientY - R.top + d.row.scrollTop;
     let best = null, bd = 1e9;
-    for (const x of d.row.children) {
+    for (const x of deckSlots(d.row)) {
       if (x === d.s) continue;
       const cx = x.offsetLeft + x.offsetWidth / 2, cy = x.offsetTop + x.offsetHeight / 2, dd = Math.hypot(mx - cx, (my - cy) * 1.5);
       if (dd < bd) { bd = dd; best = { x, cx }; }
@@ -298,19 +387,17 @@ const RoomUI = {
       x.style.transition = 'none'; x.style.transform = `translate(${dx}px, ${dy}px)`; x.offsetWidth;
       x.style.transition = 'transform 0.16s ease-out'; x.style.transform = '';
     }
-    [...d.row.children].forEach((x, i) => { const o = x.querySelector('.ord'); if (o && !o.classList.contains('nx')) o.textContent = i + 1; });
+    deckSlots(d.row).forEach((x, i) => { const o = x.querySelector('.ord'); if (o && !o.classList.contains('nx')) o.textContent = i + 1; });
     this.dragLinks(d);
   },
   // 拖曳中：照現在的位置重算接縫，放下去會接上的先亮起來（兩端的色條也跟著變）
   dragLinks(d) {
-    const S = [...d.row.children], lk = deckLinks(Net.mySlot, S.map(x => +x.dataset.slot));
+    const S = deckSlots(d.row), lk = deckLinks(Net.mySlot, S.map(x => +x.dataset.slot));
     S.forEach((x, i) => {
       const j = x.querySelector('.cj');
-      if (j) j.remove();
-      if (lk[i]) x.insertAdjacentHTML('beforeend', `<i class="cj pre" style="--st:${bandBg(lk[i])}"></i>`);
       for (const [side, on] of [['l', !!lk[i - 1]], ['r', !!lk[i]]]) { const e = x.querySelector('.card .ce.' + side); if (e && (e.classList.contains('on') || e.classList.contains('off'))) { e.classList.toggle('on', on); e.classList.toggle('off', !on); } }
     });
-    for (const j of d.row.querySelectorAll('.cj')) { const a = j.parentElement, b = a.nextElementSibling; j.classList.toggle('wrap', !b || b.offsetTop !== a.offsetTop); }
+    markChains(d.row, lk, true);
   },
   dragEnd(cancel) {
     const d = this.drag;
@@ -319,7 +406,7 @@ const RoomUI = {
     d.ghost.remove(); d.s.classList.remove('lift'); document.body.classList.remove('dragging');
     // 放開時滑鼠底下的牌也會收到 click：這一下不算點
     this.dragged = true; setTimeout(() => { this.dragged = false; }, 0);
-    const L = [...d.row.children].map(x => +x.dataset.slot);
+    const L = deckSlots(d.row).map(x => +x.dataset.slot);
     if (!cancel && L.join() !== deckOf(Net.mySlot).map(c => c.u).join()) runDo({ k: 'order', u: L });
     this.refresh();
   },

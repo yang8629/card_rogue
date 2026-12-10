@@ -48,7 +48,7 @@ function bot(G, p, b) {
 function calm(G, crack, p) {
   const { W } = G, r = G.roomOf(p);
   for (const q of W.players) G.runAuto(q.slot);
-  if (r.hidden && !r.revealed && crack) { const dp = G.doorPos(r, r.hidden); Object.assign(p, G.vm('clampTo')(r, dp.x, dp.y, 60)); G.applyAct(p, { k: 'crack' }); }
+  if (r.hidden && !r.revealed && crack) { const dp = G.crackPos(r); Object.assign(p, G.vm('clampTo')(r, dp.x, dp.y, 60)); G.applyAct(p, { k: 'crack' }); }
   const d = G.autoDoor(p);
   if (d === 'down') { Object.assign(p, G.vm('roomMid')(r)); G.applyAct(p, { k: 'down' }); return; }
   const e = G.vm('doorEnd')(r, d), from = p.room;   // 站到走道另一頭（隔壁裡面一點）
