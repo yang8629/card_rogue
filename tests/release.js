@@ -66,7 +66,7 @@ for (const f of files) {
 const log = git('log', '--all', '--not', '--remotes', '--format=%an <%ae>|%cn <%ce>|%B');
 for (const l of log.split('\n')) for (const [re, label] of PRIVATE) if (re.test(l)) hits.push(`提交（${label}）：${l.trim().slice(0, 100)}`);
 const who = [...new Set(git('log', '--all', '--not', '--remotes', '--format=%ae\n%ce').split('\n').filter(Boolean))];
-ok(who.every(e => /users\.noreply\.github\.com$/.test(e)), `提交者都是 GitHub noreply（${who.join('、')}）`, '用 git config user.email 設成 yang8629@users.noreply.github.com；舊提交要改寫（見 docs/進度.md）');
+ok(who.every(e => /users\.noreply\.github\.com$/.test(e)), `提交者都是 GitHub noreply（${who.join('、')}）`, '用 git config user.email 設成 yang8629@users.noreply.github.com；舊提交要改寫（見 docs/換電腦.md）');
 ok(!hits.length, `私人資訊掃描（${files.length} 個檔案＋所有提交）`, hits.slice(0, 15).join('\n'));
 const signed = log.split('\n').filter(l => /^\s*(Co-Authored-By:.*Claude|Claude-Session:)/i.test(l));
 ok(!signed.length, '提交訊息沒有 Claude 署名', signed[0] || '');

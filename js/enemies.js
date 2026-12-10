@@ -6,7 +6,7 @@
 const ENEMIES = {
   mite: { name: '屍蟲', hp: 22, r: 10, speed: 185, dmg: 6, ai: 'chase', every: 0.8 },
   charger: { name: '屍甲蟲', aim: 'far', hp: 70, r: 16, speed: 105, dmg: 16, ai: 'charge', reach: 290, wind: 0.65, dashSpeed: 640, dashTime: 0.4, rec: 0.9 },
-  shield: { name: '骷髏盾兵', hp: 110, r: 18, speed: 78, dmg: 14, ai: 'shield', turn: 2.0, arc: 2.2, reach: 74, wind: 0.55, swing: 1.9, rec: 0.75 },
+  shield: { name: '骷髏盾兵', hp: 110, r: 18, speed: 78, dmg: 14, ai: 'shield', turn: 2.0, atkTurn: 1.0, arc: 2.2, reach: 74, wind: 0.55, swing: 1.9, rec: 0.75 },
   spitter: { name: '吐酸蟲', aim: 'swap', hp: 45, r: 14, speed: 120, dmg: 9, ai: 'spit', keep: 340, every: 2.6, wind: 0.8, shots: 3, bulletSpeed: 470 },
   // 爆屍：衝到身邊停下來閃紅圈，時間到就炸（炸到別的蟲也會痛）；在炸之前打死就不會炸
   bomber: { name: '爆屍', hp: 26, r: 11, speed: 215, dmg: 20, ai: 'bomb', reach: 60, wind: 0.8, blast: 80, friendly: 25 },
@@ -90,8 +90,9 @@ const ENEMY_AI = {
     } else if (e.t >= T.rec) { e.st = 'move'; e.cd = 1.2; }
   },
   shield(e, T, t, dt) {
-    // 只在走路時慢慢轉身：繞到側面打得到，攻擊中繞過去躲得掉
-    if (e.st === 'move') e.a += clamp(angDiff(e.a, angTo(e, t)), -T.turn * dt, T.turn * dt);
+    // 攻擊中轉一半速度：衝刺繞過去躲得掉、站著不動會被追到
+    const turn = e.st === 'move' ? T.turn : T.atkTurn;
+    e.a += clamp(angDiff(e.a, angTo(e, t)), -turn * dt, turn * dt);
     if (e.st === 'move') {
       if (dist(e, t) > T.reach - 10) walk(e, e.a, T.speed, dt);
       if (dist(e, t) < T.reach + t.r && e.cd <= 0) { e.st = 'wind'; e.t = 0; }

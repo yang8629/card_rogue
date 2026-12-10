@@ -300,10 +300,12 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   const d0 = G.dist(lp, p);
   step(G, 1.2);
   ok('墓穴蜘蛛跳過來', G.dist(lp, p) < d0 - 150, `距離 ${Math.round(d0)}→${Math.round(G.dist(lp, p))}`);
-  // 骷髏盾兵：走路時慢慢轉向玩家；攻擊時（蓄力、揮、收招）不轉
+  // 骷髏盾兵：走路時慢慢轉向玩家；攻擊時（蓄力、揮、收招）轉得比較慢，atkTurn 0 就完全不轉
   const turnIn = st => { const sh = spawnAt(G, 'shield', 1000, 500); sh.spawnT = 0; sh.a = Math.PI; sh.st = st; sh.t = 0; sh.cd = 9; Object.assign(p, here(G, 1000, 380)); p.inv = 9; const a0 = sh.a; step(G, 0.25); const d = Math.abs(sh.a - a0); sh.dead = true; return d; };
-  const walkTurn = turnIn('move'), windTurn = turnIn('wind');
-  ok('骷髏盾兵走路時會轉、蓄力攻擊時不轉', walkTurn > 0.3 && windTurn === 0, `走路轉 ${walkTurn.toFixed(2)}、蓄力轉 ${windTurn.toFixed(2)}`);
+  const walkTurn = turnIn('move'), windTurn = turnIn('wind'), recTurn = turnIn('rec');
+  const atk0 = G.ENEMIES.shield.atkTurn; G.ENEMIES.shield.atkTurn = 0;
+  const windStill = turnIn('wind'); G.ENEMIES.shield.atkTurn = atk0;
+  ok('骷髏盾兵攻擊中會轉、但比走路慢（atkTurn 0 就不轉）', windTurn > 0.1 && recTurn > 0.1 && windTurn < walkTurn * 0.75 && windStill === 0, `走路轉 ${walkTurn.toFixed(2)}、蓄力轉 ${windTurn.toFixed(2)}、收招轉 ${recTurn.toFixed(2)}、atkTurn 0 蓄力轉 ${windStill.toFixed(2)}`);
 }
 
 // 12. 「幫隊友多打」只算玩家打的：爆屍炸到別人上過易傷的蟲不算（單人結算曾出現幫隊友多打 25）
