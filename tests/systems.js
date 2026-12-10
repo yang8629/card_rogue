@@ -7,6 +7,15 @@ let bad = 0;
 const ok = (name, cond, info = '') => { if (!cond) bad++; console.log(`${cond ? '✓' : '✗'} ${name}${info ? '　' + info : ''}`); };
 const step = (G, sec) => { for (let i = 0; i < sec * 60; i++) G.worldUpdate(1 / 60); };
 
+// 照整層的格子找路往 (tx, ty) 走（通路會彎、會分兩條，跟人一樣看著路走）：回傳「現在該往哪個角度走」的函式
+function pathDir(G, p, tx, ty) {
+  const MT = G.CFG.MAP.tile, pil = Object.values(G.vm('terrain')().pil).flat(), open = (i, j) => G.vm('tileOpen')(i, j) && !pil.some(([x, y, r]) => Math.hypot((i + 0.5) * MT - x, (j + 0.5) * MT - y) < r + p.r + 8), ti = Math.floor(tx / MT), tj = Math.floor(ty / MT), D = new Map(), key = (i, j) => i + ',' + j, q = [[ti, tj]];
+  D.set(key(ti, tj), 0);
+  for (let h = 0; h < q.length && h < 20000; h++) { const [i, j] = q[h]; for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = key(i + u, j + v); if (!D.has(k) && open(i + u, j + v) && Math.abs(i + u - ti) < 70 && Math.abs(j + v - tj) < 50) { D.set(k, D.get(key(i, j)) + 1); q.push([i + u, j + v]); } } }
+  return () => { const i = Math.floor(p.x / MT), j = Math.floor(p.y / MT), at = (u, v) => D.has(key(u, v)) ? D.get(key(u, v)) : 1e9; let best = null, bv = at(i, j);
+    for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const c = at(i + u, j + v); if (c < bv && !(u && v && (at(i + u, j) >= 1e9 || at(i, j + v) >= 1e9))) { bv = c; best = [i + u, j + v]; } }
+    return best ? Math.atan2((best[1] + 0.5) * MT - p.y, (best[0] + 0.5) * MT - p.x) : Math.atan2(ty - p.y, tx - p.x); };
+}
 function start(team = ['blade']) {
   const G = loadGame(), { W, Run } = G;
   G.worldStart(team.map((c, i) => ({ slot: i + 1, name: c, char: c })));
@@ -15,6 +24,9 @@ function start(team = ['blade']) {
 // 全隊進某一種房間（測試用：直接站進去）
 const goto = (G, kind) => { const r = G.Run.rooms.find(x => x.kind === kind); for (const p of G.W.players) G.enterRoom(p, r.id, null); return r; };
 const cur = (G, i = 0) => G.roomOf(G.W.players[i]);
+// 整張地圖一套座標：(x, y) 是這間裡面的位置（預設打架那間）
+const here = (G, x, y, room = G.fightRoom()) => G.vm('inRoom')(room, x, y);
+const spawnAt = (G, type, x, y) => { const at = here(G, x, y); return G.vm('spawnEnemy')(type, at.x, at.y); };
 // 把正在打的那間打完：一直殺光、跑流程，直到沒有房間在打
 function clear(G) { const { W } = G; for (let i = 0; i < 1200 && W.room != null; i++) { for (const e of W.enemies) { e.hp = 0; e.dead = true; } W.pending = []; G.worldUpdate(1 / 60); } }
 // 讓打架那間停在「出怪前」（測試自己放怪，不讓流程出怪或清完）
@@ -35,26 +47,92 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   ok('地圖：房間數對、全部走得到、起點隔壁有戰鬥房、有密室', badMap === 0, info);
   ok('王房大多是死路', deadEnd >= 30, `${deadEnd}/40`);
 }
+// 1b. 房型：每間照種類抽到形狀（精英祭壇場、王房整片、密室小間），房型不只一種；
+//     密室打開後整層的地板連成一片（從起點中間走得到每一間的中間）、每間中間站得下、有地方生怪；同一份種子算出同一張圖
+{
+  let disc = 0, center = 0, few = 0, kindBad = 0, same = 0, info = '';
+  const shapes = new Set();
+  for (let i = 0; i < 30; i++) {
+    const { G, Run } = start(), R = Run.rooms, MT = G.CFG.MAP.tile;
+    for (const r of R) { shapes.add(r.shape); const want = G.ROOM_KINDS[r.kind].shapes; if (want && !want.includes(r.shape)) kindBad++; if (r.hidden) r.revealed = 1; }
+    G.vm('terrainReset')();
+    const T = G.vm('terrain')(), open = (a, b) => G.vm('tileOpen')(a, b), mid = r => G.vm('roomMid')(r);
+    const s0 = mid(R[0]), seen = new Set([Math.floor(s0.x / MT) + ',' + Math.floor(s0.y / MT)]), q = [[Math.floor(s0.x / MT), Math.floor(s0.y / MT)]];
+    for (let h = 0; h < q.length; h++) { const [x, y] = q[h]; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (x + dx) + ',' + (y + dy); if (!seen.has(k) && open(x + dx, y + dy)) { seen.add(k); q.push([x + dx, y + dy]); } } }
+    for (const r of R) {
+      const m = mid(r);
+      if (!seen.has(Math.floor(m.x / MT) + ',' + Math.floor(m.y / MT))) { disc++; info = `${r.kind}/${r.shape}`; }
+      if (G.vm('tileHit')(m.x, m.y, 30) || T.pil[r.id].some(([x, y, rr]) => Math.hypot(x - m.x, y - m.y) < rr + 40)) { center++; info = `中間 ${r.kind}/${r.shape}`; }
+      if (G.vm('roomSpots')(r).length < (G.ROOM_KINDS[r.kind].fight ? 40 : 4)) { few++; info = `生怪點 ${r.kind}/${r.shape} ${G.vm('roomSpots')(r).length}`; }
+    }
+    const g1 = Buffer.from(T.g).toString('base64'); G.vm('terrainReset')(); if (Buffer.from(G.vm('terrain')().g).toString('base64') === g1) same++;
+  }
+  ok('房型照種類抽（精英、王、密室固定），一般房間的房型不只一種', !kindBad && shapes.size >= 6, [...shapes].join(','));
+  ok('整層地板連成一片：從起點走得到每一間的中間；每間中間站得下、戰鬥房有地方生怪', !disc && !center && !few, `${disc}/${center}/${few} ${info}`);
+  ok('同一份種子算出同一張圖（每台電腦自己算）', same === 30, `${same}/30`);
+}
+// 1b2. 每扇門都走得出去：從房間中間繞到門口、再往外走到通路中間（柱子、牆角不能卡住）
+{
+  let tot = 0, fail = '';
+  for (let n = 0; n < 6; n++) {
+    const { G, W, Run } = start(), DIRS = G.vm('DIRS'), p = W.players[0];
+    for (const r of Run.rooms) { r.step = (G.ROOM_FLOW[r.kind] || []).length; r.seen = r.known = 1; if (r.hidden) r.revealed = 1; }
+    W.room = null; G.vm('terrainReset')();
+    for (const r of Run.rooms) for (const d of G.openDoors(r)) {
+      tot++; G.enterRoom(p, r.id, null); p.go = null; p.inv = 99;
+      Object.assign(p, G.vm('roomMid')(r));
+      const dp = G.doorPos(r, d), [dx, dy] = DIRS[d], ep = G.vm('roomMid')(Run.rooms[r.doors[d]]), tx = ep.x, ty = ep.y;   // 往隔壁的正中間走（一定空著）
+      const dir = pathDir(G, p, tx, ty);
+      let ok = false;
+      for (let i = 0; i < 60 * 10 && !ok; i++) {
+        const out = (p.x - dp.x) * dx + (p.y - dp.y) * dy, a = dir();
+        G.stepPlayer(p, { mx: Math.cos(a), my: Math.sin(a), aim: a, ax: tx, ay: ty }, 1 / 60); p.askT = 99;
+        ok = out > G.CFG.RUN.hall / 2;
+      }
+      if (!ok) fail = `${r.kind}/${r.shape} 往 ${d}`;
+    }
+  }
+  ok('每扇門從房間中間都走得到通路中間（不卡柱子、牆角）', !fail, fail || `${tot} 扇`);
+}
+// 1c. 照格子擋路：人走不進石頭；怪被牆擋著會繞過去（看不到目標時照格子走）
+{
+  const { G, W, Run } = start(), MT = G.CFG.MAP.tile;
+  const r = goto(G, 'fight'); r.shape = 'ell'; r.fx = 0; r.fy = 0; G.vm('terrainReset')(); step(G, 0.1); hold(G);
+  const o = G.vm('roomOrg')(r), p = W.players[0], T = G.vm('terrain')();
+  // L 形：右上角是石頭（x 23 格以右、y 12 格以上）
+  const rock = { x: o.x + 32 * MT, y: o.y + 5 * MT };
+  Object.assign(p, { x: o.x + 30 * MT, y: o.y + 15 * MT });
+  for (let i = 0; i < 60; i++) G.stepPlayer(p, { mx: 0, my: -1, aim: 0, ax: p.x, ay: p.y - 100 }, 1 / 60);
+  ok('人往石頭走會被擋在地板上', !G.vm('tileHit')(p.x, p.y, p.r - 1) && p.y > o.y + 11 * MT, `${Math.round((p.y - o.y) / MT)} 格`);
+  Object.assign(p, { x: o.x + 6 * MT, y: o.y + 5 * MT, inv: 99 });
+  const e = G.vm('spawnEnemy')('mite', o.x + 33 * MT, o.y + 18 * MT); Object.assign(e, { spawnT: 0 });
+  const d0 = Math.hypot(e.x - p.x, e.y - p.y);
+  step(G, 9);
+  ok('怪繞過 L 形的角走到人旁邊', Math.hypot(e.x - p.x, e.y - p.y) < 80, `${Math.round(d0)} → ${Math.round(Math.hypot(e.x - p.x, e.y - p.y))}`);
+}
 
 // 2. 走門（一層是連起來的）：從門口往外走過走道，踏進隔壁就換到那間、位置接著走道（不傳送、不重擺）；隊友留在原地；剛進來一秒內不會又被判走門
 {
   const { G, W } = start(['blade', 'guard']), p = W.players[0], q = W.players[1], r0 = cur(G);
-  const d = G.openDoors(r0)[0], to = r0.doors[d], dp = G.doorPos(d), [dx, dy] = G.vm('DIRS')[d];
+  const d = G.openDoors(r0)[0], to = r0.doors[d], dp = G.doorPos(r0, d), [dx, dy] = G.vm('DIRS')[d];
   p.x = dp.x - dx * 40; p.y = dp.y - dy * 40;
   step(G, 1.1);   // 開局一秒內不理會
-  const walk = () => { for (let i = 0; i < 150 && p.room === r0.id; i++) { G.stepPlayer(p, { mx: dx, my: dy, aim: 0, ax: p.x, ay: p.y }, 1 / 60); G.worldUpdate(1 / 60); } };
+  const far = G.doorPos(G.Run.rooms[to], { n: 's', s: 'n', w: 'e', e: 'w' }[d]), mid = G.vm('roomMid')(G.Run.rooms[to]), dir = pathDir(G, p, mid.x, mid.y);
+  const walk = () => { for (let i = 0; i < 600 && p.room === r0.id; i++) {   // 小房間的通路比較長，最多走 10 秒
+ const a = dir(); G.stepPlayer(p, { mx: Math.cos(a), my: Math.sin(a), aim: 0, ax: p.x, ay: p.y }, 1 / 60); G.worldUpdate(1 / 60); } };
   walk();
-  const opp = { n: 's', s: 'n', w: 'e', e: 'w' }[d], ep = G.doorPos(opp);
+  const opp = { n: 's', s: 'n', w: 'e', e: 'w' }[d], ep = G.doorPos(G.Run.rooms[to], opp);
   ok('往門外一直走：走過走道就到隔壁、站在對面的門口；隊友還在原本那間', p.room === to && q.room === r0.id && !p.go && Math.hypot(p.x - ep.x, p.y - ep.y) < 80, `${p.room}/${q.room} 離門口 ${Math.round(Math.hypot(p.x - ep.x, p.y - ep.y))}`);
   // 門旁邊的牆走不出去
-  const S3 = start(['blade']), p3 = S3.W.players[0], r3 = cur(S3.G), d3 = S3.G.openDoors(r3)[0], dp3 = S3.G.doorPos(d3), [ex, ey] = S3.G.vm('DIRS')[d3];
-  p3.x = dp3.x + ey * 300 - ex * 40; p3.y = dp3.y + ex * 300 - ey * 40;   // 門旁邊 300
+  const S3 = start(['blade']), p3 = S3.W.players[0], r3 = cur(S3.G), d3 = S3.G.openDoors(r3)[0], dp3 = S3.G.doorPos(r3, d3), [ex, ey] = S3.G.vm('DIRS')[d3];
+  p3.x = dp3.x + ey * 420 - ex * 40; p3.y = dp3.y + ex * 420 - ey * 40;   // 門旁邊 420（最寬的通路也到不了）
   for (let i = 0; i < 60; i++) S3.G.stepPlayer(p3, { mx: ex, my: ey, aim: 0, ax: 0, ay: 0 }, 1 / 60);
-  ok('門旁邊是牆：走不出房間', p3.x >= 0 && p3.x <= S3.G.vm('A').w && p3.y >= 0 && p3.y <= S3.G.vm('A').h, `${Math.round(p3.x)},${Math.round(p3.y)}`);
+  const o3 = S3.G.vm('roomOrg')(r3), A3 = S3.G.vm('A');
+  ok('門旁邊是牆：走不出房間', p3.x >= o3.x && p3.x <= o3.x + A3.w && p3.y >= o3.y && p3.y <= o3.y + A3.h, `${Math.round(p3.x - o3.x)},${Math.round(p3.y - o3.y)}`);
   // 剛進來一秒內站在門口不算（新開一局：上面 1P 可能走進戰鬥房開打了，別的戰鬥房會進不去）
   const S2 = start(['blade', 'guard']), q2 = S2.W.players[1], calmRoom = goto(S2.G, 'chest');
-  const d2 = S2.G.openDoors(calmRoom).find(x => S2.G.canEnter(S2.Run.rooms[calmRoom.doors[x]])), dp2 = S2.G.doorPos(d2);
-  const e2 = S2.G.vm('doorEnd')(d2), at2 = { k: 'door', d: d2, x: e2.x, y: e2.y };
+  const d2 = S2.G.openDoors(calmRoom).find(x => S2.G.canEnter(S2.Run.rooms[calmRoom.doors[x]])), dp2 = S2.G.doorPos(calmRoom, d2);
+  const e2 = S2.G.vm('doorEnd')(calmRoom, d2), at2 = { k: 'door', d: d2, x: e2.x, y: e2.y };
   S2.G.applyAct(q2, at2);
   const early = q2.room === calmRoom.id;
   step(S2.G, 1.05); S2.G.applyAct(q2, at2);
@@ -66,7 +144,7 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   const { G, W, Run } = start(['blade', 'alch']), r = goto(G, 'fight'), p = W.players[0];
   step(G, 1.5);
   ok('戰鬥房進去有蟲、不平靜', W.enemies.length > 0 && !G.roomCalm(r) && W.room === r.id);
-  const d = G.openDoors(r)[0], dp = G.doorPos(d); p.x = dp.x; p.y = dp.y;
+  const d = G.openDoors(r)[0], dp = G.doorPos(r, d); p.x = dp.x; p.y = dp.y;
   G.applyAct(p, { k: 'door', d });
   ok('打仗中走不出門', !p.go);
   ok('打仗中不能整理牌組', !G.runOp(1, { k: 'order', u: Run.decks[1].map(c => c.u).reverse() }));
@@ -82,9 +160,11 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
 {
   const { G, W, Run } = start(['blade', 'alch']);
   goto(G, 'chest');
+  const cr = Run.rooms.find(r => r.kind === 'chest' && r.seen), done0 = G.vm('roomDone')(cr, 1);
   ok('寶箱：1P 打開拿到三選一', G.runOp(1, { k: 'open' }) && Run.offers[1].length === 1 && Run.offers[1][0].list.length === G.CFG.RUN.offer);
   ok('寶箱：開過不能再開', !G.runOp(1, { k: 'open' }));
-  ok('寶箱：2P 還能開，拿到的是祕術師的牌', G.runOp(2, { k: 'open' }) && Run.offers[2][0].list.every(c => G.CHARS.alch.pool.includes(c.id)));
+  ok('地圖壓黑：寶箱開過的人那間算去過了，沒開的人不算', !done0 && G.vm('roomDone')(cr, 1) && !G.vm('roomDone')(cr, 2));
+  ok('寶箱：2P 還能開，拿到的是祕術師的牌（或共用牌）', G.runOp(2, { k: 'open' }) && Run.offers[2][0].list.every(c => G.CHARS.alch.pool.includes(c.id) || G.CARDS[c.id].share));   // 共用牌每個角色都拿得到
   const c = Run.offers[1][0].list[1], n0 = Run.decks[1].length;
   ok('選第二張：加進牌組、獎勵消失', G.runOp(1, { k: 'pick', n: 0, c: 1 }) && Run.decks[1].length === n0 + 1 && Run.decks[1].includes(c) && !Run.offers[1].length);
   ok('不拿：獎勵消失、牌組不變', G.runOp(2, { k: 'pick', n: 0, c: -1 }) && !Run.offers[2].length && Run.decks[2].length === G.CHARS.alch.start.reduce((t, [, n]) => t + n, 0));
@@ -103,18 +183,50 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   ok('牌組到下限就不能刪', !S2.G.runOp(1, { k: 'rest', v: 'remove', u: S2.Run.decks[1][0].u }));
 }
 
-// 6. 商店：每人自己的貨、用自己的金幣；買牌、刪牌；不能融合
+// 6. 商店：牌每人自己的、用自己的金幣；紅水瓶和遺物全隊一個貨架；買牌、刪牌；不能融合
 {
-  const { G, W, Run } = start(['blade', 'alch']), r = goto(G, 'shop'), P = G.CFG.RUN.price;
-  ok('商店：每人自己的貨（祕術師的是祕術師的牌）', Run.shops[r.id][1].length === G.CFG.RUN.shopCards && Run.shops[r.id][2].every(it => G.CHARS.alch.pool.includes(it.c.id)));
+  const { G, W, Run } = start(['blade', 'alch']), r = goto(G, 'shop'), P = G.CFG.RUN.price, S = Run.shops[r.id];
+  ok('商店：牌每人自己的（祕術師的是祕術師的牌或共用牌）', S.cards[1].length === G.CFG.RUN.shopCards && S.cards[2].every(it => G.CHARS.alch.pool.includes(it.c.id) || G.CARDS[it.c.id].share));
+  {
+    Run.gold[1] = Run.gold[2] = 200;
+    const rw = S.wares.findIndex(it => it.k === 'relic'), id = S.wares[rw].id, pw = S.wares.findIndex(it => it.k === 'potion'), p0 = Run.potions[1];
+    ok('共用貨架：1P 買走遺物，2P 那邊也沒了', G.runOp(1, { k: 'buy', w: rw }) && Run.relics[1].includes(id) && S.wares[rw] === null && !G.runOp(2, { k: 'buy', w: rw }) && !Run.relics[2].includes(id) && Run.gold[2] === 200);
+    ok('共用貨架：買紅水瓶 +1 瓶', G.runOp(2, { k: 'buy', w: pw }) && Run.potions[2] === p0 + 1 && S.wares[pw] === null);
+    Run.potions[1] = G.CFG.RUN.potion.max;
+    const pw2 = S.wares.findIndex(it => it && it.k === 'potion');
+    ok('紅水瓶帶滿了買不了', pw2 < 0 || !G.runOp(1, { k: 'buy', w: pw2 }));
+    Run.gold[1] = Run.gold[2] = 0; Run.potions[1] = G.CFG.RUN.potion.start;
+  }
   ok('沒錢買不了', !G.runOp(1, { k: 'buy', n: 0 }));
   Run.gold[1] = 200;
   const n0 = Run.decks[1].length;
   ok('買牌：扣自己的金幣、加進牌組、賣掉的不能再買', G.runOp(1, { k: 'buy', n: 0 }) && Run.gold[1] === 200 - P.card && Run.decks[1].length === n0 + 1 && !G.runOp(1, { k: 'buy', n: 0 }) && Run.gold[2] === 0);
   ok('刪牌：扣錢', G.runOp(1, { k: 'remove', u: Run.decks[1][0].u }) && Run.gold[1] === 200 - P.card - P.remove);
   Run.decks[1].push(G.makeCard('toss'));
-  const m = Run.decks[1].find(c => c.id === 'slash'), g = Run.gold[1], n1 = Run.decks[1].length;
+  const m = Run.decks[1].find(c => c.id !== 'toss'), g = Run.gold[1], n1 = Run.decks[1].length;
   ok('商店不能融合（有錢也不行）', !G.runOp(1, { k: 'fuse', u: [m.u, Run.decks[1].find(c => c.id === 'toss').u] }) && Run.gold[1] === g && Run.decks[1].length === n1 && !m.tr.includes('fly'));
+}
+
+// 6b. 紅水瓶：開局兩瓶；按 Q 回血、少一瓶；滿血不喝；喝完沒了
+{
+  const { G, W, Run } = start(['blade']), p = W.players[0], Q = G.CFG.RUN.potion;
+  const drink = () => G.stepPlayer(p, { mx: 0, my: 0, potion: true, aim: 0, ax: p.x, ay: p.y }, 1 / 60);
+  ok('紅水瓶：開局兩瓶', Run.potions[1] === Q.start);
+  drink();
+  ok('紅水瓶：滿血不喝', Run.potions[1] === Q.start);
+  p.hp = 10; drink();
+  ok('紅水瓶：回血、少一瓶', Math.round(p.hp) === Math.round(10 + p.maxhp * Q.heal) && Run.potions[1] === Q.start - 1, `血 ${Math.round(p.hp)}`);
+  Run.potions[1] = 0; p.hp = 10; drink();
+  ok('紅水瓶：沒了就喝不了', p.hp === 10);
+}
+
+// 6c. 結束這局（Esc 選單）：只有房主（slot 1）按得了
+{
+  const { G, W } = start(['blade', 'alch']);
+  G.applyAct(W.players[1], { k: 'quit' });
+  ok('結束這局：隊友按不了', W.mode === 'fight');
+  G.applyAct(W.players[0], { k: 'quit' });
+  ok('結束這局：房主按了就結算（輸）', W.mode === 'end' && W.result && !W.result.win);
 }
 
 // 7. 多人之間不能送牌
@@ -129,10 +241,10 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   for (const q of W.players) G.enterRoom(q, r.id, null);
   clear(G);
   ok('密室的門打開前走不了', !G.openDoors(r).includes(r.hidden));
-  p.x = 800; p.y = 500; G.applyAct(p, { k: 'crack' });
-  const dp = G.doorPos(r.hidden);
+  Object.assign(p, G.vm('roomMid')(r)); G.applyAct(p, { k: 'crack' });
+  const dp = G.doorPos(r, r.hidden);
   const far = !r.revealed;
-  p.x = Math.min(Math.max(dp.x, 60), 1540); p.y = Math.min(Math.max(dp.y, 60), 940); G.applyAct(p, { k: 'crack' });
+  Object.assign(p, G.vm('clampTo')(r, dp.x, dp.y, 60)); G.applyAct(p, { k: 'crack' });
   ok('站太遠打不開、站在裂牆旁邊打得開', far && r.revealed && G.openDoors(r).includes(r.hidden));
   goto(G, 'secret');
   // 裂牆那間如果是戰鬥房，打完的選牌會排在前面：找遺物那一個
@@ -149,7 +261,7 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   ok('第 1 層的王：蟲母', W.boss && W.boss.kind === 'mother');
   W.boss.hp = 0; step(G, 0.2); clear(G);
   ok('打倒蟲母：房間清完、中間開洞、每人拿遺物', r.cleared && r.stairs && !W.result && Run.offers[1].some(o => o.k === 'relic'));
-  const p = W.players[0]; p.x = 800; p.y = 500;
+  const p = W.players[0]; Object.assign(p, G.vm('roomMid')(r));
   G.runOp(1, { k: 'pick', n: Run.offers[1].findIndex(o => o.k === 'relic'), c: 0 });   // 跳洞的人要先選完（第 19 段）；2P 沒選的跟著到下一層
   G.applyAct(p, { k: 'down' }); step(G, G.CFG.RUN.doorWait + 0.2);
   ok('跳進洞：全隊到第 2 層、新的地圖、牌組和遺物留著、隊友沒選的獎勵還在', Run.floor === 1 && W.players.every(q => q.room === 0) && cur(G).kind === 'start' && Run.decks[1].length === G.CHARS.blade.start.reduce((t, [, n]) => t + n, 0) && Run.relics[1].length === 1 && Run.offers[2].length > 0);
@@ -178,17 +290,17 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   const { G, W } = start();
   goto(G, 'fight');
   hold(G);
-  const p = W.players[0]; p.x = 600; p.y = 500;
-  const bm = G.vm('spawnEnemy')('bomber', 700, 500); bm.spawnT = 0;
+  const p = Object.assign(W.players[0], here(G, 600, 500));
+  const bm = spawnAt(G, 'bomber', 700, 500); bm.spawnT = 0;
   const hp0 = p.hp; p.inv = 0;
   step(G, 1.6);
   ok('爆屍炸到玩家、自己死掉', bm.dead && p.hp < hp0, `玩家 ${hp0}→${Math.round(p.hp)}`);
-  const lp = G.vm('spawnEnemy')('leaper', 900, 500); lp.spawnT = 0; lp.cd = 0;
+  const lp = spawnAt(G, 'leaper', 900, 500); lp.spawnT = 0; lp.cd = 0;
   const d0 = G.dist(lp, p);
   step(G, 1.2);
   ok('墓穴蜘蛛跳過來', G.dist(lp, p) < d0 - 150, `距離 ${Math.round(d0)}→${Math.round(G.dist(lp, p))}`);
   // 骷髏盾兵：走路時慢慢轉向玩家；攻擊時（蓄力、揮、收招）不轉
-  const turnIn = st => { const sh = G.vm('spawnEnemy')('shield', 1000, 500); sh.spawnT = 0; sh.a = Math.PI; sh.st = st; sh.t = 0; sh.cd = 9; p.x = 1000; p.y = 380; p.inv = 9; const a0 = sh.a; step(G, 0.25); const d = Math.abs(sh.a - a0); sh.dead = true; return d; };
+  const turnIn = st => { const sh = spawnAt(G, 'shield', 1000, 500); sh.spawnT = 0; sh.a = Math.PI; sh.st = st; sh.t = 0; sh.cd = 9; Object.assign(p, here(G, 1000, 380)); p.inv = 9; const a0 = sh.a; step(G, 0.25); const d = Math.abs(sh.a - a0); sh.dead = true; return d; };
   const walkTurn = turnIn('move'), windTurn = turnIn('wind');
   ok('骷髏盾兵走路時會轉、蓄力攻擊時不轉', walkTurn > 0.3 && windTurn === 0, `走路轉 ${walkTurn.toFixed(2)}、蓄力轉 ${windTurn.toFixed(2)}`);
 }
@@ -217,35 +329,48 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   for (let i = 0; i < 30; i++) {
     const { G, Run } = start(['blade', 'alch', 'guard']);
     for (const s of [1, 2, 3]) { G.vm('addCardOffer')(s); const r = goto(G, 'shop');
-      const ids = Run.offers[s].flatMap(o => o.list.map(c => c.id)).concat(Run.shops[r.id][s].map(it => it.c.id));
+      const ids = Run.offers[s].flatMap(o => o.list.map(c => c.id)).concat(Run.shops[r.id].cards[s].map(it => it.c.id));
       if (ids.includes(G.CHARS[Run.chars[s]].basic)) seen++; }
   }
   ok('基本牌不當獎勵、不賣', seen === 0, `出現 ${seen} 次`);
 }
 
-// 16. 牌組照自己排的順序翻、翻完接回第一張；排順序（有／沒有）；改了順序從第一張重新開始；亂送的順序不收
+// 16. 牌組照自己排的順序翻、翻完接回第一張；排順序（有／沒有）；改了順序從第一張重新開始；亂送的順序不收（三張的兩端怎麼排都接不上）
 {
   const { G, W, Run } = start(['blade']), p = W.players[0], draw = n => Array.from({ length: n }, () => G.vm('drawCard')(p).card.id).join(',');
   goto(G, 'rest');
-  Run.decks[1] = ['slash', 'heavy', 'thrust'].map(id => G.makeCard(id)); p.pile = [];
-  ok('照順序翻、翻完接回第一張', draw(4) === 'slash,heavy,thrust,slash', draw(0));
+  Run.decks[1] = ['slash', 'dagger', 'toss'].map(id => G.makeCard(id)); p.pile = [];
+  ok('照順序翻、翻完接回第一張', draw(4) === 'slash,dagger,toss,slash', draw(0));
   const D = Run.decks[1], before = draw(1);
-  ok('排順序：反過來排之後從新的第一張開始', G.runOp(1, { k: 'order', u: D.slice().reverse().map(c => c.u) }) && draw(3) === 'thrust,heavy,slash', `排之前下一張 ${before}`);
+  ok('排順序：反過來排之後從新的第一張開始', G.runOp(1, { k: 'order', u: D.slice().reverse().map(c => c.u) }) && draw(3) === 'toss,dagger,slash', `排之前下一張 ${before}`);
   const u = Run.decks[1].map(c => c.u);
   ok('排順序：少一張、多一張、重複、別人的牌都不收', !G.runOp(1, { k: 'order', u: u.slice(1) }) && !G.runOp(1, { k: 'order', u: u.concat(999) }) && !G.runOp(1, { k: 'order', u: [u[0], u[0], u[1]] }));
+  // 停手回到第一張（有／沒有）：翻掉第一張，停不到 CFG.DECK.reset 秒還是接第二張，停夠了回到第一張
+  const idle = sec => { Run.decks[1] = ['slash', 'heavy', 'thrust'].map(id => G.makeCard(id)); p.pile = []; G.vm('drawCard')(p); p.idle = 0;
+    for (let i = 0; i < sec * 60; i++) G.stepPlayer(p, { mx: 0, my: 0, aim: 0, ax: p.x, ay: p.y }, 1 / 60);
+    return G.vm('peekCards')(p, 1)[0].card.id; };
+  const short = idle(G.CFG.DECK.reset - 0.3), long = idle(G.CFG.DECK.reset + 0.2);
+  ok('停手不夠久接下一張、停夠了回到第一張', short === 'heavy' && long === 'slash', `${short} / ${long}`);
+  // 左鍵冷卻：按住左鍵，量兩刀之間隔多久（秒）。翻完一輪要多等；大招自己要多等；兩個碰在一起取長的
+  const gaps = ids => { Run.decks[1] = ids.map(id => G.makeCard(id)); p.pile = []; p.act = null; p.lcd = 0; const t = [];
+    for (let i = 0; i < 180; i++) { G.stepPlayer(p, { mx: 0, my: 0, lmb: true, lmbP: i === 0, aim: 0, ax: p.x + 100, ay: p.y }, 1 / 60); if (p.idle === 0) t.push(i / 60); }
+    return t.slice(1).map((x, i) => +(x - t[i]).toFixed(2)); };
+  const near = (a, b) => Math.abs(a - b) < 0.05, CD = G.CARDS, WRAP = G.CFG.DECK.wrap;
+  const g1 = gaps(['slash', 'slash']), g2 = gaps(['heavy', 'slash', 'slash']), g3 = gaps(['slash', 'heavy']);
+  ok('翻完一輪：最後一張之後多等，一輪中間不用等', near(g1[0], CD.slash.cancel) && near(g1[1], CD.slash.cancel + WRAP), g1.slice(0, 2).join(' / '));
+  ok('大招（重斬）出完要多等，斬不用', near(g2[0], CD.heavy.cancel + CD.heavy.cd) && near(g2[1], CD.slash.cancel), g2.slice(0, 2).join(' / '));
+  ok('大招排最後一張：兩段冷卻取長的、不疊加', near(g3[1], CD.heavy.cancel + Math.max(CD.heavy.cd, WRAP)), g3.slice(0, 2).join(' / '));
   ok('起始牌組 3 張', start(['blade', 'alch', 'guard']).Run.decks[2].length === 3);
 }
 
-// 15. 地圖傳送：走過的房間 → 只有自己倒數過去；沒進去過的、現在這間、倒數中、打仗中都不行
+// 15. 地圖傳送：走過的房間 → 只有自己、馬上過去；沒進去過的、現在這間、打仗中都不行
 {
   const { G, W } = start(['blade', 'guard']), [p, q] = W.players;
   const shop = goto(G, 'shop'), rest = goto(G, 'rest'), unseen = G.Run.rooms.find(r => !r.seen && r.kind !== 'boss');
   ok('傳送：沒進去過的房間不行', !G.runOp(2, { k: 'warp', to: unseen.id }));
   ok('傳送：現在這間不行', !G.runOp(2, { k: 'warp', to: rest.id }));
-  ok('傳送：走過的房間 → 自己開始倒數', G.runOp(2, { k: 'warp', to: shop.id }) && q.go && q.go.to === shop.id && !p.go);
-  ok('傳送：倒數中不能再點', !G.runOp(2, { k: 'warp', to: 0 }));
-  step(G, G.CFG.RUN.soloWait + 0.1);
-  ok('傳送：時間到只有自己在那間、站在中間', q.room === shop.id && p.room === rest.id && Math.abs(q.x - G.CFG.ARENA.w / 2) < 100, `${q.room}/${p.room}`);
+  ok('傳送：走過的房間 → 按下去馬上到（不用等）', G.runOp(2, { k: 'warp', to: shop.id }) && q.room === shop.id && !q.go);
+  ok('傳送：只有自己在那間、站在中間', q.room === shop.id && p.room === rest.id && Math.abs(q.x - G.vm('roomMid')(shop).x) < 100, `${q.room}/${p.room}`);
   const f = goto(G, 'fight'); step(G, 0.2);
   ok('傳送：打仗中不行', !G.roomCalm(f) && !G.runOp(1, { k: 'warp', to: shop.id }));
 }
@@ -298,14 +423,14 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   W.onLocalFx = e => ev.push(e.k);
   const r = goto(G, 'chest'), shop = Run.rooms.find(x => x.kind === 'shop');
   shop.seen = 1;
-  const d = G.openDoors(r).find(x => G.canEnter(Run.rooms[r.doors[x]])), dp = G.doorPos(d);
+  const d = G.openDoors(r).find(x => G.canEnter(Run.rooms[r.doors[x]])), dp = G.doorPos(r, d);
   step(G, 1.1);
   const A = G.vm('A'), clamp = G.vm('clamp');
-  const [dx, dy] = G.vm('DIRS')[d], atDoor = () => { p.x = dp.x + dx * 150; p.y = dp.y + dy * 150; p.askT = 0; for (let i = 0; i < 60 && p.room === r.id; i++) G.stepPlayer(p, { mx: dx, my: dy, aim: 0, ax: p.x, ay: p.y }, 1 / 60); };   // 站在走道上往外走
+  const [dx, dy] = G.vm('DIRS')[d], atDoor = () => { Object.assign(p, G.vm('roomMid')(r)); p.askT = 0; const nm = G.vm('roomMid')(Run.rooms[r.doors[d]]), dir = pathDir(G, p, nm.x, nm.y); for (let i = 0; i < 900 && p.room === r.id; i++) { const a = dir(); G.stepPlayer(p, { mx: Math.cos(a), my: Math.sin(a), aim: 0, ax: p.x, ay: p.y }, 1 / 60); } };   // 從房間中間照路往隔壁走
   G.runOp(1, { k: 'open' });
   atDoor();
   ok('有獎勵沒選：走過門不出去、選牌畫面跳出來', Run.offers[1].length === 1 && p.room === r.id && ev.includes('pickFirst'));
-  const e = G.vm('doorEnd')(d); G.applyAct(p, { k: 'door', d, x: e.x, y: e.y });
+  const e = G.vm('doorEnd')(r, d); G.applyAct(p, { k: 'door', d, x: e.x, y: e.y });
   ok('有獎勵沒選：房主也不讓走門、不能傳送', p.room === r.id && !G.runOp(1, { k: 'warp', to: shop.id }));
   G.runOp(1, { k: 'pick', n: 0, c: -1 });   // 都不要
   ev.length = 0; atDoor();
@@ -314,10 +439,10 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   const S = start(['blade']), q = S.W.players[0], b = goto(S.G, 'boss');
   b.step = S.G.ROOM_FLOW.boss.length; b.stairs = 1; b.cleared = 1; S.W.room = null;
   S.G.vm('addRelicOffer')(1);
-  S.G.applyAct(q, { k: 'down', x: S.G.vm('A').w / 2, y: S.G.vm('A').h / 2 });
+  S.G.applyAct(q, Object.assign({ k: 'down' }, S.G.vm('roomMid')(b)));
   const blocked = !q.go;
   S.Run.offers[1] = [];
-  S.G.applyAct(q, { k: 'down', x: S.G.vm('A').w / 2, y: S.G.vm('A').h / 2 });
+  S.G.applyAct(q, Object.assign({ k: 'down' }, S.G.vm('roomMid')(b)));
   ok('有遺物沒選跳不下洞、選了才能跳', blocked && q.go && q.go.to === 'down');
 }
 
@@ -336,6 +461,90 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   Run.xp = need(0) - 0.5; W.pending = ['mite']; G.vm('spawnBatch')(); kill(W.enemies[W.enemies.length - 1]);
   ok('經驗滿了升級：每人排一個三選一拿牌、經驗扣掉這級要的', Run.lv === 1 && Run.offers[1].filter(o => o.k === 'card').length === 1 && Run.offers[2].filter(o => o.k === 'card').length === 1 && Run.xp < need(1), `Lv ${Run.lv} 經驗 ${Run.xp.toFixed(2)}`);
   ok('下一級要的經驗比較多', need(1) > need(0));
+}
+
+// 精英：精英房只有一隻（這層的兩種抽一隻）；每隻的機制有／沒有各一次
+{
+  const got = [new Set(), new Set()];
+  let many = 0;
+  for (let i = 0; i < 20; i++) for (const fl of [0, 1]) {
+    const { G, Run } = start(); if (fl) G.vm('startFloor')(1);
+    const el = Run.rooms.find(r => r.kind === 'elite');
+    if (el.list.length !== 1 || el.list[0][1] !== 1) many++;
+    got[fl].add(el.list[0][0]);
+  }
+  ok('精英房只有一隻精英；第 1 層屍巫／縫屍屠夫、第 2 層孵化母蟲／巨角甲蟲都抽得到', !many && [...got[0]].sort().join() === 'butcher,lich' && [...got[1]].sort().join() === 'brood,horn', [...got[0]] + ' / ' + [...got[1]]);
+}
+// 精英測試場：精英房、流程停住、人站好不會死；每幀房主算＋人自己動（被推、被拉）
+function eliteRoom(team = ['blade']) {
+  const S = start(team), { G, W } = S;
+  goto(G, 'elite'); step(G, 0.1); hold(G);
+  for (const p of W.players) Object.assign(p, { hp: 9999, maxhp: 9999 });
+  S.run = sec => { for (let i = 0; i < sec * 60; i++) { G.worldUpdate(1 / 60); for (const p of W.players) G.stepPlayer(p, { mx: 0, my: 0, aim: 0, ax: p.x + 1, ay: p.y }, 1 / 60); } };
+  S.put = (p, x, y) => Object.assign(p, here(G, x, y));
+  S.kids = e => W.enemies.filter(m => m.from === e.id && !m.dead);
+  return S;
+}
+{
+  // 屍巫：唸完圈裡出骷髏；唸的時候被打夠痛就斷掉、不出骷髏；屍巫死了骷髏一起死
+  const cast = cut => {
+    const S = eliteRoom(), { G, W } = S, p = W.players[0]; S.put(p, 1100, 500); p.inv = 99;
+    const e = spawnAt(G, 'lich', 500, 500); Object.assign(e, { spawnT: 0, st: 'move', t: 0, shot: 1 });
+    for (let i = 0; i < 200 && e.st !== 'wind'; i++) S.run(1 / 60);
+    if (cut) G.vm('hitEnemy')(e, e.maxhp * 0.1, 1, {});
+    S.run(G.ENEMIES.lich.cast + 0.1);
+    return { n: S.kids(e).length, S, e };
+  };
+  const done = cast(false), cut = cast(true);
+  ok('屍巫：唸完圈裡爬出骷髏；唸到一半被打斷就沒有', done.n === 2 && cut.n === 0, `${done.n} / ${cut.n}`);
+  const { S, e } = done; e.hp = 1; S.G.vm('hitEnemy')(e, 99, 1, {}); S.run(0.05);
+  ok('屍巫死了，牠叫出來的骷髏一起死', S.kids(e).length === 0 && !S.W.enemies.some(m => m.type === 'bones'));
+  // 瞬移
+  const T = eliteRoom(), p = T.W.players[0]; T.put(p, 1100, 500); p.inv = 99;
+  const l = spawnAt(T.G, 'lich', 500, 500); l.spawnT = 0; const x0 = l.x, y0 = l.y; T.run(4);
+  ok('屍巫會瞬移', Math.hypot(l.x - x0, l.y - y0) > 150);
+}
+{
+  // 縫屍屠夫：鉤子鉤到最遠的人拉到面前；中間有柱子就鉤不到
+  const hook = (by, py) => {
+    const S = eliteRoom(), { G, W } = S, p = W.players[0]; S.put(p, 900, py);
+    const e = spawnAt(G, 'butcher', 400, by); Object.assign(e, { spawnT: 0, hk: 0 });
+    const d0 = Math.hypot(p.x - e.x, p.y - e.y); S.run(2.3);
+    return { d0, d1: Math.hypot(p.x - e.x, p.y - e.y), hp: p.hp };
+  };
+  const pull = hook(500, 500), wall = hook(380, 380);
+  ok('縫屍屠夫：鉤子把遠的人拉到面前、接著砍', pull.d1 < 120 && pull.hp < 9999 - 20, `${Math.round(pull.d0)} → ${Math.round(pull.d1)}，扣 ${9999 - pull.hp}`);
+  ok('中間有柱子：鉤子被擋住、人沒被拉', wall.d1 > wall.d0 - 60, `${Math.round(wall.d0)} → ${Math.round(wall.d1)}`);
+  const S = eliteRoom(), p = S.W.players[0]; S.put(p, 1300, 500); p.inv = 99;
+  const e = spawnAt(S.G, 'butcher', 400, 500); e.spawnT = 0; S.run(0.1); const before = S.kids(e).length;
+  e.hp = e.maxhp * 0.39; S.run(0.1);
+  ok('縫屍屠夫血少時撕下肉變兩隻屍蟲（只一次）', before === 0 && S.kids(e).length === 2 && (S.run(0.5), S.kids(e).length === 2), `${before} → ${S.kids(e).length}`);
+}
+{
+  // 孵化母蟲：下卵、卵放著會孵出屍蟲；卵先打破就不會
+  const brood = smash => {
+    const S = eliteRoom(), { G, W } = S, p = W.players[0]; S.put(p, 1350, 500); p.inv = 99;
+    const e = spawnAt(G, 'brood', 500, 500); Object.assign(e, { spawnT: 0, lay: 0 });
+    S.run(0.8); const eggs = W.enemies.filter(m => m.type === 'egg');
+    if (smash) for (const g of eggs) { g.spawnT = 0; G.vm('hitEnemy')(g, 99, 1, {}); }
+    S.run(4.6);
+    return { eggs: eggs.length, mites: W.enemies.filter(m => m.type === 'mite' && m.from === e.id).length };
+  };
+  const keep = brood(false), smash = brood(true);
+  ok('孵化母蟲下卵，卵放著孵出屍蟲；先打破就沒有', keep.eggs === 2 && keep.mites === 4 && smash.mites === 0, `卵 ${keep.eggs}、孵出 ${keep.mites} / 打破 ${smash.mites}`);
+}
+{
+  // 巨角甲蟲：衝去撞牆 → 暈、殼打開、受到兩倍傷害；沒撞到就不會
+  const ram = maxT => {
+    const S = eliteRoom(), { G, W } = S, p = W.players[0]; S.put(p, 400, 300); p.inv = 99;
+    const H = G.ENEMIES.horn, keep = H.ramMax; H.ramMax = maxT;
+    const e = spawnAt(G, 'horn', 800, 300); Object.assign(e, { spawnT: 0, cd: 0 });
+    S.run(H.aimT + 0.05); S.put(p, 1100, 700); S.run(1.05); H.ramMax = keep;   // 衝出去後人閃開（不然站在線上的人會被擠在甲蟲和牆中間）
+    const hp = e.hp; G.vm('hitEnemy')(e, 10, 1, {});
+    return { stun: e.stun > 0, open: e.open > 0, dmg: Math.round(hp - e.hp) };
+  };
+  const wall = ram(1.5), short = ram(0.2);
+  ok('巨角甲蟲撞牆：暈、殼打開、打牠兩倍傷害；沒撞到就沒有', wall.stun && wall.open && wall.dmg === 20 && !short.stun && short.dmg === 10, JSON.stringify([wall, short]));
 }
 
 console.log(bad ? `沒過 ${bad} 項` : '全部通過');

@@ -12,13 +12,26 @@ const ENEMIES = {
   bomber: { name: '爆屍', hp: 26, r: 11, speed: 215, dmg: 20, ai: 'bomb', reach: 60, wind: 0.8, blast: 80, friendly: 25 },
   // 墓穴蜘蛛：專跳最遠的玩家（後排），落點先出紅圈
   leaper: { name: '墓穴蜘蛛', aim: 'far', hp: 55, r: 13, speed: 150, dmg: 15, ai: 'leap', reach: 420, wind: 0.55, air: 0.5, rec: 1.0, blast: 66 },
+  // 精英：精英房只有一隻（這層的 CFG.FLOORS[n].elites 抽一隻），小怪是牠自己生的（打死沒經驗；牠死了一起死）；cost＝打死拿的經驗
+  // 屍巫：一直瞬移；站定後在玩家附近畫紫圈，唸完圈裡爬出骷髏；唸的時候被打夠痛（breakDmg×最大血）就斷掉、圈消失
+  lich: { name: '屍巫', elite: 1, cost: 18, hp: 460, r: 16, speed: 0, dmg: 7, ai: 'lich', idle: 0.9, cast: 1.7, rec: 0.7, breakDmg: 0.07, circle: 62, summon: ['bones', 'bones'], cap: 4, bolts: 3, bulletSpeed: 360, near: [280, 560], nearY: 260 },
+  // 縫屍屠夫：瞄最遠的人丟鉤子（先出紅線，柱子擋得住），鉤到拉到面前接一記大砍；血少到 tear 撕下一塊肉變屍蟲
+  butcher: { name: '縫屍屠夫', elite: 1, cost: 18, hp: 640, r: 22, speed: 72, dmg: 12, ai: 'hook', every: 1.3, hookCd: 4.5, aimT: 0.95, hookSpeed: 950, hookLen: 640, slashWind: 0.5, slash: 24, slashR: 115, swing: 2.4, rec: 1.1, tear: 0.4, tearN: 2 },
+  // 孵化母蟲：很肉、幾乎不動，一直在旁邊下卵（卵打得破，放著幾秒孵出屍蟲）
+  brood: { name: '孵化母蟲', elite: 1, cost: 18, hp: 700, r: 28, speed: 26, dmg: 14, ai: 'brood', every: 1.2, lay: 3.4, wind: 0.6, eggs: 2, layR: [110, 280], cap: 6 },
+  // 巨角甲蟲：瞄準後直線衝到底；撞到牆或柱子暈 stun 秒、殼打開，這段時間受到 openMul 倍傷害；沒撞到就只是停下來喘
+  horn: { name: '巨角甲蟲', elite: 1, cost: 18, hp: 600, r: 24, speed: 85, dmg: 22, ai: 'ram', every: 1.3, reach: 700, aimT: 1.0, lock: 0.75, ramSpeed: 820, ramMax: 1.5, stun: 2, openMul: 2, rec: 1.0 },
+  // 精英生的
+  bones: { name: '骷髏兵', hp: 20, r: 11, speed: 150, dmg: 7, ai: 'chase', every: 0.9 },
+  egg: { name: '蟲卵', hp: 18, r: 11, speed: 0, dmg: 0, ai: 'egg', hatch: 4.5, into: ['mite', 'mite'] },
 };
 
 // 每種蟲幾點、從深度幾開始出現（深度＝離起點幾間＋每層 CFG.FLOOR.depthPer）
 const ENEMY_COST = { mite: { cost: 1, from: 0 }, spitter: { cost: 2.5, from: 0 }, charger: { cost: 3, from: 0 }, shield: { cost: 3.5, from: 1 }, bomber: { cost: 1.5, from: 2 }, leaper: { cost: 3, from: 4 } };
 
 // 一間戰鬥房的蟲：kind 房間種類（floor.js 的 ROOM_KINDS）、depth 深度 → [[種類, 隻數]]
-function roomEnemies(kind, depth) {
+function roomEnemies(kind, depth, floor = 0) {
+  if (ROOM_KINDS[kind].solo) return [[pick(CFG.FLOORS[floor].elites), 1]];
   const WV = CFG.WAVES;
   let pts = (WV.budget + WV.budgetPer * depth) * (ROOM_KINDS[kind].budget || 1);
   const kinds = Object.keys(ENEMY_COST).filter(k => ENEMY_COST[k].from <= depth), list = {};
@@ -48,7 +61,14 @@ function enemyTarget(e) {
   return best;
 }
 
-function walk(e, a, sp, dt) { e.x += Math.cos(a) * sp * dt; e.y += Math.sin(a) * sp * dt; }
+const chillMul = e => 1 - CFG.STATUS.chill.slow * Math.min(e.chill || 0, CFG.STATUS.chill.max);   // 冰冷：越多層走越慢
+// 走路：大致朝著目標走時，看不到目標（牆、柱子擋著）就照格子繞路（terrain.js 的 pathAngle）；往別的方向走（拉開距離）照原本的方向
+function walk(e, a, sp, dt) {
+  sp *= chillMul(e);
+  const g = e.goal, fr = fightRoom();
+  if (g && fr && Math.cos(a - Math.atan2(g.y - e.y, g.x - e.x)) > 0.5) a = pathAngle(e, fr, g.x, g.y);
+  e.x += Math.cos(a) * sp * dt; e.y += Math.sin(a) * sp * dt;
+}
 
 const ENEMY_AI = {
   chase(e, T, t, dt) {
@@ -95,7 +115,7 @@ const ENEMY_AI = {
       e.a = angTo(e, t);
       if (dist(e, t) > T.reach * 0.6) walk(e, e.a, T.speed, dt);
       if (dist(e, t) < T.reach && e.cd <= 0) {
-        const tx = clamp(t.x, 50, A.w - 50), ty = clamp(t.y, 50, A.h - 50);
+        const { x: tx, y: ty } = clampTo(fightRoom(), t.x, t.y, 50);
         Object.assign(e, { st: 'wind', t: 0, x0: e.x, y0: e.y, tx, ty });
         W.tele.push({ id: nid(), x: tx, y: ty, r: T.blast, t: 0, dur: T.wind + T.air, dmg: T.dmg, src: e.id });
       }
@@ -121,6 +141,125 @@ const ENEMY_AI = {
   },
 };
 
+// 精英生小怪：記是誰生的（牠死了一起死、算數量上限），打死沒經驗
+function spawnMinion(type, x, y, from) {
+  const c = clampTo(fightRoom(), x, y, ENEMIES[type].r), m = spawnEnemy(type, c.x, c.y);
+  m.from = from.id; m.spawnT = 0.5;
+  return m;
+}
+const minions = e => W.enemies.filter(m => m.from === e.id && !m.dead).length;
+// 這間的生怪點裡，離 (x, y) 在 [r0, r1] 之間的隨便一個（沒有就全部隨便一個）
+function spotNear(x, y, r0, r1) {
+  const all = roomSpots(fightRoom()), ok = all.filter(s => { const d = Math.hypot(s.x - x, s.y - y); return d >= r0 && d <= r1; });
+  return pick(ok.length ? ok : all);
+}
+// 拉人：玩家被推的速度每秒剩 0.003（sim.js stepPlayer），要滑 d 的距離初速就是 d×ln(1/0.003)
+const pullSpeed = d => d * Math.log(1 / 0.003);
+// 精英擋路：石頭、柱子、這間外面（通路被柵欄擋著）
+const eliteBlocked = (x, y, r) => tileHit(x, y, r) || inPillar(x, y, r) || !inFightRoom(x, y);
+
+Object.assign(ENEMY_AI, {
+  lich(e, T, t, dt) {
+    if (e.st === 'move') {
+      e.a = angTo(e, t);
+      if (!e.shot && e.t >= T.idle * 0.5) { e.shot = 1; for (let i = 0; i < T.bolts; i++) enemyShoot(e, e.a + (i - (T.bolts - 1) / 2) * 0.28, T.bulletSpeed, T.dmg, 8); }
+      if (e.t >= T.idle) {
+        const c = clampTo(fightRoom(), t.x + Math.cos(e.a + Math.PI) * 110, t.y + Math.sin(e.a + Math.PI) * 110, T.circle);
+        Object.assign(e, { st: 'wind', t: 0, taken: 0, tx: c.x, ty: c.y });
+      }
+    } else if (e.st === 'wind') {
+      if (e.taken >= T.breakDmg * e.maxhp) {   // 唸到一半被打斷：圈消失、暈一下
+        emitFx({ k: 'guardbreak', x: Math.round(e.tx), y: Math.round(e.ty) });
+        Object.assign(e, { st: 'rec', t: 0, tx: 0, ty: 0, stun: 0.8 });
+      } else if (e.t >= T.cast) {
+        if (minions(e) < T.cap) T.summon.forEach((k, i) => { const a = i / T.summon.length * Math.PI * 2; spawnMinion(k, e.tx + Math.cos(a) * T.circle * 0.6, e.ty + Math.sin(a) * T.circle * 0.6, e); });
+        Object.assign(e, { st: 'rec', t: 0, tx: 0, ty: 0 });
+      }
+    } else if (e.t >= T.rec) {   // 瞬移：挑一個離大家不近不遠的生怪點
+      const ps = fighters(), far = s => Math.min(...ps.map(p => Math.hypot(p.x - s.x, p.y - s.y)));
+      const cand = roomSpots(fightRoom()).filter(s => { const d = far(s); return d >= T.near[0] && d <= T.near[1] && Math.abs(s.y - t.y) <= T.nearY && Math.hypot(s.x - e.x, s.y - e.y) > 200; });
+      const to = pick(cand.length ? cand : roomSpots(fightRoom()));
+      emitFx({ k: 'blink', x: Math.round(e.x), y: Math.round(e.y) });
+      Object.assign(e, { x: to.x, y: to.y, st: 'move', t: 0, shot: 0 });
+      emitFx({ k: 'blink', x: Math.round(e.x), y: Math.round(e.y) });
+    }
+  },
+  hook(e, T, t, dt) {
+    if (!e.torn && e.hp < e.maxhp * T.tear) {
+      e.torn = 1; emitFx({ k: 'die', x: Math.round(e.x), y: Math.round(e.y), big: 1 });
+      for (let i = 0; i < T.tearN; i++) spawnMinion('mite', e.x + (i ? 40 : -40), e.y + 20, e);
+    }
+    e.hk = (e.hk == null ? T.hookCd * 0.4 : e.hk) - dt;
+    if (e.st === 'move') {
+      const far = fighters().reduce((b, p) => (dist(p, e) > dist(b, e) ? p : b), t);
+      if (e.hk <= 0 && dist(far, e) > T.slashR + 120) { Object.assign(e, { st: 'aim', t: 0, tgt: far.slot }); return; }
+      e.a = angTo(e, t);
+      if (dist(e, t) > e.r + t.r + 4) walk(e, e.a, T.speed, dt); else if (e.cd <= 0) { e.cd = T.every; hurtPlayer(t, T.dmg, e); }
+    } else if (e.st === 'aim') {
+      const p = playerBySlot(e.tgt);
+      if (p && e.t < T.aimT * 0.7) e.a = angTo(e, p);
+      if (e.t >= T.aimT) Object.assign(e, { st: 'hook', t: 0, hd: e.r });
+    } else if (e.st === 'hook') {
+      e.hd += T.hookSpeed * dt;
+      const hx = e.x + Math.cos(e.a) * e.hd, hy = e.y + Math.sin(e.a) * e.hd;
+      e.tx = hx; e.ty = hy;
+      const p = fighters().find(q => Math.hypot(q.x - hx, q.y - hy) < q.r + 10);
+      if (p && !(p.inv > 0 || p.dInv > 0)) {   // 鉤到（閃身中鉤不到）：拉到面前，接著大砍（鉤子本身不扣血，不然被打的無敵時間會讓大砍落空）
+        pushPlayer(p, e.x, e.y, -pullSpeed(Math.max(0, dist(p, e) - e.r - p.r - 24)));
+        Object.assign(e, { st: 'slash', t: 0, a: angTo(e, p), tx: 0, ty: 0 });
+      } else if (e.hd > T.hookLen || eliteBlocked(hx, hy, 4)) {
+        emitFx({ k: 'block', x: Math.round(hx), y: Math.round(hy) });
+        Object.assign(e, { st: 'rec', t: 0, tx: 0, ty: 0, hk: T.hookCd });
+      }
+    } else if (e.st === 'slash') {
+      if (e.t >= T.slashWind) {
+        for (const p of fighters()) if (dist(p, e) < T.slashR + p.r && Math.abs(angDiff(e.a, angTo(e, p))) < T.swing / 2) hurtPlayer(p, T.slash, e);
+        emitFx({ k: 'eswing', x: Math.round(e.x), y: Math.round(e.y), a: +e.a.toFixed(2), r: T.slashR, arc: T.swing });
+        Object.assign(e, { st: 'rec', t: 0, hk: T.hookCd });
+      }
+    } else if (e.t >= T.rec) e.st = 'move';
+  },
+  brood(e, T, t, dt) {
+    e.lay = (e.lay == null ? 1 : e.lay) - dt;
+    if (e.st === 'move') {
+      e.a = angTo(e, t);
+      if (dist(e, t) > e.r + t.r + 4) walk(e, e.a, T.speed, dt);
+      else if (e.cd <= 0) { e.cd = T.every; if (hurtPlayer(t, T.dmg, e)) pushPlayer(t, e.x, e.y, 320); }
+      if (e.lay <= 0) { e.lay = T.lay; if (minions(e) < T.cap) { e.st = 'wind'; e.t = 0; } }
+    } else if (e.st === 'wind' && e.t >= T.wind) {
+      for (let i = 0; i < T.eggs; i++) { const s = spotNear(e.x, e.y, T.layR[0], T.layR[1]); spawnMinion('egg', s.x, s.y, e); }
+      e.st = 'move'; e.t = 0;
+    }
+  },
+  egg(e, T) {
+    if (e.t < T.hatch) return;
+    const mom = enemyById(e.from);
+    for (const k of T.into) spawnMinion(k, e.x + rand(-14, 14), e.y + rand(-8, 8), mom || e);
+    e.hp = 0; checkDeath(e);
+  },
+  ram(e, T, t, dt) {
+    if (e.st === 'move') {
+      e.a = angTo(e, t); walk(e, e.a, T.speed, dt);
+      if (e.cd <= 0 && dist(e, t) < T.reach) { e.st = 'wind'; e.t = 0; }
+    } else if (e.st === 'wind') {
+      if (e.t < T.aimT * T.lock) e.a = angTo(e, t);
+      if (e.t >= T.aimT) { e.st = 'act'; e.t = 0; e.hit = {}; e.lx = null; }
+    } else if (e.st === 'act') {
+      const nx = e.x + Math.cos(e.a) * T.ramSpeed * dt, ny = e.y + Math.sin(e.a) * T.ramSpeed * dt;
+      const stuck = e.lx != null && Math.hypot(e.x - e.lx, e.y - e.ly) < T.ramSpeed * dt * 0.3;   // 上一步被牆角推回來（判定圈比推人的圈小，撞到凸角時會這樣）
+      e.lx = e.x; e.ly = e.y;
+      if (stuck || eliteBlocked(nx, ny, e.r * 0.7)) {   // 撞上去：暈、殼打開
+        emitFx({ k: 'thud', x: Math.round(nx), y: Math.round(ny) });
+        Object.assign(e, { st: 'move', t: 0, cd: T.every + T.stun, stun: T.stun, open: T.stun });
+        return;
+      }
+      e.x = nx; e.y = ny;
+      for (const p of fighters()) if (!e.hit[p.slot] && dist(p, e) < p.r + e.r) { if (hurtPlayer(p, T.dmg, e)) { e.hit[p.slot] = 1; pushPlayer(p, e.x, e.y, 520); } }
+      if (e.t >= T.ramMax) { e.st = 'rec'; e.t = 0; }
+    } else if (e.t >= T.rec) { e.st = 'move'; e.cd = T.every; }
+  },
+});
+
 function enemyShoot(e, a, speed, dmg, r) {
   W.eb.push({ x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: r || 7, dmg, life: 4, from: e.id });
 }
@@ -132,7 +271,7 @@ function spawnEnemy(type, x, y) {
   return e;
 }
 function newEnemy(o) {
-  return Object.assign({ id: nid(), a: Math.PI / 2, st: 'move', t: 0, cd: rand(0.5, 1.5), kx: 0, ky: 0, stun: 0, vuln: 0, weak: 0, poison: 0, poisonT: 0, taunt: 0, spawnT: 0 }, o);
+  return Object.assign({ id: nid(), a: Math.PI / 2, st: 'move', t: 0, cd: rand(0.5, 1.5), kx: 0, ky: 0, stun: 0, vuln: 0, weak: 0, poison: 0, poisonT: 0, chill: 0, chillT: 0, frozen: 0, shock: 0, taunt: 0, spawnT: 0 }, o);
 }
 
 // 房間的蟲：人越多隻數越多，打亂後分批出來
@@ -147,23 +286,24 @@ function spawnBatch() {
   const n = Math.min(W.pending.length, CFG.WAVES.batch), share = 1 + CFG.WAVES.perPlayer * (W.players.length - 1);
   for (const type of W.pending.splice(0, n)) {
     let best = null;
+    const spots = roomSpots(fightRoom());
     for (let tries = 0; tries < 12; tries++) {
-      const side = Math.floor(Math.random() * 4);
-      const x = side === 0 ? 60 : side === 1 ? A.w - 60 : rand(80, A.w - 80), y = side === 2 ? 60 : side === 3 ? A.h - 60 : rand(80, A.h - 80);
+      const { x, y } = pick(spots);
       const far = Math.min(...W.players.filter(p => p.room === W.room).map(p => Math.hypot(p.x - x, p.y - y)));
       if (!best || far > best.far) best = { x, y, far };
       if (far > 420) break;
     }
-    spawnEnemy(type, best.x, best.y).xp = ENEMY_COST[type].cost / share;
+    spawnEnemy(type, best.x, best.y).xp = (ENEMY_COST[type] || ENEMIES[type]).cost / share;
   }
 }
 
 function updateEnemy(e, dt) {
   const T = ENEMIES[e.type];
-  e.t += dt; e.cd -= dt;
+  e.t += dt; e.cd -= dt; if (e.open > 0) e.open -= dt;
   if (e.spawnT > 0) { e.spawnT -= dt; return; }
   if (e.stun > 0) { e.stun -= dt; return; }
   const t = enemyTarget(e);
   if (!t) return;
+  e.goal = t;
   ENEMY_AI[T.ai](e, T, t, dt);
 }

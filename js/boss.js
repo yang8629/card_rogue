@@ -13,7 +13,7 @@ const BOSSES = {
       pounce: {
         from: 1, w: 3,
         start(b, t) {
-          const tx = clamp(t.x, 80, A.w - 80), ty = clamp(t.y, 80, A.h - 80);
+          const { x: tx, y: ty } = clampTo(fightRoom(), t.x, t.y, 80);
           W.tele.push({ id: nid(), x: tx, y: ty, r: 105, t: 0, dur: 0.95, dmg: 24 });
           return { st: 'wind', t: 0, x0: b.x, y0: b.y, tx, ty };
         },
@@ -72,8 +72,8 @@ const BOSSES = {
           if (m.st === 'dash') {
             const s = 950 * dt; m.go += s;
             b.x += Math.cos(m.a) * s; b.y += Math.sin(m.a) * s; b.a = m.a;
-            const wall = b.x < b.r || b.y < b.r || b.x > A.w - b.r || b.y > A.h - b.r;
-            b.x = clamp(b.x, b.r, A.w - b.r); b.y = clamp(b.y, b.r, A.h - b.r);
+            const c = clampTo(fightRoom(), b.x, b.y, b.r), wall = c.x !== b.x || c.y !== b.y;
+            b.x = c.x; b.y = c.y;
             b.bumped = false; pushOutOfPillars(b);
             for (const p of fighters()) if (!m.hit[p.slot] && dist(p, b) < b.r + p.r + 4) { if (hurtPlayer(p, 24, b)) { m.hit[p.slot] = 1; pushPlayer(p, b.x, b.y, 650); } }
             if (wall || b.bumped || m.go >= 720) { m.st = 'rec'; m.t = 0; m.n++; if (wall || b.bumped) emitFx({ k: 'thud', x: Math.round(b.x), y: Math.round(b.y) }); }
@@ -88,7 +88,7 @@ const BOSSES = {
         from: 2, w: 2,
         start() {
           for (const p of fighters()) for (let i = 0; i < 2; i++) {
-            const x = clamp(p.x + (i ? rand(-200, 200) : 0), 60, A.w - 60), y = clamp(p.y + (i ? rand(-200, 200) : 0), 60, A.h - 60);
+            const { x, y } = clampTo(fightRoom(), p.x + (i ? rand(-200, 200) : 0), p.y + (i ? rand(-200, 200) : 0), 60);
             W.tele.push({ id: nid(), x, y, r: 90, t: 0, dur: 1.2 + i * 0.3, dmg: 18 });
           }
           return { st: 'cast', t: 0 };
@@ -123,7 +123,7 @@ const BOSSES = {
         start(b) {
           for (const p of fighters().slice(0, 3)) {
             const a = angTo(b, p);
-            for (let i = 1; i <= 7; i++) W.tele.push({ id: nid(), x: clamp(b.x + Math.cos(a) * i * 78, 40, A.w - 40), y: clamp(b.y + Math.sin(a) * i * 78, 40, A.h - 40), r: 44, t: 0, dur: 0.75 + i * 0.1, dmg: 16 });
+            for (let i = 1; i <= 7; i++) W.tele.push(Object.assign({ id: nid(), r: 44, t: 0, dur: 0.75 + i * 0.1, dmg: 16 }, clampTo(fightRoom(), b.x + Math.cos(a) * i * 78, b.y + Math.sin(a) * i * 78, 40)));
           }
           return { st: 'cast', t: 0 };
         },
@@ -160,7 +160,7 @@ const BOSSES = {
 const BOSS_IDS = Object.keys(BOSSES);
 // 鑽地的目標：玩家腳下（紅圈先出來）
 function wormAim(t) {
-  const tx = clamp(t ? t.x : A.w / 2, 80, A.w - 80), ty = clamp(t ? t.y : A.h / 2, 80, A.h - 80);
+  const at = t || roomMid(fightRoom()), { x: tx, y: ty } = clampTo(fightRoom(), at.x, at.y, 80);
   W.tele.push({ id: nid(), x: tx, y: ty, r: 115, t: 0, dur: 1.15, dmg: 26, kb: 480 });
   return { tx, ty };
 }
@@ -171,7 +171,8 @@ function broodAround(b, list) {
 
 function spawnBoss(kind) {
   const B = BOSSES[kind] || BOSSES.mother, hp = Math.round(B.hpBase + B.hpPer * W.players.length);
-  W.boss = newEnemy({ type: 'boss', kind: BOSSES[kind] ? kind : 'mother', x: A.w / 2, y: 220, r: B.r, hp, maxhp: hp, phase: 1, m: null, cd: 1.8, last: null, spawnT: 0, under: false });
+  const at = inRoom(fightRoom(), A.w / 2, 220);
+  W.boss = newEnemy({ type: 'boss', kind: BOSSES[kind] ? kind : 'mother', x: at.x, y: at.y, r: B.r, hp, maxhp: hp, phase: 1, m: null, cd: 1.8, last: null, spawnT: 0, under: false });
   emitFx({ k: 'bossin', kind: W.boss.kind, x: W.boss.x, y: W.boss.y });
 }
 
@@ -199,8 +200,9 @@ function updateBoss(dt) {
   if (b.cd <= 0 && t) { const id = bossPickMove(b, t); b.m = Object.assign({ id }, B.moves[id].start(b, t)); return; }
   // 走位：靠近目標，繞開柱子
   if (t && dist(b, t) > 130) {
-    b.x += Math.cos(b.a) * B.speed * dt; b.y += Math.sin(b.a) * B.speed * dt;
-    b.x = clamp(b.x, b.r, A.w - b.r); b.y = clamp(b.y, b.r, A.h - b.r);
+    const sp = B.speed * (pitAt(b) ? CFG.CARD.pitSlow : 1) * chillMul(b);   // 王埋不住、凍不住：走過坑、冰冷只會變慢
+    b.x += Math.cos(b.a) * sp * dt; b.y += Math.sin(b.a) * sp * dt;
+    Object.assign(b, clampTo(fightRoom(), b.x, b.y, b.r));
     pushOutOfPillars(b);
   }
 }

@@ -2,7 +2,7 @@
 //   一張牌＝一刀：形狀（打哪裡）＋特性（多做的一件事，都是動作，不是純數值）。
 //   每按一下左鍵從自己的牌堆翻一張（自己電腦算，p.pile），這一刀就是那張牌。戰鬥外加牌、刪牌、融合（floor.js 的 RUN_OPS）。
 //   每人的牌組存在 Run.decks[slot]（房主是正本、廣播給大家）；招式代號（送給房主的 key）：
-//     c<牌的編號>（牌組裡那張）、b<牌的種類>（不在牌組裡的基本牌，例：反擊架式的格擋斬）、
+//     c<牌的編號>（牌組裡那張）、
 //     後面接 .p<第幾段>（打中後再出手的部分：轉一圈、飛出去、多打一次、三段）、~<0-4>（蓄力幾格）、! 收尾、* 重箭、^ 先手、% 架勢反擊
 //   房主用 moveDef(玩家, 代號) 查回同一份招式資料算傷害（隊友的牌組房主也有）。
 'use strict';
@@ -12,60 +12,77 @@ const K = CFG.CARD, RING = Math.PI * 2;
 // ---------- 形狀 ----------
 const SHAPES = {
   fan: { name: '扇形', col: '#5ab8ff', text: d => `前方扇形（距離 ${d.range}）` },
-  line: { name: '直線', col: '#ffcf4d', text: d => `前方直線（長 ${d.range}）` },
-  ring: { name: '一圈', col: '#c58cff', text: d => `身邊一圈（半徑 ${d.range}）` },
-  lob: { name: '丟', col: '#8cff5a', text: d => `丟到準星（最遠 ${d.range}），半徑 ${d.r} 炸開` },
+  line: { name: '直線', col: '#ffcf4d', text: d => `前方${d.dirs && d.dirs.length > 1 ? ` ${d.dirs.length} 道` : ''}直線（長 ${d.range}）` },
+  ring: { name: '一圈', col: '#c58cff', round: 1, fix: { arc: RING }, text: d => `身邊一圈（半徑 ${d.range}）` },
+  lob: { name: '丟', col: '#8cff5a', thrown: 1, text: d => `丟到準星（最遠 ${d.range}），半徑 ${d.r} 炸開` },
   fly: { name: '刀光', col: '#e8f4ff', text: d => `刀光往前飛 ${d.range}` },   // 只出現在「飛出去」那段
+  circle: { name: '前方圓圈', col: '#ffe9a0', text: d => `前方圓圈（砸在前面 ${d.reach}，半徑 ${d.range}）` },
+  copy: { name: '照抄', col: '#e8dcc8', text: d => d.copy < 0 ? `照牌組裡排在前面那張出${d.back ? '，但打向背後' : ''}（形狀、特性都一樣；前面也是照抄的就再往前找）` : '照牌組裡排在後面那張出，後面那張還是照常出（形狀、特性都一樣；後面也是照抄的就再往後找）' },
 };
-const MELEE = ['fan', 'line', 'ring'], ALL = MELEE.concat(['lob']);
+const MELEE = ['fan', 'line', 'ring', 'circle'], ALL = MELEE.concat(['lob']);
 
 // ---------- 特性 ----------
 //   on：哪些形狀能有（融合時不合的特性不會加上去）；text(d)：說明（d＝這張牌的招式資料）
 //   mod(d)：改這一刀；part(d)：打中後再出手的一段（d.parts）；step／hop／parry：自己電腦做的移動、無敵（stepPlayer）
 //   special：只有特別配方融得出來；col：畫面上的顏色（卡片的徽章、角色旁邊的下一刀）
 //   needs(角色)：這個角色用得上才有意義（例：清空要牌池裡有連擊）；角色牌池的牌不能有用不上的特性（tests/cards.js 擋）
-const status = d => { const o = {}; for (const k of ['vuln', 'weak', 'poison', 'ignoreShield']) if (d[k]) o[k] = d[k]; return o; };
+const status = d => { const o = {}; for (const k of ['vuln', 'weak', 'poison', 'chill', 'shock', 'ignoreShield']) if (d[k]) o[k] = d[k]; return o; };
 const flyPart = (d, dirs) => Object.assign({ shape: 'fly', range: K.flyLen, width: K.flyW, dmg: Math.round(d.dmg * K.flyDmg), dirs, at: 0, dur: K.flyLen / K.flySpeed, hitStop: 0 }, status(d));
-const flyDirs = d => (d.shape === 'ring' ? [0, 1, 2, 3, 4, 5].map(i => i * RING / 6) : [0]);
+const flyDirs = d => (SHAPES[d.shape].round ? [0, 1, 2, 3, 4, 5].map(i => i * RING / 6) : [0]);
 const TRAITS = {
   // 連擊：有這個特性的牌只負責存（打中 +1 層、打空歸零）；下一張沒有連擊的牌出手時一次用掉（sim.js 的 startCard／cardHit）
   //   要在自己電腦知道打中沒，所以只有近身形狀能有
-  chain: { name: '連擊', col: '#ff7a3d', on: MELEE, text: () => `打中 +1 層連擊（最多 ${K.chainMax} 層，打空歸零）；下一張沒有連擊的牌一次打出去，每層 +${K.chainDmg} 傷害`, mod(d) { d.chain = 1; } },
+  chain: { name: '連擊', col: '#ff7a3d', on: MELEE, text: () => `打中 +1 層連擊（最多 ${K.chainMax} 層，打空歸零）；下一張沒有連擊的牌一次打出去，每層 +${K.chainDmg} 傷害` },
   // 重箭：這張是一輪的最後一張時變重（招式代號多一個 *，moveDef 換成 heavyDef）
-  heavyshot: { name: '重箭', col: '#ffd27a', on: ALL, text: () => `這張是一輪的最後一張時：傷害 ×${K.heavyMul}、擊退`, mod(d) { d.heavyshot = 1; } },
-  // 下面都在房主算（sim.js 的 cardEffects）：打中才算，主刀才算（後面那幾段不算）
+  heavyshot: { name: '重箭', col: '#ffd27a', on: ALL, text: () => `一輪的最後一張是這張時，傷害 ×${K.heavyMul}、擊退` },
+  // 下面都在房主算（sim.js 的 CARD_FX 的 host）：打中才算，主刀才算（後面那幾段不算）
   //   右鍵的效果不放到牌上（不然右鍵沒存在感），牌只能「餵」右鍵：充能、蓄爆
-  // 給隊友：打中時給旁邊的隊友一樣東西（給什麼查 sim.js 的 GIFTS；d.gift 是清單，融合可以疊好幾種）
-  rally: { name: '接力', col: '#ffb347', on: ALL, text: () => `打中時，${K.giftR} 內的隊友各 +1 層連擊`, mod(d) { d.gift = (d.gift || []).concat('chain'); } },
-  charge: { name: '充能', col: '#5ee6ff', on: ALL, text: () => `打中時，${K.giftR} 內的隊友右鍵冷卻各少 ${K.giftCd} 秒`, mod(d) { d.gift = (d.gift || []).concat('cd'); } },
-  orb: { name: '光球', col: '#fff0a0', on: ALL, text: () => `打中的每隻怪掉一顆光球（一刀最多 ${K.orbMax} 顆，${K.orbLife} 秒後消失）；誰走過去撿誰回 ${K.orbHeal} 血`, mod(d) { d.orb = 1; }, needs: C => C.rmb.kind === 'repair' },
-  prime: { name: '蓄爆', col: '#b6ff3d', on: ALL, text: () => `打中 +1 層蓄爆（最多 ${K.primeMax} 層）：下一次右鍵引爆，每層毒多打 ${K.primePer}×層數`, mod(d) { d.prime = 1; }, needs: C => C.rmb.kind === 'detonate' && C.pool.some(id => CARDS[id].poison) },
-  plate: { name: '上甲', col: '#9ec3ff', on: ALL, text: () => `打中時自己 +${K.plateArm} 護甲`, mod(d) { d.plate = 1; } },
-  slam: { name: '甲擊', col: '#7fa8ff', on: ALL, text: () => `打中時把身上的護甲全部變成傷害（每點 +${K.slamMul}），護甲歸零`, mod(d) { d.slam = 1; }, needs: C => C.pool.some(id => CARDS[id].tr.includes('plate')) },
-  knock: { name: '擊退', col: '#ff9a4d', on: ALL, text: () => `把敵人推開（小怪暈 ${K.kbStun} 秒）`, mod(d) { d.kb = Math.max(d.kb || 0, K.kb); d.stun = Math.max(d.stun || 0, K.kbStun); } },
+  // 給隊友：打中時給旁邊的隊友一樣東西（給什麼查 sim.js 的 GIFTS）
+  rally: { name: '接力', col: '#ffb347', on: ALL, text: () => `打中時，${K.giftR} 內的隊友各 +1 層連擊` },
+  charge: { name: '充能', col: '#5ee6ff', on: ALL, text: () => `打中時，${K.giftR} 內的隊友右鍵冷卻各少 ${K.giftCd} 秒` },
+  orb: { name: '光球', col: '#fff0a0', on: ALL, text: () => `打中的每隻怪掉一顆光球（一刀最多 ${K.orbMax} 顆，${K.orbLife} 秒後消失）；誰走過去撿誰回 ${K.orbHeal} 血`, needs: C => C.rmb.kind === 'repair' },
+  prime: { name: '蓄爆', col: '#b6ff3d', on: ALL, text: () => `打中 +1 層蓄爆（最多 ${K.primeMax} 層）。下一次右鍵引爆時，每層毒多打「蓄爆層數 ×${K.primePer}」傷害`, needs: C => C.rmb.kind === 'detonate' && C.pool.some(id => CARDS[id].poison) },
+  plate: { name: '上甲', col: '#9ec3ff', on: ALL, text: () => `打中時自己 +${K.plateArm} 護甲` },
+  slam: { name: '甲擊', col: '#7fa8ff', on: ALL, text: () => `打中時把身上的護甲全部變成傷害（每點 +${K.slamMul}），護甲歸零`, needs: C => C.pool.some(id => CARDS[id].tr.includes('plate')) },
+  knock: { name: '擊退', col: '#ff9a4d', on: ALL, text: () => `把怪推開（小怪暈 ${K.kbStun} 秒）`, mod(d) { d.kb = Math.max(d.kb || 0, K.kb); d.stun = Math.max(d.stun || 0, K.kbStun); } },
   pierce: { name: '穿盾', col: '#ffe04d', on: MELEE, text: () => `打得穿骷髏盾兵的盾（從正面打也有傷害）`, mod(d) { d.ignoreShield = 1; } },
   spin: { name: '轉一圈', col: '#c58cff', on: MELEE, text: () => `打完再轉一圈（半徑 ${K.spinR}，傷害 ×${K.spinDmg}）`,
     part(d) { d.parts.push(Object.assign({ shape: 'ring', range: K.spinR, arc: RING, dmg: Math.round(d.dmg * K.spinDmg), at: K.spinAt, dur: 0.24, hitAt: 0, kb: 80, hitStop: 0.03 }, status(d))); } },
-  fly: { name: '飛出去', col: '#9fdcff', on: MELEE, text: d => `刀光往${d.shape === 'ring' ? '四周' : '前'}飛 ${K.flyLen}（傷害 ×${K.flyDmg}）`, part(d) { d.parts.push(flyPart(d, flyDirs(d))); } },
-  stun: { name: '暈', col: '#fff07a', on: ALL, text: () => `把小怪打暈 ${K.stun} 秒（打斷蓄力）`, mod(d) { d.stun = Math.max(d.stun || 0, K.stun); } },
+  fly: { name: '飛出去', col: '#9fdcff', on: MELEE, text: d => `刀光往${SHAPES[d.shape].round ? '四周' : '前'}飛 ${K.flyLen}（傷害 ×${K.flyDmg}）`, part(d) { d.parts.push(flyPart(d, flyDirs(d))); } },
+  stun: { name: '暈', col: '#fff07a', on: ALL, text: () => `把小怪打暈 ${K.stun} 秒（怪正要出的招會被打斷）`, mod(d) { d.stun = Math.max(d.stun || 0, K.stun); } },
   step: { name: '往前踏', col: '#6bff8f', on: MELEE, text: () => `出手時往前踏 ${K.step}`, mod(d) { d.step = K.step; } },
-  hop: { name: '往後跳', col: '#4dd9c0', on: ALL, text: () => `打完往後跳 ${K.hop}（跳的時候不會受傷）`, mod(d) { d.hop = 1; } },
+  hop: { name: '往後跳', col: '#4dd9c0', on: ALL, text: () => `打完往後跳 ${K.hop}（跳的時候不會受傷）` },
   twice: { name: '多打一次', col: '#ff8ad8', on: ALL, text: () => `${K.twiceAt} 秒後同一個地方再打一次（傷害 ×${K.twiceDmg}）`,
     part(d) { const c = Object.assign({}, d, { dmg: Math.round(d.dmg * K.twiceDmg), at: K.twiceAt, hitAt: 0, parts: [], step: 0, hop: 0, parry: 0 }); delete c.tr; d.parts.push(c); } },
-  parry: { name: '格擋', col: '#cfe4ff', on: ALL, text: () => `出手的時候 ${K.parry} 秒不會受傷（擋一下再砍）`, mod(d) { d.parry = K.parry; } },
+  parry: { name: '格擋', col: '#cfe4ff', on: ALL, text: () => `出手時 ${K.parry} 秒不會受傷（擋一下再砍）`, mod(d) { d.parry = K.parry; } },
   vuln: { name: '易傷', col: '#ffb14a', on: ALL, text: () => `上易傷 ${K.vuln} 秒（共用狀態：隊友打也痛）`, mod(d) { d.vuln = Math.max(d.vuln || 0, K.vuln); } },
   boomerang: { name: '迴旋鏢', col: '#ffd84d', special: 1, on: MELEE, text: () => `刀光飛出去 ${K.flyLen} 再飛回來，來回各打一次`,
     part(d) { d.parts.push(flyPart(d, flyDirs(d))); d.parts.push(Object.assign(flyPart(d, flyDirs(d)), { at: K.backAt, back: 1 })); } },
   // 代價（不扣血，可以靠操作躲掉）：比較痛，但出完要停一下／自己變脆／把存的連擊丟掉
   stiff: { name: '硬直', col: '#c08a5a', on: ALL, text: () => `傷害 ×${K.cost}；打完站著不能動 ${K.stiff} 秒（衝刺可以取消）`, mod(d) { d.dmg = Math.round(d.dmg * K.cost); d.stiff = K.stiff; d.dur += K.stiff; d.cancel = d.dur; } },
-  expose: { name: '破綻', col: '#ff6a8a', on: ALL, text: () => `傷害 ×${K.cost}；出手後 ${K.expose} 秒自己被打多扣 ×${K.exposeMul}`, mod(d) { d.dmg = Math.round(d.dmg * K.cost); d.expose = K.expose; } },
-  purge: { name: '清空', col: '#b0a0ff', on: ALL, text: () => `傷害 ×${K.purgeMul}；出手時把存的連擊丟掉（不加傷害）`, mod(d) { d.dmg = Math.round(d.dmg * K.purgeMul); d.purge = 1; }, needs: C => C.pool.some(id => CARDS[id].tr.includes('chain')) },
+  expose: { name: '破綻', col: '#ff6a8a', on: ALL, text: () => `傷害 ×${K.cost}；出手後 ${K.expose} 秒內，自己受到的傷害 ×${K.exposeMul}`, mod(d) { d.dmg = Math.round(d.dmg * K.cost); d.expose = K.expose; } },
+  purge: { name: '清空', col: '#b0a0ff', on: ALL, text: () => `傷害 ×${K.purgeMul}；出手時把存的連擊丟掉（不加傷害）`, mod(d) { d.dmg = Math.round(d.dmg * K.purgeMul); }, needs: C => C.pool.some(id => CARDS[id].tr.includes('chain')) },
   // 在一輪裡的位置：一輪的第一張變快（重箭是最後一張）
-  lead: { name: '先手', col: '#7affd8', on: ALL, text: () => `這張是一輪的第一張時：出手快一倍`, mod(d) { d.lead = 1; } },
+  lead: { name: '先手', col: '#7affd8', on: ALL, text: () => `一輪的第一張是這張時，出手快一倍` },
   // 砍子彈：揮到的敵人子彈直接消失（房主算，sim.js 的 ACT_APPLY.cut）
-  deflect: { name: '斬彈', col: '#e8f0ff', on: MELEE, text: () => `揮到的敵人子彈會被砍掉`, mod(d) { d.deflect = 1; } },
+  deflect: { name: '斬彈', col: '#e8f0ff', on: MELEE, text: () => `揮到的怪的子彈會被砍掉` },
   // 控場：把敵人往自己（丟的：往落點）拉過來
-  pull: { name: '拉近', col: '#9a7aff', on: ALL, text: d => `把敵人往${d.shape === 'lob' ? '落點' : '自己'}拉過來`, mod(d) { d.kb = -K.pull; d.stun = Math.max(d.stun || 0, K.kbStun); } },
+  pull: { name: '拉近', col: '#9a7aff', on: ALL, text: d => `把怪往${SHAPES[d.shape].thrown ? '落點' : '自己'}拉過來`, mod(d) { d.kb = -K.pull; d.stun = Math.max(d.stun || 0, K.kbStun); } },
+  // 右鍵流：回氣（房主算，打中自己右鍵冷卻少一點）、蓄右鍵（自己電腦存 p.load，下一次右鍵用掉，招式代號 rmb#層數）
+  breath: { name: '回氣', col: '#7fe0c0', on: ALL, text: () => `打中時自己的右鍵冷卻少 ${K.breathCd} 秒` },
+  load: { name: '蓄右鍵', col: '#ffb05a', on: MELEE, text: () => `打中 +1 層（最多 ${K.loadMax} 層），下一次右鍵的距離、範圍每層 +${Math.round(K.loadPer * 100)}%`, needs: C => !!C.rmb.grow },
+  // 衝刺流：衝刺結束時自動出這張（自己電腦，stepPlayer 的 bufC）
+  chase: { name: '追身', col: '#ff8fb0', on: MELEE, text: () => `衝刺結束時，自動往衝的方向打出這張（好幾張就輪流；不影響左鍵的順序）` },
+  // 搭箭／齊射：搭箭的牌不射出去，箭存在弓上（自己電腦的 p.nock）；齊射出手時一起射出去，每支多一道（招式代號加 #支數）
+  nock: { name: '搭箭', col: '#d8c08a', on: ['line'], text: () => `不射出去，搭一支箭在弓上（最多 ${K.nockMax} 支），出手很快；下一次齊射一起射出去`, needs: C => C.pool.some(id => CARDS[id].tr.includes('volley')) },
+  volley: { name: '齊射', col: '#ffc46b', on: ['line'], text: () => `把搭在弓上的箭一起射出去：每支多一道箭，散開成扇形`, needs: C => C.pool.some(id => CARDS[id].tr.includes('nock')) },
+  // 聖域：砸完在地上留一片光（房主的 W.zones）：隊友站在裡面比較不痛、怪走進來變虛弱
+  sanctum: { name: '聖域', col: '#fff3b0', on: ['circle', 'ring'], text: () => `打完在地上留一片光 ${K.zoneLife} 秒。站在裡面的人受到的傷害 ×${K.zoneCut}，怪走進來變虛弱` },
+  // 放掉弱化：打中身上有那種弱化的怪，把它用掉、換成一個動作（房主算，sim.js 的 RELEASE）；一個角色只出一種弱化，所以各角色只有自己那種
+  hitrun: { name: '打帶跑', col: '#6bff8f', on: MELEE, text: () => `上一張往後跳過（${K.hitrunWin} 秒內）：這張先往前衝 ${K.lunge} 再砍（衝的時候不會受傷）`, needs: C => C.pool.some(id => CARDS[id].tr.includes('hop')) },
+  discharge: { name: '放電', col: '#c8a6ff', on: ALL, text: () => `打中帶電的怪：電跳到身邊 ${K.dischargeR} 內所有帶電的怪，每隻受這一下的傷害；電全部用掉`, mod(d) { d.release = 'shock'; }, needs: C => C.pool.some(id => CARDS[id].shock) },
+  spread: { name: '擴散', col: '#8cff5a', on: ALL, text: () => `打中中毒的怪：牠一半的毒傳給身邊 ${K.spreadR} 內的每隻怪`, mod(d) { d.release = 'poison'; }, needs: C => C.pool.some(id => CARDS[id].poison) },
+  shatter: { name: '碎冰', col: '#9ee6ff', on: ALL, text: () => `打中有冰冷的怪：冰全部碎掉，碎冰打身邊 ${K.shatterR} 內的怪（含牠），每層 ${K.shatterPer} 傷害；凍住的算滿層`, mod(d) { d.release = 'chill'; }, needs: C => C.pool.some(id => CARDS[id].chill) },
   fan3: { name: '千刃', col: '#ffd84d', special: 1, on: MELEE, text: () => `三道刀光往前散開飛出去`, part(d) { d.parts.push(flyPart(d, [-K.fan3, 0, K.fan3])); } },
 };
 const TRAIT_IDS = Object.keys(TRAITS).filter(t => !TRAITS[t].special);
@@ -75,81 +92,205 @@ const TRAIT_IDS = Object.keys(TRAITS).filter(t => !TRAITS[t].special);
 //   stance 架勢（先擺姿勢，這段時間被打到 → 馬上反擊、傷害加倍；沒被打就照常砍）、mine 埋設（丟到地上，過一下才炸）
 //   自己電腦做的（蓄多久、擺架勢）在 sim.js 的 startCard／stepAct；房主只看招式代號（~ 蓄力格數、% 反擊）
 const MODES = {
-  hold: { name: '蓄力', col: '#ff6a4d', text: () => `按住蓄力（最多 ${K.holdT} 秒），放開才出：蓄滿傷害 ×${1 + K.holdMul}、範圍 ×${1 + K.holdRange}`, mod(d) { d.hold = K.holdT; } },
+  hold: { name: '蓄力', col: '#ff6a4d', text: () => `按住蓄力、放開才出，蓄越久越痛；蓄滿（${K.holdT} 秒）傷害 ×${1 + K.holdMul}、範圍 ×${1 + K.holdRange}，蓄滿會自己出手`, mod(d) { d.hold = K.holdT; } },
   tri: { name: '三段', col: '#ff8ad8', text: () => `一張牌連砍三下（第二下 ×${K.triDmg[0]}、第三下重擊 ×${K.triDmg[1]}）`,
     mod(d) { K.triAt.forEach((at, i) => { const c = Object.assign({}, d, { dmg: Math.round(d.dmg * K.triDmg[i]), at, hitAt: 0, parts: [], step: 0, hop: 0, parry: 0, heavy: i === 1 ? 1 : d.heavy }); delete c.tr; d.parts.push(c); }); } },
-  lunge: { name: '突進', col: '#6bff8f', text: () => `人往前衝 ${K.lunge} 再砍（衝的時候不會受傷）`, mod(d) { d.step = Math.max(d.step || 0, K.lunge); d.lunge = 1; } },
-  stance: { name: '架勢', col: '#cfe4ff', text: () => `先擺架勢 ${K.stance} 秒（不會受傷）：被打到馬上反擊、傷害 ×${K.counterMul}；沒被打就照常砍`, mod(d) { d.stance = K.stance; } },
+  lunge: { name: '突進', col: '#6bff8f', text: () => `人往前衝 ${K.lunge} 再砍（衝的時候不會受傷）`, mod(d) { d.step = Math.max(d.step || 0, K.lunge); } },
+  stance: { name: '架勢', col: '#cfe4ff', text: () => `先擺架勢 ${K.stance} 秒（不會受傷），這時被打到馬上反擊、傷害 ×${K.counterMul}；沒被打就照常砍`, mod(d) { d.stance = K.stance; } },
   mine: { name: '埋設', col: '#d8a05a', text: () => `丟到地上，${K.fuse} 秒後才炸`, mod(d) { d.fuse = K.fuse; } },
 };
 
 // ---------- 牌 ----------
 //   shape 形狀、dmg 傷害、range 距離（lob：最遠丟多遠）、arc 扇形角度、width 直線的寬、r 丟的炸開半徑、fly 丟的飛行秒數
 //   dur 動作多久、hitAt 第幾秒打中、cancel 之後能接下一張、hitStop 打中停頓、kb 擊退、stun 暈、heavy 重擊（大字、震畫面）
-//   狀態：vuln 易傷秒數、weak 虛弱秒數、poison 中毒層數、breakShield 破盾；tr 這張牌本來的特性；feel 感覺（說明用）
+//   狀態：vuln 易傷秒數、weak 虛弱秒數、poison 中毒層數、chill 冰冷層數、shock 帶電秒數、breakShield 破盾；tr 這張牌本來的特性；feel 感覺（說明用）
 //   mode 出招方式（MODES：蓄力、三段、突進、架勢、埋設），沒有就是按一下砍一下
 const CARDS = {
-  // 竊影者
-  slash: { name: '斬', shape: 'fan', dmg: 14, range: 86, arc: 2.1, dur: 0.26, hitAt: 0.07, cancel: 0.17, kb: 35, stun: 0.15, hitStop: 0.045, tr: ['chain'], feel: '基本，快，存連擊' },
-  heavy: { name: '重斬', shape: 'fan', dmg: 30, range: 100, arc: 2.7, dur: 0.42, hitAt: 0.14, cancel: 0.32, hitStop: 0.1, heavy: 1, tr: ['knock'], feel: '慢、痛、把怪推開' },
-  thrust: { name: '突刺', shape: 'line', dmg: 20, range: 213, width: 20, dur: 0.3, hitAt: 0.1, cancel: 0.22, kb: 50, hitStop: 0.05, tr: ['pierce'], feel: '遠、窄' },
-  whirl: { name: '迴旋', shape: 'ring', dmg: 13, range: 92, dur: 0.34, hitAt: 0.1, cancel: 0.26, kb: 60, hitStop: 0.04, tr: ['spin'], feel: '被包圍時好用' },
-  toss: { name: '投擲', shape: 'fan', dmg: 10, range: 70, arc: 1.4, dur: 0.28, hitAt: 0.08, cancel: 0.2, hitStop: 0.03, tr: ['fly'], feel: '打遠的' },
-  upper: { name: '上挑', shape: 'fan', dmg: 12, range: 80, arc: 1.6, dur: 0.3, hitAt: 0.09, cancel: 0.22, hitStop: 0.05, tr: ['stun'], feel: '打斷怪的蓄力' },
-  stepcut: { name: '踏步斬', shape: 'fan', dmg: 15, range: 86, arc: 2.0, dur: 0.3, hitAt: 0.12, cancel: 0.22, kb: 35, hitStop: 0.045, tr: ['step'], feel: '追上逃跑的怪' },
-  backcut: { name: '後撤斬', shape: 'fan', dmg: 15, range: 86, arc: 2.1, dur: 0.3, hitAt: 0.07, cancel: 0.24, kb: 35, hitStop: 0.045, tr: ['hop'], feel: '砍完就退' },
-  double: { name: '連刺', shape: 'line', dmg: 11, range: 140, width: 18, dur: 0.32, hitAt: 0.08, cancel: 0.26, hitStop: 0.03, tr: ['twice'], feel: '一張牌兩下' },
-  quake: { name: '震地', shape: 'ring', dmg: 22, range: 150, dur: 0.62, hitAt: 0.36, cancel: 0.5, hitStop: 0.08, heavy: 1, tr: ['knock'], feel: '清一群，但很慢' },
-  pounce: { name: '飛撲', mode: 'lunge', shape: 'fan', dmg: 16, range: 84, arc: 1.9, dur: 0.36, hitAt: 0.16, cancel: 0.28, kb: 40, hitStop: 0.05, tr: [], feel: '衝過去砍，衝的時候不會受傷' },
-  tricut: { name: '三連斬', mode: 'tri', shape: 'fan', dmg: 10, range: 84, arc: 2.0, dur: 0.42, hitAt: 0.07, cancel: 0.38, kb: 20, hitStop: 0.03, tr: [], feel: '一張牌砍三下' },
-  bigcharge: { name: '蓄力斬', mode: 'hold', shape: 'fan', dmg: 22, range: 96, arc: 2.5, dur: 0.36, hitAt: 0.08, cancel: 0.28, hitStop: 0.08, tr: ['knock'], feel: '按住蓄，放開一大刀' },
-  allin: { name: '捨身斬', shape: 'fan', dmg: 18, range: 90, arc: 2.2, dur: 0.3, hitAt: 0.09, cancel: 0.22, kb: 40, hitStop: 0.06, tr: ['expose'], feel: '很痛，但砍完要閃' },
-  swat: { name: '撥刀', shape: 'fan', dmg: 12, range: 88, arc: 2.4, dur: 0.26, hitAt: 0.06, cancel: 0.18, kb: 30, hitStop: 0.04, tr: ['deflect'], feel: '把飛來的子彈砍掉' },
-  parry: { name: '格擋斬', shape: 'fan', dmg: 14, range: 86, arc: 2.1, dur: 0.32, hitAt: 0.16, cancel: 0.26, kb: 35, hitStop: 0.045, tr: ['parry'], feel: '擋一下再砍' },
-  relay: { name: '呼應斬', shape: 'fan', dmg: 13, range: 86, arc: 2.1, dur: 0.28, hitAt: 0.08, cancel: 0.2, kb: 35, hitStop: 0.045, tr: ['rally'], feel: '給旁邊的隊友連擊' },
-  rend: { name: '易傷斬', shape: 'fan', dmg: 14, range: 90, arc: 2.1, dur: 0.3, hitAt: 0.09, cancel: 0.22, kb: 35, hitStop: 0.05, tr: ['vuln'], feel: '給隊友的' },
+  // 竊影者（雙短刀：範圍小、出手快）
+  dagger: { name: '短刀', shape: 'fan', dmg: 10, range: 66, arc: 1.8, dur: 0.2, hitAt: 0.05, cancel: 0.13, kb: 20, hitStop: 0.03, tr: [], feel: '基本，很快' },
+  zap: { name: '雷刃', shape: 'fan', dmg: 12, range: 68, arc: 1.8, shock: 5, dur: 0.22, hitAt: 0.06, cancel: 0.15, hitStop: 0.035, tr: [], feel: '打中的怪帶電' },
+  flurry: { name: '連閃', shape: 'fan', dmg: 6, range: 66, arc: 1.8, shock: 3, dur: 0.26, hitAt: 0.05, cancel: 0.2, hitStop: 0.025, tr: ['twice'], feel: '一張砍兩下，都帶電' },
+  storm: { name: '雷舞', shape: 'ring', dmg: 7, range: 82, shock: 5, dur: 0.3, hitAt: 0.1, cancel: 0.24, hitStop: 0.03, tr: [], feel: '身邊一圈全部帶電' },
+  thrust: { name: '突刺', shape: 'line', dmg: 18, range: 190, width: 18, dur: 0.26, hitAt: 0.08, cancel: 0.19, kb: 40, hitStop: 0.05, tr: ['pierce'], feel: '遠、窄' },
+  whirl: { name: '迴旋', shape: 'ring', dmg: 11, range: 80, dur: 0.3, hitAt: 0.09, cancel: 0.22, kb: 50, hitStop: 0.04, tr: ['spin'], feel: '被包圍時好用' },
+  toss: { name: '投擲', shape: 'fan', dmg: 9, range: 62, arc: 1.4, dur: 0.24, hitAt: 0.07, cancel: 0.17, hitStop: 0.03, tr: ['fly'], feel: '打遠的' },
+  upper: { name: '上挑', shape: 'fan', dmg: 10, range: 68, arc: 1.6, dur: 0.26, hitAt: 0.08, cancel: 0.19, hitStop: 0.05, tr: ['stun'], feel: '打斷怪正要出的招' },
+  stepcut: { name: '踏步斬', shape: 'fan', dmg: 12, range: 70, arc: 1.9, dur: 0.26, hitAt: 0.1, cancel: 0.19, kb: 30, hitStop: 0.04, tr: ['step'], feel: '追上逃跑的怪' },
+  backcut: { name: '後撤斬', shape: 'fan', dmg: 12, range: 70, arc: 1.9, dur: 0.26, hitAt: 0.06, cancel: 0.2, kb: 30, hitStop: 0.04, tr: ['hop'], feel: '砍完就退' },
+  double: { name: '連刺', shape: 'line', dmg: 10, range: 130, width: 16, dur: 0.28, hitAt: 0.07, cancel: 0.22, hitStop: 0.03, tr: ['twice'], feel: '一張牌兩下' },
+  pounce: { name: '飛撲', mode: 'lunge', shape: 'fan', dmg: 14, range: 70, arc: 1.8, dur: 0.32, hitAt: 0.14, cancel: 0.24, kb: 35, hitStop: 0.05, tr: [], feel: '衝過去砍，衝的時候不會受傷' },
+  runcut: { name: '回身刺', shape: 'fan', dmg: 14, range: 70, arc: 1.8, dur: 0.3, hitAt: 0.12, cancel: 0.22, kb: 30, hitStop: 0.05, tr: ['hitrun'], feel: '後撤斬之後衝回去砍' },
+  swat: { name: '撥刀', shape: 'fan', dmg: 10, range: 74, arc: 2.2, dur: 0.22, hitAt: 0.05, cancel: 0.15, kb: 25, hitStop: 0.04, tr: ['deflect'], feel: '把飛來的子彈砍掉' },
+  parry: { name: '格擋斬', shape: 'fan', dmg: 12, range: 70, arc: 1.9, dur: 0.28, hitAt: 0.14, cancel: 0.22, kb: 30, hitStop: 0.045, tr: ['parry'], feel: '擋一下再砍' },
+  relay: { name: '呼應斬', shape: 'fan', dmg: 11, range: 70, arc: 1.9, dur: 0.24, hitAt: 0.07, cancel: 0.17, kb: 30, hitStop: 0.04, tr: ['rally'], feel: '給旁邊的隊友連擊' },
+  loadcut: { name: '蓄勢斬', shape: 'fan', dmg: 10, range: 70, arc: 1.9, dur: 0.24, hitAt: 0.07, cancel: 0.17, kb: 25, hitStop: 0.04, tr: ['load'], feel: '存起來，下一次突進斬衝更遠' },
+  chasecut: { name: '追身斬', shape: 'fan', dmg: 14, range: 72, arc: 2.0, dur: 0.26, hitAt: 0.07, cancel: 0.19, kb: 35, hitStop: 0.05, tr: ['chase'], feel: '衝刺完自動砍一刀' },
+  breathcut: { name: '調息斬', shape: 'fan', dmg: 10, range: 70, arc: 1.9, dur: 0.24, hitAt: 0.07, cancel: 0.17, kb: 25, hitStop: 0.04, tr: ['breath'], feel: '打中右鍵快點好' },
+  arcslash: { name: '放電斬', shape: 'fan', dmg: 10, range: 68, arc: 1.9, dur: 0.22, hitAt: 0.07, cancel: 0.17, kb: 20, hitStop: 0.05, tr: ['discharge'], feel: '把電放掉：電跳到所有帶電的怪' },
+  // 葬劍士（大劍：範圍大、出手慢）
+  slash: { name: '斬', shape: 'fan', dmg: 16, range: 108, arc: 2.3, dur: 0.32, hitAt: 0.1, cancel: 0.22, kb: 45, stun: 0.15, hitStop: 0.055, tr: ['chain'], feel: '基本，大劍橫掃，存連擊' },
+  heavy: { name: '重斬', shape: 'fan', dmg: 34, vuln: 3, range: 125, arc: 2.8, dur: 0.5, hitAt: 0.18, cancel: 0.38, cd: 0.3, hitStop: 0.11, heavy: 1, tr: ['knock'], feel: '慢、痛、把怪推開' },
+  quake: { name: '震地', shape: 'ring', dmg: 24, vuln: 2, range: 170, dur: 0.66, hitAt: 0.38, cancel: 0.52, cd: 0.5, hitStop: 0.08, heavy: 1, tr: ['knock'], feel: '清一群，但很慢' },
+  tricut: { name: '三連斬', mode: 'tri', shape: 'fan', dmg: 12, range: 104, arc: 2.2, dur: 0.48, hitAt: 0.09, cancel: 0.42, kb: 25, hitStop: 0.04, tr: [], feel: '一張牌砍三下' },
+  bigcharge: { name: '蓄力斬', mode: 'hold', shape: 'fan', dmg: 24, range: 118, arc: 2.6, dur: 0.4, hitAt: 0.1, cancel: 0.3, cd: 0.3, hitStop: 0.09, tr: ['knock'], feel: '按住蓄，放開一大刀' },
+  allin: { name: '捨身斬', shape: 'fan', dmg: 22, range: 110, arc: 2.3, dur: 0.36, hitAt: 0.12, cancel: 0.26, kb: 50, hitStop: 0.07, tr: ['expose'], feel: '很痛，但砍完要閃' },
+  gload: { name: '蓄勢劈', shape: 'fan', dmg: 14, range: 108, arc: 2.2, dur: 0.32, hitAt: 0.1, cancel: 0.22, kb: 35, hitStop: 0.05, tr: ['load'], feel: '存起來，下一次跳劈跳更遠' },
+  gchase: { name: '追身劈', shape: 'fan', dmg: 18, range: 110, arc: 2.3, dur: 0.34, hitAt: 0.1, cancel: 0.24, kb: 45, hitStop: 0.06, tr: ['chase'], feel: '衝刺完自動劈一刀' },
+  gbreath: { name: '調息劈', shape: 'fan', dmg: 14, range: 108, arc: 2.2, dur: 0.32, hitAt: 0.1, cancel: 0.22, kb: 35, hitStop: 0.05, tr: ['breath'], feel: '打中右鍵快點好' },
   // 盜墓遊俠（shot：畫成子彈的光，不是刀光）
   //   遠程比近戰安全：出手間隔約近戰的 2 倍、不破盾
-  bowcharge: { name: '蓄力箭', mode: 'hold', shape: 'line', shot: 1, dmg: 18, range: 420, width: 16, dur: 0.45, hitAt: 0.06, cancel: 0.38, kb: 60, hitStop: 0.06, tr: ['knock'], feel: '按住拉弓，放開把怪射退' },
+  bowcharge: { name: '蓄力箭', mode: 'hold', shape: 'line', shot: 1, dmg: 18, range: 420, width: 16, dur: 0.45, hitAt: 0.06, cancel: 0.38, cd: 0.2, kb: 60, hitStop: 0.06, tr: ['knock'], feel: '按住拉弓，放開把怪射退' },
   quickdraw: { name: '搶先射', shape: 'line', shot: 1, dmg: 14, range: 340, width: 12, dur: 0.48, hitAt: 0.1, cancel: 0.38, hitStop: 0.03, tr: ['lead'], feel: '放在第一張出手很快' },
   shot: { name: '速射', shape: 'line', shot: 1, dmg: 9, range: 330, width: 12, dur: 0.36, hitAt: 0.05, cancel: 0.3, hitStop: 0.02, tr: [], feel: '基本' },
-  aimshot: { name: '強弓', shape: 'line', shot: 1, dmg: 16, range: 400, width: 14, dur: 0.5, hitAt: 0.12, cancel: 0.4, kb: 40, hitStop: 0.05, tr: ['heavyshot'], feel: '放在最後一張變重箭' },
+  aimshot: { name: '強弓', shape: 'line', shot: 1, dmg: 16, range: 400, width: 14, dur: 0.5, hitAt: 0.12, cancel: 0.4, cd: 0.3, kb: 40, hitStop: 0.05, tr: ['heavyshot'], feel: '放在最後一張變重箭' },
   scatter: { name: '散箭', shape: 'line', shot: 1, dmg: 6, range: 280, width: 12, dirs: [-0.22, 0, 0.22], dur: 0.45, hitAt: 0.07, cancel: 0.4, hitStop: 0.02, tr: [], feel: '三道，打一群' },
   backshot: { name: '後跳射', shape: 'line', shot: 1, dmg: 10, range: 330, width: 12, dur: 0.45, hitAt: 0.06, cancel: 0.36, hitStop: 0.02, tr: ['hop'], feel: '射完往後跳' },
   twinshot: { name: '連射', shape: 'line', shot: 1, dmg: 8, range: 330, width: 12, dur: 0.48, hitAt: 0.06, cancel: 0.4, hitStop: 0.02, tr: ['twice'], feel: '一張牌兩發' },
-  pinshot: { name: '定身箭', shape: 'line', shot: 1, dmg: 9, range: 360, width: 12, dur: 0.45, hitAt: 0.08, cancel: 0.36, hitStop: 0.03, tr: ['stun'], feel: '打斷怪的蓄力' },
+  pinshot: { name: '定身箭', shape: 'line', shot: 1, dmg: 9, range: 360, width: 12, dur: 0.45, hitAt: 0.08, cancel: 0.36, hitStop: 0.03, tr: ['stun'], feel: '打斷怪正要出的招' },
+  nockcard: { name: '搭箭', shape: 'line', shot: 1, dmg: 0, range: 330, width: 12, dur: 0.16, hitAt: 0.05, cancel: 0.12, tr: ['nock'], feel: '不射，搭一支箭，出手很快' },
+  volley: { name: '齊射', shape: 'line', shot: 1, dmg: 11, range: 360, width: 12, dur: 0.5, hitAt: 0.1, cancel: 0.42, cd: 0.2, kb: 30, hitStop: 0.04, tr: ['volley'], feel: '把搭著的箭一起射出去' },
+  loadshot: { name: '蓄勢箭', shape: 'line', shot: 1, dmg: 9, range: 330, width: 12, dur: 0.45, hitAt: 0.06, cancel: 0.36, hitStop: 0.02, tr: ['load'], feel: '存起來，下一次翻滾滾更遠、箭更粗' },
+  chaseshot: { name: '追身射', shape: 'line', shot: 1, dmg: 12, range: 340, width: 12, dur: 0.45, hitAt: 0.06, cancel: 0.36, hitStop: 0.03, tr: ['chase'], feel: '衝刺完自動射一箭' },
   relayshot: { name: '接力箭', shape: 'line', shot: 1, dmg: 9, range: 340, width: 12, dur: 0.45, hitAt: 0.07, cancel: 0.36, hitStop: 0.02, tr: ['rally'], feel: '給旁邊的隊友連擊' },
   // 祕術師
-  toxmine: { name: '毒雷', mode: 'mine', shape: 'lob', dmg: 12, range: 300, r: 70, poison: 6, fly: 0.3, dur: 0.3, hitAt: 0.02, cancel: 0.5, tr: [], feel: '埋在怪要走過去的地方' },
-  pullvial: { name: '引力瓶', shape: 'lob', dmg: 6, range: 300, r: 80, poison: 3, fly: 0.34, dur: 0.32, hitAt: 0.02, cancel: 0.5, tr: ['pull'], feel: '把一群怪吸到一起' },
+  toxmine: { name: '毒雷', mode: 'mine', shape: 'lob', dmg: 12, range: 300, r: 70, poison: 6, fly: 0.3, dur: 0.3, hitAt: 0.02, cancel: 0.5, cd: 0.4, tr: [], feel: '埋在怪要走過去的地方' },
+  pullvial: { name: '引力瓶', shape: 'lob', dmg: 6, range: 300, r: 80, poison: 3, fly: 0.34, dur: 0.32, hitAt: 0.02, cancel: 0.5, cd: 0.4, tr: ['pull'], feel: '把一群怪吸到一起' },
+  // 冰（不用瓶子，使用者 12-09）：遠遠把怪凍住，讓自己和隊友安全
+  frost: { name: '寒霜箭', shape: 'line', shot: 1, dmg: 7, range: 340, width: 12, chill: 2, dur: 0.38, hitAt: 0.05, cancel: 0.32, hitStop: 0.02, tr: [], feel: '射中的怪變慢' },
+  icebloom: { name: '冰雨', shape: 'circle', dmg: 8, reach: 200, range: 80, chill: 3, dur: 0.5, hitAt: 0.2, cancel: 0.42, cd: 0.4, hitStop: 0.05, tr: [], feel: '慢，前面一片冰箭落下' },
+  icicle: { name: '冰錐箭', shape: 'line', shot: 1, dmg: 9, range: 380, width: 14, chill: 1, dur: 0.32, hitAt: 0.05, cancel: 0.27, hitStop: 0.03, tr: [], feel: '快，一直線冰過去' },
+  icebreak: { name: '碎冰箭', shape: 'line', shot: 1, dmg: 10, range: 340, width: 12, dur: 0.4, hitAt: 0.05, cancel: 0.34, hitStop: 0.04, tr: ['shatter'], feel: '把冰打碎，碎冰噴到旁邊' },
+  frostring: { name: '踏霜', shape: 'ring', dmg: 4, range: 100, chill: 2, dur: 0.36, hitAt: 0.12, cancel: 0.3, hitStop: 0.02, tr: [], feel: '被貼身時身邊全部變慢' },
   vial: { name: '毒瓶', shape: 'lob', dmg: 6, range: 330, r: 52, poison: 4, fly: 0.32, dur: 0.3, hitAt: 0.02, cancel: 0.5, tr: [], feel: '遠遠疊毒' },
-  bigvial: { name: '大毒瓶', shape: 'lob', dmg: 8, range: 300, r: 80, poison: 5, fly: 0.42, dur: 0.45, hitAt: 0.05, cancel: 0.75, tr: [], feel: '慢，一次毒一群' },
+  bigvial: { name: '大毒瓶', shape: 'lob', dmg: 8, range: 300, r: 80, poison: 5, fly: 0.42, dur: 0.45, hitAt: 0.05, cancel: 0.75, cd: 0.4, tr: [], feel: '慢，一次毒一群' },
   knife: { name: '毒刃', shape: 'fan', dmg: 8, range: 72, arc: 1.8, poison: 2, dur: 0.26, hitAt: 0.07, cancel: 0.2, hitStop: 0.03, tr: ['hop'], feel: '被貼身時砍一刀就退' },
   primer: { name: '蓄爆瓶', shape: 'lob', dmg: 5, range: 320, r: 62, poison: 2, fly: 0.32, dur: 0.32, hitAt: 0.02, cancel: 0.5, tr: ['prime'], feel: '下一次引爆更痛' },
+  plague: { name: '擴散瓶', shape: 'lob', dmg: 4, range: 320, r: 60, fly: 0.32, dur: 0.32, hitAt: 0.02, cancel: 0.5, tr: ['spread'], feel: '把一隻的毒分給旁邊，再一次引爆' },
   signal: { name: '信號瓶', shape: 'lob', dmg: 4, range: 340, r: 72, poison: 2, fly: 0.34, dur: 0.32, hitAt: 0.02, cancel: 0.5, tr: ['charge'], feel: '丟到隊友身邊的怪，隊友的右鍵快點好' },
+  breathvial: { name: '回氣瓶', shape: 'lob', dmg: 5, range: 320, r: 60, poison: 3, fly: 0.32, dur: 0.32, hitAt: 0.02, cancel: 0.5, tr: ['breath'], feel: '丟中引爆快點好' },
+  chaseknife: { name: '追身刃', shape: 'fan', dmg: 8, range: 76, arc: 2.0, poison: 3, dur: 0.26, hitAt: 0.07, cancel: 0.2, hitStop: 0.03, tr: ['chase'], feel: '衝進去自動劃一刀上毒' },
   fog: { name: '毒霧', shape: 'ring', dmg: 4, range: 110, poison: 3, dur: 0.36, hitAt: 0.12, cancel: 0.3, hitStop: 0.02, tr: [], feel: '身邊全部上毒' },
   // 驅魔神官
-  judge: { name: '審判', mode: 'hold', shape: 'ring', dmg: 16, range: 120, dur: 0.42, hitAt: 0.14, cancel: 0.36, kb: 120, vuln: 3, hitStop: 0.08, tr: [], feel: '蓄滿放出聖光，上易傷' },
+  judge: { name: '審判', mode: 'hold', shape: 'ring', dmg: 16, range: 120, dur: 0.42, hitAt: 0.14, cancel: 0.36, cd: 0.3, kb: 120, weak: 3, hitStop: 0.08, tr: [], feel: '蓄滿放出聖光，上虛弱' },
   ward: { name: '驅散', shape: 'fan', dmg: 10, range: 96, arc: 2.6, dur: 0.28, hitAt: 0.07, cancel: 0.2, kb: 40, hitStop: 0.03, tr: ['deflect', 'orb'], feel: '把子彈驅散、掉光球' },
   wrench: { name: '杖擊', shape: 'fan', dmg: 15, range: 80, arc: 2.0, dur: 0.28, hitAt: 0.08, cancel: 0.2, kb: 40, hitStop: 0.045, tr: ['orb'], feel: '基本，打中掉光球' },
   clamp: { name: '聖印', shape: 'fan', dmg: 12, range: 80, arc: 1.8, dur: 0.3, hitAt: 0.09, cancel: 0.24, kb: 30, hitStop: 0.04, tr: ['charge'], feel: '隊友的右鍵快點好' },
-  bigwrench: { name: '重杖', shape: 'fan', dmg: 26, range: 92, arc: 2.4, dur: 0.44, hitAt: 0.15, cancel: 0.34, hitStop: 0.09, heavy: 1, tr: ['knock'], feel: '慢、痛、推開' },
+  bigwrench: { name: '重杖', shape: 'fan', dmg: 26, range: 92, arc: 2.4, dur: 0.44, hitAt: 0.15, cancel: 0.34, cd: 0.3, hitStop: 0.09, heavy: 1, tr: ['knock'], feel: '慢、痛、推開' },
   bind: { name: '束縛', shape: 'fan', dmg: 10, range: 84, arc: 2.0, weak: 3, dur: 0.3, hitAt: 0.09, cancel: 0.24, hitStop: 0.04, tr: ['stun'], feel: '上虛弱、打暈' },
   callwr: { name: '呼喚', shape: 'fan', dmg: 11, range: 84, arc: 2.1, dur: 0.28, hitAt: 0.08, cancel: 0.22, kb: 35, hitStop: 0.04, tr: ['rally'], feel: '給旁邊的隊友連擊' },
+  loadstaff: { name: '蓄念杖', shape: 'fan', dmg: 12, range: 80, arc: 2.0, dur: 0.28, hitAt: 0.08, cancel: 0.2, kb: 35, hitStop: 0.04, tr: ['load'], feel: '存起來，下一次祈禱吸更遠' },
+  breathstaff: { name: '調息杖', shape: 'fan', dmg: 12, range: 80, arc: 2.0, dur: 0.28, hitAt: 0.08, cancel: 0.2, kb: 35, hitStop: 0.04, tr: ['breath'], feel: '打中祈禱快點好' },
+  smite: { name: '聖錘', shape: 'circle', dmg: 18, reach: 96, range: 62, dur: 0.36, hitAt: 0.14, cancel: 0.28, kb: 60, hitStop: 0.07, heavy: 1, tr: [], feel: '隔一段距離砸下去' },
+  sanct: { name: '聖域', shape: 'circle', dmg: 12, reach: 90, range: 80, dur: 0.4, hitAt: 0.16, cancel: 0.32, cd: 0.3, hitStop: 0.05, tr: ['sanctum'], feel: '砸下去留一片光，站在裡面比較不痛' },
   scan: { name: '聖光波', shape: 'ring', dmg: 8, range: 120, weak: 2, dur: 0.36, hitAt: 0.12, cancel: 0.3, hitStop: 0.02, tr: [], feel: '身邊全部上虛弱' },
   // 守墓騎士
-  shieldup: { name: '架盾反擊', mode: 'stance', shape: 'fan', dmg: 18, range: 84, arc: 2.2, dur: 0.3, hitAt: 0.06, cancel: 0.24, kb: 160, weak: 2, hitStop: 0.07, tr: [], feel: '擺好架勢等怪打過來' },
-  maul: { name: '重錘', mode: 'hold', shape: 'ring', dmg: 20, range: 110, dur: 0.4, hitAt: 0.12, cancel: 0.36, kb: 200, hitStop: 0.08, heavy: 1, tr: ['stiff'], feel: '蓄滿砸一圈，砸完站著' },
+  shieldup: { name: '架盾反擊', mode: 'stance', shape: 'fan', dmg: 18, range: 84, arc: 2.2, dur: 0.3, hitAt: 0.06, cancel: 0.24, kb: 160, hitStop: 0.07, tr: [], feel: '擺好架勢等怪打過來' },
+  maul: { name: '重錘', mode: 'hold', shape: 'ring', dmg: 20, range: 110, dur: 0.4, hitAt: 0.12, cancel: 0.36, cd: 0.4, kb: 200, hitStop: 0.08, heavy: 1, tr: ['stiff'], feel: '蓄滿砸一圈，砸完站著' },
   wrath: { name: '怒擊', shape: 'fan', dmg: 20, range: 80, arc: 2.0, dur: 0.34, hitAt: 0.11, cancel: 0.3, kb: 120, hitStop: 0.08, heavy: 1, tr: ['expose'], feel: '很痛，但出手後被打多扣' },
   // 墓碑是這張牌本身的（不是特性，融合給不了別張）
-  rift: { name: '裂地', shape: 'line', dmg: 14, range: 260, width: 20, dur: 0.46, hitAt: 0.14, cancel: 0.5, hitStop: 0.05, stone: 1, tr: [], feel: '地上裂一條線，盡頭冒出墓碑' },
-  bash: { name: '盾擊', shape: 'fan', dmg: 16, range: 72, arc: 1.9, dur: 0.34, hitAt: 0.1, cancel: 0.5, weak: 3, stun: 0.45, kb: 260, breakShield: 1, hitStop: 0.06, tr: [], feel: '上虛弱、破盾、打暈' },
-  shove: { name: '盾推', shape: 'fan', dmg: 12, range: 92, arc: 2.4, dur: 0.4, hitAt: 0.14, cancel: 0.55, weak: 2, breakShield: 1, hitStop: 0.06, heavy: 1, tr: ['knock'], feel: '把一排推開' },
-  charge: { name: '盾衝', shape: 'fan', dmg: 14, range: 76, arc: 1.9, dur: 0.36, hitAt: 0.16, cancel: 0.5, weak: 2, stun: 0.3, kb: 120, breakShield: 1, hitStop: 0.06, tr: ['step'], feel: '衝上去頂人' },
-  wall: { name: '鐵壁', shape: 'fan', dmg: 10, range: 76, arc: 2.0, dur: 0.32, hitAt: 0.1, cancel: 0.45, weak: 2, kb: 80, hitStop: 0.05, tr: ['plate'], feel: '邊打邊變硬' },
-  crush: { name: '盾砸', shape: 'fan', dmg: 12, range: 80, arc: 1.8, dur: 0.44, hitAt: 0.16, cancel: 0.55, weak: 2, kb: 200, breakShield: 1, hitStop: 0.09, heavy: 1, tr: ['slam'], feel: '把護甲砸出去' },
-  call: { name: '號令', shape: 'fan', dmg: 10, range: 90, arc: 2.4, dur: 0.32, hitAt: 0.1, cancel: 0.45, weak: 2, kb: 80, hitStop: 0.05, tr: ['rally'], feel: '給旁邊的隊友連擊' },
-  spinshield: { name: '盾旋', shape: 'ring', dmg: 12, range: 96, dur: 0.4, hitAt: 0.14, cancel: 0.55, weak: 2, kb: 120, hitStop: 0.05, tr: ['parry'], feel: '被圍住時擋一下再掃開' },
+  rift: { name: '裂地', shape: 'line', fx: ['stone'], dmg: 14, range: 260, width: 20, dur: 0.46, hitAt: 0.14, cancel: 0.5, cd: 0.5, hitStop: 0.05, tr: [], feel: '地上裂一條線，盡頭冒出墓碑' },
+  bash: { name: '盾擊', shape: 'fan', dmg: 16, range: 72, arc: 1.9, dur: 0.34, hitAt: 0.1, cancel: 0.5, stun: 0.45, kb: 260, breakShield: 1, hitStop: 0.06, tr: [], feel: '破盾、打暈' },
+  shove: { name: '盾推', shape: 'fan', dmg: 12, range: 92, arc: 2.4, dur: 0.4, hitAt: 0.14, cancel: 0.55, breakShield: 1, hitStop: 0.06, heavy: 1, tr: ['knock'], feel: '把一排推開' },
+  charge: { name: '盾衝', shape: 'fan', dmg: 14, range: 76, arc: 1.9, dur: 0.36, hitAt: 0.16, cancel: 0.5, stun: 0.3, kb: 120, breakShield: 1, hitStop: 0.06, tr: ['step'], feel: '衝上去頂人' },
+  wall: { name: '鐵壁', shape: 'fan', dmg: 10, range: 76, arc: 2.0, dur: 0.32, hitAt: 0.1, cancel: 0.45, kb: 80, hitStop: 0.05, tr: ['plate'], feel: '邊打邊變硬' },
+  crush: { name: '盾砸', shape: 'fan', dmg: 12, range: 80, arc: 1.8, dur: 0.44, hitAt: 0.16, cancel: 0.55, cd: 0.3, kb: 200, breakShield: 1, hitStop: 0.09, heavy: 1, tr: ['slam'], feel: '把護甲砸出去' },
+  call: { name: '號令', shape: 'fan', dmg: 10, range: 90, arc: 2.4, dur: 0.32, hitAt: 0.1, cancel: 0.45, kb: 80, hitStop: 0.05, tr: ['rally'], feel: '給旁邊的隊友連擊' },
+  loadbash: { name: '蓄力盾', shape: 'fan', dmg: 12, range: 76, arc: 1.9, dur: 0.34, hitAt: 0.1, cancel: 0.45, kb: 80, hitStop: 0.05, tr: ['load'], feel: '存起來，下一次衝撞衝更遠、震更大' },
+  chasebash: { name: '追身盾', shape: 'fan', dmg: 14, range: 80, arc: 2.0, dur: 0.36, hitAt: 0.1, cancel: 0.45, kb: 120, hitStop: 0.06, tr: ['chase'], feel: '衝刺完自動撞一下' },
+  spinshield: { name: '盾旋', shape: 'ring', dmg: 12, range: 96, dur: 0.4, hitAt: 0.14, cancel: 0.55, kb: 120, hitStop: 0.05, tr: ['parry'], feel: '被圍住時擋一下再掃開' },
+  // 掘墓人
+  dig: { name: '鏟擊', shape: 'fan', dmg: 14, range: 84, arc: 1.9, dur: 0.3, hitAt: 0.09, cancel: 0.22, kb: 30, hitStop: 0.045, tr: [], feel: '基本' },
+  spade: { name: '重鏟', shape: 'circle', dmg: 26, vuln: 3, reach: 70, range: 52, dur: 0.44, hitAt: 0.16, cancel: 0.34, cd: 0.3, hitStop: 0.09, heavy: 1, tr: ['knock'], feel: '往前砸一下，把怪推開' },
+  dirt: { name: '甩土', shape: 'line', dmg: 10, range: 200, width: 24, dur: 0.34, hitAt: 0.1, cancel: 0.26, hitStop: 0.03, tr: ['stun'], feel: '甩一道土，打斷怪正要出的招' },
+  stomp: { name: '頓鏟', shape: 'ring', dmg: 14, range: 110, dur: 0.4, hitAt: 0.14, cancel: 0.32, kb: 60, hitStop: 0.05, tr: ['knock'], feel: '鏟子往地上一頓，推開身邊的怪' },
+  trench: { name: '掘溝', shape: 'line', dmg: 12, range: 170, width: 26, dur: 0.38, hitAt: 0.12, cancel: 0.3, hitStop: 0.04, tr: ['pull'], feel: '把一排怪拉過來，好鏟' },
+  dspade: { name: '連鏟', shape: 'fan', dmg: 10, range: 84, arc: 1.9, dur: 0.32, hitAt: 0.08, cancel: 0.26, hitStop: 0.03, tr: ['twice'], feel: '一張牌鏟兩下' },
+  lspade: { name: '蓄勢鏟', shape: 'fan', dmg: 12, range: 84, arc: 1.9, dur: 0.3, hitAt: 0.09, cancel: 0.22, kb: 30, hitStop: 0.04, tr: ['load'], feel: '存起來，下一次鏟起卡更久、鏟更遠' },
+  cspade: { name: '追身鏟', shape: 'fan', dmg: 16, range: 88, arc: 2.0, dur: 0.32, hitAt: 0.09, cancel: 0.24, kb: 40, hitStop: 0.05, tr: ['chase'], feel: '衝刺完自動鏟一下' },
+  swing: { name: '掄擊', shape: 'fan', fx: ['swing'], dmg: 16, range: 84, arc: 1.9, dur: 0.4, hitAt: 0.14, cancel: 0.32, kb: 60, hitStop: 0.06, tr: [], feel: '鏟子上有怪：拿牠掄一圈（怪越大掃越遠）' },
+  smash: { name: '砸地', shape: 'circle', fx: ['smash'], dmg: 24, vuln: 2, reach: 80, range: 64, dur: 0.46, hitAt: 0.18, cancel: 0.38, cd: 0.3, hitStop: 0.09, heavy: 1, tr: ['stun'], feel: '鏟子上有怪：把牠往前砸下去' },
+  pitdig: { name: '掘坑', shape: 'fan', fx: ['pit'], pit: 1, dmg: 10, range: 84, arc: 1.9, dur: 0.36, hitAt: 0.12, cancel: 0.3, hitStop: 0.03, tr: [], feel: '前面挖一個坑：把怪推進去就埋住' },
+  pitline: { name: '陷坑', shape: 'line', fx: ['pit'], pit: 3, dmg: 8, range: 220, width: 22, dur: 0.44, hitAt: 0.14, cancel: 0.36, cd: 0.3, hitStop: 0.03, tr: [], feel: '沿路挖三個坑' },
+  bspade: { name: '調息鏟', shape: 'fan', dmg: 12, range: 84, arc: 1.9, dur: 0.3, hitAt: 0.09, cancel: 0.22, kb: 30, hitStop: 0.04, tr: ['breath'], feel: '打中鏟起快點好' },
+  // 共用牌（share）：每個角色都拿得到；copy -1 抄前面那張、1 抄後面那張；back 打向背後
+  echo: { name: '回音', share: 1, shape: 'copy', copy: -1, dur: 0.3, tr: [], feel: '放在最強的那張後面' },
+  mirror: { name: '鏡像', share: 1, shape: 'copy', copy: 1, dur: 0.3, tr: [], feel: '放在最強的那張前面' },
+  backecho: { name: '倒影', share: 1, shape: 'copy', copy: -1, back: 1, dur: 0.3, tr: [], feel: '前面那張往背後再出一次' },
+};
+
+// ---------- 骨牌接法：每張牌左右兩端的顏色（左右兩個字，- 空白）----------
+//   哪一端有顏色照這張表；起始牌組照表上的顏色，獎勵、商店拿到的每一端重新隨機抽（rollEnds）
+//   有出招方式的牌（蓄力、突進、架勢、三段）只能當一串的開頭：左端空白。沒寫的兩端空白（基本牌、追身、埋設、搭箭、齊射）
+const ENDS = {
+  toss: '-R', stepcut: '-Y', parry: '-Y', pounce: '-Y', swat: '-Y', upper: 'R-', flurry: 'Y-', arcslash: 'Y-', relay: 'Y-', loadcut: 'Y-', breathcut: 'Y-',
+  zap: 'YY', thrust: 'BR', double: 'BR', storm: 'RB', whirl: 'RB',
+  bigcharge: '-B', tricut: '-B', quake: '-R', heavy: 'B-', gload: 'B-', gbreath: 'B-', allin: 'BB',
+  bigvial: '-R', signal: '-R', pullvial: '-R', knife: 'R-', fog: 'R-', primer: 'R-', plague: 'R-', breathvial: 'RR',
+  aimshot: '-R', scatter: '-R', backshot: '-R', bowcharge: '-R', quickdraw: '-R', frost: '-R',
+  icebloom: 'R-', twinshot: 'B-', relayshot: 'B-', icicle: 'B-', icebreak: 'B-', loadshot: 'B-', frostring: 'RB', pinshot: 'BR',
+  shieldup: '-B', maul: '-B', rift: '-R', shove: 'B-', wall: 'B-', crush: 'B-', wrath: 'B-', loadbash: 'B-', charge: '-R', spinshield: 'RB',
+  judge: '-B', smite: '-R', clamp: 'B-', bigwrench: 'B-', loadstaff: 'B-', breathstaff: 'B-', bind: 'R-', sanct: 'R-', scan: 'RB',
+  spade: '-R', dirt: '-R', trench: '-R', pitline: '-R', smash: 'R-', pitdig: 'R-', lspade: 'R-', bspade: 'R-', dspade: 'B-', stomp: 'RB',
+  echo: 'RR', mirror: 'BB', backecho: 'YY',
+};
+// 三種接法（後一張怎麼出：sim.js 的 LINK_AT）；same＝跟前一張同一下出（只有黃會變快）
+const LINKS = {
+//   col 牌邊的顏色（壓低、跟牌框同一套）、fx 戰鬥中跳字的顏色（亮，地板上看得到）
+//   fuse 融合時副牌怎麼接（都是同一下）
+  R: { name: '盡頭', col: '#b4472f', fx: '#ff7a52', text: '後一張在前一張打到的盡頭出', fuse: '在打到的盡頭' },
+  B: { name: '四方', col: '#3c6fa8', fx: '#6aa8ff', text: '以前一張出手的地方為中心，後一張往前後左右各出一次', fuse: '往前後左右各一次' },
+  Y: { name: '重疊', col: '#c39331', fx: '#ffcf4d', text: '後一張跟前一張同一下出', same: 1, fuse: '疊在同一個地方' },
+};
+// 兩端的小形狀（還沒有牌有）：同色接上、形狀也對上＝額外獎勵，效果寫在 sim.js 的 LINK_BONUS。id → 左右兩個字（- 沒有）
+const END_MARKS = {};
+// 一張牌現在的兩端 [左, 右]：翻面（c.fl）、倒轉那一輪（rev）都會左右對調；拿牌時出了變化的牌用自己的（c.e，見 END_VARIANTS）
+function cardEnds(c, rev, T = ENDS) {
+  const e = T === ENDS && c.e ? c.e : T[c.id] || '--';
+  return !!c.fl !== !!rev ? [e[1], e[0]] : [e[0], e[1]];
+}
+// 前一張的右端和後一張的左端對得上就接，回傳接上的字（顏色：ENDS；形狀：END_MARKS）
+//   一端可以是：- 空白、一個顏色、兩個顏色（半色：兩種都接；兩種都對上就回傳兩個字，兩種接法合在一起：sim.js 的 LINK_AT）、W 白端（接什麼都可以）
+function linkCol(a, b, rev, T = ENDS) {
+  return endMatch(cardEnds(a, rev, T)[1], cardEnds(b, rev, T)[0]);
+}
+function endMatch(r, l) {
+  if (r === '-' || l === '-') return null;
+  if (r === 'W' && l === 'W') return END_WW;
+  if (r === 'W') return l;
+  if (l === 'W') return r;
+  return [...r].filter(k => l.includes(k)).join('') || null;
+}
+const END_WW = 'R';   // 兩個白端碰在一起：照紅（盡頭）接
+// 拿牌時少見的變化（抽完顏色後再有 CFG.DECK.variant 的機會出一種；起始牌組沒有）：只改有顏色的那幾端，空白的不動
+//   （有出招方式的牌左端一定空白，見 ENDS 上面）。ok：這張牌能不能出這種；roll：回傳新的兩端 [左, 右]
+const END_COLS = Object.keys(LINKS);
+const END_VARIANTS = {
+  half: { name: '半色', text: '有一端兩種顏色都接；兩種都對上時兩種合在一起（例：送＋繞＝在盡頭往四方出）', ok: e => e.some(k => k !== '-'),
+    roll: e => { const i = pickEnd(e); e[i] += pick(END_COLS.filter(k => k !== e[i])); return e; } },
+  white: { name: '白端', text: '有一端是白的：接什麼顏色都可以', ok: e => e.some(k => k !== '-'),
+    roll: e => { e[pickEnd(e)] = 'W'; return e; } },
+};
+const pickEnd = e => pick([0, 1].filter(i => e[i] !== '-'));
+// 拿牌時抽兩端：有顏色的每一端隨機抽一色（空白的照舊），寫進牌（c.e）；再抽變化，抽到記是哪種（c.v，牌上標名字）
+function rollEnds(c) {
+  const e = [...(ENDS[c.id] || '--')].map(k => (k === '-' ? k : pick(END_COLS)));
+  if (e.every(k => k === '-')) return c;
+  c.e = e;
+  const L = Object.keys(END_VARIANTS).filter(v => END_VARIANTS[v].ok(e, c.id));
+  if (L.length && Math.random() < CFG.DECK.variant) { const v = pick(L); Object.assign(c, { e: END_VARIANTS[v].roll(e.slice()), v }); }
+  return c;
+}
+// 一端的說明（牌組面板的滑鼠提示）
+const linkName = col => [...col].map(k => LINKS[k].name).join('＋');
+const endName = e => e === '-' ? '空白' : e === 'W' ? '白' : linkName(e);
+const endTip = k => k === 'W' ? '白：接什麼顏色都可以' : [...k].map(x => `${LINKS[x].name}：${LINKS[x].text}`).join('／') + (k.length > 1 ? '（兩種都對上時合在一起）' : '');
+
+// ---------- 牌自己的效果（不是特性：融合給不了別張；行為在 sim.js 的 CARD_FX，同一個名字）：說明 ----------
+const CARD_OWN = {
+  swing: { text: () => '鏟子上有怪時，拿牠掄一圈（範圍多牠的 2 倍大小），牠也受傷' },
+  smash: { text: () => '鏟子上有怪時，把牠砸在圓圈中間（放下來，不用再拋）' },
+  pit: { text: d => `${d.pit > 1 ? `沿路挖 ${d.pit} 個坑` : '前面挖一個坑'}（留 ${K.pitLife} 秒，每人最多 ${K.pitMax} 個）。怪被推、被拋進坑就埋住 ${K.buryT} 秒，不能動也不能出招；王埋不住，走過去變慢` },
+  stone: { text: () => `盡頭冒出一塊墓碑（留 ${K.stoneLife} 秒，每人最多 ${K.stoneMax} 塊）：擋怪、擋子彈，衝撞撞上去會震一圈` },
 };
 
 // ---------- 特別配方：特定兩張融出有名字的招（拿掉 drop 這個特性、換成 add） ----------
@@ -159,15 +300,17 @@ const RECIPES = {
 };
 
 // ---------- 一張牌的招式資料（照形狀＋特性算，快取） ----------
-//   牌 c = { u 編號, id 種類, tr 特性, rc 特別配方 }
+//   牌 c = { u 編號, id 種類, tr 特性, rc 特別配方, fu 融進來的副牌 [{ id, tr }]（招式代號 c編號+第幾段） }
 const defCache = new Map();
+const hasFx = (d, f) => !!d && !!d.fx && d.fx.includes(f);
 function cardDef(c) {
   const ck = c.id + '|' + c.tr.join(',');
   if (defCache.has(ck)) return defCache.get(ck);
   const d = JSON.parse(JSON.stringify(CARDS[c.id]));
   delete d.feel; delete d.name;
-  if (d.shape === 'ring') d.arc = RING;
+  Object.assign(d, SHAPES[d.shape].fix);
   d.tr = c.tr.slice(); d.parts = [];
+  d.fx = [...new Set([d.mode, ...(d.fx || []), ...c.tr].filter(Boolean))];   // 效果名單：sim.js 的 CARD_FX 照名字跑（牌的底層）
   if (d.mode) MODES[d.mode].mod(d);   // 出招方式先算（三段的後兩下照特性改完之前的傷害，下面的特性再各自改）
   for (const t of c.tr) if (TRAITS[t] && TRAITS[t].mod) TRAITS[t].mod(d);
   // 打中後的那幾段一打中就排進 p.later（stepPlayer），接下一張、衝刺都不會吃掉
@@ -187,6 +330,10 @@ const counterDef = d => Object.assign({}, d, { dmg: Math.round(d.dmg * K.counter
 // 翻滾完的箭：變粗、推開（分裂箭：每道再分三道）
 const rolledDef = (d, rb) => Object.assign({}, d, { width: Math.round(d.width * rb.big), kb: Math.max(d.kb || 0, rb.kb), stun: Math.max(d.stun || 0, rb.kbStun), heavy: 1 },
   rb.split ? { dirs: (d.dirs || [0]).flatMap(o => [o - rb.split, o, o + rb.split]) } : null);
+// 齊射：搭著 n 支 → 每道箭再多 n 道，散開
+// 掄擊：拿鏟子上的怪掄一圈，n＝那隻的大小級數
+const swingDef = (d, n) => Object.assign({}, d, { shape: 'ring', arc: Math.PI * 2, range: d.range + 2 * n * K.swingStep, swung: n });
+const volleyDef = (d, n) => Object.assign({}, d, { dirs: (d.dirs || [0]).flatMap(o => Array.from({ length: n + 1 }, (_, i) => o + (i - n / 2) * K.volleySpread)), nocked: n });
 const heavyDef = d => Object.assign({}, d, { dmg: Math.round(d.dmg * K.heavyMul), kb: Math.max(d.kb || 0, K.kb), stun: Math.max(d.stun || 0, K.kbStun), heavy: 1 });
 
 // 這個人牌組裡的某一張
@@ -195,93 +342,166 @@ const findCard = (slot, u) => deckOf(slot).find(c => c.u === u) || null;
 const baseCard = id => ({ u: 0, id, tr: CARDS[id].tr.slice() });
 
 // 招式代號 → 招式資料（自己電腦和房主用同一個算法）
-const KEY_RE = /^(?:c(\d+)|b([a-z0-9]+))(?:\.p(\d+))?(?:~([0-4]))?([!*^%&]*)$/;   // ~ 蓄力幾格；結尾 ! 收尾、* 重箭、^ 先手、% 架勢反擊、& 翻滾完的箭
+const KEY_RE = /^c(\d+)(?:\+(\d))?(?:\.p(\d+))?(?:~([0-4]))?([!*^%&<]*)(?:#(\d))?$/;   // +n 融進來的第幾段；~ 蓄力幾格；! 收尾、* 重箭、^ 先手、% 架勢反擊、& 翻滾完的箭、< 打向背後（倒影）；#n 齊射時搭著幾支、掄擊時鏟子上那隻多大
 function moveDef(p, key) {
   if (!p || typeof key !== 'string') return null;
-  if (key === 'rmb') return rmbDef(p);
+  const rk = /^rmb(?:#(\d))?$/.exec(key);
+  if (rk) { const n = +(rk[1] || 0); return n <= K.loadMax ? rmbDef(p, n) : null; }
   const m = KEY_RE.exec(key);
   if (!m) return null;
-  const c = m[1] ? findCard(p.slot, +m[1]) : CARDS[m[2]] ? baseCard(m[2]) : null;
+  const c = findCard(p.slot, +m[1]);
   if (!c) return null;
-  const d = cardDef(c);
+  const f = m[2] != null ? (c.fu || [])[+m[2]] : c;
+  if (!f) return null;
+  const d = cardDef(f);
   if (m[3] != null) return d.parts[+m[3]] || null;
   let out = d;
-  if (m[4] != null) { if (!d.hold) return null; out = holdDef(out, +m[4]); }
-  if (m[5].includes('^')) { if (!d.lead) return null; out = leadDef(out); }
-  if (m[5].includes('%')) { if (!d.stance) return null; out = counterDef(out); }
+  if (m[4] != null) { if (!hasFx(d, 'hold')) return null; out = holdDef(out, +m[4]); }
+  if (m[5].includes('^')) { if (!hasFx(d, 'lead')) return null; out = leadDef(out); }
+  if (m[5].includes('%')) { if (!hasFx(d, 'stance')) return null; out = counterDef(out); }
   if (m[5].includes('*')) out = heavyDef(out);
   if (m[5].includes('!')) out = bigDef(out);
-  if (m[5].includes('&')) { const rb = rmbDef(p); if (!rb.keep || !d.shot) return null; out = rolledDef(out, rb); }
+  if (m[5].includes('<')) { if (!deckOf(p.slot).some(x => CARDS[x.id].back)) return null; out = Object.assign({}, out, { back: 1 }); }
+  const amp = (m[5].match(/&/g) || []).length;   // 翻滾完的箭：& 的個數－1＝那次翻滾用掉幾層蓄右鍵
+  if (amp) { const rb = rmbDef(p, Math.min(K.loadMax, amp - 1)); if (!rb.keep || !d.shot) return null; out = rolledDef(out, rb); }
+  if (m[6] != null) {
+    const n = +m[6];
+    if (hasFx(d, 'volley') && n >= 1 && n <= K.nockMax) out = volleyDef(out, n);
+    else if (hasFx(d, 'swing') && n >= 1) out = swingDef(out, n);
+    else return null;
+  }
   return out;
 }
 
 // ---------- 說明（從數字產生） ----------
-const cardName = c => (c.rc ? RECIPES[c.rc].name : CARDS[c.id].name) + (c.tr.length > CARDS[c.id].tr.length && !c.rc ? '＋' : '');
+const SHARED_CARDS = Object.keys(CARDS).filter(id => CARDS[id].share);
+const cardName = c => (c.rc ? RECIPES[c.rc].name : CARDS[c.id].name) + (c.fu || []).map(f => '＋' + CARDS[f.id].name).join('');
 const traitNames = c => c.tr.map(t => TRAITS[t].name);
+// 照順序讀就是這一刀：打哪裡、多痛 → 上什麼狀態 → 這張自己的效果 → 怎麼出 → 特性 → 出完要多等
 function cardText(c) {
-  const d = cardDef(c), out = [`${SHAPES[d.shape].text(d)}，傷害 ${d.dmg}`];
-  if (d.mode) out.unshift(`${MODES[d.mode].name}：${MODES[d.mode].text(d)}`);
+  const d = cardDef(c), S = CFG.STATUS, out = d.copy ? [SHAPES.copy.text(d)] : hasFx(d, 'nock') ? [] : [`${SHAPES[d.shape].text(d)}，傷害 ${d.dmg}`];
+  if (d.vuln && !c.tr.includes('vuln')) out.push(`易傷 ${d.vuln} 秒`);   // 特性給的易傷，特性那條會寫
   if (d.poison) out.push(`中毒 +${d.poison} 層`);
+  if (d.shock) out.push(`帶電 ${d.shock} 秒（牠受傷時，身邊帶電的怪分到 ${Math.round(S.shock.share * 100)}%）`);
+  if (d.chill) out.push(`冰冷 +${d.chill} 層（每層慢 ${Math.round(S.chill.slow * 100)}%，疊到 ${S.chill.max} 層凍住 ${S.chill.freeze} 秒）`);
   if (d.weak) out.push(`虛弱 ${d.weak} 秒`);
-  if (d.breakShield) out.push(`破盾：從正面打到骷髏盾兵，把牠打暈 ${d.stun || 1} 秒、盾放下`);
-  if (d.stone) out.push(`盡頭冒出一塊墓碑 ${K.stoneLife} 秒：擋怪、擋子彈，衝撞撞上去會震一圈；每人最多 ${K.stoneMax} 塊`);
+  if (d.breakShield) out.push(`破盾：從正面打到骷髏盾兵，牠暈 ${d.stun || 1} 秒、盾放下`);
+  for (const f of CARDS[c.id].fx || []) out.push(CARD_OWN[f].text(d));
+  if (d.mode) out.push(`${MODES[d.mode].name}：${MODES[d.mode].text(d)}`);
   for (const t of c.tr) out.push(`${TRAITS[t].name}：${TRAITS[t].text(d)}`);
+  if (d.cd) out.push(`出完多等 ${d.cd} 秒才能出下一張`);
+  for (const f of c.fu || []) out.push(`同一下${[...f.col].map(k => LINKS[k].fuse).join('、')}接${CARDS[f.id].name}：${cardText({ id: f.id, tr: f.tr })}`);
   return out.join('；');
 }
 
 // ---------- 融合 ----------
-//   主牌給形狀；主牌的特性＋副牌的特性（形狀不合的不加、重複的不加），最多 maxTr 個；兩張（三融：三張）變一張
-//   特別配方：兩張剛好是配方的那兩種，就換成配方的特性
-function fuseResult(main, subs, maxTr) {
-  const shape = CARDS[main.id].shape, tr = main.tr.slice();
-  let rc = main.rc || null;
-  if (subs.length === 1 && main.id !== subs[0].id) for (const [id, rcp] of Object.entries(RECIPES)) if (rcp.cards.includes(main.id) && rcp.cards.includes(subs[0].id) && TRAITS[rcp.add].on.includes(shape)) rc = id;
-  for (const s of subs) for (const t of s.tr) if (!tr.includes(t) && TRAITS[t].on.includes(shape)) tr.push(t);
-  if (rc && !main.rc) {
-    const rcp = RECIPES[rc], i = tr.indexOf(rcp.drop);
-    if (i >= 0) tr.splice(i, 1);
-    tr.unshift(rcp.add);   // 配方的特性排前面：超過上限時先被留下
+//   跟骨牌接起來一樣：前一張的右端和副牌的左端對上的顏色（現在的兩端，翻面、變化都算）決定副牌怎麼接，同一下打出來
+//   （sim.js 的 fuseNext：紅在打到的盡頭、藍往前後左右、黃疊在同一個地方）；對不上不能融。融好的牌左端照主牌、右端照最後一段
+//   一張牌最多 cap 段（主牌算一段；CFG.CARD.fuseMax，三融 +1）；副牌本身融過的照順序一起搬過來；兩張（三融：三張）變一張
+//   特別配方：兩張剛好是配方的那兩種，照配方換特性（不接段、不看顏色）
+//   回傳 { id, tr, rc, fu: [{ id, tr, col 跟上一段接上的顏色 }], e 新的兩端（null：不變）, bad 第幾張副牌顏色對不上 }
+function fuseResult(main, subs, cap) {
+  if (subs.length === 1 && !main.rc && main.id !== subs[0].id) for (const [id, rcp] of Object.entries(RECIPES)) {
+    if (!rcp.cards.includes(main.id) || !rcp.cards.includes(subs[0].id) || !TRAITS[rcp.add].on.includes(CARDS[main.id].shape)) continue;
+    return { id: main.id, tr: [rcp.add, ...main.tr.filter(t => t !== rcp.drop)], rc: id, fu: main.fu || [], e: null, bad: -1 };
   }
-  return { id: main.id, tr: tr.slice(0, maxTr), rc };
+  const fu = (main.fu || []).slice(), left = cardEnds(main)[0];
+  let right = cardEnds(main)[1], bad = -1;
+  for (const [i, s] of subs.entries()) {
+    const [sl, sr] = cardEnds(s), col = endMatch(right, sl);
+    if (!col) { bad = i; break; }
+    fu.push({ id: s.id, tr: s.tr.slice(), col }, ...(s.fu || []));
+    right = sr;
+  }
+  return { id: main.id, tr: main.tr.slice(), rc: main.rc || null, fu: fu.slice(0, cap - 1), e: [left, right], bad };
 }
-// 能不能融：主牌特性還沒滿，而且融完會多東西（不然只是少一張牌）
-function canFuse(main, subs, maxTr) {
+// 能不能融：副牌要能接在後面（有出招方式、搭箭、追身的不行：它們的出手方式就是那張牌的玩法）、照抄的牌不行；顏色要一路對上；融完要多東西（段數滿了只是少一張牌）
+function canFuse(main, subs, cap) {
   if (!main || !subs.length || subs.some(s => !s || s.u === main.u) || new Set(subs.map(s => s.u)).size !== subs.length) return false;
-  if (main.tr.length >= maxTr) return false;
-  const r = fuseResult(main, subs, maxTr);
-  return r.tr.length > main.tr.length || (!!r.rc && !main.rc);
+  if ([main, ...subs].some(x => CARDS[x.id].copy) || hasFx(cardDef(main), 'nock') || !subs.every(canTrail)) return false;
+  const r = fuseResult(main, subs, cap);
+  return r.bad < 0 && (r.fu.length > (main.fu || []).length || (!!r.rc && !main.rc));
 }
 
 // ---------- 牌堆（自己電腦） ----------
-//   p.pile = [{ u, last }]：照牌組排的順序一張一張翻，翻完一輪接回第一張（每輪最後一張標 last，收尾用）；停手不會從頭來
-//   牌組改了（排順序、拿牌、融合、刪牌、送人）：從第一張重新開始（自己排的順序才對得上）
+//   p.pile = [{ u, last, first, i, n }]：照牌組排的順序一張一張翻，翻完一輪接回第一張（每輪最後一張標 last，收尾用）；停手 CFG.DECK.reset 秒回到第一張（stepPlayer）
+//   牌組改了（排順序、翻面、拿牌、融合、刪牌）：從第一張重新開始（自己排的順序才對得上）
 function fillPile(p, n) {
-  const deck = deckOf(p.slot), sig = deck.map(c => c.u).join();
-  if (p.pileSig !== sig) { p.pile = []; p.pileSig = sig; }
+  const deck = deckOf(p.slot), sig = deck.map(c => c.u + (c.fl ? '~' : '')).join();
+  if (p.pileSig !== sig) { resetPile(p); p.pileSig = sig; }
   if (!deck.length) return;
   while (p.pile.length < n) {
     const L = deck.map(c => ({ u: c.u, last: false, first: false }));
-    L[L.length - 1].last = true; L[0].first = true;
-    p.pile.push(...L);
+    let rev = false;
+    if (hasRelic(p.slot, 'reverse')) { if (p.pileRev) { L.reverse(); rev = true; } p.pileRev = !p.pileRev; }
+    const extra = (hasRelic(p.slot, 'twin') ? 1 : 0) + (hasRelic(p.slot, 'grow') ? Math.min(CFG.DECK.growMax, p.laps || 0) : 0);
+    for (let i = 0; i < extra; i++) L.splice(1, 0, { u: L[0].u, last: false, first: false });
+    const M = chainUp(p.slot, L, rev);
+    M[M.length - 1].last = true; M[0].first = true;
+    M.forEach((x, i) => { x.i = i; x.n = M.length; });   // 這一輪的第幾張、一輪幾張（畫面用；雙起手、增生會比牌組長，接成一串會比較短）
+    p.pile.push(...M);
   }
 }
-// 接下來的幾張（預覽用）：[{ card, key, big 收尾, hv 重箭, ld 先手 }]
-function peekCards(p, n) {
-  fillPile(p, n);
-  const out = p.force ? [{ card: baseCard(p.force), key: 'b' + p.force, big: false }] : [];
-  for (const x of p.pile) {
-    if (out.length >= n) break;
-    const c = findCard(p.slot, x.u), big = x.last && hasRelic(p.slot, 'finale'), hv = x.last && !!c && c.tr.includes('heavyshot'), ld = x.first && !!c && c.tr.includes('lead');
-    out.push({ card: c, key: 'c' + x.u + (ld ? '^' : '') + (hv ? '*' : '') + (big ? '!' : ''), big, hv, ld });
+// 從第一張重新開始（停手、歸位）：倒轉也回到正著翻
+function resetPile(p) { p.pile = []; p.pileRev = false; }
+// 拿掉最上面一張；翻完一輪記一圈（增生用，換房間歸零）
+function takeTop(p) {
+  const x = p.pile.shift();
+  if (x && x.last) p.laps = (p.laps || 0) + 1;
+}
+// 接成一串：一輪從第一張往後看，前一張的右端和後一張的左端同色就接上，最多 CFG.DECK.chainMax 張；一輪的最後一張不接下一輪
+//   接進來的那幾張（mu：[{ u, col }]）這一輪不再單獨翻。兩端看牌組裡那張自己的（照抄的牌照它自己的顏色）；
+//   接在後面的不能是有出招方式的、搭箭（照抄抄到的也算）：它們的出手方式就是那張牌的玩法
+const playedCard = (slot, u) => { const c = findCard(slot, u); return c && CARDS[c.id].copy ? copyTarget(slot, c) : c; };
+const canTrail = c => { if (!c) return false; const d = cardDef(c); return !d.mode && !hasFx(d, 'nock') && !hasFx(d, 'chase'); };
+function chainUp(slot, L, rev) {
+  const out = [];
+  for (let i = 0; i < L.length; i++) {
+    const x = L[i];
+    out.push(x);
+    if (!playedCard(slot, x.u)) continue;
+    while (i + 1 < L.length && 1 + (x.mu || []).length < CFG.DECK.chainMax) {
+      const a = findCard(slot, (x.mu ? x.mu[x.mu.length - 1] : x).u), b = findCard(slot, L[i + 1].u), col = a && b && a.u !== b.u && linkCol(a, b, rev);
+      if (!col || !canTrail(playedCard(slot, b.u))) break;
+      (x.mu = x.mu || []).push({ u: b.u, col, bonus: linkCol(a, b, rev, END_MARKS) });
+      i++;
+    }
   }
   return out;
 }
-// 翻一張：被打中換來的格擋斬（反擊架式）先出
+// 牌組面板：照牌組排的順序（不算遺物改的順序），第 i 張跟第 i+1 張接上的顏色（沒接上 null）；order：拖曳中還沒放下的順序（牌的 u）
+function deckLinks(slot, order) {
+  const D = order ? order.map(u => findCard(slot, u)).filter(Boolean) : deckOf(slot), out = D.map(() => null), at = new Map(D.map((c, i) => [c.u, i]));
+  for (const x of chainUp(slot, D.map(c => ({ u: c.u })), false)) for (const m of x.mu || []) out[at.get(m.u) - 1] = m.col;
+  return out;
+}
+// 照抄的牌抄誰：照牌組排的位置往前（-1）或往後（1）找第一張不是照抄的；整副都是照抄的就沒有
+function copyTarget(slot, c) {
+  const deck = deckOf(slot), dir = CARDS[c.id].copy, n = deck.length;
+  let i = deck.indexOf(c);
+  for (let k = 1; k < n; k++) { const o = deck[((i + dir * k) % n + n) % n]; if (!CARDS[o.id].copy) return o; }
+  return null;
+}
+// 接下來的幾張（預覽用）：[{ card, via 照抄的那張, key, links 接在後面的 [{ card, via, key, col 接上的顏色, bonus 形狀也對上 }], big 收尾, hv 重箭, ld 先手, last 一輪的最後一張 }]
+function peekCards(p, n) {
+  fillPile(p, n);
+  const out = [];
+  for (const x of p.pile) {
+    if (out.length >= n) break;
+    const own = findCard(p.slot, x.u), via = own && CARDS[own.id].copy ? own : null, c = via ? copyTarget(p.slot, via) : own;
+    const big = x.last && hasRelic(p.slot, 'finale'), hv = x.last && !!c && hasFx(cardDef(c), 'heavyshot'), ld = x.first && !!c && hasFx(cardDef(c), 'lead');
+    const links = (x.mu || []).map(m => { const mo = findCard(p.slot, m.u), mv = mo && CARDS[mo.id].copy ? mo : null, mc = mv ? copyTarget(p.slot, mv) : mo;
+      return mc && { card: mc, via: mv, col: m.col, bonus: m.bonus, key: 'c' + mc.u + (mv && CARDS[mv.id].back ? '<' : '') }; }).filter(Boolean);
+    out.push({ card: c, via, links, key: c ? 'c' + c.u + (ld ? '^' : '') + (hv ? '*' : '') + (big ? '!' : '') + (via && CARDS[via.id].back ? '<' : '') : null, big, hv, ld, last: x.last });
+  }
+  return out;
+}
+// 翻一張
 function drawCard(p) {
   const next = peekCards(p, 1)[0];
   if (!next) return null;
-  if (p.force) p.force = null; else p.pile.shift();
+  takeTop(p);
   return next;
 }
 // 跳過下一張（閃身）
-function skipCard(p) { fillPile(p, 1); if (p.force) p.force = null; else p.pile.shift(); }
+function skipCard(p) { fillPile(p, 1); takeTop(p); }

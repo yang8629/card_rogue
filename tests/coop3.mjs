@@ -46,18 +46,19 @@ check(st.every(s => s.screen === 'fight' && s.n === 3 && s.room === 'start'), '�
 // 三個人各自走進同一個門（每個人只帶自己過去）
 await wait(800);
 const d1 = await host.evaluate(() => openDoors(myRoom()).find(d => Run.rooms[myRoom().doors[d]].kind === 'fight'));
-for (const pg of all) await pg.evaluate(d => { const p = playerBySlot(Net.mySlot), dp = doorEnd(d); p.x = dp.x; p.y = dp.y; }, d1);
+for (const pg of all) await pg.evaluate(d => { const p = playerBySlot(Net.mySlot), dp = doorEnd(myRoom(), d); p.x = dp.x; p.y = dp.y; }, d1);
 await wait(1500);
 const rm = await Promise.all(all.map(pg => pg.evaluate(() => myRoom().kind + ':' + myRoom().id)));
 check(rm.every(x => x === rm[0] && x.startsWith('fight')), '三人走進門 → 三邊都到戰鬥房：' + rm.join(','));
 
 // 兩個隊友都打得到怪（隊友自己移到定點，房主在旁邊放一隻不會動的硬怪）
 await host.evaluate(() => { { const r = fightRoom(); r.step = ROOM_FLOW[r.kind].indexOf('intro'); W.stepOn = true; W.stepT = -1e9; } W.enemies = []; W.pending = []; ENEMIES.mite.speed = 0; ENEMIES.mite.dmg = 0; for (const p of W.players) p.inv = 99; });
-const toScreen = (pg, x, y) => pg.evaluate((x, y) => R.toScreen(x, y), x, y);
+// (x, y)：打架那間裡面的位置
+const toScreen = (pg, x, y) => pg.evaluate((x, y) => { const at = inRoom(fightRoom(), x, y); return R.toScreen(at.x, at.y); }, x, y);
 for (const [pg, slot, y] of [[m2, 2, 400], [m3, 3, 800]]) {
-  await pg.evaluate(y => { const p = playerBySlot(Net.mySlot); p.x = 800; p.y = y; }, y);
+  await pg.evaluate(y => { Object.assign(playerBySlot(Net.mySlot), inRoom(myRoom(), 800, y)); }, y);
   await wait(400);
-  await host.evaluate((slot, y) => { const e = spawnEnemy('mite', 860, y); e.hp = e.maxhp = 3000; e.spawnT = 0; e.id = 700 + slot; }, slot, y);
+  await host.evaluate((slot, y) => { const at = inRoom(fightRoom(), 860, y), e = spawnEnemy('mite', at.x, at.y); e.hp = e.maxhp = 3000; e.spawnT = 0; e.id = 700 + slot; }, slot, y);
   await wait(600);
   const sc = await toScreen(pg, 860, y);
   await pg.mouse.move(sc.x, sc.y); await pg.mouse.down(); await wait(1100); await pg.mouse.up(); await wait(500);
@@ -70,18 +71,18 @@ await wait(800 + 1000 * 2.2);
 // 寶箱：2P 開了選牌，3P 還沒開、自己的寶箱還在
 await host.evaluate(() => { const r = Run.rooms.find(x => x.kind === 'chest'); for (const s of Run.order) Run.offers[s] = []; for (const q of W.players) enterRoom(q, r.id, null); });
 await wait(900);
-await m2.evaluate(() => { const p = playerBySlot(2); p.x = A.w / 2; p.y = A.h / 2 + 50; });
+await m2.evaluate(() => { const p = playerBySlot(2), c = roomMid(myRoom()); p.x = c.x; p.y = c.y + 50; });
 await wait(300);
 await m2.keyboard.press('e'); await wait(700);
 await m2.evaluate(() => document.querySelector('[data-pick="0,0"]').click()); await wait(700);
 const ch = await m3.evaluate(() => ({ used2: !!myRoom().used[2], used3: !!myRoom().used[3], d2: deckOf(2).length, start: CHARS[Run.chars[2]].start.reduce((t, [, n]) => t + n, 0), offers3: Run.offers[3].length }));
 check(ch.used2 && !ch.used3 && ch.d2 === ch.start + 1 && ch.offers3 === 0, '2P 開寶箱選了牌，3P 那邊看到 2P 牌組多一張、自己的寶箱還沒開：' + JSON.stringify(ch));
-await m2.keyboard.press('Escape'); await wait(300);
+if (await m2.evaluate(() => RoomUI.on)) await m2.keyboard.press('Escape'); await wait(300);
 
 // 牌組（Tab）：看得到隊友，但沒有送牌
 await m2.keyboard.press('Tab'); await wait(400);
 check(await m2.evaluate(() => document.querySelectorAll('.mate-card').length === 2 && !document.querySelector('[data-mode="give"],[data-give]')), '2P 的牌組畫面看得到兩個隊友、沒有送牌按鈕');
-await m2.keyboard.press('Escape');
+if (await m2.evaluate(() => RoomUI.on)) await m2.keyboard.press('Escape');
 
 // 王的血量照人數；兩層打完三邊都看到結算
 await host.evaluate(() => { const r = Run.rooms.find(x => x.kind === 'boss'); for (const q of W.players) enterRoom(q, r.id, null); });
@@ -91,7 +92,7 @@ check(bh.hp === bh.want, '3 人時蟲母的血量：' + JSON.stringify(bh));
 await host.evaluate(() => { W.boss.hp = 0; });
 await wait(800);
 // 跳洞的人要先把遺物選完（沒選踩洞會跳出選牌畫面）；2P、3P 沒選的跟著到下一層
-await host.evaluate(() => { while (Run.offers[1].length) runOp(1, { k: 'pick', n: 0, c: 0 }); RoomUI.close(); const p = playerBySlot(1); p.x = A.w / 2; p.y = A.h / 2; });
+await host.evaluate(() => { while (Run.offers[1].length) runOp(1, { k: 'pick', n: 0, c: 0 }); RoomUI.close(); Object.assign(playerBySlot(1), roomMid(myRoom())); });
 await wait(3600);
 const fl = await Promise.all(all.map(pg => pg.evaluate(() => Run.floor + ':' + myRoom().kind)));
 check(fl.every(x => x === '1:start'), '房主跳進洞 → 三邊都到第 2 層：' + fl.join(','));

@@ -16,7 +16,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const log = [];
 const note = (k, v) => { if (process.env.SHOT_LOG) console.log(k, v); log.push(`${k}：${typeof v === 'string' ? v : JSON.stringify(v)}`); };
 
-const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--allow-file-access-from-files'], defaultViewport: { width: 1440, height: 900 } });
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--allow-file-access-from-files'], defaultViewport: { width: 1440, height: 900, deviceScaleFactor: +(process.env.DPR || 1) } });   // DPR=2：照高解析螢幕截
 const page = await browser.newPage();
 const errors = [];
 page.on('pageerror', e => errors.push(String(e)));
@@ -24,6 +24,20 @@ page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
 const shot = name => page.screenshot({ path: path.join(OUT, name + '.png') });
 await page.goto(GAME); await wait(600);
 await shot('1_選單');
+// 初始畫面也開得到圖鑑
+await page.click('#codexBtn'); await wait(200);
+await shot('1c_圖鑑');
+note('初始畫面的圖鑑', await page.evaluate(() => ({ on: Codex.on, cards: document.querySelectorAll('#codex .card').length })));
+await page.keyboard.press('Escape'); await wait(150);
+if (await page.evaluate(() => Codex.on)) note('錯誤', '初始畫面的圖鑑按 Esc 關不掉');
+// 設定：左上角按鈕打開；選「關」音效就關、記住；Esc 關掉
+await page.click('#setBtn'); await wait(200);
+await shot('1b_設定');
+await page.evaluate(() => document.querySelector('#settings [data-set="0"][data-v="1"]').click());
+note('設定', await page.evaluate(() => ({ mute: Sfx.mute, saved: localStorage.getItem('deckstrike.mute') })));
+await page.evaluate(() => document.querySelector('#settings [data-set="0"][data-v="0"]').click());
+await page.keyboard.press('Escape'); await wait(150);
+note('設定關掉', await page.evaluate(() => ({ open: Settings.on, mute: Sfx.mute })));
 await page.click('#solo');
 await page.click(`[data-char="${CH}"]`); await wait(300);
 // 選角色同一個畫面：下面是選中角色的說明和照流派分的牌池；網頁不能捲、出發固定在最下面
@@ -34,11 +48,13 @@ if (lobby.scroll || !lobby.goInView) note('錯誤', '選角色畫面會捲動，
 await shot('2_選角色');
 await page.click('#go'); await wait(1200);
 await shot('3_起點');
+// 地面圖集（每層一張）：之後換手繪圖的範本
+for (const [k, url] of await page.evaluate(() => FLOOR_LOOK.map((L, k) => [k + 1, tileSet(L).cv.toDataURL()]))) fs.writeFileSync(path.join(OUT, `tileset_${k}.png`), Buffer.from(url.split(',')[1], 'base64'));
 note('起點', await page.evaluate(() => ({ room: myRoom().kind, doors: openDoors(myRoom()), deck: deckOf(1).map(cardName).join('、') })));
 
 // 站到某個門外走道的另一頭（＝走過去），等自己換到隔壁
 async function walkDoor(d) {
-  await page.evaluate(d => { const me = playerBySlot(1), dp = doorEnd(d); me.x = dp.x; me.y = dp.y; }, d);
+  await page.evaluate(d => { const me = playerBySlot(1), dp = doorEnd(myRoom(), d); me.x = dp.x; me.y = dp.y; }, d);
   await wait(900);
 }
 // 朝最近的敵人打：每 0.12 秒對準一次，按住左鍵；偶爾右鍵
@@ -73,6 +89,8 @@ await page.evaluate(() => { playerBySlot(1).inv = 4; });
 await wait(1500);
 await fight(2500);
 await shot('4_戰鬥_翻牌');
+// 角色和怪做過的圖（身體、武器、怪）：之後換手繪圖的範本
+for (const [name, url] of await page.evaluate(() => [['hero', 'hb|'], ['weapon', 'hw|'], ['monster', 'm|']].map(([n, p]) => [n, spriteSheet(p).toDataURL()]))) fs.writeFileSync(path.join(OUT, `sprites_${name}.png`), Buffer.from(url.split(',')[1], 'base64'));
 // 升級：經驗差一點，打死一隻房間的怪 → 升級的大字、左下 Lv 和經驗條；三選一排著，打完這間才跳出來
 note('升級', await page.evaluate(() => {
   const e = W.enemies.find(x => !x.dead && x.xp);
@@ -82,11 +100,27 @@ note('升級', await page.evaluate(() => {
 }));
 await wait(250);
 await shot('4c_升級');
-// 連擊：存了 3 層、下一張是重斬（腳下的格子、下一招寫多打幾點）
-await page.evaluate(() => { const me = playerBySlot(1); me.pile = []; skipCard(me); skipCard(me); me.chain = 3; me.inv = 4; });
+// 連擊：存了 3 層、下一張是重斬（下方左鍵牌上面的格子、下一招寫多打幾點）；蓄右鍵 2 層畫在右鍵上面
+await page.evaluate(() => { const me = playerBySlot(1); me.pile = []; skipCard(me); skipCard(me); me.chain = 3; me.load = CHARS[me.char].rmb.grow ? 2 : 0; me.inv = 4; });
 await wait(150);
 await shot('4b_連擊');
 note('連擊', await page.evaluate(() => ({ chain: playerBySlot(1).chain, next: cardName(peekCards(playerBySlot(1), 1)[0].card) })));
+// Esc 選單：單人時遊戲停住（W.t 不動），再按 Esc 繼續
+await page.keyboard.press('Escape'); await wait(150);
+const t0 = await page.evaluate(() => W.t); await wait(400);
+note('Esc 暫停', await page.evaluate(t0 => ({ menu: GameMenu.on, stopped: W.t === t0 }), t0));
+await shot('4d_Esc選單');
+// 圖鑑：先開自己的角色，再切到遺物；Esc 回到選單
+await page.evaluate(() => document.querySelector('#pause [data-go="codex"]').click()); await wait(200);
+await shot('4e_圖鑑_角色');
+await page.evaluate(() => document.querySelector('#codex [data-tab="relics"]').click()); await wait(200);
+await shot('4f_圖鑑_遺物');
+note('圖鑑', await page.evaluate(() => ({ tabs: [...document.querySelectorAll('#codex [data-tab]')].map(b => b.textContent).join('、'), relics: document.querySelectorAll('#codex .relic').length })));
+await page.keyboard.press('Escape'); await wait(150);
+if (!(await page.evaluate(() => !Codex.on && GameMenu.on))) note('錯誤', '圖鑑按 Esc 沒有回到選單');
+if (!(await page.evaluate(t0 => GameMenu.on && W.t === t0, t0))) note('錯誤', 'Esc 沒有暫停');
+await page.keyboard.press('Escape'); await wait(300);
+if (await page.evaluate(t0 => GameMenu.on || W.t === t0, t0)) note('錯誤', '再按 Esc 沒有繼續');
 note('戰鬥房', await page.evaluate(() => ({ room: myRoom().kind, left: W.enemies.length + W.pending.length, played: W.stats[1].played })));
 await killAll(); await wait(600);
 // 清完：Tab 面板（獎勵、牌組）
@@ -95,55 +129,156 @@ await page.mouse.move(400, 500);
 await page.waitForFunction(() => RoomUI.on, { timeout: 5000 }).catch(() => {});   // 有獎勵：房間收尾演完，選牌畫面自己跳出來
 note('打完自己跳出選牌', await page.evaluate(() => RoomUI.on));
 await shot('5_清完_自己跳出選牌');
-note('獎勵', await page.evaluate(() => Run.offers[1].map(o => o.list.map(c => o.k === 'card' ? cardName(c) : RELICS[c].name).join('／'))));
+note('獎勵', await page.evaluate(() => Run.offers[1].map(o => o.list.map(c => o.k === 'relic' ? RELICS[c].name : c.up ? RMB_UPS[c.up].name : cardName(c)).join('／'))));
 await page.evaluate(() => document.querySelector('[data-pick="0,0"]').click()); await wait(300);
-// 拖曳排順序：把剛拿到的（最後一張）拖到第一張前面（送瀏覽器真的拖曳事件）
+// 拖曳排順序：用滑鼠把剛拿到的（最後一張）拖到第一張前面；拖到一半截一張（牌浮起來、原位留空位）
 {
   const before = await page.evaluate(() => deckOf(1).map(c => cardName(c)).join('→'));
-  await page.evaluate(() => {
-    const S = [...document.querySelectorAll('.slotw.drag')], from = S[S.length - 1], to = S[0], dt = new DataTransfer(), r = to.getBoundingClientRect();
-    const ev = (el, type) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt, clientX: r.left + 4, clientY: r.top + 20 }));
-    ev(from, 'dragstart'); ev(to, 'dragover'); ev(to, 'drop'); ev(from, 'dragend');
-  });
-  await wait(300);
+  const [from, to] = await page.evaluate(() => { const S = [...document.querySelectorAll('.slotw.drag')], c = x => { const r = x.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.left]; }; return [c(S[S.length - 1]), c(S[0])]; });
+  await page.mouse.move(from[0], from[1]); await page.mouse.down();
+  for (let i = 1; i <= 12; i++) { await page.mouse.move(from[0] + (to[2] + 8 - from[0]) * i / 12, from[1] - 30 * Math.sin(Math.PI * i / 12)); await wait(16); }
+  await wait(250);
+  await shot('5c_拖曳中');
+  await page.mouse.up(); await wait(300);
   await shot('5b_拖曳排順序');
-  note('排順序', { before, after: await page.evaluate(() => deckOf(1).map(c => cardName(c)).join('→')), next: await page.evaluate(() => cardName(peekCards(playerBySlot(1), 1)[0].card)) });
+  const after = await page.evaluate(() => deckOf(1).map(c => cardName(c)).join('→'));
+  note('排順序', { before, after, next: await page.evaluate(() => cardName(peekCards(playerBySlot(1), 1)[0].card)) });
+  if (after === before) note('錯誤', '拖曳之後順序沒變');
 }
-await page.keyboard.press('Tab'); await wait(200);
+// 共用牌（照抄別張）：插進牌組看牌面；關掉面板後看腳下「下一張」寫抄的是誰；最前面的突刺→迴旋→連刺顏色接上（紅、藍色塊）
+await page.evaluate(() => { const D = Run.decks[1]; D.unshift(makeCard('mirror')); D.unshift(makeCard('thrust'), makeCard('whirl'), makeCard('double')); D.splice(3, 0, makeCard('echo')); D.push(makeCard('backecho')); Run.changed(); });
+await wait(400);
+await shot('5d_共用牌_照抄');
+note('共用牌', await page.evaluate(() => deckOf(1).map(c => cardName(c)).join('→') + '｜下一張：' + (p => { const n = peekCards(p, 1)[0]; return (n.via ? cardName(n.via) + '・' : '') + cardName(n.card); })(playerBySlot(1))));
+{ // 翻面：點迴旋上面的 ⇄，突刺接不上迴旋（迴旋接連刺變成開頭）；再點一次翻回來
+  const lk = () => page.evaluate(() => deckLinks(1).slice(0, 3).map(x => x || '-').join(''));
+  const before = await lk(), u = await page.evaluate(() => deckOf(1)[1].u);
+  await page.evaluate(u => document.querySelector(`[data-flip="${u}"]`).click(), u); await wait(300);
+  const flipped = await lk(); await shot('5d2_翻面');
+  await page.evaluate(u => document.querySelector(`[data-flip="${u}"]`).click(), u); await wait(300);
+  note('翻面', { before, flipped, back: await lk() });
+  if (before !== 'RB-' || flipped === before || await lk() !== before) note('錯誤', '翻面之後接法沒變');
+}
+{ // 拖曳預告：把連刺拖到突刺前面還沒放下（連刺接不上突刺、突刺還接迴旋），接縫照新位置先亮；拖回原位放下，順序不變
+  const lk = () => page.evaluate(() => deckLinks(1).slice(0, 3).map(x => x || '-').join(''));
+  const pos = i => page.evaluate(i => { const r = document.querySelectorAll('.slotw.drag')[i].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.left]; }, i);
+  const [from, to] = [await pos(2), await pos(0)];
+  await page.mouse.move(from[0], from[1]); await page.mouse.down();
+  for (let i = 1; i <= 10; i++) { await page.mouse.move(from[0] + (to[2] + 8 - from[0]) * i / 10, from[1] - 20 * Math.sin(Math.PI * i / 10)); await wait(16); }
+  await wait(300);
+  const pre = await page.evaluate(() => [...document.querySelectorAll('#panel .slotw')].slice(0, 3).map(x => { const j = x.querySelector('.cj.pre'); return j && getComputedStyle(j).display !== 'none' ? 'x' : '-'; }).join(''));
+  await shot('5d3_拖曳預告');
+  for (let i = 1; i <= 10; i++) { await page.mouse.move(to[2] + 8 + (from[0] - to[2] - 8) * i / 10, from[1]); await wait(16); }
+  await wait(250); await page.mouse.up(); await wait(300);
+  note('拖曳預告', { pre, after: await lk() });
+  if (pre !== '-x-' || await lk() !== 'RB-') note('錯誤', '拖曳中的接縫沒有照新位置預告');
+}
+{ // 兩端的變化：踏步斬接左端白的迴旋（黃）；連刺右端半色藍黃，接連閃左黃（黃）；最後的突刺半色沒接上。暫時換一副牌看，看完換回來
+  const got = await page.evaluate(() => {
+    const D = Run.decks[1], mk = (id, e, v) => Object.assign(makeCard(id), e ? { e, v } : {});
+    window._keep = D.slice(); D.length = 0; D.push(mk('stepcut'), mk('whirl', ['W', 'B'], 'white'), mk('upper', ['R', 'R']), mk('double', ['B', 'BY'], 'half'), mk('flurry'), mk('thrust', ['B', 'RY'], 'half'), (c => Object.assign(c, (r => ({ fu: r.fu, e: r.e }))(fuseResult(c, [makeCard('whirl')], 9))))(mk('thrust')));
+    Run.changed(); RoomUI.refresh();
+    return { lk: deckLinks(1).map(x => x || '-').join('') };
+  });
+  await wait(300); await shot('5d4_兩端變化');
+  await page.evaluate(() => { const D = Run.decks[1]; D.length = 0; D.push(...window._keep); Run.changed(); RoomUI.refresh(); }); await wait(300);
+  note('兩端變化', got.lk);
+  if (got.lk !== 'Y--Y---') note('錯誤', '變化的兩端沒照規則接');
+}
+await page.keyboard.press('Tab'); await wait(300);
+await shot('5e_下一張_照抄');
 
-// 各種形狀和特性的刀光：換成一副特別的牌，放一排很硬的怪來砍
-if (CH === 'blade') {
-  await page.evaluate(() => {
+// 各種形狀和特性的刀光：換成一副特別的牌，放一排很硬的怪來砍（null＝照牌本來的特性）
+const SLASH_DECKS = {
+  blade: [['whirl', ['boomerang', 'spin']], ['thrust', ['pierce', 'twice']], ['storm', null], ['zap', null], ['arcslash', null]],   // 雷舞讓一排帶電，雷刃打一隻、旁邊的分到，放電斬把電放掉
+  great: [['slash', null], ['heavy', null], ['quake', null]],   // 大劍：範圍大；重斬、震地破甲上易傷
+  gunner: [['nockcard', null], ['nockcard', null], ['volley', null], ['frost', null], ['icebreak', null]],   // 搭兩支再齊射；寒霜箭上冰、碎冰箭打碎
+  medic: [['scan', null], ['bind', null], ['sanct', null]],   // 聖光波、束縛上虛弱，聖域留在地上
+  alch: [['vial', null], ['plague', null], ['vial', null]],   // 毒瓶疊毒、擴散瓶分給旁邊
+  guard: [['bash', null], ['spinshield', null], ['crush', null]],   // 盾：推、轉一圈、砸
+  digger: [['swing', null], ['pitline', null], ['smash', null]],   // 先鏟起一隻：掄一圈、挖坑、砸下去
+};
+// 每個角色一對兩端顏色對得上的牌（接成一串、融合都用）
+const MERGE_SHOT = { blade: ['thrust', 'whirl'], great: ['allin', 'heavy'], alch: ['pullvial', 'knife'], guard: ['rift', 'spinshield'], gunner: ['frost', 'frostring'], medic: ['smite', 'scan'], digger: ['spade', 'smash'] };
+if (SLASH_DECKS[CH]) {
+  await page.evaluate(list => {
     const D = Run.decks[1];
     D.length = 0;
-    for (const [id, tr] of [['whirl', ['boomerang', 'spin']], ['thrust', ['pierce', 'twice']], ['double', ['fan3', 'twice']], ['quake', ['knock', 'fly']], ['rend', ['vuln', 'fly', 'step']]]) { const c = makeCard(id); c.tr = tr; if (tr.includes('boomerang')) c.rc = 'boomerang'; if (tr.includes('fan3')) c.rc = 'fan3'; D.push(c); }
+    for (const [id, tr] of list) { const c = makeCard(id); if (tr) c.tr = tr; if (c.tr.includes('boomerang')) c.rc = 'boomerang'; if (c.tr.includes('fan3')) c.rc = 'fan3'; D.push(c); }
     const me = playerBySlot(1); me.pile = []; me.inv = 9;
     const r = myRoom(); r.cleared = 0; r.step = 0; beginFlow(r); r.step = ROOM_FLOW[r.kind].indexOf('intro'); W.stepOn = true; W.stepT = -1e9;   // 這間重新開打、停在出怪前（自己放硬怪）
     for (let i = 0; i < 6; i++) { const e = spawnEnemy('shield', me.x + 120 + (i % 3) * 60, me.y - 60 + Math.floor(i / 3) * 120); e.spawnT = 0; e.stun = 30; e.hp = e.maxhp = 3000; }
     Run.changed();
-  });
+  }, SLASH_DECKS[CH]);
   await wait(300);
   await page.mouse.move(900, 450);
-  const frames = ['6a_刀光_1', '6b_刀光_2', '6c_刀光_3', '6d_刀光_4', '6e_刀光_5'];
+  if (CH === 'blade' || CH === 'guard') await page.evaluate(ch => { const me = playerBySlot(1); W.enemies.forEach((e, i) => { e.x = me.x + 50 + (i % 3) * 42; e.y = me.y - 30 + Math.floor(i / 3) * 60; e.a = 0; if (ch === 'blade') e.shock = 9; }); }, CH);   // 短刀、盾範圍小：擠在身邊、盾朝另一邊（打不穿盾）
+  if (CH === 'digger') {
+    await page.evaluate(() => { const me = playerBySlot(1), e = W.enemies[0]; me.cd = 0; e.x = me.x + Math.cos(me.aim) * 55; e.y = me.y + Math.sin(me.aim) * 55; });
+    await wait(100);
+    await page.mouse.down({ button: 'right' }); await wait(60); await page.mouse.up({ button: 'right' }); await wait(250);
+    await shot('6z_鏟起');
+    note('鏟起', await page.evaluate(() => W.enemies.filter(e => e.held).map(e => e.type + (e.held.pin ? '插' : '舉')).join(',') || '沒鏟到'));
+  }
+  const frames = SLASH_DECKS[CH].map((_, i) => `6${'abcde'[i]}_刀光_${i + 1}`);
   for (const f of frames) { await page.mouse.down(); await wait(140); await page.mouse.up(); await wait(120); await shot(f); await wait(350); }
+  {   // 骨牌接法：兩端顏色對上的兩張接成一招；拍後一張出手的那一下（面板的色塊在 5d）
+    await page.evaluate(ids => { Run.decks[1] = ids.map(id => makeCard(id)).concat([makeCard(CHARS[playerBySlot(1).char].basic)]); const me = playerBySlot(1); me.pile = []; me.act = null; me.later = []; Run.changed(); }, MERGE_SHOT[CH]);
+    await wait(300);
+    note('接成一串', await page.evaluate(() => { const n = peekCards(playerBySlot(1), 1)[0]; return n.links.length ? cardName(n.card) + n.links.map(l => '→' + LINKS[l.col].name + cardName(l.card)).join('') : '沒接上'; }));
+    await page.mouse.down(); await wait(50); await page.mouse.up(); await wait(CH === 'alch' ? 560 : 300);
+    await shot('6n_接成一串_後一張出手');
+    await page.waitForFunction(() => Fx.anims.some(a => a.col), { timeout: 2000 }).catch(() => {});   // 慢的牌（捨身斬、裂地）後一張比拍照晚出
+    await wait(60); await shot('6n2_接上的刀光帶色');
+    const tint = await page.evaluate(() => [...new Set(Fx.anims.filter(a => a.col).map(a => a.col))].join(''));   // 接在串裡的刀光帶接上的顏色
+    note('接上的刀光顏色', tint || '沒有');
+    if (!tint && CH !== 'alch') note('錯誤', '接在串裡的刀光沒有帶接上的顏色');
+    await wait(400);
+    // 融合：同一對牌融成一張，第二段接在第一段打到的地方、同一下打；同一隻挨好幾段合成一個大數字
+    await page.evaluate(ids => { const c = makeCard(ids[0]), r = fuseResult(c, [makeCard(ids[1])], 9); Object.assign(c, { fu: r.fu, e: r.e }); Run.decks[1] = [c]; const me = playerBySlot(1); me.pile = []; me.act = null; me.later = []; me.cd = 0; Fx.nums = [];
+      const L = moveDef(me, 'c' + c.u), t = SHAPE_SIM[L.shape].land(me, L, me.aim, me)[0];   // 擺在第一段打到的地方（瓶子是落點）
+      W.enemies.filter(e => !e.dead).forEach((e, i) => { e.x = t.x + (i % 3 - 1) * 40; e.y = t.y + (Math.floor(i / 3) - 0.5) * 60; e.a = me.aim; }); Run.changed(); }, MERGE_SHOT[CH]);
+    await wait(200);
+    await page.mouse.down(); await wait(50); await page.mouse.up();
+    await page.waitForFunction(() => Fx.nums.some(n => n.n > 1), { timeout: 2500 }).catch(() => {});
+    await wait(40); await shot('6o_融合的一刀');
+    const merged = await page.evaluate(() => Fx.nums.filter(n => n.n > 1).map(n => `${n.v}（${n.n} 段）`).join('、'));
+    note('融合的一刀', merged || '沒有合成的數字');
+    if (!merged) note('錯誤', '融合的兩段沒有同一下打中同一隻');
+    await wait(500);
+  }
+  if (CH === 'blade') {   // 打帶跑：後撤斬往後跳，接著回身刺衝回去
+    await page.evaluate(() => { Run.decks[1] = [makeCard('backcut'), makeCard('runcut')]; const me = playerBySlot(1); me.pile = []; me.act = null; Run.changed(); });
+    await wait(200);
+    await page.mouse.down(); await wait(60); await page.mouse.up(); await wait(380);
+    await page.mouse.down(); await wait(70); await shot('6m_打帶跑_衝回去'); await page.mouse.up(); await wait(400);
+  }
+  {   // 蓄力動畫（姿勢照武器）：蓄一半、快滿、放開（數字跳出）；不是葬劍士的拿基本牌加蓄力
+    await page.evaluate(ch => { if (ch !== 'great') CARDS.shotHold = Object.assign({}, CARDS[CHARS[ch].basic], { mode: 'hold' }); Run.decks[1] = [makeCard(ch === 'great' ? 'bigcharge' : 'shotHold')]; const me = playerBySlot(1); me.pile = []; drawCard(me); me.cd = 0; me.y += 130; const e = W.enemies.find(x => !x.dead); if (e) { e.x = me.x + Math.cos(me.aim) * 90; e.y = me.y + Math.sin(me.aim) * 90; e.a = Math.PI + me.aim; e.hp = e.maxhp = 9999; } }, CH);   // 走出柱子後面、面前擺一隻（盾朝這邊也會被蓄力斬打穿）
+    await wait(500);
+    await page.mouse.down(); await wait(450); await shot('6h_蓄力_一半'); await wait(280); await shot('6i_蓄力_快滿'); await page.mouse.up(); await wait(90); await shot('6j_放開_數字跳出'); await wait(300); await shot('6k_數字往上淡出');
+    await page.evaluate(() => { const me = playerBySlot(1); Run.relics[1].push('riposte'); me.inv = 0; me.dInv = 0; hurtPlayer(me, 1, null); me.inv = 9; }); await wait(150); await shot('6l_反擊架式_下一張格擋');   // 遺物：被打中後下一張加格擋（HUD 小卡上標）
+  }
+  if (CH === 'alch') { await wait(500); await shot('6d_凍住'); note('凍住', await page.evaluate(() => W.enemies.filter(e => e.frozen > 0).length + ' 隻')); }
   note('特性的牌', await page.evaluate(() => deckOf(1).map(c => cardName(c) + '[' + traitNames(c).join('・') + ']').join('、')));
   note('一排硬怪受傷', await page.evaluate(() => W.enemies.map(e => Math.round(e.maxhp - e.hp)).join(',')));
-  await page.evaluate(() => { for (const e of W.enemies) { e.hp = 0; e.dead = true; } { const r = myRoom(); r.cleared = 1; r.step = ROOM_FLOW[r.kind].length; W.room = null; W.enemies = []; } Run.decks[1] = []; for (const [id, n] of CHARS.blade.start) for (let i = 0; i < n; i++) Run.decks[1].push(makeCard(id)); Run.decks[1].push(makeCard('whirl'), makeCard('toss')); playerBySlot(1).pile = []; Run.changed(); });
+  await page.evaluate(ch => { for (const e of W.enemies) { e.hp = 0; e.dead = true; } { const r = myRoom(); r.cleared = 1; r.step = ROOM_FLOW[r.kind].length; W.room = null; W.enemies = []; } Run.decks[1] = []; for (const [id, n] of CHARS[ch].start) for (let i = 0; i < n; i++) Run.decks[1].push(makeCard(id)); if (ch === 'blade') Run.decks[1].push(makeCard('whirl'), makeCard('toss')); playerBySlot(1).pile = []; Run.changed(); }, CH);
 }
 
 // 房間中間的東西：直接進那間房，站到中間按 E
 async function visit(kind, name, act) {
-  const id = await page.evaluate(k => { const r = Run.rooms.find(x => x.kind === k); if (!r) return -1; Run.offers[1] = []; for (const q of W.players) enterRoom(q, r.id, null); const me = playerBySlot(1); me.x = A.w / 2; me.y = A.h / 2 + 60; return r.id; }, kind);
+  const id = await page.evaluate(k => { const r = Run.rooms.find(x => x.kind === k); if (!r) return -1; Run.offers[1] = []; for (const q of W.players) enterRoom(q, r.id, null); const me = playerBySlot(1), c = roomMid(r); me.x = c.x; me.y = c.y + 60; return r.id; }, kind);
   if (id < 0) return note(name, '這層沒有');
   await wait(400);
   await page.keyboard.press('e'); await wait(300);
   await shot(name);
   if (act) await act();
-  await page.keyboard.press('Escape'); await wait(200);
+  if (await page.evaluate(() => RoomUI.on)) await page.keyboard.press('Escape'); await wait(200);
 }
 await visit('fusion', '7_融合台', async () => {
-  // 主牌選第一張有特性的、副牌選第二張不同特性的（竊影者：迴旋＋投擲＝迴旋鏢）
-  const pickU = await page.evaluate(() => { const D = deckOf(1), w = D.find(c => c.id === 'whirl') || D.find(c => c.tr.length) || D[0], t = D.find(c => c.id === 'toss') || D.find(c => c !== w && c.tr.some(x => !w.tr.includes(x))) || D.find(c => c !== w); return [w.u, t.u]; });
+  // 放一對顏色對得上的牌，挑第一對融得了、不是特別配方的（主牌右端碰副牌左端的顏色決定怎麼接）
+  const pickU = await page.evaluate(ids => { Run.decks[1].push(...ids.map(id => makeCard(id))); Run.changed(); const D = deckOf(1), cap = fuseCapOf(1); for (const a of D) for (const b of D) if (canFuse(a, [b], cap) && !fuseResult(a, [b], cap).rc) return [a.u, b.u]; return [D[0].u, D[1].u]; }, MERGE_SHOT[CH]);
+  await wait(300);
   // 融合台：一打開就是選牌融合（不用再點「融合」）
   for (const u of pickU) { await page.evaluate(u => document.querySelector(`[data-card="${u}"]`).click(), u); await wait(100); }
   await shot('7b_融合預覽');
@@ -151,6 +286,7 @@ await visit('fusion', '7_融合台', async () => {
   if (can) await page.evaluate(() => document.querySelector('[data-fuse]').click());
   await wait(200);
   note('融合', await page.evaluate(() => ({ deck: deckOf(1).map(c => cardName(c) + (c.tr.length ? '[' + traitNames(c).join('・') + ']' : '')).join('、'), used: !!myRoom().used[1] })));
+  if (!can) note('錯誤', '融合台挑不到融得了的兩張');
 });
 await visit('rest', '8_休息', async () => {
   const n0 = await page.evaluate(() => deckOf(1).length);
@@ -179,14 +315,14 @@ let cracked = await page.evaluate(() => {
   const r = Run.rooms.find(x => x.hidden);
   if (!r) return null;
   for (const q of W.players) enterRoom(q, r.id, null);
-  const me = playerBySlot(1), dp = doorPos(r.hidden); me.x = clamp(dp.x, 60, A.w - 60); me.y = clamp(dp.y, 60, A.h - 60);
+  const me = playerBySlot(1), dp = doorPos(r, r.hidden); Object.assign(me, clampTo(r, dp.x, dp.y, 60));
   if (W.room === r.id) { r.step = ROOM_FLOW[r.kind].length; r.cleared = 1; W.room = null; } W.pending = []; W.enemies = [];   // 裂牆那間如果是戰鬥房：當作打完了
   return {};
 });
 if (cracked) {
   await wait(500);
   // 鏡頭移過去之後才算裂縫在螢幕上的位置
-  const cp = await page.evaluate(() => { const r = myRoom(), dp = doorPos(r.hidden); return R.toScreen(dp.x, dp.y); });
+  const cp = await page.evaluate(() => { const r = myRoom(), dp = doorPos(r, r.hidden); return R.toScreen(dp.x, dp.y); });
   cracked.x = clamp0(cp.x, 1440); cracked.y = clamp0(cp.y, 900);
   await shot('11a_裂牆');
   await page.mouse.move(cracked.x, cracked.y); await page.mouse.down(); await wait(300); await page.mouse.up(); await wait(400);
@@ -198,12 +334,33 @@ if (cracked) {
 await page.evaluate(() => { for (const r of Run.rooms) { r.known = 1; } });
 await wait(200);
 await shot('12_小地圖');
+// 站在門口往隔壁看：隔壁是什麼看那間的樣子（地上不寫字）
+for (const [kind, name] of [['chest', '12c_門口看寶箱'], ['shop', '12d_門口看商店'], ['rest', '12e_門口看休息'], ['elite', '12f_門口看精英']]) {
+  const ok = await page.evaluate(k => {
+    const t = Run.rooms.find(r => r.kind === k && !r.hidden); if (!t) return false;
+    const d = Object.keys(t.doors).find(d => !['boss', 'secret'].includes(Run.rooms[t.doors[d]].kind)); if (!d) return false;
+    const r = Run.rooms[t.doors[d]], back = OPP[d];
+    r.cleared = 1; r.step = flowOf(r).length; r.used = {}; t.used = {};
+    for (const q of W.players) enterRoom(q, r.id, null);
+    const me = playerBySlot(1), o = roomOrg(r), dp = doorAt(back), [dx, dy] = DIRS[back];
+    me.x = o.x + dp.x - dx * 120; me.y = o.y + dp.y - dy * 120; return true;
+  }, kind);
+  await wait(500);
+  if (ok) await shot(name); else note(name, '這層沒有');
+}
 // 地圖（M）：點走過的房間瞬移過去
 {
   const cur0 = await page.evaluate(() => myRoom().id);
   await page.keyboard.press('m'); await wait(300);
   await shot('12b_地圖');
-  const to = await page.evaluate(() => { const b = document.querySelector('[data-warp]'); if (!b) return null; const id = +b.dataset.warp; b.click(); return id; });
+  // 整層全開（只是看生成出來的地圖連不連得起來；截完還原）
+  await page.evaluate(() => { window.__seen = Run.rooms.map(r => r.seen); for (const r of Run.rooms) r.seen = 1; RoomUI.refresh(); });
+  await wait(200); await shot('12b3_地圖全開');
+  await page.evaluate(() => { Run.rooms.forEach((r, i) => { r.seen = window.__seen[i]; }); RoomUI.refresh(); });
+  // 滑鼠指到能去的房間（那間發亮）再點
+  const pt = await page.evaluate(() => { const V = RoomUI.mapView, cv = document.querySelector('#panel .map-cv'); if (!V || !V.go.length) return null; const r = Run.rooms[V.go[0]], m = roomMid(r), b = cv.getBoundingClientRect(); return { id: r.id, x: b.left + (m.x / MT - V.i0) * V.k, y: b.top + (m.y / MT - V.j0) * V.k }; });
+  let to = null;
+  if (pt) { await page.mouse.move(pt.x, pt.y); await wait(200); await shot('12b2_地圖指到房間'); await page.mouse.click(pt.x, pt.y); to = pt.id; }
   await wait(900);
   note('地圖瞬移', await page.evaluate((a) => ({ from: a.cur0, to: a.to, now: myRoom().id, panel: RoomUI.on }), { cur0, to }));
 }
@@ -214,19 +371,26 @@ await shot('13_王出現');
 await fight(3000);
 await shot('14_王戰');
 note('王戰', await page.evaluate(() => ({ boss: W.boss && Math.round(W.boss.hp), hp: Math.round(playerBySlot(1).hp) })));
+if (CH === 'digger') {
+  await page.evaluate(() => { const me = playerBySlot(1), b = W.boss; me.inv = 4; me.cd = 0; W.enemies = []; b.cd = 99; b.x = me.x + b.r + 45; b.y = me.y; b.under = 0; });
+  await page.mouse.move(1100, 450); await wait(100);
+  await page.mouse.down({ button: 'right' }); await wait(60); await page.mouse.up({ button: 'right' }); await wait(300);
+  await shot('14b_鏟子插王');
+  note('鏟子插王', await page.evaluate(() => ({ pin: !!(W.boss.held && W.boss.held.pin), cd: +playerBySlot(1).cd.toFixed(1) })));
+}
 // 先站開：洞開在房間中間，站在那裡會直接掉下去、拍不到王房
-await page.evaluate(() => { const me = playerBySlot(1); me.x = A.w / 2 - 300; me.y = A.h / 2 + 150; W.boss.hp = 0; });
+await page.evaluate(() => { const me = playerBySlot(1), c = roomMid(myRoom()); me.x = c.x - 300; me.y = c.y + 150; W.boss.hp = 0; });
 await wait(1200);
 await shot('15_王倒下_洞');
 note('王倒下', await page.evaluate(() => ({ floor: Run.floor, stairs: !!myRoom().stairs })));
 // 遺物還沒選就踩洞：不會掉下去，選牌畫面直接跳出來；選了再踩才往下
-await page.evaluate(() => { const me = playerBySlot(1); me.x = A.w / 2; me.y = A.h / 2; });
+await page.evaluate(() => { Object.assign(playerBySlot(1), roomMid(myRoom())); });
 await wait(700);
 note('沒選遺物踩洞', await page.evaluate(() => ({ floor: Run.floor, panel: RoomUI.on, offers: Run.offers[1].length })));
 await shot('15b_沒選遺物踩洞');
 while (await page.evaluate(() => Run.offers[1].length)) { await page.evaluate(() => document.querySelector('[data-pick="0,0"]').click()); await wait(250); }
-await page.keyboard.press('Escape'); await wait(300);
-await page.evaluate(() => { const me = playerBySlot(1); me.x = A.w / 2; me.y = A.h / 2; me.askT = 0; });
+if (await page.evaluate(() => RoomUI.on)) await page.keyboard.press('Escape'); await wait(300);
+await page.evaluate(() => { const me = Object.assign(playerBySlot(1), roomMid(myRoom())); me.askT = 0; });
 await wait(1200);
 await shot('16_第2層');
 note('第 2 層', await page.evaluate(() => ({ floor: Run.floor, room: myRoom().kind, rooms: Run.rooms.length })));

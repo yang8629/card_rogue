@@ -15,6 +15,8 @@ const R = {
     addEventListener('resize', rs); rs();
     for (let i = 0; i < 220; i++) this.stars.push({ x: rand(-400, A.w + 400), y: rand(-400, A.h + 400), s: rand(0.5, 2), d: rand(0.2, 0.7) });
   },
+  // 一個像素是幾個畫面點（CSS）：固定解析度 res 放大到視窗；放大到螢幕實際的點 2 倍以上時取整數倍，每個像素一樣大
+  pxs() { const [RW, RH] = CFG.VIEW.res, d = this.dpr || 1, k = Math.min(innerWidth * d / RW, innerHeight * d / RH); return (k >= 2 ? Math.floor(k) : k) / d; },
   toScreen(x, y) { return { x: (x - this.camX) * this.Z + this.w / 2, y: (y - this.camY) * this.Z * CFG.VIEW.tilt + this.h / 2 }; },
   toWorld(sx, sy) { return { x: (sx - this.w / 2) / this.Z + this.camX, y: (sy - this.h / 2) / (this.Z * CFG.VIEW.tilt) + this.camY }; },
   eased(key, x, y, dt) {
@@ -64,7 +66,7 @@ function glow(ctx, x, y, color, r, a = 1) { const s = glowSprite(color, Math.max
 
 // 介面的顏色（墓穴：暗金強調、血紅危險、骨白字）；玩家顏色只用在名字、圍巾、小色條（分辨隊友），不拿來畫大框
 const UI_C = { accent: '#e6b450', blood: '#c8303a', bone: '#e8dcc4' };
-const STATUS_C = { vuln: '#ffb14a', weak: '#7aa8ff', poison: '#8cff5a', str: '#ff5a5a', armor: '#ece1d8' };
+const STATUS_C = { vuln: '#ffb14a', weak: '#7aa8ff', poison: '#8cff5a', chill: '#9ee6ff', shock: '#c8a6ff', str: '#ff5a5a', armor: '#ece1d8' };
 
 // ---------- 特效 ----------
 const Fx = {
@@ -74,8 +76,10 @@ const Fx = {
   // 房間收尾的動畫還要演多久（怪死掉的爆開、王倒下、「清完了」的大字）：演完才算這間結束，選牌畫面才跳出來
   endT: 0,
   settled() { return this.endT <= 0; },   // 出招的動畫：[{ s 誰, key 招式代號, a 方向, x, y 出手的位置, t, dir 這一刀往哪邊揮 }]（一個人可以同時有好幾個：主刀＋飛出去的刀光）
-  reset() { this.parts = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; },
+  reset() { this.parts = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; },
   burst(x, y, n, color, sp, life, size) { for (let i = 0; i < n; i++) { const a = rand(0, 7), v = rand(sp * 0.3, sp); this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life, max: life, size: rand(size * 0.5, size), color }); } },
+  // 跳出的字（傷害、提示）：一律跳出放大 → 往上飛 → 淡出（drawNums）；life＝留多久
+  num(o) { o.max = o.life; o.y0 = o.y; this.nums.push(o); },
   ring(x, y, r0, r1, life, color, wd = 4) { this.rings.push({ x, y, r0, r1, life, max: life, color, wd }); },
   // 刀打中：沿著揮的方向噴白色刀屑＋一道斜的閃光
   hitSpark(v, a, heavy, blocked) {
@@ -90,42 +94,58 @@ const Fx = {
     if (typeof Sfx !== 'undefined') Sfx.event(ev);
     const me = Net.mySlot, pl = s => playerBySlot(s);
     switch (ev.k) {
-      case 'num': { const near = this.nums.filter(n => Math.abs(n.x - ev.x) < 30 && Math.abs(n.y0 - ev.y) < 30 && n.life > 0.35).length;   // 同一個地方剛跳過數字：往上疊開
-        this.nums.push({ x: ev.x + (near % 2 ? 14 : 0), y: ev.y - near * 16, y0: ev.y, v: ev.v, c: ev.c, life: ev.big ? 1 : 0.7, vy: -70, big: ev.big }); if (ev.big) this.shake = Math.max(this.shake, 5); } break;
+      // 同一個地方的新數字直接蓋在舊的上面（後畫的在上面），不往上堆
+      case 'num': {   // 同一隻怪同一下挨好幾段（融合）：加進同一個數字、變大字、越多段震越兇
+        const o = ev.id != null && this.nums.find(n => n.id === ev.id && n.max - n.life < CFG.VIEW.numMerge);
+        if (o) { o.v += ev.v; o.n++; o.big = 1; o.life = o.max = 1; this.shake = Math.max(this.shake, 3 + 2 * o.n); }
+        else { this.num({ id: ev.id, n: 1, x: ev.x, y: ev.y, v: ev.v, c: ev.c, life: ev.big ? 1 : 0.7, big: ev.big }); if (ev.big) this.shake = Math.max(this.shake, 5); }
+      } break;
       case 'act': if (ev.s !== me || ev.local) {
         // 每一刀換邊揮（第二刀反手），後面那幾段（.p）跟著主刀的方向
-        const part = /\.p/.test(ev.key);
+        const part = /\.p/.test(ev.key) || !!ev.at;   // 接在串裡的畫在它出手的地方
         if (!part) { this.flip[ev.s] = -(this.flip[ev.s] || -1); delete this.prep[ev.s]; }
-        this.anims.push({ s: ev.s, key: ev.key, a: ev.a, x: ev.x, y: ev.y, t: 0, dir: this.flip[ev.s] || 1, part });
+        this.anims.push({ s: ev.s, key: ev.key, a: ev.a, x: ev.x, y: ev.y, t: 0, dir: this.flip[ev.s] || 1, part, col: LINKS[ev.col] ? ev.col : 0 });
         if (this.anims.length > 80) this.anims.shift();
       } break;
       case 'prep': this.prep[ev.s] = { m: ev.m, t: 0 }; break;
       // 架勢接住了、破綻、清空：角色頭上跳字
-      case 'counter': this.ring(ev.x, ev.y, 10, 70, 0.3, '#cfe4ff', 5); this.nums.push({ x: ev.x, y: ev.y - 56, y0: ev.y - 56, v: '反擊！', c: MODES.stance.col, life: 0.8, vy: -50, big: 1 }); this.shake = Math.max(this.shake, 5); break;
-      case 'expose': if (ev.s === me) this.nums.push({ x: ev.x, y: ev.y - 56, y0: ev.y - 56, v: '破綻', c: TRAITS.expose.col, life: 0.7, vy: -40 }); break;
-      case 'purge': if (ev.s === me) this.nums.push({ x: ev.x, y: ev.y - 56, y0: ev.y - 56, v: '連擊清空', c: TRAITS.purge.col, life: 0.7, vy: -40 }); break;
+      case 'counter': this.ring(ev.x, ev.y, 10, 70, 0.3, '#cfe4ff', 5); this.num({ x: ev.x, y: ev.y - 56, v: '反擊！', c: MODES.stance.col, life: 0.8, big: 1 }); this.shake = Math.max(this.shake, 5); break;
+      // 接成一串：接上的那一下在出手的地方跳接法的名字（盡頭／四方／重疊），串到第三張大字、震一下
+      case 'link': if (ev.s === me) { this.num({ x: ev.x, y: ev.y - 40, v: linkName(ev.col), c: LINKS[ev.col[0]].fx, life: 0.6, big: ev.n >= CFG.DECK.chainMax ? 1 : 0 }); if (ev.n >= CFG.DECK.chainMax) this.shake = Math.max(this.shake, 3); } break;
+      case 'expose': if (ev.s === me) this.num({ x: ev.x, y: ev.y - 56, v: '破綻', c: TRAITS.expose.col, life: 0.7 }); break;
+      case 'load': if (ev.s === me) this.num({ x: ev.x, y: ev.y - 56, v: `蓄右鍵 ${ev.n}`, c: TRAITS.load.col, life: 0.5 }); break;
+      case 'nock': if (ev.s === me) this.num({ x: ev.x, y: ev.y - 56, v: `搭箭 ${ev.n}`, c: TRAITS.nock.col, life: 0.5 }); break;
+      case 'purge': if (ev.s === me) this.num({ x: ev.x, y: ev.y - 56, v: '連擊清空', c: TRAITS.purge.col, life: 0.7 }); break;
       case 'die': this.burst(ev.x, ev.y, ev.big ? 26 : 12, '#b6ff5c', ev.big ? 300 : 200, 0.5, ev.big ? 6 : 4); this.endT = Math.max(this.endT, 0.5); if (ev.big) this.shake = Math.max(this.shake, 4); break;
       case 'block': this.burst(ev.x, ev.y, 6, '#f8f3ef', 180, 0.22, 3); this.ring(ev.x, ev.y, 4, 22, 0.2, '#f8f3ef', 3); break;
       case 'stone': this.burst(ev.x, ev.y, 14, '#b8a890', 200, 0.45, 4); this.ring(ev.x, ev.y, 10, 50, 0.3, '#cdbb9c', 4); this.shake = Math.max(this.shake, 3); break;
       case 'quake': this.ring(ev.x, ev.y, 16, ev.r, 0.45, '#ffb14a', 8); this.burst(ev.x, ev.y, 20, '#d8c8b0', 300, 0.5, 5); this.shake = Math.max(this.shake, 12); break;
-      case 'wallslam': this.ring(ev.x, ev.y, 10, 80, 0.4, '#ffd84d', 7); this.burst(ev.x, ev.y, 14, '#d8c8b0', 260, 0.4, 4); this.nums.push({ x: ev.x, y: ev.y - 62, y0: ev.y - 62, v: '撞牆！', c: '#ffd84d', life: 0.9, vy: -45, big: 1 }); this.shake = Math.max(this.shake, 9); break;
-      case 'reap': if (ev.s === me) this.nums.push({ x: ev.x, y: ev.y - 56, y0: ev.y - 56, v: '突進斬好了', c: UP_COL, life: 0.8, vy: -40 }); break;
-      case 'guardbreak': this.ring(ev.x, ev.y, 10, 60, 0.4, '#ffd84d', 6); this.nums.push({ x: ev.x, y: ev.y - 30, v: '破盾！', c: '#ffd84d', life: 1, vy: -40, big: 1 }); this.shake = Math.max(this.shake, 6); break;
+      case 'wallslam': this.ring(ev.x, ev.y, 10, 80, 0.4, '#ffd84d', 7); this.burst(ev.x, ev.y, 14, '#d8c8b0', 260, 0.4, 4); this.num({ x: ev.x, y: ev.y - 62, v: '撞牆！', c: '#ffd84d', life: 0.9, big: 1 }); this.shake = Math.max(this.shake, 9); break;
+      case 'zap': this.bolts.push({ x0: ev.x0, y0: ev.y0, x1: ev.x1, y1: ev.y1, life: 0.18, max: 0.18, c: STATUS_C.shock }); break;
+      case 'spread': this.ring(ev.x, ev.y, 10, ev.r, 0.4, STATUS_C.poison, 4); this.burst(ev.x, ev.y, 12, STATUS_C.poison, 220, 0.45, 4); break;
+      case 'shatter': this.ring(ev.x, ev.y, 8, ev.r, 0.3, STATUS_C.chill, 5); this.burst(ev.x, ev.y, 18, '#e8fbff', 320, 0.4, 5); this.num({ x: ev.x, y: ev.y - 40, v: '碎冰', c: STATUS_C.chill, life: 0.7 }); break;
+      case 'hitrun': if (ev.s === me) this.num({ x: ev.x, y: ev.y - 56, v: '打帶跑', c: TRAITS.hitrun.col, life: 0.6 }); break;
+      case 'freeze': this.num({ x: ev.x, y: ev.y - 40, v: '凍住', c: STATUS_C.chill, life: 0.8 }); break;
+      case 'bury': this.num({ x: ev.x, y: ev.y - 40, v: '埋住', c: '#c8a070', life: 0.8 }); break;
+      case 'reap': if (ev.s === me) this.num({ x: ev.x, y: ev.y - 56, v: '突進斬好了', c: UP_COL, life: 0.8 }); break;
+      case 'guardbreak': this.ring(ev.x, ev.y, 10, 60, 0.4, '#ffd84d', 6); this.num({ x: ev.x, y: ev.y - 30, v: '破盾！', c: '#ffd84d', life: 1, big: 1 }); this.shake = Math.max(this.shake, 6); break;
       case 'hurt': this.burst(ev.x, ev.y, 10, ev.arm ? '#ece1d8' : '#ff5470', 200, 0.35, 4); if (ev.s === me) { this.hurtFlash = ev.arm && !ev.v ? 0.12 : 0.35; this.shake = Math.max(this.shake, 7); } break;
-      case 'down': this.ring(ev.x, ev.y, 10, 90, 0.6, '#ff5470', 5); { const p = pl(ev.s); this.banner((p ? p.name : '') + ' 倒地', '靠近他就能救起來', '#ff5470', 1.8); } break;
+      case 'down': this.ring(ev.x, ev.y, 10, 90, 0.6, '#ff5470', 5); { const p = pl(ev.s); this.banner((p ? p.name : '') + ' 倒地', W.players.length > 1 ? '靠近他就能救起來' : '', '#ff5470', 1.8); } break;
       case 'revive': this.ring(ev.x, ev.y, 10, 90, 0.6, '#6bff8f', 5); this.burst(ev.x, ev.y, 20, '#6bff8f', 200, 0.5, 4); break;
       case 'splash': this.ring(ev.x, ev.y, 8, ev.r, 0.3, '#8cff5a', 5); this.burst(ev.x, ev.y, 14, '#8cff5a', ev.r * 3, 0.45, 4); break;
-      case 'repair': this.ring(ev.x, ev.y, 16, ev.r, 0.6, '#ffe8a0', 6); this.burst(ev.x, ev.y, 10 + ev.n * 4, '#ffe8a0', 160, 0.6, 4); this.nums.push({ x: ev.x, y: ev.y - 70, v: `祈禱！光球 ${ev.n} 顆`, c: '#ffe8a0', life: 1.1, vy: -30, big: 1 });
+      case 'repair': this.ring(ev.x, ev.y, 16, ev.r, 0.6, '#ffe8a0', 6); this.burst(ev.x, ev.y, 10 + ev.n * 4, '#ffe8a0', 160, 0.6, 4); this.num({ x: ev.x, y: ev.y - 70, v: `祈禱！光球 ${ev.n} 顆`, c: '#ffe8a0', life: 1.1, big: 1 });
         for (const [x, y] of ev.from || []) this.burst(x, y, 6, '#fff0a0', 120, 0.4, 3);
         break;
       case 'orb': this.burst(ev.x, ev.y - 10, 8, '#fff0a0', 110, 0.4, 3); break;
-      case 'heal': this.nums.push({ x: ev.x + 16, y: ev.y - 40, v: '+' + ev.v, c: '#6bff8f', life: 0.9, vy: -50 }); this.burst(ev.x, ev.y - 20, 8, '#6bff8f', 90, 0.5, 3); break;
-      case 'noorb': if (ev.s === me) this.nums.push({ x: ev.x, y: ev.y - 70, v: '附近沒有光球', c: '#b1a8a1', life: 0.7, vy: -30 }); break;
+      case 'heal': this.num({ x: ev.x + 16, y: ev.y - 40, v: '+' + ev.v, c: '#6bff8f', life: 0.9, s: ev.s }); this.burst(ev.x, ev.y - 20, 8, '#6bff8f', 90, 0.5, 3); break;
+      case 'noorb': if (ev.s === me) this.num({ x: ev.x, y: ev.y - 70, v: '附近沒有光球', c: '#b1a8a1', life: 0.7 }); break;
+      case 'noscoop': if (ev.s === me) this.num({ x: ev.x, y: ev.y - 70, v: '面前沒有怪', c: '#b1a8a1', life: 0.7 }); break;
       case 'detonate': this.ring(ev.x, ev.y, 20, ev.r, 0.5, '#8cff5a', 6); this.shake = Math.max(this.shake, 6); break;
       case 'pop': this.burst(ev.x, ev.y, 18 + ev.n * 2, '#b8ff5a', 260, 0.6, 6); this.ring(ev.x, ev.y, 10, 40 + ev.n * 4, 0.45, '#8cff5a', 7); this.shake = Math.max(this.shake, 8); break;
-      case 'roar': { const p = pl(ev.s); this.ring(ev.x, ev.y, 20, ev.r, 0.55, p ? p.color : '#fff', 8); this.ring(ev.x, ev.y, 10, ev.r * 0.7, 0.45, '#ff5a5a', 5); this.nums.push({ x: ev.x, y: ev.y - 40, v: '戰吼！力量＋護甲', c: '#ff8a8a', life: 1.2, vy: -30, big: 1 }); this.shake = Math.max(this.shake, 6); } break;
+      case 'roar': { const p = pl(ev.s); this.ring(ev.x, ev.y, 20, ev.r, 0.55, p ? p.color : '#fff', 8); this.ring(ev.x, ev.y, 10, ev.r * 0.7, 0.45, '#ff5a5a', 5); this.num({ x: ev.x, y: ev.y - 40, v: '戰吼！力量＋護甲', c: '#ff8a8a', life: 1.2, big: 1 }); this.shake = Math.max(this.shake, 6); } break;
       case 'eswing': this.arcs.push({ x: ev.x, y: ev.y, a: ev.a, r: ev.r, arc: ev.arc, life: 0.22, max: 0.22, c: '#ff4060' }); break;
       case 'eboom': this.ring(ev.x, ev.y, 10, ev.r, 0.35, '#ff3b5c', 6); this.burst(ev.x, ev.y, 18, '#ff6a3d', ev.r * 2.5, 0.5, 5); this.shake = Math.max(this.shake, 5); break;
+      case 'blink': this.burst(ev.x, ev.y, 18, '#c08cff', 240, 0.45, 5); break;
       case 'thud': this.shake = Math.max(this.shake, 10); this.burst(ev.x, ev.y, 16, '#b7aca3', 260, 0.5, 5); break;
       case 'brood': this.ring(ev.x, ev.y, 40, 130, 0.5, '#b6ff5c', 5); break;
       case 'bossin': { const B = BOSSES[ev.kind] || BOSSES.mother; this.banner(B.name + '出現', B.intro, B.col, 3); this.shake = 14; } break;
@@ -136,21 +156,21 @@ const Fx = {
       case 'enter': { this.banners = this.banners.filter(b => !b.room); const w = Run.rooms[ev.id], T = w && ROOM_KINDS[w.kind]; if (T && !T.fight && w.kind !== 'start') this.banner(T.name, T.desc, T.col, 2, true); } break;
       // 王房清完不出「門開了」：要走的是中間的洞（打倒王的標題已經講了），兩個一起出會互相矛盾
       case 'clear': { const w = Run.rooms[ev.id], here = w && w.id === (myRoom() || {}).id;
-        if (!here || w.kind !== 'boss') { this.banner('清完了！', (ev.gold ? `每人 +${ev.gold} 金幣` : '') + (here ? '　門開了' : ''), '#6bff8f', 1.6, true); this.endT = Math.max(this.endT, 1.6); } } break;
+        if (!here || w.kind !== 'boss') { this.banner('清完了！', (ev.gold ? `每人 +${ev.gold} 金幣` : '') + (here ? '　門開了' : ''), '#6bff8f', 1.6, true); this.endT = Math.max(this.endT, 0.6); } } break;   // 選牌畫面不等字演完
       // 自己走門不用說；被拉進精英／王房、全隊往下一層才講
       case 'travel': if (ev.t > CFG.RUN.soloWait) { const T = Run.rooms[ev.to] && ROOM_KINDS[Run.rooms[ev.to].kind]; this.banner(ev.down ? '往下一層' : `隊友進了${T ? T.name : ''}房`, ev.down ? `${ev.t} 秒後全隊一起往下` : `${ev.t} 秒後把你拉過去`, ev.down ? '#ffd84d' : (T ? T.col : '#9fb4ff'), ev.t, true); } break;
-      case 'busy': { const q = pl(ev.s); if (q) this.nums.push({ x: q.x, y: q.y - 44, y0: q.y - 44, v: '隊友在打架，打完才能進', c: '#ff8a8a', life: 1.2, vy: -20, big: 1 }); } break;
+      case 'busy': { const q = pl(ev.s); if (q) this.num({ x: q.x, y: q.y - 44, v: '隊友在打架，打完才能進', c: '#ff8a8a', life: 1.2, big: 1 }); } break;
       case 'crack': this.burst(ev.x, ev.y, 40, '#ff8ad8', 320, 0.7, 6); this.ring(ev.x, ev.y, 10, 120, 0.6, '#ff8ad8', 6); this.shake = Math.max(this.shake, 8); this.banner('牆裂開了！', '後面有密室', '#ff8ad8', 1.8, true); break;
       // 連擊：存一層、一次打出去（只有自己看得到自己的連擊）
-      case 'chain': if (ev.s === me) { const q = pl(me); if (q) this.nums.push({ x: q.x, y: q.y - 46, y0: q.y - 46, v: `連擊 ${ev.n}`, c: TRAITS.chain.col, life: 0.6, vy: -50 }); } break;
-      case 'chainGo': if (ev.s === me) { this.nums.push({ x: ev.x, y: ev.y - 50, y0: ev.y - 50, v: `連擊 ×${ev.n} 打出去！`, c: TRAITS.chain.col, life: 0.9, vy: -40, big: 1 }); this.shake = Math.max(this.shake, 3 + ev.n); } break;
+      case 'chain': if (ev.s === me) { const q = pl(me); if (q) this.num({ x: q.x, y: q.y - 46, v: `連擊 ${ev.n}`, c: TRAITS.chain.col, life: 0.6 }); } break;
+      case 'chainGo': if (ev.s === me) { this.num({ x: ev.x, y: ev.y - 50, v: `連擊 ×${ev.n} 打出去！`, c: TRAITS.chain.col, life: 0.9, big: 1 }); this.shake = Math.max(this.shake, 3 + ev.n); } break;
       // 隊友給的（接力、鼓舞、掩護）：收到的人頭上寫給了什麼；甲擊：護甲變成傷害
-      case 'gift': { const q = pl(ev.s), by = pl(ev.by); if (q) this.nums.push({ x: q.x, y: q.y - 46, y0: q.y - 46, v: `${ev.txt}${ev.s === me && by ? `（${by.name}）` : ''}`, c: TRAITS[{ chain: 'rally', cd: 'charge' }[ev.g]].col, life: 0.9, vy: -40 }); } break;
-      case 'slam': this.nums.push({ x: ev.x, y: ev.y - 50, y0: ev.y - 50, v: `護甲 ${ev.n} 砸出去！`, c: TRAITS.slam.col, life: 0.9, vy: -40, big: 1 }); this.shake = Math.max(this.shake, 6); break;
+      case 'gift': { const q = pl(ev.s), by = pl(ev.by); if (q) this.num({ x: q.x, y: q.y - 46, v: `${ev.txt}${ev.s === me && by && ev.by !== ev.s ? `（${by.name}）` : ''}`, c: TRAITS[{ chain: 'rally', cd: 'charge', breath: 'breath' }[ev.g]].col, life: 0.9 }); } break;
+      case 'slam': this.num({ x: ev.x, y: ev.y - 50, v: `護甲 ${ev.n} 砸出去！`, c: TRAITS.slam.col, life: 0.9, big: 1 }); this.shake = Math.max(this.shake, 6); break;
       // 還有獎勵沒選就走到門口：不出去，選牌畫面直接跳出來
       case 'lvup': this.banner(`升級！Lv ${ev.lv + 1}`, '打完這間選一張新牌', XP_C, 1.6, true); break;
       case 'pickFirst': if (ev.s === me) RoomUI.want = true; break;
-      case 'skip':this.nums.push({ x: ev.x, y: ev.y - 40, v: '跳過一張！', c: '#6bff8f', life: 0.9, vy: -40, big: 1 }); break;
+      case 'skip':this.num({ x: ev.x, y: ev.y - 40, v: '跳過一張！', c: '#6bff8f', life: 0.9, big: 1 }); break;
       case 'uring': this.ring(ev.x, ev.y, 10, ev.r, 0.4, ev.c, 4); break;
       case 'bossdie': this.burst(ev.x, ev.y, 120, '#ff5ad1', 600, 1.4, 9); this.ring(ev.x, ev.y, 20, 400, 1, '#ffd84d', 12); this.shake = 20; this.endT = Math.max(this.endT, 1.4); if (ev.mid) { this.banner(`打倒${BOSSES[ev.kind].name}！`, '中間的洞通往下一層', '#ffd84d', 2.4, true); this.endT = Math.max(this.endT, 2.4); } break;
       case 'buff': { const p = pl(ev.s); this.ring(ev.x, ev.y, 10, ev.r, 0.4, '#ff8a8a', 4); } break;
@@ -166,7 +186,7 @@ const Fx = {
     for (const a of this.arcs) a.life -= dt; this.arcs = this.arcs.filter(a => a.life > 0);
     for (const s of this.slashes) s.life -= dt; this.slashes = this.slashes.filter(s => s.life > 0);
     for (const b of this.bolts) b.life -= dt; this.bolts = this.bolts.filter(b => b.life > 0);
-    for (const n of this.nums) { n.life -= dt; n.y += n.vy * dt; } this.nums = this.nums.filter(n => n.life > 0); if (this.nums.length > 150) this.nums.splice(0, this.nums.length - 150);
+    for (const n of this.nums) n.life -= dt; this.nums = this.nums.filter(n => n.life > 0); if (this.nums.length > 150) this.nums.splice(0, this.nums.length - 150);
     for (const b of this.banners) b.life -= dt; this.banners = this.banners.filter(b => b.life > 0);
     const me = playerBySlot(Net.mySlot), frozen = me && me.hitStop > 0;   // 自己打中停頓時，自己的揮刀動畫也停
     for (const an of this.anims) if (!(frozen && an.s === me.slot && !an.part)) an.t += dt;
@@ -179,169 +199,341 @@ const Fx = {
 function renderFight(dt) {
   const main = R.ctx, me = playerBySlot(Net.mySlot);
   Fx.update(dt);
-  R.Z = Math.min(R.w / 1100, R.h / 700);   // 鏡頭：大約看到 1100×700 的範圍
+  const pxs = R.pxs(), PX = CFG.VIEW.worldPx;
+  R.Z = pxs * CFG.VIEW.worldPx;   // 鏡頭：至少看到 res／worldPx（1200×750）的範圍
   const T = CFG.VIEW.tilt, vw = R.w / R.Z, vh = R.h / (R.Z * T), fx = me ? me.x : A.w / 2, fy = me ? me.y : A.h / 2;
-  // 在房間裡：鏡頭不超出房間太多；走到走道上就跟著人。鏡頭用整張地圖的座標慢慢跟（換房間、進出走道不會跳）
-  const tx = vw >= A.w + 100 && fx >= 0 && fx <= A.w ? A.w / 2 : fx < 0 || fx > A.w ? fx : clamp(fx, vw / 2 - 60, A.w - vw / 2 + 60);
-  const ty = vh >= A.h + 100 && fy >= 0 && fy <= A.h ? A.h / 2 : fy < 0 || fy > A.h ? fy : clamp(fy, vh / 2 - 60, A.h - vh / 2 + 60 + HUD_H / (R.Z * T));   // 下緣多讓出 HUD 的高度
-  const mine = myRoom(), O = mine ? roomOrg(mine) : { x: 0, y: 0 }, goal = { x: O.x + tx, y: O.y + ty };
+  // 鏡頭一直跟著人；人放在扣掉下面 HUD 之後的正中間
+  const mine = myRoom(), goal = { x: fx, y: fy + HUD_H / (R.Z * T) / 2 };
   if (!R.cam || Math.hypot(R.cam.x - goal.x, R.cam.y - goal.y) > 1500) R.cam = goal;   // 傳送、換層：直接過去
   else { const k = 1 - Math.exp(-9 * dt); R.cam = { x: R.cam.x + (goal.x - R.cam.x) * k, y: R.cam.y + (goal.y - R.cam.y) * k }; }
-  R.camX = R.cam.x - O.x; R.camY = R.cam.y - O.y;
-  const sh = Fx.shake, sx = rand(-sh, sh), sy = rand(-sh, sh), px = CFG.VIEW.pixel;
+  const sh = Fx.shake, sx = rand(-sh, sh), sy = rand(-sh, sh);
+  { const hx = (R.w / 2 + sx) / pxs, hy = (R.h / 2 + sy) / pxs, ky = PX * T;   // 鏡頭對齊整數像素：地面的圖塊才不會每幀落在不同的半格（閃）
+    R.camX = (Math.round(R.cam.x * PX - hx) + hx) / PX; R.camY = (Math.round(R.cam.y * ky - hy) + hy) / ky; }
   const toWorld = c => { c.translate(R.w / 2 + sx, R.h / 2 + sy); c.scale(R.Z, R.Z * T); c.translate(-R.camX, -R.camY); };
   // 像素感：世界畫在小一號的畫布（R.lo），最後不平滑地放大；字、血條、按鍵提示收進 R.over，放大之後用原本的解析度畫
   R.over = [];
   // 怪、王、子彈、預兆只屬於打架那間：我不在那間就不畫；隊友只畫跟我同一間的
   // 看得到的房間（密室打開前不畫）照南北排，每間畫在地圖上的位置
-  const near = mine ? Run.rooms.filter(r => !secretHidden(r) && roomVisible(r, O, vw, vh)).sort((a, b) => a.gy - b.gy) : [];
+  const near = mine ? Run.rooms.filter(r => !secretHidden(r) && roomVisible(r, vw, vh)) : [];
+  const fr = fightRoom(), fightOn = !!fr && near.includes(fr);
 
   if (!R.lo) R.lo = document.createElement('canvas');
-  R.lo.width = Math.ceil(R.w / px); R.lo.height = Math.ceil(R.h / px);
+  const q = 1 / pxs;   // 一個畫面點（CSS）是小畫布的幾點
+  R.lo.width = Math.ceil(R.w * q); R.lo.height = Math.ceil(R.h * q);
   const lo = R.lo.getContext('2d');
+  ringsBegin(lo, main.canvas.width, main.canvas.height, R.dpr / q);
   { const ctx = lo;
-  ctx.setTransform(1 / px, 0, 0, 1 / px, 0, 0);
+  ctx.setTransform(q, 0, 0, q, 0, 0);
   ctx.fillStyle = '#0a0706'; ctx.fillRect(0, 0, R.w, R.h);
   ctx.save(); toWorld(ctx);
-  for (const r of near) { const o = roomOrg(r); R.ofs = { x: o.x - O.x, y: o.y - O.y }; ctx.save(); ctx.translate(R.ofs.x, R.ofs.y); drawWholeRoom(ctx, r, me, dt); ctx.restore(); }
+  // 先畫完所有房間的地面（地板、走道、牆：用房間自己的座標，移到它在地圖上的位置），再畫站著的東西：人在走道上時不會被隔壁那間的地板蓋住
+  for (const r of near) { R.ofs = roomOrg(r); ctx.save(); ctx.translate(R.ofs.x, R.ofs.y); drawRoomGround(ctx, r, me); ctx.restore(); }
   R.ofs = { x: 0, y: 0 };
+  drawMarks(ctx, fightOn, dt);
+  drawStanding(ctx, near, fightOn, me, dt);
   drawFx(ctx);
   ctx.restore();
   }
   // 放大貼上，再畫字
   const ctx = main;
   ctx.setTransform(R.dpr, 0, 0, R.dpr, 0, 0);
-  ctx.imageSmoothingEnabled = false; ctx.drawImage(R.lo, 0, 0, R.lo.width * px, R.lo.height * px); ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingEnabled = false; ctx.drawImage(R.lo, 0, 0, R.lo.width / q, R.lo.height / q); ctx.imageSmoothingEnabled = true;
+  RINGS.ctx = null;
+  if (RINGS.any) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(RINGS.cv, 0, 0); ctx.restore(); }   // 白邊（原本的解析度）
   ctx.save(); toWorld(ctx);
   for (const f of R.over) f(ctx);
-  if (me && !me.down) { ctx.save(); upright(ctx, me.x, me.y); drawChain(ctx, me); drawNextCards(ctx, me); ctx.restore(); }
-  const fr = fightRoom();
-  if (fr && near.includes(fr)) {
-    const o = roomOrg(fr), bossOn = W.boss && W.boss.hp > 0;
-    ctx.save(); ctx.translate(o.x - O.x, o.y - O.y);
-    for (const e of W.enemies.concat(bossOn ? [W.boss] : [])) { const v = viewPos(e); ctx.save(); upright(ctx, v.x, v.y); drawEnemyStatus(ctx, e); ctx.restore(); }
-    ctx.restore();
-  }
+  if (me && !me.down) { ctx.save(); upright(ctx, me.x, me.y); drawNextCards(ctx, me); ctx.restore(); }
+  if (fightOn) for (const e of W.enemies.concat(W.boss && W.boss.hp > 0 ? [W.boss] : [])) { const v = viewPos(e); ctx.save(); upright(ctx, v.x, v.y); drawEnemyStatus(ctx, e); ctx.restore(); }
   drawNums(ctx);
   ctx.restore();
   drawHud(ctx, me);
 }
 
 // 房間在不在鏡頭裡（多留一段，走道和牆也算）
-function roomVisible(r, O, vw, vh) {
-  const o = roomOrg(r), x = o.x - O.x, y = o.y - O.y, m = 320;
+function roomVisible(r, vw, vh) {
+  const { x, y } = roomOrg(r), m = 320;
   return x - m < R.camX + vw / 2 && x + A.w + m > R.camX - vw / 2 && y - m < R.camY + vh / 2 && y + A.h + m > R.camY - vh / 2;
 }
 const secretHidden = r => r.kind === 'secret' && !Run.rooms.some(x => x.hidden && x.doors[x.hidden] === r.id && x.revealed);
-function drawWholeRoom(ctx, room, me, dt) {
-  const fight = W.room === room.id, boss = fight && W.boss && W.boss.hp > 0;
-  drawFloor(ctx, room);
-  drawHalls(ctx, room);
-  drawNorthWall(ctx, room);
+function drawRoomGround(ctx, room, me) {
+  drawGround(ctx, room);
   drawRoom(ctx, room, me);
-  if (fight) {
+}
+// 地上的記號：預兆紅圈、瓶子的影子
+function drawMarks(ctx, fightOn, dt) {
+  if (fightOn) {
     for (const c of W.tele) drawTele(ctx, c);
     for (const e of W.enemies) drawEnemyTelegraph(ctx, e, dt);
-    if (boss) drawBossTelegraph(ctx, W.boss);
-    for (const o of W.lobs) drawLobShadow(ctx, o);
+    if (W.boss && W.boss.hp > 0) drawBossTelegraph(ctx, W.boss);
   }
-  // 站著的東西照前後排（下面的蓋住上面的）；鑽地巨蟲是趴在地上的長條，不拉高
-  const stand = [];
-  if (fight) for (const e of W.enemies) stand.push([viewPos(e).y, () => { const v = viewPos(e); ctx.save(); upright(ctx, v.x, v.y); drawEnemy(ctx, e, dt); ctx.restore(); }]);
-  if (boss) stand.push([W.boss.y, () => { const flat = W.boss.kind === 'worm'; ctx.save(); if (!flat) upright(ctx, viewPos(W.boss).x, viewPos(W.boss).y); drawBoss(ctx, W.boss, dt); ctx.restore(); }]);
-  for (const p of W.players) if (p.room === room.id && !p.gone) stand.push([p.y, () => drawPlayer(ctx, p, p === me, dt)]);
-  for (const [x, y, r] of CFG.PILLARS) stand.push([y, () => drawPillar(ctx, x, y, r)]);
-  for (const s of W.stones || []) if (s.rm === room.id && s.t >= 0) stand.push([s.y, () => drawStone(ctx, s)]);
+  for (const o of W.lobs) drawLobShadow(ctx, o);
+  for (const z of W.zones || []) drawZone(ctx, z);
+  for (const q of W.pits || []) drawPit(ctx, q);
+}
+// 坑：地上一個黑洞＋一圈土，快填回去時變淺
+function drawPit(ctx, q) {
+  const f = clamp((q.life - q.t) / 0.8, 0, 1), T = CFG.VIEW.tilt;
+  ctx.globalAlpha = f;
+  ctx.fillStyle = '#6b5236'; ctx.beginPath(); ctx.ellipse(q.x, q.y, q.r + 8, q.r + 8, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#080504'; ctx.beginPath(); ctx.ellipse(q.x, q.y, q.r, q.r, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+// 凍住的怪：包在一塊半透明的冰裡
+function drawIce(ctx, v, r) {   // 冰是半透明的：圖不切半透明
+  blit(ctx, spriteOf(`ice|${r}`, r * 2.5, g => {
+  g.fillStyle = 'rgba(158,230,255,0.45)'; g.strokeStyle = 'rgba(220,248,255,0.9)'; g.lineWidth = 2.5;
+  g.beginPath(); g.moveTo(-r * 1.1, r * 0.3); g.lineTo(-r * 1.2, -r * 1.6); g.lineTo(-r * 0.3, -r * 2.3); g.lineTo(r * 0.9, -r * 1.9); g.lineTo(r * 1.15, r * 0.3); g.closePath(); g.fill(); g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,0.7)'; g.beginPath(); g.moveTo(-r * 0.6, -r * 1.5); g.lineTo(-r * 0.2, -r * 0.7); g.stroke();
+  }, { raw: true }), v.x, v.y);
+}
+// 被埋住的怪：身上蓋一堆土，只露出上半身
+function drawMound(ctx, v, r) {
+  blit(ctx, spriteOf(`mound|${r}`, r * 1.5, g => {
+  g.fillStyle = '#6b5236'; g.strokeStyle = INK; g.lineWidth = 2.5;
+  g.beginPath(); g.ellipse(0, -r * 0.1, r * 1.25, r * 0.6, 0, Math.PI, 0); g.lineTo(r * 1.25, r * 0.2); g.lineTo(-r * 1.25, r * 0.2); g.closePath(); g.fill(); g.stroke();
+  }), v.x, v.y);
+}
+// 聖域：地上一片淡金色的光，快消失時變淡
+function drawZone(ctx, z) {
+  const f = clamp((z.life - z.t) / 0.6, 0, 1), pulse = 0.5 + 0.5 * Math.sin(z.t * 5);
+  ctx.fillStyle = `rgba(255,236,150,${(0.12 + 0.06 * pulse) * f})`; ctx.beginPath(); ctx.arc(z.x, z.y, z.r, 0, 7); ctx.fill();
+  ctx.strokeStyle = `rgba(255,243,176,${0.7 * f})`; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.strokeStyle = `rgba(255,243,176,${0.3 * f})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(z.x, z.y, z.r * (0.5 + 0.1 * pulse), 0, 7); ctx.stroke();
+}
+// 站著的東西照前後排（下面的蓋住上面的）；鑽地巨蟲是趴在地上的長條，不拉高
+function drawStanding(ctx, near, fightOn, me, dt) {
+  const stand = [], boss = fightOn && W.boss && W.boss.hp > 0;
+  if (fightOn) for (const e of W.enemies) stand.push([viewPos(e).y, () => { const v = viewPos(e); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'e' + e.id, v, e.r * (MON_LOOK[e.type].size || 1) + 14, g => drawEnemy(g, e, dt), 1); if (e.buried > 0) drawMound(ctx, v, e.r); if (e.frozen > 0) drawIce(ctx, v, e.r); ctx.restore(); }]);
+  if (boss) stand.push([W.boss.y, () => { const B = W.boss, flat = B.kind === 'worm'; ctx.save(); if (flat) { if (B.under) drawBoss(ctx, B, dt); else drawOutlined(ctx, 'boss', B, 180, g => drawBoss(g, B, dt), 1, 0.5); } else { const v = viewPos(B); upright(ctx, v.x, v.y); drawOutlined(ctx, 'boss', v, B.r * 1.8 + 20, g => drawBoss(g, B, dt), 1); } ctx.restore(); }]);   // 鑽地巨蟲是貼地的長條：小圖開大、腳底放中間；鑽在地下只有土堆，不描
+  for (const p of W.players) if (!p.gone) stand.push([p.y, () => drawPlayer(ctx, p, p === me, dt)]);
+  for (const r of near) for (const [x, y, rr] of terrain().pil[r.id] || []) stand.push([y, () => drawPillar(ctx, x, y, rr)]);
+  for (const s of W.stones || []) if (s.t >= 0) stand.push([s.y, () => drawStone(ctx, s)]);
   stand.sort((a, b) => a[0] - b[0]);
   for (const [, f] of stand) f();
-  for (const o of W.orbs || []) if (o.rm === room.id) drawOrb(ctx, o);
-  if (fight) { drawBullets(ctx); for (const o of W.lobs) drawLob(ctx, o); }
+  drawOccluded(ctx, near);
+  for (const o of W.orbs || []) drawOrb(ctx, o);
+  if (fightOn) drawBullets(ctx);
+  for (const o of W.lobs) drawLob(ctx, o);
 }
-// 門外的走道（每間畫靠自己這邊的一半，兩間都在鏡頭裡就接成一條）
-function drawHalls(ctx, room) {
-  const H = CFG.RUN.hall / 2 + 2, D = CFG.RUN.door;
-  for (const d of openDoors(room)) {
-    const dp = doorPos(d), [dx, dy] = DIRS[d], horiz = dx !== 0;
-    const x0 = horiz ? (dx > 0 ? A.w : -H) : dp.x - D / 2, y0 = horiz ? dp.y - D / 2 : (dy > 0 ? A.h : -H), w = horiz ? H : D, h = horiz ? D : H;
-    ctx.fillStyle = WALL.top; ctx.fillRect(x0 - (horiz ? 0 : 40), y0 - (horiz ? 40 : 0), w + (horiz ? 0 : 80), h + (horiz ? 80 : 0));
-    ctx.fillStyle = '#2e2620'; ctx.fillRect(x0, y0, w, h);
-    ctx.fillStyle = 'rgba(0,0,0,0.25)'; for (let i = 0; i < (horiz ? w : h); i += 36) horiz ? ctx.fillRect(x0 + i, y0, 2, h) : ctx.fillRect(x0, y0 + i, w, 2);
-    ctx.strokeStyle = WALL.line; ctx.lineWidth = 4; ctx.beginPath();
-    if (horiz) { ctx.moveTo(x0, y0); ctx.lineTo(x0 + w, y0); ctx.moveTo(x0, y0 + h); ctx.lineTo(x0 + w, y0 + h); } else { ctx.moveTo(x0, y0); ctx.lineTo(x0, y0 + h); ctx.moveTo(x0 + w, y0); ctx.lineTo(x0 + w, y0 + h); }
-    ctx.stroke();
-  }
+// ---------- 地面：每間房（連同周圍半段空隙）一次畫好存起來（GROUND），之後每幀貼上 ----------
+//   照 terrain.js 的格子畫，一格一塊固定像素的圖塊（像 Godot 的 TileMap）：石頭頂、地板（石板＋漸變到通路的泥土）、北邊的牆面（磚）、牆緣、地上的小東西
+//   每層一套樣子（FLOOR_LOOK）；精英房：地上儀式圈、通往它的通路有拖行的血痕
+const FLOOR_LOOK = [
+  { rock: '#17120f', rockHi: '#211a15', face: '#2c241e', faceLine: '#14100c', faceLit: '#4a3f35', rim: '#5a4d41', slab: [50, 46, 42], slabVar: 10, patch: '#4a3626', patchDark: '#3a2a1d', path: '#5a4230', decals: ['bone', 'bone', 'skull', 'candle', 'crack', 'moss'] },
+  { rock: '#120f0c', rockHi: '#1c1611', face: '#2a2018', faceLine: '#120d09', faceLit: '#4a3a2a', rim: '#5c4a36', slab: [58, 46, 34], slabVar: 9, patch: '#3e4a1e', patchDark: '#2e3814', path: '#5c4428', decals: ['slime', 'slime', 'eggs', 'bone', 'crack'] },
+];
+// 通路的樣子（CFG.MAP.passStyles）：泥土路、兩邊斷掉的拱柱、碎石
+const PASS_LOOK = {
+  path: { stub: 0, rubble: 0.05 },
+  arcade: { stub: 1, rubble: 0.04 },
+  rubble: { stub: 0, rubble: 0.25 },
+};
+const GROUND = { terr: null, cv: {} };
+const hash2 = (i, j, s) => { let h = (i * 374761393 + j * 668265263 + s * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+// 平滑的雜訊（格子點隨機、中間平滑內插）：斑塊用
+function noise2(x, y, s) {
+  const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  const a = hash2(i, j, s), b = hash2(i + 1, j, s), c = hash2(i, j + 1, s), d = hash2(i + 1, j + 1, s);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
-let floorTex = null;
-// 地板：墓穴的石磚（一次畫好存起來），磚的大小、亮度每塊差一點；有幾塊裂開、長青苔；四周暗下去
-function makeFloorTex() {
-  const cv = document.createElement('canvas'), T = 72;   // 方的石板（斜看會變扁，長磚會像牆）
-  cv.width = A.w; cv.height = A.h;
+function groundOf(room) {
+  const T = terrain();
+  if (GROUND.terr !== T) { GROUND.terr = T; GROUND.cv = {}; }
+  return GROUND.cv[room.id] || (GROUND.cv[room.id] = makeGround(room, T));
+}
+// ---------- 地面圖集（像 Godot 的 TileSet）：每種圖塊畫一次排在一張圖上，地圖只記每格用哪一塊、畫的時候照編號貼 ----------
+//   每層一套（FLOOR_LOOK）。之後換手繪圖：照同樣的排法畫一張圖集換掉 tileSet 的 cv 就好（shot.mjs 輸出程式畫的範本 tests/out/tileset_*.png）
+//   r<接法>_<變化>：石頭頂 47 種接法（Godot 的 3×3 minimal）；f<上面是石頭><左開><右開><磚縫錯位>：牆面；g0～3：地板；
+//   d<四角泥土>_<變化>：泥土和石板的交界（四個角各有沒有泥土）、p<四角通路>_<變化>：通路（疊在泥土上）和泥土的交界；shN／shW：牆腳的影子（疊在地板上）
+const TILESET = {};
+// 石頭頂的接法：上右下左＋四個斜角（斜角只有兩邊都是石頭時才算），合起來 47 種
+function blob47(n, e, s, w, ne, se, sw, nw) {
+  return (n ? 1 : 0) | (e ? 2 : 0) | (s ? 4 : 0) | (w ? 8 : 0) | (n && e && ne ? 16 : 0) | (s && e && se ? 32 : 0) | (s && w && sw ? 64 : 0) | (n && w && nw ? 128 : 0);
+}
+function tileSet(L) {
+  const key = L.rock + L.slab;
+  if (TILESET[key]) return TILESET[key];
+  const TW = MT * CFG.VIEW.worldPx, TH = TW * CFG.VIEW.tilt, RW = 3, list = [], at = {};
+  const add = (k, f) => { at[k] = list.length; list.push(f); };
+  const rect = (c, x, y, w, h) => { G.fillStyle = c; G.fillRect(x, y, w, h); };
+  let G = null;
+  // 石頭頂：旁邊不是石頭頂的那幾邊描牆緣；凹角補一點，線才連得起來
+  const masks = new Set(); for (let m = 0; m < 256; m++) masks.add(blob47(m & 1, m & 2, m & 4, m & 8, m & 16, m & 32, m & 64, m & 128));
+  for (const m of masks) for (const sp of [0, 1, 2]) add('r' + m + '_' + sp, (X, Y) => {
+    rect(L.rock, X, Y, TW, TH);
+    if (sp) rect(L.rockHi, X + (sp === 1 ? 8 : 19), Y + (sp === 1 ? 6 : 13), 6, 4);
+    G.fillStyle = L.rim;
+    const n = m & 1, e = m & 2, s = m & 4, w = m & 8;
+    if (!n) G.fillRect(X, Y, TW, RW); if (!s) G.fillRect(X, Y + TH - RW, TW, RW);
+    if (!w) G.fillRect(X, Y, RW, TH); if (!e) G.fillRect(X + TW - RW, Y, RW, TH);
+    if (n && w && !(m & 128)) G.fillRect(X, Y, RW, RW); if (n && e && !(m & 16)) G.fillRect(X + TW - RW, Y, RW, RW);
+    if (s && w && !(m & 64)) G.fillRect(X, Y + TH - RW, RW, RW); if (s && e && !(m & 32)) G.fillRect(X + TW - RW, Y + TH - RW, RW, RW);
+  });
+  // 牆面：一排排磚；兩側是地板就描邊（跟上面石頭頂的牆緣接成一圈）
+  for (let q = 0; q < 16; q++) add('f' + (q >> 3 & 1) + (q >> 2 & 1) + (q >> 1 & 1) + (q & 1), (X, Y) => {
+    const topAbove = q >> 3 & 1, oL = q >> 2 & 1, oR = q >> 1 & 1, par = q & 1;
+    rect(L.face, X, Y, TW, TH);
+    G.fillStyle = L.faceLine;
+    for (let r = 0; r * 6 < TH; r++) { G.fillRect(X, Y + r * 6 + 5, TW, 1); G.fillRect(X + ((r + par) % 2 ? 9 : 25), Y + r * 6, 1, 5); }
+    if (topAbove) rect(L.faceLit, X, Y, TW, 1); else rect(L.rim, X, Y, TW, RW);
+    if (oL) rect(L.rim, X, Y, RW, TH); if (oR) rect(L.rim, X + TW - RW, Y, RW, TH);
+  });
+  // 地板：石板四種深淺
+  for (let v = 0; v < 4; v++) add('g' + v, (X, Y) => {
+    const g = L.slab, k = (v / 3 * 2 - 1) * L.slabVar;
+    rect(`rgb(${g[0] + k | 0},${g[1] + k | 0},${g[2] + k | 0})`, X, Y, TW, TH);
+    rect('rgba(0,0,0,0.22)', X, Y + TH - 2, TW, 2); rect('rgba(0,0,0,0.22)', X + TW - 2, Y, 2, TH); rect('rgba(255,240,210,0.05)', X, Y, TW, 1);
+  });
+  // 泥土、通路（踩實的深色泥土，疊在泥土上）：四個角有沒有 → 16 種交界圖塊（Godot 的「對角」地形）
+  //   中間照四角內插＋平滑的起伏（在圖塊的邊上歸零：交界線只看共用的兩個角，隔壁圖塊接得起來）
+  //   泥土：邊上暗一圈，外面一層淡淡的土跟地板混、再外面零星的土渣；通路：邊上一層淡的跟泥土混
+  const edgeTile = (m, dv, path) => (X, Y) => {
+    const c = [m & 1, m >> 1 & 1, m >> 2 & 1, m >> 3 & 1], sm = t => t * t * (3 - 2 * t), sd = path ? 59 : 41;
+    const hv = (x, y) => hash2(x + dv * 13, y + m * 5, sd) - 0.5;
+    const bump = (a, b) => { const gx = a / 8, gy = b / 6, ix = Math.floor(gx), iy = Math.floor(gy), fx = sm(gx - ix), fy = sm(gy - iy);
+      const t0 = hv(ix, iy) + (hv(ix + 1, iy) - hv(ix, iy)) * fx, t1 = hv(ix, iy + 1) + (hv(ix + 1, iy + 1) - hv(ix, iy + 1)) * fx; return t0 + (t1 - t0) * fy; };
+    for (let b = 0; b < TH; b++) for (let a = 0; a < TW; a++) {
+      const u = (a + 0.5) / TW, w = (b + 0.5) / TH, r = hash2((a >> 1) + dv * 97, b >> 1, path ? 43 : 40);   // 花紋只看位置：同一格換交界圖塊時不跳
+      const v = c[0] * (1 - u) * (1 - w) + c[1] * u * (1 - w) + c[2] * (1 - u) * w + c[3] * u * w + bump(a, b) * 1.4 * Math.sin(Math.PI * u) * Math.sin(Math.PI * w);
+      if (path) {
+        if (v > 0.5) rect(r < 0.1 ? L.patch : r > 0.97 ? L.patchDark : L.path, X + a, Y + b, 1, 1);
+        else if (v > 0.22) { G.globalAlpha = v > 0.36 ? 0.5 : 0.22; rect(L.path, X + a, Y + b, 1, 1); G.globalAlpha = 1; }
+      } else {
+        if (v > 0.56) rect(r < 0.06 ? L.patchDark : L.patch, X + a, Y + b, 1, 1);
+        else if (v > 0.5) rect(L.patchDark, X + a, Y + b, 1, 1);
+        else if (v > 0.4) { G.globalAlpha = 0.4; rect(L.patch, X + a, Y + b, 1, 1); G.globalAlpha = 1; }
+        else if (v > 0.26 && hash2(a + dv * 7, b + m, 77) < 0.07) rect(L.patchDark, X + a, Y + b, 1, 1);
+      }
+    }
+  };
+  for (let m = 1; m < 16; m++) for (const dv of [0, 1, 2]) { add('d' + m + '_' + dv, edgeTile(m, dv, false)); add('p' + m + '_' + dv, edgeTile(m, dv, true)); }
+  add('shN', (X, Y) => rect('rgba(0,0,0,0.3)', X, Y, TW, 5));
+  add('shW', (X, Y) => rect('rgba(0,0,0,0.15)', X, Y, 3, TH));
+  const cols = 16, cv = document.createElement('canvas'); cv.width = cols * TW; cv.height = Math.ceil(list.length / cols) * TH;
+  G = cv.getContext('2d');
+  list.forEach((f, q) => f((q % cols) * TW, Math.floor(q / cols) * TH));
+  return (TILESET[key] = { cv, at, cols, n: list.length });
+}
+function makeGround(room, T) {
+  const L = FLOOR_LOOK[Run.floor % FLOOR_LOOK.length], o = roomOrg(room), H2 = RN.hall / 2, seed = room.seed % 9973;
+  const i0 = Math.floor((o.x - H2) / MT), j0 = Math.floor((o.y - H2) / MT), i1 = Math.ceil((o.x + A.w + H2) / MT), j1 = Math.ceil((o.y + A.h + H2) / MT);
+  const TW = MT * CFG.VIEW.worldPx, TH = TW * CFG.VIEW.tilt, RW = 3;   // 一格的像素（整數）；RW：牆緣的粗細
+  const cv = document.createElement('canvas'); cv.width = (i1 - i0) * TW; cv.height = (j1 - j0) * TH;
   const ctx = cv.getContext('2d');
-  ctx.fillStyle = '#1a1512'; ctx.fillRect(0, 0, A.w, A.h);
-  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let y = 0; y < A.h; y += T) for (let x = 0; x < A.w; x += T) {
-    const g = 46 + rnd() * 10;
-    ctx.fillStyle = `rgb(${g},${g - 5},${g - 10})`; ctx.fillRect(x + 2, y + 2, T - 4, T - 4);
-    ctx.fillStyle = 'rgba(255,240,210,0.05)'; ctx.fillRect(x + 2, y + 2, T - 4, 3);
-    ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(x + 2, y + T - 5, T - 4, 3);
-    if (rnd() < 0.1) { ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 8 + rnd() * 20, y + 6); ctx.lineTo(x + 30 + rnd() * 10, y + 30 + rnd() * 10); ctx.lineTo(x + 40 + rnd() * 25, y + T - 6); ctx.stroke(); }
-    if (rnd() < 0.07) { ctx.fillStyle = 'rgba(90,120,60,0.3)'; ctx.fillRect(x + 3, y + T - 12, 14 + rnd() * 26, 7); }
+  const open = (i, j) => tileOpen(i, j), kind = (i, j) => { const a = i - T.ox, b = j - T.oy; return a < 0 || b < 0 || a >= T.W || b >= T.H ? 0 : T.g[b * T.W + a]; };
+  // 離通路幾格（0＝就是通路）：越近泥土越多
+  const pathD = (i, j) => { for (let r = 0; r <= 3; r++) for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) if (Math.max(Math.abs(a), Math.abs(b)) === r && kind(i + a, j + b) === 2 && open(i + a, j + b)) return r; return 9; };
+  const passOf = (i, j) => { const a = i - T.ox, b = j - T.oy, p = a < 0 || b < 0 || a >= T.W || b >= T.H ? -1 : T.pas[b * T.W + a]; return p >= 0 ? T.ps[p] : null; };
+  const toElite = ps => ps && (Run.rooms[ps.a].kind === 'elite' || Run.rooms[ps.b].kind === 'elite');
+  // 每格是哪一種：0 地板、1 牆面（石頭、南邊是地板：看得到磚）、2 石頭頂。用哪一塊圖只看自己和旁邊幾格（Godot 的地形自動接），所以哪張圖畫到都接得起來
+  const cell = (i, j) => (open(i, j) ? 0 : open(i, j + 1) ? 1 : 2), top = (i, j) => cell(i, j) === 2;
+  const TS = tileSet(L), put = key => { const q = TS.at[key], sx = (q % TS.cols) * TW, sy = Math.floor(q / TS.cols) * TH; ctx.drawImage(TS.cv, sx, sy, TW, TH, X, Y, TW, TH); };
+  // 泥土、通路照格子的四個角算（角上有沒有 → 16 種交界圖塊，Godot 的「對角」地形）
+  const pdM = new Map(), pdOf = (i, j) => { const k = i * 4099 + j; if (!pdM.has(k)) pdM.set(k, open(i, j) ? pathD(i, j) : 9); return pdM.get(k); };
+  const pdV = (i, j) => Math.min(pdOf(i - 1, j - 1), pdOf(i, j - 1), pdOf(i - 1, j), pdOf(i, j));   // 這個角離通路幾格
+  const dirt = (i, j) => { const near = [0.8, 0.6, 0.45, 0.3][pdV(i, j)] || 0;
+    return noise2(i / 3, j / 3, seed) * 0.3 - 0.1 + near + (hash2(i, j, 11) - 0.5) * 0.12 > 0.62 ? 1 : 0; };
+  const path = (i, j) => { const pd = pdV(i, j); const n = noise2(i / 2, j / 2, seed + 5); return pd === 0 || (pd === 1 && n > 0.45) || (pd === 2 && n > 0.72) ? 1 : 0; };   // 通路往房間裡踩出去一點，不切齊
+  let X = 0, Y = 0;
+  for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
+    X = (i - i0) * TW; Y = (j - j0) * TH;
+    const c = cell(i, j), h = hash2(i, j, 3);
+    if (c === 2) put('r' + blob47(top(i, j - 1), top(i + 1, j), top(i, j + 1), top(i - 1, j), top(i + 1, j - 1), top(i + 1, j + 1), top(i - 1, j + 1), top(i - 1, j - 1)) + '_' + (h < 0.17 ? 1 : h < 0.35 ? 2 : 0));
+    else if (c === 1) put('f' + (top(i, j - 1) ? 1 : 0) + (open(i - 1, j) ? 1 : 0) + (open(i + 1, j) ? 1 : 0) + (i & 1));
+    else {
+      put('g' + Math.floor(hash2(i, j, seed) * 4));
+      const dm = dirt(i, j) | dirt(i + 1, j) << 1 | dirt(i, j + 1) << 2 | dirt(i + 1, j + 1) << 3, dv = Math.floor(hash2(i, j, 13) * 3);
+      if (dm) put('d' + dm + '_' + dv);
+      const pm = path(i, j) | path(i + 1, j) << 1 | path(i, j + 1) << 2 | path(i + 1, j + 1) << 3;
+      if (pm) put('p' + pm + '_' + dv);
+      if (cell(i, j - 1) === 1) put('shN');
+      if (!open(i - 1, j)) put('shW');
+    }
   }
-  const v = ctx.createRadialGradient(A.w / 2, A.h / 2, A.h * 0.25, A.w / 2, A.h / 2, A.w * 0.62);
-  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.55)');
-  ctx.fillStyle = v; ctx.fillRect(0, 0, A.w, A.h);
-  return cv;
-}
-const WALL = { h: 90, top: '#3a322b', face: '#2a231e', line: '#14100d', lit: '#4a4036' };   // 牆：h 北牆正面多高（站著的高度），顏色
-function drawFloor(ctx, room) {
-  if (!floorTex) floorTex = makeFloorTex();
-  ctx.drawImage(floorTex, 0, 0);
-  const T = room && ROOM_KINDS[room.kind];
-  if (T) { const g = ctx.createRadialGradient(A.w / 2, A.h / 2, 0, A.w / 2, A.h / 2, A.w * 0.6); g.addColorStop(0, T.col + '12'); g.addColorStop(1, T.col + '00'); ctx.fillStyle = g; ctx.fillRect(0, 0, A.w, A.h); }
-  // 左右、下面的牆：從上面看到牆頂
-  ctx.fillStyle = WALL.top; ctx.fillRect(-40, A.h, A.w + 80, 40); ctx.fillRect(-40, -40, 40, A.h + 80); ctx.fillRect(A.w, -40, 40, A.h + 80);
-  ctx.strokeStyle = WALL.line; ctx.lineWidth = 4; ctx.strokeRect(-2, -2, A.w + 4, A.h + 4);
-}
-// 北牆的正面（站著畫，看得到磚）：門的地方挖一個拱門
-function drawNorthWall(ctx, room) {
-  const H = WALL.h, doors = room ? Object.keys(room.doors).concat(room.hidden && room.revealed ? [room.hidden] : []) : [], D = CFG.RUN.door;
-  ctx.save(); upright(ctx, A.w / 2, 0);
-  ctx.fillStyle = WALL.top; ctx.fillRect(-40, -H - 40, A.w + 80, 40);
-  ctx.fillStyle = WALL.face; ctx.fillRect(-40, -H, A.w + 80, H);
-  ctx.strokeStyle = WALL.line; ctx.lineWidth = 2;
-  for (let y = -H, row = 0; y < 0; y += 22, row++) { ctx.beginPath(); ctx.moveTo(-40, y); ctx.lineTo(A.w + 40, y); ctx.stroke(); for (let x = row % 2 ? -20 : 0; x < A.w + 40; x += 56) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 22); ctx.stroke(); } }
-  ctx.fillStyle = WALL.lit; ctx.fillRect(-40, -H, A.w + 80, 4);
-  if (doors.includes('n')) {
-    const x = doorPos('n').x;
-    ctx.fillStyle = '#060404'; ctx.beginPath(); ctx.moveTo(x - D / 2, 0); ctx.lineTo(x - D / 2, -H * 0.55); ctx.arc(x, -H * 0.55, D / 2, Math.PI, 0); ctx.lineTo(x + D / 2, 0); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = WALL.lit; ctx.lineWidth = 4; ctx.stroke();
+  // 下面的東西用世界座標畫（地上的小東西、精英房的圈）
+  ctx.setTransform(TW / MT, 0, 0, TH / MT, -i0 * TW, -j0 * TH);
+  // 4. 地上的小東西（骨頭、燭台、黏液…）、通路上的碎石、斷掉的拱柱、通往精英房的血痕
+  for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
+    if (!open(i, j)) continue;
+    const x = i * MT, y = j * MT, h = hash2(i, j, seed + 7), ps = passOf(i, j), P = ps && PASS_LOOK[ps.style];
+    if (toElite(ps)) {   // 拖行的血痕：順著通路的方向一條一條，有斷有粗細
+      const along = ps.d === 'e', cdx = Math.floor(hash2(i, j, 21) * 3);
+      for (let k = 0; k < 2; k++) { const off = 8 + (k * 14 + cdx * 4) % 26, len = 22 + hash2(i, j, 22 + k) * 18, th = 3 + hash2(i, j, 24 + k) * 4;
+        if (hash2(i, j, 26 + k) < 0.25) continue;
+        ctx.fillStyle = k ? 'rgba(110,14,18,0.5)' : 'rgba(140,20,24,0.6)';
+        if (along) ctx.fillRect(x, y + off, len, th); else ctx.fillRect(x + off, y, th, len); }
+    }
+    const decal = n => blit(ctx, spriteOf(`gd|${n}|${L.rock}`, 30, g => GROUND_DECAL[n](g, 0, 0, L), { flat: true, raw: true }), x + MT / 2, y + MT / 2);   // 每種一張貼地的圖
+    if (P && P.stub && (!open(i - 1, j) || !open(i + 1, j) || !open(i, j - 1) || !open(i, j + 1)) && h < 0.5) decal('stub');
+    else if (P && h < P.rubble) decal('rubble');
+    else if (!ps && kind(i, j) === 1 && h < 0.035) decal(L.decals[Math.floor(hash2(i, j, seed + 9) * L.decals.length)]);
   }
-  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(-40, 0, A.w + 80, 10);   // 牆腳的影子
-  ctx.restore();
+  // 5. 精英房：地上一圈刻紋
+  if ((ROOM_SHAPES[room.shape] || {}).ring) {
+    const cx = o.x + A.w / 2, cy = o.y + A.h / 2;
+    ctx.strokeStyle = 'rgba(150,24,28,0.6)'; ctx.lineWidth = 8; ctx.beginPath(); ctx.ellipse(cx, cy, 330, 220, 0, 0, 7); ctx.stroke();
+    ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(cx, cy, 290, 192, 0, 0, 7); ctx.stroke();
+    for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; ctx.fillStyle = 'rgba(170,30,34,0.7)'; ctx.fillRect(cx + Math.cos(a) * 310 - 6, cy + Math.sin(a) * 206 - 6, 12, 12); }
+    // 柱子上拖到地上的鐵鍊（一節一節的環）
+    for (const [px, py] of T.pil[room.id]) {
+      const dx = cx - px, dy = cy - py, L = Math.hypot(dx, dy), n = Math.floor(L * 0.55 / 14);
+      for (let k = 1; k <= n; k++) { const t = k / (n + 1) * 0.55, x = px + dx * t, y = py + dy * t + Math.sin(k * 0.9) * 4;
+        ctx.strokeStyle = k % 2 ? '#6a6460' : '#8a847c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(x, y, k % 2 ? 7 : 4, k % 2 ? 4 : 6, Math.atan2(dy, dx), 0, 7); ctx.stroke(); }
+    }
+  }
+  // 房間種類的淡淡底色（跟以前一樣，看得出是哪種房）
+  const K = ROOM_KINDS[room.kind];
+  if (K) { const g = ctx.createRadialGradient(o.x + A.w / 2, o.y + A.h / 2, 0, o.x + A.w / 2, o.y + A.h / 2, A.w * 0.6); g.addColorStop(0, K.col + '14'); g.addColorStop(1, K.col + '00'); ctx.fillStyle = g; ctx.fillRect(o.x, o.y, A.w, A.h); }
+  return { cv, x: i0 * MT, y: j0 * MT, w: (i1 - i0) * MT, h: (j1 - j0) * MT };
+}
+// 地上的小東西（平的，畫在存起來的地面上）
+const GROUND_DECAL = {
+  bone(ctx, x, y) { ctx.fillStyle = '#b9ad98'; ctx.fillRect(x - 10, y - 2, 20, 4); ctx.fillRect(x - 13, y - 4, 5, 8); ctx.fillRect(x + 8, y - 4, 5, 8); },
+  skull(ctx, x, y) { ctx.fillStyle = '#c8bca6'; ctx.fillRect(x - 7, y - 8, 14, 12); ctx.fillRect(x - 5, y + 4, 10, 4); ctx.fillStyle = '#1a1410'; ctx.fillRect(x - 5, y - 4, 4, 4); ctx.fillRect(x + 1, y - 4, 4, 4); },
+  candle(ctx, x, y) { ctx.fillStyle = 'rgba(255,190,90,0.12)'; ctx.beginPath(); ctx.arc(x, y, 26, 0, 7); ctx.fill(); ctx.fillStyle = '#d8ccb0'; ctx.fillRect(x - 3, y - 12, 6, 12); ctx.fillStyle = '#ffcf6a'; ctx.fillRect(x - 2, y - 18, 4, 6); },
+  crack(ctx, x, y) { ctx.fillStyle = 'rgba(0,0,0,0.4)'; for (let k = 0; k < 5; k++) ctx.fillRect(x - 14 + k * 6, y - 8 + (k % 2) * 6 + k * 2, 6, 3); },
+  moss(ctx, x, y) { ctx.fillStyle = 'rgba(90,120,60,0.45)'; ctx.fillRect(x - 12, y - 4, 16, 8); ctx.fillRect(x - 4, y + 2, 14, 6); },
+  slime(ctx, x, y) { ctx.fillStyle = 'rgba(140,190,60,0.35)'; ctx.beginPath(); ctx.ellipse(x, y, 18, 10, 0, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(200,240,120,0.4)'; ctx.fillRect(x - 6, y - 3, 6, 3); },
+  eggs(ctx, x, y) { for (const [a, b] of [[-8, 0], [6, -3], [0, 6]]) { ctx.fillStyle = '#c8c890'; ctx.beginPath(); ctx.ellipse(x + a, y + b, 6, 8, 0, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(255,255,220,0.5)'; ctx.fillRect(x + a - 2, y + b - 5, 3, 3); } },
+  rubble(ctx, x, y, L) { ctx.fillStyle = L.rim; ctx.fillRect(x - 12, y - 2, 10, 8); ctx.fillRect(x + 4, y - 8, 8, 7); ctx.fillStyle = L.face; ctx.fillRect(x - 2, y + 6, 7, 5); },
+  stub(ctx, x, y, L) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x + 3, y + 3, 15, 10, 0, 0, 7); ctx.fill(); ctx.fillStyle = L.faceLit; ctx.beginPath(); ctx.ellipse(x, y, 14, 9, 0, 0, 7); ctx.fill(); ctx.fillStyle = L.rim; ctx.beginPath(); ctx.ellipse(x, y - 2, 10, 6, 0, 0, 7); ctx.fill(); },
+};
+function drawGround(ctx, room) {
+  const G = groundOf(room), o = roomOrg(room);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(G.cv, G.x - o.x, G.y - o.y, G.w, G.h);
+  ctx.imageSmoothingEnabled = true;
 }
 // 石柱（站著畫，有高度）：跟人一起照前後排
 const PILLAR_H = 90;
 function drawPillar(ctx, x, y, r) {
-  const T = CFG.VIEW.tilt;
+  ctx.globalAlpha = W.enemies.some(o => !o.dead && pillarHides(o, x, y, r)) ? 0.4 : 1;   // 後面有怪：柱子變淡看得到怪（人是畫剪影，drawOccluded）
   ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(x + 10, y + 6, r * 1.1, r * 0.9, 0, 0, 7); ctx.fill();
-  ctx.save(); upright(ctx, x, y);
-  const H = PILLAR_H, ry = r * T;
+  ctx.save(); upright(ctx, x, y); blit(ctx, spriteOf(`pil|${r}`, PILLAR_H, g => pillarArt(g, r)), x, y); ctx.restore();
+  ctx.globalAlpha = 1;
+}
+// 柱子（原點在底部中間）：只在做圖時畫一次
+function pillarArt(ctx, r) {
+  const T = CFG.VIEW.tilt, H = PILLAR_H, ry = r * T;
   ctx.strokeStyle = INK; ctx.lineWidth = 3;
-  const g = ctx.createLinearGradient(x - r, 0, x + r, 0); g.addColorStop(0, '#2c2520'); g.addColorStop(0.35, '#5a4e44'); g.addColorStop(1, '#231d19');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - r, y - H); ctx.lineTo(x - r, y); ctx.ellipse(x, y, r, ry, 0, Math.PI, 0, true); ctx.lineTo(x + r, y - H); ctx.closePath(); ctx.fill(); ctx.stroke();
+  const g = ctx.createLinearGradient(-r, 0, r, 0); g.addColorStop(0, '#2c2520'); g.addColorStop(0.35, '#5a4e44'); g.addColorStop(1, '#231d19');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-r, -H); ctx.lineTo(-r, 0); ctx.ellipse(0, 0, r, ry, 0, Math.PI, 0, true); ctx.lineTo(r, -H); ctx.closePath(); ctx.fill(); ctx.stroke();
   ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 2;
-  for (const k of [0.33, 0.66]) { ctx.beginPath(); ctx.ellipse(x, y - H * k, r, ry, 0, 0, Math.PI); ctx.stroke(); }
-  ctx.fillStyle = '#6a5c50'; ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(x, y - H, r * 1.08, ry * 1.08, 0, 0, 7); ctx.fill(); ctx.stroke();
-  ctx.restore();
+  for (const k of [0.33, 0.66]) { ctx.beginPath(); ctx.ellipse(0, -H * k, r, ry, 0, 0, Math.PI); ctx.stroke(); }
+  ctx.fillStyle = '#6a5c50'; ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(0, -H, r * 1.08, ry * 1.08, 0, 0, 7); ctx.fill(); ctx.stroke();
 }
 // 墓碑：冒出來、快消失時晃一晃變淡
 function drawStone(ctx, s) {
-  const up = clamp(s.t / 0.15, 0, 1), left = s.life - s.t, a = left < 1 ? 0.35 + 0.65 * left : 1, w = s.r * 1.2, H = 58 * up;
+  const up = Math.round(clamp(s.t / 0.15, 0, 1) * 4) / 4, left = s.life - s.t, a = left < 1 ? 0.35 + 0.65 * left : 1, w = s.r * 1.2, H = 58 * up;
   ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(s.x + 6, s.y + 4, s.r * 1.1, s.r * 0.6, 0, 0, 7); ctx.fill();
-  ctx.save(); upright(ctx, s.x + (left < 1 ? Math.sin(W.t * 40) * 1.5 : 0), s.y); ctx.globalAlpha = a;
-  ctx.fillStyle = '#8a7c6c'; ctx.strokeStyle = INK; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(s.x - w, s.y); ctx.lineTo(s.x - w, s.y - H + w); ctx.arc(s.x, s.y - H + w, w, Math.PI, 0); ctx.lineTo(s.x + w, s.y); ctx.closePath(); ctx.fill(); ctx.stroke();
-  if (up >= 1) { ctx.strokeStyle = 'rgba(40,30,24,0.8)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(s.x, s.y - H + 12); ctx.lineTo(s.x, s.y - H + 34); ctx.moveTo(s.x - 9, s.y - H + 20); ctx.lineTo(s.x + 9, s.y - H + 20); ctx.stroke(); }
+  const x = s.x + (left < 1 ? Math.sin(W.t * 40) * 1.5 : 0);
+  ctx.save(); upright(ctx, x, s.y); ctx.globalAlpha = a;
+  blit(ctx, spriteOf(`stone|${s.r}|${up}`, 60, g => {
+    g.fillStyle = '#8a7c6c'; g.strokeStyle = INK; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(-w, 0); g.lineTo(-w, -H + w); g.arc(0, -H + w, w, Math.PI, 0); g.lineTo(w, 0); g.closePath(); g.fill(); g.stroke();
+    if (up >= 1) { g.strokeStyle = 'rgba(40,30,24,0.8)'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -H + 12); g.lineTo(0, -H + 34); g.moveTo(-9, -H + 20); g.lineTo(9, -H + 20); g.stroke(); }
+  }), x, s.y);
   ctx.restore();
 }
 function drawTele(ctx, c) {
@@ -356,6 +548,7 @@ function wedge(ctx, x, y, a, r, arc) { ctx.beginPath(); ctx.moveTo(x, y); ctx.ar
 function drawEnemyTelegraph(ctx, e) {
   // 骷髏盾兵：正面擋得住的範圍畫在地上（看得出要繞到哪邊打）
   if (e.type === 'shield' && e.spawnT <= 0 && e.stun <= 0) { const v = R.ease.get('e' + e.id) || e, A0 = ENEMIES.shield.arc / 2; ctx.strokeStyle = 'rgba(232,219,208,0.55)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(v.x, v.y, e.r * 1.6, e.a - A0, e.a + A0); ctx.stroke(); }
+  if (ELITE_TELE[e.type] && e.spawnT <= 0) return void ELITE_TELE[e.type](ctx, e, R.ease.get('e' + e.id) || e, ENEMIES[e.type]);
   if (e.spawnT > 0 || e.stun > 0 || e.st !== 'wind') return;
   const T = ENEMIES[e.type], v = R.ease.get('e' + e.id) || e, k = clamp(e.t / T.wind, 0, 1);
   if (e.type === 'charger') {
@@ -372,6 +565,46 @@ function drawEnemyTelegraph(ctx, e) {
   }
 }
 
+// 精英的預兆（畫在地上）：屍巫的召喚圈、屠夫的鉤子紅線／鐵鍊／大砍、甲蟲的衝撞線
+const ELITE_TELE = {
+  lich(ctx, e, v, T) {
+    if (e.st !== 'wind' || e.stun > 0) return;
+    const k = clamp(e.t / T.cast, 0, 1), R0 = T.circle, ty = CFG.VIEW.tilt;
+    ctx.save(); ctx.translate(e.tx, e.ty); ctx.scale(1, ty);
+    ctx.fillStyle = `rgba(150,90,255,${0.1 + 0.2 * k})`; ctx.beginPath(); ctx.arc(0, 0, R0, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(200,150,255,0.85)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, R0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.stroke();   // 外圈畫滿＝唸完
+    ctx.rotate(W.t * 1.5); ctx.strokeStyle = 'rgba(190,140,255,0.5)'; ctx.lineWidth = 2; ctx.beginPath();
+    for (let i = 0; i <= 5; i++) { const a = i * Math.PI * 4 / 5; ctx[i ? 'lineTo' : 'moveTo'](Math.cos(a) * R0 * 0.75, Math.sin(a) * R0 * 0.75); } ctx.stroke();
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(190,140,255,0.35)'; ctx.lineWidth = 2; ctx.setLineDash([6, 8]); ctx.beginPath(); ctx.moveTo(v.x, v.y); ctx.lineTo(e.tx, e.ty); ctx.stroke(); ctx.setLineDash([]);
+  },
+  butcher(ctx, e, v, T) {
+    if (e.st === 'aim') {   // 紅線：畫到第一個擋住的東西（柱子擋得住）
+      const k = clamp(e.t / T.aimT, 0, 1), c = Math.cos(e.a), s = Math.sin(e.a);
+      let L = e.r; while (L < T.hookLen && !eliteBlocked(v.x + c * L, v.y + s * L, 4)) L += 10;
+      ctx.strokeStyle = `rgba(255,50,70,${0.3 + 0.6 * k})`; ctx.lineWidth = 2 + 4 * k; ctx.beginPath(); ctx.moveTo(v.x, v.y); ctx.lineTo(v.x + c * L, v.y + s * L); ctx.stroke();
+    } else if (e.st === 'hook' && e.tx) {
+      ctx.strokeStyle = '#8a8a8a'; ctx.lineWidth = 3; ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.moveTo(v.x, v.y - e.r); ctx.lineTo(e.tx, e.ty); ctx.stroke(); ctx.setLineDash([]);
+      ctx.strokeStyle = '#d0d0d0'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(e.tx, e.ty, 9, e.a - 0.5, e.a + 3.6); ctx.stroke();
+    } else if (e.st === 'slash') {
+      const k = clamp(e.t / T.slashWind, 0, 1);
+      ctx.fillStyle = `rgba(255,40,70,${0.15 + 0.3 * k})`; wedge(ctx, v.x, v.y, e.a, T.slashR + 16, T.swing); ctx.fill();
+    }
+  },
+  horn(ctx, e, v, T) {
+    if (e.st !== 'wind' || e.stun > 0) return;
+    const k = clamp(e.t / T.aimT, 0, 1), c = Math.cos(e.a), s = Math.sin(e.a);
+    let L = e.r; while (L < T.ramSpeed * T.ramMax && !eliteBlocked(v.x + c * L, v.y + s * L, e.r * 0.7)) L += 10;
+    ctx.save(); ctx.translate(v.x, v.y); ctx.rotate(e.a);
+    ctx.fillStyle = `rgba(255,40,70,${0.12 + 0.2 * k})`; ctx.fillRect(0, -e.r, L, e.r * 2);
+    ctx.fillStyle = 'rgba(255,60,90,0.45)'; ctx.fillRect(0, -e.r, L * k, e.r * 2);
+    ctx.restore();
+  },
+  egg(ctx, e, v, T) {   // 快孵出來：地上一圈越來越亮
+    const k = clamp(e.t / T.hatch, 0, 1); if (k < 0.5) return;
+    ctx.strokeStyle = `rgba(182,255,92,${(k - 0.5) * 1.4})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(v.x, v.y, e.r + 10, (e.r + 10) * CFG.VIEW.tilt, 0, 0, 7); ctx.stroke();
+  },
+};
 function drawBossTelegraph(ctx, b) {
   const m = b.m, v = R.ease.get('b' + b.id) || b;
   if (!m) return;
@@ -392,13 +625,15 @@ function drawBossTelegraph(ctx, b) {
 // ---------- 角色（墓穴的冒險者，照搬 Cubeborn 的職業）：2.5D 站著畫，腳底在 (x, y)，不跟著滑鼠轉，只有武器轉 ----------
 // 外觀表：body 衣服、trim 鞋子和邊、skin 臉、head 頭飾（HEAD_ART）、hat 頭飾顏色、weapon 武器（WEAPON_ART）
 const HERO_LOOK = {
-  blade: { body: '#4b423b', trim: '#2c2621', skin: '#e0c4a4', head: 'hood', hat: '#3b342d', weapon: 'sword' },
+  blade: { body: '#4b423b', trim: '#2c2621', skin: '#e0c4a4', head: 'hood', hat: '#3b342d', weapon: 'dagger' },
+  great: { body: '#5a2e2a', trim: '#2a1614', skin: '#d8b896', head: 'helm', hat: '#4a4440', weapon: 'greatsword' },
   guard: { body: '#7e7772', trim: '#48433f', skin: '#d9b896', head: 'helm', hat: '#b2aca7', weapon: 'shield' },
   alch: { body: '#2f4f4a', trim: '#1b2e2a', skin: '#e4cdb0', head: 'hat', hat: '#24423c', weapon: 'flask' },
   gunner: { body: '#6a4c32', trim: '#3e2c1c', skin: '#d8b48e', head: 'brim', hat: '#5a3e26', weapon: 'bow' },
   medic: { body: '#d8d0bc', trim: '#9a8c66', skin: '#e8cfb2', head: 'mitre', hat: '#efe6cf', weapon: 'scepter' },
+  digger: { body: '#5a5240', trim: '#332e22', skin: '#d6b48c', head: 'hood', hat: '#6b5a3a', weapon: 'shovel' },
 };
-const INK = '#120c0a';   // 粗黑邊（像素畫的描邊）
+const INK = '#120c0a';   // 黑色描線
 // 頭飾：在頭的位置畫（已經照面向翻過；back：背對鏡頭，看不到臉）
 const HEAD_ART = {
   hood(ctx, y, r, L, back) { ctx.fillStyle = L.hat; ctx.beginPath(); ctx.moveTo(-r * 0.62, y + r * 0.35); ctx.quadraticCurveTo(-r * 0.7, y - r * 0.75, r * 0.05, y - r * 0.78); ctx.quadraticCurveTo(r * 0.75, y - r * 0.6, r * 0.62, y + r * 0.35); ctx.closePath(); ctx.fill(); ctx.stroke();
@@ -411,33 +646,61 @@ const HEAD_ART = {
 };
 // 武器：原點在手上，往 +x 是武器指的方向；idle 待機時往下垂多少（弧度，朝右時）；push 出招往前推
 const WEAPON_ART = {
-  sword: { idle: 0.9, draw(ctx, r, c, push) { ctx.strokeStyle = INK; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(r * 0.1, 0); ctx.lineTo(r * 2.5 + push, 0); ctx.stroke(); ctx.strokeStyle = '#f5f0eb'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(r * 0.55, 0); ctx.lineTo(r * 2.4 + push, 0); ctx.stroke(); ctx.fillStyle = '#c9a24a'; ctx.fillRect(r * 0.35, -r * 0.3, r * 0.16, r * 0.6); } },
+  // 武器的長度跟牌的範圍一起：短刀短、大劍長
+  dagger: { idle: 0.9, draw(ctx, r, c, push) { ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(r * 0.1, 0); ctx.lineTo(r * 1.45 + push, 0); ctx.stroke(); ctx.strokeStyle = '#f5f0eb'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(r * 0.5, 0); ctx.lineTo(r * 1.35 + push, 0); ctx.stroke(); ctx.fillStyle = '#c9a24a'; ctx.fillRect(r * 0.32, -r * 0.24, r * 0.14, r * 0.48); } },
+  greatsword: { idle: 1.0, draw(ctx, r, c, push) { const L = r * 3.3 + push; ctx.fillStyle = '#d8d2c8'; ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(r * 0.6, -r * 0.24); ctx.lineTo(L - r * 0.3, -r * 0.24); ctx.lineTo(L, 0); ctx.lineTo(L - r * 0.3, r * 0.24); ctx.lineTo(r * 0.6, r * 0.24); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.strokeStyle = 'rgba(120,110,100,0.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(r * 0.8, 0); ctx.lineTo(L - r * 0.5, 0); ctx.stroke(); ctx.fillStyle = '#7a6a4a'; ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.fillRect(r * 0.4, -r * 0.55, r * 0.2, r * 1.1); ctx.strokeRect(r * 0.4, -r * 0.55, r * 0.2, r * 1.1); ctx.fillStyle = '#3a2a1a'; ctx.fillRect(-r * 0.3, -r * 0.1, r * 0.7, r * 0.2); } },
   // 盾：不跟著轉（正面朝鏡頭），往武器指的方向推出去；upright：draw 收到的是方向，自己算位置
-  shield: { idle: 0.3, upright: 1, draw(ctx, r, c, push, a) { const d = r * 0.5 + push, x = Math.cos(a) * d, y = Math.sin(a) * d * 0.7 + r * 0.2;
+  shield: { idle: 0.3, upright: 1, charge: 'brace', draw(ctx, r, c, push, a) { const d = r * 0.5 + push, x = Math.cos(a) * d, y = Math.sin(a) * d * 0.7 + r * 0.2;
     ctx.fillStyle = '#9e9892'; ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - r * 0.6, y - r * 0.75); ctx.lineTo(x + r * 0.6, y - r * 0.75); ctx.lineTo(x + r * 0.6, y + r * 0.1); ctx.quadraticCurveTo(x + r * 0.5, y + r * 0.7, x, y + r * 0.95); ctx.quadraticCurveTo(x - r * 0.5, y + r * 0.7, x - r * 0.6, y + r * 0.1); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.fillStyle = c; ctx.fillRect(x - r * 0.1, y - r * 0.55, r * 0.2, r * 1.1); ctx.fillRect(x - r * 0.38, y - r * 0.25, r * 0.76, r * 0.2); } },
   flask: { idle: 0.6, draw(ctx, r, c, push) { const x = r * 0.75 + push; ctx.fillStyle = '#3c5a3c'; ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, 0, r * 0.34, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillRect(x - r * 0.1, -r * 0.55, r * 0.2, r * 0.25); glow(ctx, x, 0, '#8cff5a', 6); } },
-  bow: { idle: 0.25, draw(ctx, r, c, push) { const x = r * 0.4 - push * 0.4; ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(x - r * 0.3, 0, r * 1.15, -1.05, 1.05); ctx.stroke(); ctx.strokeStyle = '#8a5a30'; ctx.lineWidth = 3; ctx.stroke(); ctx.strokeStyle = '#e8dcc0'; ctx.lineWidth = 1; const ex = x - r * 0.3 + Math.cos(1.05) * r * 1.15, ey = Math.sin(1.05) * r * 1.15; ctx.beginPath(); ctx.moveTo(ex, -ey); ctx.lineTo(x - r * 0.2 - push, 0); ctx.lineTo(ex, ey); ctx.stroke(); if (push < 3) { ctx.strokeStyle = '#d8c8a0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - r * 0.2, 0); ctx.lineTo(x + r * 1.1, 0); ctx.stroke(); } } },
+  bow: { idle: 0.25, charge: 'aim', draw(ctx, r, c, push, a, pull = 0) { const x = r * 0.4 - push * 0.4, sx = x - r * 0.2 - push - pull * r * 0.9; ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(x - r * 0.3, 0, r * 1.15, -1.05, 1.05); ctx.stroke(); ctx.strokeStyle = '#8a5a30'; ctx.lineWidth = 3; ctx.stroke(); ctx.strokeStyle = '#e8dcc0'; ctx.lineWidth = 1; const ex = x - r * 0.3 + Math.cos(1.05) * r * 1.15, ey = Math.sin(1.05) * r * 1.15; ctx.beginPath(); ctx.moveTo(ex, -ey); ctx.lineTo(sx, 0); ctx.lineTo(ex, ey); ctx.stroke(); if (push < 3) { ctx.strokeStyle = '#d8c8a0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx + r * 1.3, 0); ctx.stroke(); } } },
+  shovel: { idle: 0.8, draw(ctx, r, c, push) { const x = r * 1.7 + push; ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(-r * 0.3, 0); ctx.lineTo(x, 0); ctx.stroke(); ctx.strokeStyle = '#7a5a34'; ctx.lineWidth = 3; ctx.stroke(); ctx.fillStyle = '#a7a39a'; ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x, -r * 0.42); ctx.lineTo(x + r * 0.7, -r * 0.3); ctx.quadraticCurveTo(x + r * 1.05, 0, x + r * 0.7, r * 0.3); ctx.lineTo(x, r * 0.42); ctx.closePath(); ctx.fill(); ctx.stroke(); } },
   scepter: { idle: 0.7, draw(ctx, r, c, push) { ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(-r * 0.3, 0); ctx.lineTo(r * 1.9 + push, 0); ctx.stroke(); ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = 3; ctx.stroke(); ctx.fillStyle = '#e0b64a'; ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(r * 2.0 + push, 0, r * 0.32, 0, 7); ctx.fill(); ctx.stroke(); glow(ctx, r * 2.0 + push, 0, '#ffe8a0', 6, 0.6); } },
 };
 // 武器現在指哪：揮砍時照刀光掃到哪（打中那一刻剛好掃完）；其他招往前推一下；待機時往下垂
-function weaponPose(p, a, anim, W0) {
-  const def = anim && moveDef(p, anim.key);
-  if (def && def.arc && def.shape !== 'line' && anim.t < def.dur + 0.05) return { a: viewAng(swingInfo(anim, def).cur), push: 0 };
+//   蓄力的姿勢照武器（charge）：raise 舉過頭往後拉（沒寫就是這個）、aim 對準準星拉弦、brace 盾縮到身前頂住
+// 蓄力、架勢中的人：自己看 p.act（準）；隊友看 Fx.prep（prep 事件到出手的 act 事件之間）
+function prepOf(p, mine) { const a = mine ? p.act : null; return mine ? (a && (a.kind === 'hold' || a.kind === 'stance') ? { m: a.kind, t: a.t } : null) : Fx.prep[p.slot]; }
+const HOLD_SHAKE = 0.75;
+const holdK = pr => (pr && pr.m === 'hold' ? clamp(pr.t / CFG.CARD.holdT, 0, 1) : 0);
+function weaponPose(p, a, anim, W0, pr) {
+  const def = anim && (anim.def || moveDef(p, anim.key));   // anim.def：融合台的出招動畫（牌還不在牌組裡，查不到）
+  if (def && def.arc && !(SHAPE_DRAW[def.shape] || {}).thrust && anim.t < def.dur + 0.05) return { a: viewAng(swingInfo(anim, def).cur), push: 0 };
   if (def && anim.t < 0.22) return { a, push: Math.sin(clamp(anim.t / 0.22, 0, 1) * Math.PI) * 10 };
-  return { a: a + (Math.cos(a) < 0 ? -1 : 1) * W0.idle, push: 0 };
+  const face = Math.cos(a) < 0 ? -1 : 1, idle = a + face * W0.idle, k = holdK(pr);
+  if (!k) return { a: idle, push: 0 };
+  // 最後一段在抖（蓄滿就自己出手）
+  const e = 1 - (1 - k) * (1 - k), shake = k >= HOLD_SHAKE, tremble = shake ? Math.sin(W.t * 70) * 0.06 : 0;
+  if (W0.charge === 'aim') return { a: a + tremble, push: 0, pull: e, crouch: e * 0.5, shake };
+  if (W0.charge === 'brace') return { a: a + tremble, push: -e * 8, crouch: e, shake };
+  const from = face > 0 ? (idle > Math.PI ? idle - Math.PI * 2 : idle) : (idle < 0 ? idle + Math.PI * 2 : idle);
+  const to = face > 0 ? -Math.PI / 2 - 0.75 : Math.PI * 1.5 + 0.75;
+  return { a: from + (to - from) * e + tremble, push: -e * 6, crouch: e, shake };
 }
 function drawHero(ctx, p, x, y, mine, anim) {
   const L = HERO_LOOK[p.char] || HERO_LOOK.blade, r = p.r, c = p.color, a = viewAng(p.aim), WA = WEAPON_ART[L.weapon];
-  const H = r * 2.4, moving = Math.hypot(p.vx || 0, p.vy || 0) > 30, step = moving ? Math.sin(W.t * 16 + (p.slot || 0)) : 0;
+  const H = r * 2.4, moving = Math.hypot(p.vx || 0, p.vy || 0) > 30, step = moving ? Math.round(Math.sin(W.t * 16 + (p.slot || 0))) : 0;   // 走路三格：左腳、站、右腳
   const face = Math.cos(a) < 0 ? -1 : 1, back = Math.sin(a) < -0.45;   // 朝左翻面；往上走背對鏡頭（看不到臉）
-  const by = -r * 0.5 - Math.abs(step) * 1.5, hy = by - H * 0.5 - r * 0.42, hand = { x: face * r * 0.6, y: by - H * 0.22 };
-  const w = weaponPose(p, a, anim, WA), behind = Math.sin(w.a) < -0.2;
-  const weapon = () => { ctx.save(); ctx.translate(hand.x, hand.y); if (!WA.upright) ctx.rotate(w.a); ctx.lineCap = 'round'; WA.draw(ctx, r, c, w.push, w.a); ctx.restore(); };
-  ctx.save(); ctx.translate(x, y);
+  const w = weaponPose(p, a, anim, WA, prepOf(p, mine)), behind = Math.sin(w.a) < -0.2, ck = Math.round((w.crouch || 0) * 2) / 2;
+  const by = -r * 0.5 - Math.abs(step) * 1.5 + ck * r * 0.18, hand = { x: face * r * (0.6 - ck * 0.25), y: by - H * 0.22 };   // 蓄力：蹲低、手往後
+  const push = Math.round(w.push / 3) * 3, pull = Math.round((w.pull || 0) * 4) / 4;
+  const weapon = () => {
+    if (WA.upright) { const aq = Math.round(w.a / (Math.PI / 8)) * (Math.PI / 8); blit(ctx, spriteOf(`hw|${L.weapon}|${c}|${push}|${pull}|${aq.toFixed(2)}|${r}`, r * 4.5, g => { g.lineCap = 'round'; WA.draw(g, r, c, push, aq, pull); }), hand.x, hand.y); return; }
+    const s = spriteOf(`hw|${L.weapon}|${c}|${push}|${pull}|${r}`, r * 4.5, g => { g.lineCap = 'round'; WA.draw(g, r, c, push, 0, pull); });
+    ctx.save(); ctx.translate(hand.x, hand.y); ctx.rotate(w.a); blit(ctx, s, 0, 0); ctx.restore();
+  };
+  ctx.save(); ctx.translate(x + (w.shake ? Math.sin(W.t * 90) * 1.2 : 0), y);
   ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(0, 0, r * 0.95, r * 0.4, 0, 0, 7); ctx.fill();
   if (behind) weapon();
-  ctx.save(); ctx.scale(face, 1);
+  const body = spriteOf(`hb|${p.char}|${c}|${step}|${back ? 1 : 0}|${ck}|${r}`, r * 3.8, g => heroBody(g, L, r, c, step, back, ck));
+  ctx.save(); ctx.scale(face, 1); blit(ctx, body, 0, 0); ctx.restore();
+  if (!behind) weapon();
+  ctx.restore();
+}
+// 角色的身體（朝右、原點在腳底）：只在做圖時畫一次
+function heroBody(ctx, L, r, c, step, back, ck) {
+  const H = r * 2.4, by = -r * 0.5 - Math.abs(step) * 1.5 + ck * r * 0.18, hy = by - H * 0.5 - r * 0.42 + ck * r * 0.08;
   ctx.lineWidth = 2.5; ctx.strokeStyle = INK; ctx.lineJoin = 'round';
   for (const s of [-1, 1]) { ctx.fillStyle = L.trim; ctx.beginPath(); ctx.roundRect(s * r * 0.3 - r * 0.17, -r * 0.6 - (s * step > 0 ? 3 : 0), r * 0.34, r * 0.6, 2); ctx.fill(); ctx.stroke(); }
   ctx.fillStyle = L.body; ctx.beginPath(); ctx.moveTo(-r * 0.5, by - H * 0.5); ctx.lineTo(r * 0.5, by - H * 0.5); ctx.lineTo(r * 0.72, by); ctx.lineTo(-r * 0.72, by); ctx.closePath(); ctx.fill(); ctx.stroke();
@@ -446,11 +709,171 @@ function drawHero(ctx, p, x, y, mine, anim) {
   ctx.fillStyle = L.skin; ctx.beginPath(); ctx.arc(0, hy, r * 0.5, 0, 7); ctx.fill(); ctx.stroke();
   if (!back) { ctx.fillStyle = INK; ctx.fillRect(r * 0.08, hy - r * 0.08, r * 0.12, r * 0.18); ctx.fillRect(r * 0.32, hy - r * 0.08, r * 0.12, r * 0.18); }
   HEAD_ART[L.head](ctx, hy, r, L, back);
-  ctx.restore();
-  if (!behind) weapon();
-  ctx.restore();
 }
 
+// ---------- 畫面用圖（像 Godot 的 Sprite）：每個東西的每個姿勢只畫一次，存成像素小圖，之後每幀照編號貼 ----------
+//   黑邊畫在圖上（像素）：外形外面一圈固定 INK_PX 格，每個東西一樣粗（圖上原本描外框的黑線不用，不然粗細跟著線寬、怪的大小變）
+//   key：姿勢的編號（同一個編號一定是同一張圖）；ext：大概多大（世界單位，畫布開四倍再裁掉空白）；draw(g)：原點在腳底（或握把、中心）
+//   opt.flat：貼在地上（上下壓成斜度）；opt.raw：不切半透明、不描邊（地上的污漬、冰）
+//   回傳 { cv, ax, ay, data }：data 是 draw 的回傳值（例如怪的眼睛位置）
+//   會動的東西照「第幾格」做圖（animF：一秒幾格、幾格一輪），不照連續的時間
+const SPR = new Map(), SPR_MAX = 6000, INK_PX = 1;   // INK_PX：黑邊幾格（圖上的像素）
+const animF = (fps, n, off = 0) => (Math.floor(W.t * fps) + off) % n;
+// 圖上的黑線（INK）分兩種：外框（填色後沿邊描的、線條底下墊的寬黑線）和本體（黑色的腳、大顎…照原樣畫）
+//   mode 0：外框不畫（決定外形，黑邊另外描）；mode 1：外框畫成固定 1 像素（取圖裡面的分隔線：頭和身體之間那種）
+function inkWrap(g, mode) {
+  const st = g.stroke.bind(g), sr = g.strokeRect.bind(g), fl = g.fill.bind(g), bp = g.beginPath.bind(g);
+  const px = () => { const m = g.getTransform(); return 1 / Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)); };   // 圖上一個像素是幾個單位（大隻的怪放大畫，線才不會跟著變粗）
+  let filled = false, pend = null;   // pend：沒填色的黑線先等一下，看後面是不是同一條路徑的彩色線（那黑線就是線條的外框）
+  const withLW = (lw, f) => { const ss = g.strokeStyle, w0 = g.lineWidth; g.strokeStyle = INK; g.lineWidth = lw; f(); g.strokeStyle = ss; g.lineWidth = w0; };
+  const flush = () => { if (pend === null) return; const lw = pend; pend = null; withLW(lw, () => st()); };
+  g.beginPath = () => { flush(); filled = false; bp(); };
+  g.fill = (...a) => { flush(); filled = true; fl(...a); };
+  g.stroke = (...a) => {
+    if (g.strokeStyle === INK) { if (filled) { if (mode) withLW(px(), () => st(...a)); return; } flush(); pend = g.lineWidth; return; }
+    if (pend !== null) { pend = null; if (mode) withLW(g.lineWidth + px() * 2, () => st(...a)); }
+    st(...a);
+  };
+  g.strokeRect = (...a) => { if (g.strokeStyle !== INK) return sr(...a); if (mode) withLW(px(), () => sr(...a)); };
+  return flush;
+}
+function spriteOf(key, ext, draw, opt = {}) {
+  let s = SPR.get(key); if (s) return s;
+  const P = CFG.VIEW.worldPx, w = Math.ceil(ext * 4 * P) + 8, h = w, cx = w >> 1, cy = h >> 1;
+  const render = mode => {
+    const cv = newCv(w, h), g = cv.getContext('2d', { willReadFrequently: true });
+    g.translate(cx, cy); g.scale(P, P * (opt.flat ? CFG.VIEW.tilt : 1));
+    Object.defineProperty(g, 'shadowBlur', { set() {}, get() { return 0; } });   // 圖上不畫光暈
+    const flush = mode === null ? () => {} : inkWrap(g, mode), data = draw(g); flush();
+    return { im: g.getImageData(0, 0, w, h), data };
+  };
+  const R0 = render(opt.raw ? null : 0), im = R0.im, d = im.data, data = R0.data;
+  if (!opt.raw) {   // 半透明切成有／沒有（像素圖沒有半透明的邊）；外形照 mode 0，裡面（離邊 1 像素以上）用 mode 1 的（有分隔線），外面描 INK_PX 格黑邊
+    const d1 = render(1).im.data, on = new Uint8Array(w * h);
+    for (let q = 0; q < w * h; q++) on[q] = d[q * 4 + 3] >= 100 ? 1 : 0;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const q = j * w + i, k = q * 4;
+      if (!on[q]) { d[k + 3] = 0; continue; }
+      d[k + 3] = 255;
+      const inner = i > 0 && j > 0 && i < w - 1 && j < h - 1 && on[q - 1] && on[q + 1] && on[q - w] && on[q + w] && on[q - w - 1] && on[q - w + 1] && on[q + w - 1] && on[q + w + 1];
+      if (inner && d1[k + 3] >= 100) { d[k] = d1[k]; d[k + 1] = d1[k + 1]; d[k + 2] = d1[k + 2]; }
+    }
+    for (let n = 0; n < INK_PX; n++) {
+      const add = [];
+      for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) { const q = j * w + i; if (!on[q] && (on[q - 1] || on[q + 1] || on[q - w] || on[q + w])) add.push(q); }
+      for (const q of add) { on[q] = 1; d[q * 4] = 18; d[q * 4 + 1] = 12; d[q * 4 + 2] = 10; d[q * 4 + 3] = 255; }
+    }
+  }
+  const dd = d;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (dd[(j * w + i) * 4 + 3]) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; }
+  if (x1 < 0) { x0 = y0 = 0; x1 = y1 = 0; }
+  const crop = m => { const c = newCv(x1 - x0 + 1, y1 - y0 + 1); c.getContext('2d').putImageData(m, -x0, -y0, x0, y0, x1 - x0 + 1, y1 - y0 + 1); return c; };
+  if (SPR.size >= SPR_MAX) SPR.delete(SPR.keys().next().value);
+  SPR.set(key, s = { cv: crop(im), ax: cx - x0, ay: cy - y0, data, flat: !!opt.flat });
+  return s;
+}
+// 把目前做過的圖排成一張（之後換手繪圖的範本；shot.mjs 輸出 tests/out/sprites_*.png）：prefix 篩編號開頭
+function spriteSheet(prefix) {
+  const list = [...SPR.entries()].filter(([k]) => k.startsWith(prefix)).sort(([a], [b]) => (a < b ? -1 : 1)).map(([, s]) => s);
+  const cw = Math.max(1, ...list.map(s => s.cv.width)), chh = Math.max(1, ...list.map(s => s.cv.height)), cols = 12;
+  const cv = newCv(cols * cw, Math.max(1, Math.ceil(list.length / cols)) * chh), g = cv.getContext('2d');
+  list.forEach((s, q) => g.drawImage(s.cv, (q % cols) * cw, Math.floor(q / cols) * chh));
+  return cv;
+}
+// 把圖貼在世界座標（原點對到 x, y）；一張圖的一個像素＝畫面一個像素（站著的東西在 upright 裡貼；貼地的圖在一般的世界座標貼）
+function blit(ctx, s, x, y) {
+  const P = CFG.VIEW.worldPx, ky = s.flat ? P * CFG.VIEW.tilt : P, sm = ctx.imageSmoothingEnabled, world = RINGS.ctx === ctx;
+  const rect = [x - s.ax / P, y - s.ay / ky, s.cv.width / P, s.cv.height / ky];
+  ctx.imageSmoothingEnabled = false; ctx.drawImage(s.cv, ...rect); ctx.imageSmoothingEnabled = sm;
+  if (world) ringsCut(ctx.getTransform(), ctx.globalAlpha, g => g.drawImage(s.cv, ...rect));   // 在前面：擋住後面的白邊
+}
+// 角色描邊（所有角色的規定：外面一圈黑邊；敵人在黑邊外再一圈白邊，學 Sephiria）
+//   黑邊在每張圖上（spriteOf）；角色先畫在一小張透明圖上，照整隻的形狀加白邊（RINGS，原本的解析度）；同一張形狀也拿來畫「躲在柱子後面」的剪影（drawOccluded）
+//   size：大概的世界半徑（決定小圖多大，太小會被裁掉）；key：每個角色一張圖；white：白邊多亮（0＝沒有；玩家只有集氣時跟著集氣程度亮）
+//   ay：腳底在小圖由上往下多少（站著的 0.78；貼地的長條 0.5）
+const RIM = { k: {}, mask: null };
+const newCv = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+function drawOutlined(ctx, key, e, size, draw, white, ay = 0.78) {
+  const M = ctx.getTransform(), px = Math.abs(M.a), bw = Math.ceil(size * 3.4 * px) + 12, bh = Math.ceil(size * 4.6 * px) + 12;
+  const c = M.transformPoint({ x: e.x, y: e.y }), bx = Math.round(c.x - bw / 2), by = Math.round(c.y - bh * ay);
+  let S = RIM.k[key];
+  if (!S || S.L.width !== bw || S.L.height !== bh) S = RIM.k[key] = { L: newCv(bw, bh), wh: newCv(bw, bh) };
+  const g = S.L.getContext('2d', { willReadFrequently: true }); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, bw, bh); g.setTransform(M.a, M.b, M.c, M.d, M.e - bx, M.f - by);
+  draw(g);
+  // 只描角色本體：半透明的東西（腳下影子、力量的紅光、眼睛的光）不描
+  const im = g.getImageData(0, 0, bw, bh), d = im.data;
+  let x0 = bw, y0 = bh, x1 = -1, y1 = -1;   // 有東西的範圍（白邊只處理這塊）
+  for (let j = 0, k = 3; j < bh; j++) for (let i = 0; i < bw; i++, k += 4) {
+    const on = d[k] >= 170; d[k - 3] = d[k - 2] = d[k - 1] = 255; d[k] = on ? 255 : 0;
+    if (on) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; }
+  }
+  S.wh.getContext('2d').putImageData(im, 0, 0);
+  Object.assign(S, { bx, by, x: e.x, y: e.y, on: W.t });
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(S.L, bx, by); ctx.restore();
+  if (RINGS.ctx === ctx && x1 >= 0) {
+    ringsCut(new DOMMatrix(), 1, g => g.drawImage(S.wh, bx, by));   // 自己在前面：擋住後面的白邊
+    if (white > 0) ringsAdd(S, [x0, y0, x1, y1], RIM_W, RIM_COL, white * RIM_A);
+  }
+}
+// ---------- 白邊（泛光）：畫在原本解析度的一層（RINGS），不跟著像素放大，邊才圓滑（黑邊是像素的，在圖上） ----------
+//   整個世界畫到小畫布時同時處理這層：每畫一個東西 → 擦掉它蓋住的地方（它在前面），角色再加自己的白邊
+//   世界放大貼上之後，整層蓋上去（renderFight）
+const RIM_COL = '#d8d0c0', RIM_A = 0.5, RIM_W = 1.3;   // 白邊的顏色、亮度、粗細（小畫布的幾點）
+const RINGS = { cv: null, g: null, tmp: null, ctx: null, k: 1, any: false };
+function ringsBegin(ctx, w, h, k) {
+  if (!RINGS.cv) { RINGS.cv = newCv(1, 1); RINGS.tmp = newCv(1, 1); }
+  if (RINGS.cv.width !== w || RINGS.cv.height !== h) { RINGS.cv.width = w; RINGS.cv.height = h; }
+  RINGS.g = RINGS.cv.getContext('2d'); RINGS.g.setTransform(1, 0, 0, 1, 0, 0); RINGS.g.clearRect(0, 0, w, h);
+  Object.assign(RINGS, { ctx, k, any: false });
+}
+// 把前面東西的形狀從這層擦掉：M 是小畫布的座標，draw(g) 照小畫布的座標畫
+function ringsCut(M, alpha, draw) {
+  if (!RINGS.any) return;
+  const g = RINGS.g, k = RINGS.k;
+  g.save(); g.setTransform(M.a * k, M.b * k, M.c * k, M.d * k, M.e * k, M.f * k);
+  g.globalAlpha = alpha; g.globalCompositeOperation = 'destination-out'; g.imageSmoothingEnabled = false; draw(g); g.restore();
+}
+// 在 g（k 倍大）畫 src 那塊形狀外面一圈：往四周推 width 點、上色、挖掉本體；pad 是四周留白（小畫布的點）
+function ringImg(g, src, sx, sy, w, h, pad, k, width, color) {
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, Math.ceil((w + pad * 2) * k), Math.ceil((h + pad * 2) * k));
+  g.setTransform(k, 0, 0, k, 0, 0); g.imageSmoothingEnabled = true;
+  for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8; g.drawImage(src, sx, sy, w, h, pad + Math.cos(a) * width, pad + Math.sin(a) * width, w, h); }
+  g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.fillRect(0, 0, w + pad * 2, h + pad * 2);
+  g.globalCompositeOperation = 'destination-out'; g.imageSmoothingEnabled = false; g.drawImage(src, sx, sy, w, h, pad, pad, w, h);
+  g.globalCompositeOperation = 'source-over';
+}
+// 角色的白邊：S.wh 是整隻的形狀（小畫布的點，含黑邊），box 是有東西的範圍
+function ringsAdd(S, box, width, color, alpha) {
+  const k = RINGS.k, pad = Math.ceil(width) + 2, [x0, y0, x1, y1] = box, w = x1 - x0 + 1, h = y1 - y0 + 1;
+  const t = RINGS.tmp, tw = Math.ceil((w + pad * 2) * k), th = Math.ceil((h + pad * 2) * k);
+  if (t.width < tw || t.height < th) { t.width = Math.max(t.width, tw); t.height = Math.max(t.height, th); }
+  ringImg(t.getContext('2d'), S.wh, x0, y0, w, h, pad, k, width, color);
+  const G = RINGS.g; G.save(); G.setTransform(1, 0, 0, 1, 0, 0); G.globalAlpha = alpha;
+  G.drawImage(t, 0, 0, tw, th, Math.round((S.bx + x0 - pad) * k), Math.round((S.by + y0 - pad) * k), tw, th); G.restore();
+  RINGS.any = true;
+}
+// 人走到柱子後面：被柱子擋住的那一塊畫成自己顏色的半透明剪影（柱子本身不變透明）
+const pillarHides = (o, x, y, r) => o.y < y && o.y > y - PILLAR_H * 1.3 && Math.abs(o.x - x) < r + 26;
+function drawOccluded(ctx, near) {
+  const mk = RIM.mask || (RIM.mask = newCv(1, 1)), m = mk.getContext('2d'), M = ctx.getTransform();
+  for (const k in RIM.k) if (RIM.k[k].on < W.t - 2 || RIM.k[k].on > W.t) delete RIM.k[k];   // 死掉的怪、換房間：丟掉舊圖
+  for (const p of W.players) {
+    const S = RIM.k['p' + p.slot]; if (p.gone || p.down || !S || S.on !== W.t) continue;
+    const [bw, bh] = [S.L.width, S.L.height];
+    if (mk.width !== bw || mk.height !== bh) { mk.width = bw; mk.height = bh; }
+    const front = []; for (const r of near) for (const pl of terrain().pil[r.id] || []) if (pillarHides(S, pl[0], pl[1], pl[2])) front.push(pl);
+    if (!front.length) continue;
+    m.globalCompositeOperation = 'source-over'; m.setTransform(1, 0, 0, 1, 0, 0); m.clearRect(0, 0, bw, bh);
+    m.setTransform(M.a, M.b, M.c, M.d, M.e - S.bx, M.f - S.by);
+    for (const [x, y, r] of front) drawPillar(m, x, y, r);
+    m.setTransform(1, 0, 0, 1, 0, 0); m.globalAlpha = 1;
+    m.globalCompositeOperation = 'destination-in'; m.drawImage(S.wh, 0, 0);   // 柱子和人重疊的地方
+    m.globalCompositeOperation = 'source-in'; m.fillStyle = p.color; m.fillRect(0, 0, bw, bh);
+    m.globalCompositeOperation = 'source-over';
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 0.55; ctx.drawImage(mk, S.bx, S.by); ctx.restore();
+  }
+}
 function drawPlayer(ctx, p, mine, dt) {
   if (p.gone) return;
   const e = mine ? p : R.eased('p' + p.slot, p.x, p.y, dt), mineA = Fx.anims.filter(an => an.s === p.slot), anim = mineA.filter(an => !an.part).pop() || null;
@@ -469,32 +892,47 @@ function drawPlayer(ctx, p, mine, dt) {
   // 揮砍的刀光（畫在角色底下）：主刀跟著角色，後面那幾段畫在出手的地方
   for (const an of mineA) drawSlash(ctx, p, an.part ? an : e, an);
   drawPrep(ctx, p, e, mine);
+  // 鏟子插在王身上：畫一條鏟柄連過去（走太遠會拔出來）
+  if (W.boss && W.boss.held && W.boss.held.pin && W.boss.held.by === p.slot) { const b = viewPos(W.boss); ctx.strokeStyle = INK; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.strokeStyle = '#7a5a34'; ctx.lineWidth = 3.5; ctx.stroke(); }
   if (p.armor > 0) { ctx.strokeStyle = 'rgba(236,225,216,0.7)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(e.x, e.y, p.r + 8, 0, 7); ctx.stroke(); }
   ctx.save(); upright(ctx, e.x, e.y);
   if (p.str > 0) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, e.x, e.y, '#ff5a5a', 20, 0.35 + 0.1 * Math.sin(W.t * 8)); ctx.globalCompositeOperation = 'source-over'; }
   if (mine && (p.dashT > 0 || (p.act && p.act.lockAim))) { ctx.globalAlpha = 0.3; drawHero(ctx, p, e.x - p.vx * 0.03, e.y - p.vy * 0.03, mine, null); ctx.globalAlpha = 1; }
   ctx.globalAlpha = p.inv > 0 && Math.sin(W.t * 60) > 0 ? 0.45 : 1;
-  drawHero(ctx, p, e.x, e.y, mine, anim);
+  const lift = p.act && p.act.kind === 'leap' ? Math.sin(Math.PI * clamp(p.act.t / p.act.dur, 0, 1)) * 40 : 0;   // 跳劈：整個人跳起來
+  const pr = prepOf(p, mine), hk = pr && pr.m === 'hold' ? clamp(pr.t / CFG.CARD.holdT, 0, 1) : 0;   // 集氣多少：白邊跟著亮，滿了閃
+  drawOutlined(ctx, 'p' + p.slot, e, p.r + lift * 0.3, g => drawHero(g, p, e.x, e.y - lift, mine, anim), hk >= 1 ? 0.7 + 0.3 * Math.sin(W.t * 30) : hk);   // 只有角色本體描邊（刀光、腳下的圈不描）
   ctx.globalAlpha = 1;
   ctx.restore();
   const ex = e.x, ey = e.y;
   onTop(c => {
     c.save(); upright(c, ex, ey);
-    c.font = 'bold 12px sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#0a0705'; c.strokeText(p.name, ex, ey - 62); c.fillStyle = p.color; c.fillText(p.name, ex, ey - 62);
+    if (!mine) { c.font = 'bold 12px sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#0a0705'; c.strokeText(p.name, ex, ey - 62); c.fillStyle = p.color; c.fillText(p.name, ex, ey - 62); }   // 自己不寫名字（只標隊友）
     if (!mine) { c.fillStyle = '#300'; c.fillRect(ex - 18, ey + 8, 36, 4); c.fillStyle = '#6bff8f'; c.fillRect(ex - 18, ey + 8, 36 * p.hp / p.maxhp, 4); }
     c.restore();
   });
 }
 
 // 蓄力：腳下的圈越蓄越亮、四格（蓄滿閃）；架勢：面前一道亮的弧（被打到就反擊）
-//   自己看 p.act（準）；隊友看 Fx.prep（prep 事件到出手的 act 事件之間）
 function drawPrep(ctx, p, e, mine) {
-  const a = mine ? p.act : null, pr = mine ? (a && (a.kind === 'hold' || a.kind === 'stance') ? { m: a.kind, t: a.t } : null) : Fx.prep[p.slot];
+  const pr = prepOf(p, mine);
+  if (!pr || pr.m !== 'hold') Fx.prepN[p.slot] = 0;
   if (!pr) return;
   if (pr.m === 'hold') {
     const n = Math.min(4, Math.floor(pr.t / CFG.CARD.holdT * 4 + 1e-6)), full = n >= 4, col = MODES.hold.col;
     ctx.strokeStyle = col; ctx.lineWidth = 5;
     if (n) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, e.x, e.y, col, 18 + n * 6, full ? 0.5 + 0.4 * Math.sin(W.t * 30) : 0.25); ctx.globalCompositeOperation = 'source-over'; }
+    // 每蓄一段：響一聲、身上閃一圈
+    if (n > (Fx.prepN[p.slot] || 0)) { if (mine) Sfx.play('chargeTick'); Fx.prepN[p.slot] = n; }
+    const since = pr.t - n * CFG.CARD.holdT / 4;
+    if (n && since < 0.22) { const q = since / 0.22; ctx.globalAlpha = 1 - q; ctx.lineWidth = 3; ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(e.x, e.y - p.r, p.r + 8 + q * 26, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
+    // 光點從四周往身上吸（越蓄越多）
+    ctx.fillStyle = col;
+    for (let i = 0, N = 5 + n * 3; i < N; i++) {
+      const f = W.t * 1.6 + i * 0.618, ph = f - Math.floor(f), ang = i * 2.4 + Math.floor(f) * 1.3, R0 = p.r + 10 + (1 - ph) * 58;
+      ctx.globalAlpha = ph * 0.9; ctx.beginPath(); ctx.arc(e.x + Math.cos(ang) * R0, e.y - p.r + Math.sin(ang) * R0 * 0.7, 1.5 + ph * 2, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1; ctx.strokeStyle = col; ctx.lineWidth = 5;
     for (let i = 0; i < 4; i++) { ctx.globalAlpha = i < n ? (full ? 0.7 + 0.3 * Math.sin(W.t * 30) : 1) : 0.25; ctx.beginPath(); ctx.arc(e.x, e.y, p.r + 18, -Math.PI / 2 + i * Math.PI / 2 + 0.12, -Math.PI / 2 + (i + 1) * Math.PI / 2 - 0.12); ctx.stroke(); }
     ctx.globalAlpha = 1;
   } else {
@@ -510,10 +948,14 @@ function swingInfo(anim, def) {
   const start = anim.a - dir * def.arc / 2;
   return { dir, start, cur: start + dir * def.arc * k, fade: anim.t < end ? 1 : clamp(1 - (anim.t - end) / 0.16, 0, 1) };
 }
-// 刀光的顏色：重擊偏橘；有狀態的牌照狀態的顏色
-function slashCol(p, def) {
+// 刀光的顏色：接在串裡的照接上的顏色；重擊偏橘；有狀態的牌照狀態的顏色
+const rgbOf = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(',');
+function slashCol(p, def, col) {
+  if (col) return rgbOf(LINKS[col].fx);
   if (def.vuln) return '255,177,74';
   if (def.poison) return '140,255,90';
+  if (def.chill) return '158,230,255';
+  if (def.shock) return '200,166,255';
   if (def.weak) return '122,168,255';
   return p.char === 'guard' ? '255,230,140' : def.heavy ? '255,190,120' : '237,227,218';
 }
@@ -521,15 +963,20 @@ function slashCol(p, def) {
 // 刀光畫在身體的高度（手拿武器的地方），不是腳底：只是畫的位置，打中的範圍照樣從腳底算
 const SLASH_LIFT = 17;
 function drawSlash(ctx, p, e0, anim) {
-  const def = moveDef(p, anim.key);
-  if (!def || def.shape === 'lob' || def.dist) return;
+  const def = moveDef(p, anim.key), D = def && SHAPE_DRAW[def.shape];
+  if (!D || !D.slash || def.dist || hasFx(def, 'nock')) return;
   const e = { x: e0.x, y: e0.y - SLASH_LIFT / CFG.VIEW.tilt };
-  const col = slashCol(p, def);
+  const col = slashCol(p, def, anim.col);
   ctx.globalCompositeOperation = 'lighter';
-  if (def.shape === 'fan' || def.shape === 'ring') {
-    const sw = swingInfo(anim, def);
-    if (sw.fade > 0) swingArc(ctx, e.x, e.y, sw, def, col);
-  } else if (def.shape === 'line') {
+  D.slash(ctx, e, e0, anim, def, col);
+  ctx.globalCompositeOperation = 'source-over';
+}
+// 每個形狀的刀光（e：畫在身體高度的出手點；e0：腳底）；thrust：武器往前刺、不跟著刀光掃（weaponPose）；丟的沒有刀光（瓶子另外畫）
+const sweep = (ctx, e, e0, anim, def, col) => { const sw = swingInfo(anim, def); if (sw.fade > 0) swingArc(ctx, e.x, e.y, sw, def, col); };
+const SHAPE_DRAW = {
+  fan: { slash: sweep },
+  ring: { slash: sweep },
+  line: { thrust: 1, slash(ctx, e, e0, anim, def, col) {
     const end = (def.hitAt || 0) + 0.03, k = clamp(anim.t / end, 0, 1), fade = anim.t < end ? 1 : clamp(1 - (anim.t - end) / 0.18, 0, 1);
     if (fade > 0) {
       for (const off of def.dirs || [0]) {
@@ -546,7 +993,22 @@ function drawSlash(ctx, p, e0, anim) {
         ctx.restore();
       }
     }
-  } else if (def.shape === 'fly') {
+  } },
+  circle: { slash(ctx, e, e0, anim, def, col) {
+    // 前方圓圈：先在落點縮一圈（瞄準），打中那一下整個亮起來再散掉（畫在地上，不拉高）
+    const c = { x: e0.x + Math.cos(anim.a) * def.reach, y: e0.y + Math.sin(anim.a) * def.reach }, hit = def.hitAt || 0;
+    if (anim.t < hit) {
+      const k = anim.t / Math.max(hit, 0.01);
+      ctx.strokeStyle = `rgba(${col},${0.4 + 0.5 * k})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(c.x, c.y, def.range * (1.5 - 0.5 * k), 0, 7); ctx.stroke();
+    } else {
+      const f = clamp(1 - (anim.t - hit) / 0.3, 0, 1);
+      if (f > 0) {
+        ctx.fillStyle = `rgba(${col},${0.45 * f})`; ctx.beginPath(); ctx.arc(c.x, c.y, def.range, 0, 7); ctx.fill();
+        ctx.strokeStyle = `rgba(255,255,255,${f})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(c.x, c.y, def.range * (1 + 0.25 * (1 - f)), 0, 7); ctx.stroke();
+      }
+    }
+  } },
+  fly: { slash(ctx, e, e0, anim, def, col) {
     const life = def.dur + 0.08, k = clamp(anim.t / def.dur, 0, 1), fade = clamp(1 - (anim.t - def.dur) / 0.08, 0, 1);
     if (anim.t < life) for (const off of def.dirs || [0]) {
       const q = anim.a + off, d = (def.back ? 1 - k : k) * def.range, x = e.x + Math.cos(q) * d, y = e.y + Math.sin(q) * d;
@@ -556,9 +1018,9 @@ function drawSlash(ctx, p, e0, anim) {
       ctx.fillStyle = `rgba(${col},${0.3 * fade})`; ctx.beginPath(); ctx.arc(-8, 0, def.width, -1.1, 1.1); ctx.arc(-14, 0, def.width * 0.8, 1.1, -1.1, true); ctx.fill();
       ctx.restore();
     }
-  }
-  ctx.globalCompositeOperation = 'source-over';
-}
+  } },
+  lob: {},
+};
 
 // 月牙刀光：從起點掃到現在的角度；尾巴尖、刀頭最粗（快掃完時刀頭收尖），外緣是刀的長度；裡面多一道細的弧當殘影
 // 白色是刀，內緣那一圈用牌的顏色（有狀態的牌看得出來）；收招時整片變細、變淡
@@ -586,6 +1048,12 @@ const MON_LOOK = {
   spitter: { size: 1.6, body: '#8c9c56', dark: '#4a5a2a', sac: '#b6ff3d', eye: '#ffd84d' },   // 吐酸蟲：立起來的幼蟲，背上一包酸
   bomber: { size: 1.6, body: '#8f9a7a', dark: '#4a553c', sac: '#9cff5a', eye: '#ff4a3d' },    // 爆屍：脹起來的屍體
   leaper: { size: 1.6, body: '#5e4a5c', dark: '#3a2c38', mark: '#e0304a', eye: '#ff3d5c' },   // 墓穴蜘蛛
+  lich: { size: 1.55, body: '#3c2a52', dark: '#22182e', bone: '#d8ccb4', orb: '#c08cff', eye: '#d6a8ff' },     // 屍巫：紫袍、骷髏臉、法杖
+  butcher: { size: 1.4, body: '#b88a78', dark: '#6a4a40', apron: '#7a6a58', blood: '#8a1a1e', eye: '#ffcf4a' },   // 縫屍屠夫：縫起來的大塊頭、圍裙、肉鉤
+  brood: { size: 1.3, body: '#a89a6a', dark: '#5a5030', sac: '#d8d49a', vein: '#8aa040', eye: '#ff6a3d' },     // 孵化母蟲：拖著大肚子的蟲
+  horn: { size: 1.35, body: '#3e3028', dark: '#1a1410', shell: '#6a4428', soft: '#e89a8a', eye: '#ff8a3d' },   // 巨角甲蟲
+  bones: { size: 1.35, body: '#e3d9c6', dark: '#8f8470', eye: '#c08cff' },                                     // 骷髏兵（屍巫叫的）
+  egg: { size: 1.4, body: '#d8d49a', dark: '#9a9860', vein: '#8aa040', eye: '#000000', noEye: 1 },               // 蟲卵
 };
 // 填色＋墨線的橢圓（怪的身體都用這個拼）
 function blob(ctx, x, y, rx, ry, fill) { ctx.fillStyle = fill; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 7); ctx.fill(); ctx.stroke(); }
@@ -658,8 +1126,115 @@ const MON_ART = {
     return [r * 0.62, -r * 0.8];
   },
 };
+Object.assign(MON_ART, {
+  lich(ctx, r, L, k) {
+    const b = k.fl ? '#fff' : L.body, up = k.wind ? 1 : 0, bob = Math.sin(k.t * 3) * 2;
+    ctx.translate(0, bob - 4);   // 飄著
+    ctx.fillStyle = b; ctx.beginPath(); ctx.moveTo(-r * 0.75, 0); ctx.lineTo(-r * 0.4, -r * 1.9); ctx.lineTo(r * 0.45, -r * 1.9); ctx.lineTo(r * 0.8, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = L.dark; for (let i = -2; i <= 2; i++) ctx.fillRect(i * r * 0.3 - 2, -4, 4, 4 + (i % 2 ? 2 : 0));
+    blob(ctx, r * 0.05, -r * 2.2, r * 0.5, r * 0.5, b);   // 兜帽
+    blob(ctx, r * 0.18, -r * 2.15, r * 0.3, r * 0.32, k.fl ? '#fff' : L.bone);   // 臉
+    ctx.fillStyle = INK; ctx.fillRect(r * 0.1, -r * 2.25, r * 0.12, r * 0.12); ctx.fillRect(r * 0.28, -r * 2.25, r * 0.12, r * 0.12);
+    // 法杖：唸咒時舉高、杖頭發光
+    const sx = r * 0.75, sy = -r * (1.3 + up * 0.5);
+    ctx.strokeStyle = '#5a4030'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(sx, sy + r * 1.4); ctx.lineTo(sx, sy - r * 0.6); ctx.stroke(); ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
+    blob(ctx, sx, sy - r * 0.75, r * 0.2 * (1 + up * 0.3), r * 0.2 * (1 + up * 0.3), k.fl ? '#fff' : L.orb);
+    if (up) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, sx, sy - r * 0.75, L.orb, r * 0.8); ctx.globalCompositeOperation = 'source-over'; }
+    return [r * 0.32, -r * 2.2];
+  },
+  butcher(ctx, r, L, k) {
+    const b = k.fl ? '#fff' : L.body, st = k.walk * 3;
+    ctx.lineWidth = 6; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * r * 0.3, -r * 0.7); ctx.lineTo(s * r * 0.35 + s * st, 0); ctx.stroke(); }
+    ctx.lineWidth = 2.5;
+    blob(ctx, 0, -r * 1.25, r * 0.95, r * 0.8, b);   // 肚子
+    ctx.fillStyle = k.fl ? '#fff' : L.apron; ctx.beginPath(); ctx.moveTo(r * 0.05, -r * 1.7); ctx.lineTo(r * 0.75, -r * 1.5); ctx.lineTo(r * 0.7, -r * 0.55); ctx.lineTo(r * 0.0, -r * 0.5); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = L.blood; ctx.fillRect(r * 0.2, -r * 1.1, r * 0.3, r * 0.12); ctx.fillRect(r * 0.4, -r * 0.85, r * 0.15, r * 0.2);
+    // 縫線
+    ctx.strokeStyle = L.dark; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-r * 0.7, -r * 1.6); ctx.lineTo(-r * 0.2, -r * 0.8); ctx.stroke();
+    for (let i = 0; i < 5; i++) { const x = -r * 0.7 + i * r * 0.12, y = -r * 1.6 + i * r * 0.16; ctx.beginPath(); ctx.moveTo(x - 4, y + 3); ctx.lineTo(x + 4, y - 3); ctx.stroke(); }
+    ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
+    blob(ctx, r * 0.25, -r * 2.15, r * 0.38, r * 0.34, b);   // 小頭
+    // 手上的鉤子（丟出去時手上空的）
+    if (!k.hook) {   // 舉在手上（肩膀高、身體外側）：拳頭握著木柄，鐵跟木柄一樣寬一路往下、再彎成 J、越來越細收成朝上的尖端（掛在下面會像尾巴）
+      const hx = -r * 1.15, hy = -r * 1.8, by = -r * 1.3, R = r * 0.32, cx = hx - R, steel = k.fl ? '#fff' : '#a8a8a8';
+      ctx.lineCap = 'round'; ctx.strokeStyle = steel;
+      { // 整支一個外形：桿子跟木柄一樣寬（3），彎過去前半段一樣寬、後半段平均收成尖點；一次填滿，分段畫的話接縫會鼓起來
+        const A = Math.PI + 0.75, C = [];   // 中線：桿子往下，再從桿子底下順時針彎過底部、到左邊往上
+        for (let i = 0; i <= 4; i++) C.push([hx, hy + (by - hy) * i / 4, 3]);
+        for (let i = 1; i <= 40; i++) { const t = i / 40, a = A * t; C.push([cx + Math.cos(a) * R, by + Math.sin(a) * R, t < 0.5 ? 3 : 3 * (1 - t) / 0.5]); }   // 前半段一樣寬，後半段平均收細到尖點
+        const L = [], Rt = [];
+        C.forEach((p, i) => { const q0 = C[Math.max(0, i - 1)], q1 = C[Math.min(C.length - 1, i + 1)], dx = q1[0] - q0[0], dy = q1[1] - q0[1], d = Math.hypot(dx, dy) || 1, nx = -dy / d * p[2] / 2, ny = dx / d * p[2] / 2;
+          L.push([p[0] + nx, p[1] + ny]); Rt.push([p[0] - nx, p[1] - ny]); });
+        ctx.fillStyle = steel; ctx.beginPath(); L.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); for (let i = Rt.length - 1; i >= 0; i--) ctx.lineTo(...Rt[i]); ctx.closePath(); ctx.fill();
+      }
+      ctx.strokeStyle = b; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-r * 0.75, -r * 1.55); ctx.lineTo(hx, hy); ctx.stroke();   // 手臂
+      ctx.lineCap = 'butt'; ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
+      ctx.fillStyle = k.fl ? '#fff' : '#5a3a22'; ctx.fillRect(hx - 1.5, hy - r * 0.22, 3, r * 0.3);   // 握把（細的木柄，在鐵的上面）
+      ctx.fillStyle = b; ctx.beginPath(); ctx.arc(hx, hy, r * 0.075, 0, 7); ctx.fill(); ctx.stroke();   // 拳頭
+    }
+    // 大菜刀：大砍蓄力時舉起來
+    ctx.save(); ctx.translate(r * 0.9, -r * 1.3); ctx.rotate(k.slash ? -1.3 : 0.4);
+    ctx.fillStyle = '#5a4030'; ctx.fillRect(-3, 0, 6, r * 0.5);
+    ctx.fillStyle = k.fl ? '#fff' : '#c8c8c8'; ctx.beginPath(); ctx.rect(-r * 0.25, -r * 0.75, r * 0.5, r * 0.75); ctx.fill(); ctx.stroke();
+    ctx.restore();
+    return [r * 0.4, -r * 2.2];
+  },
+  brood(ctx, r, L, k) {
+    const b = k.fl ? '#fff' : L.body, puff = k.wind ? 1.12 + 0.05 * Math.sin(k.t * 30) : 1 + 0.03 * Math.sin(k.t * 3);
+    ctx.lineWidth = 4;
+    for (let i = 0; i < 4; i++) { const x = -r * 0.2 + i * r * 0.32, sw = k.walk * (i % 2 ? 2 : -2); ctx.beginPath(); ctx.moveTo(x, -r * 0.4); ctx.lineTo(x + sw + 4, -r * 0.15); ctx.lineTo(x + sw, 0); ctx.stroke(); }
+    ctx.lineWidth = 2.5;
+    blob(ctx, -r * 0.55, -r * 0.7, r * 0.95 * puff, r * 0.65 * puff, k.fl ? '#fff' : L.sac);   // 大肚子（卵袋）
+    ctx.strokeStyle = L.vein; ctx.lineWidth = 2;
+    for (const [a, c] of [[-1.1, -0.9], [-0.6, -1.0], [-0.2, -0.75]]) { ctx.beginPath(); ctx.moveTo(r * a, -r * 0.35); ctx.quadraticCurveTo(r * (a + 0.2), -r * 0.8, r * c * 0.5, -r * 1.15); ctx.stroke(); }
+    ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
+    blob(ctx, r * 0.45, -r * 0.6, r * 0.5, r * 0.45, b);
+    blob(ctx, r * 0.85, -r * 0.55, r * 0.32, r * 0.3, k.fl ? '#fff' : L.dark);
+    return [r * 1.0, -r * 0.62];
+  },
+  horn(ctx, r, L, k) {
+    ctx.strokeStyle = INK; ctx.lineWidth = 4;
+    for (let i = 0; i < 3; i++) { const x = -r * 0.6 + i * r * 0.55, sw = k.walk * (i % 2 ? 4 : -4); ctx.beginPath(); ctx.moveTo(x, -r * 0.5); ctx.lineTo(x + sw - 4, -r * 0.2); ctx.lineTo(x + sw, 0); ctx.stroke(); }
+    ctx.lineWidth = 2.5;
+    if (k.open) {   // 殼打開：兩片翹起來，露出粉紅的軟肉（打這裡兩倍）
+      blob(ctx, -r * 0.1, -r * 0.7, r * 1.0, r * 0.5, k.fl ? '#fff' : L.soft);
+      ctx.globalCompositeOperation = 'lighter'; glow(ctx, -r * 0.1, -r * 0.75, '#ff6a6a', r * 0.6 + 4 * Math.sin(k.t * 10)); ctx.globalCompositeOperation = 'source-over';
+      for (const s of [-1, 1]) { ctx.save(); ctx.translate(-r * 0.1 + s * r * 0.5, -r * 0.95); ctx.rotate(s * 0.9); blob(ctx, 0, -r * 0.3, r * 0.35, r * 0.6, L.shell); ctx.restore(); }
+    } else {
+      blob(ctx, -r * 0.1, -r * 0.75, r * 1.15, r * 0.66, k.fl ? '#fff' : L.shell);
+      ctx.strokeStyle = L.dark; ctx.beginPath(); ctx.moveTo(-r * 1.15, -r * 0.8); ctx.quadraticCurveTo(-r * 0.1, -r * 1.0, r * 0.95, -r * 0.72); ctx.stroke(); ctx.strokeStyle = INK;
+    }
+    blob(ctx, r * 0.95, -r * 0.55, r * 0.42, r * 0.38, k.fl ? '#fff' : L.body);
+    // 大角：往前再往上彎
+    ctx.fillStyle = k.fl ? '#fff' : '#e8d8c0'; ctx.beginPath(); ctx.moveTo(r * 1.1, -r * 0.8); ctx.quadraticCurveTo(r * 1.9, -r * 0.9, r * 2.0, -r * 1.7); ctx.quadraticCurveTo(r * 1.6, -r * 1.0, r * 1.3, -r * 0.55); ctx.closePath(); ctx.fill(); ctx.stroke();
+    return [r * 1.15, -r * 0.6];
+  },
+  bones(ctx, r, L, k) {
+    const bone = k.fl ? '#fff' : L.body, st = k.walk * 2;
+    ctx.strokeStyle = bone; ctx.lineWidth = 3;
+    for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * r * 0.18, -r * 0.9); ctx.lineTo(s * r * 0.22 + s * st, 0); ctx.stroke(); }
+    ctx.strokeStyle = INK; ctx.lineWidth = 2;
+    ctx.fillStyle = bone; ctx.beginPath(); ctx.roundRect(-r * 0.32, -r * 1.7, r * 0.64, r * 0.8, 4); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = L.dark; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(-r * 0.25, -r * (1.5 - i * 0.2)); ctx.lineTo(r * 0.25, -r * (1.5 - i * 0.2)); ctx.stroke(); }
+    ctx.strokeStyle = bone; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(r * 0.3, -r * 1.5); ctx.lineTo(r * 0.8, -r * 1.2 + st); ctx.stroke();   // 伸出來的手
+    ctx.strokeStyle = INK; ctx.lineWidth = 2;
+    blob(ctx, r * 0.05, -r * 2.05, r * 0.4, r * 0.38, bone);
+    ctx.fillStyle = INK; ctx.fillRect(r * 0.08, -r * 2.12, r * 0.16, r * 0.14); ctx.fillRect(-r * 0.16, -r * 2.12, r * 0.12, r * 0.14);
+    return [r * 0.16, -r * 2.06];
+  },
+  egg(ctx, r, L, k) {
+    const near = clamp(k.age / ENEMIES.egg.hatch, 0, 1), wob = near > 0.6 ? Math.sin(k.t * (10 + near * 30)) * near * 0.25 : 0;
+    ctx.rotate(wob);
+    blob(ctx, 0, -r * 0.85, r * 0.7, r * 0.9, k.fl ? '#fff' : L.body);
+    ctx.strokeStyle = L.vein; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-r * 0.4, -r * 0.4); ctx.quadraticCurveTo(-r * 0.1, -r * 1.0, r * 0.2, -r * 1.5); ctx.stroke();
+    ctx.fillStyle = `rgba(60,40,20,${0.2 + 0.5 * near})`; ctx.beginPath(); ctx.ellipse(r * 0.05, -r * 0.9, r * 0.35 * near, r * 0.5 * near, 0, 0, 7); ctx.fill();   // 裡面的蟲影越來越大
+    ctx.strokeStyle = INK;
+    return [0, -r * 0.85];
+  },
+});
 function drawEnemy(ctx, e, dt) {
-  const v = R.eased('e' + e.id, e.x, e.y, dt), L = MON_LOOK[e.type], r = e.r;
+  const v0 = R.eased('e' + e.id, e.x, e.y, dt), L = MON_LOOK[e.type], r = e.r;
+  const v = e.held && !e.held.pin ? { x: v0.x, y: v0.y - r * 0.6 } : v0;   // 鏟子上的怪：被舉起來
   if (e.spawnT > 0) {
     const k = 1 - e.spawnT / 0.8;
     ctx.strokeStyle = `rgba(182,255,92,${0.4 + 0.4 * Math.sin(W.t * 20)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(v.x, v.y, r + 14 * (1 - k), (r + 14 * (1 - k)) * CFG.VIEW.tilt, 0, 0, 7); ctx.stroke();
@@ -668,14 +1243,21 @@ function drawEnemy(ctx, e, dt) {
   const shake = e.st === 'wind' && (e.type === 'charger' || e.type === 'bomber') ? rand(-2, 2) : 0;
   const lift = e.type === 'leaper' && e.st === 'act' ? Math.sin(clamp(e.t / ENEMIES.leaper.air, 0, 1) * Math.PI) * 40 : 0;
   const face = Math.cos(e.a) < 0 ? -1 : 1, still = e.stun > 0 || e.spawnT > 0;
-  const st = { t: W.t + e.id, fl: e.flash > 0, wind: e.st === 'wind', stun: e.stun > 0, walk: still ? 0 : Math.sin(W.t * 14 + e.id) };
+  const st = { t: W.t + e.id, age: e.t, fl: e.flash > 0, wind: e.st === 'wind', stun: e.stun > 0, open: e.open > 0, hook: e.st === 'hook', slash: e.st === 'slash', walk: still ? 0 : Math.sin(W.t * 14 + e.id) };
   ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(v.x, v.y, r * 1.1 * L.size, r * 0.45 * L.size, 0, 0, 7); ctx.fill();
-  ctx.save(); ctx.translate(v.x + shake, v.y - lift); ctx.scale(face * L.size, L.size);
-  ctx.lineWidth = 2.5; ctx.strokeStyle = INK; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  const eye = MON_ART[e.type](ctx, r, L, st);
-  // 眼睛發光：看得出牠面向哪邊、還醒著（暈了就暗掉）
-  if (!still) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, eye[0], eye[1], L.eye, 3 + r * 0.12); ctx.globalCompositeOperation = 'source-over'; }
-  ctx.fillStyle = still ? '#5a4a40' : L.eye; ctx.fillRect(eye[0] - 1.5, eye[1] - 1.5, 3, 3);
+  // 用圖：動作切成一秒 8 格、2 秒一輪（每隻錯開），同一格同一張圖
+  const fr = (Math.floor(W.t * 8) + e.id * 3) % 16, kq = Object.assign({}, st, { t: fr / 8, walk: Math.round(st.walk * 2) / 2, age: Math.min(4, Math.floor(st.age * 8) / 8) });
+  const key = `m|${e.type}|${r}|${kq.fl ? 1 : 0}${kq.wind ? 1 : 0}${kq.stun ? 1 : 0}${kq.open ? 1 : 0}${kq.hook ? 1 : 0}${kq.slash ? 1 : 0}|${kq.walk}|${fr}|${e.type === 'egg' ? kq.age : 0}|${still ? 1 : 0}`;
+  const spr = spriteOf(key, r * L.size * 2.2, g => {
+    g.scale(L.size, L.size); g.lineWidth = 2.5; g.strokeStyle = INK; g.lineJoin = 'round'; g.lineCap = 'round';
+    const eye = MON_ART[e.type](g, r, L, kq);
+    if (!L.noEye) { g.fillStyle = still ? '#5a4a40' : L.eye; g.fillRect(eye[0] - 1.5, eye[1] - 1.5, 3, 3); }
+    return eye;
+  });
+  ctx.save(); ctx.translate(v.x + shake, v.y - lift); ctx.scale(face, 1);
+  blit(ctx, spr, 0, 0);
+  // 眼睛發光（不在圖上：光是半透明的）：看得出牠面向哪邊、還醒著（暈了就暗掉）
+  if (!L.noEye && !still) { const eye = spr.data; ctx.globalCompositeOperation = 'lighter'; glow(ctx, eye[0] * L.size, eye[1] * L.size, L.eye, 3 + r * 0.12); ctx.globalCompositeOperation = 'source-over'; }
   ctx.restore();
   ctx.globalAlpha = 1;
 }
@@ -689,9 +1271,11 @@ function drawEnemyStatus(ctx, e) {
   }
   const tags = [];
   if (e.poison > 0) tags.push(['毒' + e.poison, STATUS_C.poison]);
+  if (e.frozen > 0) tags.push(['凍', STATUS_C.chill]); else if (e.chill > 0) tags.push(['冰' + e.chill, STATUS_C.chill]);
+  if (e.shock > 0) tags.push(['電', STATUS_C.shock]);
   if (e.vuln > 0) tags.push(['易傷', STATUS_C.vuln]);
   if (e.weak > 0) tags.push(['虛弱', STATUS_C.weak]);
-  if (e.stun > 0.25) tags.push(['暈', '#ffd84d']);
+  if (e.stun > 0.25 && !(e.frozen > 0)) tags.push(['暈', '#ffd84d']);
   ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
   let x = v.x - (tags.length - 1) * 17;
   for (const [t, c] of tags) {
@@ -707,9 +1291,20 @@ function drawBoss(ctx, b, dt) {
   if (b.kind === 'worm') return drawWorm(ctx, b, dt);
   const v = R.eased('b' + b.id, b.x, b.y, dt), r = b.r;
   const air = b.m && b.m.id === 'pounce' && b.m.st === 'air', lift = air ? Math.sin(clamp(b.m.t / 0.55, 0, 1) * Math.PI) * 50 : 0;
-  const face = Math.cos(b.a) < 0 ? -1 : 1, fl = b.flash > 0, wind = b.m && b.m.st === 'wind', walk = Math.sin(W.t * 6);
+  const face = Math.cos(b.a) < 0 ? -1 : 1, fl = b.flash > 0, wind = !!(b.m && b.m.st === 'wind'), fr = animF(8, 16);
   ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(v.x, v.y, r * 1.6, r * 0.55, 0, 0, 7); ctx.fill();
   ctx.save(); ctx.translate(v.x, v.y - lift); ctx.scale(face, 1);
+  blit(ctx, spriteOf(`B|${r}|${b.phase}|${fl ? 1 : 0}${wind ? 1 : 0}|${fr}`, r * 2.2, g => broodBody(g, r, b.phase, fl, wind, fr / 8)), 0, 0);
+  // 卵袋和眼睛的光（半透明，不在圖上）
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [x, y] of [[-1.15, -0.85], [-0.75, -0.5], [-0.55, -1.0], [-1.35, -0.55]]) glow(ctx, x * r, y * r, b.phase === 2 ? '#ff2a4a' : '#b6ff5c', 7 + Math.sin(W.t * (b.phase === 2 ? 12 : 4) + x * 3) * 2, 0.8);
+  for (let i = 0; i < 3; i++) glow(ctx, r * (0.82 + i * 0.1), -r * (1.68 - i * 0.05), '#ffe14d', 4);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.restore();
+}
+// 蟲母的身體（朝右、原點在腳底）：t 是動畫的時間（第幾格 / 8）
+function broodBody(ctx, r, phase, fl, wind, t) {
+  const walk = Math.sin(t * 6);
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   // 腳：三對，後面那邊暗
   for (const [col, w, off] of [['#1e1712', 7, -6], [INK, 8, 0]]) for (let i = 0; i < 3; i++) {
@@ -719,13 +1314,10 @@ function drawBoss(ctx, b, dt) {
   }
   ctx.strokeStyle = INK; ctx.lineWidth = 4;
   // 卵袋
-  const sac = b.phase === 2 ? '#c98a8a' : '#d8c8b4';
+  const sac = phase === 2 ? '#c98a8a' : '#d8c8b4';
   blob(ctx, -r * 0.8, -r * 0.72, r * 1.05, r * 0.7, fl ? '#fff' : sac);
   ctx.strokeStyle = '#9a8470'; ctx.lineWidth = 3;
   for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.ellipse(-r * 0.4 - i * r * 0.38, -r * 0.72, r * 0.16, r * 0.62 - i * 6, 0, -1.4, 1.4); ctx.stroke(); }
-  ctx.globalCompositeOperation = 'lighter';
-  for (const [x, y] of [[-1.15, -0.85], [-0.75, -0.5], [-0.55, -1.0], [-1.35, -0.55]]) glow(ctx, x * r, y * r, b.phase === 2 ? '#ff2a4a' : '#b6ff5c', 7 + Math.sin(W.t * (b.phase === 2 ? 12 : 4) + x * 3) * 2, 0.8);
-  ctx.globalCompositeOperation = 'source-over';
   ctx.strokeStyle = INK; ctx.lineWidth = 4;
   // 上身、頭
   blob(ctx, r * 0.25, -r * 1.05, r * 0.55, r * 0.62, fl ? '#fff' : '#4a2a3e');
@@ -733,21 +1325,17 @@ function drawBoss(ctx, b, dt) {
   ctx.strokeStyle = INK; ctx.lineWidth = 4;
   blob(ctx, r * 0.78, -r * 1.55, r * 0.42, r * 0.38, fl ? '#fff' : '#2e1a28');
   // 大顎：蓄力時張開
-  const jaw = 0.25 + Math.sin(W.t * 8) * 0.08 + (wind ? 0.3 : 0);
+  const jaw = 0.25 + Math.sin(t * 8) * 0.08 + (wind ? 0.3 : 0);
   for (const [col, w] of [[INK, 9], ['#e0c8b0', 4]]) { ctx.strokeStyle = col; ctx.lineWidth = w; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(r * 1.1, -r * 1.5 + s * r * 0.1); ctx.quadraticCurveTo(r * 1.5, -r * 1.5 + s * r * (0.1 + jaw), r * 1.55, -r * 1.5 + s * r * 0.02); ctx.stroke(); } }
-  // 眼睛（一排）
-  ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 3; i++) glow(ctx, r * (0.82 + i * 0.1), -r * (1.68 - i * 0.05), '#ffe14d', 4);
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.restore();
+  // 眼睛（一排）：底色，光另外畫
+  ctx.fillStyle = '#ffe14d'; for (let i = 0; i < 3; i++) ctx.fillRect(r * (0.82 + i * 0.1) - 2, -r * (1.68 - i * 0.05) - 2, 4, 4);
 }
 
 function drawBullets(ctx) {
   ctx.globalCompositeOperation = 'lighter';
   for (const e of W.eb) glow(ctx, e.x, e.y, '#ff5a3d', e.r + 3);
   ctx.globalCompositeOperation = 'source-over';
-  ctx.fillStyle = '#ffe8d0';
-  for (const e of W.eb) { ctx.beginPath(); ctx.arc(e.x, e.y, e.r * 0.55, 0, 7); ctx.fill(); }
+  for (const e of W.eb) blit(ctx, spriteOf(`eb|${e.r}`, e.r, g => { g.fillStyle = '#ffe8d0'; g.beginPath(); g.arc(0, 0, e.r * 0.55, 0, 7); g.fill(); }, { flat: true }), e.x, e.y);
 }
 
 
@@ -756,7 +1344,7 @@ function drawOrb(ctx, o) {
   const left = CFG.CARD.orbLife - o.t, a = left < 2 && Math.floor(left * 6) % 2 ? 0.35 : 1, h = 10 + Math.sin(performance.now() / 220 + o.id) * 3;
   ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(o.x, o.y, 6, 3, 0, 0, 7); ctx.fill();
   glow(ctx, o.x, o.y - h, '#fff0a0', 16, 0.6 * a);
-  ctx.globalAlpha = a; ctx.fillStyle = '#fffbe0'; ctx.beginPath(); ctx.arc(o.x, o.y - h, 4.5, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+  ctx.globalAlpha = a; blit(ctx, spriteOf('orb', 6, g => { g.fillStyle = '#fffbe0'; g.beginPath(); g.arc(0, 0, 4.5, 0, 7); g.fill(); }), o.x, o.y - h); ctx.globalAlpha = 1;
 }
 function drawLobShadow(ctx, o) {
   const p = lobPos(o);
@@ -766,7 +1354,7 @@ function drawLobShadow(ctx, o) {
 }
 function drawLob(ctx, o) {
   const p = lobPos(o);
-  ctx.fillStyle = '#3c5a3c'; ctx.strokeStyle = '#0a0705'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y - p.h, 6, 0, 7); ctx.fill(); ctx.stroke();
+  blit(ctx, spriteOf('lob', 8, g => { g.fillStyle = '#3c5a3c'; g.beginPath(); g.arc(0, 0, 6, 0, 7); g.fill(); }), p.x, p.y - p.h);
   glow(ctx, p.x, p.y - p.h, '#8cff5a', 7);
   // 埋設：落地後閃，越快炸閃越快
   if (o.fz && o.t >= o.dur) { const left = o.dur + o.fz - o.t; glow(ctx, p.x, p.y, MODES.mine.col, 14, 0.5 + 0.5 * Math.sin(W.t * (12 + 30 * (1 - left / o.fz)))); }
@@ -786,13 +1374,20 @@ function drawFx(ctx) {
   for (const s of Fx.slashes) { const k = s.life / s.max, dx = Math.cos(s.a) * s.len / 2, dy = Math.sin(s.a) * s.len / 2; ctx.globalAlpha = k; ctx.strokeStyle = s.c; ctx.lineWidth = 2 + 5 * k; ctx.beginPath(); ctx.moveTo(s.x - dx, s.y - dy); ctx.lineTo(s.x + dx, s.y + dy); ctx.stroke(); }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
+// 跳出的字：pop 秒內跳出（放大到 over 倍再縮回），再往上飛 rise（大字 riseBig），飛到 fadeAt 開始淡出
+const NUM_ANIM = { pop: 0.12, over: 1.45, rise: 38, riseBig: 48, fadeAt: 0.55 };
 function drawNums(ctx) {
+  const K = NUM_ANIM;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const n of Fx.nums) {
-    ctx.globalAlpha = clamp(n.life * 2.5, 0, 1);
-    ctx.save(); upright(ctx, n.x, n.y);
+    const q = n.s && playerBySlot(n.s); if (q) { n.x = q.x + 16; n.y0 = q.y - 40; }   // 回血的數字跟著人（衝刺中喝水，數字才不會留在怪身上）
+    const t = n.max - n.life, x = clamp((t - K.pop) / (n.max - K.pop), 0, 1);
+    const s = t < K.pop / 2 ? 0.4 + (K.over - 0.4) * t / (K.pop / 2) : t < K.pop ? K.over + (1 - K.over) * (t - K.pop / 2) / (K.pop / 2) : 1;   // 跳出：放大超過一點再縮回
+    const y = n.y0 - (n.big ? K.riseBig : K.rise) * (1 - (1 - x) * (1 - x));   // 往上飛、越飛越慢
+    ctx.globalAlpha = x < K.fadeAt ? 1 : 1 - (x - K.fadeAt) / (1 - K.fadeAt);
+    ctx.save(); upright(ctx, n.x, y); ctx.translate(n.x, y); ctx.scale(s, s);
     ctx.font = n.big ? 'bold 24px sans-serif' : 'bold 15px sans-serif';
-    ctx.lineWidth = 4; ctx.strokeStyle = '#0a0705'; ctx.strokeText(n.v, n.x, n.y); ctx.fillStyle = n.c; ctx.fillText(n.v, n.x, n.y);
+    ctx.lineWidth = 4; ctx.strokeStyle = '#0a0705'; ctx.strokeText(n.v, 0, 0); ctx.fillStyle = n.c; ctx.fillText(n.v, 0, 0);
     ctx.restore();
   }
   ctx.globalAlpha = 1; ctx.textBaseline = 'alphabetic';
@@ -804,24 +1399,26 @@ function drawWorm(ctx, b, dt) {
   const v = R.eased('b' + b.id, b.x, b.y, dt), r = b.r, fl = b.flash > 0;
   const last = wormTrail[0];
   if (!last || Math.hypot(last.x - v.x, last.y - v.y) > 6) { wormTrail.unshift({ x: v.x, y: v.y }); if (wormTrail.length > 60) wormTrail.pop(); }
-  if (b.under) {
-    for (let i = 0; i < 5; i++) { const q = wormTrail[i * 3] || v; ctx.fillStyle = `rgba(120,90,50,${0.7 - i * 0.12})`; ctx.beginPath(); ctx.ellipse(q.x, q.y, r * (0.9 - i * 0.1), r * (0.6 - i * 0.07), 0, 0, 7); ctx.fill(); }
+  if (b.under) {   // 鑽在地下：一串土堆（越後面越淡）＋預兆圈
+    for (let i = 0; i < 5; i++) { const q = wormTrail[i * 3] || v; ctx.globalAlpha = 0.7 - i * 0.12; blit(ctx, spriteOf(`Wu|${r}|${i}`, r, g => { g.fillStyle = '#785a32'; g.beginPath(); g.ellipse(0, 0, r * (0.9 - i * 0.1), r * (0.6 - i * 0.07), 0, 0, 7); g.fill(); }, { flat: true, raw: true }), q.x, q.y); }
+    ctx.globalAlpha = 1;
     ctx.strokeStyle = 'rgba(255,177,74,0.6)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(v.x, v.y, r * 0.9 + Math.sin(W.t * 12) * 4, 0, 7); ctx.stroke();
     return;
   }
   for (let i = 7; i >= 1; i--) {
     const q = wormTrail[Math.min(wormTrail.length - 1, i * 5)] || v, rr = r * (1 - i * 0.08);
-    ctx.fillStyle = fl ? '#fff' : i % 2 ? '#a89478' : '#c4b294'; ctx.strokeStyle = '#0a0705'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(q.x, q.y, rr, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#6e5a44'; ctx.beginPath(); ctx.arc(q.x, q.y, rr * 0.35, 0, 7); ctx.fill();
+    blit(ctx, spriteOf(`Ws|${r}|${i}|${fl ? 1 : 0}`, rr, g => {
+      g.fillStyle = fl ? '#fff' : i % 2 ? '#a89478' : '#c4b294'; g.beginPath(); g.arc(0, 0, rr, 0, 7); g.fill();
+      g.fillStyle = '#6e5a44'; g.beginPath(); g.arc(0, 0, rr * 0.35, 0, 7); g.fill();
+    }, { flat: true }), q.x, q.y);
   }
-  ctx.save(); ctx.translate(v.x, v.y); ctx.rotate(b.a);
-  ctx.fillStyle = fl ? '#fff' : '#d4c4a4'; ctx.strokeStyle = '#0a0705'; ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill(); ctx.stroke();
-  const open = 0.3 + Math.sin(W.t * 7) * 0.1 + (b.m ? 0.25 : 0);
-  ctx.fillStyle = '#2a1410'; ctx.beginPath(); ctx.moveTo(r * 0.2, 0); ctx.arc(0, 0, r * 0.95, -open, open); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#ffe0a0'; for (let i = -2; i <= 2; i++) { const a = i * open / 2.5; ctx.beginPath(); ctx.moveTo(Math.cos(a) * r * 0.95, Math.sin(a) * r * 0.95); ctx.lineTo(Math.cos(a) * r * 0.6, Math.sin(a) * r * 0.6 + 3); ctx.lineTo(Math.cos(a) * r * 0.6, Math.sin(a) * r * 0.6 - 3); ctx.fill(); }
-  ctx.restore();
+  const open = Math.round((0.3 + Math.sin(W.t * 7) * 0.1 + (b.m ? 0.25 : 0)) * 20) / 20;
+  const head = spriteOf(`Wh|${r}|${fl ? 1 : 0}|${open}`, r * 1.2, g => {
+    g.fillStyle = fl ? '#fff' : '#d4c4a4'; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill();
+    g.fillStyle = '#2a1410'; g.beginPath(); g.moveTo(r * 0.2, 0); g.arc(0, 0, r * 0.95, -open, open); g.closePath(); g.fill();
+    g.fillStyle = '#ffe0a0'; for (let i = -2; i <= 2; i++) { const a = i * open / 2.5; g.beginPath(); g.moveTo(Math.cos(a) * r * 0.95, Math.sin(a) * r * 0.95); g.lineTo(Math.cos(a) * r * 0.6, Math.sin(a) * r * 0.6 + 3); g.lineTo(Math.cos(a) * r * 0.6, Math.sin(a) * r * 0.6 - 3); g.fill(); }
+  });
+  ctx.save(); ctx.translate(v.x, v.y); ctx.rotate(b.a); blit(ctx, head, 0, 0); ctx.restore();
   ctx.globalCompositeOperation = 'lighter';
   glow(ctx, v.x - Math.cos(b.a) * r * 0.4, v.y - Math.sin(b.a) * r * 0.4, b.phase === 2 ? '#ff2a4a' : '#ffb14a', 12 * (1 + Math.sin(W.t * (b.phase === 2 ? 14 : 5)) * 0.2));
   ctx.globalCompositeOperation = 'source-over';
@@ -835,34 +1432,116 @@ const OBJ_LOOK = {
   shop: { col: '#4fd1ff', text: '商店', act: '按 E 逛商店' },
   relic: { col: '#ff8ad8', text: '遺物台', act: '按 E 拿遺物' },
 };
+// 房間中間的東西長什麼樣：原點在物件底部中間，往上是負 y；used 用過了（寶箱打開、營火熄了…）
+const OBJ_ART = {
+  chest(ctx, col, used) {
+    ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.lineJoin = 'round';
+    ctx.fillStyle = '#7a4a22'; ctx.fillRect(-30, -34, 60, 34); ctx.strokeRect(-30, -34, 60, 34);
+    if (used) { ctx.fillStyle = '#1a100a'; ctx.fillRect(-27, -38, 54, 8); ctx.fillStyle = '#7a4a22'; ctx.beginPath(); ctx.roundRect(-30, -62, 60, 22, 6); ctx.fill(); ctx.stroke(); }
+    else { ctx.fillStyle = '#8c5a2a'; ctx.beginPath(); ctx.roundRect(-32, -52, 64, 22, [10, 10, 0, 0]); ctx.fill(); ctx.stroke(); }
+    ctx.fillStyle = col; ctx.fillRect(-32, -36, 64, 5); ctx.fillRect(-4, -40, 8, 14); ctx.strokeRect(-4, -40, 8, 14);
+  },
+  shop(ctx, col) {
+    ctx.strokeStyle = INK; ctx.lineWidth = 3;
+    ctx.fillStyle = '#5a3e26'; ctx.fillRect(-40, -30, 80, 30); ctx.strokeRect(-40, -30, 80, 30);
+    ctx.fillStyle = '#3e2c1c'; ctx.fillRect(-36, -78, 6, 48); ctx.fillRect(30, -78, 6, 48);
+    for (let i = 0; i < 5; i++) { ctx.fillStyle = i % 2 ? '#e8e0d0' : col; ctx.beginPath(); ctx.moveTo(-44 + i * 17.6, -80); ctx.lineTo(-44 + (i + 1) * 17.6, -80); ctx.lineTo(-44 + (i + 1) * 17.6, -64); ctx.lineTo(-44 + i * 17.6, -64); ctx.fill(); }
+    ctx.strokeRect(-44, -80, 88, 16);
+    ctx.fillStyle = '#ffd84d'; ctx.beginPath(); ctx.arc(-14, -36, 7, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = POTION_COL; ctx.beginPath(); ctx.arc(14, -38, 8, 0, 7); ctx.fill(); ctx.stroke();
+  },
+  rest(ctx, col, used, k) {
+    ctx.strokeStyle = INK; ctx.lineWidth = 3;
+    ctx.fillStyle = '#5a3e26'; ctx.save(); ctx.rotate(0.35); ctx.fillRect(-30, -8, 60, 12); ctx.strokeRect(-30, -8, 60, 12); ctx.restore();
+    ctx.save(); ctx.rotate(-0.35); ctx.fillRect(-30, -8, 60, 12); ctx.strokeRect(-30, -8, 60, 12); ctx.restore();
+    if (used) return;
+    const h = 40 + 6 * k;
+    ctx.fillStyle = '#ff9a3d'; ctx.beginPath(); ctx.moveTo(-18, -4); ctx.quadraticCurveTo(-20, -h * 0.6, 0, -h); ctx.quadraticCurveTo(20, -h * 0.6, 18, -4); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffe27a'; ctx.beginPath(); ctx.moveTo(-8, -4); ctx.quadraticCurveTo(-8, -h * 0.4, 0, -h * 0.65); ctx.quadraticCurveTo(8, -h * 0.4, 8, -4); ctx.closePath(); ctx.fill();
+  },
+  fusion(ctx, col, used, k) {
+    ctx.strokeStyle = INK; ctx.lineWidth = 3;
+    ctx.fillStyle = '#4a4440'; ctx.beginPath(); ctx.moveTo(-36, 0); ctx.lineTo(-28, -30); ctx.lineTo(28, -30); ctx.lineTo(36, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#5e5650'; ctx.fillRect(-40, -38, 80, 10); ctx.strokeRect(-40, -38, 80, 10);
+    for (const [x, s] of [[-14, 1], [14, -1]]) { const y = -62 - (used ? 0 : 5 * k * s); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x, y - 14); ctx.lineTo(x + 8, y); ctx.lineTo(x, y + 14); ctx.lineTo(x - 8, y); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  },
+  relic(ctx, col, used, k) {
+    ctx.strokeStyle = INK; ctx.lineWidth = 3;
+    ctx.fillStyle = '#6a625a'; ctx.fillRect(-14, -40, 28, 40); ctx.strokeRect(-14, -40, 28, 40);
+    ctx.fillStyle = '#857c72'; ctx.fillRect(-22, -48, 44, 10); ctx.strokeRect(-22, -48, 44, 10);
+    if (used) return;
+    const y = -70 - 5 * k; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, y, 11, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.arc(-4, y - 4, 3, 0, 7); ctx.fill();
+  },
+};
+// 房間入口的佈置：看門口擺什麼就知道這間是什麼（寶箱房散落金幣、商店掛燈籠和木箱、休息有柴堆、融合台長水晶；精英和王房是火盆，在 drawRoom）；普通戰鬥房沒有
+//   擺在房間這一側、通路開口的兩邊（站著的東西，upright 之後原點在地上）
+const DOOR_DECOR = {
+  chest(ctx, s, t) {
+    for (const [x, y] of [[-10, 2], [4, 6], [12, -2], [-2, -4], [16, 8]]) { ctx.fillStyle = '#8a6a10'; ctx.fillRect(x * s - 5, y - 2, 10, 5); ctx.fillStyle = '#ffd84d'; ctx.fillRect(x * s - 5, y - 4, 10, 4); }
+    ctx.fillStyle = '#fff2a0'; if (Math.sin(t * 3) > 0.6) ctx.fillRect(4 * s - 1, -10, 3, 3);
+  },
+  shop(ctx, s, t) {
+    ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
+    ctx.fillStyle = '#6a4a30'; ctx.fillRect(-3, -56, 6, 56); ctx.strokeRect(-3, -56, 6, 56); ctx.fillRect(-3, -56, 18 * s, 5);
+    const sw = Math.sin(t * 2) * 2; ctx.fillStyle = '#4fd1ff'; ctx.fillRect(14 * s - 6 + sw, -48, 12, 16); ctx.strokeRect(14 * s - 6 + sw, -48, 12, 16);
+    ctx.fillStyle = '#7a5a38'; ctx.fillRect(-22 * s - 12, -18, 24, 18); ctx.strokeRect(-22 * s - 12, -18, 24, 18); ctx.fillStyle = '#5a3e26'; ctx.fillRect(-22 * s - 12, -10, 24, 2);
+  },
+  rest(ctx, s) {
+    ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
+    for (const [x, y] of [[-10, 0], [8, 0], [-1, -10]]) { ctx.fillStyle = '#7a5434'; ctx.fillRect(x - 10, y - 8, 20, 9); ctx.strokeRect(x - 10, y - 8, 20, 9); ctx.fillStyle = '#c89a68'; ctx.fillRect(x + 7, y - 7, 3, 7); }
+  },
+  fusion(ctx, s, t) {
+    ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
+    for (const [x, h, w] of [[-8, 30, 9], [4, 42, 11], [14, 22, 8]]) { ctx.fillStyle = '#9a58d8'; ctx.beginPath(); ctx.moveTo(x * s - w / 2, 0); ctx.lineTo(x * s, -h); ctx.lineTo(x * s + w / 2, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#e8c0ff'; ctx.fillRect(x * s - 1, -h + 8, 2, h * 0.4); }
+  },
+};
+const DOOR_GLOW = { chest: 0.18, shop: 0.2, rest: 0.25, fusion: 0.25 };
+const ROOM_FIRE = { elite: '#ff8a3d', boss: '#ff3d2a' };   // 精英、王房的火盆（角落＋入口兩邊）
+function drawDoorDecor(ctx, room, d, dp, [lo, hi]) {   // [lo, hi]：通路在房間邊上的開口（passSpan）
+  const art = DOOR_DECOR[room.kind]; if (!art) return;
+  const [dx, dy] = DIRS[d], col = ROOM_KINDS[room.kind].col, o = roomOrg(room);
+  for (const s of [-1, 1]) {
+    const off = s < 0 ? lo - 30 : hi + 30, x = dp.x - dx * 50 + (dy ? off : 0), y = dp.y - dy * 50 + (dx ? off : 0);
+    if (!tileOpen(Math.floor((o.x + x) / MT), Math.floor((o.y + y) / MT))) continue;   // 開口旁邊是石頭就不擺
+    glow(ctx, x, y - 10, col, 36, DOOR_GLOW[room.kind] + 0.06 * Math.sin(W.t * 4 + s));
+    const fr = animF(4, 8, s > 0 ? 3 : 0);
+    ctx.save(); upright(ctx, x, y); blit(ctx, spriteOf(`dd|${room.kind}|${s}|${fr}`, 40, g => art(g, s, fr / 4, col)), x, y); ctx.restore();
+  }
+}
+function drawBrazier(ctx, col) { const fr = animF(8, 8); blit(ctx, spriteOf(`br|${col}|${fr}`, 40, g => brazierArt(g, col, fr / 8 * Math.PI * 2 / 9)), 0, 0); }
+// 火盆（原點在底部）：t 是動畫的時間
+function brazierArt(ctx, col, t) {
+  const k = Math.sin(t * 9) * 3;
+  ctx.strokeStyle = INK; ctx.lineWidth = 3;
+  ctx.fillStyle = '#3a3230'; ctx.fillRect(-4, -30, 8, 30); ctx.strokeRect(-4, -30, 8, 30);
+  ctx.fillStyle = '#5a504a'; ctx.beginPath(); ctx.moveTo(-16, -40); ctx.lineTo(16, -40); ctx.lineTo(10, -28); ctx.lineTo(-10, -28); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(-12, -40); ctx.quadraticCurveTo(-12, -58, 0, -68 - k); ctx.quadraticCurveTo(12, -58, 12, -40); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ffe27a'; ctx.beginPath(); ctx.moveTo(-5, -40); ctx.quadraticCurveTo(-5, -50, 0, -56 - k); ctx.quadraticCurveTo(5, -50, 5, -40); ctx.closePath(); ctx.fill();
+}
 // 自己站在哪個東西旁邊（RoomUI 也用：按 E 打開）
 function nearObj(p) {
   const room = myRoom(), obj = room && ROOM_KINDS[room.kind].obj;
-  return obj && p && !p.down && roomCalm(room) && Math.hypot(p.x - A.w / 2, p.y - A.h / 2) < CFG.RUN.objR ? obj : null;
+  return obj && p && !p.down && roomCalm(room) && dist(p, roomMid(room)) < CFG.RUN.objR ? obj : null;
 }
 function drawRoom(ctx, room, me) {
   if (!room) return;
   const mineHere = me && me.room === room.id;
-  const calm = roomCalm(room), D = CFG.RUN.door;
-  // 門：開著＝亮的缺口＋往外的箭頭和隔壁的種類；關著（打仗中）＝紅色的柵欄
+  const calm = roomCalm(room);
+  // 通路口：平常是開著的路（這間是什麼看門口的佈置）；打架時升起一排骨頭柵欄擋住
   for (const d of openDoors(room)) {
-    const dp = doorPos(d), horiz = d === 'n' || d === 's', nb = Run.rooms[room.doors[d]], T = ROOM_KINDS[nb.kind];
+    const dp = doorAt(d), horiz = d === 'n' || d === 's', nb = Run.rooms[room.doors[d]], [lo, hi] = passSpan(room, d), w = hi - lo;
+    drawDoorDecor(ctx, room, d, dp, [lo, hi]);
+    if (calm || W.room !== room.id) continue;   // 柵欄只在正在打的那間
     ctx.save(); ctx.translate(dp.x, dp.y); if (!horiz) ctx.rotate(Math.PI / 2);
-    const out = (d === 'n' || d === 'e') ? -1 : 1;   // 往場外的方向（轉完之後的 y）
-    ctx.fillStyle = calm ? '#1e1812' : '#2a0d16'; ctx.fillRect(-D / 2, -14, D, 28);
-    ctx.strokeStyle = calm ? (nb.seen ? '#b8a890' : '#ffd84d') : '#ff3d5c';   // 走過的門暗一點，沒去過的亮金 ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(-D / 2, 0); ctx.lineTo(-D / 2, out * 30); ctx.moveTo(D / 2, 0); ctx.lineTo(D / 2, out * 30); ctx.stroke();
-    if (!calm) { ctx.lineWidth = 3; ctx.beginPath(); for (let x = -D / 2 + 12; x < D / 2; x += 16) { ctx.moveTo(x, -10); ctx.lineTo(x, 10); } ctx.stroke(); }
+    ctx.fillStyle = 'rgba(42,13,22,0.7)'; ctx.fillRect(lo, -10, w, 20);
     ctx.restore();
-    if (calm) {
-      const lx = dp.x + (d === 'w' ? 40 : d === 'e' ? -40 : 0), ly = dp.y + (d === 'n' ? 34 : d === 's' ? -30 : 0);
-      const t = nb.seen || nb.kind === 'boss' ? T.name : '？', col = nb.seen || nb.kind === 'boss' ? T.col : '#ffd84d';
-      onTop(c => { c.save(); upright(c, lx, ly); c.font = 'bold 14px sans-serif'; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = '#0a0705'; c.strokeText(t, lx, ly); c.fillStyle = col; c.fillText(t, lx, ly); c.restore(); });
-    }
+    const post = spriteOf(`fence|${horiz ? 1 : 0}`, 14, g => { if (!horiz) g.rotate(Math.PI / 2); g.fillStyle = '#d8ccb4'; g.fillRect(-3, -12, 6, 24); g.fillStyle = '#ff3d5c'; g.fillRect(-3, -12, 6, 3); }, { flat: true });
+    for (let x = lo + 8; x < hi; x += 16) blit(ctx, post, dp.x + (horiz ? x : 0), dp.y + (horiz ? 0 : x));
   }
   // 裂牆：密室藏在後面（牆上有裂縫，對著它揮刀打開）
   if (room.hidden && !room.revealed) {
-    const dp = doorPos(room.hidden), horiz = room.hidden === 'n' || room.hidden === 's';
+    const dp = doorAt(room.hidden), horiz = room.hidden === 'n' || room.hidden === 's';
     ctx.save(); ctx.translate(dp.x, dp.y); if (!horiz) ctx.rotate(Math.PI / 2);
     glow(ctx, 0, 0, '#ff8ad8', 30, 0.25 + 0.15 * Math.sin(W.t * 3));
     ctx.strokeStyle = 'rgba(255,138,216,0.8)'; ctx.lineWidth = 3;
@@ -870,24 +1549,26 @@ function drawRoom(ctx, room, me) {
     ctx.moveTo(-12, -8); ctx.lineTo(-6, -24); ctx.moveTo(28, -6); ctx.lineTo(36, 20); ctx.stroke();
     ctx.restore();
   }
-  // 房間中間的東西：地上一個發光的徽記（用過的變暗）；字寫在徽記下面，角色站上去不會蓋住
+  // 房間中間的東西：畫成看得出是什麼的物件（寶箱、攤子、營火…），從走道看過去就知道隔壁是什麼；用過的變暗
   const obj = ROOM_KINDS[room.kind].obj;
   if (obj && calm) {
-    const L = OBJ_LOOK[obj], used = room.used[Net.mySlot] && obj !== 'shop', cx = A.w / 2, cy = A.h / 2, k = 0.5 + 0.5 * Math.sin(W.t * 2.5);
-    ctx.globalAlpha = used ? 0.35 : 1;
-    glow(ctx, cx, cy, L.col, 70, 0.35 + 0.15 * k);
-    ctx.strokeStyle = L.col; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(cx, cy, 62, 0, 7); ctx.stroke();
-    ctx.globalAlpha *= 0.5; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -W.t * 20; ctx.beginPath(); ctx.arc(cx, cy, 74, 0, 7); ctx.stroke(); ctx.setLineDash([]);
-    ctx.globalAlpha = used ? 0.35 : 1;
-    ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + Math.PI / 6; ctx.lineTo(cx + Math.cos(a) * 40, cy + Math.sin(a) * 40); } ctx.closePath();
-    ctx.fillStyle = 'rgba(26,20,15,0.85)'; ctx.fill(); ctx.lineWidth = 3; ctx.stroke();
-    ctx.save(); upright(ctx, cx, cy); ctx.font = '900 30px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = L.col; ctx.fillText(ROOM_KINDS[room.kind].mark, cx, cy + 1); ctx.restore();
-    // 字在徽記上面；走近了換成按鍵提示（玩家多半從下面的門走進來，不會蓋住）
+    const L = OBJ_LOOK[obj], used = objLeft(room, Net.mySlot) <= 0 && obj !== 'shop', cx = A.w / 2, cy = A.h / 2, k = 0.5 + 0.5 * Math.sin(W.t * 2.5);
+    glow(ctx, cx, cy, L.col, 80, used ? 0.12 : 0.3 + 0.12 * k);
+    ctx.globalAlpha = used ? 0.3 : 0.8; ctx.strokeStyle = L.col; ctx.lineWidth = 3; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -W.t * 20; ctx.beginPath(); ctx.arc(cx, cy, 70, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    ctx.globalAlpha = used ? 0.55 : 1;
+    const kq = Math.round(k * 6) / 6;
+    ctx.save(); upright(ctx, cx, cy); blit(ctx, spriteOf(`o|${obj}|${L.col}|${used ? 1 : 0}|${kq}`, 70, g => OBJ_ART[obj](g, L.col, used, kq)), cx, cy + 18); ctx.restore();
+    ctx.globalAlpha = 1;
+    // 自己在這間才寫字；走近了換成按鍵提示
     const near = mineHere && nearObj(me) && !RoomUI.on;
-    if (!near) { const a = ctx.globalAlpha; onTop(c => { c.save(); upright(c, cx, cy - 92); c.globalAlpha = a; c.font = 'bold 15px sans-serif'; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = '#0a0705'; c.strokeText(L.text, cx, cy - 92); c.fillStyle = L.col; c.fillText(L.text, cx, cy - 92); c.restore(); }); }
-    ctx.textBaseline = 'alphabetic'; ctx.globalAlpha = 1;
-    if (near) keyPrompt(cx, cy - 96, 'E', used ? '用過了（看牌組）' : L.act.replace('按 E ', ''));
+    if (mineHere && !near) onTop(c => { c.save(); upright(c, cx, cy - 92); c.globalAlpha = used ? 0.5 : 1; c.font = 'bold 15px sans-serif'; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = '#0a0705'; c.strokeText(L.text, cx, cy - 92); c.fillStyle = L.col; c.fillText(L.text, cx, cy - 92); c.restore(); });
+    if (near) keyPrompt(cx, cy - 96, 'E', used ? ((Run.offers[Net.mySlot] || []).length ? '選獎勵' : '用過了（看牌組）') : L.act.replace('按 E ', ''));   // 用過了但還有獎勵沒選：按 E 會先跳獎勵
+  }
+  // 精英、王房：四個角落的火盆（精英橘火、王房紅火），從走道看過去就知道
+  const fire = ROOM_FIRE[room.kind];
+  if (fire && !room.stairs) for (const [fx, fy] of firesOf(room).concat(room.kind === 'elite' ? mouthFires(room) : [])) {
+    glow(ctx, fx, fy, fire, 60, 0.35 + 0.1 * Math.sin(W.t * 7 + fx));
+    ctx.save(); upright(ctx, fx, fy); ctx.translate(fx, fy); drawBrazier(ctx, fire); ctx.restore();
   }
   // 王房打完：中間的洞
   if (room.stairs) {
@@ -898,6 +1579,17 @@ function drawRoom(ctx, room, me) {
   }
 }
 
+// 這個門的通路在房間邊上的開口（像素，以門的中線為 0）：[lo, hi]；通路的形狀不一定置中，照格子掃
+function passSpan(room, d) {
+  const o = roomOrg(room), dp = doorAt(d), [dx, dy] = DIRS[d], horiz = !dx;
+  const ex = Math.floor((o.x + dp.x + dx * MT / 2) / MT), ey = Math.floor((o.y + dp.y + dy * MT / 2) / MT);   // 房間外面第一格
+  let lo = 0, hi = 0;
+  for (let k = -8; k <= 8; k++) if (horiz ? tileOpen(ex + k, ey) : tileOpen(ex, ey + k)) { const c = (horiz ? (ex + k) * MT - o.x - dp.x : (ey + k) * MT - o.y - dp.y); lo = Math.min(lo, c); hi = Math.max(hi, c + MT); }
+  return hi > lo ? [lo, hi] : [-1.5 * MT, 1.5 * MT];
+}
+// 精英房：每個通路口兩邊各一個紅火盆（從隔壁看過來就知道）
+const mouthFires = room => openDoors(room).flatMap(d => { const dp = doorAt(d), [lo, hi] = passSpan(room, d), [dx, dy] = DIRS[d], ix = -dx * 70, iy = -dy * 70;
+  return dx ? [[dp.x + ix, dp.y + lo - 30], [dp.x + ix, dp.y + hi + 30]] : [[dp.x + lo - 30, dp.y + iy], [dp.x + hi + 30, dp.y + iy]]; });
 // 鍵帽＋一句說明，例：[E] 打開寶箱
 function keyPrompt(x, y, key, text) { onTop(ctx => keyPromptNow(ctx, x, y, key, text)); }
 function keyPromptNow(ctx, x, y, key, text) {
@@ -923,24 +1615,7 @@ function plate(ctx, x, y, w, h, edge = '#5a4939', c = 12) {
   ctx.strokeStyle = edge; ctx.lineWidth = 2; ctx.stroke();
 }
 
-// 下一刀預覽（世界座標，只畫自己的）：角色旁邊的小圖示畫出下一刀的形狀，不用讀字
-function shapeIcon(ctx, x, y, d, size, col) {
-  ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2.5;
-  const r = size;
-  if (d.shape === 'fan') { ctx.beginPath(); ctx.moveTo(x - r * 0.6, y + r * 0.5); ctx.arc(x - r * 0.6, y + r * 0.5, r * 1.3, -Math.PI / 2 + 0.2, -0.2); ctx.closePath(); ctx.globalAlpha = 0.45; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke(); }
-  else if (d.shape === 'line') { ctx.beginPath(); ctx.moveTo(x - r, y + r * 0.7); ctx.lineTo(x + r, y - r * 0.7); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x + r, y - r * 0.7); ctx.lineTo(x + r * 0.35, y - r * 0.6); ctx.lineTo(x + r * 0.75, y - r * 0.05); ctx.closePath(); ctx.fill(); }
-  else if (d.shape === 'ring') { ctx.beginPath(); ctx.arc(x, y, r * 0.85, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(x, y, r * 0.3, 0, 7); ctx.fill(); }
-  else if (d.shape === 'lob') { ctx.beginPath(); ctx.arc(x + r * 0.4, y - r * 0.1, r * 0.55, 0, 7); ctx.globalAlpha = 0.45; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke(); ctx.beginPath(); ctx.moveTo(x - r, y + r * 0.7); ctx.quadraticCurveTo(x - r * 0.4, y - r, x + r * 0.2, y - r * 0.2); ctx.stroke(); }
-  // 有「之後再出手」的特性：右下角小點（飛出去、轉一圈、多打一次）
-  if (d.parts && d.parts.length) { ctx.beginPath(); ctx.arc(x + r * 0.9, y + r * 0.9, 3.5, 0, 7); ctx.fill(); }
-}
 // 腳下的連擊層數：存滿是一排實心的格子（一眼看得出還能存幾層）
-function drawChain(ctx, me) {
-  const n = me.chain || 0, max = CFG.CARD.chainMax;
-  if (!n) return;
-  const w = 9, g = 3, x0 = me.x - (max * (w + g) - g) / 2, y = me.y + me.r + 8;
-  for (let i = 0; i < max; i++) { ctx.fillStyle = i < n ? TRAITS.chain.col : 'rgba(255,122,61,0.18)'; chamferRect(ctx, x0 + i * (w + g), y, w, 6, 2); ctx.fill(); }
-}
 function drawNextCards(ctx, me) {
   const nx = peekCards(me, previewN(me));
   let x = me.x + 26;
@@ -952,8 +1627,9 @@ function drawNextCards(ctx, me) {
     // 下一張會用掉連擊：牌名後面寫多打幾點
     // 甲擊：寫護甲會變成多少
     const plus = !i ? realDmg(c, n.hv, me, true) - realDmg(c, n.hv, me, false) : 0;
-    const md = CARDS[c.id].mode, name = (md ? MODES[md].name + '・' : '') + cardName(c) + (plus ? ` +${plus}` : '') + (n.ld ? ' 快' : n.hv ? ' 重' : ''), w = aw + ctx.measureText(name).width + 12;
-    ctx.globalAlpha = i ? 0.6 : 1;
+    const md = CARDS[c.id].mode, name = (n.via ? CARDS[n.via.id].name + '・' : '') + (md ? MODES[md].name + '・' : '') + cardName(c) + n.links.map(l => '→' + cardName(l.card)).join('') + (plus ? ` +${plus}` : '') + (n.ld ? ' 快' : n.hv ? ' 重' : ''), w = aw + ctx.measureText(name).width + 12;
+    const over = W.enemies.some(e => { const v = viewPos(e); return v.x > x - e.r && v.x < x + w + e.r && v.y > y - e.r * 2 && v.y < y + ah + 6 + e.r; });
+    ctx.globalAlpha = (i ? 0.6 : 1) * (over ? 0.35 : 1);   // 蓋到怪就變淡，看得到底下的怪
     ctx.fillStyle = 'rgba(17,12,9,0.88)'; chamferRect(ctx, x, y, w, ah + 6, 5); ctx.fill();
     ctx.strokeStyle = col; ctx.lineWidth = n.big ? 2.5 : 1.5; ctx.stroke();
     if (im.complete) ctx.drawImage(im, x + 3, y + 3, aw, ah);
@@ -963,29 +1639,141 @@ function drawNextCards(ctx, me) {
   });
 }
 
-// 小地圖（右上）：去過的房間有顏色和字、知道但沒去過的只有框、現在這間外框亮；密室沒打開前是空缺
-function drawMinimap(ctx, x0, y0) {
-  const cur = (myRoom() || {}).id, rooms = Run.rooms.filter(r => r.known || r.kind === 'boss');
-  if (!rooms.length) return 0;
-  const minX = Math.min(...rooms.map(r => r.gx)), maxX = Math.max(...rooms.map(r => r.gx)), minY = Math.min(...rooms.map(r => r.gy)), maxY = Math.max(...rooms.map(r => r.gy));
-  const C = 26, G = 8, w = (maxX - minX + 1) * (C + G) + G, h = (maxY - minY + 1) * (C + G) + G, ox = x0 - w;
-  plate(ctx, ox - 6, y0 - 6, w + 12, h + 12, '#77604d', 10);
-  const pos = r => ({ x: ox + G + (r.gx - minX) * (C + G), y: y0 + G + (r.gy - minY) * (C + G) });
-  // 走道
-  ctx.strokeStyle = '#605041'; ctx.lineWidth = 3;
-  for (const r of rooms) for (const d of openDoors(r)) { const o = Run.rooms[r.doors[d]]; if (!o.known && o.kind !== 'boss') continue; const a = pos(r), b = pos(o); ctx.beginPath(); ctx.moveTo(a.x + C / 2, a.y + C / 2); ctx.lineTo(b.x + C / 2, b.y + C / 2); ctx.stroke(); }
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 13px sans-serif';
-  for (const r of rooms) {
-    const { x, y } = pos(r), T = ROOM_KINDS[r.kind], show = r.seen || r.kind === 'boss';
-    ctx.fillStyle = r.seen ? '#3f3226' : '#1e1812'; ctx.fillRect(x, y, C, C);
-    const mine = r.id === cur, fightHere = r.id === W.room && !mine;
-    ctx.strokeStyle = mine ? '#fff' : fightHere ? '#ff3d5c' : show ? T.col : '#706256'; ctx.lineWidth = mine || fightHere ? 3 : 1.5; ctx.strokeRect(x, y, C, C);
-    if (show) { ctx.fillStyle = T.col; ctx.globalAlpha = r.seen && roomCalm(r) && !mine ? 0.6 : 1; ctx.fillText(T.mark, x + C / 2, y + C / 2 + 1); ctx.globalAlpha = 1; }
-    // 隊友在這間：右下角一個他的顏色的點
-    W.players.filter(q => q.slot !== Net.mySlot && !q.gone && q.room === r.id).forEach((q, i) => { ctx.fillStyle = q.color; ctx.beginPath(); ctx.arc(x + C - 4 - i * 6, y + C - 4, 3, 0, 7); ctx.fill(); });
+// ---------- 地圖（小地圖、大地圖共用）：走進去過的房間照地形畫成一片（走過的亮、打完的暗、正在打的紅），房間中間畫圖示，不寫字 ----------
+const MAPC = { seen: '#6a5640', done: '#3b3128', fight: '#7a2c3a', edge: '#d8c098' };
+// 每間房管的格子：房間那格＋周圍半段空隙（通路分給離得近的那間）
+const roomTiles = r => { const o = roomOrg(r), H2 = RN.hall / 2; return [Math.floor((o.x - H2) / MT), Math.floor((o.y - H2) / MT), Math.ceil((o.x + A.w + H2) / MT), Math.ceil((o.y + A.h + H2) / MT)]; };
+const MAPMASK = {};   // 照解析度存（小地圖 1、大地圖 MAP_RES）
+const MAP_RES = 4;
+// 地圖上的地板：周圍 3×3 過半是地板才算，做兩次（房間邊緣一兩格的崩口、凸起在地圖上是雜訊，只留大形狀）
+function mapGrid(T) {
+  let g = new Uint8Array(T.W * T.H);
+  for (let b = 0; b < T.H; b++) for (let a = 0; a < T.W; a++) g[b * T.W + a] = tileOpen(a + T.ox, b + T.oy) ? 1 : 0;
+  for (let pass = 0; pass < 2; pass++) {
+    const h = new Uint8Array(g.length);
+    for (let b = 1; b < T.H - 1; b++) for (let a = 1; a < T.W - 1; a++) { let n = 0; for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) n += g[(b + y) * T.W + a + x]; h[b * T.W + a] = n >= 5 ? 1 : 0; }
+    g = h;
   }
+  return (i, j) => { const a = i - T.ox, b = j - T.oy; return a >= 0 && b >= 0 && a < T.W && b < T.H && !!g[b * T.W + a]; };
+}
+// 一格地形＝一點的圖（放大貼上去）；房間狀態變了才重畫
+function mapMask(res = 1) {
+  const T = terrain(), key = Run.floor + ':' + Run.rooms.map(r => (r.seen ? 2 : 0) + (roomDone(r, Net.mySlot) ? 4 : 0) + (r.revealed ? 8 : 0) + (r.id === W.room ? 16 : 0)).join(',');
+  const C = MAPMASK[res] || (MAPMASK[res] = {});
+  if (C.key === key && C.T === T) return C;
+  const W0 = T.W + 2, H0 = T.H + 2, mapOpen = mapGrid(T), col = new Int16Array(W0 * H0).fill(-1), pal = [];
+  for (const r of Run.rooms) {
+    if (!r.seen) continue;   // 只畫自己走進去過的（隔壁的通路畫一半，看得出那邊有路）
+    const c = r.id === W.room ? MAPC.fight : roomDone(r, Net.mySlot) ? MAPC.done : MAPC.seen, [i0, j0, i1, j1] = roomTiles(r);
+    let n = pal.indexOf(c); if (n < 0) { n = pal.length; pal.push(c); }
+    for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) if (mapOpen(i, j)) col[(j - T.oy + 1) * W0 + i - T.ox + 1] = n;
+  }
+  // 細一點的格子（res×res 點一格）：外角切掉一個三角、內角補一個三角，邊緣才不會一階一階很粗
+  const FW = W0 * res, FH = H0 * res, F = new Int16Array(FW * FH).fill(-1), at = (i, j) => (i < 0 || j < 0 || i >= W0 || j >= H0 ? -1 : col[j * W0 + i]);
+  const cut = res >= 3 ? [[0, 0], [1, 0], [0, 1]] : [];
+  for (let j = 0; j < H0; j++) for (let i = 0; i < W0; i++) {
+    const c = at(i, j);
+    for (let b = 0; b < res; b++) for (let a = 0; a < res; a++) if (c >= 0) F[(j * res + b) * FW + i * res + a] = c;
+    for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const sideX = at(i + dx, j), sideY = at(i, j + dy), corner = at(i + dx, j + dy);
+      const put = v => { for (const [u, w] of cut) { const a = dx < 0 ? u : res - 1 - u, b = dy < 0 ? w : res - 1 - w; F[(j * res + b) * FW + i * res + a] = v; } };
+      if (c >= 0 && sideX < 0 && sideY < 0) put(-1);                                   // 外角
+      else if (c < 0 && sideX >= 0 && sideY >= 0 && corner >= 0) put(sideX);           // 內角
+    }
+  }
+  const cv = document.createElement('canvas'); cv.width = FW; cv.height = FH;
+  const ctx = cv.getContext('2d'), im = ctx.createImageData(FW, FH), d = im.data, rgb = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)), P = pal.map(rgb), E = rgb(MAPC.edge);
+  for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) {
+    const q = y * FW + x, c = F[q];
+    let px = c >= 0 ? P[c] : null;
+    if (!px && ((x > 0 && F[q - 1] >= 0) || (x < FW - 1 && F[q + 1] >= 0) || (y > 0 && F[q - FW] >= 0) || (y < FH - 1 && F[q + FW] >= 0))) px = E;   // 外面一圈＝輪廓
+    if (px) { d[q * 4] = px[0]; d[q * 4 + 1] = px[1]; d[q * 4 + 2] = px[2]; d[q * 4 + 3] = 255; }
+  }
+  ctx.putImageData(im, 0, 0);
+  return Object.assign(C, { key, T, cv, res, open: mapOpen });
+}
+// 房間的圖示：12×12 的像素圖（跟遊戲裡的東西一樣是像素畫），字母查 ICON_COL、點是透明；描邊自動加一圈 INK。沒有的種類不畫
+const ICON_COL = { w: '#e8dcc8', g: '#a89a84', r: '#ff4a3a', R: '#7a1418', y: '#ffd84d', Y: '#b8801c', b: '#9a6a34', B: '#5a3a1a', o: '#ff8a3d', l: '#ffe07a',
+  p: '#d090ff', P: '#7a4a9a', c: '#4fd1ff', C: '#1f7aa0', s: '#9a8a78', S: '#5a4d41', m: '#ff8ad8', M: '#a8407a' };
+const ROOM_ICON = {
+  fight: ['g..........g', 'wg........gw', '.wg......gw.', '..wg....gw..', '...wg..gw...', '....wggw....', '....wggw....', '...yw..wy...', '..yyy..yyy..', '...bb..bb...', '..bb....bb..', '.bb......bb.'],
+  elite: ['r..........r', 'rr........rr', '.rr.wwww.rr.', '..rwwwwwwr..', '..wwwwwwww..', '..wRRwwRRw..', '..wRrwwRrw..', '..wwwwwwww..', '...wwRRww...', '...wgwgwg...', '...gwgwgw...', '....gggg....'],
+  chest: ['............', '............', '..BBBBBBBB..', '.BbbbbbbbbB.', '.BbbbbbbbbB.', '.YYYYyyYYYY.', '.BbbbYYbbbB.', '.BbbbbbbbbB.', '.BbbbbbbbbB.', '.YYYYYYYYYY.', '............', '............'],
+  rest: ['.....o......', '....oo......', '....ool.o...', '...oollo....', '...olllo....', '..oollllo...', '..ollllloo..', '...ollllo...', '.bbB.oo.Bbb.', '..BbbbbbbB..', '.bB......Bb.', '............'],
+  shop: ['............', 'ccwwccwwccww', 'CCwwCCwwCCww', '.b........b.', '.b..y.....b.', '.b.yYy..y..b', '.b..y..yYy.b', '.bBBBBBBBBb.', '.bbbbbbbbbb.', '.bBBBBBBBBb.', '.b........b.', '............'],
+  fusion: ['.....pp.....', '....pPpp....', '...pPpppp...', '...pPpppp...', '...pPpppp...', '....pPpp....', '.....pp.....', '...SsssS....', '..SssssssS..', '...SsssS....', '..SssssssS..', '............'],
+  secret: ['....mmmm....', '...mmwmmm...', '...mwmmmm...', '...mmmmmM...', '....mMMm....', '.....ss.....', '....SssS....', '...SssssS...', '..SssssssS..', '..SSSSSSSS..', '............', '............'],
+  boss: ['............', '............', 'y....y....y.', 'yy..yyy..yy.', 'yyy.yry.yyy.', 'yyyyyyyyyyy.', 'yyyyyyyyyyy.', 'YyYcYyYrYyY.', 'YYYYYYYYYYY.', '............', '............', '............'],
+};
+// 像素圖先畫成一張小圖（外面一圈描邊），之後放大貼上
+const ICON_CV = {};
+function iconCanvas(kind) {
+  if (ICON_CV[kind]) return ICON_CV[kind];
+  const P = ROOM_ICON[kind], h = P.length, w = P[0].length, cv = document.createElement('canvas'), ctx = cv.getContext('2d');
+  cv.width = w + 2; cv.height = h + 2;
+  const on = (i, j) => j >= 0 && j < h && i >= 0 && i < w && P[j][i] !== '.';
+  ctx.fillStyle = INK;
+  for (let j = -1; j <= h; j++) for (let i = -1; i <= w; i++) if (!on(i, j) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => on(i + a, j + b))) ctx.fillRect(i + 1, j + 1, 1, 1);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (on(i, j)) { ctx.fillStyle = ICON_COL[P[j][i]]; ctx.fillRect(i + 1, j + 1, 1, 1); }
+  return (ICON_CV[kind] = cv);
+}
+// 畫圖示（s＝大約半徑，放大成整數倍才不糊）
+function drawIcon(ctx, kind, x, y, s, alpha = 1) {
+  const cv = iconCanvas(kind), k = Math.max(1, Math.round(s / 5)), w = cv.width * k, h = cv.height * k;   // 地圖上 s≈10 → 一個像素 2 點（跟世界一樣）
+  ctx.save(); ctx.globalAlpha = alpha; ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(cv, Math.round(x - w / 2), Math.round(y - h / 2), w, h);
+  ctx.restore();
+}
+// 一個房間的圖示：打完的淡掉；戰鬥房打完就不畫
+function drawRoomIcon(ctx, r, x, y, s) {
+  const done = roomDone(r, Net.mySlot);
+  if (!ROOM_ICON[r.kind] || (done && ROOM_KINDS[r.kind].fight && r.kind !== 'boss')) return;
+  drawIcon(ctx, r.kind, x, y, s, done ? 0.4 : r.seen ? 1 : 0.8);
+}
+// 地圖上的人：每個人自己的顏色（跟角色的泛光同色），自己多一圈
+function drawMapPeople(ctx, toMap, s) {
+  for (const q of W.players) {
+    if (q.gone || q.room == null) continue;
+    const { x, y } = toMap(q.x, q.y), mine = q.slot === Net.mySlot;
+    ctx.fillStyle = q.color; ctx.strokeStyle = INK; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x, y, mine ? s * 1.1 : s * 0.85, 0, 7); ctx.fill(); ctx.stroke();
+    if (mine) { ctx.globalAlpha = 0.5 + 0.4 * Math.sin(performance.now() / 200); ctx.strokeStyle = q.color; ctx.beginPath(); ctx.arc(x, y, s * 2, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
+  }
+}
+const MINI = { size: 210, s: 1.5, pad: 8 };   // s：一格地形畫幾點（大約看得到自己周圍 3×3 間）
+function drawMinimap(ctx, x0, y0) {
+  const { size, s, pad } = MINI, here = myRoom() || Run.rooms[0], me = playerBySlot(Net.mySlot);
+  if (!here) return 0;
+  const ox = x0 - size, M = mapMask(), T = M.T, c = me && me.room === here.id ? me : roomMid(here), cx = ox + size / 2, cy = y0 + size / 2;
+  const toMap = (x, y) => ({ x: cx + (x / MT - (c.x / MT)) * s, y: cy + (y / MT - (c.y / MT)) * s });
+  plate(ctx, ox - 6, y0 - 6, size + 12, size + 12, '#77604d', 10);
+  ctx.save(); ctx.beginPath(); ctx.rect(ox + pad, y0 + pad, size - pad * 2, size - pad * 2); ctx.clip();
+  ctx.fillStyle = '#0d0a07'; ctx.fillRect(ox, y0, size, size);
+  ctx.imageSmoothingEnabled = false;
+  const at = toMap((T.ox - 1) * MT, (T.oy - 1) * MT); ctx.drawImage(M.cv, at.x, at.y, M.cv.width * s, M.cv.height * s);
+  ctx.imageSmoothingEnabled = true;
+  for (const r of Run.rooms) if (r.seen) { const m = roomMid(r), p = toMap(m.x, m.y); drawRoomIcon(ctx, r, p.x, p.y, 8); }
+  drawMapPeople(ctx, toMap, 3);
+  ctx.restore();
   ctx.textBaseline = 'middle';
-  return h;
+  return size;
+}
+// 大地圖（牌組面板裡按 M）：整層知道的部分；view＝{ i0, j0, k } 左上角的格子、一格幾點
+function drawBigMap(cv, view) {
+  const ctx = cv.getContext('2d'), M = mapMask(MAP_RES), T = M.T, d = cv.width / parseFloat(cv.style.width), { i0, j0, k } = view;
+  ctx.setTransform(d, 0, 0, d, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+  const toMap = (x, y) => ({ x: (x / MT - i0) * k, y: (y / MT - j0) * k });
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(M.cv, (T.ox - 1 - i0) * k, (T.oy - 1 - j0) * k, M.cv.width * k / M.res, M.cv.height * k / M.res);
+  if (view.hover != null) {   // 滑鼠指著能去的那間：那間的地板發亮
+    const r = Run.rooms[view.hover], [a, b, c, d] = roomTiles(r);
+    ctx.fillStyle = ROOM_KINDS[r.kind].col; ctx.globalAlpha = 0.45; ctx.beginPath();   // 一個路徑一次填（一格一格填會有接縫）
+    for (let j = b; j < d; j++) for (let i = a; i < c; i++) if (M.open(i, j)) ctx.rect((i - i0) * k, (j - j0) * k, k + 0.5, k + 0.5);
+    ctx.fill(); ctx.globalAlpha = 1;
+  }
+  ctx.imageSmoothingEnabled = true;
+  for (const r of Run.rooms) if (r.seen) { const m = roomMid(r), p = toMap(m.x, m.y); drawRoomIcon(ctx, r, p.x, p.y, 10); }
+  drawMapPeople(ctx, toMap, 5);
 }
 
 // ---------- HUD ----------
@@ -1007,7 +1795,15 @@ function drawHud(ctx, me) {
     if (b) drawStatusRow(ctx, b, w / 2, by + 44);
   } else {
     const wv = myRoom(), T = wv && ROOM_KINDS[wv.kind], left = W.enemies.length + (W.pending ? W.pending.length : 0);
-    if (T) {
+    const el = wv && W.room === wv.id && W.enemies.find(e => ENEMIES[e.type].elite && e.spawnT <= 0);
+    if (el) {   // 精英：跟王一樣在上面放名字＋血條（殼打開時變橘色＝現在打最痛）
+      const bw = Math.min(520, w * 0.42), bx = (w - bw) / 2, by = 30;
+      plate(ctx, bx - 14, by - 22, bw + 28, 50, T.col, 12);
+      ctx.fillStyle = '#2a0a16'; ctx.fillRect(bx, by + 4, bw, 13);
+      ctx.fillStyle = el.open > 0 ? '#ffb14a' : '#e0584a'; ctx.fillRect(bx, by + 4, bw * clamp(el.hp / el.maxhp, 0, 1), 13);
+      ctx.font = '900 15px sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = T.col; ctx.fillText(ENEMIES[el.type].name, bx, by - 8);
+      ctx.textAlign = 'right'; ctx.fillStyle = '#fff'; ctx.fillText(`${Math.ceil(el.hp)} / ${el.maxhp}`, bx + bw, by - 8);
+    } else if (T) {
       const go = me && me.go, other = W.room != null && W.room !== wv.id && Run.rooms[W.room];
       const sub = go ? `${go.to === 'down' ? '往下一層' : '移動中'}… ${Math.max(0, go.t).toFixed(1)}` : !roomCalm(wv) ? (T.boss ? (W.boss ? '' : '王要來了…') : left ? `剩 ${left} 隻` : '') : wv.stairs ? '跳進中間的洞去下一層' : other ? `隊友在${ROOM_KINDS[other.kind].name}房打架` : '走進門去下一間';
       ctx.font = '900 20px sans-serif'; const tw = ctx.measureText(T.name).width; ctx.font = 'bold 14px sans-serif'; const sw = sub ? ctx.measureText(sub).width + 22 : 0;
@@ -1021,8 +1817,8 @@ function drawHud(ctx, me) {
   const mh = drawMinimap(ctx, w - 22, 22);
   ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'right'; ctx.fillStyle = '#b7aca3';
   ctx.fillText(`第 ${Run.floor + 1}／${CFG.FLOORS.length} 層　王：${BOSSES[CFG.FLOORS[Run.floor].boss].name}　${fmtTime(W.t)}`, w - 22, 22 + mh + 22);
-  // 左上：隊友（自己在左下）
-  let ty = 22;
+  // 左上：自己（drawMyPanel），底下排隊友
+  let ty = 16 + MY_PANEL_H + 10;
   for (const p of W.players) {
     if (p === me) continue;
     plate(ctx, 16, ty, 210, 44, '#473b30', 8);
@@ -1037,7 +1833,7 @@ function drawHud(ctx, me) {
     ty += 52;
   }
   if (!me) return;
-  drawMyPanel(ctx, me, h);
+  drawMyPanel(ctx, me);
   drawActionBar(ctx, me, w, h);
   drawHint(ctx, me, w);
   // 準星
@@ -1075,6 +1871,8 @@ const HINTS = [
   ST_HINT('vuln', '易傷', () => `受到的傷害 ×${CFG.STATUS.vuln.mul}`),
   ST_HINT('weak', '虛弱', () => `打人的傷害 ×${CFG.STATUS.weak.mul}`),
   ST_HINT('poison', '中毒', () => '每秒扣「層數」的血'),
+  ST_HINT('shock', '帶電', () => `受傷時，身邊 ${CFG.STATUS.shock.r} 內也帶電的怪分到 ${Math.round(CFG.STATUS.shock.share * 100)}%（牠自己照扣）`),
+  ST_HINT('chill', '冰冷', () => { const C = CFG.STATUS.chill; return `每層慢 ${Math.round(C.slow * 100)}%，疊到 ${C.max} 層凍住 ${C.freeze} 秒（王只會變慢）`; }),
 ];
 const Hint = {
   seen: (() => { try { return new Set(JSON.parse(localStorage.getItem('deckstrike.hints') || '[]')); } catch (e) { return new Set(); } })(),
@@ -1110,10 +1908,10 @@ function drawHint(ctx, me, w) {
 }
 // HUD 的高度：鏡頭在房間下緣時多讓出這麼多，南邊的門和怪不會被擋住
 const HUD_H = 132;
-// 左下：自己（頭像、分段血條、經驗條、護甲、力量、金幣、還沒選的獎勵）
-const XP_C = '#8fb4ff';
-function drawMyPanel(ctx, me, h) {
-  const x = 16, y = h - 112, C = CHARS[me.char];
+// 左上：自己（頭像、分段血條、經驗條、護甲、力量、金幣、還沒選的獎勵）
+const XP_C = '#8fb4ff', MY_PANEL_H = 96;
+function drawMyPanel(ctx, me) {
+  const x = 16, y = 16, C = CHARS[me.char];
   plate(ctx, x, y, 320, 96, UI_C.accent + '99', 14);
   ctx.fillStyle = me.color; ctx.fillRect(x + 2, y + 14, 3, 68);   // 玩家顏色（跟頭上名字同色）
   ctx.save(); ctx.beginPath(); ctx.rect(x + 8, y + 8, 80, 80); ctx.clip();
@@ -1123,7 +1921,7 @@ function drawMyPanel(ctx, me, h) {
   ctx.restore();
   ctx.strokeStyle = UI_C.accent; ctx.lineWidth = 2; ctx.strokeRect(x + 8, y + 8, 80, 80);
   const bx = x + 100, bw = 206;
-  ctx.textAlign = 'left'; ctx.font = '900 16px sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText(C.name, bx, y + 20);
+  ctx.textAlign = 'left'; ctx.font = '900 16px sans-serif'; ctx.fillStyle = me.color; ctx.fillText(C.name, bx, y + 20);   // 名字用自己的顏色（隊友那邊看到的也是這個色）
   { const nw = ctx.measureText(C.name).width; ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = XP_C; ctx.fillText(`Lv ${Run.lv + 1}`, bx + nw + 8, y + 20); }
   ctx.textAlign = 'right'; ctx.font = 'bold 14px sans-serif'; ctx.fillStyle = me.hp / me.maxhp < 0.3 ? '#ff5470' : '#f5efe9'; ctx.fillText(`${Math.ceil(me.hp)} / ${me.maxhp}`, bx + bw, y + 20);
   // 血條：每 10 血一格
@@ -1141,15 +1939,34 @@ function drawMyPanel(ctx, me, h) {
   ctx.fillStyle = '#ffd84d'; ctx.fillText(`◆ ${Run.gold[me.slot] || 0}`, sx, y + 66); sx += 64;
   if (me.str > 0) { const t = `力量 ${me.str}・${Math.ceil(me.strT)} 秒`; ctx.fillStyle = STATUS_C.str; ctx.fillText(t, sx, y + 66); sx += ctx.measureText(t).width + 12; }   // 一段時間內的 buff：後面是剩幾秒
   if (me.armor > 0) { const t = `護甲 ${Math.ceil(me.armor)}`; ctx.fillStyle = STATUS_C.armor; ctx.fillText(t, sx, y + 66); sx += ctx.measureText(t).width + 12; }
-  if (me.prime > 0) { ctx.fillStyle = TRAITS.prime.col; ctx.fillText(`蓄爆 ${me.prime}`, sx, y + 66); }   // 下一次右鍵引爆會更痛
   const off = (Run.offers[me.slot] || []).length, calm = roomCalm(myRoom());
   if (off) { ctx.fillStyle = calm ? '#ffd84d' : '#9e9287'; ctx.fillText(calm ? `有 ${off} 個獎勵：按 Tab 選` : `有 ${off} 個獎勵：打完再選`, bx, y + 84); }
   else if (calm && !RoomUI.on) { ctx.fillStyle = '#9e9287'; ctx.fillText('Tab 牌組　M 地圖', bx, y + 84); }
 }
+// 存起來的層數：畫在會用掉它的按鍵上方（連擊、搭箭給下一張牌；蓄右鍵、蓄爆給右鍵），打的時候看下方就看得到
+const STACKS = [
+  { tr: 'chain', at: 'card', n: p => p.chain, max: () => CFG.CARD.chainMax },
+  { tr: 'nock', at: 'card', n: p => p.nock, max: () => CFG.CARD.nockMax },
+  { tr: 'load', at: 'rmb', n: p => p.load, max: () => CFG.CARD.loadMax },
+  { tr: 'prime', at: 'rmb', n: p => p.prime, max: () => CFG.CARD.primeMax },
+];
+function drawStacks(ctx, me, spots) {
+  const row = {};
+  ctx.textBaseline = 'middle'; ctx.font = '900 13px sans-serif';
+  for (const S of STACKS) {
+    const n = S.n(me) || 0;
+    if (!n) continue;
+    const sp = spots[S.at], max = S.max(), col = TRAITS[S.tr].col, name = TRAITS[S.tr].name, pw = 12, g = 4;
+    const lw = ctx.measureText(name).width, total = lw + 8 + max * (pw + g) - g, x0 = sp.x - total / 2, y = sp.y - (row[S.at] = (row[S.at] || 0) + 1) * 22 + 4;
+    plate(ctx, x0 - 8, y - 10, total + 16, 20, col + '88', 6);
+    ctx.textAlign = 'left'; ctx.fillStyle = col; ctx.fillText(name, x0, y + 1);
+    for (let i = 0; i < max; i++) { ctx.fillStyle = i < n ? col : 'rgba(255,255,255,0.12)'; chamferRect(ctx, x0 + lw + 8 + i * (pw + g), y - 4, pw, 8, 2); ctx.fill(); }
+  }
+}
 // 中下：左鍵＝下一張牌（小卡）、牌堆（這是第幾招）、右鍵和衝刺（圓的，冷卻用扇形蓋住）
 function drawActionBar(ctx, me, w, h) {
   const C = CHARS[me.char], cx = w / 2, y = h - 136;
-  const nx = peekCards(me, 1)[0], untilShuffle = (me.pile || []).findIndex(x => x.last) + 1;
+  const nx = peekCards(me, 1)[0], top = (me.pile || [])[0];
   // 牌堆（牌背疊起來）
   const px = cx - 170;
   for (let i = 2; i >= 0; i--) {
@@ -1158,7 +1975,7 @@ function drawActionBar(ctx, me, w, h) {
   }
   ctx.strokeStyle = 'rgba(230,180,80,0.35)'; ctx.lineWidth = 1; chamferRect(ctx, px + 8, y + 22 + 8, 42, 66, 5); ctx.stroke();
   // 這一張是這一輪的第幾招（照自己排的順序）
-  const N = deckOf(me.slot).length, at = untilShuffle ? N - untilShuffle + 1 : 0;
+  const N = top ? top.n : deckOf(me.slot).length, at = top ? top.i + 1 : 0;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '900 22px sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText(at ? `${at}/${N}` : '—', px + 29, y + 56);
   ctx.font = 'bold 11px sans-serif'; ctx.fillStyle = '#b7aca3'; ctx.fillText('第幾招', px + 29, y + 80);
   // 左鍵：下一張牌（小卡）
@@ -1167,12 +1984,18 @@ function drawActionBar(ctx, me, w, h) {
     const c = nx.card, S = SHAPES[CARDS[c.id].shape], edge = nx.big ? '#ffd84d' : S.col;
     plate(ctx, kx, y, kw, kh, edge, 10);
     const im = cardArtImage(c, 140, 96); if (im.complete) ctx.drawImage(im, kx + 7, y + 7, kw - 14, (kw - 14) * 96 / 140);
-    ctx.font = '900 15px sans-serif'; ctx.fillStyle = nx.big ? '#ffd84d' : '#fff'; ctx.fillText(cardName(c) + (nx.big ? '！' : ''), kx + kw / 2, y + 83);
+    ctx.font = `900 ${nx.via || nx.links.length ? 12 : 15}px sans-serif`; ctx.fillStyle = nx.big ? '#ffd84d' : '#fff'; ctx.fillText((nx.via ? cardName(nx.via) + '・' : '') + cardName(c) + nx.links.map(l => '→' + cardName(l.card)).join('') + (nx.big ? '！' : ''), kx + kw / 2, y + 83);
     // 特性：彩色小點＋名字
     ctx.font = 'bold 10px sans-serif'; let tx = kx + kw / 2 - (c.tr.length - 1) * 19;
     for (const t of c.tr.slice(0, 3)) { ctx.fillStyle = TRAITS[t].col; ctx.fillText(TRAITS[t].name.slice(0, 2), tx, y + 100); tx += 38; }
     ctx.fillStyle = S.col; ctx.font = '900 12px sans-serif'; ctx.textAlign = 'left'; ctx.fillText(realDmg(c, nx.hv, me, true), kx + 10, y + 14);
+    if (me.guardNext) { ctx.textAlign = 'center'; ctx.font = '900 13px sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.strokeText('＋格擋', kx + kw / 2, y - 10); ctx.fillStyle = TRAITS.parry.col; ctx.fillText('＋格擋', kx + kw / 2, y - 10); }   // 反擊架式
   } else plate(ctx, kx, y, kw, kh, '#473b30', 10);
+  if (me.lcd > 0) {
+    const k = clamp(me.lcd / (me.lcdMax || 1), 0, 1);
+    ctx.fillStyle = 'rgba(0,0,0,0.62)'; ctx.fillRect(kx + 3, y + 3 + (kh - 6) * (1 - k), kw - 6, (kh - 6) * k);
+    ctx.textAlign = 'center'; ctx.font = '900 20px sans-serif'; ctx.fillStyle = '#ffd84d'; ctx.fillText(me.lcd.toFixed(1), kx + kw / 2, y + kh / 2);
+  }
   keyCap(ctx, kx + kw / 2, y + kh + 12, '左鍵');
   if (me.rollT > 0 && nx && nx.card && cardDef(nx.card).shot) { ctx.font = '900 13px sans-serif'; ctx.fillStyle = UP_COL; ctx.fillText(`滾完的箭：變粗、推開 ${me.rollT.toFixed(1)}`, kx + kw / 2, y - 12); }
   // 右鍵、衝刺
@@ -1189,10 +2012,18 @@ function drawActionBar(ctx, me, w, h) {
   const rd = rmbDef(me), rc = me.recast;
   if (rc) {
     // 再按一次：亮著，外圈是剩下的時間
-    ab(cx + 70, rc.x != null ? '衝回去' : '再滾', '右鍵', 0, 1, UP_COL);
+    ab(cx + 70, rc.scoop ? (rc.boss ? '撬' : '拋出') : rc.x != null ? '衝回去' : '再滾', '右鍵', 0, 1, UP_COL);
     ctx.strokeStyle = UP_COL; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cx + 70, y + 52, 39, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(rc.t / (rc.x != null ? rd.back : rd.again), 0, 1)); ctx.stroke();
   } else ab(cx + 70, rd.name, '右鍵', me.cd, rd.cd, UI_C.accent);
   ab(cx + 160, '衝刺', 'Space', me.dashCd, CFG.PLAYER.dash.cd, UI_C.bone);
+  drawStacks(ctx, me, { card: { x: kx + kw / 2, y }, rmb: { x: cx + 70, y: y + 14 } });
+  // 紅水瓶：瓶子＋剩幾瓶；沒了變暗
+  const pn = (Run.potions && Run.potions[me.slot]) || 0, qx = cx + 250, qy = y + 52;
+  ctx.fillStyle = 'rgba(24,18,13,0.92)'; ctx.beginPath(); ctx.arc(qx, qy, 34, 0, 7); ctx.fill();
+  ctx.strokeStyle = pn ? POTION_COL : '#493e34'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.globalAlpha = pn ? 1 : 0.35; drawPotion(ctx, qx - 6, qy + 6, 13, POTION_COL); ctx.globalAlpha = 1;
+  ctx.textAlign = 'center'; ctx.font = '900 15px sans-serif'; ctx.fillStyle = pn ? '#fff' : '#9e9287'; ctx.fillText('×' + pn, qx + 16, qy + 14);
+  keyCap(ctx, qx, y + kh + 12, 'Q');
   ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
 }
 function keyCap(ctx, x, y, key) {
@@ -1221,6 +2052,8 @@ function drawMenuBg(ctx, t) {
 function drawStatusRow(ctx, e, cx, y) {
   const tags = [];
   if (e.poison > 0) tags.push([`中毒 ${e.poison}`, STATUS_C.poison]);
+  if (e.chill > 0) tags.push([`冰冷 ${e.chill}`, STATUS_C.chill]);
+  if (e.shock > 0) tags.push([`帶電 ${e.shock.toFixed(1)}s`, STATUS_C.shock]);
   if (e.vuln > 0) tags.push([`易傷 ${e.vuln.toFixed(1)}s`, STATUS_C.vuln]);
   if (e.weak > 0) tags.push([`虛弱 ${e.weak.toFixed(1)}s`, STATUS_C.weak]);
   ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
@@ -1228,3 +2061,142 @@ function drawStatusRow(ctx, e, cx, y) {
   for (const [t, c] of tags) { ctx.fillStyle = 'rgba(13,10,7,0.8)'; ctx.fillRect(x - 46, y - 9, 92, 18); ctx.fillStyle = c; ctx.fillText(t, x, y); x += 100; }
 }
 const fmtTime = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+
+// ---------- 融合台的出招動畫：自己的角色在一片木樁中間出一次融好的牌（循環播） ----------
+//   只是照著規則畫（接法 linkPts、打中範圍 SHAPE_SIM.inside），不跑模擬；面板重畫時換新的 canvas，舊的那個離開畫面就停
+const FusePrev = { cv: null, key: '', sc: null, t0: 0, raf: 0 };
+function fusePreview(cv, slot, card) {
+  const key = JSON.stringify([card.id, card.tr, card.fu]);
+  if (key !== FusePrev.key) { FusePrev.key = key; FusePrev.sc = fuseScene(slot, card); FusePrev.t0 = performance.now() / 1000; }
+  FusePrev.cv = cv;
+  if (!FusePrev.raf) FusePrev.raf = requestAnimationFrame(fusePrevLoop);
+}
+function fusePrevLoop() {
+  const cv = FusePrev.cv;
+  if (!cv || !cv.isConnected) { FusePrev.raf = 0; FusePrev.cv = null; FusePrev.key = ''; return; }
+  const sc = FusePrev.sc, t = (performance.now() / 1000 - FusePrev.t0) % sc.len;
+  drawFuseScene(cv.getContext('2d'), cv.width, cv.height, sc, t);
+  FusePrev.raf = requestAnimationFrame(fusePrevLoop);
+}
+// 排好每一段什麼時候、在哪出（跟 fuseNext 同一套：前一段打中那一下接下一段；丟出去的等落地、以落點接；只有第一份往下接）
+function fuseScene(slot, card) {
+  const K = CFG.VIEW.fusePrev, me = playerBySlot(slot);
+  const hero = Object.assign({}, me || { r: CFG.PLAYER.r, char: 'blade', color: '#ffffff' }, { x: 0, y: 0, aim: 0, aimX: K.toss, aimY: 0, vx: 0, vy: 0, slot: -1, act: null });
+  const casts = [];
+  let prev = null;
+  for (const seg of [card, ...(card.fu || [])]) {
+    const def = cardDef(seg), thrown = !!SHAPE_SIM[def.shape].thrown;
+    let pts;
+    if (!prev) pts = [{ x: 0, y: 0, a: 0 }];
+    else {
+      const L = linkPts(seg.col, prev.land || prev.o, prev.def, prev.a, hero);
+      pts = L.pts.slice(0, CFG.CARD.linkPts).map(pt => Object.assign({}, pt, thrown && L.lob ? L.lob(pt, def) || pt : null));
+    }
+    const t0 = prev ? prev.hit : K.lead;
+    const group = pts.map(pt => {
+      const c = { def, o: { x: pt.x, y: pt.y }, a: pt.a, t0, col: prev ? seg.col : null, first: !prev };
+      if (thrown) {
+        c.land = prev ? (pt.x || pt.y ? { x: pt.x, y: pt.y } : tip(pt, pt.a, Math.min(def.range, K.toss))) : tip(pt, 0, Math.min(def.range, K.toss));
+        c.hit = t0 + (prev ? 0 : def.fly);
+      } else c.hit = t0 + (def.hitAt || 0);
+      return c;
+    });
+    casts.push(...group);
+    prev = group[0];
+  }
+  // 畫面範圍：每一段的出手點加上它的距離，全部框進去
+  let x0 = -hero.r * 2, x1 = hero.r * 2, y0 = -hero.r * 3, y1 = hero.r;
+  for (const c of casts) {
+    const m = c.land || (c.def.reach ? shapeCenter(c.o, c.def, c.a) : c.o), R0 = c.land ? (c.def.r || 40) : c.def.reach ? c.def.range : c.def.range;
+    const far = c.land || c.def.reach ? m : tip(c.o, c.a, c.def.range);
+    for (const q of [{ x: m.x - R0, y: m.y - R0 }, { x: m.x + R0, y: m.y + R0 }, far]) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }
+  }
+  // 木樁：擺在每一段打得到的地方（盡頭、中間）；太近的不重複（距離照畫面上看到的算，畫面縮越小隔越開）
+  const gap = Math.max(K.gap, Math.max(x1 - x0, (y1 - y0) * CFG.VIEW.tilt) / 5), apart = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) * CFG.VIEW.tilt) > gap;
+  const spots = [];
+  for (const c of casts) {
+    const S = SHAPE_SIM[c.def.shape];
+    if (c.land) spots.push(c.land);
+    else {
+      if (S.land) spots.push(...S.land(c.o, c.def, c.a, c.o));
+      spots.push(tip(c.def.reach ? shapeCenter(c.o, c.def, c.a) : c.o, c.a, c.def.reach ? 0 : c.def.range * 0.55));
+    }
+  }
+  const dum = [];
+  for (const s of spots) if (dum.length < K.dummies && apart(hero, s) && dum.every(d => apart(d, s))) dum.push({ x: s.x, y: s.y, r: 14, hits: [] });
+  for (const c of casts) for (const d of dum) {
+    const got = c.land ? Math.hypot(d.x - c.land.x, d.y - c.land.y) < (c.def.r || 40) + d.r : SHAPE_SIM[c.def.shape].inside(Object.assign({ r: hero.r }, c.o), c.def, c.a, d, d.r);
+    if (got) d.hits.push({ t: c.hit, dmg: c.def.dmg });
+  }
+  const last = Math.max(...casts.map(c => c.hit));
+  return { hero, casts, dum, box: { x0, x1, y0, y1 }, len: last + CFG.VIEW.fusePrev.tail };
+}
+function drawFuseDummy(ctx, d, t, big) {
+  const hit = d.hits.filter(h => h.t <= t), lastT = hit.length ? Math.max(...hit.map(h => h.t)) : -9, k = t - lastT, fl = k < 0.1;
+  const sx = k < 0.25 ? Math.sin(k * 80) * 4 * (1 - k / 0.25) * Math.min(3, hit.filter(h => h.t > lastT - CFG.VIEW.numMerge).length) : 0;
+  ctx.save(); upright(ctx, d.x, d.y); ctx.translate(d.x + sx * big, d.y); ctx.scale(big, big);
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(0, 0, 13, 5, 0, 0, 7); ctx.fill();
+  ctx.lineWidth = 2.5; ctx.strokeStyle = INK;
+  ctx.fillStyle = fl ? '#fff' : '#8a6238'; ctx.fillRect(-4, -40, 8, 40); ctx.strokeRect(-4, -40, 8, 40);
+  ctx.fillStyle = fl ? '#fff' : '#b98a52'; ctx.fillRect(-15, -32, 30, 7); ctx.strokeRect(-15, -32, 30, 7);
+  ctx.beginPath(); ctx.arc(0, -46, 9, 0, 7); ctx.fillStyle = fl ? '#fff' : '#d8b47c'; ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+function drawFuseScene(ctx, cw, ch, sc, t) {
+  // 上面留木樁和數字的高度；距離很長的牌整個縮小時，人和木樁放大回看得清楚的大小（big）
+  const T = CFG.VIEW.tilt, b = sc.box, u = cw / 620, top = 70 * u, hh = ch - top - 14 * u;
+  const s = Math.min(cw * 0.92 / (b.x1 - b.x0), hh / ((b.y1 - b.y0) * T), 1.6), big = Math.max(1, 1.1 / s);
+  const ox = cw / 2 - (b.x0 + b.x1) / 2 * s, oy = top + (hh - (b.y1 - b.y0) * s * T) / 2 - b.y0 * s * T, scr = q => ({ x: ox + q.x * s, y: oy + q.y * s * T });
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#1b140e'; ctx.fillRect(0, 0, cw, ch);
+  ctx.save(); ctx.translate(ox, oy); ctx.scale(s, s * T);
+  ctx.strokeStyle = 'rgba(255,240,220,0.05)'; ctx.lineWidth = 1 / s;
+  for (let x = Math.floor(b.x0 / 60) * 60; x < b.x1 + 60; x += 60) { ctx.beginPath(); ctx.moveTo(x, b.y0 - 200); ctx.lineTo(x, b.y1 + 200); ctx.stroke(); }
+  for (let y = Math.floor(b.y0 / 60) * 60; y < b.y1 + 60; y += 60) { ctx.beginPath(); ctx.moveTo(b.x0 - 200, y); ctx.lineTo(b.x1 + 200, y); ctx.stroke(); }
+  // 刀光、瓶子（地上那一層）
+  for (const c of sc.casts) {
+    const at = t - c.t0;
+    if (at < 0 || at > c.def.dur + 0.6) continue;
+    const col = slashCol(sc.hero, c.def, c.col ? c.col[0] : null);
+    if (c.land) {
+      if (c.first && t < c.hit) { const k = at / c.def.fly, x = lerp(c.o.x, c.land.x, k), y = lerp(c.o.y, c.land.y, k), h = Math.sin(Math.PI * k) * 50 / T;
+        ctx.fillStyle = '#3c5a3c'; ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y - h, 6, 0, 7); ctx.fill(); ctx.stroke(); }
+      const f = clamp(1 - (t - c.hit) / 0.4, 0, 1);
+      if (t >= c.hit && f > 0) { ctx.fillStyle = `rgba(${col},${0.45 * f})`; ctx.beginPath(); ctx.arc(c.land.x, c.land.y, c.def.r || 40, 0, 7); ctx.fill();
+        ctx.strokeStyle = `rgba(255,255,255,${f})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(c.land.x, c.land.y, (c.def.r || 40) * (1 + 0.2 * (1 - f)), 0, 7); ctx.stroke(); }
+      continue;
+    }
+    const D = SHAPE_DRAW[c.def.shape];
+    if (!D || !D.slash) continue;
+    ctx.globalCompositeOperation = 'lighter';
+    D.slash(ctx, { x: c.o.x, y: c.o.y - SLASH_LIFT / T }, c.o, { t: at, a: c.a, dir: 1 }, c.def, col);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  // 站著的東西照前後排
+  const main = sc.casts[0], stand = [...sc.dum.map(d => ({ y: d.y, f: () => drawFuseDummy(ctx, d, t, big) })),
+    { y: 0, f: () => { ctx.save(); upright(ctx, 0, 0); ctx.scale(big, big); drawHero(ctx, sc.hero, 0, 0, false, t >= main.t0 ? { t: t - main.t0, def: main.def, dir: 1 } : null); ctx.restore(); } }];
+  stand.sort((a, c) => a.y - c.y).forEach(x => x.f());
+  ctx.restore();
+  // 字（不跟著斜）：接上的那一下跳接法的名字；木樁頭上的數字是這一刀打在牠身上的加起來
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 4 * u; ctx.strokeStyle = INK;
+  const seen = new Set();
+  for (const c of sc.casts) {
+    if (!c.col || seen.has(c.t0 + c.col) || t < c.t0 || t > c.t0 + 0.6) continue;
+    seen.add(c.t0 + c.col);
+    const q = scr(c.o), k = (t - c.t0) / 0.6;
+    ctx.globalAlpha = 1 - k; ctx.font = `bold ${18 * u}px sans-serif`; ctx.fillStyle = LINKS[c.col[0]].fx;
+    ctx.strokeText(linkName(c.col), q.x, q.y + (26 + k * 10) * u); ctx.fillText(linkName(c.col), q.x, q.y + (26 + k * 10) * u);   // 寫在腳下：頭上是傷害數字
+  }
+  for (const d of sc.dum) {
+    const hit = d.hits.filter(h => h.t <= t);
+    if (!hit.length) continue;
+    const lastT = Math.max(...hit.map(h => h.t)), k = t - lastT, sum = hit.reduce((n, h) => n + h.dmg, 0), many = hit.length > 1;
+    if (k > 0.9) continue;
+    const q = scr(d), pop = k < NUM_ANIM.pop ? 1 + (NUM_ANIM.over - 1) * Math.sin(Math.PI * k / NUM_ANIM.pop) : 1;
+    ctx.globalAlpha = k < NUM_ANIM.fadeAt ? 1 : clamp(1 - (k - NUM_ANIM.fadeAt) / 0.35, 0, 1);
+    ctx.font = `bold ${Math.round((many ? 22 : 16) * pop * u)}px sans-serif`; ctx.fillStyle = many ? '#ffd84d' : '#fff';
+    const y = q.y - 64 * s * big - (10 + k * 20) * u;
+    ctx.strokeText(sum, q.x, y); ctx.fillText(sum, q.x, y);
+  }
+  ctx.globalAlpha = 1;
+}

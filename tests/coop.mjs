@@ -48,45 +48,47 @@ check(await mate.evaluate(() => { const st = ch => CHARS[ch].start.flatMap(([k, 
 // 隊友自己走進門（往戰鬥房）：只有隊友過去，房主留在起點；房主再走同一個門進去幫忙
 const doorTo = (pg, kind) => pg.evaluate(k => openDoors(myRoom()).find(d => Run.rooms[myRoom().doors[d]].kind === k) || null, kind);
 async function mateWalk(d) {
-  await mate.evaluate(d => { const p = playerBySlot(Net.mySlot), dp = doorEnd(d); p.x = dp.x; p.y = dp.y; }, d);
+  await mate.evaluate(d => { const p = playerBySlot(Net.mySlot), dp = doorEnd(myRoom(), d); p.x = dp.x; p.y = dp.y; }, d);
 }
 await wait(800);
 const d1 = await doorTo(mate, 'fight');
 await mateWalk(d1); await wait(300);
 await wait(1200);
 const split = await Promise.all([host, mate].map(pg => pg.evaluate(() => W.players.map(p => Run.rooms[p.room].kind).join())));
-const matePos = await mate.evaluate(d => { const p = playerBySlot(Net.mySlot), dp = doorPos({ n: 's', s: 'n', w: 'e', e: 'w' }[d]); return Math.round(Math.hypot(p.x - dp.x, p.y - dp.y)); }, d1);
+const matePos = await mate.evaluate(d => { const p = playerBySlot(Net.mySlot), dp = doorPos(myRoom(), { n: 's', s: 'n', w: 'e', e: 'w' }[d]); return Math.round(Math.hypot(p.x - dp.x, p.y - dp.y)); }, d1);
 check(split.every(x => x === 'start,fight'), '隊友走進門 → 只有隊友到戰鬥房、房主還在起點（兩邊看到的一樣）：' + split.join('／'));
 check(matePos < 200, `隊友在自己的畫面站在進來的門口（離門 ${matePos}）`);
 await wait(1200);
 check(await host.evaluate(() => W.room != null && W.enemies.length > 0 && Run.rooms[W.room].kind === 'fight'), '隊友一個人開打：怪出來了');
 await host.screenshot({ path: path.join(OUT, 'coop_先進去打_房主在起點.png') });
 await mate.screenshot({ path: path.join(OUT, 'coop_先進去打_隊友在打.png') });
-await host.evaluate(d => { const p = playerBySlot(1), dp = doorEnd(d); p.x = dp.x; p.y = dp.y; }, d1);
+await host.evaluate(d => { const p = playerBySlot(1), dp = doorEnd(myRoom(), d); p.x = dp.x; p.y = dp.y; }, d1);
 await wait(1200);
 check(await mate.evaluate(() => W.players.every(p => p.room === W.room)), '房主走同一個門進來幫忙 → 兩人在同一間');
 
 // 房主：不要自動生怪，在隊友前面放一隻很硬的測試怪
 await host.evaluate(() => { { const r = fightRoom(); r.step = ROOM_FLOW[r.kind].indexOf('intro'); W.stepOn = true; W.stepT = -1e9; } W.enemies = []; W.pending = []; ENEMIES.mite.speed = 0; ENEMIES.mite.dmg = 0; for (const p of W.players) p.inv = 99; });
-await mate.evaluate(() => { const p = playerBySlot(2); p.x = 800; p.y = 600; });
+await mate.evaluate(() => { Object.assign(playerBySlot(2), inRoom(myRoom(), 800, 600)); });
 await wait(400);
-await host.evaluate(() => { const p = playerBySlot(1); p.x = 760; p.y = 600; const e = spawnEnemy('mite', 860, 600); e.hp = e.maxhp = 3000; e.spawnT = 0; e.id = 777; });
+await host.evaluate(() => { Object.assign(playerBySlot(1), inRoom(fightRoom(), 760, 600)); const at = inRoom(fightRoom(), 860, 600), e = spawnEnemy('mite', at.x, at.y); e.hp = e.maxhp = 3000; e.spawnT = 0; e.id = 777; });
 await wait(600);
+// toScreen：整張地圖的位置；roomScreen：打架那間裡面的位置
 const toScreen = (pg, x, y) => pg.evaluate((x, y) => R.toScreen(x, y), x, y);
-// 隊友的牌組換成易傷斬：翻牌出招、上易傷
-await host.evaluate(() => { Run.decks[2] = [makeCard('rend'), makeCard('rend')]; Run.changed(); });
+const roomScreen = (pg, x, y) => pg.evaluate((x, y) => { const at = inRoom(fightRoom(), x, y); return R.toScreen(at.x, at.y); }, x, y);
+// 隊友的牌組換成重斬（葬劍士的，上易傷）：翻牌出招、上易傷
+await host.evaluate(() => { Run.decks[2] = [makeCard('heavy'), makeCard('heavy')]; Run.changed(); });
 await wait(500);
-let s = await toScreen(mate, 860, 600);
+let s = await roomScreen(mate, 860, 600);
 await mate.mouse.move(s.x, s.y); await mate.mouse.down();
-for (let i = 0; i < 8; i++) { await host.evaluate(() => { const e = enemyById(777); e.x = 860; e.y = 600; e.kx = e.ky = 0; }); await wait(140); }
+for (let i = 0; i < 8; i++) { await host.evaluate(() => { const e = Object.assign(enemyById(777), inRoom(fightRoom(), 860, 600)); e.kx = e.ky = 0; }); await wait(140); }
 await mate.mouse.up(); await wait(400);
 const e1 = await host.evaluate(() => { const e = enemyById(777); return { hp: Math.round(e.hp), vuln: +e.vuln.toFixed(1), vulnBy: e.vulnBy, played: W.stats[2].played }; });
 check(e1.hp < 3000, `隊友在自己電腦翻牌出招，房主那邊的怪掉血（剩 ${e1.hp}）`);
-check(e1.vulnBy === 2 && (e1.played.rend || 0) > 0, `隊友的易傷斬：易傷算隊友上的、房主記到翻了幾張：${JSON.stringify(e1.played)}`);
+check(e1.vulnBy === 2 && (e1.played.heavy || 0) > 0, `隊友的重斬：易傷算隊友上的、房主記到翻了幾張：${JSON.stringify(e1.played)}`);
 // 飛出去的刀光：怪放在 250 外，只有刀光打得到；房主那邊也畫得出隊友的刀光
-await host.evaluate(() => { const c = makeCard('toss'); Run.decks[2] = [c]; Run.changed(); const e = enemyById(777); e.x = 1060; e.y = 600; e.hp = 3000; });
+await host.evaluate(() => { const c = makeCard('toss'); Run.decks[2] = [c]; Run.changed(); const e = Object.assign(enemyById(777), inRoom(fightRoom(), 1060, 600)); e.hp = 3000; });
 await wait(500);
-s = await toScreen(mate, 1060, 600);
+s = await roomScreen(mate, 1060, 600);
 await mate.mouse.move(s.x, s.y); await mate.mouse.down(); await wait(250);
 const seenFly = await host.evaluate(() => Fx.anims.some(an => an.s === 2 && an.part));
 await mate.mouse.up(); await wait(500);
@@ -151,7 +153,7 @@ await wait(300);
 // 寶箱：隊友站到中間按 E，在自己的面板選第一張 → 房主那邊隊友的牌組多一張
 await host.evaluate(() => { const r = Run.rooms.find(x => x.kind === 'chest'); for (const s of Run.order) Run.offers[s] = []; for (const q of W.players) enterRoom(q, r.id, null); });
 await wait(800);
-await mate.evaluate(() => { const p = playerBySlot(2); p.x = A.w / 2; p.y = A.h / 2 + 50; });
+await mate.evaluate(() => { const p = playerBySlot(2), c = roomMid(myRoom()); p.x = c.x; p.y = c.y + 50; });
 await wait(300);
 const n0 = await host.evaluate(() => deckOf(2).length);
 await mate.keyboard.press('e'); await wait(700);
@@ -159,25 +161,25 @@ check(await mate.evaluate(() => RoomUI.on && Run.offers[2].length === 1) && awai
 await mate.screenshot({ path: path.join(OUT, 'coop_隊友開寶箱.png') });
 await mate.evaluate(() => document.querySelector('[data-pick="0,0"]').click()); await wait(700);
 check(await host.evaluate(n0 => deckOf(2).length === n0 + 1 && !Run.offers[2].length, n0), '隊友選牌 → 房主那邊隊友的牌組多一張');
-await mate.keyboard.press('Escape');
+if (await mate.evaluate(() => RoomUI.on)) await mate.keyboard.press('Escape');
 
 // 融合台：隊友在自己的面板選兩張融合
 await host.evaluate(() => { const r = Run.rooms.find(x => x.kind === 'fusion'); for (const q of W.players) enterRoom(q, r.id, null); Run.decks[2].push(makeCard('whirl'), makeCard('toss')); Run.changed(); });
 await wait(800);
-await mate.evaluate(() => { const p = playerBySlot(2); p.x = A.w / 2; p.y = A.h / 2 + 50; });
+await mate.evaluate(() => { const p = playerBySlot(2), c = roomMid(myRoom()); p.x = c.x; p.y = c.y + 50; });
 await wait(300);
 await mate.keyboard.press('e'); await wait(400);
 const us = await mate.evaluate(() => [deckOf(2).find(c => c.id === 'whirl').u, deckOf(2).find(c => c.id === 'toss').u]);
 for (const u of us) { await mate.evaluate(u => document.querySelector(`[data-card="${u}"]`).click(), u); await wait(150); }
 await mate.evaluate(() => document.querySelector('[data-fuse]').click()); await wait(700);
 check(await host.evaluate(u => { const c = findCard(2, u); return !!c && c.rc === 'boomerang' && !findCard(2, 0); }, us[0]), '隊友在融合台融出迴旋鏢 → 房主那邊看到');
-await mate.keyboard.press('Escape');
+if (await mate.evaluate(() => RoomUI.on)) await mate.keyboard.press('Escape');
 
 // 密室：隊友對著裂牆揮刀 → 房主那邊牆打開
 const hasHidden = await host.evaluate(() => { const r = Run.rooms.find(x => x.hidden); if (!r) return false; for (const q of W.players) enterRoom(q, r.id, null); if (W.room === r.id) { r.step = ROOM_FLOW[r.kind].length; r.cleared = 1; W.room = null; W.enemies = []; } Run.changed(); return true; });
 if (hasHidden) {
   await wait(900);
-  const cp = await mate.evaluate(() => { const r = myRoom(), dp = doorPos(r.hidden), p = playerBySlot(2); p.x = clamp(dp.x, 60, A.w - 60); p.y = clamp(dp.y, 60, A.h - 60); return dp; });
+  const cp = await mate.evaluate(() => { const r = myRoom(), dp = doorPos(r, r.hidden), p = playerBySlot(2); Object.assign(p, clampTo(r, dp.x, dp.y, 60)); return dp; });
   await wait(400);
   s = await toScreen(mate, cp.x, cp.y);
   await mate.mouse.move(Math.max(10, Math.min(1270, s.x)), Math.max(10, Math.min(790, s.y))); await mate.mouse.down(); await wait(400); await mate.mouse.up(); await wait(600);
@@ -192,12 +194,12 @@ await host.evaluate(() => { W.boss.hp = 0; });
 await wait(800);
 check(await mate.evaluate(() => !!myRoom().stairs && Run.offers[2].some(o => o.k === 'relic')), '打倒蟲母 → 隊友看到中間的洞、拿到遺物三選一');
 // 遺物還沒選就踩洞：不會掉下去，隊友自己的選牌畫面跳出來；選了再踩才往下
-await mate.evaluate(() => { const p = playerBySlot(2); p.x = A.w / 2; p.y = A.h / 2; });
+await mate.evaluate(() => { Object.assign(playerBySlot(2), roomMid(myRoom())); });
 await wait(1200);
 const owe = await Promise.all([host.evaluate(() => [Run.floor, !!playerBySlot(2).go]), mate.evaluate(() => RoomUI.on)]);
 check(owe[0][0] === 0 && !owe[0][1] && owe[1], '隊友沒選遺物就踩洞 → 不會往下、隊友的選牌畫面跳出來：' + JSON.stringify(owe));
 await mate.evaluate(() => document.querySelector('[data-pick="0,0"]').click()); await wait(700);
-await mate.evaluate(() => { RoomUI.close(); const p = playerBySlot(2); p.x = A.w / 2; p.y = A.h / 2; p.askT = 0; });
+await mate.evaluate(() => { RoomUI.close(); const p = Object.assign(playerBySlot(2), roomMid(myRoom())); p.askT = 0; });
 await wait(3600);
 const fl = await Promise.all([host, mate].map(pg => pg.evaluate(() => Run.floor + ':' + myRoom().kind)));
 check(fl.every(x => x === '1:start'), '隊友跳進洞 → 兩邊都到第 2 層：' + fl.join(','));

@@ -5,8 +5,10 @@ const CFG = {
   LOBBY_SLOTS: 7,   // 選角色的格子數，多的留給之後的角色
   ARENA: { w: 1600, h: 1000 },
   // 畫面（只影響怎麼畫，不影響計算）：tilt 斜著看的程度，地面的上下壓成幾倍（1 = 正上方往下看；學 Sephiria 的斜俯視）
-  //   pixel：世界先畫在小一號的畫布上、每格放大成幾個畫面點（像素感，學 Sephiria；1 = 不要像素感），字另外用原本的解析度畫
-  VIEW: { tilt: 0.72, pixel: 3 },
+  //   res：世界固定畫在這麼大的畫面上（像素感，跟 Godot 的 viewport 一樣；視窗比較寬／高就多看一點），再不平滑地放大到視窗；字另外用原本的解析度畫。worldPx：一個世界單位是幾個像素（地形一格 40 → 32×24 像素；跟 tilt 一起要讓一格是整數像素）
+  // MAP：房間的格子。tile 每格多大；bite／bump 房型邊緣咬掉、凸出的機會；passKinds 通路形狀抽到的比重（terrain.js PASS_SHAPES）；passStyles 通路的樣子（畫面查 PASS_LOOK）
+  MAP: { tile: 40, bite: 0.22, bump: 0.14, passKinds: { corridor: 2, breach: 2, cave: 2, snake: 2, twin: 1.5, funnel: 1.5 }, passStyles: ['path', 'arcade', 'rubble'] },
+  VIEW: { tilt: 0.75, res: [960, 600], worldPx: 0.8, numMerge: 0.12, fusePrev: { lead: 0.4, tail: 1.2, toss: 170, gap: 46, dummies: 8 } },   // numMerge：同一隻怪幾秒內挨的好幾下合成一個數字（融合的幾段同一下打中）；fusePrev：融合台的出招動畫（出手前等幾秒、打完停幾秒、瓶子丟多遠、木樁至少隔多遠、最多幾根）
   PILLARS: [[380, 300, 42], [1220, 300, 42], [380, 700, 42], [1220, 700, 42]],   // 場上的柱子 [x, y, 半徑]：擋人、擋子彈
   NET: { rate: 1 / 30, prefix: 'bossdump-proto-v3-', codeChars: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', codeLen: 4 },
   MAX_PLAYERS: 4,
@@ -14,7 +16,7 @@ const CFG = {
   //   分頁在背景時瀏覽器會停掉 requestAnimationFrame，改成每 bgEvery 秒推一次（跟送快照一樣快）、最多補 bgLag 秒（房主切走，隊友的世界不能停）
   SIM: { step: 1 / 60, maxLag: 0.25, bgEvery: 1 / 30, bgLag: 2 },
   COLORS: ['#4fd1ff', '#ffa94d', '#8cf06a', '#ff6bd6'],
-  PLAYER: { r: 16, hitInv: 0.5, dash: { speed: 820, time: 0.17, cd: 0.85, inv: 0.26 }, actSlow: 0.35, buffer: 0.3 },   // buffer：太早按的左鍵／右鍵／衝刺先記住，這麼多秒內能出就出
+  PLAYER: { r: 16, hitInv: 0.5, dash: { speed: 820, time: 0.17, cd: 2, inv: 0.26 }, actSlow: 0.35, buffer: 0.3 },   // buffer：太早按的左鍵／右鍵／衝刺先記住，這麼多秒內能出就出
   // 共用狀態
   STATUS: {
     str: { per: 3, dur: 10 },        // 力量：每層每一下 +3 傷害，持續 10 秒（再拿到會重新計時）
@@ -22,23 +24,31 @@ const CFG = {
     vuln: { mul: 1.5 },              // 易傷：受到的傷害 ×1.5
     weak: { mul: 0.75 },             // 虛弱：打人的傷害 ×0.75
     poison: { every: 1 },            // 中毒：每秒扣「層數」的血，然後層數 -1（殺戮尖塔的毒）
+    chill: { slow: 0.12, max: 5, freeze: 2, keep: 4 },
+    shock: { share: 0.4, r: 120 },   // 帶電：受到的傷害 40% 分給身邊 120 內也帶電的怪（原本那隻照扣）；牌上的 shock＝帶電幾秒   // 冰冷：每層走路慢 12%，疊到 5 層凍住 2 秒（凍完歸零）；keep 秒沒再被冰到就退掉；王不會凍住、只會變慢
   },
   REVIVE: { r: 70, time: 2.2, hp: 0.4, inv: 1.5 },
   HP_PER_PLAYER: 0.4,                // 敵人血量：每多一個玩家 +40%
-  WAVE_GAP: 2.2,                     // 清完一波到下一波的間隔（秒）
   // 房間裡的蟲：點數 budget＋budgetPer×深度，人越多隻數越多（每多一人 ×perPlayer），分批出來（場上少於 batchMin 隻就放下一批，每批最多 batch 隻）
   WAVES: { perPlayer: 0.7, budget: 7, budgetPer: 2.2, batch: 9, batchMin: 3, hpPerDepth: 0.06 },
-  // 牌（cards.js）：牌組最少幾張（刪牌不能低於這個）、看得到後面幾張、起手式（遺物）停手幾秒回到第一張
-  DECK: { min: 2, preview: 1, reset: 1.5 },
+  // 牌（cards.js）：牌組最少幾張（刪牌不能低於這個）、看得到後面幾張、停手幾秒回到第一張、翻完一輪至少等幾秒才能出下一張（牌少一輪短，就常要等：刪牌的代價）
+  DECK: { min: 2, preview: 1, reset: 1.5, wrap: 0.5, growMax: 3, chainMax: 3, variant: 0.15 },   // growMax：增生（遺物）一間房最多多幾張；chainMax：顏色對上最多幾張接成一串；variant：獎勵、商店的牌抽完兩端顏色後，再出少見變化（半色、白端：END_VARIANTS）的機會
   // 連擊（特性）：chainMax 最多存幾層、chainDmg 用掉時每層加幾點傷害
   // 光球：一刀最多掉 orbMax 顆；orbPick 內撿到回 orbHeal（滿血撿不起來）；orbLife 秒消失；一間最多 orbCap 顆
   // 給隊友（接力、充能）：giftR 給多遠內的隊友、giftCd 右鍵冷卻少幾秒（連擊一次給 1 層）
   // 蓄爆 primeMax 最多存幾層、primePer 每層讓下一次右鍵引爆每層毒多幾點；上甲 plateArm 打中給幾點護甲；甲擊 slamMul 每點護甲變成幾點傷害
-  // 特性的數字：maxTr 一張牌最多幾個特性；spin 轉一圈（半徑、傷害倍率、打中後幾秒）；fly 飛出去（距離、寬、傷害倍率、速度）；
+  // 特性的數字：fuseMax 融合後一張牌最多幾段（主牌算一段）；spin 轉一圈（半徑、傷害倍率、打中後幾秒）；fly 飛出去（距離、寬、傷害倍率、速度）；
   //   back 迴旋鏢回來（幾秒後）；fan3 千刃的張角；step 往前踏的距離；hop 往後跳（距離、秒、無敵秒）；twice 多打一次（幾秒後、傷害倍率）；
   //   parry 格擋（出手時無敵幾秒）；kb／kbStun 擊退的力道、小怪暈幾秒；stun 暈的秒數；vuln 上幾秒易傷；big 收尾的範圍倍率
   CARD: {
-    maxTr: 3, chainMax: 5, chainDmg: 8, orbMax: 2, orbHeal: 4, orbLife: 8, orbPick: 26, orbCap: 24, giftR: 300, giftCd: 1, primeMax: 5, primePer: 1, plateArm: 8, slamMul: 1, spinR: 95, spinDmg: 0.6, spinAt: 0.1, flyLen: 300, flyW: 22, flyDmg: 0.7, flySpeed: 1000, backAt: 0.42, fan3: 0.35,
+    loadMax: 3, loadPer: 0.25, breathCd: 0.8,   // 蓄右鍵最多幾層、每層右鍵的距離範圍 +幾成；回氣打中自己右鍵冷卻少幾秒
+    nockMax: 5, volleySpread: 0.14, zoneLife: 4, zoneCut: 0.6, zoneWeak: 0.5,   // 搭箭最多幾支、齊射每支箭散開幾度；聖域留幾秒、站在裡面受傷 ×幾、怪在裡面虛弱
+    // 放掉弱化（特性）：放電跳多遠；擴散傳多遠；碎冰噴多遠、每層多痛（凍住算滿層）；打帶跑：往後跳之後幾秒內有效；
+    // 接成一串：接在串裡的出手點離人最遠多少房主才認（三張紅接紅會比一張遠）、一段最多幾個出手點
+    dischargeR: 160, spreadR: 110, shatterR: 90, shatterPer: 8, hitrunWin: 1.0, linkReach: 1000, linkPts: 4,
+    swingStep: 8,   // 掄擊：鏟子上的怪每 8 半徑算一級（招式代號 #級數），範圍多 2 倍半徑
+    pitR: 34, pitLife: 5, pitMax: 3, buryT: 3, buryV: 150, pitSlow: 0.5,   // 坑：半徑、留幾秒、每人最多幾個；被推進去（速度超過 buryV）埋幾秒；王走過去速度 ×幾
+    fuseMax: 3, chainMax: 5, chainDmg: 8, orbMax: 2, orbHeal: 4, orbLife: 8, orbPick: 26, orbCap: 24, giftR: 300, giftCd: 1, primeMax: 5, primePer: 1, plateArm: 8, slamMul: 1, spinR: 95, spinDmg: 0.6, spinAt: 0.1, flyLen: 300, flyW: 22, flyDmg: 0.7, flySpeed: 1000, backAt: 0.42, fan3: 0.35,
     step: 95, hop: 140, hopT: 0.16, hopInv: 0.3, twiceAt: 0.14, twiceDmg: 0.6, parry: 0.3, kb: 200, kbStun: 0.35, stun: 0.9, vuln: 3, big: 2, heavyMul: 2, slamT: 0.6, slamV: 80, stoneR: 26, stoneLife: 6, stoneMax: 2,   // heavyMul：重箭（一輪最後一張）傷害倍率
     // 出招方式（牌本身的，融合跟著主牌）：hold 蓄力最久幾秒、蓄滿傷害多幾倍、範圍多幾倍；tri 三段的第二、三下在第幾秒、傷害倍率（第三下重擊）；
     //   lunge 突進衝多遠；stance 架勢擺多久、被打到反擊的傷害倍率；fuse 埋設落地後幾秒炸
@@ -49,14 +59,16 @@ const CFG = {
   },
   // 地圖（floor.js）：每層有哪些房間各幾間（另外有起點、王房、一間密室）；depthPer：每下一層，蟲的強度算深幾間
   FLOOR: { rooms: { fight: 4, elite: 1, chest: 1, fusion: 1, rest: 1, shop: 1 }, depthPer: 5 },
-  FLOORS: [{ boss: 'mother' }, { boss: 'worm' }],
+  FLOORS: [{ boss: 'mother', elites: ['lich', 'butcher'] }, { boss: 'worm', elites: ['brood', 'horn'] }],
   // 一局：offer 拿牌幾選一、upChance 升級時其中一個換成右鍵升級的機率、relicOffer 遺物幾選一；gold 打完房間每人拿多少金幣；price 商店價錢；
-  //   restHeal 休息回幾成血；floorHeal 往下一層時每人回幾成血（倒地的也站起來）；clearRevive 清完房間倒地的人站起來時的血；doorWait 精英／王房把全隊拉進來、往下一層的倒數；soloWait 自己走門、地圖傳送的倒數；intro 進戰鬥房幾秒後出怪；
+  //   restHeal 休息回幾成血；floorHeal 往下一層時每人回幾成血（倒地的也站起來）；clearRevive 清完房間倒地的人站起來時的血；doorWait 精英／王房把全隊拉進來、往下一層的倒數；soloWait 一個人玩跳洞的倒數；clearWait 最後一隻死掉後多久算清完；endWait 整局結束多久跳結算；intro 進戰鬥房幾秒後出怪；
   //   hall 門外走道多長（一層是連起來的地圖）；door 門的寬度；objR 離房間中間的東西多近能按 E；crackR 離裂牆多近揮刀能打開
   //   xp 經驗：全隊一條，打死房間的怪拿那隻的點數（ENEMY_COST，照人數攤）；升第 n 級要 base＋grow×(n−1)，每升一級每人三選一拿一張牌
   RUN: {
-    offer: 3, upChance: 0.4, relicOffer: 2, gold: { fight: 10, elite: 18, boss: 30 }, price: { card: 25, remove: 30 }, shopCards: 3, xp: { base: 25, grow: 15 },
-    restHeal: 0.5, floorHeal: 0.5, clearRevive: 0.3, doorWait: 2.5, soloWait: 0.4, intro: 1.2, door: 130, hall: 240, objR: 110, crackR: 150,
+    offer: 3, upChance: 0.4, relicOffer: 2, gold: { fight: 10, elite: 18, boss: 30 }, price: { card: 25, remove: 30, potion: 20, relic: 45 }, shopCards: 3, shopPotions: 2, shopRelics: 2,
+    potion: { start: 2, max: 3, heal: 0.4 },   // 紅水瓶：開局幾瓶、最多帶幾瓶、一瓶回最大血量的幾成（按 Q）
+    xp: { base: 25, grow: 15 },
+    restHeal: 0.5, floorHeal: 0.5, clearRevive: 0.3, doorWait: 2.5, soloWait: 0.4, clearWait: 0.6, endWait: 1.2, intro: 1.2, hall: 240, objR: 110, crackR: 150,
   },
 };
 

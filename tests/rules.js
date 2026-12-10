@@ -22,9 +22,9 @@ function scenario(frames, rawDt = false) {
   const r = Run.rooms.find(x => x.kind === 'fight');
   for (const q of W.players) G.enterRoom(q, r.id, null);
   r.step = G.ROOM_FLOW.fight.indexOf('intro'); Object.assign(W, { stepOn: true, stepT: -1e9, pending: [] });   // 流程停在出怪前（自己放怪）
-  const p = W.players[0]; Object.assign(p, { x: 600, y: 500, inv: 99 });
+  const o = G.vm('roomOrg')(r), p = W.players[0]; Object.assign(p, { x: o.x + 600, y: o.y + 500, inv: 99 });   // 每局地圖不一樣：位置照這間算
   Run.decks[1] = [G.makeCard('thrust', ['step'])];
-  const e = G.vm('spawnEnemy')('mite', 760, 520); Object.assign(e, { spawnT: 0, hp: 5000, maxhp: 5000 });
+  const e = G.vm('spawnEnemy')('mite', o.x + 760, o.y + 520); Object.assign(e, { spawnT: 0, hp: 5000, maxhp: 5000 });
   const clock = { acc: 0 };
   let steps = 0, t = 0;
   for (const real of frames) {
@@ -35,7 +35,7 @@ function scenario(frames, rawDt = false) {
       G.worldUpdate(dt); t = Math.round((t + dt) * 1e6) / 1e6;
     });
   }
-  return { steps, r: [p.x, p.y, e.x, e.y, e.hp].map(v => v.toFixed(3)).join(',') };
+  return { steps, r: [p.x - o.x, p.y - o.y, e.x - o.x, e.y - o.y, e.hp].map(v => v.toFixed(3)).join(',') };
 }
 {
   const sec = 2.5, hz = n => Array(Math.round(sec * n)).fill(1 / n);
@@ -59,14 +59,14 @@ function scenario(frames, rawDt = false) {
   const [host, mate] = W.players; host.inv = mate.inv = 0;
   const evs = []; W.onFx = ev => evs.push(ev);
   G.vm('hurtPlayer')(host, 5, null);
-  ok('房主（或單人）自己的角色被打：模擬層直接換牌，不靠畫面', host.force === 'parry');
+  ok('房主（或單人）自己的角色被打：模擬層直接記下一張格擋，不靠畫面', host.guardNext === 1);
   // 隊友的電腦：自己的那份角色是另一個物件，收到事件才改
   const G2 = loadGame(); G2.worldStart([{ slot: 1, name: 'a', char: 'blade' }, { slot: 2, name: 'b', char: 'blade' }]);
   G2.Run.relics[2].push('riposte');
   const me = G2.W.players[1];
   G.vm('hurtPlayer')(mate, 5, null);
   for (const ev of evs) G2.applyOwnFx(me, ev);
-  ok('隊友被打：隊友的電腦收到事件、自己換牌（別人的事件不會改到他）', me.force === 'parry' && evs.filter(e => e.k === 'hurt').length === 2);
+  ok('隊友被打：隊友的電腦收到事件、自己記下一張格擋（別人的事件不會改到他）', me.guardNext === 1 && evs.filter(e => e.k === 'hurt').length === 2);
   const x0 = me.kx; G2.applyOwnFx(me, { k: 'push', s: 1, vx: 300, vy: 0 });
   const x1 = me.kx; G2.applyOwnFx(me, { k: 'push', s: 2, vx: 300, vy: 0 });
   ok('被推開：只改事件說的那個人', x1 === x0 && me.kx === x0 + 300);
@@ -117,6 +117,54 @@ function scenario(frames, rawDt = false) {
     }
   }
   ok('各檔案最外層的函式、變數名稱不重複（同名會互相蓋掉）', !dup.length, dup.join('、'));
+}
+
+// ---------- 5. 牌的底層 ----------
+//   流程只跑時間點上的效果（CARD_FX），不認得哪張牌：效果的名字（特性、出招方式、牌自己的效果）只准在那些表裡讀
+{
+  const G = loadGame(), { CARDS, CARD_FX } = G, TRAITS = G.vm('TRAITS'), MODES = G.vm('MODES'), OWN = G.vm('CARD_OWN'), SHAPES = G.vm('SHAPES');
+  // 底層的欄位（傷害包、形狀的數字、收手站著不動 stiff）跟特性同名的不算：特性只是改它的數字
+  const BASE = new Set(['stun', 'vuln', 'weak', 'poison', 'chill', 'shock', 'kb', 'fly', 'stiff', 'heavy', 'back']);
+  const names = [...new Set([...Object.keys(CARD_FX), ...Object.keys(TRAITS), ...Object.keys(MODES), ...Object.keys(OWN)])].filter(n => !BASE.has(n));
+  // 表的本體拿掉（從 const 名字 = { 數大括號到對應的結尾）
+  const TABLES = ['CARD_FX', 'TRAITS', 'MODES', 'CARD_OWN', 'SHAPE_SIM', 'EVERY_FX'];
+  const cut = t => { for (const n of TABLES) { const i = t.indexOf(`const ${n} = `); if (i < 0) continue; let j = t.indexOf('{', i) + 1 === 0 ? -1 : t.indexOf(t.slice(i).match(/[{[]/)[0], i), dep = 0;
+    for (let k = j; k < t.length; k++) { if ('{['.includes(t[k])) dep++; else if ('}]'.includes(t[k]) && --dep === 0) { t = t.slice(0, i) + t.slice(k + 1); break; } } } return t; };
+  const re = new RegExp(`\\b(?:def|d|nd|out|dd|ev\\.def|act\\.def|l\\.def|n\\.def)\\.(${names.join('|')})\\b`, 'g');
+  const hits = [];
+  for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) for (const m of cut(code(f)).matchAll(re)) hits.push(`${f}:${m[0]}`);
+  ok('流程不直接讀特性／出招方式／牌自己的效果（走 CARD_FX 的時間點，或 hasFx）', !hits.length, hits.slice(0, 12).join(' '));
+  // 每張牌都有底層的欄位；效果名字都查得到；形狀都在模擬層和畫面的表裡
+  const SIM = G.vm('SHAPE_SIM'), ENDS = G.vm('ENDS'), need = ['shape', 'dmg', 'dur', 'hitAt', 'cancel', 'tr'];
+  const miss = [];
+  for (const [id, c] of Object.entries(CARDS)) {
+    if (!c.copy) for (const k of need) if (c[k] == null) miss.push(`${id}.${k}`);   // 抄的牌（回音、鏡像）出的是別張
+    if (!SHAPES[c.shape] || !c.copy && !SIM[c.shape]) miss.push(`${id} 形狀 ${c.shape}`);
+    for (const f of c.fx || []) if (!OWN[f]) miss.push(`${id} 效果 ${f}`);
+    for (const t of c.tr) if (!TRAITS[t]) miss.push(`${id} 特性 ${t}`);
+    if (c.mode && !MODES[c.mode]) miss.push(`${id} 出招方式 ${c.mode}`);
+  }
+  for (const [id, e] of Object.entries(ENDS)) if (!CARDS[id] || !/^[-RBY]{2}$/.test(e)) miss.push(`ENDS.${id}=${e}`);   // 沒寫的兩端都空白
+  ok('每張牌有底層欄位（形狀、傷害、時間），兩端、效果名字都有對應的表', !miss.length, miss.slice(0, 12).join(' '));
+  // 形狀也一樣：流程不寫「是哪個形狀就怎樣」，差別寫在形狀表（SHAPE_SIM、SHAPES、SHAPE_DRAW、ART_GEOM）
+  const shp = [];
+  for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) for (const m of code(f).matchAll(/\.shape\s*[!=]==?\s*""/g)) shp.push(f);
+  ok('流程不照形狀名字分支（查形狀表）', !shp.length, shp.join(' '));
+  // 刀光（fly）只會是後面那幾段，不會排在串裡，不用盡頭
+  ok('每個形狀模擬層都有打到誰、打到的盡頭', Object.entries(SIM).every(([n, S]) => S.cast || (S.hits && S.inside)) && Object.keys(SIM).filter(n => n !== 'fly').every(n => SIM[n].land));
+  // 每個效果只用規定的時間點（打錯字就永遠不會跑）
+  const T = new Set(['prep', 'start', 'play', 'cast', 'hit', 'bonus', 'host', 'show', 'played', 'apply']);
+  const odd = Object.entries(CARD_FX).flatMap(([n, F]) => Object.keys(F).filter(k => !T.has(k)).map(k => `${n}.${k}`));
+  ok('效果只掛在規定的時間點', !odd.length, odd.join(' '));
+}
+// ---------- 6. 角色一律有黑色描邊（docs/開發規定.md 第六節）----------
+{
+  const r = code('render.js'), body = name => { const a = r.indexOf('function ' + name + '('), b = r.indexOf('\n}', a); return a < 0 ? '' : r.slice(a, b); };
+  const st = body('drawStanding').split('\n'), pl = body('drawPlayer').split('\n');
+  const raw = st.filter(l => /draw(Enemy|Boss)\(/.test(l) && !/drawOutlined\(/.test(l));
+  ok('怪和王經過 drawOutlined 畫（有黑邊、白邊）', st.length > 1 && !raw.length, raw.join(' | ').slice(0, 120));
+  const hero = pl.filter(l => /drawHero\(/.test(l) && !/drawOutlined\(/.test(l) && !/globalAlpha/.test(l));
+  ok('玩家的角色本體經過 drawOutlined 畫（半透明的殘影除外）', pl.length > 1 && pl.some(l => /drawOutlined\(/.test(l)) && !hero.length, hero.join(' | ').slice(0, 120));
 }
 
 console.log(bad ? `沒過 ${bad} 項` : '全部通過');

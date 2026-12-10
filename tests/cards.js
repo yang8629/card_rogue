@@ -11,6 +11,10 @@ function arena(team = ['blade']) {
   const G = loadGame(), { W, Run } = G;
   G.worldStart(team.map((c, i) => ({ slot: i + 1, name: c, char: c })));
   const r = Run.rooms.find(x => x.kind === 'fight');
+  // 牌的測試把打架那間搬到地圖原點，座標照房間裡的寫（不在原點的房間由 systems.js、smoke.js 測）
+  //   房型全部用 throne（整片長方形、四根柱子）：座標照以前的寫法，房型另外在 systems.js 測
+  const gx = r.gx, gy = r.gy; for (const x of Run.rooms) { x.gx -= gx; x.gy -= gy; x.shape = 'throne'; }
+  G.vm('terrainReset')();
   for (const p of W.players) G.enterRoom(p, r.id, null);
   // 流程停在出怪前（測試自己放怪）
   r.step = G.ROOM_FLOW.fight.indexOf('intro'); Object.assign(W, { stepOn: true, stepT: -1e9, pending: [] });
@@ -60,7 +64,7 @@ const dmgOf = e => e.maxhp - e.hp;
 {
   const G = loadGame();
   let n = 0;
-  for (const id of Object.keys(G.CARDS)) { const d = G.cardDef({ id, tr: G.CARDS[id].tr }); if (d && d.dmg > 0 && d.range > 0 && d.dur > 0 && G.cardText({ id, tr: G.CARDS[id].tr })) n++; }
+  for (const id of Object.keys(G.CARDS)) { const d = G.cardDef({ id, tr: G.CARDS[id].tr }); if (d && (d.copy || (d.dmg > 0 || G.hasFx(d, 'nock')) && d.range > 0) && d.dur > 0 && G.cardText({ id, tr: G.CARDS[id].tr })) n++; }
   ok('每張牌都有招式資料和說明', n === Object.keys(G.CARDS).length, `${n} 張`);
   let poolOk = true;
   for (const ch of G.CHAR_IDS) for (const id of G.CHARS[ch].pool.concat(G.CHARS[ch].start.map(x => x[0]))) if (!G.CARDS[id]) poolOk = false;
@@ -99,12 +103,33 @@ const TESTS = {
   // 代價：硬直（按著往右走，砍完站著 → 走得比較少）、破綻（砍完被打多扣）、清空（存的連擊丟掉）
   stiff(S, tr) { return Math.round(swing(S, card(S.G, 'heavy', tr), 0.5, { mx: 1 }).dx); },
   expose(S, tr) { const { G, p } = S; swing(S, card(G, 'slash', tr), 0.4); p.inv = 0; p.dInv = 0; p.armor = 0; const h = p.hp; G.vm('hurtPlayer')(p, 10, null); return Math.round(h - p.hp); },
-  purge(S, tr) { const e = foe(S.G, 680, 500); S.p.chain = 3; swing(S, card(S.G, 'heavy', tr), 0.5); return [Math.round(dmgOf(e)), S.p.chain]; },
+  purge(S, tr) { const e = foe(S.G, 680, 500); S.p.chain = 2; swing(S, card(S.G, 'heavy', tr), 0.5); return [Math.round(dmgOf(e)), S.p.chain]; },
   // 位置：一輪的第一張出手變快
   lead(S, tr) { const { G, p, Run } = S; Run.decks[1] = [card(G, 'slash', tr), card(G, 'slash', [])]; p.pile = []; const L = G.vm('peekCards')(p, 2); return +G.moveDef(p, L[0].key).hitAt.toFixed(3); },
   // 斬彈：前面一顆不動的子彈，砍完還在不在
   deflect(S, tr) { S.W.eb.push({ x: 660, y: 500, vx: 0, vy: 0, r: 7, dmg: 10, life: 4, from: -1 }); swing(S, card(S.G, 'slash', tr), 0.2); return S.W.eb.length; },
   // 拉近：怪往自己這邊移（沒有就被斬的擊退推開）
+  // 回氣：右鍵冷卻 5 秒，打中一刀後剩多少；蓄右鍵：打中存幾層
+  breath(S, tr) { S.p.cd = 5; foe(S.G, 680, 500); swing(S, card(S.G, 'slash', tr), 0.4); return +S.p.cd.toFixed(1); },
+  load(S, tr) { foe(S.G, 680, 500); swing(S, card(S.G, 'slash', tr), 0.4); return S.p.load; },
+  // 追身：只衝刺不按左鍵，衝過去的地方有怪 → 有追身才砍得到
+  chase(S, tr) {
+    const { G, Run, p } = S, e = foe(G, 820, 500);
+    Run.decks[1] = [card(G, 'slash', tr)]; p.pile = []; p.act = null; p.dashCd = 0;
+    for (let i = 0; i < 40; i++) { G.stepPlayer(p, { mx: i < 10 ? 1 : 0, my: 0, dash: i === 0, aim: 0, ax: p.x + 200, ay: p.y }, DT); G.worldUpdate(DT); }
+    return Math.round(dmgOf(e));
+  },
+  // 搭箭：不射出去、弓上多一支；齊射：搭著三支，偏一邊的怪也被射到、搭的箭用掉
+  nock(S, tr) { const e = foe(S.G, 700, 500); swing(S, card(S.G, 'shot', tr), 0.4); return [Math.round(dmgOf(e)), S.p.nock]; },
+  volley(S, tr) { const e = foe(S.G, 600 + Math.cos(0.2) * 250, 500 + Math.sin(0.2) * 250); S.p.nock = 3; swing(S, card(S.G, 'shot', tr), 0.4); return [Math.round(dmgOf(e)), S.p.nock]; },
+  // 聖域：砸完站在原地被打，扣得比較少
+  sanctum(S, tr) { const { G, p } = S; foe(G, 680, 500); swing(S, card(G, 'slash', tr), 0.4); p.inv = 0; p.dInv = 0; p.armor = 0; const h = p.hp; G.vm('hurtPlayer')(p, 10, null); return Math.round(h - p.hp); },
+  // 放掉弱化：打中的那隻先上好弱化，看旁邊那隻（或光球、暈）
+  // 後撤斬往後跳，0.5 秒後出這張：看第二張出手後人往前走了多少
+  hitrun(S, tr) { const { G, Run, p } = S; Run.decks[p.slot] = [card(G, 'backcut'), card(G, 'slash', tr)]; p.pile = []; p.act = null; let x1 = 0; tick(S, 60, i => { if (i === 30) x1 = p.x; const on = i === 0 || i === 30; return { lmb: on, lmbP: on }; }); return Math.round(p.x - x1); },
+  discharge(S, tr) { const a = foe(S.G, 680, 500), b = foe(S.G, 790, 500); a.shock = b.shock = 5; swing(S, card(S.G, 'slash', tr), 0.4); return [Math.round(dmgOf(b)), a.shock > 0 ? 1 : 0]; },
+  spread(S, tr) { const a = foe(S.G, 680, 500), b = foe(S.G, 770, 500); a.poison = 10; swing(S, card(S.G, 'slash', tr), 0.12); return [a.poison, b.poison]; },
+  shatter(S, tr) { const a = foe(S.G, 680, 500), b = foe(S.G, 750, 500); a.chill = 3; swing(S, card(S.G, 'slash', tr), 0.4); return [Math.round(dmgOf(b)), a.chill]; },
   pull(S, tr) { const e = foe(S.G, 680, 500); const x0 = e.x; swing(S, card(S.G, 'slash', tr), 0.12); for (let i = 0; i < 20; i++) S.G.worldUpdate(DT); return Math.sign(Math.round(e.x - x0)); },
 };
 // 出招方式（牌本身的）：同一張牌加上這種出招方式 vs 沒有
@@ -156,7 +181,7 @@ const MODE_TESTS = {
   }
   // 蓄力：按一下（沒蓄）跟原本一樣；蓄滿比較痛；不是蓄力的牌送 ~ 代號不算
   const S = arena(), e = foe(S.G, 680, 500), tap = firstHit(S, mk(S.G, 'slash', 'hold'), e, 0.02);
-  ok('蓄力：按一下就放開＝沒蓄', tap === 14, `傷害 ${tap}`);
+  ok('蓄力：按一下就放開＝沒蓄', tap === S.G.CARDS.slash.dmg, `傷害 ${tap}`);
   // 蓄力中衝刺：蓄力不中斷，放開照樣是蓄滿的那一刀
   //   看出手的招式代號：~4＝蓄滿（不看傷害：衝刺會換位置，打不打得到怪不一定）
   const charged = (mode, dashAt) => { const S = arena(), keys = []; S.W.onLocalFx = ev => { if (ev.k === 'act') keys.push(ev.key); }; firstHit(S, mk(S.G, 'slash', mode), foe(S.G, 2000, 2000), 1.2, dashAt); return keys.join(); };
@@ -174,6 +199,14 @@ const MODE_TESTS = {
   const G = loadGame(), bad = [];
   for (const [ch, C] of Object.entries(G.CHARS)) for (const id of C.pool) for (const t of G.CARDS[id].tr) if (G.TRAITS[t].needs && !G.TRAITS[t].needs(C)) bad.push(`${C.name}「${G.CARDS[id].name}」的${G.TRAITS[t].name}`);
   ok('角色牌池的牌沒有用不上的特性', !bad.length, bad.join('、'));
+  // 一個角色只出一種弱化（使用者 12-09）：牌池的牌（含特性、聖域）＋右鍵
+  const ST = { vuln: '易傷', weak: '虛弱', poison: '中毒', chill: '冰冷', shock: '帶電' }, many = [];
+  for (const C of Object.values(G.CHARS)) {
+    const defs = C.pool.map(id => G.cardDef(G.makeCard(id))).concat([C.rmb]), got = new Set();
+    for (const d of defs) { for (const k in ST) if (d[k]) got.add(ST[k]); if (G.hasFx(d, 'sanctum')) got.add(ST.weak); }   // 聖域：怪走進來變虛弱（sim.js 的 CARD_FX.sanctum）
+    if (got.size > 1) many.push(`${C.name}：${[...got].join('、')}`);
+  }
+  ok('一個角色只出一種弱化', !many.length, many.join('；'));
 }
 
 // ---------- 2b. 連擊----------
@@ -201,12 +234,135 @@ const MODE_TESTS = {
   { const S = arena(['alch']), e = foe(S.G, 800, 500); S.p.chain = 3;
     const d = combo(S, [card(S.G, 'vial')], e); for (let i = 0; i < 60; i++) S.G.worldUpdate(DT);
     ok('連擊：毒瓶也能用掉（落地多打）', Math.round(dmgOf(e)) === S.G.CARDS.vial.dmg + 3 * K.chainDmg && S.p.chain === 0, Math.round(dmgOf(e))); }
-  // 起手式＋連擊：停手回到第一張，連擊還在（斬、斬、停一下、斬… 可以一直存到最後才出重斬）
-  { const S = arena(), e = foe(S.G, 680, 500); S.Run.relics[1].push('opener');
+  // 停手＋連擊：停手回到第一張，連擊還在（斬、斬、停一下、斬… 可以一直存到最後才出重斬）
+  { const S = arena(), e = foe(S.G, 680, 500);
     combo(S, [card(S.G, 'slash'), card(S.G, 'slash'), card(S.G, 'heavy')], e, 2);
     for (let i = 0; i < (S.G.CFG.DECK.reset + 0.1) * 60; i++) { S.G.stepPlayer(S.p, { mx: 0, my: 0, aim: 0, ax: 800, ay: 500 }, DT); S.G.worldUpdate(DT); }
     combo(S, S.Run.decks[1], e, 2);
-    ok('連擊＋起手式：停手回到第一張、連擊留著，可以一直存', S.p.chain === 4, S.p.chain); }
+    ok('連擊＋停手：回到第一張、連擊留著，可以一直存', S.p.chain === 4, S.p.chain); }
+}
+
+// ---------- 2b2. 共用牌（照抄別張）：抄誰看它在牌組裡排在哪 ----------
+{
+  // id 後面加 ~＝翻面（鏡像右端藍會接上重杖左端藍，翻過來就不接，只看照抄）
+  const two = ids => { const S = arena(), e = foe(S.G, 680, 500); return combo(S, ids.map(id => Object.assign(card(S.G, id.replace('~', '')), /~/.test(id) ? { fl: 1 } : {})), e); };
+  const big = two(['bigwrench', 'dagger'])[0];
+  const echo = two(['bigwrench', 'echo']), noEcho = two(['bigwrench', 'dagger']);
+  ok('回音：照前面那張出（有回音第二下跟重杖一樣痛，換成短刀就打不到這麼遠）', echo[1] === big && noEcho[1] < big, `有 ${echo} 沒有 ${noEcho}`);
+  const mir = two(['mirror', 'bigwrench~']), noMir = two(['dagger', 'bigwrench']);
+  ok('鏡像：照後面那張出，後面那張照常出', mir[0] === big && mir[1] === big && noMir[0] < big, `有 ${mir} 沒有 ${noMir}`);
+  const behind = id => { const S = arena(), front = foe(S.G, 680, 500), back = foe(S.G, S.p.x - 45, 500); combo(S, [card(S.G, 'bigwrench'), card(S.G, id)], front); return Math.round(dmgOf(back)); };
+  ok('倒影：照前面那張往背後出（背後的怪有倒影才挨打）', behind('backecho') > 0 && behind('dagger') === 0, `有 ${behind('backecho')} 沒有 ${behind('dagger')}`);
+  { const S = arena(), e = foe(S.G, 680, 500), d = combo(S, [card(S.G, 'echo'), card(S.G, 'echo')], e);
+    ok('整副都是照抄的：不出手、不出錯', d.every(x => x === 0), d); }
+  { const S = arena(), c = card(S.G, 'dagger'); S.Run.decks[1] = [c];
+    ok('倒影的代號：牌組裡沒有倒影就不認（房主不照隊友亂送的打）', S.G.moveDef(S.p, 'c' + c.u + '<') === null && S.G.moveDef(S.p, 'c' + c.u) !== null); }
+  { const G = loadGame(), a = G.makeCard('echo'), b = G.makeCard('dagger');
+    ok('照抄的牌不能融合', !G.canFuse(a, [b], 3) && !G.canFuse(b, [a], 3)); }
+  { const S = arena(), seen = new Set(); for (let i = 0; i < 300; i++) for (const c of S.G.vm('cardChoices')(1, 3)) seen.add(c.id);
+    ok('共用牌每個角色的選牌都拿得到', S.G.vm('SHARED_CARDS').every(id => seen.has(id)), [...seen].filter(id => S.G.CARDS[id].share)); }
+}
+
+// ---------- 2b3. 骨牌接法：前一張的右端和後一張的左端同色就接成一招（紅送、藍繞、黃齊），最多三張 ----------
+{
+  // 人在 (600, 500) 面向右；放兩隻不會動的怪：突刺尖端旁邊（790, 560）、背後（400, 500）
+  const deckOf = (S, ids, flip = []) => { S.Run.decks[1] = ids.map((id, i) => Object.assign(card(S.G, id), flip[i] ? { fl: 1 } : {})); S.p.pile = []; S.p.act = null; };
+  const run = (ids, spots, flip) => { const S = arena(), es = spots.map(([x, y]) => foe(S.G, x, y)); deckOf(S, ids, flip); tick(S, 70, i => ({ lmb: i === 0, lmbP: i === 0 })); return es.map(e => Math.round(dmgOf(e))); };
+  const spots = [[790, 560], [400, 500]];
+  const tw = run(['thrust', 'whirl'], spots), wt = run(['whirl', 'thrust'], spots), tt = run(['thrust', 'thrust'], spots), tf = run(['thrust', 'whirl'], spots, [0, 1]);
+  ok('紅・送：突刺（右紅）接迴旋（左紅）＝刺到尖端在那裡轉一圈（尖端旁邊的怪挨打）', tw[0] > 0 && tw[1] === 0, `突刺→迴旋 ${tw}`);
+  ok('藍・繞：迴旋（右藍）接突刺（左藍）＝以出手的地方為中心往前後左右刺（背後的怪挨打）', wt[0] === 0 && wt[1] > 0, `迴旋→突刺 ${wt}`);
+  ok('顏色不一樣不接（突刺右紅、突刺左藍：兩個位置都打不到）', tt[0] === 0 && tt[1] === 0, `突刺→突刺 ${tt}`);
+  ok('翻面：迴旋翻過來左端變藍，接不上突刺的紅', tf[0] === 0 && tf[1] === 0, `突刺→迴旋（翻面）${tf}`);
+  { const S = arena(), K = S.G.CARDS; deckOf(S, ['thrust', 'whirl']); tick(S, 2, i => ({ lmb: i === 0, lmbP: i === 0 }));
+    ok('紅、藍：時間是兩張接起來（不會比分開出快）', Math.abs(S.p.act.cancel - (K.thrust.cancel + K.whirl.cancel)) < 1e-9, S.p.act && S.p.act.cancel); }
+  { const S = arena(), K = S.G.CARDS; deckOf(S, ['zap', 'flurry']); tick(S, 2, i => ({ lmb: i === 0, lmbP: i === 0 }));
+    ok('黃・齊：兩張同一下出，時間取長的（只有黃會變快）', Math.abs(S.p.act.cancel - Math.max(K.zap.cancel, K.flurry.cancel)) < 1e-9, S.p.act && S.p.act.cancel); }
+  { const lob = run(['pullvial', 'knife'], [[870, 500]]), no = run(['pullvial', 'dagger'], [[870, 500]]);
+    ok('紅・送：瓶子接刀＝瓶子落地的地方再揮一刀（接空白的短刀不會）', lob[0] > no[0], `接毒刃 ${lob} 接短刀 ${no}`); }
+  { const S = arena(), e = foe(S.G, 790, 560), c = card(S.G, 'whirl'); S.Run.decks[1] = [card(S.G, 'thrust'), c];
+    S.G.applyAct(S.p, { k: 'hit', key: 'c' + c.u, ids: [e.id], a: 0, ox: 2600, oy: 500 }); const far = dmgOf(e);
+    S.G.applyAct(S.p, { k: 'hit', key: 'c' + c.u, ids: [e.id], a: 0, ox: 790, oy: 500 });
+    ok('房主從出手點量距離；出手點離人太遠就不認', far === 0 && dmgOf(e) > 0, `太遠 ${far} 近的 ${dmgOf(e)}`); }
+  const peek = (ids, n = 3, setup) => { const S = arena(); deckOf(S, ids); if (setup) setup(S); return S.G.vm('peekCards')(S.p, n); };
+  { const n = peek(['zap', 'zap', 'zap', 'zap'], 2);
+    ok('一串最多三張（四張雷刃：前三張一串，第四張自己）', n[0].links.length === 2 && n[1].links.length === 0, n.map(x => x.links.length)); }
+  ok('有出招方式的牌可以當開頭（蓄力斬右藍接重斬）', peek(['bigcharge', 'heavy'])[0].links.length === 1);
+  ok('有出招方式的牌不能接在後面（捨身斬接鏡像，鏡像抄到蓄力斬）', peek(['allin', 'mirror', 'bigcharge'])[0].links.length === 0);
+  { const n = peek(['thrust', 'echo', 'dagger'])[0];
+    ok('照抄的牌照它自己的顏色接、出的是抄到的那張（突刺右紅接回音左紅，回音抄突刺）', n.links.length === 1 && n.links[0].card.id === 'thrust' && n.links[0].via.id === 'echo', n.links.map(l => l.card.id)); }
+  { const S = arena(); deckOf(S, ['thrust', 'whirl', 'dagger']); S.G.vm('fillPile')(S.p, 1);
+    ok('一串只算翻一次（三張裡兩張接上，一輪兩下）；牌組面板知道哪兩張接上', S.p.pile[0].n === 2 && S.G.vm('deckLinks')(1).join() === 'R,,', S.G.vm('deckLinks')(1)); }
+  { const S = arena(); deckOf(S, ['thrust', 'whirl', 'dagger']); const D = S.G.vm('deckOf')(1), u = D.map(c => c.u), DL = S.G.vm('deckLinks');
+    ok('拖曳預告：照還沒放下的順序算接縫（短刀拖到最前面，突刺接迴旋移到第二、三張），牌組本身不變', DL(1, [u[2], u[0], u[1]]).join() === ',R,' && DL(1).join() === 'R,,', DL(1, [u[2], u[0], u[1]])); }
+  { const laps = rel => { const S = arena(); deckOf(S, ['thrust', 'upper']); if (rel) S.Run.relics[1].push('reverse'); S.G.vm('fillPile')(S.p, 3); return S.p.pile.slice(0, 2).map(x => (x.mu || []).length).join(); };
+    ok('倒轉：倒過來那一輪兩端也對調，原本接上的照樣接上', laps(true) === '1,1' && laps(false) === '1,1', `有 ${laps(true)} 沒有 ${laps(false)}`); }
+  { const G = loadGame(); G.worldStart([{ slot: 1, name: 'a', char: 'blade' }]); const S = { G }, D = [card(G, 'whirl'), card(G, 'zap'), card(G, 'dagger')]; G.Run.decks[1] = D;
+    const a = S.G.runOp(1, { k: 'flip', u: D[0].u }), b = S.G.runOp(1, { k: 'flip', u: D[1].u }), c = S.G.runOp(1, { k: 'flip', u: D[2].u });
+    ok('翻面：兩端不一樣的才能翻（兩端同色、空白不收）', a && D[0].fl === 1 && !b && !c, [a, b, c]); }
+  { const hits = marks => { const S = arena(), G = S.G; let n = 0; foe(G, 790, 560); if (marks) { Object.assign(G.vm('END_MARKS'), { thrust: '-o', whirl: 'o-' }); G.vm('LINK_BONUS').o = { start: () => n++ }; }
+      deckOf(S, ['thrust', 'whirl']); tick(S, 70, i => ({ lmb: i === 0, lmbP: i === 0 })); return n; };
+    ok('形狀也對上的額外獎勵（接口，還沒有牌有形狀）：有就跑一次、沒有不跑', hits(true) === 1 && hits(false) === 0, `${hits(true)} ${hits(false)}`); }
+  { const { G } = arena(), E = G.vm('ENDS'), bad = Object.entries(E).filter(([id, e]) => !G.CARDS[id] || !/^[-RBY]{2}$/.test(e) || (G.CARDS[id].mode && e[0] !== '-'));
+    ok('兩端表：每張都是真的牌、只有紅藍黃空白、有出招方式的左端空白', !bad.length, bad); }
+  // 兩端的變化（拿牌時少見）：半色、白端
+  { const { G } = arena(), V = G.vm('END_VARIANTS'), E = G.vm('ENDS'), bad = [];
+    for (const id of Object.keys(G.CARDS)) for (const [v, X] of Object.entries(V)) {
+      const e0 = [...(E[id] || '--')];
+      if (!X.ok(e0.slice(), id)) continue;
+      for (let k = 0; k < 20; k++) { const e = X.roll(e0.slice());
+        if (!e.every(x => /^(-|W|[RBY]|[RBY]{2})$/.test(x) && (x.length < 2 || x[0] !== x[1])) || (G.CARDS[id].mode && e[0] !== '-') || e.some((x, i) => (x === '-') !== (e0[i] === '-')) || e.join() === e0.join()) { bad.push(`${id} ${v} ${e0.join('')}→${e.join('|')}`); break; } } }
+    const blank = Object.keys(G.CARDS).filter(id => !E[id] && Object.values(V).some(X => X.ok(['-', '-'], id)));
+    ok('變化：每種都真的改了兩端、格式對；有出招方式的左端還是空白；不會把空白端填上；兩端空白的牌不出變化', !bad.length && !blank.length, bad.concat(blank).slice(0, 5)); }
+  { const { G } = arena(), L = G.vm('linkCol'), c = (id, e) => Object.assign(G.makeCard(id), e ? { e } : {});
+    const r = [L(c('thrust'), c('heavy')), L(c('thrust', ['B', 'B']), c('heavy')),   // 突刺右紅接不上重斬左藍；右端是藍就接上
+      L(c('thrust'), c('heavy', ['BR', '-'])), L(c('thrust', ['B', 'BR']), c('heavy', ['RB', '-'])), L(c('thrust', ['B', 'BR']), c('heavy')),   // 半色：重斬左端藍紅都接；兩邊都是藍紅時兩種都算
+      L(c('thrust'), c('heavy', ['W', '-'])), L(c('thrust', ['B', 'W']), c('heavy', ['W', '-'])), L(c('thrust', ['B', 'W']), c('dagger')),   // 白端：接什麼都可以；兩個白照送；空白端還是接不上
+      L(c('thrust'), c('heavy', ['Y', '-']))];   // 顏色不一樣：重斬左端黃接不上紅
+    ok('變化接得上：半色（兩種都對上就兩種都算）、白端（白碰白照送、碰空白不接）；顏色不一樣接不上', r.join() === ',B,R,BR,B,R,R,,', r); }
+  { const outs = (e0, e1) => { const S = arena(), A = []; foe(S.G, 790, 560); S.W.onLocalFx = ev => { if (ev.k === 'act' && ev.col) A.push(Math.round((ev.x - S.p.x) / 10) * 10); };
+      const D = [card(S.G, 'thrust'), card(S.G, 'whirl')]; if (e0) { D[0].e = e0; D[1].e = e1; } S.Run.decks[1] = D; S.p.pile = []; tick(S, 90, i => { f = i; return { lmb: i === 0, lmbP: i === 0 }; }); return A.join(); };
+    let f = 0, at = 0; const when = (e0, e1) => { const S = arena(); foe(S.G, 790, 560); at = -1; S.W.onLocalFx = ev => { if (ev.k === 'act' && ev.col && at < 0) at = f + ':' + Math.round((ev.x - S.p.x) / 10) * 10; };
+      const D = [card(S.G, 'thrust'), card(S.G, 'whirl')]; D[0].e = e0; D[1].e = e1; S.Run.decks[1] = D; S.p.pile = []; tick(S, 90, i => { f = i; return { lmb: i === 0, lmbP: i === 0 }; }); return at; };
+    const rb = outs(['B', 'RB'], ['RB', 'B']), r = outs(), b = outs(['B', 'B'], ['B', 'B']);
+    ok('半色兩種都對上就合在一起（突刺右端紅藍＋迴旋左端紅藍＝在突刺打到的盡頭往四方各出一次）；只有紅＝盡頭一次、只有藍＝原地四方', rb === '190,190,190,190' && r === '190' && b === '0,0,0,0', [rb, r, b]);
+    const ry = when(['B', 'RY'], ['RY', 'B']), r1 = when(['B', 'R'], ['R', 'B']);
+    ok('紅＋黃＝在盡頭、跟前一張同一下出（比只有紅早）', ry.endsWith(':190') && r1.endsWith(':190') && +ry.split(':')[0] < +r1.split(':')[0], [ry, r1]); }
+  { const G = loadGame(); G.worldStart([{ slot: 1, name: 'a', char: 'blade' }]); const z = card(G, 'zap'), w = Object.assign(card(G, 'zap'), { e: ['Y', 'W'] }); G.Run.decks[1] = [z, w];
+    ok('翻面看牌自己的兩端（雷刃兩端黃不能翻；變成一端白就能翻）', !G.runOp(1, { k: 'flip', u: z.u }) && G.runOp(1, { k: 'flip', u: w.u }) && w.fl === 1); }
+  { const got = ch => { const S = arena(); S.G.CFG.DECK.variant = ch; return S.G.vm('cardChoices')(1, 30).filter(c => c.v).length; };
+    ok(`拿牌時出變化：機會 1 全部有（兩端空白的除外）、機會 0 都沒有`, got(1) > 15 && got(0) === 0, [got(1), got(0)]); }
+  { const S = arena(), G = S.G, E = G.vm('ENDS'); G.CFG.DECK.variant = 0; const L = [], bad = [];
+    for (let k = 0; k < 20; k++) L.push(...G.vm('cardChoices')(1, 30));
+    for (const c of L) { const e0 = E[c.id] || '--', e = c.e || ['-', '-'];
+      if (!/^[RBY-]$/.test(e[0]) || !/^[RBY-]$/.test(e[1]) || e.some((x, i) => (x === '-') !== (e0[i] === '-'))) bad.push(`${c.id} ${e0}→${e.join('')}`); }
+    const cols = new Set(L.flatMap(c => c.e || []).filter(x => x !== '-')), start = G.Run.decks[1].filter(c => c.e).length;
+    const same = L.filter(c => c.e && c.e.join('') !== (E[c.id] || '--')).length;
+    ok('拿牌時兩端顏色隨機：有顏色的端重抽（三色都會出、常常跟表上不一樣），空白的照舊（有出招方式的左端還是空白）；起始牌組照表', !bad.length && cols.size === 3 && same > L.length / 3 && !start, [bad.slice(0, 3), [...cols].join(''), same + '/' + L.length, start]); }
+}
+
+// ---------- 丟出去的牌：沒在打架也丟得出去；碰到牆就停（不能丟穿牆、隔著關著的門丟到門後的怪） ----------
+{ const S = arena(['alch']), e = foe(S.G, 700, 500), p = S.p, A = S.G.vm('A');
+  const throwAt = (x, y) => { S.Run.decks[1] = [S.G.makeCard('vial')]; p.pile = []; p.lcd = 0; S.W.lobs = [];
+    const aim = { mx: 0, my: 0, aim: 0, ax: x, ay: y };
+    S.G.stepPlayer(p, Object.assign({ lmb: true, lmbP: true }, aim), DT); for (let i = 0; i < 6; i++) S.G.stepPlayer(p, aim, DT);
+    return S.W.lobs[0]; };
+  // 站在隔壁門外的走道上，瞄準打架那間門後的怪
+  const fr = S.G.fightRoom(), d = S.G.openDoors(fr)[0], nb = S.Run.rooms[fr.doors[d]], dp = S.G.doorPos(fr, d), [dx, dy] = S.G.vm('DIRS')[d];
+  Object.assign(nb, { step: S.G.vm('flowOf')(nb).length, cleared: 1 });   // 隔壁沒打完的話走道不能站
+  S.G.enterRoom(p, nb.id, null); p.x = dp.x + dx * 60; p.y = dp.y + dy * 60;
+  Object.assign(e, { x: dp.x - dx * 120, y: dp.y - dy * 120 });
+  const o1 = throwAt(e.x, e.y), past = o1 && ((o1.x1 - dp.x) * dx + (o1.y1 - dp.y) * dy);   // 落點在門的哪一邊（正的＝門外）
+  for (let i = 0; i < 90; i++) S.G.worldUpdate(DT);
+  ok('門外往打架那間丟：飛到門口就停、打不到門後的怪', !!o1 && past > 0 && dmgOf(e) === 0, `落點在門外 ${Math.round(past)}、打到 ${dmgOf(e)}`);
+  // 平靜的房間：對著沒有門的牆丟，停在牆邊
+  const rest = S.Run.rooms.find(r => r.kind === 'rest'), O = S.G.vm('roomOrg')(rest), wall = ['e', 'w', 's', 'n'].find(x => !S.G.openDoors(rest).includes(x));
+  S.G.enterRoom(p, rest.id, null);
+  const [wx, wy] = S.G.vm('DIRS')[wall], c = S.G.vm('roomMid')(rest), edge = { x: c.x + wx * A.w / 2, y: c.y + wy * A.h / 2 };
+  p.x = edge.x - wx * 150 + wy * 200; p.y = edge.y - wy * 150 + wx * 200;   // 離牆 150、避開牆中間的門
+  const o2 = throwAt(p.x + wx * 300, p.y + wy * 300), over = o2 && ((o2.x1 - edge.x) * wx + (o2.y1 - edge.y) * wy);
+  const fl = S.G.vm('floorAt'), atWall = o2 && fl(o2.x1, o2.y1) && !fl(o2.x1 + wx * 12, o2.y1 + wy * 12);   // 牆＝房型的石頭（不一定在格子邊上）
+  ok('對著牆丟：停在牆邊，不會飛出去', !!o2 && over <= 0 && atWall, `離格子邊 ${o2 && Math.round(over)}、停在石頭前 ${!!atWall}`);
 }
 
 // ---------- 2c. 牌只能「餵」右鍵：蓄爆讓祕術師的右鍵引爆更痛、用完歸零 ----------
@@ -280,6 +436,15 @@ const MODE_TESTS = {
   const S2 = arena(), back = foe(S2.G, 530, 500);
   swing(S2, card(S2.G, 'whirl', []), 0.3);
   ok('迴旋（一圈）打得到背後', dmgOf(back) > 0);
+  const S5 = arena(['medic']), far = foe(S5.G, 696, 500), near = foe(S5.G, 608, 500);
+  swing(S5, card(S5.G, 'smite'), 0.4);
+  ok('聖錘（前方圓圈）打前面那一圈、不打貼身的', dmgOf(far) > 0 && dmgOf(near) === 0, `前面 ${Math.round(dmgOf(far))}　貼身 ${Math.round(dmgOf(near))}`);
+  // 蓄右鍵：存 3 層的突進斬衝得比較遠（招式代號 rmb#3 房主也查得到）
+  const dashLen = load => { const S = arena(['blade']), p = S.p; p.load = load; p.cd = 0; const x0 = p.x; for (let i = 0; i < 30; i++) { S.G.stepPlayer(p, { mx: 0, my: 0, rmb: i === 0, aim: 0, ax: p.x + 200, ay: p.y }, DT); S.G.worldUpdate(DT); } return Math.round(p.x - x0); };
+  const d0 = dashLen(0), d3 = dashLen(3);
+  ok('蓄右鍵：存 3 層的突進斬衝得比較遠', d3 > d0 * 1.5, `${d0} → ${d3}`);
+  const S6 = arena(['blade']);
+  ok('蓄右鍵：招式代號 rmb#3 房主查得到、超過上限查不到', S6.G.moveDef(S6.p, 'rmb#3').dist > S6.G.moveDef(S6.p, 'rmb').dist && !S6.G.moveDef(S6.p, 'rmb#9'));
   const S3 = arena(['alch']), e3 = foe(S3.G, 800, 500);
   swing(S3, card(S3.G, 'vial'), 0.8, { ax: 800, ay: 500 });
   ok('毒瓶丟到準星、落地上毒', e3.poison > 0 || dmgOf(e3) > 0, `中毒 ${e3.poison}`);
@@ -293,18 +458,24 @@ const MODE_TESTS = {
   const G = loadGame();
   G.worldStart([{ slot: 1, name: 'a', char: 'blade' }]);
   const mk = (id, tr) => card(G, id, tr);
-  let r = G.fuseResult(mk('slash', []), [mk('heavy')], 3);
-  ok('融合：主牌給形狀、副牌給特性', r.id === 'slash' && r.tr.join() === 'knock', JSON.stringify(r));
+  const fl = c => Object.assign(c, { fl: 1 }), ends = (id, e) => Object.assign(mk(id), { e });
+  let r = G.fuseResult(mk('thrust'), [mk('whirl')], 3);
+  ok('融合：突刺右紅碰迴旋左紅＝紅接；主牌不變，副牌帶著自己的特性接成第二段；兩端＝突刺的左＋迴旋的右', r.id === 'thrust' && r.bad < 0 && JSON.stringify(r.fu) === '[{"id":"whirl","tr":["spin"],"col":"R"}]' && r.e.join('') === 'BB', JSON.stringify(r));
+  ok('顏色對不上不能融（突刺右紅、連刺左藍）；把連刺翻面就對上', !G.canFuse(mk('thrust'), [mk('double')], 3) && G.canFuse(mk('thrust'), [fl(mk('double'))], 3) && G.fuseResult(mk('thrust'), [fl(mk('double'))], 3).fu[0].col === 'R');
+  ok('兩端空白的基本牌不能融（當主牌、副牌都不行）', !G.canFuse(mk('slash'), [mk('thrust')], 3) && !G.canFuse(mk('thrust'), [mk('slash')], 3));
+  ok('變化的牌照它自己的兩端：白端什麼都接、半色兩種都對上就兩種都算', G.fuseResult(mk('thrust'), [ends('heavy', ['W', '-'])], 3).fu[0].col === 'R' && G.fuseResult(ends('thrust', ['B', 'RB']), [ends('heavy', ['BR', '-'])], 3).fu[0].col === 'RB');
+  { const m = Object.assign(mk('thrust'), { fu: [{ id: 'whirl', tr: [], col: 'R' }], e: ['B', 'B'] });
+    ok('融過的牌當主牌：從它現在的右端（最後一段的右端）接下去', G.fuseResult(m, [mk('heavy')], 3).fu.map(x => x.id + x.col).join() === 'whirlR,heavyB'); }
+  { const s2 = Object.assign(mk('whirl'), { fu: [{ id: 'heavy', tr: [], col: 'B' }], e: ['R', '-'] });
+    ok('融過的牌當副牌：它的段照順序搬過來，超過上限的接不上', G.fuseResult(mk('thrust'), [s2], 3).fu.map(x => x.id).join() === 'whirl,heavy' && G.fuseResult(mk('thrust'), [s2], 2).fu.map(x => x.id).join() === 'whirl'); }
   r = G.fuseResult(mk('whirl'), [mk('toss')], 3);
-  ok('特別配方：迴旋＋投擲＝迴旋鏢（拿掉飛出去、換成迴旋鏢）', r.rc === 'boomerang' && r.tr.includes('boomerang') && !r.tr.includes('fly'), r.tr.join());
+  ok('特別配方：迴旋＋投擲＝迴旋鏢（拿掉飛出去、換成迴旋鏢，不接段、不看顏色）', r.rc === 'boomerang' && r.tr.includes('boomerang') && !r.tr.includes('fly') && !r.fu.length && G.canFuse(mk('whirl'), [mk('toss')], 3), r.tr.join());
   r = G.fuseResult(mk('toss'), [mk('whirl')], 3);
   ok('特別配方不分主副', r.rc === 'boomerang');
   r = G.fuseResult(mk('double'), [mk('toss')], 3);
   ok('特別配方：連刺＋投擲＝千刃', r.rc === 'fan3' && r.tr.includes('fan3'), r.tr.join());
-  ok('形狀用不了的特性不加（毒瓶拿不到轉一圈）', !G.fuseResult(G.makeCard('vial'), [mk('whirl')], 3).tr.includes('spin'));
-  ok('融了不會多東西：不能融', !G.canFuse(mk('slash'), [mk('slash')], 3) && !G.canFuse(mk('heavy'), [mk('quake')], 3));
-  ok('主牌特性滿了不能當主牌', !G.canFuse(mk('slash', ['knock', 'stun', 'vuln']), [mk('toss')], 3));
-  ok('特性最多 3 個', G.fuseResult(mk('slash', ['knock', 'stun']), [mk('toss', ['fly', 'vuln'])], 3).tr.length === 3);
+  ok('有出招方式的不能當副牌、可以當主牌（蓄力斬右藍＋重斬左藍）；搭箭不能當主牌；段數滿了不能當主牌', !G.canFuse(ends('heavy', ['B', 'B']), [mk('bigcharge')], 3) && G.canFuse(mk('bigcharge'), [mk('heavy')], 3)
+    && !G.canFuse(ends('nockcard', ['R', 'R']), [mk('whirl')], 3) && !G.canFuse(Object.assign(mk('thrust'), { fu: [{ id: 'heavy', tr: [], col: 'R' }, { id: 'heavy', tr: [], col: 'R' }] }), [mk('whirl')], 3));
   ok('同一張不能融自己', !G.canFuse(G.Run.decks[1][0], [G.Run.decks[1][0]], 3));
   // 牌堆裡的那張也跟著變：主牌原地改、編號不變
   const W = G.W, p = W.players[0], room = G.Run.rooms.find(x => x.kind === 'fusion');
@@ -312,16 +483,53 @@ const MODE_TESTS = {
   const D = G.Run.decks[1]; D.push(mk('whirl'), mk('toss'));
   const a = D.find(c => c.id === 'whirl'), b = D.find(c => c.id === 'toss'), n0 = D.length;
   ok('融合台：融合成功、兩張變一張、主牌編號不變', G.runOp(1, { k: 'fuse', u: [a.u, b.u] }) && D.length === n0 - 1 && D.includes(a) && a.rc === 'boomerang');
-  ok('融合台每人只能用一次', !G.runOp(1, { k: 'fuse', u: [D[0].u, D.find(c => c.id === 'heavy').u] }));
+  ok('融合台每人只能用一次', !G.runOp(1, { k: 'fuse', u: [D[0].u, D.find(c => c !== D[0]).u] }));
 }
+// 融合後一刀打出去：突刺＋迴旋＝刺到底的地方同一下炸開一圈（刺不到的旁邊那隻也挨一圈；刺到的那隻兩段都吃）
+{ const hit = fused => { const S = arena(), G = S.G, A = foe(G, 780, 500), B = foe(G, 790, 562), c = card(G, 'thrust'); if (fused) c.fu = [{ id: 'whirl', tr: [], col: 'R' }];
+    S.Run.decks[1] = [c]; S.p.pile = []; let t1 = -1, t2 = -1; for (let i = 0; i < 60; i++) { tick(S, 1, () => ({ lmb: i === 0, lmbP: i === 0 })); if (dmgOf(A) && t1 < 0) t1 = i; if (dmgOf(B) && t2 < 0) t2 = i; }
+    return { a: dmgOf(A), b: dmgOf(B), same: t2 < 0 || t2 - t1 <= 1 }; };
+  const y = hit(true), n = hit(false);
+  ok('融合的一刀（紅）：第二段接在第一段打到的地方、同一下打中（有：刺到的吃兩段、旁邊那隻吃一圈；沒有：只有刺到的）', y.a > n.a && y.b > 0 && n.b === 0 && y.same, JSON.stringify([y, n])); }
+// 藍：翻面的突刺（右藍）＋重斬（左藍）＝在出手的地方往前後左右各砍一刀（背後那隻也挨）；黃：雷刃＋連閃＝疊在同一個地方同一下打
+{ const run = (main, sub, col, at) => { const S = arena(['great']), G = S.G, e = foe(G, at[0], at[1]), c = card(G, main); if (main === 'thrust') c.fl = 1; if (col) c.fu = [{ id: sub, tr: [], col }];
+    S.Run.decks[1] = [c]; S.p.pile = []; const hits = []; for (let i = 0; i < 60; i++) { const d0 = dmgOf(e); tick(S, 1, () => ({ lmb: i === 0, lmbP: i === 0 })); if (dmgOf(e) > d0) hits.push(i); } return { d: dmgOf(e), hits: hits.join() }; };
+  const b1 = run('thrust', 'heavy', 'B', [520, 500]), b0 = run('thrust', 'heavy', 0, [520, 500]);
+  ok('融合的一刀（藍）：往前後左右各一份，背後那隻也挨（沒融打不到）', b1.d > 0 && b0.d === 0, JSON.stringify([b1, b0]));
+  const y1 = run('zap', 'flurry', 'Y', [650, 500]), y0 = run('zap', 'flurry', 0, [650, 500]);
+  ok('融合的一刀（黃）：疊在同一個地方、同一下打（前面那隻兩段同一幀挨）', y1.d > y0.d && y1.hits.split(',')[0] === y0.hits.split(',')[0], JSON.stringify([y1, y0])); }
 
 // ---------- 5. 每個遺物：有／沒有 ----------
+const drawIds = (G, S, ids, n) => { const { p, Run } = S; Run.decks[1] = ids.map(id => G.makeCard(id)); p.pile = []; p.laps = 0; return Array.from({ length: n }, () => G.vm('drawCard')(p).card.id).join(','); };
+{ // 倒轉＋停手：翻完正著的一輪、停手，回到正著翻的第一張（不是倒過來那輪的第一張）
+  const S = arena(); S.Run.relics[1].push('reverse'); drawIds(S.G, S, ['slash', 'heavy', 'thrust'], 3);
+  for (let i = 0; i < (S.G.CFG.DECK.reset + 0.1) / DT; i++) S.G.stepPlayer(S.p, { mx: 0, my: 0, aim: 0, ax: 800, ay: 500 }, DT);
+  const nx = S.G.vm('peekCards')(S.p, 1)[0].card.id;
+  ok('倒轉：停手回到正著翻的第一張', nx === 'slash', nx); }
+{ // 增生：換房間歸零
+  const S = arena(); S.Run.relics[1].push('grow'); drawIds(S.G, S, ['slash', 'heavy'], 2);
+  const before = S.p.laps; S.G.enterRoom(S.p, S.Run.rooms.find(r => r.kind === 'rest').id, null);
+  ok('增生：換房間圈數歸零', before === 1 && S.p.laps === 0, `${before} → ${S.p.laps}`); }
+// 牌組裡第一張箭、滾完射出去的招式代號（& 結尾）
+const rolledKey = (G, S) => 'c' + S.Run.decks[1].find(c => G.CARDS[c.id].shot).u + '&';
 const RELIC_TESTS = {
-  opener(G, S) { const { p, Run } = S; Run.decks[1] = ['slash', 'heavy', 'thrust'].map(id => G.makeCard(id)); p.pile = []; G.vm('drawCard')(p); for (let i = 0; i < (G.CFG.DECK.reset + 0.2) / DT; i++) G.stepPlayer(p, { mx: 0, my: 0, aim: 0, ax: 800, ay: 500 }, DT); return G.vm('peekCards')(p, 1)[0].card.id; },   // 翻掉第一張、停手：有的話回到第一張
   sidestep(G, S) { const { p, Run } = S; Run.decks[1] = ['slash', 'heavy', 'thrust', 'whirl'].map(id => G.makeCard(id)); p.pile = []; G.vm('fillPile')(p, 4); const first = p.pile[0].u; G.stepPlayer(p, { mx: 1, my: 0, dash: true, aim: 0, ax: 800, ay: 500 }, DT); return p.pile[0].u === first ? '沒跳' : '跳過一張'; },
   finale(G, S) { const { p, Run } = S; Run.decks[1] = ['slash', 'heavy'].map(id => G.makeCard(id)); p.pile = []; const L = G.vm('peekCards')(p, 2); return L.map(x => x.key.endsWith('!') ? 'big' : '-').join(',') + ' 範圍 ' + G.moveDef(p, L[1].key).range; },
-  riposte(G, S) { S.p.inv = 0; S.p.dInv = 0; G.vm('hurtPlayer')(S.p, 5, null); const nx = G.vm('drawCard')(S.p); return nx.key; },   // 走模擬層的被打（node 沒有畫面也要觸發）
-  triple(G, S) { const { Run } = S, r = Run.rooms.find(x => x.kind === 'fusion'); G.enterRoom(S.p, r.id, null); const D = Run.decks[1]; D.push(G.makeCard('toss'), G.makeCard('upper')); const m = D[0]; return G.runOp(1, { k: 'fuse', u: [m.u, D.find(c => c.id === 'toss').u, D.find(c => c.id === 'upper').u] }) ? m.tr.length + ' 個特性' : '不能融三張'; },
+  // 被打中之後出兩張：第一張出手有無敵、第二張沒有（只管下一張）；走模擬層的被打（node 沒有畫面也要觸發）
+  riposte(G, S) { const { p } = S; p.inv = 0; p.dInv = 0; G.vm('hurtPlayer')(p, 5, null); const inv = []; for (let k = 0; k < 2; k++) { p.dInv = 0; p.act = null; p.lcd = 0; G.vm('startCard')(p); inv.push(p.dInv > 0 ? 1 : 0); } return inv.join(','); },
+  triple(G, S) { const { Run } = S, r = Run.rooms.find(x => x.kind === 'fusion'); G.enterRoom(S.p, r.id, null); const D = Run.decks[1]; const m = G.makeCard('thrust'); D.push(m, G.makeCard('whirl'), G.makeCard('heavy')); m.fu = [{ id: 'slash', tr: [], col: 'R' }]; return G.runOp(1, { k: 'fuse', u: [m.u, D.find(c => c.id === 'whirl').u, D.find(c => c.id === 'heavy').u] }) ? (1 + m.fu.length) + ' 段' : '融不了'; },   // 突刺已經 2 段：沒有三融只接得上迴旋（3 段），有就迴旋、重斬都接（4 段）
+  // 翻牌的順序：照牌組翻 n 張，回傳牌的代號
+  reverse(G, S) { return drawIds(G, S, ['slash', 'heavy', 'thrust'], 6); },
+  twin(G, S) { return drawIds(G, S, ['slash', 'heavy'], 3); },
+  grow(G, S) { return drawIds(G, S, ['slash', 'heavy'], 5); },   // 第二輪起第一張多一張
+  tireless(G, S) { const { p, Run } = S; Run.decks[1] = ['slash', 'slash'].map(id => G.makeCard(id)); p.pile = []; G.vm('startCard')(p); G.vm('startCard')(p); return p.lcd; },
+  recall(G, S) { const { p, Run } = S; Run.decks[1] = ['slash', 'heavy', 'thrust'].map(id => G.makeCard(id)); p.pile = []; G.vm('drawCard')(p); G.vm('startRmb')(p, 0, 0); return G.vm('peekCards')(p, 1)[0].card.id; },
+  dashcut(G, S) { const { p, Run } = S; Run.decks[1] = ['slash', 'heavy'].map(id => G.makeCard(id)); p.pile = []; p.dashCd = 0;
+    for (let i = 0; i < 40; i++) G.stepPlayer(p, { mx: 1, my: 0, dash: i === 0, aim: 0, ax: p.x + 100, ay: p.y }, DT);
+    return G.vm('peekCards')(p, 1)[0].card.id; },   // 衝完有沒有自動翻掉一張
+  refuse(G, S) { const { Run } = S, r = Run.rooms.find(x => x.kind === 'fusion'); G.enterRoom(S.p, r.id, null); const D = Run.decks[1], mk = id => { const c = G.makeCard(id); D.push(c); return c.u; };
+    const a = [mk('whirl'), mk('toss')], b = [mk('double'), mk('toss')];
+    return [G.runOp(1, { k: 'fuse', u: a }), G.runOp(1, { k: 'fuse', u: b })].join(','); },
 };
 {
   const G = loadGame();
@@ -376,13 +584,21 @@ const UP_TESTS = {
   pile(G, S) { foe(G, 640, 500); const e2 = foe(G, 820, 500); tick(S, 60, i => ({ rmb: i === 0 })); return Math.round(dmgOf(e2)); },
   heavyram(G, S) { S.p.x = 1300; const e = foe(G, 1340, 500); tick(S, 60, i => ({ rmb: i === 0 })); return Math.round(dmgOf(e)); },
   reroll(G, S) { const x0 = S.p.x; tick(S, 30, i => (i === 0 || i === 15 ? { rmb: true, mx: 1 } : {})); return Math.round(S.p.x - x0); },
-  split(G, S) { return JSON.stringify(G.moveDef(S.p, 'bshot&').dirs || [0]); },
-  pin(G, S) { return G.moveDef(S.p, 'bshot&').stun; },
+  split(G, S) { return JSON.stringify(G.moveDef(S.p, rolledKey(G, S)).dirs || [0]); },
+  pin(G, S) { return G.moveDef(S.p, rolledKey(G, S)).stun; },
   bigpop(G, S) { return Math.round(dmgOf(pop(S, 850, 10))); },
   linger(G, S) { return pop(S, 700, 10).poison; },
   blast(G, S) { const e = foe(G, 700, 500); tick(S, 20, i => ({ rmb: i === 0 })); return Math.round(e.x - 700) > 20; },
   farpull(G, S) { S.p.hp = 50; orbAt(S, 200, 500); tick(S, 2, i => ({ rmb: i === 0 })); return Math.round(S.p.hp); },
   halo(G, S) { orbAt(S, 500, 600, 2); tick(S, 2, i => ({ rmb: i === 0 })); return S.p.armor; },
+  // 葬劍士：跳劈（準星在右邊）
+  farleap(G, S) { const x0 = S.p.x; tick(S, 40, i => ({ rmb: i === 0, ax: S.p.x + 1000, ay: 500 })); return Math.round(S.p.x - x0); },
+  heavyland(G, S) { const e = foe(G, 800, 500); tick(S, 40, i => ({ rmb: i === 0, ax: 800, ay: 500 })); return Math.round(dmgOf(e)); },
+  shockwave(G, S) { const e = foe(G, 800, 640); tick(S, 40, i => ({ rmb: i === 0, ax: 800, ay: 500 })); return Math.round(dmgOf(e)); },
+  // 掘墓人：鏟起最近的怪（在面前 640）
+  longhold(G, S) { foe(G, 640, 500); let t = 0; tick(S, 400, i => { if (S.p.recast) t = i; return { rmb: i === 0 }; }); return t > 200; },
+  hardthrow(G, S) { const e = foe(G, 640, 500); tick(S, 10, i => ({ rmb: i === 0 })); S.p.x = 1300; tick(S, 120, i => ({ rmb: i === 0, ax: 2000, ay: 500 })); return Math.round(dmgOf(e)); },
+  pry(G, S) { G.vm('spawnBoss')('mother'); const b = S.W.boss; Object.assign(b, { x: 680, y: 500, hp: 5000, maxhp: 5000, cd: 99 }); S.p.x = 680 - b.r - 40; tick(S, 10, i => ({ rmb: i === 0 })); tick(S, 10, i => ({ rmb: i === 0 })); return Math.round(dmgOf(b)); },
   walkpray(G, S) { orbAt(S, 500, 600); const x0 = S.p.x; tick(S, 15, i => ({ rmb: i === 0, mx: 1 })); return Math.round(S.p.x - x0) > 20; },
 };
 {
@@ -396,20 +612,145 @@ const UP_TESTS = {
   }
   // 升級的三選一偶爾出現；拿了就疊上去、同一個不會拿兩次；寶箱不會出現
   const S = arena(['guard']), { Run } = S, ups = new Set();
-  for (let i = 0; i < 40; i++) { S.G.vm('addLevelOffer')(1); const o = Run.offers[1].pop(); for (const c of o.list) if (c.up) ups.add(c.up); }
+  for (let i = 0; i < 300; i++) { S.G.vm('addLevelOffer')(1); const o = Run.offers[1].pop(); for (const c of o.list) if (c.up) ups.add(c.up); }
   const chest = (() => { let n = 0; for (let i = 0; i < 40; i++) { S.G.vm('addCardOffer')(1); n += Run.offers[1].pop().list.filter(c => c.up).length; } return n; })();
   Run.offers[1] = [{ k: 'card', list: [{ up: 'roar' }] }, { k: 'card', list: [{ up: 'roar' }] }];
   const pk = S.G.vm('RUN_OPS').pick; pk(1, { n: 0, c: 0 }); pk(1, { n: 0, c: 0 });
   ok('右鍵升級：升級時偶爾出現（只有自己角色的）、寶箱不會；同一個不會拿兩次', ups.size === 3 && [...ups].every(id => UPS[id].ch === 'guard') && chest === 0 && JSON.stringify(Run.ups[1]) === '["roar"]', `出現過 ${[...ups]}　寶箱 ${chest}　拿到 ${Run.ups[1]}`);
 }
 
+// ---------- 5d. 掘墓人：鏟起、卡著時左鍵一定打中、拋出去撞東西、擋子彈、王插進去 ----------
+{
+  const R0 = loadGame().CHARS.digger.rmb;
+  const S = arena(['digger']), { G, W, Run, p } = S; Run.decks[1] = [G.makeCard('dig')]; p.pile = [];
+  const e = foe(G, 640, 500), far = foe(G, 600, 900);
+  tick(S, 10, i => ({ rmb: i === 0 }));
+  const held = !!(e.held && e.held.by === 1), y0 = e.y;
+  // 往下走：鏟子上的怪跟著；往反方向揮（瞄準正下方），鏟子上那隻還是吃到
+  tick(S, 20, () => ({ my: 1, aim: 0 }));
+  const hp0 = e.hp, farHp = far.hp;
+  tick(S, 30, i => ({ lmb: i === 0, lmbP: i === 0, aim: Math.PI / 2, ax: p.x, ay: p.y + 300 }));
+  ok('鏟起：怪卡在鏟子上，走的時候跟著', held && e.y - y0 > 20, `held ${held} 跟著走 ${Math.round(e.y - y0)}`);
+  ok('卡著時左鍵：鏟子上那隻一定吃到（瞄別的方向也一樣）', e.hp < hp0 && far.hp === farHp, `鏟子上 ${Math.round(hp0 - e.hp)} 遠的 ${Math.round(farHp - far.hp)}`);
+  // 子彈打到鏟子上的怪：替人擋掉
+  tick(S, 2, () => ({ aim: 0 })); p.inv = 0; const php = p.hp, ehp = e.hp, a = Math.atan2(p.y - e.y, p.x - e.x);
+  W.eb.push({ x: e.x - Math.cos(a) * 60, y: e.y - Math.sin(a) * 60, vx: Math.cos(a) * 400, vy: Math.sin(a) * 400, r: 7, dmg: 10, life: 2, from: 0 });
+  tick(S, 20, () => ({ aim: 0 }));
+  ok('鏟子上的怪替人擋子彈（牠扣血）', p.hp === php && e.hp < ehp, `人 ${php}→${p.hp} 怪扣 ${Math.round(ehp - e.hp)}`);
+  // 再按右鍵：往準星拋出去，撞到別隻兩隻都痛
+  p.inv = 99; e.x = p.x + 40; const other = foe(G, p.x + 300, p.y), o0 = other.hp, e0 = e.hp;
+  tick(S, 1, () => ({ rmb: true, ax: p.x + 400, ay: p.y }));
+  tick(S, 60, () => ({ aim: 0 }));
+  ok('拋出去撞到別隻：兩隻都受撞擊傷害', !e.held && !p.hold && o0 - other.hp >= R0.wallDmg && e0 - e.hp >= R0.wallDmg, `拋的 ${Math.round(e0 - e.hp)} 撞到的 ${Math.round(o0 - other.hp)}`);
+  // 時間到自己拋出去；面前沒有怪放不出來
+  const S2 = arena(['digger']); foe(S2.G, 640, 500); tick(S2, 10, i => ({ rmb: i === 0 })); const on = !!S2.p.recast; tick(S2, Math.ceil((R0.hold + 0.3) * 60), () => ({}));
+  const S3 = arena(['digger']); foe(S3.G, 600, 800); tick(S3, 10, i => ({ rmb: i === 0 }));
+  ok('時間到自己拋出去；面前沒有怪放不出來', on && !S2.p.recast && S2.p.cd > 0 && S3.p.cd === 0 && !S3.p.recast, `${on} ${!!S2.p.recast} cd ${S2.p.cd.toFixed(1)} 沒怪 cd ${S3.p.cd}`);
+  // 王：插進去不會動、左鍵一定打中；走太遠拔出來（不撬）
+  const S4 = arena(['digger']), B = S4.W; S4.Run.decks[1] = [S4.G.makeCard('dig')]; S4.p.pile = [];
+  S4.G.vm('spawnBoss')('mother'); const b = B.boss; Object.assign(b, { x: 680, y: 500, hp: 5000, maxhp: 5000, cd: 99 }); S4.p.x = 680 - b.r - 40;
+  tick(S4, 10, i => ({ rmb: i === 0 })); const pinned = !!(b.held && b.held.pin);
+  const b0 = b.hp; tick(S4, 30, i => ({ lmb: i === 0, lmbP: i === 0, aim: Math.PI, ax: 0, ay: 500 }));
+  const hitBack = b0 - b.hp; const b1 = b.hp; tick(S4, 90, () => ({ mx: -1 }));
+  ok('王：鏟子插進去（王不會被拿起來），左鍵一定打中王；走遠拔出來不撬', pinned && hitBack > 0 && !b.held && !S4.p.recast && b.hp === b1, `插 ${pinned} 背對打 ${Math.round(hitBack)} 拔出 ${!b.held} 拔出時扣 ${Math.round(b1 - b.hp)}`);
+  // 被動：鏟子上有怪時受傷少
+  const hurt = withHold => { const S5 = arena(['digger']); const f = foe(S5.G, 640, 500); if (withHold) tick(S5, 3, i => ({ rmb: i === 0 })); S5.p.inv = 0; const h = S5.p.hp; S5.G.vm('hurtPlayer')(S5.p, 20, f); return h - S5.p.hp; };
+  ok('被動：鏟子上有怪時受傷 −25%', hurt(true) < hurt(false), `有 ${hurt(true)} 沒有 ${hurt(false)}`);
+}
+
+// ---------- 5e. 掘墓人的牌：掄擊、砸地（鏟子上有怪才不一樣）；掘坑、陷坑（推進坑埋住、走進去不算、王變慢、每人最多 3 個） ----------
+{
+  const K = loadGame().CFG.CARD;
+  // 掄擊：鏟子上有怪時變成掄一圈，打得到背後的怪；沒有就照扇形（背後打不到）
+  const swing = hold => { const S = arena(['digger']), { G, Run, p } = S; Run.decks[1] = [G.makeCard('swing')]; p.pile = [];
+    const e = foe(G, 640, 500), back = foe(G, 520, 500); if (hold) tick(S, 3, i => ({ rmb: i === 0 })); const b0 = back.hp;
+    tick(S, 40, i => ({ lmb: i === 0, lmbP: i === 0 })); return { back: Math.round(b0 - back.hp), held: Math.round(dmgOf(e)) }; };
+  const sw1 = swing(true), sw0 = swing(false);
+  ok('掄擊：鏟子上有怪就掄一圈（背後的也打到）；沒有就是扇形', sw1.back > 0 && sw0.back === 0, `有 ${JSON.stringify(sw1)} 沒有 ${JSON.stringify(sw0)}`);
+  // 砸地：鏟子上的怪放到前面的圓圈中間，不再卡在鏟子上
+  { const S = arena(['digger']), { G, Run, p } = S; Run.decks[1] = [G.makeCard('smash')]; p.pile = []; const e = foe(G, 640, 500);
+    tick(S, 3, i => ({ rmb: i === 0 })); const h0 = !!e.held; tick(S, 40, i => ({ lmb: i === 0, lmbP: i === 0 }));
+    ok('砸地：鏟子上的怪砸到前面放下來（不用再拋），右鍵回到冷卻', h0 && !e.held && !p.recast && !p.hold && Math.abs(e.x - (600 + 80)) < 20 && dmgOf(e) > 0, `${h0} held ${!!e.held} x ${Math.round(e.x)}`); }
+  // 掘坑：挖出坑；被推進坑的埋住（不能動），自己走進來的不算
+  const dug = () => { const S = arena(['digger']), { G, Run, p } = S; Run.decks[1] = [G.makeCard('pitdig')]; p.pile = []; tick(S, 30, i => ({ lmb: i === 0, lmbP: i === 0 })); return S; };
+  { const S = dug(), q = S.W.pits[0];
+    const pushed = foe(S.G, q.x - 60, q.y, 'mite', { stun: 0 }); pushed.kx = 900;
+    const walk = foe(S.G, q.x, q.y + 200, 'mite', { stun: 0, cd: 0 });
+    tick(S, 10); const bur = pushed.buried > 0, x0 = pushed.x; tick(S, 60); const still = Math.abs(pushed.x - x0) < 1;
+    ok('掘坑：前面挖一個坑；被推進去的怪埋住不能動、坑填掉', S.W.pits.length === 0 && bur && still && pushed.stun > 0, `坑 ${S.W.pits.length} 埋 ${bur} 不動 ${still}`);
+    const S2 = dug(), q2 = S2.W.pits[0], w = foe(S2.G, q2.x, q2.y, 'mite'); tick(S2, 5);
+    ok('自己站在坑裡（沒被推）不會埋住', !(w.buried > 0) && S2.W.pits.length === 1, `${w.buried} 坑 ${S2.W.pits.length}`); }
+  // 陷坑：沿路三個；每人最多 3 個（再挖把舊的填掉）；坑 5 秒後消失
+  { const S = arena(['digger']), { G, Run, p, W } = S; Run.decks[1] = [G.makeCard('pitline'), G.makeCard('pitdig')]; p.pile = [];
+    tick(S, 50, i => ({ lmb: i === 0, lmbP: i === 0 })); const n3 = W.pits.length; tick(S, 50, i => ({ lmb: i === 0, lmbP: i === 0 })); const n4 = W.pits.length;
+    tick(S, Math.ceil(K.pitLife * 60));
+    ok(`陷坑沿路挖 3 個；每人最多 ${K.pitMax} 個；${K.pitLife} 秒後填回去`, n3 === 3 && n4 === K.pitMax && W.pits.length === 0, `${n3} ${n4} ${W.pits.length}`); }
+  // 王：埋不住，走過坑變慢
+  const bossRun = withPit => { const S = arena(['digger']), { G, W, p } = S; G.vm('spawnBoss')('mother'); const b = W.boss; Object.assign(b, { x: 900, y: 500, hp: 5000, maxhp: 5000, cd: 99 }); p.x = 400;
+    if (withPit) W.pits.push({ id: 999, slot: 1, x: 880, y: 500, r: K.pitR, t: 0, life: 99 }); b.kx = 900; const x0 = b.x; tick(S, 20); return { moved: Math.round(x0 - b.x), buried: b.buried > 0 }; };
+  const bp = bossRun(true), bn = bossRun(false);
+  ok('王埋不住，走過坑變慢', !bp.buried && bp.moved < bn.moved, `有坑 ${JSON.stringify(bp)} 沒坑 ${JSON.stringify(bn)}`);
+}
+
+// ---------- 5f. 冰冷：疊層變慢、5 層凍住（凍完歸零）、沒再冰到幾秒後退掉；王只變慢不凍住 ----------
+{
+  const C = loadGame().CFG.STATUS.chill;
+  const walk = layers => { const S = arena(['alch']), { G } = S; const e = foe(G, 900, 500, 'mite', { stun: 0, cd: 0 }); if (layers) G.vm('hitEnemy')(e, 0, 1, { chill: layers }); const x0 = e.x; tick(S, 30); return Math.round(x0 - e.x); };
+  const w0 = walk(0), w3 = walk(3);
+  ok('冰冷：疊越多層走越慢', w3 < w0 * 0.8, `沒冰 ${w0} 冰 3 層 ${w3}`);
+  { const S = arena(['alch']), { G } = S; const e = foe(G, 900, 500, 'mite', { stun: 0 }); const hit = G.vm('hitEnemy');
+    hit(e, 0, 1, { chill: 3 }); const c3 = e.chill; hit(e, 0, 1, { chill: 2 }); const fr = e.frozen > 0 && e.stun >= C.freeze && e.chill === 0;
+    hit(e, 0, 1, { chill: 2 }); const noStack = e.chill === 0;   // 凍住的時候不再疊
+    tick(S, Math.ceil((C.freeze + 0.1) * 60)); hit(e, 0, 1, { chill: 1 }); tick(S, Math.ceil((C.keep + 0.2) * 60));
+    ok(`冰冷：${C.max} 層凍住 ${C.freeze} 秒、凍住時不疊、${C.keep} 秒沒再冰到就退掉`, c3 === 3 && fr && noStack && e.chill === 0 && !(e.frozen > 0), `${c3} 凍 ${fr} 不疊 ${noStack} 最後 ${e.chill}`); }
+  { const S = arena(['alch']), { G, W } = S; G.vm('spawnBoss')('mother'); const b = W.boss; G.vm('hitEnemy')(b, 0, 1, { chill: 9 });
+    ok('冰冷：王疊滿只會變慢、不會凍住', b.chill === C.max && !(b.frozen > 0) && G.vm('chillMul')(b) < 1, `${b.chill} ${b.frozen}`); }
+  // 冰的牌：打中的怪上冰冷（冰爆打在前面 170 的地方、冰霜扇形）
+  const ice = (id, x) => { const S = arena(['gunner']), { G, Run, p } = S; Run.decks[1] = [G.makeCard(id)]; p.pile = []; const e = foe(G, x, 500); tick(S, 60, i => ({ lmb: i === 0, lmbP: i === 0 })); return e.chill; };
+  ok('寒霜箭、冰雨：打中的怪上冰冷', ice('frost', 800) === 2 && ice('icebloom', 800) === 3, `${ice('frost', 800)} ${ice('icebloom', 800)}`);
+}
+
+// ---------- 5g. 葬劍士：跳劈跳到準星、落地砸一圈；蓄力時受傷少 ----------
+{
+  const S = arena(['great']), { G, p } = S, R0 = G.CHARS.great.rmb, e = foe(G, 800, 520), far = foe(G, 1000, 500);
+  let inv = 0; tick(S, 40, i => { if (i === 10) inv = p.dInv; return { rmb: i === 0, ax: 800, ay: 500 }; });
+  ok('跳劈：跳到準星、跳的時候不會受傷、落地砸一圈（遠的打不到）', Math.abs(p.x - 800) < 12 && inv > 0 && dmgOf(e) >= R0.quakeDmg && e.stun > 0 && dmgOf(far) === 0, `x ${Math.round(p.x)} 無敵 ${inv > 0} 傷害 ${Math.round(dmgOf(e))} 遠的 ${dmgOf(far)}`);
+  const S2 = arena(['great']); tick(S2, 40, i => ({ rmb: i === 0, ax: S2.p.x + 2000, ay: 500 }));
+  ok(`跳劈最遠 ${R0.dist}`, Math.abs(S2.p.x - 600 - R0.dist) < 12, `跳了 ${Math.round(S2.p.x - 600)}`);
+  const hurt = (ch, charging) => { const S3 = arena([ch]); S3.p.inv = 0; S3.p.charging = charging; const h = S3.p.hp; S3.G.vm('hurtPlayer')(S3.p, 20, null); return h - S3.p.hp; };
+  ok('葬劍士被動：蓄力時受傷 −30%（別的角色沒有）', hurt('great', 1) < hurt('great', 0) && hurt('blade', 1) === hurt('blade', 0), `蓄力 ${hurt('great', 1)} 沒蓄 ${hurt('great', 0)} 竊影者 ${hurt('blade', 1)}`);
+  // 蓄力中自己電腦標 charging（送給房主）
+  const S4 = arena(['great']); S4.Run.decks[1] = [S4.G.makeCard('bigcharge')]; S4.p.pile = []; let ch = 0; tick(S4, 20, () => { if (S4.p.charging) ch = 1; return { lmb: true, lmbP: true }; });
+  ok('按住蓄力時自己電腦標「蓄力中」（房主照這個減傷）', ch === 1);
+}
+
+// ---------- 5h. 帶電：受到的傷害分給身邊也帶電的怪；沒帶電的、太遠的不分；分出去的不再分 ----------
+{
+  const S = arena(['blade']), { G } = S, K = G.CFG.STATUS.shock, hit = G.vm('hitEnemy');
+  const a = foe(G, 800, 500), b = foe(G, 860, 500), c = foe(G, 800, 900), d = foe(G, 900, 500);
+  for (const e of [a, b, c]) hit(e, 0, 1, { shock: 5 });
+  hit(a, 50, 1, {});
+  ok(`帶電：打一隻，旁邊 ${K.r} 內帶電的分到 ${K.share * 100}%（太遠的、沒帶電的不分）`, Math.round(dmgOf(b)) === Math.round(50 * K.share) && dmgOf(c) === 0 && dmgOf(d) === 0 && Math.round(dmgOf(a)) === 50, `打 ${dmgOf(a)} 旁邊 ${Math.round(dmgOf(b))} 遠 ${dmgOf(c)} 沒電 ${dmgOf(d)}`);
+  ok('分出去的不再分回來（不會一直來回）', Math.round(dmgOf(a)) === 50);
+  const S2 = arena(['blade']); S2.Run.decks[1] = [S2.G.makeCard('zap')]; S2.p.pile = []; const e = foe(S2.G, 650, 500); tick(S2, 20, i => ({ lmb: i === 0, lmbP: i === 0 }));
+  tick(S2, Math.ceil((S2.G.CARDS.zap.shock + 0.2) * 60));
+  ok('雷刃：打中的怪帶電，幾秒後退掉', e.shock === 0 && S2.W.stats[1].status.shock === 1, `${e.shock} ${S2.W.stats[1].status.shock}`);
+}
+
+// ---------- 5i. 武器範圍：大劍的近戰牌範圍都比短刀的大 ----------
+{
+  const G = loadGame(), reach = ch => G.CHARS[ch].pool.map(k => G.CARDS[k]).filter(d => d.shape === 'fan').map(d => d.range);
+  const gs = reach('great'), dg = reach('blade');
+  ok('葬劍士（大劍）的扇形牌範圍都比竊影者（短刀）的大', Math.min(...gs) > Math.max(...dg), `大劍最小 ${Math.min(...gs)} 短刀最大 ${Math.max(...dg)}`);
+}
+
 // ---------- 6. 多人：隊友在自己電腦翻的牌，房主用同一份牌組查得到、算得出傷害；亂送的代號不會壞 ----------
 {
   const S = arena(['blade', 'blade']), { G, W, Run } = S, mate = W.players[1];
-  const c = card(G, 'rend'); Run.decks[2].push(c);
+  const c = card(G, 'heavy'); Run.decks[2].push(c);
   const e = foe(G, mate.x + 60, mate.y);
   G.applyAct(mate, { k: 'hit', key: 'c' + c.u, ids: [e.id], a: 0 });
-  ok('隊友的牌（易傷斬）：房主照隊友的牌組算傷害、上易傷', dmgOf(e) > 0 && e.vulnBy === 2, `傷害 ${Math.round(dmgOf(e))}，易傷 ${e.vuln}`);
+  ok('隊友的牌（重斬）：房主照隊友的牌組算傷害、上易傷', dmgOf(e) > 0 && e.vulnBy === 2, `傷害 ${Math.round(dmgOf(e))}，易傷 ${e.vuln}`);
   const c1 = Run.decks[1][0], d0 = dmgOf(e);
   G.applyAct(mate, { k: 'hit', key: 'c' + c1.u, ids: [e.id], a: 0 });
   ok('別人的牌編號不能拿來用', dmgOf(e) === d0 && G.moveDef(mate, 'c' + c1.u) === null);

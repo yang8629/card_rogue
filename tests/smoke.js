@@ -2,7 +2,7 @@
 //   平靜的房間：電腦把能做的都做掉（runAuto：拿牌、遺物、融合、休息、商店），然後選一個門走（autoDoor：先走沒去過的，都去過就去王房）
 //   一半的機會去打開密室的裂牆
 //   印出：通關幾局、打多久、走過的房間、升到幾級、每人最後的牌組和遺物、每種牌翻到幾次
-//   node smoke.js [--n=5] [--team=blade,alch,guard]
+//   node smoke.js [--n=5] [--team=blade,alch,guard] [--elite=lich]（--elite：每層的精英都換成這一隻，看打不打得過）
 //   電腦不太會躲，真人應該比較強；這裡只看「跑得完、數字合理」
 'use strict';
 const { loadGame } = require('./load');
@@ -13,6 +13,7 @@ function bot(G, p, b) {
   const { W } = G;
   const inp = { mx: 0, my: 0, dash: false, lmb: false, rmb: false, aim: p.aim, ax: p.x, ay: p.y };
   if (p.down) return inp;
+  inp.potion = p.hp < p.maxhp * 0.35;   // 快死了喝紅水瓶
   const es = G.allEnemies();
   if (!es.length) return inp;
   let e = es[0], bd = Infinity;
@@ -31,6 +32,9 @@ function bot(G, p, b) {
   if (p.char === 'blade') inp.rmb = bd < 230;
   if (p.char === 'guard') inp.rmb = bd < 200;
   if (p.char === 'gunner') inp.rmb = bd < 300;
+  if (p.char === 'great') inp.rmb = bd > 90 && bd < 250;   // 葬劍士：跳到怪身上砸
+  // 掘墓人：貼上去鏟起，卡到快沒時間才拋
+  if (p.char === 'digger') inp.rmb = p.recast && p.recast.scoop ? p.recast.t < 0.8 : bd < 90 + e.r;
   // 驅魔神官：存到 2 層以上、旁邊有人（含自己）掉了 30 血以上就祈禱
   if (p.char === 'medic') inp.rmb = G.vm('nearOrbs')(p, R0.pull).length >= 2 && W.players.some(q => !q.down && q.room === p.room && G.dist(q, p) < R0.r && q.maxhp - q.hp >= 30);
   if (p.char === 'alch') inp.rmb = dive && es.reduce((s, x) => s + (G.dist(x, p) < R0.r ? x.poison : 0), 0) >= 10;
@@ -44,28 +48,34 @@ function bot(G, p, b) {
 function calm(G, crack, p) {
   const { W } = G, r = G.roomOf(p);
   for (const q of W.players) G.runAuto(q.slot);
-  if (r.hidden && !r.revealed && crack) { const dp = G.doorPos(r.hidden); p.x = dp.x * 0.9 + 80; p.y = dp.y * 0.9 + 50; G.applyAct(p, { k: 'crack' }); }
+  if (r.hidden && !r.revealed && crack) { const dp = G.doorPos(r, r.hidden); Object.assign(p, G.vm('clampTo')(r, dp.x, dp.y, 60)); G.applyAct(p, { k: 'crack' }); }
   const d = G.autoDoor(p);
-  if (d === 'down') { p.x = G.CFG.ARENA.w / 2; p.y = G.CFG.ARENA.h / 2; G.applyAct(p, { k: 'down' }); return; }
-  const e = G.vm('doorEnd')(d), from = p.room;   // 站到走道另一頭（隔壁裡面一點）
+  if (d === 'down') { Object.assign(p, G.vm('roomMid')(r)); G.applyAct(p, { k: 'down' }); return; }
+  const e = G.vm('doorEnd')(r, d), from = p.room;   // 站到走道另一頭（隔壁裡面一點）
   for (const q of W.players) if (!q.gone && q.room === from && !q.down) { q.x = e.x; q.y = e.y; G.applyAct(q, { k: 'door', d, x: e.x, y: e.y }); }
 }
 
 const G0 = loadGame();
 let wins = 0; const times = [], ends = [], dmg = {}, assist = {}, taken = {}, heal = {}, downs = {}, played = {}, routes = [], bossLeft = [], levels = [], deckN = [];
 let lastDecks = '';
+const eliteRec = {};   // 精英：[打贏, 死在牠手上]
 for (let g = 0; g < N; g++) {
   const G = loadGame(), { W, Run } = G;
+  if (args.elite) for (const F of G.CFG.FLOORS) F.elites = [args.elite];
   G.worldStart(TEAM.map((c, i) => ({ slot: i + 1, name: c, char: c })));
   const bs = W.players.map((p, i) => ({ side: i % 2 ? 1 : -1 })), crack = g % 2 === 0;
-  let t = 0, route = '', lastRoom = -1, lastFloor = -1;
+  let t = 0, route = '', lastRoom = -1, lastFloor = -1, eliteNow = null;
   while (W.mode === 'fight' && t < 1500) {
     const lead = W.players.find(q => !q.gone) || W.players[0];
     if (lead.room !== lastRoom || Run.floor !== lastFloor) { lastRoom = lead.room; if (Run.floor !== lastFloor) { route += (route ? '｜' : ''); lastFloor = Run.floor; } route += G.ROOM_KINDS[G.roomOf(lead).kind].mark; }
     if (G.roomCalm(G.roomOf(lead)) && !lead.go && W.players.every(q => q.gone || q.room === lead.room)) calm(G, crack, lead);
     W.players.forEach((p, i) => G.stepPlayer(p, bot(G, p, bs[i]), DT));
     G.worldUpdate(DT); t += DT;
+    const er = Run.rooms.find(r => r.kind === 'elite');
+    if (er && W.room === er.id) eliteNow = [Run.floor, er.list[0][0]];
+    else if (eliteNow && G.flowDone(Run.rooms.find(r => r.kind === 'elite') || {})) { (eliteRec[eliteNow[1]] = eliteRec[eliteNow[1]] || [0, 0])[0]++; eliteNow = null; }
   }
+  if (eliteNow && !(W.result && W.result.win)) { (eliteRec[eliteNow[1]] = eliteRec[eliteNow[1]] || [0, 0])[1]++; eliteNow = null; }
   if (W.result && W.result.win) wins++;
   else if (W.boss) bossLeft.push(Math.round(100 * W.boss.hp / W.boss.maxhp) + '%');
   times.push(t); routes.push(route); levels.push(`Lv${Run.lv + 1}`); deckN.push(Run.decks[1].length);
@@ -81,6 +91,7 @@ for (let g = 0; g < N; g++) {
 console.log(`隊伍：${TEAM.join('＋')}，${N} 局：通關 ${wins}；平均 ${(times.reduce((a, b) => a + b, 0) / N).toFixed(0)} 秒；結束在：${ends.join(',')}`);
 console.log('走過的房間：' + routes.join('  '));
 if (bossLeft.length) console.log('輸在王戰時王還剩：' + bossLeft.join(' '));
+if (Object.keys(eliteRec).length) console.log('精英：' + Object.entries(eliteRec).map(([k, [w, l]]) => `${G0.ENEMIES[k].name} 贏 ${w} 輸 ${l}`).join('、'));
 console.log(`最後升到：${levels.join(' ')}；1P 最後幾張牌：${deckN.join(' ')}`);
 console.log('最後一局的牌組：');
 console.log(lastDecks);
