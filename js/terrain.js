@@ -5,26 +5,26 @@
 'use strict';
 
 const MT = CFG.MAP.tile;
-// 房型樣板：格子座標（一間 40×25 格，每格 MAP.tile）。parts 疊出地板（rect 左上右下、ell 中心和半徑）、pillars 柱子 [格x, 格y, 半徑]、
+// 房型樣板：格子座標（一間 40×25 格，每格 MAP.tile）。parts 疊出地板（rect 左上右下、ell 中心和半徑）、pillars 障礙位 [格x, 格y]（放什麼見 obstaclesOf）、grand 障礙位固定放王房大柱、
 //   fires 火盆的位置（精英、王房）、rough 邊緣要不要崩得一階一階、ring 地上畫儀式圈；正中間一定空著（房間的東西、往下一層的洞放這裡）
 const ROOM_SHAPES = {
-  hall: { parts: [['rect', 3, 2, 37, 23]], pillars: [[9.5, 7.5, 42], [30.5, 7.5, 42], [9.5, 17.5, 42], [30.5, 17.5, 42]], rough: 1 },
-  throne: { parts: [['rect', 2, 1, 38, 24], ['rect', 1, 3, 39, 22]], rough: 1, pillars: CFG.PILLARS.map(([x, y, r]) => [x / MT, y / MT, r]), fires: [[2.5, 2.5], [37.5, 2.5], [2.5, 22.5], [37.5, 22.5]] },
-  cross: { parts: [['rect', 13, 1, 27, 24], ['rect', 2, 7, 38, 18]], pillars: [[16.5, 9.5, 30], [23.5, 9.5, 30], [16.5, 15.5, 30], [23.5, 15.5, 30]], rough: 1 },
-  ell: { parts: [['rect', 3, 2, 23, 23], ['rect', 3, 12, 37, 23]], pillars: [[29.5, 17.5, 36]], rough: 1 },
-  round: { parts: [['ell', 20, 12.5, 17, 11.5]], pillars: [[12, 7.5, 32], [28, 7.5, 32], [12, 17.5, 32], [28, 17.5, 32]], rough: 1 },
-  long: { parts: [['rect', 2, 7, 38, 18], ['rect', 8, 3, 15, 7], ['rect', 25, 18, 32, 22]], pillars: [[9.5, 9.5, 28], [30.5, 9.5, 28], [9.5, 15.5, 28], [30.5, 15.5, 28]], rough: 1 },
-  grove: { parts: [['rect', 3, 2, 37, 23]], pillars: [7, 13, 27, 33].flatMap(x => [6, 12.5, 19].map(y => [x, y, 22])).filter(([x, y]) => !(y === 12.5 && (x === 7 || x === 33))), rough: 1 },   // 中間那排最外面兩根會擋在東西兩邊的通路口
-  twin: { parts: [['rect', 2, 3, 17, 22], ['rect', 23, 3, 38, 22], ['rect', 15, 9, 25, 17]], pillars: [[9.5, 8.5, 30], [30.5, 16.5, 30]], rough: 1 },
+  hall: { parts: [['rect', 3, 2, 37, 23]], pillars: [[9.5, 7.5], [30.5, 7.5], [9.5, 17.5], [30.5, 17.5], [15.5, 4.5], [24.5, 20.5]], rough: 1 },
+  throne: { parts: [['rect', 2, 1, 38, 24], ['rect', 1, 3, 39, 22]], rough: 1, pillars: CFG.PILLARS.map(([x, y]) => [x / MT, y / MT]), grand: 1, fires: [[2.5, 2.5], [37.5, 2.5], [2.5, 22.5], [37.5, 22.5]] },
+  cross: { parts: [['rect', 13, 1, 27, 24], ['rect', 2, 7, 38, 18]], pillars: [[16.5, 9.5], [23.5, 9.5], [16.5, 15.5], [23.5, 15.5]], rough: 1 },
+  ell: { parts: [['rect', 3, 2, 23, 23], ['rect', 3, 12, 37, 23]], pillars: [[29.5, 17.5]], rough: 1 },
+  round: { parts: [['ell', 20, 12.5, 17, 11.5]], pillars: [[12, 7.5], [28, 7.5], [12, 17.5], [28, 17.5]], rough: 1 },
+  long: { parts: [['rect', 2, 7, 38, 18], ['rect', 8, 3, 15, 7], ['rect', 25, 18, 32, 22]], pillars: [[9.5, 9.5], [30.5, 9.5], [9.5, 15.5], [30.5, 15.5]], rough: 1 },
+  grove: { parts: [['rect', 3, 2, 37, 23]], pillars: [7, 13, 27, 33].flatMap(x => [6, 12.5, 19].map(y => [x, y])).filter(([x, y]) => !(y === 12.5 && (x === 7 || x === 33))), rough: 1 },   // 中間那排最外面兩根會擋在東西兩邊的通路口
+  twin: { parts: [['rect', 2, 3, 17, 22], ['rect', 23, 3, 38, 22], ['rect', 15, 9, 25, 17]], pillars: [[9.5, 8.5], [30.5, 16.5]], rough: 1 },
   cave: { parts: [['ell', 12, 10, 10, 7.5], ['ell', 28, 14.5, 10.5, 8], ['ell', 20, 12.5, 7, 6]], pillars: [], rough: 1 },
   // 精英房：圓形的祭壇場，地上一圈刻紋、四周紅火盆
-  arena: { parts: [['ell', 20, 12.5, 15.5, 11]], pillars: [[14, 9.5, 30], [26, 9.5, 30], [14, 15.5, 30], [26, 15.5, 30]], fires: [[9, 5.5], [31, 5.5], [9, 19.5], [31, 19.5]], ring: 1 },
+  arena: { parts: [['ell', 20, 12.5, 15.5, 11]], grand: 1, pillars: [[14, 9.5], [26, 9.5], [14, 15.5], [26, 15.5]], fires: [[9, 5.5], [31, 5.5], [9, 19.5], [31, 19.5]], ring: 1 },
   nook: { small: 1, parts: [['rect', 13, 7, 27, 18]], pillars: [], rough: 1 },
   // 小房間（寶箱、商店、休息、融合台：只有一樣東西，不用大格）
   den: { small: 1, parts: [['ell', 20, 12.5, 9, 6.5]], pillars: [], rough: 1 },
   alcove: { small: 1, parts: [['rect', 12, 8, 28, 17], ['rect', 14, 6, 26, 19]], pillars: [], rough: 1 },
   // 大長方形（戰鬥）：幾乎整格都是地板
-  vast: { parts: [['rect', 1, 1, 39, 24]], pillars: [[10.5, 7.5, 40], [29.5, 7.5, 40], [10.5, 17.5, 40], [29.5, 17.5, 40]], rough: 1 },
+  vast: { parts: [['rect', 1, 1, 39, 24]], pillars: [[10.5, 7.5], [29.5, 7.5], [10.5, 17.5], [29.5, 17.5], [15.5, 4.5], [24.5, 20.5]], rough: 1 },
 };
 // 沒指定房型的種類從這幾種抽
 const ROOM_SHAPE_POOL = ['hall', 'cross', 'ell', 'round', 'long', 'grove', 'twin', 'cave', 'vast', 'vast'];
@@ -54,11 +54,27 @@ function roomGrid(room) {
   }
   return g;
 }
-// 柱子（房間自己的座標，像素）：翻面跟著翻
-function pillarsOf(room) {
-  const S = ROOM_SHAPES[room.shape] || ROOM_SHAPES.hall;
-  return S.pillars.map(([x, y, r]) => [(room.fx ? A.w / MT - x : x) * MT, (room.fy ? A.h / MT - y : y) * MT, r]);
+// 障礙物：foot 擋路的圓 [x, y, 半徑]（照底座；石棺、墓碑群是橫的，兩個圓並排），跟圖的錨點同一點；圖在 render.js OBS_ART
+const OBSTACLES = {
+  broken: { foot: [[0, 0, 28]] },   // 斷柱
+  coffin: { foot: [[-15, 0, 16], [15, 0, 16]] },   // 石棺
+  stones: { foot: [[-14, 0, 15], [14, 0, 15]] },   // 墓碑群
+  pile: { foot: [[0, 0, 20]] },   // 骨堆（第 2 層畫成蟲卵堆）
+  grand: { foot: [[0, 0, 36]] },   // 王房大柱
+};
+const OBS_POOL = ['broken', 'broken', 'coffin', 'stones', 'pile'];
+// 房間裡的障礙物（房間自己的座標，像素）：每個障礙位照種子抽一種、同一間不全部一樣，拿掉 0～1 個、各挪 ±1 格；grand 的房間位置固定
+//   用自己的種子（不吃 roomGrid 的亂數），各台電腦算一樣、不用傳
+function obstaclesOf(room) {
+  const S = ROOM_SHAPES[room.shape] || ROOM_SHAPES.hall, rnd = seeded((room.seed || 1) * 7 + 3), pick = () => OBS_POOL[Math.floor(rnd() * OBS_POOL.length)];
+  const L = S.pillars.map(([x, y]) => ({ x: (room.fx ? A.w / MT - x : x) * MT, y: (room.fy ? A.h / MT - y : y) * MT, kind: S.grand ? 'grand' : pick() }));
+  if (S.grand) return L;
+  if (L.length > 1 && rnd() < 0.5) L.splice(Math.floor(rnd() * L.length), 1);
+  if (L.length > 1 && L.every(o => o.kind === L[0].kind)) L[L.length - 1].kind = OBS_POOL.find(k => k !== L[0].kind);   // 拿掉之後才檢查：剩兩個也不會一樣
+  for (const o of L) { o.x += (Math.floor(rnd() * 3) - 1) * MT; o.y += (Math.floor(rnd() * 3) - 1) * MT; }
+  return L;
 }
+const pillarsOf = room => obstaclesOf(room).flatMap(o => OBSTACLES[o.kind].foot.map(([dx, dy, r]) => [o.x + dx, o.y + dy, r]));
 const firesOf = room => ((ROOM_SHAPES[room.shape] || {}).fires || []).map(([x, y]) => [(room.fx ? A.w / MT - x : x) * MT, (room.fy ? A.h / MT - y : y) * MT]);
 
 // 通路的形狀（CFG.MAP.passKinds 抽，密室那條固定 corridor）：par 先用種子抽好參數；at(u, t, N, par) 回傳第 t 格（u＝t/N，0～1 從這間到隔壁）
@@ -126,8 +142,9 @@ function terrain() {
   // 只有一格高、上下都是地板的石頭（房間崩口、通路挖完剩下的）會畫成浮在地上的一小截牆：改成地板
   for (let b = 1; b < H0 - 1; b++) for (let a = 0; a < W0; a++) { const q = b * W0 + a; if (!g[q] && g[q - W0] && g[q + W0] && pas[q - W0] < 0 && pas[q + W0] < 0) g[q] = 1; }
   const pil = {};
-  for (const r of R) { const o = roomOrg(r); pil[r.id] = pillarsOf(r).map(([x, y, rr]) => [x + o.x, y + o.y, rr]); }
-  TERR = { rooms: R, g, pas, ps, W: W0, H: H0, ox, oy, pil, flow: {}, spots: {} };
+  const obs = {};   // 畫圖用（哪一種、錨點）；pil 是擋路的圓
+  for (const r of R) { const o = roomOrg(r); obs[r.id] = obstaclesOf(r).map(b => ({ x: b.x + o.x, y: b.y + o.y, kind: b.kind })); pil[r.id] = pillarsOf(r).map(([x, y, rr]) => [x + o.x, y + o.y, rr]); }
+  TERR = { rooms: R, g, pas, ps, W: W0, H: H0, ox, oy, pil, obs, flow: {}, spots: {} };
   return TERR;
 }
 // 裂牆的位置（世界座標）：room 是藏密室的那間

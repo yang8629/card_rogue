@@ -8,7 +8,7 @@ const CFG = {
   // MAP：房間的格子。tile 每格多大；bite／bump 房型邊緣咬掉、凸出的機會；passKinds 通路形狀抽到的比重（terrain.js PASS_SHAPES）；passStyles 通路的樣子（畫面查 PASS_LOOK）
   MAP: { tile: 40, bite: 0.22, bump: 0.14, passKinds: { corridor: 2, breach: 2, cave: 2, snake: 2, twin: 1.5, funnel: 1.5 }, passStyles: ['arcade', 'rubble'] },
   VIEW: { tilt: 0.75, res: [960, 600], worldPx: 0.8, numMerge: 0.12, fusePrev: { lead: 0.4, tail: 1.2, toss: 170, gap: 46, dummies: 8 } },   // numMerge：同一隻怪幾秒內挨的好幾下合成一個數字（融合的幾段同一下打中）；fusePrev：融合台的出招動畫（出手前等幾秒、打完停幾秒、瓶子丟多遠、木樁至少隔多遠、最多幾根）
-  PILLARS: [[380, 300, 42], [1220, 300, 42], [380, 700, 42], [1220, 700, 42]],   // 場上的柱子 [x, y, 半徑]：擋人、擋子彈
+  PILLARS: [[380, 300], [1220, 300], [380, 700], [1220, 700]],   // 王房大柱的位置 [x, y]（房間座標）：擋人、擋子彈
   NET: { rate: 1 / 30, prefix: 'bossdump-proto-v3-', codeChars: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', codeLen: 4 },
   MAX_PLAYERS: 4,
   // 模擬固定每步 step 秒（每台電腦畫面快慢不同，算出來要一樣）；一幀最多補 maxLag 秒；

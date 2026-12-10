@@ -281,16 +281,16 @@ function cardArtImage(c) {
 // ---------- 遺物的圖：畫它改了牌組的什麼規則（一排小牌＋箭頭），切角的小牌當底 ----------
 //   RELIC_ART[遺物] (ctx, col)：畫在 100×100 的方格裡；_up 是右鍵升級、_potion 是紅水瓶
 const POTION_COL = '#ff5a6a';
-// 紅水瓶：圓肚子的瓶子、瓶口木塞，裡面裝半瓶以上的紅水（HUD 也用）
-function potionIcon(ctx, x, y, r, col) {
-  ctx.save();
-  ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.strokeStyle = '#f3e6da'; ctx.lineWidth = Math.max(2, r * 0.1);
-  ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2 + 0.45, Math.PI * 1.5 - 0.45); ctx.lineTo(x - r * 0.32, y - r * 1.45); ctx.lineTo(x + r * 0.32, y - r * 1.45); ctx.closePath(); ctx.fill();
-  ctx.save(); ctx.clip(); ctx.fillStyle = col; ctx.fillRect(x - r, y - r * 0.25, r * 2, r * 1.3); ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(x - r, y - r * 0.25, r * 2, r * 0.12); ctx.restore();
-  ctx.stroke();
-  ctx.fillStyle = '#b07a4a'; ctx.fillRect(x - r * 0.36, y - r * 1.75, r * 0.72, r * 0.36);
-  ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.arc(x - r * 0.45, y + r * 0.2, r * 0.14, 0, 7); ctx.fill();
-  ctx.restore();
+// 紅水瓶（畫面規範「血瓶」）：像素圖，(x, y) 是瓶子中間、k 是一格幾點；1 格黑邊、藥水血紅＋一格亮邊、骨白反光點；full＝false 是空瓶
+//   HUD 的按鈕和商店的圖示用同一張
+const FLASK = { ink: '#0a0705', cork: '#8a6a48', neck: '#c9b9a0', glass: '#3a302a', red: '#c8303a', redHi: '#e5484d', redLo: '#8e1f28', shine: '#f3e6cc' };
+function drawFlask(ctx, x, y, k, full) {
+  const R = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x + (a - 8) * k), Math.round(y + (b - 9) * k), w * k, h * k); }, C = FLASK;
+  R(4, -1, 8, 4, C.ink); R(5, 0, 6, 2, C.cork);
+  R(3, 2, 10, 3, C.ink); R(4, 2, 8, 2, C.neck);
+  R(0, 4, 16, 14, C.ink); R(1, 5, 14, 12, C.glass);
+  if (full) { R(1, 9, 14, 8, C.red); R(1, 9, 14, 1, C.redHi); R(13, 10, 1, 6, C.redLo); }
+  R(3, 6, 2, 2, C.shine);
 }
 function miniCard(ctx, x, y, col, k = 1, w = 18, h = 26) {
   ctx.save(); ctx.globalAlpha = k;
@@ -329,13 +329,6 @@ function pixelize(w, h, draw) {
   const o = out.getContext('2d'); o.imageSmoothingEnabled = false; o.drawImage(sm, 0, 0, out.width, out.height);
   return out;
 }
-// HUD 的紅水瓶：像素化過的圖（快取），(x, y) 是瓶肚中間
-const POTION_SPR = {};
-function drawPotion(ctx, x, y, r, col) {
-  const k = r + col, w = r * 2.4, h = r * 2.9;
-  const cv = POTION_SPR[k] || (POTION_SPR[k] = pixelize(w, h, c => potionIcon(c, w / 2, r * 1.7, r, col)));
-  ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(cv, x - w / 2, y - r * 1.7, w, h); ctx.restore();
-}
 function mouseIcon(ctx, x, y, col) {
   ctx.fillStyle = '#2a2017'; ctx.strokeStyle = '#d8c8b8'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.roundRect(x - 8, y - 11, 16, 22, 7); ctx.fill(); ctx.stroke();
@@ -369,7 +362,7 @@ const RELIC_ART = {
   },
   grow(ctx, col) { for (let i = 3; i >= 0; i--) miniCard(ctx, 26 + i * 8, 66 - i * 8, col, 1 - i * 0.18); miniCard(ctx, 78, 66, col, 0.4);
     ctx.fillStyle = '#fff'; ctx.font = '900 20px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('+', 66, 30); },
-  _potion(ctx, col) { potionIcon(ctx, 50, 56, 30, col); },
+  _potion(ctx) { drawFlask(ctx, 50, 52, 5, true); },
   _up(ctx, col) { ctx.save(); ctx.translate(44, 54); ctx.scale(1.9, 1.9); mouseIcon(ctx, 0, 0, col); ctx.restore(); arrow(ctx, 80, 74, 80, 26, col, 4); },
 };
 const relicArtCache = new Map();
