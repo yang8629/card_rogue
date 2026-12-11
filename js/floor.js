@@ -269,10 +269,10 @@ function gainXp(v) {
 // 還有獎勵沒選：走不出這間（走門、地圖傳送、跳洞都不行；選了或「都不要」才能走）
 const owesPick = slot => (Run.offers[slot] || []).length > 0;
 function addCardOffer(slot) { Run.offers[slot].push({ k: 'card', list: cardChoices(slot, RN.offer) }); }
-// 升級：三種不同類型（牌、寶石、強化、右鍵升級抽三種）；沒有能強化的牌不出強化、右鍵升級拿完不出；不夠三種就多出牌
+// 升級：三種不同類型（牌、寶石、強化、右鍵升級抽三種；第一次升級不出寶石：剛開局沒有會亮的孔）；沒有能強化的牌不出強化、右鍵升級拿完不出；不夠三種就多出牌
 const LVL_T = ['card', 'gem', 'upg', 'up'];
 function addLevelOffer(slot) {
-  const left = upsLeft(slot), can = ['card', 'gem', ...(deckOf(slot).some(canUpg) ? ['upg'] : []), ...(left.length ? ['up'] : [])];
+  const left = upsLeft(slot), can = ['card', ...(Run.lv > 1 ? ['gem'] : []), ...(deckOf(slot).some(canUpg) ? ['upg'] : []), ...(left.length ? ['up'] : [])];
   const ts = shuffle(can).slice(0, 3);
   while (ts.length < 3) ts.push('card');
   ts.sort((a, b) => LVL_T.indexOf(a) - LVL_T.indexOf(b));
@@ -308,7 +308,7 @@ function dyeEnd(slot, op) {
 }
 // 買了拿到什麼；回傳 false＝買不了（強化、染色要先選牌，不對就不扣錢）
 const BUY_GOT = {
-  gem: (slot, it) => { Run.gems[slot] = bagOf(slot).concat(it.id); },
+  gem: (slot, it) => giveGems(slot, [it.id]),
   upg: (slot, it, op) => upgCard(findCard(slot, op.u)),
   dye: (slot, it, op) => dyeEnd(slot, op),
   card: (slot, it) => Run.decks[slot].push(it.c),
@@ -376,7 +376,7 @@ const RUN_OPS = {
   pick(slot, op) {
     const L = Run.offers[slot], o = L && L[op.n];
     if (!o) return false;
-    if (o.k === 'gems') { Run.gems[slot] = bagOf(slot).concat(o.list.filter(Boolean)); L.splice(op.n, 1); return true; }   // 精英：全部拿
+    if (o.k === 'gems') { giveGems(slot, o.list); L.splice(op.n, 1); return true; }   // 精英：全部拿
     if (o.k === 'upg') { if (op.c !== -1 && !upgCard(findCard(slot, op.u))) return false; L.splice(op.n, 1); return true; }
     const c = o.list[op.c];
     if (o.k === 'lvl' && c) {   // 升級：選了長哪裡；牌、寶石換成三選一（排在同一個位置），強化要帶 u
@@ -386,7 +386,7 @@ const RUN_OPS = {
       if (c.t === 'up' && !upsOf(slot).includes(c.up)) Run.ups[slot].push(c.up);
     } else if (c != null) {
       if (o.k === 'relic') { if (!hasRelic(slot, c)) Run.relics[slot].push(c); }
-      else if (o.k === 'gem') Run.gems[slot] = bagOf(slot).concat(c);
+      else if (o.k === 'gem') giveGems(slot, [c]);
       else if (c.up) { if (!upsOf(slot).includes(c.up)) Run.ups[slot].push(c.up); }
       else Run.decks[slot].push(c);
     }
@@ -397,8 +397,6 @@ const RUN_OPS = {
   //   放到有寶石的孔＝互換，舊的回寶石欄。s：0 左頭、1 右頭（看得到的那一頭，翻面算進去）
   gem(slot, op) {
     const B = bagOf(slot).slice(), from = op.from || {}, to = op.to, fromBag = Number.isInteger(from.b);
-    const O = Number.isInteger(from.o) && Run.offers[slot][from.o], fromO = !!(O && O.k === 'gems' && O.list[from.i]);   // 精英的寶石：從還沒收下的卡上直接嵌
-    if (fromO) { const t = to && findCard(slot, to.u); if (!t || ![0, 1].includes(to.s) || !hasSocket(t, to.s)) return false; const old = gemsOf(t)[to.s]; setGem(t, to.s, O.list[from.i]); O.list = O.list.slice(); O.list[from.i] = null; if (old) Run.gems[slot] = B.concat(old); if (!O.list.some(Boolean)) Run.offers[slot].splice(from.o, 1); return true; }
     const src = fromBag ? null : findCard(slot, from.u), id = fromBag ? B[from.b] : src && [0, 1].includes(from.s) ? gemsOf(src)[from.s] : null;
     if (!id) return false;
     if (to === 'bag') { if (fromBag) return false; setGem(src, from.s, null); B.push(id); Run.gems[slot] = B; return true; }

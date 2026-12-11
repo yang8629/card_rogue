@@ -102,6 +102,22 @@ function litGemsOf(D) {
   return out;
 }
 const gemLit = (slot, u, side) => litGems(slot).some(x => x.u === u && x.side === side);
+// 會亮的空孔（照牌組順序）：接縫兩邊顏色對上、那一頭有孔、孔是空的
+function litHoles(D) {
+  const out = [];
+  for (let i = 0; i + 1 < D.length; i++) {
+    const a = D[i], b = D[i + 1];
+    if (!endMatch(cardEnds(a)[1], cardEnds(b)[0])) continue;
+    if (hasSocket(a, 1) && !gemsOf(a)[1]) out.push({ u: a.u, side: 1 });
+    if (hasSocket(b, 0) && !gemsOf(b)[0]) out.push({ u: b.u, side: 0 });
+  }
+  return out;
+}
+// 拿到寶石（升級、密室、精英、商店）每顆去哪：依序嵌進會亮的空孔，孔用完的進寶石欄（{ id } 沒有 u）。畫面先照這個算好飛去哪
+const gemPlan = (slot, ids) => { const H = litHoles(deckOf(slot)); return ids.map((id, i) => Object.assign({ id }, H[i] || {})); };
+function giveGems(slot, ids) {
+  for (const g of gemPlan(slot, ids)) { const c = g.u != null && findCard(slot, g.u); if (c) setGem(c, g.side, g.id); else Run.gems[slot] = bagOf(slot).concat(g.id); }
+}
 // 加起來的數字（同種疊加）：{ str, hp, def, armor, speed（已封頂）, dash, rmbcd, regen, revive, guard, charge, n 亮幾顆, fx 合成的新效果 { dashInv: 1, … } }
 const GEM_CACHE = {};
 function gemStats(slot) {

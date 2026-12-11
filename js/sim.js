@@ -442,12 +442,12 @@ const ACT_APPLY = {
     Object.assign(e, clampTo(fightRoom(), +m.x || e.x, +m.y || e.y, e.r));
     e.stun = Math.max(e.stun, 0.6); e.st = 'move'; e.t = 0;
   },
-  // 鏟起：小怪卡在鏟子上（e.held），王插進去（王的 e.held.pin）；p.hold 記著鏟到誰（受傷減免、拋的時候找牠）
+  // 鏟起：小怪卡在鏟子上（e.held），王、精英插進去（e.held.pin）；p.hold 記著鏟到誰（受傷減免、拋的時候找牠）
   scoop(p, m) {
     const R0 = moveDef(p, m.key), e = enemyById(m.id);
     if (!R0 || R0.kind !== 'scoop' || !e || e.dead || e.held || dist(e, p) > R0.reach + e.r + p.r + 60) return;
     p.hold = e.id;
-    e.held = { by: p.slot, t: 0, life: R0.hold + 0.5, pin: e === W.boss ? 1 : 0 };
+    e.held = { by: p.slot, t: 0, life: R0.hold + 0.5, pin: e === W.boss || ENEMIES[e.type].elite ? 1 : 0 };   // 王、精英拿不起來：插進去撬
     if (e.held.pin) return;
     e.kx = e.ky = 0; e.slam = null;
     hitEnemy(e, R0.dmg, p.slot, { ignoreShield: 1, stun: R0.hold + 0.5 });

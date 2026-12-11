@@ -333,7 +333,7 @@ function upgCard(c) {
   return true;
 }
 // 這個人牌組裡的某一張
-const deckOf = slot => (Run.decks && Run.decks[slot]) || [];
+const deckOf = slot => (Array.isArray(slot) ? slot : (Run.decks && Run.decks[slot]) || []);   // slot 也可以直接給一副牌（還沒開局：選角畫面的起始牌組）
 const findCard = (slot, u) => deckOf(slot).find(c => c.u === u) || null;
 const baseCard = id => ({ u: 0, id, tr: CARDS[id].tr.slice() });
 

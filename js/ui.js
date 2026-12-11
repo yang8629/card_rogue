@@ -169,15 +169,17 @@ const UI = {
       `<div class="crow${id === Lobby.myChar ? ' on' : ''}" data-char="${id}"><canvas data-portrait="${id}" data-bust="1"></canvas><b>${CHARS[id].name}</b><span>${esc(CHARS[id].brief)}</span></div>`).join('')}</div></div>`).join('');
     const stat = (n, v, max, col) => `<div class="stat"><span>${n}</span><i style="--v:${Math.round(v / max * 100)}%;--c:${col}"></i><b>${v}</b></div>`;
     // 一張一張排（第幾張＝左鍵翻的順序），最後一張的重箭數字才對
-    const L = c.start.flatMap(([k, n]) => Array(n).fill(k));
-    const deck = L.map((k, i) => `<div class="slot"><small>第 ${i + 1} 張</small>${cardHTML(baseCard(k), 'h', '', '', '', { last: i === L.length - 1, where: `第 ${i + 1} 張` })}</div>`).join('');
+    //   跟牌組面板同一排（接縫、一招的底線照 deckLinks），不能拖、不能翻面
+    const D = c.start.flatMap(([k, n]) => Array(n).fill(k)).map((k, i) => Object.assign(baseCard(k), { u: i + 1 })), lk = deckLinks(D);
+    const deck = D.map((x, i) => `<div class="slotw" data-slot="${x.u}"><span class="ord">${i ? i + 1 : '第 1 張'}</span>${cardHTML(x, 'h', '', '', '', { last: i === D.length - 1, lk: [!!lk[i - 1], !!lk[i]], where: `第 ${i + 1} 張` })}${i === D.length - 1 ? lapIcon(x) : ''}</div>`).join('');
     $('chars').innerHTML = `<div class="cs-list">${list}</div>
       <div class="cs-stage" style="--sig:${c.sig}"><div class="nm">${c.name}</div><div class="br">${CHAR_GROUPS[c.group]}・${esc(c.brief)}</div><div class="light"></div><div class="plat"></div><canvas class="hero" data-portrait="${Lobby.myChar}" data-zoom="1.4" data-foot="-0.06"></canvas></div>
       <div class="cs-info"><div class="role">${esc(c.role)}</div>${stat('血量', c.hp, maxHp, '#3fbf5f')}${stat('速度', c.speed, maxSp, '#9e9287')}
         <div class="skill"><span class="tg">右鍵</span><b>${c.rmb.name}</b><p>${esc(c.rmbText(c.rmb))}</p></div>
         <div class="skill"><span class="tg o">被動</span><p>${esc(c.passive.text())}</p></div>
-        <div class="cs-sec"><b>起始牌組</b><span>左鍵照這個順序翻，翻完回到第一張</span></div><div class="cs-deck">${deck}</div>
+        <div class="cs-sec"><b>起始牌組</b><span>左鍵照這個順序翻，翻完回到第一張</span></div><div class="hand-row cs-hand">${deck}</div><div class="hand-info">${INFO_EMPTY}</div>
         <div class="cs-pool">牌池 <b>${c.pool.length}</b> 張：升級、寶箱、商店從這裡拿（全部在圖鑑）</div></div>`;
+    markChains($('chars').querySelector('.cs-hand'), lk);
     paintPortraits($('chars'), id => id === Lobby.myChar ? '#ffd84d' : '#c8b898');   // 選中的是金色版
   },
   renderLobby() {
@@ -234,6 +236,7 @@ const UI = {
     $('joinBtn').onclick = () => { const c = $('code').value.trim(); if (c.length < 4) { $('menuMsg').textContent = '請輸入 4 碼房號'; return; } Net.join(c); this.lobby(); };
     $('code').addEventListener('keydown', e => { if (e.key === 'Enter') $('joinBtn').click(); });
     $('back').onclick = () => { Net.leave(); this.menu(); };
+    $('chars').onmouseover = e => { const box = $('chars').querySelector('.hand-info'); if (box) { const c = e.target.closest('[data-info]'); box.innerHTML = c ? c.dataset.info : INFO_EMPTY; } };   // 起始牌組：滑鼠停著寫那張的說明
     $('chars').onclick = e => {
       const c = e.target.closest('[data-char]'); if (!c) return;
       Lobby.myChar = c.dataset.char; Lobby.sendMine(); this.renderChars(); this.renderLobby();

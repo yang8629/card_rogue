@@ -201,6 +201,22 @@ function flyImg(src, a, b, sec) {
   Object.assign(g.style, { left: B.x + 'px', top: B.y + 'px', width: B.w + 'px', height: B.h + 'px' });
   setTimeout(() => g.remove(), sec * 1000 + 20);
 }
+// 拿到寶石（要在 runDo 之前叫：照現在的牌組 gemPlan 算好去哪，送出後孔就滿了）：一顆一顆飛（0.2 秒、隔 0.1 秒）；飛進會亮的孔：孔閃一下、那張牌上方「嵌進來了」0.8 秒；孔用完的飛進寶石欄
+//   from：每顆從哪飛（陣列照順序，或同一個位置）
+function gemsGo(ids, from) {
+  gemPlan(Net.mySlot, ids).forEach((g, i) => setTimeout(() => {
+    const a = Array.isArray(from) ? from[i] || from[0] : from, b = g.u != null ? rectOf(`[data-sock="${g.u},${g.side}"]`) : rectOf(`.gem32[data-gem="${g.id}"]`);
+    if (!a || !b) return;
+    flyGem(g.id, a, b);
+    if (g.u != null) setTimeout(() => { gemFlash(g.u, g.side); gemTag(g.u); }, 200);
+  }, i * 300));
+}
+function gemTag(u) {
+  const o = rectOf(`.slotw[data-slot="${u}"] .ord`); if (!o) return;
+  const t = fxLayer('div', 'gem-in'); t.textContent = '嵌進來了';
+  Object.assign(t.style, { left: o.x + o.w / 2 + 'px', top: o.y + 'px' });
+  setTimeout(() => t.remove(), 800);
+}
 // 嵌上那一下：孔閃一下白（0.1 秒）；那條接縫亮著的話骨白橋也亮一下
 function gemFlash(u, s) {
   const k = document.querySelector(`#panel [data-sock="${u},${s}"]`);
@@ -248,9 +264,13 @@ const RoomUI = {
   },
   close() {
     if (!this.on) return;
-    this.gemDragCancel(); this.dragEnd(true);   // 拖到一半關掉：拿著的寶石、牌放回去
+    this.gemDragCancel(); this.dragEnd(true); this.altarDrop(null);   // 拖到一半關掉：拿著的寶石、牌放回去
     const L = Run.offers[Net.mySlot] || [], gi = L.findIndex(o => o.k === 'gems');   // 拿到寶石：沒嵌的關掉時自動進寶石欄
-    if (gi >= 0) { const at = rectOf('.gemcard'), ids = L[gi].list.filter(Boolean); runDo({ k: 'pick', n: gi, c: 0 }); if (at) for (const id of ids) flyGem(id, at, { x: at.x, y: innerHeight - 120, w: 32, h: 32 }); }
+    if (gi >= 0) {   // 面板要關了：嵌進孔的在角色頭上寫一行，進寶石欄的照舊飛到左下
+      const at = rectOf('.gemslab .gs i'), plan = gemPlan(Net.mySlot, L[gi].list), me = playerBySlot(Net.mySlot);
+      runDo({ k: 'pick', n: gi, c: 0 });
+      plan.forEach((g, i) => { if (g.u == null) { if (at) flyGem(g.id, at, { x: at.x, y: innerHeight - 120, w: 32, h: 32 }); } else if (me) Fx.num({ x: me.x, y: me.y - 70 - i * 22, v: `嵌進 ${cardName(findCard(Net.mySlot, g.u))}`, c: '#f3e6cc', life: 1.2 }); });
+    }
     this.on = false; this.obj = null;
     $('panel').style.display = 'none'; R.cv.style.cursor = 'none';
   },
@@ -455,9 +475,14 @@ const RoomUI = {
       return ['升級：選一個長', more.trim(), '', `<div class="picks lvl">${items}</div><button class="btn" data-pick="0,-1">都不要</button>`];
     }
     // 寶石：三選一（升級、密室）／精英三顆全部拿（可以直接拖到牌的孔，關掉面板自動收下）
-    if (o.k === 'gem' || o.k === 'gems') {
-      const all = o.k === 'gems', items = o.list.map((id, i) => !id ? '<div class="pick"><div class="card l gemcard used"></div></div>' : `<div class="pick"${all ? '' : ` data-pick="0,${i}"`}>${gemTile(id, all ? `data-ogem="0,${i}"` : '')}${all ? '' : key(i)}</div>`).join('');
-      return [all ? '拿到寶石' : '選一顆寶石', all ? `可以直接拖到牌的孔${more}` : more.trim(), '', `<div class="picks">${items}</div><button class="btn" data-pick="0,${all ? 0 : -1}">${all ? '收下' : '都不要'}</button>`];
+    // 精英的寶石：一整塊石板（全部拿，不做成能單選的卡）；按哪裡都是全部拿走
+    if (o.k === 'gems') {
+      const n = o.list.length, cells = o.list.map(id => `<div class="gs" data-info="${esc(gemInfo(id))}"><i><img src="${gemURL(id, 64)}" alt=""></i><b>${GEMS[id].name}</b><span>${esc(shortLine(GEMS[id].text()))}</span></div>`).join('');
+      return ['拿到寶石', more.trim(), '', `<div class="plate gemslab" data-pick="0,0">${cells}</div><button class="btn" data-pick="0,0">${n > 1 ? `全部拿走（${n} 顆）` : '拿走'}</button>`];
+    }
+    if (o.k === 'gem') {
+      const items = o.list.map((id, i) => `<div class="pick" data-pick="0,${i}">${gemTile(id, '')}${key(i)}</div>`).join('');
+      return ['選一顆寶石', more.trim(), '', `<div class="picks">${items}</div><button class="btn" data-pick="0,-1">都不要</button>`];
     }
     const hasUp = o.list.some(c => c.up);
     const items = o.list.map((c, i) => c.up
@@ -483,7 +508,7 @@ const RoomUI = {
     const hov = !sel[1] && main && this.hoverU != null && this.hoverU !== main.u ? findCard(me, this.hoverU) : null, sub = sel[1] || hov;
     const rc = main && sub ? fuseRecipe(main, [sub]) : null;
     const col = rc ? null : sel[1] ? this.fuseCol : sub ? fuseSuggest(main, sub) || ['B', 'Y', 'R'].find(k => canFuse(main, [sub], k)) : null;
-    const slot = (c, label) => `<div class="slot${c ? ' full' : ''}"><div class="s-label">${label}</div>${c ? cardHTML(c, 'm', `data-card="${c.u}"`, '', '', { where: label }) : '<div class="s-empty">點一張牌</div>'}</div>`;
+    const slot = (c, label) => `<div class="slot${c ? ' full' : ''}" data-aslot="${label === '主牌' ? 0 : 1}"><div class="s-label">${label}</div>${c ? cardHTML(c, 'm', `data-card="${c.u}"`, '', '', { where: label }) : '<div class="s-empty">點一張牌</div>'}</div>`;
     const why = k => k === 'R' ? '蓄力這類牌接不了紅：沒時間蓄' : '黃的一組只能有一種出手方式';
     const cols = rc ? '<div class="fcols rc">特別配方：<br>換特性</div>' : `<div class="fcols${sel[1] && this.fuseCol ? ' has' : ''}">${Object.keys(LINKS).map(k => {
       const can = !main || !sub || canFuse(main, [sub], k);
@@ -597,12 +622,14 @@ const RoomUI = {
     else if (d.pick) {
       const [n, c] = d.pick.split(',').map(Number), o = (Run.offers[me] || [])[n], it = o && o.list && o.list[c];
       if (o && o.k === 'lvl' && it && it.t === 'upg') this.upgFrom = { n, c };   // 升級選了強化：先選一張牌
+      else if (o && o.k === 'gems') { const at = [...document.querySelectorAll('#panel .gemslab .gs i')].map(x => x.getBoundingClientRect()), ids = o.list.slice(); gemsGo(ids, at); runDo({ k: 'pick', n, c }); }
+      else if (o && o.k === 'gem' && it) { const at = b.getBoundingClientRect(); gemsGo([it], at); runDo({ k: 'pick', n, c }); }
       else runDo({ k: 'pick', n, c });
     }
     else if (d.upgx) { const F = this.upgFrom; this.upgFrom = null; if (F && F.c == null && F.g == null) runDo({ k: 'pick', n: F.n, c: -1 }); }   // 密室的強化不要了／其他退回
-    else if (d.good) { const g = +d.good, S = Run.shops[myRoom().id], it = S && S.goods[me][g]; if (!it) return false; if (it.k === 'upg') this.upgFrom = { g }; else if (it.k === 'dye') this.smash = { buy: g, pick: null }; else runDo({ k: 'buy', g }); }
+    else if (d.good) { const g = +d.good, S = Run.shops[myRoom().id], it = S && S.goods[me][g]; if (!it) return false; if (it.k === 'upg') this.upgFrom = { g }; else if (it.k === 'dye') this.smash = { buy: g, pick: null }; else { const at = b.getBoundingClientRect(), ok = canBuy(me, it); if (ok && it.k === 'gem') gemsGo([it.id], at); runDo({ k: 'buy', g }); } }
     else if (d.buy) runDo({ k: 'buy', n: +d.buy });
-    else if (d.ware) runDo({ k: 'buy', w: +d.ware });
+    else if (d.ware) { const S = Run.shops[myRoom().id], it = S && S.wares[+d.ware], at = b.getBoundingClientRect(), ok = it && canBuy(me, it); if (ok && it.k === 'gem') gemsGo([it.id], at); runDo({ k: 'buy', w: +d.ware }); }
     else if (d.warp) { runDo({ k: 'warp', to: +d.warp }); this.warp = { to: +d.warp, t: performance.now() }; return false; }   // 地圖等人到了新房間才關（隊友要等房主回覆）
     else if (d.rest) runDo({ k: 'rest', v: d.rest });
     return true;
@@ -682,16 +709,58 @@ const RoomUI = {
     this.refresh();
   },
 
+  // 融合台拖曳（選牌融合時）：主牌、副牌拖到另一格＝互換、拖到別處＝拿下來；包包的牌拖到一格＝放上去（已經在另一格就互換）
+  initAltarDrag() {
+    $('panel').addEventListener('pointerdown', e => {
+      const c = e.button === 0 && this.pickMode === 'fuse' && e.target.closest('[data-aslot] .card[data-card], .hand-row .card[data-card]');
+      if (!c) return;
+      e.preventDefault();
+      this.altarDrop(null);
+      this.adrag = { u: +c.dataset.card, onAltar: !!c.closest('[data-aslot]'), el: c, x0: e.clientX, y0: e.clientY, on: false };
+    });
+    addEventListener('pointermove', e => {
+      const d = this.adrag;
+      if (!d) return;
+      if (!e.buttons) return this.altarDrop(null);
+      if (!d.on) {
+        if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 6) return;
+        const r = d.el.getBoundingClientRect();
+        Object.assign(d, { on: true, dx: e.clientX - r.left, dy: e.clientY - r.top, ghost: document.createElement('div') });
+        d.ghost.className = 'drag-ghost'; d.ghost.style.width = r.width + 'px'; d.ghost.appendChild(d.el.cloneNode(true)); document.body.appendChild(d.ghost);
+        document.body.classList.add('dragging'); $('tip').style.display = 'none';
+      }
+      d.ghost.style.left = e.clientX - d.dx + 'px'; d.ghost.style.top = e.clientY - d.dy + 'px';
+      const hot = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-aslot]');
+      document.querySelectorAll('#panel [data-aslot]').forEach(x => x.classList.toggle('hot', x === hot));
+    });
+    addEventListener('pointerup', e => this.altarDrop(e));
+    addEventListener('pointercancel', () => this.altarDrop(null));
+  },
+  altarDrop(e) {
+    const d = this.adrag;
+    this.adrag = null;
+    if (!d || !d.on) return;
+    d.ghost.remove(); document.body.classList.remove('dragging');
+    this.dragged = true; setTimeout(() => { this.dragged = false; }, 0);
+    if (e) {
+      const t = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-aslot]'), k = t ? +t.dataset.aslot : -1, S = this.sel.slice(), i = S.indexOf(d.u);
+      if (k >= 0 && i !== k) { if (i >= 0) [S[i], S[k]] = [S[k], S[i]]; else S[k] = d.u; }
+      else if (k < 0 && d.onAltar) S.splice(i, 1);
+      this.sel = S.filter(u => u != null);
+      const [a, b] = this.sel.map(x => findCard(Net.mySlot, x)); this.fuseCol = a && b ? fuseSuggest(a, b) : null; this.hoverU = null;
+    }
+    this.refresh();
+  },
+
   // 拖寶石：寶石欄的、孔裡的都能拿起來。放到孔＝嵌上（有寶石就互換）、孔裡的放回寶石欄＝拿下來、寶石欄的放到敲碎台＝準備敲碎
   initGemDrag() {
     $('panel').addEventListener('pointerdown', e => {
       if (e.button !== 0 || this.smash || this.pickMode) return;
-      const t = e.target.closest('.gem32[data-bag], .sock.has[data-sock], [data-ogem]');
+      const t = e.target.closest('.gem32[data-bag], .sock.has[data-sock]');
       if (!t) return;
       const me = Net.mySlot;
       let from, id;
-      if (t.dataset.ogem != null) { const [o, i] = t.dataset.ogem.split(',').map(Number); from = { o, i }; id = ((Run.offers[me] || [])[o] || { list: [] }).list[i]; }   // 精英的寶石：直接從卡上拖
-      else if (t.dataset.bag != null) { from = { b: +t.dataset.bag }; id = bagOf(me)[from.b]; }
+      if (t.dataset.bag != null) { from = { b: +t.dataset.bag }; id = bagOf(me)[from.b]; }
       else { const [u, s] = t.dataset.sock.split(',').map(Number), c = findCard(me, u); from = { u, s }; id = c && gemsOf(c)[s]; }
       if (!id) return;
       e.preventDefault(); e.stopPropagation();
@@ -788,6 +857,7 @@ const RoomUI = {
       if (this.click(b)) { Sfx.play('ui'); this.refresh(); }
     });
     this.initDrag();
+    this.initAltarDrag();
     this.initGemDrag();
     // 選獎勵：1～3
     addEventListener('keydown', e => {

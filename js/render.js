@@ -670,23 +670,25 @@ function drawObstacle(ctx, o, bare) {
 // 碎掉剩下的（畫在地板那層，人踩過去蓋住它）：那張圖只留最下面 stub 格、拿掉亮面、壓暗，上面散幾塊碎石
 const RUBBLE = {
   fly: { n: 20, sp: 260, size: [6, 10], g: 1500, up: 0.2, stay: 0.3, fade: 0.3 },   // 碎的那一下：幾顆、往外速度、幾格大、重力、幾秒到最高、落地停幾秒、縮幾秒
-  stub: { broken: 8, grand: 8, coffin: 5, stones: 4, bones: 3, eggs: 3 }, dark: 0.85, bits: [5, 7], bitSize: [4, 8], spread: 1.4,
+  stub: { broken: 8, grand: 8, coffin: 5, stones: 4, bones: 3, eggs: 3 }, dark: 0.85, bits: [5, 7], bitSize: [4, 8], spread: [0.7, 1.4],
+  // 有底座的照底座重畫成矮的（兩階都留、正面＋頂面＋黑邊，總高 stub）；沒寫的照原圖裁最下面 stub 格
+  art: { grand(g, L) { const { box } = obsPen(g, L); box(-29, -3, 58, 3, 2); box(-25, -6, 50, 1, 2); } },
 };
 const darken = (c, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
 function drawRubble(ctx, o) {
   if (!o) return;
   const P = CFG.VIEW.worldPx, [k, L0] = obsArt(o), A = OBS_ART[k], d = obsDrop(o.kind), fi = Run.floor % FLOOR_LOOK.length, U = RUBBLE;
   const L = {}; for (const key in L0) L[key] = /^#[0-9a-f]{6}$/i.test(L0[key]) ? darken(L0[key], U.dark) : L0[key];
-  L.rimHi = L.rim; L.faceLit = L.face;
-  const r0 = Math.max(...OBSTACLES[o.kind].foot.map(f => Math.hypot(f[0], f[1]) + f[2])) * U.spread * P, h = hash2(Math.round(o.x), Math.round(o.y), 11);
+  L.rimHi = L.rim;
+  const r0 = Math.max(...OBSTACLES[o.kind].foot.map(f => Math.hypot(f[0], f[1]) + f[2])) * P, h = hash2(Math.round(o.x), Math.round(o.y), 11);
   ctx.save(); upright(ctx, o.x, o.y);
   blit(ctx, spriteOf(`rubble|${k}|${fi}|${Math.round(o.x)},${Math.round(o.y)}`, (A.h + d + 8) / (2 * P), g => {
     g.translate(0, d / P);
-    g.save(); g.beginPath(); g.rect(-200, -U.stub[k] / P, 400, 400); g.clip(); A.draw(g, L); g.restore();
+    if (U.art[k]) U.art[k](g, L); else { g.save(); g.beginPath(); g.rect(-200, -U.stub[k] / P, 400, 400); g.clip(); A.draw(g, L); g.restore(); }
     const n = U.bits[0] + Math.floor(h * (U.bits[1] - U.bits[0] + 1));
     for (let i = 0; i < n; i++) {
-      const a = hash2(i, Math.round(o.x), 12) * 7, rr = Math.sqrt(hash2(i, Math.round(o.y), 13)) * r0, z = Math.round(U.bitSize[0] + hash2(i, 7, 14) * (U.bitSize[1] - U.bitSize[0]));
-      const x = Math.round(Math.cos(a) * rr), y = Math.round(Math.sin(a) * rr * CFG.VIEW.tilt) - Math.round(U.stub[k] / 2);
+      const a = (i + h + 0.3 * hash2(i, 5, 12)) / n * Math.PI * 2, rr = r0 * (U.spread[0] + (U.spread[1] - U.spread[0]) * hash2(i, 6, 13)), z = Math.round(U.bitSize[0] + hash2(i, 7, 14) * (U.bitSize[1] - U.bitSize[0]));   // 平均分在四周（不疊），半徑 spread 倍
+      const x = Math.round(Math.cos(a) * rr), y = Math.round(Math.sin(a) * rr * CFG.VIEW.tilt) - 2;
       g.fillStyle = i % 2 ? L.face : L.rim; g.fillRect((x - z / 2) / P, (y - z / 2) / P, z / P, z / P);
     }
   }), o.x, o.y);
@@ -1101,8 +1103,9 @@ function drawPlayer(ctx, p, mine, dt) {
   for (const an of mineA) drawSlash(ctx, p, an.part ? an : e, an);
   drawPrep(ctx, p, e, mine);
   if (mine) drawBreath(ctx, p, e);
-  // 鏟子插在王身上：畫一條鏟柄連過去（走太遠會拔出來）
-  if (W.boss && W.boss.held && W.boss.held.pin && W.boss.held.by === p.slot) { const b = viewPos(W.boss); ctx.strokeStyle = INK; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.strokeStyle = '#7a5a34'; ctx.lineWidth = 3.5; ctx.stroke(); }
+  // 鏟子插在王、精英身上：畫一條鏟柄連過去（走太遠會拔出來）
+  const pinT = [W.boss, ...W.enemies].find(x => x && x.held && x.held.pin && x.held.by === p.slot);
+  if (pinT) { const b = viewPos(pinT); ctx.strokeStyle = INK; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.strokeStyle = '#7a5a34'; ctx.lineWidth = 3.5; ctx.stroke(); }
   if (p.armor > 0) { ctx.strokeStyle = 'rgba(236,225,216,0.7)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(e.x, e.y, p.r + 8, 0, 7); ctx.stroke(); }
   ctx.save(); upright(ctx, e.x, e.y);
   if (p.str > 0) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, e.x, e.y, '#ff5a5a', 20, 0.35 + 0.1 * Math.sin(W.t * 8)); ctx.globalCompositeOperation = 'source-over'; }

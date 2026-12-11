@@ -44,10 +44,18 @@ await page.click('#solo');
 await page.click(`[data-char="${CH}"]`); await wait(300);
 // 選角色同一個畫面：左名單、中站台、右說明（牌池只寫張數）；網頁不能捲、出發固定在最下面
 const lobby = await page.evaluate(() => { const L = document.getElementById('lobby'), go = document.getElementById('go').getBoundingClientRect();
-  return { name: document.querySelector('.cs-stage .nm').textContent, pool: +document.querySelector('.cs-pool b').textContent, deckDmg: [...document.querySelectorAll('.cs-deck .c-dmg')].map(b => b.textContent).join(','), scroll: L.scrollHeight > L.clientHeight + 1, goInView: go.bottom <= innerHeight }; });
+  return { name: document.querySelector('.cs-stage .nm').textContent, pool: +document.querySelector('.cs-pool b').textContent, deckDmg: [...document.querySelectorAll('.cs-hand .c-dmg')].map(b => b.textContent).join(','), scroll: L.scrollHeight > L.clientHeight + 1, goInView: go.bottom <= innerHeight }; });
 note('選角色', lobby);
 if (lobby.scroll || !lobby.goInView) note('錯誤', '選角色畫面會捲動，或出發按鈕在畫面外');
 await shot('2_選角色');
+{ // 起始牌組：牌組面板那一排（接縫、一招底線），滑鼠停著下面寫說明；只截右欄
+  const r = await page.evaluate(() => { const c = document.querySelector('.cs-hand .card'), b = document.querySelector('.cs-info').getBoundingClientRect(), q = c.getBoundingClientRect(); return { x: q.x + q.width / 2, y: q.y + q.height / 2, clip: { x: b.x, y: b.y, width: b.width, height: b.height } }; });
+  await page.mouse.move(r.x, r.y); await wait(150);
+  await page.screenshot({ path: path.join(OUT, '2b_選角_起始牌組.png'), clip: r.clip });
+  const d = await page.evaluate(() => ({ cards: document.querySelectorAll('.cs-hand .slotw').length, info: !!document.querySelector('.cs-info .hand-info .hi-head'), flip: document.querySelectorAll('.cs-hand .flip').length }));
+  note('選角起始牌組', d); if (!d.cards || !d.info || d.flip) note('錯誤', '選角的起始牌組沒畫出來、滑過沒有說明，或出現翻面鈕');
+  await page.mouse.move(10, 10);
+}
 await page.click('#go'); await wait(1200);
 await shot('3_起點');
 // 地面圖集（每層一張）：之後換手繪圖的範本
@@ -313,12 +321,34 @@ await visit('fusion', '7_融合台', async () => {
   for (const u of pickU) { await page.evaluate(u => document.querySelector(`[data-card="${u}"]`).click(), u); await wait(100); }
   if (await page.evaluate(() => !RoomUI.fuseCol)) { await page.evaluate(() => document.querySelector('[data-fcol="Y"]').click()); await wait(100); }
   await shot('7b_融合預覽');
+  { // 融合台拖曳：主牌拖到副牌那格＝互換（拖到一半截一張）
+    const pt = await page.evaluate(() => { const c = q => { const r = document.querySelector(q).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }; return { a: c('[data-aslot="0"] .card'), b: c('[data-aslot="1"] .card'), sel: RoomUI.sel.slice() }; });
+    await page.mouse.move(pt.a.x, pt.a.y); await page.mouse.down(); await page.mouse.move(pt.a.x + 30, pt.a.y, { steps: 3 }); await page.mouse.move(pt.b.x, pt.b.y, { steps: 6 }); await wait(80);
+    await shot('7c_融合台_拖曳中');
+    await page.mouse.up(); await wait(150);
+    const after = await page.evaluate(() => RoomUI.sel.slice());
+    note('融合台拖曳互換', { before: pt.sel, after });
+    if (after.join() !== pt.sel.slice().reverse().join()) note('錯誤', '融合台主牌拖到副牌沒有互換');
+    await page.evaluate(() => { RoomUI.sel.reverse(); const [a, b] = RoomUI.sel.map(u => findCard(1, u)); RoomUI.fuseCol = fuseSuggest(a, b) || (canFuse(a, [b], 'Y') ? 'Y' : null); RoomUI.refresh(); }); await wait(100);   // 換回去，照原本的流程融
+  }
   const can = await page.evaluate(() => !!document.querySelector('[data-fuse]:not(.dis)'));
   if (can) await page.evaluate(() => document.querySelector('[data-fuse]').click());
   await wait(200);
   note('融合', await page.evaluate(() => ({ deck: deckOf(1).map(c => cardName(c) + (c.tr.length ? '[' + traitNames(c).join('・') + ']' : '')).join('、'), used: !!myRoom().used[1] })));
   if (!can) note('錯誤', '融合台挑不到融得了的兩張');
 });
+{ // 精英的寶石：一整塊石板、全部拿走；有會亮的空孔就飛進去、那張牌上「嵌進來了」
+  const st = await page.evaluate(() => { const D = deckOf(1); D[0].e = ['-', 'R']; D[0].fl = 0; D[1].e = ['R', '-']; D[1].fl = 0; for (const c of D.slice(2)) c.e = ['-', '-']; for (const c of D) delete c.g; Run.gems[1] = []; Run.offers[1] = [{ k: 'gems', list: ['str', 'hp', 'speed'] }]; Run.changed(); RoomUI.open(); return gemPlan(1, ['str', 'hp', 'speed']).map(g => g.u != null); });
+  await wait(300);
+  const sl = await page.evaluate(() => { const r = document.querySelector('#panel .gemslab .gs').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  await page.mouse.move(sl.x, sl.y); await wait(150); await shot('9g_精英寶石');
+  await page.evaluate(() => [...document.querySelectorAll('#panel [data-pick="0,0"]')].pop().click());
+  await wait(120); await shot('9h_寶石飛進孔'); await wait(330); await shot('9i_嵌進來了');
+  const got = await page.evaluate(() => ({ on: deckOf(1).slice(0, 2).map(c => gemsOf(c).join('|')), bag: Run.gems[1].slice(), left: Run.offers[1].length, btn: document.querySelector('#panel .btn') && document.querySelector('#panel .btn').textContent }));
+  note('精英寶石全部拿', { plan: st, got });
+  if (got.on.join(' ') !== '|str hp|' || got.bag.join() !== 'speed') note('錯誤', '精英寶石沒有照順序嵌進會亮的空孔');
+  await wait(900); await page.keyboard.press('Escape'); await wait(200);
+}
 await visit('rest', '8_休息', async () => {
   const n0 = await page.evaluate(() => deckOf(1).length);
   await page.evaluate(() => document.querySelector('[data-mode="rest"]').click()); await wait(100);

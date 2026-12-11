@@ -110,7 +110,8 @@
   .cs-info .tg { display: inline-block; margin-right: 10px; padding: 0 8px; font-size: 12px; font-weight: 900; line-height: 20px; color: #0d0a07; background: #f3e6cc; } .cs-info .tg.o { color: #f3e6cc; background: none; box-shadow: inset 0 0 0 1px #f3e6cc; }
   .cs-info .skill b { font-family: "Noto Serif TC", serif; font-size: 18px; color: #f3e6cc; } .cs-info .skill p { margin: 6px 0 0; font-size: 14px; line-height: 1.6; color: #ece0d6; }
   .cs-sec { display: flex; gap: 12px; align-items: baseline; margin-top: 4px; } .cs-sec b { font-family: "Noto Serif TC", serif; font-size: 18px; color: #f3e6cc; } .cs-sec span { font-size: 13px; color: #9e9287; }
-  .cs-deck { display: flex; gap: 14px; } .cs-deck .slot { width: 150px; display: flex; flex-direction: column; align-items: center; gap: 4px; } .cs-deck .slot small { font-size: 12px; font-weight: 700; color: #9e9287; }
+  .cs-info .cs-hand { justify-content: start; max-height: none; overflow: visible; padding-left: 0; } .cs-info .cs-hand .card { cursor: default; }   /* 起始牌組：牌組面板那排，不能拖 */
+  .cs-info .hand-info { margin-top: 0; min-height: 96px; }
   .cs-pool { font-size: 14px; color: #9e9287; } .cs-pool b { font-size: 16px; color: #f3e6cc; }
   .l-foot { left: 40px; right: 40px; top: 812px; display: flex; justify-content: space-between; align-items: center; }
   #team { display: flex; gap: 10px; }
@@ -292,6 +293,11 @@
   .st-r.prev { box-shadow: inset 0 0 0 1px #ffd84d; margin: 0 -6px; padding: 0 6px; } .st-r.prev em { color: #ff8a3d; } .st-r.prev em .old { font-style: normal; color: #9e9287; }
   .st-c { display: flex; align-items: center; gap: 10px; min-height: 24px; font-size: 13px; color: #ece0d6; } .st-c img { width: 16px; height: 16px; image-rendering: pixelated; flex: none; } .st-t { font-size: 12px; color: #f3e6cc; margin: 2px 0; }
   .st-note { margin-top: 4px; font-size: 13px; color: #ff8a3d; }
+  .gemslab { display: flex; cursor: pointer; padding: 16px 0; --cut: 10px; } .gemslab:hover { box-shadow: inset 0 0 0 2px #9F7F63; }   /* 精英的寶石：一整塊，滑鼠停著整塊銅框（不是金框） */
+  .gemslab .gs { width: 168px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px 14px; text-align: center; } .gemslab .gs + .gs { border-left: 1px solid #3A2E24; }
+  .gemslab .gs i { display: grid; place-items: center; width: 76px; height: 76px; background: #16100c; box-shadow: inset 2px 2px 0 #0a0705, inset -2px -2px 0 #4a3e32; } .gemslab .gs img { image-rendering: pixelated; display: block; }
+  .gemslab .gs b { font-family: "Noto Serif TC", serif; font-size: 20px; font-weight: 900; color: #f3e6cc; letter-spacing: 2px; } .gemslab .gs span { font-size: 12px; color: #9e9287; line-height: 1.4; }
+  .gem-in { position: fixed; z-index: 1001; pointer-events: none; transform: translateX(-50%); font-size: 12px; font-weight: 900; color: #0d0a07; background: #f3e6cc; padding: 0 8px; height: 18px; line-height: 18px; }   /* 寶石自動嵌進孔：那張牌上方 0.8 秒 */
   .gem-fly { position: fixed; z-index: 1000; pointer-events: none; image-rendering: pixelated; transition: left .2s ease-out, top .2s ease-out, width .2s, height .2s; }   /* 飛回寶石欄、飛回原位 */
   .gem-bit { position: fixed; z-index: 1000; width: 6px; height: 6px; pointer-events: none; box-shadow: 0 0 0 1px #0a0705; transition: transform .35s steps(4), opacity .35s steps(4); }   /* 敲碎的碎塊 */
   .card .sock.flash img { filter: brightness(0) invert(1); } .slotw .cj .bridge.flash::before { background: #fff; }   /* 嵌上閃白、橋亮一下 */
@@ -301,7 +307,7 @@
   .pick .ttag { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); z-index: 3; padding: 0 8px; font-size: 12px; font-weight: 900; font-style: normal; line-height: 18px; color: #0d0a07; background: #f3e6cc; white-space: nowrap; }
   .card.pickt { align-items: center; justify-content: flex-start; text-align: center; cursor: pointer; } .card.pickt .pt-art { height: 120px; display: grid; place-items: center; margin-top: 18px; } .card.pickt .pt-card { width: 64px; height: 92px; image-rendering: pixelated; } .card.pickt .c-feel { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   .card.pickt .pt-slot { display: grid; place-items: center; width: 76px; height: 76px; background: #16100c; box-shadow: inset 2px 2px 0 #0a0705, inset -2px -2px 0 #4a3e32; } .card.pickt img { image-rendering: pixelated; display: block; }
-  .card.pickt .c-feel { display: block; } .card.pickt .gtag { margin: -2px 0 2px; } .card.gemcard.used { opacity: .3; cursor: default; } .card.gemcard[data-ogem] { cursor: grab; }
+  .card.pickt .c-feel { display: block; } .card.pickt .gtag { margin: -2px 0 2px; }
   .card .upv { display: none; } .slotw:hover .card .upv { display: inline; } .card .upv em { font-style: normal; color: #FF8A3D; }   /* 強化選牌：滑鼠停著那張寫「12 → 16」 */
   .upg-stage { display: flex; align-items: center; gap: 22px; } .upg-stage img { width: 72px; height: 72px; image-rendering: pixelated; }
   .shop-mine { display: flex; flex-direction: column; gap: 12px; align-items: center; } .shop-mine .shelf { gap: 12px; } .shop-mine .card.h { width: 120px; }   /* 跟牌組一起放不下橫排：牌一排、下面 2×2 商品格 */ .shelf.wares:has(.good) { display: grid; grid-template-columns: repeat(3, 200px); gap: 8px 12px; } .ware:has(.good) { gap: 4px; } .good .r-art { width: 56px; height: 56px; } .goods { display: grid; grid-template-columns: repeat(2, 200px); gap: 8px 12px; }
@@ -352,7 +358,7 @@
   .btn.on { box-shadow: inset 0 0 0 3px var(--gold); }
   .shop-ops { display: flex; gap: 10px; align-items: center; } .shop-ops .why { font-size: 13px; color: #e5484d; }
   .altar { display: flex; align-items: center; gap: 16px; }
-  .slot { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .slot { display: flex; flex-direction: column; align-items: center; gap: 8px; } .slot[data-aslot] .card[data-card] { cursor: grab; } .slot.hot { outline: 2px dashed #f3e6cc; outline-offset: 4px; }   /* 融合台：拖牌經過的那一格 */
   .s-label { font-size: 18px; font-weight: 900; color: #fff; text-align: center; letter-spacing: 2px; } .s-label small { display: block; font-size: 12px; color: var(--dim); letter-spacing: 0; font-weight: 700; }
   .s-empty { width: 150px; height: 214px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 13px; color: var(--dim); border: 2px dashed #605041; }
   .s-empty.bad { color: #ff5470; border-color: #ff547088; font-size: 18px; font-weight: 900; }

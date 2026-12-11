@@ -567,7 +567,13 @@ const MODE_TESTS = {
     G.vm('takeCard')(1, c.u); ok('刪牌：兩頭沒鎖住的寶石回寶石欄，鎖在牌裡的跟著牌沒了', Run.gems[1].slice().sort().join() === 'def,hp', Run.gems[1].join()); }
   { Run.gems[1] = []; const r = Run.rooms.find(x => x.kind === 'elite'); G.vm('ROOM_STEPS').reward.start(r);
     const o1 = Run.offers[1].find(o => o.k === 'gems'); G.vm('RUN_OPS').pick(1, { n: Run.offers[1].indexOf(o1), c: 0 });
-    ok(`精英：每人 ${G.CFG.GEM.elite} 顆寶石，收下全部進寶石欄`, Run.gems[1].length === G.CFG.GEM.elite && Run.offers[2].some(o => o.k === 'gems' && o.list.length === G.CFG.GEM.elite)); }
+    ok(`精英：每人 ${G.CFG.GEM.elite} 顆寶石，全部拿（嵌進孔＋寶石欄）`, G.vm('gemCount')(1).bag + G.vm('gemCount')(1).on >= G.CFG.GEM.elite && !Run.offers[1].some(o => o.k === 'gems') && Run.offers[2].some(o => o.k === 'gems' && o.list.length === G.CFG.GEM.elite)); }
+  { // 拿到寶石直接嵌：會亮的空孔（接縫顏色對上、孔空著）照順序嵌，孔用完的進寶石欄；沒有會亮的空孔全部進寶石欄
+    const give = ends => { Run.decks[1] = ends.map(e => mk('slash', e)); Run.gems[1] = []; G.vm('giveGems')(1, ['str', 'hp', 'def']); return { on: Run.decks[1].map(c => G.vm('gemsOf')(c).join('|')).join(' '), bag: Run.gems[1].join() }; };
+    const lit = give([['-', 'R'], ['R', 'B']]), none = give([['-', 'R'], ['B', 'B']]);
+    ok('拿到寶石：先嵌進會亮的空孔（前一張右頭、後一張左頭），多的進寶石欄；沒有會亮的孔全部進寶石欄', lit.on === '|str hp|' && lit.bag === 'def' && none.on === '| |' && none.bag === 'str,hp,def', JSON.stringify([lit, none]));
+    Run.decks[1] = [mk('slash', ['-', 'R']), mk('slash', ['R', 'B'])]; Run.gems[1] = []; Run.offers[1] = [{ k: 'gem', list: ['speed', 'hp', 'def'] }]; G.vm('RUN_OPS').pick(1, { n: 0, c: 0 });
+    ok('選一顆寶石（升級、密室）也直接嵌', G.vm('gemsOf')(Run.decks[1][0])[1] === 'speed' && !Run.gems[1].length); }
   const gone = ['breathcut', 'gbreath', 'breathvial', 'breathstaff', 'bspade'];
   ok('刪掉的牌（調息斬、調息劈、調息杖、調息鏟、回氣瓶）和特性（回氣、充能）不會再出現', gone.every(id => !G.CARDS[id]) && !G.TRAITS.breath && !G.TRAITS.charge && Object.values(G.CHARS).every(C => C.pool.every(id => G.CARDS[id])) && Object.values(G.CARDS).every(c => !(c.tr || []).some(t => !G.TRAITS[t])));
 }
@@ -630,7 +636,7 @@ const MODE_TESTS = {
   const S = arena(['blade', 'blade']), G = S.G, { p, Run, W } = S, q = W.players[1], R = G.vm('RUN_OPS'), RN = G.CFG.RUN, P = RN.price;
   ok(`經驗：每一級要 ${RN.xp.base}、${RN.xp.base + RN.xp.grow}、${RN.xp.base + 2 * RN.xp.grow}…`, G.vm('xpNeed')(0) === 18 && G.vm('xpNeed')(1) === 20 && G.vm('xpNeed')(2) === 22);
   // 升級三選一：三種一定不一樣；沒能強化的牌不出強化；右鍵升級拿完不出；不夠三種多出牌
-  { let diff = true, noUpg = true, noUp = true, fill = true;
+  { let diff = true, noUpg = true, noUp = true, fill = true; Run.lv = 2;
     for (let k = 0; k < 60; k++) {
       Run.offers[1] = []; Run.ups[1] = []; Run.decks[1] = [card(G, 'slash'), card(G, 'heavy')]; G.vm('addLevelOffer')(1);
       const t = Run.offers[1][0].list.map(x => x.t); if (new Set(t).size !== 3) diff = false;
@@ -638,6 +644,9 @@ const MODE_TESTS = {
       Run.offers[1] = []; Run.ups[1] = Object.keys(G.vm('RMB_UPS')).filter(id => G.vm('RMB_UPS')[id].ch === 'blade'); G.vm('addLevelOffer')(1);
       const t3 = Run.offers[1][0].list.map(x => x.t); if (t3.includes('up')) noUp = false; if (t3.join() !== 'card,card,gem') fill = false;
     }
+    let first = 0, later = 0;
+    for (let k = 0; k < 60; k++) for (const lv of [1, 2]) { Run.lv = lv; Run.offers[1] = []; Run.ups[1] = []; G.vm('addLevelOffer')(1); if (Run.offers[1][0].list.some(x => x.t === 'gem')) lv === 1 ? first++ : later++; }
+    ok('第一次升級不出寶石（60 次 0 次）；之後的升級會出', first === 0 && later > 0, [first, later]);
     ok('升級三選一：三個類型都不一樣（60 次）', diff); ok('沒有能強化的牌就不出強化；右鍵升級拿完就不出', noUpg && noUp); ok('不夠三種就多出牌（只剩牌、寶石 → 牌、牌、寶石）', fill); }
   { Run.offers[1] = [{ k: 'lvl', list: [{ t: 'card' }, { t: 'gem' }, { t: 'upg' }] }]; R.pick(1, { n: 0, c: 0 }); const a = Run.offers[1][0];
     Run.offers[1] = [{ k: 'lvl', list: [{ t: 'card' }, { t: 'gem' }, { t: 'upg' }] }]; R.pick(1, { n: 0, c: 1 }); const b = Run.offers[1][0];
@@ -819,6 +828,10 @@ const UP_TESTS = {
   const b0 = b.hp; tick(S4, 30, i => ({ lmb: i === 0, lmbP: i === 0, aim: Math.PI, ax: 0, ay: 500 }));
   const hitBack = b0 - b.hp; const b1 = b.hp; tick(S4, 90, () => ({ mx: -1 }));
   ok('王：鏟子插進去（王不會被拿起來），左鍵一定打中王；走遠拔出來不撬', pinned && hitBack > 0 && !b.held && !S4.p.recast && b.hp === b1, `插 ${pinned} 背對打 ${Math.round(hitBack)} 拔出 ${!b.held} 拔出時扣 ${Math.round(b1 - b.hp)}`);
+  // 精英跟王一樣：插進去、不卡在鏟子上（不能拋）；小怪照舊鏟起來
+  const scoop = type => { const S6 = arena(['digger']); const f = foe(S6.G, 640, 500, type); tick(S6, 10, i => ({ rmb: i === 0 })); return { pin: !!(f.held && f.held.pin), held: !!f.held }; };
+  const el = scoop('butcher'), mob = scoop();
+  ok('精英：鏟子插進去（拿不起來、不能拋）；小怪照舊卡在鏟子上', el.pin && mob.held && !mob.pin, JSON.stringify([el, mob]));
   // 被動：鏟子上有怪時受傷少
   const hurt = withHold => { const S5 = arena(['digger']); const f = foe(S5.G, 640, 500); if (withHold) tick(S5, 3, i => ({ rmb: i === 0 })); S5.p.inv = 0; const h = S5.p.hp; S5.G.vm('hurtPlayer')(S5.p, 20, f); return h - S5.p.hp; };
   ok('被動：鏟子上有怪時受傷 −25%', hurt(true) < hurt(false), `有 ${hurt(true)} 沒有 ${hurt(false)}`);
