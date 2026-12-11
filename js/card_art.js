@@ -414,4 +414,21 @@ const crackedURL = (id, s = 32) => GEM_URL[`c${id}${s}`] ||= gemCv(s, g => {
     g.fillStyle = GEM_INK; g.fillRect(x + 1, y + 1, 1, 1); g.fillStyle = GEM_BONE; g.fillRect(x, y, 1, 1);
   }
 });
+// 兩顆合成（規範第十二節）：骨白框；同一類整顆那類的顏色、不同類左上主牌那顆／右下副牌那顆的類別色斜切；中間骨白四角星（1 點黑邊）
+function drawLocked(g, x, y, s, a, b) {
+  const c = Math.round(s / 5);
+  gemOct(g, x, y, s, c, GEM_INK); gemOct(g, x + 1, y + 1, s - 2, c - 1, GEM_BONE);
+  const A = GEM_CATS[GEMS[a].cat].col, B = GEM_CATS[GEMS[b].cat].col, n = s - 4, x0 = x + 2, y0 = y + 2;
+  gemOct(g, x0, y0, n, Math.max(0, c - 1), GEM_INK); gemOct(g, x0 + 1, y0 + 1, n - 2, Math.max(0, c - 2), B);
+  g.fillStyle = A;
+  for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) {
+    const inside = Math.min(i - 1, n - 2 - i) + Math.min(j - 1, n - 2 - j) >= c - 2;
+    if (inside && i + j < n - 1) g.fillRect(x0 + i, y0 + j, 1, 1);
+  }
+  const STAR = ['...X...', '...X...', '..XXX..', 'XXXXXXX', '..XXX..', '...X...', '...X...'];
+  const sx = Math.floor(x + s / 2) - 3, sy = Math.floor(y + s / 2) - 3;
+  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) gemPix(g, STAR, sx + dx, sy + dy, 1, GEM_INK);
+  gemPix(g, STAR, sx, sy, 1, GEM_BONE);
+}
+const pairURL = (a, b, s = 16) => GEM_URL[`P${a}${b}${s}`] ||= gemCv(s, g => drawLocked(g, 0, 0, s, a, b));
 const hammerURL = () => GEM_URL.hammer ||= gemCv(24, g => gemPix(g, PX_HAMMER, 0, 0, 2, '#f3e6cc'));

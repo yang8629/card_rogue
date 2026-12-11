@@ -395,10 +395,11 @@ function fuseRecipe(main, subs) {
 function fuseResult(main, subs, col) {
   const rc = fuseRecipe(main, subs);
   if (rc) { const rcp = RECIPES[rc]; return { id: main.id, tr: [rcp.add, ...main.tr.filter(t => t !== rcp.drop)], rc, fu: main.fu || [], e: null }; }
-  const fu = (main.fu || []).slice();
-  let right = cardEnds(main)[1];
-  for (const s of subs) { fu.push({ id: s.id, tr: s.tr.slice(), col }, ...(s.fu || [])); right = cardEnds(s)[1]; }
-  return { id: main.id, tr: main.tr.slice(), rc: main.rc || null, fu, e: [cardEnds(main)[0], right] };
+  const fu = (main.fu || []).map(f => Object.assign({}, f));
+  let right = cardEnds(main)[1], gl = gemsOf(main)[0], gr = gemsOf(main)[1];
+  // 寶石：前一張右頭、這張左頭的兩顆鎖進接縫那一段（兩顆就合成，js/gems.js）；左頭照主牌、右頭照最後一張副牌
+  for (const s of subs) { const seam = [gr, gemsOf(s)[0]].filter(Boolean); fu.push(Object.assign({ id: s.id, tr: s.tr.slice(), col }, seam.length ? { g: seam } : null), ...(s.fu || []).map(f => Object.assign({}, f))); right = cardEnds(s)[1]; gr = gemsOf(s)[1]; }
+  return { id: main.id, tr: main.tr.slice(), rc: main.rc || null, fu, e: [cardEnds(main)[0], right], g: gl || gr ? [gl, gr] : null };
 }
 // 融好的牌一路接下去，出招方式有沒有撞到（紅後面接蓄力這類、黃的一組兩種出招方式）
 function fuseModesOk(r) {

@@ -178,8 +178,10 @@ function hurtPlayer(p, dmg, src) {
   if (p.charging) dmg *= passiveOf(p).chargeHurt || 1;   // 葬劍士（被動）
   if (W.zones.some(z => dist(z, p) < z.r)) dmg *= CFG.CARD.zoneCut;   // 站在聖域裡
   dmg *= haste(gemStats(p.slot).def + guardNear(p));   // 防禦寶石、附近隊友的隊友防禦寶石：×100/(100+防禦)
-  const absorbed = Math.min(p.armor, dmg);
+  const absorbed = Math.min(p.armor, dmg), GF = gemStats(p.slot).fx, GK = CFG.GEM.combo;
   p.armor -= absorbed; dmg -= absorbed;
+  if (absorbed > 0 && p.armor <= 0 && GF.armorStr) giveStr(p, 1, p.slot);   // 合成（防禦＋傷害）：護甲被打光那一下力量 +1 層
+  if (GF.hurtCd && !(p.hurtCdT > W.t)) { p.hurtCdT = W.t + GK.rmbHurtEvery; giveTo(p, p, 'cd', GK.rmbHurtCd); }   // 合成（防禦＋右鍵）
   p.hp -= dmg; p.inv = CFG.PLAYER.hitInv;
   W.stats[p.slot].taken += dmg;
   emitFx({ k: 'hurt', s: p.slot, x: Math.round(p.x), y: Math.round(p.y), v: Math.round(dmg), arm: absorbed > 0 ? 1 : 0 });
@@ -187,6 +189,12 @@ function hurtPlayer(p, dmg, src) {
   if (p.hp <= 0) {
     p.hp = 0; p.down = true; p.rev = 0; p.act = null; W.stats[p.slot].downs++;
     emitFx({ k: 'down', s: p.slot, x: Math.round(p.x), y: Math.round(p.y) });
+    // 合成：自己倒地 → 附近隊友 +護甲（防禦＋幫隊友）；隊友倒地 → 附近有（傷害＋幫隊友）的人力量 +層
+    for (const q of alivePlayers()) {
+      if (q === p || q.room !== p.room || dist(q, p) > CFG.CARD.giftR) continue;
+      if (GF.downArmor) q.armor = Math.min(S.armor.max, (q.armor || 0) + GK.downArmor);
+      if (gemStats(q.slot).fx.mateStr) giveStr(q, GK.mateDownStr, q.slot);
+    }
   }
   return true;
 }
@@ -202,6 +210,7 @@ function pushPlayer(p, fx, fy, speed) {
 //   give(隊友, 給的人) 回傳畫面上寫的字；own：這個東西在隊友自己電腦算（連擊、右鍵冷卻），要照 OWN_FX.gift 改
 const GIFTS = {
   chain: { own: 1, give: q => { q.chain = Math.min(CFG.CARD.chainMax, (q.chain || 0) + 1); return `連擊 ${q.chain}`; } },
+  cdclear: { own: 1, give: q => { q.cd = 0; return '右鍵冷卻清掉'; } },
   cd: { own: 1, give: (q, by, v) => { q.cd = Math.max(0, (q.cd || 0) - v); return `右鍵 -${+v.toFixed(1)} 秒`; } },   // 充能寶石：給隊友；回氣寶石：給自己（v：少幾秒）
 };
 // ---------- 牌的效果（牌的底層：docs/開發規定.md「牌的底層」）----------
@@ -385,6 +394,7 @@ const ACT_APPLY = {
     const G = main && !String(m.key).startsWith('rmb') ? gemStats(p.slot) : null;
     if (G && G.regen) giveTo(p, p, 'cd', G.regen);
     if (G && G.charge) giveNear(p, o, 'cd', G.charge);
+    if (String(m.key).startsWith('rmb') && gemStats(p.slot).fx.rmbStr) giveStr(p, Math.min(CFG.GEM.combo.rmbStrMax, got.length), p.slot);   // 合成（傷害＋右鍵）
   },
   // 黃的一組打完：每隻怪吃組裡擊退最大的那張（hits：[[怪, 代號]]）
   kb(p, m) {
@@ -466,6 +476,15 @@ const ACT_APPLY = {
     if (D.blast) for (const e of foesOf(p)) if (dist(e, p) <= r) hitEnemy(e, 0, p.slot, { kb: D.blast, from: p, ignoreShield: 1 });
   },
   dash() {},
+  // 合成（移動＋幫隊友）：衝刺穿過隊友 → 兩人各 +護甲；同一個隊友隔一段時間才再給（房主記 p.passT）
+  pass(p, m) {
+    const q = playerBySlot(m.s), K = CFG.GEM.combo, at = posOf(p, m);
+    if (!q || q === p || q.down || q.gone || q.room !== p.room || Math.hypot(q.x - at.x, q.y - at.y) > 140 || !gemStats(p.slot).fx.pass) return;
+    p.passT = p.passT || {};
+    if (p.passT[q.slot] > W.t) return;
+    p.passT[q.slot] = W.t + K.passCd;
+    for (const x of [p, q]) { x.armor = Math.min(S.armor.max, (x.armor || 0) + K.passArmor); emitFx({ k: 'gift', g: 'armor', s: x.slot, by: p.slot, txt: `護甲 +${K.passArmor}`, x: Math.round(x.x), y: Math.round(x.y) }); }
+  },
   // 衝撞自己撞到牆、柱子、墓碑：震一圈，撞到的墓碑碎掉
   quake(p, m) {
     const D = moveDef(p, m.key || 'rmb'), at = posOf(p, m);
@@ -525,7 +544,7 @@ const ACT_APPLY = {
 };
 // 只有人在打架那間才算的招（打中、引爆）：剛走出去的那台電腦可能還送過來
 //   丟出去的（lob）不在這裡：哪間都丟得出去，飛到牆就停（lobLand），落在打架那間裡面才打得到怪
-const FIGHT_ACTS = new Set(['hit', 'kb', 'detonate', 'fx', 'quake', 'scoop', 'drop']);
+const FIGHT_ACTS = new Set(['hit', 'kb', 'detonate', 'fx', 'quake', 'scoop', 'drop', 'pass']);
 function applyAct(p, m) {
   if (!p || p.down || p.gone || W.mode !== 'fight' || !m || !ACT_APPLY[m.k]) return;
   if (FIGHT_ACTS.has(m.k) && p.room !== W.room) return;
@@ -604,7 +623,9 @@ function stepPlayer(p, inp, dt) {
     if (hasRelic(p.slot, 'sidestep')) { if (cut === 'go') p.combo.skip = 1; else skipCard(p); emitLocal({ k: 'skip', s: p.slot, x: Math.round(p.x), y: Math.round(p.y) }); }
     p.bufD = 0; p.hitStop = 0;
     const rush = passiveOf(p).rush; if (rush) p.rushT = D.time + rush[0];   // 竊影者（被動）：衝刺完一小段時間出招加快
-    p.dashT = D.time; p.dashCd = D.cd * haste(gemStats(p.slot).dash); p.dInv = D.inv;   // 衝刺急速寶石
+    const GF = gemStats(p.slot).fx;
+    p.dashT = D.time; p.dashCd = D.cd * haste(gemStats(p.slot).dash); p.dInv = GF.dashInv ? Math.max(D.inv, CFG.GEM.combo.dashInv) : D.inv;   // 衝刺急速寶石；合成（移動＋防禦）衝刺無敵加長
+    p.snap = GF.dashSnap ? 1 : 0; p.passed = {};   // 合成（移動＋傷害）：停下後第一下沒有準備動作；（移動＋幫隊友）這次衝刺穿過了誰
     p.dashA = l > 0.1 ? Math.atan2(my, mx) : p.aim;
   }
   if (p.act && p.act.kind === 'hold') p.act.held = !!inp.lmb;
@@ -624,7 +645,11 @@ function stepPlayer(p, inp, dt) {
   stepLater(p, stop ? 0 : dt);
   // 速度：衝刺 > 招式自帶的位移（突進斬、紅踏過去）> 走路（出招時走路變慢；藍的喘、藍的喘裡先開始蓄的不慢）
   let vx, vy;
-  if (p.dashT > 0) { vx = Math.cos(p.dashA) * D.speed; vy = Math.sin(p.dashA) * D.speed; }
+  if (p.dashT > 0) {
+    vx = Math.cos(p.dashA) * D.speed; vy = Math.sin(p.dashA) * D.speed;
+    // 合成（移動＋幫隊友）：衝刺穿過隊友（自己電腦看到碰到），房主給兩人護甲
+    if (p.passed && gemStats(p.slot).fx.pass) for (const q of alivePlayers()) if (q !== p && q.room === p.room && !p.passed[q.slot] && dist(q, p) < p.r + q.r + 6) { p.passed[q.slot] = 1; report(p, { k: 'pass', s: q.slot, x: Math.round(p.x), y: Math.round(p.y) }); }
+  }
   else if (p.act && p.act.moveT && p.act.t < p.act.moveT) { const k = stop ? 0 : 1; vx = p.act.vx * k; vy = p.act.vy * k; }
   else { const slow = p.act && !(C.passive && C.passive.noSlow) && !comboBlue(p) && !(p.act.wait > p.act.t); const sp = rooted(p) ? 0 : C.speed * (1 + gemStats(p.slot).speed) * (slow ? P.actSlow : 1); vx = mx * sp; vy = my * sp; }   // 盜墓遊俠（被動）出招不減速；祈禱、架勢、硬直時不能動
   p.vx = vx; p.vy = vy;
@@ -791,7 +816,8 @@ function strikeBeat(p, keys) {
   if (col === 'R' && cb.tgt) { const e = enemyById(cb.tgt); if (e && !e.dead && e.hp > 0 && foesOf(p).includes(e)) { tgt = e; a = angTo(p, W.viewPos(e)); } }
   const back = segs[0].def.back;
   if (back) a += Math.PI;
-  const H = Math.max(...segs.map(sg => sg.def.hitAt)), hitAt = H * (col === 'R' ? CFG.LINK.redWind : 1);
+  const H = Math.max(...segs.map(sg => sg.def.hitAt)), hitAt = p.snap ? 0 : H * (col === 'R' ? CFG.LINK.redWind : 1);   // snap：合成（移動＋傷害）衝刺後第一下
+  p.snap = 0;
   const br = (segs.reduce((v, sg) => v + sg.def.cancel, 0) - H) * (1 - CFG.LAP.red * (p.lapR || 0));
   const cancel = hitAt + br, dur = cancel + Math.max(...segs.map(sg => sg.def.dur - sg.def.cancel));
   p.act = { kind: 'card', key: segs[0].key, def: segs[0].def, segs, t: 0, hitAt, cancel, dur, a, done: false, tgt: tgt && tgt.id };
@@ -909,6 +935,7 @@ function startRmb(p, mx, my) {
   const R0 = rmbDef(p, n), a = p.aim, S0 = RMB_START[R0.kind];
   if (S0.ok && !S0.ok(p, R0)) { emitLocal({ k: S0.no, s: p.slot, x: Math.round(p.x), y: Math.round(p.y) }); return; }
   p.cd = R0.cd * (passiveOf(p).cdMul || 1) * haste(gemStats(p.slot).rmbcd);   // 祕術師（被動）；右鍵急速寶石
+  if (gemStats(p.slot).fx.rmbDash) p.dashCd = Math.max(0, p.dashCd - CFG.GEM.combo.rmbDash);   // 合成（移動＋右鍵）
   p.load = 0;
   S0.go(p, R0, a, mx, my, key);
   if (hasRelic(p.slot, 'recall')) resetPile(p);
@@ -1243,7 +1270,11 @@ function updateRevive(dt) {
     const helpers = alivePlayers().filter(q => q.room === p.room && dist(q, p) < R0.r);
     const rate = Math.max(1, ...helpers.map(q => passiveOf(q).revive || 1)) * (1 + helpers.reduce((v, q) => v + gemStats(q.slot).revive, 0)), hp = Math.max(R0.hp, ...helpers.map(q => passiveOf(q).reviveHp || 0));   // 救人寶石：旁邊每個人的加起來
     p.rev = helpers.length ? p.rev + rate * dt / R0.time : Math.max(0, p.rev - dt / R0.time);
-    if (p.rev >= 1) { p.down = false; p.rev = 0; p.hp = p.maxhp * hp; p.inv = R0.inv; emitFx({ k: 'revive', s: p.slot, x: Math.round(p.x), y: Math.round(p.y), rm: p.room }); }
+    if (p.rev >= 1) {
+      p.down = false; p.rev = 0; p.hp = p.maxhp * hp; p.inv = R0.inv; emitFx({ k: 'revive', s: p.slot, x: Math.round(p.x), y: Math.round(p.y), rm: p.room });
+      const by = helpers.filter(q => gemStats(q.slot).fx.reviveCd);   // 合成（右鍵＋幫隊友）：救起時兩人右鍵冷卻清掉
+      if (by.length) { giveTo(p, by[0], 'cdclear'); for (const q of by) giveTo(q, q, 'cdclear'); }
+    }
   }
 }
 

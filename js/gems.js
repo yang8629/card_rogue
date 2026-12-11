@@ -2,7 +2,7 @@
 // ---------- 寶石（步驟 3）----------
 //   孔：牌每一頭有顏色就有一個孔（空白頭沒有；染色後就有）。寶石存在牌上 c.g = [左頭, 右頭]（照牌沒翻面時的兩頭存，翻面時寶石跟著那一頭換邊）
 //   亮：戰鬥外排好的牌組裡，相鄰兩張顏色對上（不管一招幾張、不管誰能接在後面；最後一張不接第一張），那條接縫兩邊孔裡的寶石亮
-//       融好的牌裡面的接縫：融的時候主牌右頭、副牌左頭的寶石鎖進那一段（fu[].g），永遠亮
+//       融好的牌裡面的接縫：融的時候主牌右頭、副牌左頭的寶石鎖進那一段（fu[].g），永遠亮、拿不下來；兩顆就合成（步驟 4：gemPair）
 //   寶石欄 Run.gems[slot]：沒嵌的放這裡，不限數量、不亮；不能送隊友。寶石不屬於任何角色
 //   數字在 CFG.GEM（每顆約等於角色強 8%，docs/平衡.md；同種疊加）。gemStats(slot) 照牌組算：牌組在 Run 裡同步，每台電腦算得一樣
 const GEM_CATS = {   // 五類（照這個順序排：寶石欄、說明）
@@ -49,6 +49,32 @@ const GEMS = {
     '....XXXX....', '...XXX......', '..XXX.......', '.XXX........', '.XX.........', '............'] },
 };
 const GEM_IDS = Object.keys(GEMS);
+// 合成的新效果（不同類的兩顆）：照兩類排好的名字查（gemPair）；數字在 CFG.GEM.combo，接在 sim.js（找 fx.名字）
+const GK = () => CFG.GEM.combo;
+const GEM_COMBO = {
+  'def+move': { k: 'dashInv', text: () => `衝刺無敵 ${CFG.PLAYER.dash.inv} → ${GK().dashInv} 秒` },
+  'atk+move': { k: 'dashSnap', text: () => '衝刺停下後的第一下沒有準備動作' },
+  'move+rmb': { k: 'rmbDash', text: () => `按右鍵時衝刺冷卻立刻 −${GK().rmbDash} 秒` },
+  'move+ally': { k: 'pass', text: () => `衝刺穿過隊友，兩人各 +${GK().passArmor} 護甲（同一個隊友 ${GK().passCd} 秒一次）` },
+  'atk+def': { k: 'armorStr', text: () => '護甲被打光的那一下，力量 +1 層' },
+  'def+rmb': { k: 'hurtCd', text: () => `被打到時右鍵冷卻 −${GK().rmbHurtCd} 秒（每 ${GK().rmbHurtEvery} 秒最多一次）` },
+  'def+ally': { k: 'downArmor', text: () => `自己倒地時，${CFG.CARD.giftR} 內隊友 +${GK().downArmor} 護甲` },
+  'atk+rmb': { k: 'rmbStr', text: () => `右鍵打中的每隻怪，力量 +1 層（一次最多 ${GK().rmbStrMax} 層）` },
+  'atk+ally': { k: 'mateStr', text: () => `${CFG.CARD.giftR} 內隊友倒地時，自己力量 +${GK().mateDownStr} 層` },
+  'rmb+ally': { k: 'reviveCd', text: () => '救起隊友時，兩人右鍵冷卻清掉' },
+};
+const CAT_ORDER = Object.keys(GEM_CATS);
+// 兩顆寶石合成：{ same 同一類 | combo 新效果的表項 }
+function gemPair(a, b) {
+  const A = GEMS[a].cat, B = GEMS[b].cat;
+  if (A === B) return { same: true };
+  return { combo: GEM_COMBO[[A, B].sort((x, y) => CAT_ORDER.indexOf(x) - CAT_ORDER.indexOf(y)).join('+')] };
+}
+// 合成的說明（牌腳、融合預覽）
+function pairText(a, b) {
+  const P = gemPair(a, b);
+  return P.same ? `${GEMS[a].name}＋${GEMS[b].name} → 同一類：兩顆的數字都 ×${CFG.GEM.same}` : `${GEMS[a].name}＋${GEMS[b].name} → 兩個都留，再加：${P.combo.text()}`;
+}
 const gemSort = (a, b) => Object.keys(GEM_CATS).indexOf(GEMS[a].cat) - Object.keys(GEM_CATS).indexOf(GEMS[b].cat) || GEM_IDS.indexOf(a) - GEM_IDS.indexOf(b);
 const bagOf = slot => (Run.gems && Run.gems[slot]) || [];
 
@@ -67,19 +93,23 @@ function litGems(slot) {
     if (ga) out.push({ id: ga, u: a.u, side: 1 });
     if (gb) out.push({ id: gb, u: b.u, side: 0 });
   }
-  for (const c of D) for (const f of c.fu || []) for (const id of f.g || []) if (id) out.push({ id, u: c.u, side: -1 });
+  // 鎖在牌裡的（融合接縫）：兩顆＝合成（同一類 ×1.2；不同類照留、新效果記在 pair）
+  for (const c of D) for (const f of c.fu || []) {
+    const g = (f.g || []).filter(Boolean), P = g.length === 2 ? gemPair(g[0], g[1]) : null;
+    for (const id of g) out.push({ id, u: c.u, side: -1, mul: P && P.same ? CFG.GEM.same : 1, fx: P && P.combo ? P.combo.k : null });
+  }
   return out;
 }
 const gemLit = (slot, u, side) => litGems(slot).some(x => x.u === u && x.side === side);
-// 加起來的數字（同種疊加）：{ str, hp, def, armor, speed（已封頂）, dash, rmbcd, regen, revive, guard, charge, n 亮幾顆 }
+// 加起來的數字（同種疊加）：{ str, hp, def, armor, speed（已封頂）, dash, rmbcd, regen, revive, guard, charge, n 亮幾顆, fx 合成的新效果 { dashInv: 1, … } }
 const GEM_CACHE = {};
 function gemStats(slot) {
   const D = deckOf(slot), sig = D.map(c => `${c.u}${c.fl ? '~' : ''}${c.e ? c.e.join('') : ''}:${(c.g || []).join('.')}/${(c.fu || []).map(f => (f.g || []).join('.')).join('|')}`).join(',');
   const C = GEM_CACHE[slot];
   if (C && C.sig === sig && C.deck === D) return C.S;
-  const S = { n: 0 };
+  const S = { n: 0, fx: {} };
   for (const id of GEM_IDS) S[id] = 0;
-  for (const x of litGems(slot)) { S[x.id] += GEM_V()[x.id]; S.n++; }
+  for (const x of litGems(slot)) { S[x.id] += GEM_V()[x.id] * (x.mul || 1); S.n++; if (x.fx) S.fx[x.fx] = 1; }   // 新效果同名只算一次
   S.speed = Math.min(CFG.GEM.speedMax, S.speed);
   GEM_CACHE[slot] = { sig, deck: D, S };
   return S;
@@ -97,11 +127,11 @@ function syncGemHp(p) {
 }
 // 隨機一顆（精英給的）
 const randomGem = () => pick(GEM_IDS);
-// 拿掉一張牌：它身上的寶石（兩頭、鎖住的）都回寶石欄，不會不見
+// 拿掉一張牌（刪牌）：兩頭沒鎖住的寶石回寶石欄；鎖在牌裡的跟著牌一起沒了（企劃步驟 3 規格）
 function gemsBack(slot, c) {
   if (!c) return;
   const B = Run.gems[slot] = bagOf(slot).slice();
-  for (const id of (c.g || []).concat(...(c.fu || []).map(f => f.g || []))) if (id) B.push(id);
+  for (const id of c.g || []) if (id) B.push(id);
 }
 // 寶石數量（smoke 用）：拿到幾顆（寶石欄＋孔裡）、嵌上幾顆、亮幾顆
 function gemCount(slot) {

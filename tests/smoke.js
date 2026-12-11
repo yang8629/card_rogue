@@ -78,7 +78,7 @@ let ymax = 0;
 const FIGHT_KINDS = ['fight', 'elite', 'boss'];
 // 融合、休息：休息三選一各幾次、融合選了哪種接法（配方另算）、在哪融（融合台／休息）
 // 寶石：每人拿到（寶石欄＋孔裡）／嵌上／亮的顆數、寶石欄剩幾顆、敲碎幾顆（每局最後算）
-const GM = { got: [], on: [], lit: [], bag: [], smash: 0 };
+const GM = { got: [], on: [], lit: [], bag: [], smash: 0, same: 0, combo: {} };   // same／combo：每局最後牌組裡合成的寶石（同一類幾顆、新效果各幾顆）
 const FZ = { rest: { heal: 0, remove: 0, fuse: 0 }, col: { R: 0, B: 0, Y: 0, rc: 0 }, at: { fusion: 0, rest: 0 } };
 let wins = 0; const times = [], ends = [], dmg = {}, assist = {}, taken = {}, heal = {}, downs = {}, played = {}, routes = [], bossLeft = [], levels = [], deckN = [];
 let lastDecks = '';
@@ -120,6 +120,7 @@ for (let g = 0; g < N; g++) {
   for (const p of W.players) {
     const st = W.stats[p.slot], C = p.cstat, gc = G.vm('gemCount')(p.slot);
     GM.got.push(gc.bag + gc.on); GM.on.push(gc.on); GM.lit.push(gc.lit); GM.bag.push(gc.bag);
+    for (const c of G.vm('deckOf')(p.slot)) for (const f of c.fu || []) if (f.g && f.g.length === 2) { const P = G.vm('gemPair')(f.g[0], f.g[1]); if (P.same) GM.same++; else GM.combo[P.combo.k] = (GM.combo[P.combo.k] || 0) + 1; }
     CS.combos += C.combos; CS.cards += C.cards; CS.blueDash += C.blueDash; ymax = Math.max(ymax, st.ymax || 0);
     for (const k in C.seams) CS.seams[k] += C.seams[k];
     for (const k in C.brk) CS.brk[k] += C.brk[k];
@@ -145,3 +146,4 @@ console.log(`一招：平均 ${(CS.cards / Math.max(1, CS.combos)).toFixed(2)} �
 console.log(`打完一輪：每間打架的房平均 ${avg(roomLaps)} 輪（${roomLaps.length} 間）；紅的層數疊滿平均 ${avg(redFull)} 秒（${redFull.length} 次）；最後一張右頭 ${['R', 'B', 'Y', '-'].map(k => `${{ R: '紅', B: '藍', Y: '黃', '-': '空白' }[k]} ${CS.endCol[k] || 0}`).join('、')}`);
 console.log(`休息：回血 ${FZ.rest.heal}、刪牌 ${FZ.rest.remove}、融合 ${FZ.rest.fuse}；融合 ${FZ.at.fusion + FZ.at.rest} 次（融合台 ${FZ.at.fusion}、休息 ${FZ.at.rest}），接法 紅 ${FZ.col.R}、藍 ${FZ.col.B}、黃 ${FZ.col.Y}、特別配方 ${FZ.col.rc}`);
 console.log(`寶石（每人每局平均）：手上 ${avg(GM.got)}（寶石欄＋孔裡）、嵌上 ${avg(GM.on)}、亮 ${avg(GM.lit)}、寶石欄剩 ${avg(GM.bag)}；敲碎一共 ${GM.smash} 顆`);
+console.log(`寶石合成（全部局最後的牌組）：同一類 ${GM.same}、新效果 ${Object.entries(GM.combo).map(([k, n]) => `${k} ${n}`).join('、') || '無'}`);

@@ -563,11 +563,60 @@ const MODE_TESTS = {
     const ok1 = G.vm('fuseCards')(1, { u: [m.u, s2.u], col: 'B' });
     ok('融合：主牌右頭、副牌左頭的寶石鎖進接縫（永遠亮），左頭照主牌、右頭照副牌', ok1 && JSON.stringify(m.fu[0].g) === '["def","str"]' && JSON.stringify(G.vm('gemsOf')(m)) === '["hp","dash"]' && st().n === 2, JSON.stringify(m)); }
   { const c = mk('slash', ['R', 'R'], ['hp', 'def']); c.fu = [{ id: 'slash', tr: [], col: 'R', g: ['str'] }]; Run.decks[1] = [c, mk('slash'), mk('slash'), mk('slash')]; Run.gems[1] = [];
-    G.vm('takeCard')(1, c.u); ok('刪牌：身上的寶石（含鎖住的）都回寶石欄', Run.gems[1].slice().sort().join() === 'def,hp,str', Run.gems[1].join()); }
+    G.vm('takeCard')(1, c.u); ok('刪牌：兩頭沒鎖住的寶石回寶石欄，鎖在牌裡的跟著牌沒了', Run.gems[1].slice().sort().join() === 'def,hp', Run.gems[1].join()); }
   { Run.gems[1] = []; const r = Run.rooms.find(x => x.kind === 'elite'); G.vm('ROOM_STEPS').reward.start(r);
     ok(`精英：每人 ${G.CFG.GEM.elite} 顆寶石進寶石欄`, Run.gems[1].length === G.CFG.GEM.elite && Run.gems[2].length === G.CFG.GEM.elite); }
   const gone = ['breathcut', 'gbreath', 'breathvial', 'breathstaff', 'bspade'];
   ok('刪掉的牌（調息斬、調息劈、調息杖、調息鏟、回氣瓶）和特性（回氣、充能）不會再出現', gone.every(id => !G.CARDS[id]) && !G.TRAITS.breath && !G.TRAITS.charge && Object.values(G.CHARS).every(C => C.pool.every(id => G.CARDS[id])) && Object.values(G.CARDS).every(c => !(c.tr || []).some(t => !G.TRAITS[t])));
+}
+
+// ---------- 4c. 寶石合成（步驟 4）：同一類 ×1.2、不同類十種新效果、同名只算一次、拿不下來 ----------
+{
+  const S = arena(['blade', 'blade']), G = S.G, { p, Run, W } = S, q = W.players[1], V = G.CFG.GEM.per, K = G.CFG.GEM.combo, R = G.vm('RUN_OPS'), st = (slot = 1) => G.vm('gemStats')(slot);
+  const fused = (slot, ...pairs) => { Run.decks[slot] = [Object.assign(card(G, 'slash'), { e: ['-', '-'], fu: pairs.map(g => ({ id: 'slash', tr: [], col: 'R', g })) })]; return Run.decks[slot][0]; };
+  const reset = () => { for (const x of [p, q]) Object.assign(x, { str: 0, armor: 0, inv: 0, dInv: 0, cd: 0, hp: x.maxhp, down: false, gone: false, room: p.room, act: null, combo: null }); q.x = p.x + 60; q.y = p.y; Run.decks[2] = [card(G, 'slash')]; };
+  fused(1, ['hp', 'hp']); ok(`同一類合成：血量上限 ${V.hp}＋${V.hp} → ×${G.CFG.GEM.same}`, Math.abs(st().hp - (V.hp * 2) * G.CFG.GEM.same) < 1e-9, st().hp);
+  fused(1, ['hp', 'def']); ok(`同一類不同種：血量上限 ${V.hp * G.CFG.GEM.same}、防禦 ${V.def * G.CFG.GEM.same}`, Math.abs(st().hp - V.hp * 1.2) < 1e-9 && Math.abs(st().def - V.def * 1.2) < 1e-9 && !Object.keys(st().fx).length, [st().hp, st().def]);
+  fused(1, ['speed', 'def']); ok('不同類：兩顆照留＋新效果', st().def === V.def && Math.abs(st().speed - V.speed) < 1e-9 && st().fx.dashInv === 1, JSON.stringify(st().fx));
+  const one = (d => d)(G.vm('gemPair')('speed', 'def').combo.k);
+  // 1. 移動＋防禦：衝刺無敵；兩顆一樣的新效果不疊
+  reset(); fused(1, ['speed', 'def'], ['dash', 'armor']); p.dashCd = 0; G.stepPlayer(p, { mx: 1, my: 0, dash: true, aim: 0, ax: p.x + 100, ay: p.y }, DT);
+  ok(`合成（移動＋防禦）：衝刺無敵 ${G.CFG.PLAYER.dash.inv} → ${K.dashInv}；兩顆同樣的新效果不疊`, Math.abs(p.dInv + DT - K.dashInv) < 0.02 && one === 'dashInv', p.dInv.toFixed(3));
+  // 2. 移動＋傷害：衝刺後第一下沒有準備動作
+  { reset(); fused(1, ['speed', 'str']); p.pile = []; p.dashCd = 0; G.stepPlayer(p, { mx: 1, my: 0, dash: true, aim: 0, ax: p.x + 100, ay: p.y }, DT);
+    for (let k = 0; k < 20; k++) G.stepPlayer(p, { mx: 0, my: 0, aim: 0, ax: p.x + 100, ay: p.y }, DT);
+    G.vm('startCard')(p); const h1 = p.act && p.act.hitAt; p.act = null; p.combo = null; G.vm('startCard')(p); const h2 = p.act && p.act.hitAt;
+    ok('合成（移動＋傷害）：衝刺停下後的第一下準備動作 0，第二下照舊', h1 === 0 && h2 > 0, [h1, h2]); }
+  // 3. 移動＋右鍵
+  { reset(); fused(1, ['speed', 'rmbcd']); p.dashCd = 2; G.vm('startRmb')(p, 1, 0); ok(`合成（移動＋右鍵）：按右鍵衝刺冷卻 −${K.rmbDash}`, Math.abs(p.dashCd - (2 - K.rmbDash)) < 1e-9, p.dashCd); }
+  // 4. 移動＋幫隊友：衝刺穿過隊友（自己電腦回報、房主給護甲），同一個隊友隔一段時間
+  { reset(); fused(1, ['speed', 'guard']); q.x = p.x + 40; p.dashCd = 0;
+    for (let k = 0; k < 6; k++) G.stepPlayer(p, { mx: 1, my: 0, dash: k === 0, aim: 0, ax: p.x + 100, ay: p.y }, DT);
+    const a1 = [p.armor, q.armor]; G.vm('ACT_APPLY').pass(p, { s: 2, x: q.x, y: q.y }); const a2 = [p.armor, q.armor];
+    ok(`合成（移動＋幫隊友）：衝刺穿過隊友兩人各 +${K.passArmor} 護甲；${K.passCd} 秒內同一個隊友不再給`, a1[0] === K.passArmor && a1[1] === K.passArmor && a2[0] === K.passArmor, JSON.stringify([a1, a2])); }
+  // 5. 防禦＋傷害：護甲被打光那一下力量 +1
+  { reset(); fused(1, ['def', 'str']); p.armor = 5; G.vm('hurtPlayer')(p, 20, null); const s1 = p.str; reset(); fused(1, ['def', 'str']); p.armor = 50; G.vm('hurtPlayer')(p, 20, null);
+    ok('合成（防禦＋傷害）：護甲被打光那一下力量 +1 層（沒打光不給）', s1 === 1 && p.str === 0, [s1, p.str]); }
+  // 6. 防禦＋右鍵：被打到右鍵冷卻 −1，每秒最多一次
+  { reset(); fused(1, ['def', 'rmbcd']); p.cd = 5; G.vm('hurtPlayer')(p, 5, null); const c1 = p.cd; p.inv = 0; G.vm('hurtPlayer')(p, 5, null);
+    ok(`合成（防禦＋右鍵）：被打到右鍵冷卻 −${K.rmbHurtCd}（${K.rmbHurtEvery} 秒內只一次）`, Math.abs(c1 - (5 - K.rmbHurtCd)) < 1e-9 && p.cd === c1, [c1, p.cd]); }
+  // 7. 防禦＋幫隊友：自己倒地，附近隊友 +護甲
+  { reset(); fused(1, ['def', 'guard']); p.hp = 1; G.vm('hurtPlayer')(p, 999, null); ok(`合成（防禦＋幫隊友）：自己倒地時 ${G.CFG.CARD.giftR} 內隊友 +${K.downArmor} 護甲`, p.down && q.armor === K.downArmor, q.armor); }
+  // 8. 傷害＋右鍵：右鍵打中幾隻怪力量 +幾層（一次最多 3）
+  { reset(); fused(1, ['str', 'rmbcd']); const es = [0, 1, 2, 3, 4].map(k => foe(G, p.x + 30, p.y - 20 + k * 10));
+    G.vm('ACT_APPLY').hit(p, { key: 'rmb', ids: es.map(e => e.id), a: 0 }); ok(`合成（傷害＋右鍵）：右鍵打中 5 隻 → 力量 +${K.rmbStrMax} 層`, p.str === K.rmbStrMax, p.str); for (const e of es) e.dead = true; }
+  // 9. 傷害＋幫隊友：附近隊友倒地，自己力量 +2
+  { reset(); Run.decks[1] = [card(G, 'slash')]; fused(2, ['str', 'guard']); p.hp = 1; G.vm('hurtPlayer')(p, 999, null); ok(`合成（傷害＋幫隊友）：${G.CFG.CARD.giftR} 內隊友倒地，自己力量 +${K.mateDownStr} 層`, q.str === K.mateDownStr, q.str); }
+  // 10. 右鍵＋幫隊友：救起隊友兩人右鍵冷卻清掉
+  { reset(); Run.decks[1] = [card(G, 'slash')]; fused(2, ['rmbcd', 'guard']); p.down = true; p.hp = 0; p.rev = 0; p.cd = 5; q.cd = 5; q.x = p.x + 10;
+    for (let k = 0; k < 600 && p.down; k++) G.vm('updateRevive')(DT);
+    ok('合成（右鍵＋幫隊友）：救起隊友時兩人右鍵冷卻清掉', !p.down && p.cd === 0 && q.cd === 0, [p.down, p.cd, q.cd]); }
+  // 合成的寶石拿不下來、敲不了；融合前就能算出會合成什麼
+  { reset(); const c = fused(1, ['str', 'def']); Run.gems[1] = ['hp'];
+    const t1 = R.gem(1, { from: { u: c.u, s: -1 }, to: 'bag' }), t2 = R.gem(1, { from: { u: c.u, s: 0 }, to: 'bag' });
+    ok('合成的寶石拿不下來（孔裡沒有，從牌裡也拿不出）', !t1 && !t2 && JSON.stringify(c.fu[0].g) === '["str","def"]');
+    const m = Object.assign(card(G, 'slash'), { e: ['-', 'R'], g: [null, 'speed'] }), sb = Object.assign(card(G, 'slash'), { e: ['R', '-'], g: ['def', null] });
+    const r = G.vm('fuseResult')(m, [sb], 'R'); ok('融合前就知道會合成什麼（fuseResult 帶著接縫兩顆）', JSON.stringify(r.fu[0].g) === '["speed","def"]' && G.vm('gemPair')('speed', 'def').combo.k === 'dashInv'); }
 }
 
 // ---------- 5. 每個遺物：有／沒有 ----------

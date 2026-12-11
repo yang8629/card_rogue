@@ -36,6 +36,12 @@ function gemInfo(id, now) {
   const G = GEMS[id];
   return infoHTML(G.name, '', `<li>${esc(G.text())}</li><li>亮著才有效：這一頭要跟隔壁接上</li>${now ? `<li>${esc(now)}</li>` : ''}`, `<span class="gtag" style="--tc:${GEM_CATS[G.cat].col}">寶石・${GEM_CATS[G.cat].name}</span>`);
 }
+// 合成寶石的說明框：兩顆原本是什麼、合成成什麼
+function pairInfo(a, b) {
+  const P = gemPair(a, b), K = CFG.GEM.same;
+  const nums = P.same ? [a, b].map(id => `${GEMS[id].name}：${esc(GEMS[id].text())} → ×${K}`) : [a, b].map(id => `${GEMS[id].name}：${esc(GEMS[id].text())}`);
+  return infoHTML('合成寶石', '', `<li>${esc(pairText(a, b))}</li>${nums.map(t => `<li>${t}</li>`).join('')}<li>鎖在牌裡：永遠亮、拿不下來</li>`);
+}
 // 說明框（牌組下面）寫的：名字、一行一件事、加成的算式
 // 第一行只寫形狀和範圍（傷害看牌上的數字）；特性名用特性的顏色
 function cardInfo(c, d, dmg, why, where) {
@@ -62,7 +68,10 @@ const RELIC_DEMO = {
 // 牌腳的小圖示（最多 4 個：升級、融合段數、遺物影響、這間限定）；沒有就空著，牌高不變
 function footIcons(c, size) {
   // 順序：強化 → 鎖住的寶石 → 融合段數。鎖在牌裡的寶石（融合時接縫兩邊的）：骨白框＝永遠亮（步驟 4 才合成，現在一顆一顆畫）
-  const out = (c.fu || []).flatMap(f => f.g || []).map(id => `<img class="cg" src="${lockedURL(id, size === 'l' ? 22 : 16)}" alt="" data-info="${esc(gemInfo(id, '鎖在牌裡：永遠亮'))}">`);
+  const z = size === 'l' ? 22 : 16;
+  const out = (c.fu || []).filter(f => f.g && f.g.length).map(f => f.g.length === 2
+    ? `<img class="cg" src="${pairURL(f.g[0], f.g[1], z)}" alt="" data-info="${esc(pairInfo(f.g[0], f.g[1]))}">`   // 兩顆合成
+    : `<img class="cg" src="${lockedURL(f.g[0], z)}" alt="" data-info="${esc(gemInfo(f.g[0], '鎖在牌裡：永遠亮'))}">`);
   if (c.fu && c.fu.length) out.push(`<i class="cf" title="融了 ${c.fu.length + 1} 段">${c.fu.length + 1}</i>`);
   return out.join('');
 }
@@ -353,6 +362,8 @@ const RoomUI = {
         ok = !!sel[1];
         res = `<div class="${ok ? '' : 'peek'}">${cardHTML(r, 'm', '', '', 'result', { where: '融合結果' })}</div>`;
         if (r.rc) lines.push(`<b class="good">特別配方！融出「${RECIPES[r.rc].name}」</b>`);
+        const sg = !r.rc && r.fu[(main.fu || []).length].g;   // 接縫兩顆寶石：融之前先寫會合成什麼
+        if (sg && sg.length === 2) lines.push(`<span class="gpair"><img src="${pairURL(sg[0], sg[1], 16)}" alt="">寶石合成：${esc(pairText(sg[0], sg[1]))}</span>`);
         else if (ok) { this.fusePrev = r; h2 = `<div class="fuse-how"><canvas class="fuse-anim" width="1240" height="400"></canvas><ol>${[r, ...r.fu].map((x, i) => `<li>${i ? `<b class="lk" style="--lc:${LAP_ICON[x.col[0]].c}">${LINKS[x.col[0]].name}</b>` : '先出'}<b>${CARDS[x.id].name}</b></li>`).join('')}</ol></div>`; }
       } else if (sel[1]) { const bad = CARDS[main.id].copy || CARDS[sub.id].copy ? '照抄的牌不能融' : hasFx(cardDef(main), 'nock') ? '搭箭不出手，不能當主牌' : ''; lines.push(bad ? `<span class="bad">${bad}</span>` : '選一種接法'); }   // 還沒選接法：一般骨白字
     }

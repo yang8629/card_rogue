@@ -313,13 +313,9 @@ function fuseCards(slot, op) {
   if (!canFuse(main, subs, col)) return false;
   const res = fuseResult(main, subs, col);
   if (res.rc) { for (const s of subs) takeCard(slot, s.u); Object.assign(main, { tr: res.tr, rc: res.rc }); return true; }   // 特別配方：兩端不變，副牌的寶石回寶石欄
-  // 寶石：主牌右頭、副牌左頭的鎖進接縫那一段（永遠亮）；左頭照主牌、右頭照副牌
-  const s = subs[0], [mL, mR] = gemsOf(main), [sL, sR] = gemsOf(s), seam = [mR, sL].filter(Boolean);
-  takeCard(slot, s.u, true);
-  const fu = res.fu.map(f => Object.assign({}, f)), at = (main.fu || []).length;
-  if (seam.length) fu[at].g = seam;
-  Object.assign(main, { tr: res.tr, rc: res.rc, fu }, { e: res.e, fl: 0, v: null });
-  main.g = [mL, sR]; if (!mL && !sR) delete main.g;
+  for (const s of subs) takeCard(slot, s.u, true);   // 副牌的寶石跟著搬進主牌（fuseResult 排好了），不回寶石欄
+  Object.assign(main, { tr: res.tr, rc: res.rc, fu: res.fu, e: res.e, fl: 0, v: null });
+  if (res.g) main.g = res.g; else delete main.g;
   return true;
 }
 const RUN_OPS = {
