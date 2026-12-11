@@ -273,7 +273,7 @@ const RoomUI = {
     const col = rc ? null : sel[1] ? this.fuseCol : sub ? fuseSuggest(main, sub) || ['B', 'Y', 'R'].find(k => canFuse(main, [sub], k)) : null;
     const slot = (c, label) => `<div class="slot${c ? ' full' : ''}"><div class="s-label">${label}</div>${c ? cardHTML(c, 'm', `data-card="${c.u}"`, '', '', { where: label }) : '<div class="s-empty">點一張牌</div>'}</div>`;
     const why = k => k === 'R' ? '蓄力這類牌接不了紅：沒時間蓄' : '黃的一組只能有一種出手方式';
-    const cols = rc ? '<div class="fcols rc">特別配方：<br>換特性</div>' : `<div class="fcols">${Object.keys(LINKS).map(k => {
+    const cols = rc ? '<div class="fcols rc">特別配方：<br>換特性</div>' : `<div class="fcols${sel[1] && this.fuseCol ? ' has' : ''}">${Object.keys(LINKS).map(k => {
       const can = !main || !sub || canFuse(main, [sub], k);
       return `<button class="fcol${sel[1] && this.fuseCol === k ? ' on' : ''}${can ? '' : ' no'}" style="--lc:${LAP_ICON[k].c}" ${can && sel[1] ? `data-fcol="${k}"` : ''} title="${can ? `${LINKS[k].name}：${LINKS[k].fuse}` : why(k)}"><i></i><span>${LINKS[k].name}</span></button>`; }).join('')}</div>`;
     let h = '<div class="altar">' + slot(main, '主牌') + cols + slot(sel[1], '副牌');
@@ -287,10 +287,10 @@ const RoomUI = {
         res = `<div class="${ok ? '' : 'peek'}">${cardHTML(r, 'm', '', '', 'result', { where: '融合結果' })}</div>`;
         if (r.rc) lines.push(`<b class="good">特別配方！融出「${RECIPES[r.rc].name}」</b>`);
         else if (ok) { this.fusePrev = r; h2 = `<div class="fuse-how"><canvas class="fuse-anim" width="1240" height="400"></canvas><ol>${[r, ...r.fu].map((x, i) => `<li>${i ? `<b class="lk" style="--lc:${LAP_ICON[x.col[0]].c}">${LINKS[x.col[0]].name}</b>` : '先出'}<b>${CARDS[x.id].name}</b></li>`).join('')}</ol></div>`; }
-      } else if (sel[1]) lines.push(`<span class="bad">${CARDS[main.id].copy || CARDS[sub.id].copy ? '照抄的牌不能融' : hasFx(cardDef(main), 'nock') ? '搭箭不出手，不能當主牌' : '選一種接法'}</span>`);
+      } else if (sel[1]) { const bad = CARDS[main.id].copy || CARDS[sub.id].copy ? '照抄的牌不能融' : hasFx(cardDef(main), 'nock') ? '搭箭不出手，不能當主牌' : ''; lines.push(bad ? `<span class="bad">${bad}</span>` : '選一種接法'); }   // 還沒選接法：一般骨白字
     }
     h += `<div class="op">＝</div><div class="slot res"><div class="s-label">結果</div>${res}</div></div>`;
-    h += h2 + `<div class="diff">${lines.join('<br>') || `兩張牌永久接成一張，接法自己選：${Object.keys(LINKS).map(k => `<b style="color:${LAP_ICON[k].c}">${LINKS[k].name}</b>${LINKS[k].fuse}`).join('、')}`}</div>`;
+    h += h2 + `<div class="diff">${lines.join('<br>') || '兩張永久接成一張，接法自己選'}</div>`;
     if (sel[1]) h += `<button class="btn main${ok ? '' : ' dis'}" data-fuse="1">融合</button>`;
     if (rest) h += '<button class="btn" data-mode="fuse">換別的</button>';
     return rest ? ['休息・融合', '融完就用掉這次休息', '#6bff8f', h] : ['融合台', `剩 ${objLeft(myRoom(), me)} 次`, '#d090ff', h];
