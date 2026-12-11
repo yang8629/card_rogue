@@ -27,6 +27,9 @@ function cardHTML(c, size = 'm', attr = '', extra = '', cls = '', at = {}) {
 }
 // 三選一的大卡（升級的類型、寶石）：石板牌身＋牌圖的位置放圖＋名字＋類別小標＋一句
 const pickTile = (attr, art, name, line, tag = '') => `<div class="card l pickt" ${attr}><div class="pt-art">${art}</div><div class="c-name">${esc(name)}</div>${tag}<div class="c-feel">${esc(line)}</div></div>`;
+// 右鍵升級（升級三選一）：跟牌、寶石同一種大卡（192×284），說明放滑鼠停著的說明框
+const upTile = (id, p, attr) => { const U = RMB_UPS[id], C = CHARS[U.ch], t = U.text(p && p.char === U.ch ? rmbDef(p) : C.rmb);
+  return pickTile(`${attr} data-upid="${id}" data-info="${esc(infoHTML(U.name, '', `<li>${esc(t)}</li>`, `<span class="gtag" style="--tc:${UP_COL}">右鍵${C.rmb.name}升級</span>`))}"`, `<img src="${relicArtURL('_up')}" alt="" style="width:76px;height:76px">`, U.name, shortLine(t)); };
 const gemTile = (id, attr) => pickTile(`${attr} data-info="${esc(gemInfo(id))}"`, `<i class="pt-slot"><img src="${gemURL(id, 64)}" alt=""></i>`, GEMS[id].name, shortLine(GEMS[id].text()), `<span class="gtag" style="--tc:${GEM_CATS[GEMS[id].cat].col}">${GEM_CATS[GEMS[id].cat].name}</span>`).replace('card l pickt', 'card l pickt gemcard');
 // 強化：這張強化最多的那段強化了幾次（牌腳圖示、▲）；強化一次後左上的數字（強化選牌時滑鼠停著顯示）
 const pwOf = c => Math.max(0, ...segsOf(c).map(f => f.pw || 0));
@@ -447,7 +450,7 @@ const RoomUI = {
       const T = { card: ['牌', pickTile('', `<img class="pt-card" src="${cardBackURL()}" alt="">`, '新的牌', `再從 ${CFG.RUN.offer} 張選 1 張`)],
         gem: ['寶石', pickTile('', `<i class="pt-slot"><img src="${gemURL(GEM_IDS[Run.lv % GEM_IDS.length], 64)}" alt=""></i>`, '寶石', `再從 ${CFG.RUN.offer} 顆選 1 顆`)],
         upg: ['強化', pickTile('', `<img class="pt-up" src="${upgURL(2, 4)}" alt="">`, '強化', `選一張牌：傷害 +${Math.round(CFG.RUN.upg.per * 100)}%`)] };
-      const items = o.list.map((c, i) => `<div class="pick" data-pick="0,${i}"><i class="ttag">${c.t === 'up' ? '右鍵升級' : T[c.t][0]}</i>${c.t === 'up' ? upHTML(c.up, me, '') : T[c.t][1]}${key(i)}</div>`).join('');
+      const items = o.list.map((c, i) => `<div class="pick" data-pick="0,${i}"><i class="ttag">${c.t === 'up' ? '右鍵升級' : T[c.t][0]}</i>${c.t === 'up' ? upTile(c.up, playerBySlot(me), '') : T[c.t][1]}${key(i)}</div>`).join('');
       return ['升級：選一個長', more.trim(), '', `<div class="picks lvl">${items}</div><button class="btn" data-pick="0,-1">都不要</button>`];
     }
     // 寶石：三選一（升級、密室）／精英三顆全部拿（可以直接拖到牌的孔，關掉面板自動收下）
