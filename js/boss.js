@@ -3,6 +3,9 @@
 //   b.m = 正在出的招 { id, st, t, a, ... }；快照送 id／st／t／a，隊友照這幾個欄位畫預兆
 'use strict';
 
+// 王每招打多痛：CFG.HIT 的格數 × 一格
+const bossHit = k => Math.floor(CFG.HIT.unit * CFG.HIT.boss[k]);
+
 const BOSSES = {
   // 第 1 層：蟲母
   mother: {
@@ -14,7 +17,7 @@ const BOSSES = {
         from: 1, w: 3,
         start(b, t) {
           const { x: tx, y: ty } = clampTo(fightRoom(), t.x, t.y, 80);
-          W.tele.push({ id: nid(), x: tx, y: ty, r: 105, t: 0, dur: 0.95, dmg: 22 });
+          W.tele.push({ id: nid(), x: tx, y: ty, r: 105, t: 0, dur: 0.95, dmg: bossHit('big') });
           return { st: 'wind', t: 0, x0: b.x, y0: b.y, tx, ty };
         },
         update(b, m) {
@@ -32,7 +35,7 @@ const BOSSES = {
             if (m.t < 0.5 && t) m.a = angTo(b, t);
             if (m.t >= 0.8) {
               m.st = 'rec'; m.t = 0;
-              for (const p of fighters()) if (dist(p, b) < m.r + p.r && Math.abs(angDiff(m.a, angTo(b, p))) < m.arc / 2) { if (hurtPlayer(p, 22, b)) pushPlayer(p, b.x, b.y, 520); }
+              for (const p of fighters()) if (dist(p, b) < m.r + p.r && Math.abs(angDiff(m.a, angTo(b, p))) < m.arc / 2) { if (hurtPlayer(p, bossHit('big'), b)) pushPlayer(p, b.x, b.y, 520); }
               emitFx({ k: 'eswing', x: Math.round(b.x), y: Math.round(b.y), a: +m.a.toFixed(2), r: m.r, arc: m.arc });
             }
             return false;
@@ -47,7 +50,7 @@ const BOSSES = {
         update(b, m, t) {
           if (m.n < 3 && m.t >= 0.3 + m.n * 0.42) {
             const a0 = t ? angTo(b, t) : 0;
-            for (let i = 0; i < 5; i++) enemyShoot(b, a0 + (i / 4 - 0.5) * 0.75, 300, 10, 8);
+            for (let i = 0; i < 5; i++) enemyShoot(b, a0 + (i / 4 - 0.5) * 0.75, 300, bossHit('shot'), 8);
             m.n++;
           }
           return m.n >= 3 && m.t >= 1.5;
@@ -75,7 +78,7 @@ const BOSSES = {
             const c = clampTo(fightRoom(), b.x, b.y, b.r), wall = c.x !== b.x || c.y !== b.y;
             b.x = c.x; b.y = c.y;
             b.bumped = false; pushOutOfPillars(b);
-            for (const p of fighters()) if (!m.hit[p.slot] && dist(p, b) < b.r + p.r + 4) { if (hurtPlayer(p, 22, b)) { m.hit[p.slot] = 1; pushPlayer(p, b.x, b.y, 650); } }
+            for (const p of fighters()) if (!m.hit[p.slot] && dist(p, b) < b.r + p.r + 4) { if (hurtPlayer(p, bossHit('big'), b)) { m.hit[p.slot] = 1; pushPlayer(p, b.x, b.y, 650); } }
             if (wall || b.bumped || m.go >= 720) { m.st = 'rec'; m.t = 0; m.n++; if (wall || b.bumped) emitFx({ k: 'thud', x: Math.round(b.x), y: Math.round(b.y) }); }
             return false;
           }
@@ -89,7 +92,7 @@ const BOSSES = {
         start() {
           for (const p of fighters()) for (let i = 0; i < 2; i++) {
             const { x, y } = clampTo(fightRoom(), p.x + (i ? rand(-200, 200) : 0), p.y + (i ? rand(-200, 200) : 0), 60);
-            W.tele.push({ id: nid(), x, y, r: 90, t: 0, dur: 1.2 + i * 0.3, dmg: 18 });
+            W.tele.push({ id: nid(), x, y, r: 90, t: 0, dur: 1.2 + i * 0.3, dmg: bossHit('rain') });
           }
           return { st: 'cast', t: 0 };
         },
@@ -123,7 +126,7 @@ const BOSSES = {
         start(b) {
           for (const p of fighters().slice(0, 3)) {
             const a = angTo(b, p);
-            for (let i = 1; i <= 7; i++) W.tele.push(Object.assign({ id: nid(), r: 44, t: 0, dur: 0.75 + i * 0.1, dmg: 16 }, clampTo(fightRoom(), b.x + Math.cos(a) * i * 78, b.y + Math.sin(a) * i * 78, 40)));
+            for (let i = 1; i <= 7; i++) W.tele.push(Object.assign({ id: nid(), r: 44, t: 0, dur: 0.75 + i * 0.1, dmg: bossHit('spike') }, clampTo(fightRoom(), b.x + Math.cos(a) * i * 78, b.y + Math.sin(a) * i * 78, 40)));
           }
           return { st: 'cast', t: 0 };
         },
@@ -136,7 +139,7 @@ const BOSSES = {
         update(b, m) {
           const waves = b.phase >= 2 ? 3 : 2;
           if (m.n < waves && m.t >= 0.45 + m.n * 0.55) {
-            for (let i = 0; i < 16; i++) enemyShoot(b, (i + m.n * 0.5) / 16 * Math.PI * 2, 250, 10, 8);
+            for (let i = 0; i < 16; i++) enemyShoot(b, (i + m.n * 0.5) / 16 * Math.PI * 2, 250, bossHit('shot'), 8);
             m.n++;
           }
           return m.n >= waves && m.t >= 1.6;
@@ -145,7 +148,7 @@ const BOSSES = {
       // 甩尾：身邊一大圈
       slam: {
         from: 1, w: 3, near: 300,
-        start(b) { W.tele.push({ id: nid(), x: b.x, y: b.y, r: 200, t: 0, dur: 1.0, dmg: 22, kb: 520 }); return { st: 'wind', t: 0 }; },
+        start(b) { W.tele.push({ id: nid(), x: b.x, y: b.y, r: 200, t: 0, dur: 1.0, dmg: bossHit('big'), kb: 520 }); return { st: 'wind', t: 0 }; },
         update(b, m) { return m.t >= 1.5; },
       },
       // 第 2 階段：生爆屍
@@ -161,7 +164,7 @@ const BOSS_IDS = Object.keys(BOSSES);
 // 鑽地的目標：玩家腳下（紅圈先出來）
 function wormAim(t) {
   const at = t || roomMid(fightRoom()), { x: tx, y: ty } = clampTo(fightRoom(), at.x, at.y, 80);
-  W.tele.push({ id: nid(), x: tx, y: ty, r: 115, t: 0, dur: 1.15, dmg: 22, kb: 480 });
+  W.tele.push({ id: nid(), x: tx, y: ty, r: 115, t: 0, dur: 1.15, dmg: bossHit('big'), kb: 480 });
   return { tx, ty };
 }
 function broodAround(b, list) {
