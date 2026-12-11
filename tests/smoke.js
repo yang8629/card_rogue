@@ -7,7 +7,7 @@
 'use strict';
 const { loadGame } = require('./load');
 const args = Object.fromEntries(process.argv.slice(2).map(a => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v === undefined ? true : v]; }));
-const OLD_DODGE = !!args.olddodge, N = Number(args.n || 5), TEAM = String(args.team || 'blade,alch,guard').split(','), DT = 1 / 60;
+const PROBE = !!args.probe, OLD_DODGE = !!args.olddodge, N = Number(args.n || 5), TEAM = String(args.team || 'blade,alch,guard').split(','), DT = 1 / 60;
 
 // 下一張牌打多遠（牌堆還沒翻過就用 80）
 function nextRange(G, p) {
@@ -125,10 +125,15 @@ const fightT = {};   // 每間戰鬥房開打到清完幾秒（層:房）；每�
 const fightAll = [];
 // 步驟 6（企劃要的證據）：輸在哪（房型＋第幾層）、受傷照怪的種類分、護甲擋掉多少、接力給隊友的連擊用掉幾層
 const TELE0 = {};
+// --probe（企劃 12-11：有守墓騎士那隊王打不到人，查原因）：王每招扣血／護甲吃掉、護甲從哪來、王的攻擊被無敵擋掉、每人傷害照來源拆
+const PB = { bossArm: {}, bossRaw: {}, armSrc: {}, block: {}, dmgSrc: {}, roarGame: [] }, PB_LAST = {};
+const stackAt = () => { const m = (new Error().stack || '').split('\n').map(l => l.match(/\b(sim|floor|cards|gems|relics|enemies|boss)\.js:(\d+)/)).find(Boolean); return m ? `${m[1]}.js:${m[2]}` : '?'; };
+const ARM_LINE = {}, INV_LINE = {}, HIT_LINE = {};   // 開局時照原始碼找：哪一行是哪種護甲／閃身無敵／傷害（行號會變，用內容認）
+const KEY_MOD = { '!': '收尾', '%': '架勢反擊', '^': '先手', '*': '重箭', '<': '倒影' };
 const LOSS = {}, HURT = {}, ARMOR = {}, RALLY = {}, BOSSMV = {}, BUR = [];   // BUR：巨蟲鑽地打中的每一次 [圈出現時離圈心, 打中時離圈心, 那時衝刺還在冷卻嗎]   // BOSSMV[王][招] 全隊被打掉的血   // HURT[角色][怪] 扣的血；ARMOR[角色] 護甲吃掉的；RALLY[給的人角色] = { given, used }
 const eliteRec = {};   // 精英：[打贏, 死在牠手上]
 for (let g = 0; g < N; g++) {
-  const G = loadGame(), { W, Run } = G;
+  const G = loadGame(), { W, Run } = G; PB.gi = g;
   { const O = G.vm('RUN_OPS'), fz = O.fuse, rs = O.rest, col = op => { const D = G.vm('deckOf')(0); FZ.col[op.col && 'RBY'.includes(op.col) ? op.col : 'rc']++; };
     O.fuse = (slot, op) => { const ok = fz(slot, op); if (ok) { FZ.at.fusion++; col(op); } return ok; };
     const pk = O.pick, by = O.buy, sl = O.sell, rm = O.remove;
@@ -151,13 +156,38 @@ for (let g = 0; g < N; g++) {
       const raw = G.vm('globalThis').__hurtRaw, mid = src.m && src.m.id, BK = G.BOSSES[src.kind];
       const mv = raw === BK.touch ? '碰到' : src.kind === 'mother' ? ({ 10: '酸液扇', 18: '酸雨' }[raw] || ({ pounce: '撲擊', sweep: '橫掃', charge: '連續衝撞' }[mid]) || `撲擊(落地時已換招)`) : (mid || '?') + '/' + raw;
       const K = BOSSMV[BK.name] = BOSSMV[BK.name] || {}; K[mv] = (K[mv] || 0) + Math.max(0, hp0 - p.hp);
+      if (PROBE) { const A = PB.bossArm[BK.name] = PB.bossArm[BK.name] || {}, R = PB.bossRaw[BK.name] = PB.bossRaw[BK.name] || {}; A[mv] = (A[mv] || 0) + Math.max(0, arm0 - p.armor); R[mv] = (R[mv] || 0) + raw; }
       if (src.kind === 'worm' && raw === 22) { const c = W.tele.filter(x => x.r === 115).sort((u, v) => Math.hypot(u.x - p.x, u.y - p.y) - Math.hypot(v.x - p.x, v.y - p.y))[0];
         if (c && c.t >= c.dur - 0.05) BUR.push([TELE0[c.id] && TELE0[c.id][p.slot], Math.round(Math.hypot(c.x - p.x, c.y - p.y)), p.dashCd > 0 ? 1 : 0]); }
     }
     const H = HURT[p.char] = HURT[p.char] || {}; H[who] = (H[who] || 0) + Math.max(0, hp0 - p.hp);
     ARMOR[p.char] = (ARMOR[p.char] || 0) + Math.max(0, arm0 - p.armor);
   };
-  G.vm(`(() => { const o = hurtPlayer; hurtPlayer = function (p, dmg, src) { __hurtRaw = dmg; const hp0 = p && p.hp, arm0 = p && p.armor; const r = o(p, dmg, src); if (r) __hurtRec(p, src, hp0, arm0); return r; }; })()`);
+  G.vm(`(() => { const o = hurtPlayer; hurtPlayer = function (p, dmg, src) { __hurtRaw = dmg; const hp0 = p && p.hp, arm0 = p && p.armor, why = p && !p.down && !p.gone ? (p.stance ? '架勢' : p.dInv > 0 ? '閃身' : p.inv > 0 ? '受傷後無敵' : '') : ''; const r = o(p, dmg, src); if (r) __hurtRec(p, src, hp0, arm0); else if (why && typeof __blockRec === 'function') __blockRec(p, src, why); return r; }; })()`);
+  if (PROBE) {
+    const g = G.vm('globalThis');
+    // 被無敵擋掉：碰到、持續的招每幀都會呼叫一次，同一人同一招 0.5 秒內只算一次
+    g.__blockRec = (p, src, why) => { if (!(src && src.kind && G.BOSSES[src.kind])) return; const raw = g.__hurtRaw, dk = `${p.slot}|${src.kind}|${raw}`; if (W.t - (PB_LAST[dk] ?? -9) < 0.5) return; PB_LAST[dk] = W.t;
+      const k = `${p.char}・${why === '閃身' ? p.__invSrc || '閃身?' : why}`, B = PB.block[G.BOSSES[src.kind].name] = PB.block[G.BOSSES[src.kind].name] || {}; B[k] = (B[k] || 0) + 1; };
+    // 護甲：把每個人的 armor 換成會記「哪一行加的」的欄位
+    if (!Object.keys(ARM_LINE).length) for (const f of ['sim.js', 'floor.js']) require('fs').readFileSync(require('path').join(__dirname, '..', 'js', f), 'utf8').split('\n').forEach((l, i) => {
+      const k = `${f}:${i + 1}`;
+      if (/downArmor/.test(l) && /armor =/.test(l)) ARM_LINE[k] = '倒地加甲（合成 防禦＋幫隊友）'; else if (/plate:/.test(l)) ARM_LINE[k] = '上甲（特性）'; else if (/passArmor/.test(l) && /armor =/.test(l)) ARM_LINE[k] = '穿過隊友（合成）';
+      else if (/armorPer/.test(l)) ARM_LINE[k] = '神官光盾'; else if (/R0\.armor/.test(l)) ARM_LINE[k] = '戰吼（右鍵升級）'; else if (/function gemArmor/.test(l)) ARM_LINE[k] = '開打護甲寶石';
+      if (/p\.dashT = D\.time/.test(l)) INV_LINE[k] = '衝刺'; else if (/p\.dInv = Math\.max\(p\.dInv, dur \+ 0\.1\)/.test(l)) INV_LINE[k] = '右鍵衝過去'; else if (/^\s*lunge:/.test(l)) INV_LINE[k] = '突進（特性）';
+      else if (/^\s*parry:/.test(l)) INV_LINE[k] = '撥刀（特性）'; else if (/begin: \(p, d\) => \{ p\.dInv/.test(l)) INV_LINE[k] = '架勢起手'; else if (/guardNext = 0/.test(l)) INV_LINE[k] = '反擊架式（遺物）';
+      if (/hitEnemy\(e, dmg, by, \{ stun, heavy/.test(l)) HIT_LINE[k] = '把怪撞到牆'; else if (/hitEnemy\(e, n \* per/.test(l)) HIT_LINE[k] = '右鍵引爆毒'; else if (/L\.dmg \+ extra/.test(l)) HIT_LINE[k] = '丟的瓶子落地';
+      else if (/D\.quakeDmg/.test(l)) HIT_LINE[k] = '震地'; else if (/dmg \* K\.share/.test(l)) HIT_LINE[k] = '電傳到旁邊的怪'; else if (/D\.blast\)/.test(l)) HIT_LINE[k] = '右鍵炸飛'; });
+    for (const q of W.players) { let v = q.dInv || 0; Object.defineProperty(q, 'dInv', { enumerable: true, configurable: true, get: () => v, set: n => { if (n > v) { const at = stackAt(); q.__invSrc = INV_LINE[at] || at; } v = n; } }); }
+    for (const q of W.players) { let v = q.armor || 0; Object.defineProperty(q, 'armor', { enumerable: true, configurable: true, get: () => v, set: n => { if (n > v) { const at = stackAt(), S = PB.armSrc[q.char] = PB.armSrc[q.char] || {}, k = ARM_LINE[at] || at; S[k] = (S[k] || 0) + (n - v); if (/戰吼/.test(k)) PB.roarGame[PB.gi] = (PB.roarGame[PB.gi] || 0) + (n - v); } v = n; } }); }
+    // 傷害來源：牌打中（ACT_APPLY.hit 帶的招式：牌名、右鍵）＋其他照呼叫 hitEnemy 的那一行
+    const AA = G.vm('ACT_APPLY'), h0 = AA.hit; let cur = null;
+    AA.hit = (p, m) => { const d = G.vm('moveDef')(p, m.key); const x = G.vm('KEY_RE').exec(String(m.key)), c = x && G.vm('findCard')(p.slot, +x[1]), f = c && (x[2] != null ? (c.fu || [])[+x[2]] : c), mods = x ? [...x[5]].map(ch => KEY_MOD[ch]).filter(Boolean).concat(x[4] != null ? ['蓄力'] : []) : [];
+      cur = !d ? null : /^rmb/.test(m.key) ? `右鍵${G.CHARS[p.char].rmb.name}` : (f && G.CARDS[f.id] ? G.CARDS[f.id].name : m.key) + (mods.length ? `（${mods.join('、')}）` : ''); try { return h0(p, m); } finally { cur = null; } };
+    const he = G.vm('hitEnemy');
+    g.__heRec = (e, slot, t0) => { const q = W.players.find(x => x.slot === slot); if (!q) return; const v = (e.taken || 0) - t0; if (!(v > 0)) return; const D = PB.dmgSrc[q.char] = PB.dmgSrc[q.char] || {}, at = cur ? null : stackAt(), k = cur || HIT_LINE[at] || at; D[k] = (D[k] || 0) + v; };
+    G.vm(`(() => { const o = hitEnemy; hitEnemy = function (e, base, slot, mods) { const t0 = e ? (e.taken || 0) : 0; const r = o(e, base, slot, mods); if (e && slot) __heRec(e, slot, t0); return r; }; })()`);
+  }
   // 連擊：每人存的層數記下是誰給的（self 或給的人），用掉（chainGo）時算給的人的
   { const pool = {}, sync = () => { for (const q of W.players) { const L = pool[q.slot] = pool[q.slot] || []; if (q.chain < L.length) L.length = Math.max(0, q.chain); while (L.length < q.chain) L.push('self'); } };
     W.onFx = ev => { if (ev.k === 'gift' && ev.g === 'chain') { const q = W.players.find(x => x.slot === ev.s), L = pool[ev.s] = pool[ev.s] || [], giver = W.players.find(x => x.slot === ev.by);   // 事件發出來時那一層已經加上去了：前面補自己的，最後一層才是給的
@@ -220,6 +250,14 @@ console.log('翻到幾次（全部局加起來）：' + Object.entries(played).s
 console.log('輸在哪：' + (Object.entries(LOSS).map(([k, n]) => `${k} ${n}`).join('、') || '沒輸'));
 for (const ch of Object.keys(HURT)) { const H = HURT[ch], tot = Object.values(H).reduce((a, b) => a + b, 0); console.log(`受傷照怪分（${ch}，每局）：` + Object.entries(H).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${(G0.ENEMIES[k] && G0.ENEMIES[k].name) || (k.startsWith('boss:') ? G0.BOSSES[k.slice(5)].name : k)} ${(v / N).toFixed(0)}（${Math.round(100 * v / tot)}%）`).join('、') + `｜護甲擋掉 ${((ARMOR[ch] || 0) / N).toFixed(0)}`); }
 for (const [bn, K] of Object.entries(BOSSMV)) { const tot = Object.values(K).reduce((a, b) => a + b, 0); console.log(`${bn}每一招（全隊，每局）：` + Object.entries(K).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(v / N).toFixed(0)}（${Math.round(100 * v / tot)}%）`).join('、')); }
+if (PROBE) {
+  for (const [bn, K] of Object.entries(BOSSMV)) { const A = PB.bossArm[bn] || {}, R = PB.bossRaw[bn] || {}, f = v => ((v || 0) / N).toFixed(0);
+    console.log(`[probe] ${bn}每一招（全隊，每局）打中的原始傷害→減傷吃掉／護甲吃掉／扣到血：` + Object.keys(R).sort((x, y) => R[y] - R[x]).map(k => `${k} ${f(R[k])}→${f(R[k] - (A[k] || 0) - (K[k] || 0))}／${f(A[k])}／${f(K[k])}`).join('、')); }
+  for (const [ch, S] of Object.entries(PB.armSrc)) console.log(`[probe] 護甲（${ch}，每局）：擋掉 ${((ARMOR[ch] || 0) / N).toFixed(0)}；拿到 ` + Object.entries(S).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(v / N).toFixed(0)}`).join('、'));
+  console.log(`[probe] 每局戰吼給全隊的護甲：${Array.from({ length: N }, (_, i) => Math.round(PB.roarGame[i] || 0)).join(' ')}`);
+  for (const [bn, B] of Object.entries(PB.block)) console.log(`[probe] ${bn}的攻擊被無敵擋掉（每局次數）：` + Object.entries(B).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(v / N).toFixed(1)}`).join('、'));
+  for (const [ch, D] of Object.entries(PB.dmgSrc)) { const tot = Object.values(D).reduce((a, b) => a + b, 0); console.log(`[probe] 傷害來源（${ch}，每局 ${(tot / N).toFixed(0)}）：` + Object.entries(D).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(v / N).toFixed(0)}`).join('、')); }
+}
 if (BUR.length) { const avg = i => (BUR.reduce((s, x) => s + (x[i] || 0), 0) / BUR.length).toFixed(0); console.log(`巨蟲鑽地打中 ${BUR.length} 次（圈 115，打中算 115＋人半徑一半）：圈出現時離圈心平均 ${avg(0)}（${BUR.map(x => x[0]).join(' ')}）；打中時平均 ${avg(1)}（${BUR.map(x => x[1]).join(' ')}）；打中時衝刺在冷卻 ${BUR.filter(x => x[2]).length} 次`); }
 for (const [ch, R] of Object.entries(RALLY)) console.log(`接力的連擊（${ch} 給隊友，每局）：給 ${(R.given / N).toFixed(1)} 層、被用掉 ${(R.used / N).toFixed(1)} 層（一層 +${G0.CFG.CARD.chainDmg}，打中幾隻加幾次：至少 ${(R.used * G0.CFG.CARD.chainDmg / N).toFixed(0)} 傷害）`);
 console.log('每局平均傷害：' + Object.keys(dmg).map(k => `${k} ${(dmg[k] / N).toFixed(0)}（幫隊友多打 ${(assist[k] / N).toFixed(0)}，受傷 ${(taken[k] / N).toFixed(0)}，倒地 ${(downs[k] / N).toFixed(1)}${heal[k] ? `，祈禱回血 ${(heal[k] / N).toFixed(0)}` : ''}）`).join('、'));

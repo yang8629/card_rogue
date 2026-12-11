@@ -109,7 +109,7 @@ const RMB_UPS = {
   pry: { ch: 'digger', name: '狠撬', text: () => `撬王傷害 ×${UPS_K.heavyMul}`, mod(r) { r.pryDmg = Math.round(r.pryDmg * UPS_K.heavyMul); } },
   walkpray: { ch: 'medic', name: '邊走邊禱', text: () => '祈禱時可走', mod(r) { r.lock = 0; } },
 };
-const UPS_K = { holdMore: 1.5, wideShock: 2, roar: { r: 240, str: 2, armor: 20, taunt: 3 }, heavyMul: 2, heavyStun: 1, again: 1, splitA: 0.22, pinStun: 1.2, wide: 1.5, blastKb: 420, haloArmor: 4 };
+const UPS_K = { holdMore: 1.5, wideShock: 2, roar: { r: 240, str: 2, armor: 8, taunt: 3 }, heavyMul: 2, heavyStun: 1, again: 1, splitA: 0.22, pinStun: 1.2, wide: 1.5, blastKb: 420, haloArmor: 4 };
 const upsOf = slot => (Run.ups && Run.ups[slot]) || [];
 // 這個人現在的右鍵（角色的右鍵＋拿到的升級）；房主和自己電腦都用這個算
 // n：蓄右鍵用掉幾層（grow 列的那幾個數字每層變大）
