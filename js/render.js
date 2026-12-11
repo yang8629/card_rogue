@@ -88,17 +88,23 @@ const STATUS_C = { lapR: END_HEX.R, lapY: END_HEX.Y, vuln: '#ffb14a', weak: '#7a
 
 // ---------- 特效 ----------
 const Fx = {
-  parts: [], rings: [], nums: [], banners: [], arcs: [], slashes: [], bolts: [], shake: 0, hurtFlash: 0,
+  parts: [], chunks: [], rings: [], nums: [], banners: [], arcs: [], slashes: [], bolts: [], shake: 0, hurtFlash: 0,
   anims: [], flip: {},
   prep: {},   // 蓄力、架勢中的人：{ slot: { m 哪一種, t 過了幾秒 } }（出手的 act 事件收掉）
   // 房間收尾的動畫還要演多久（怪死掉的爆開、王倒下、「清完了」的大字）：演完才算這間結束，選牌畫面才跳出來
   endT: 0,
   settled() { return this.endT <= 0; },   // 出招的動畫：[{ s 誰, key 招式代號, a 方向, x, y 出手的位置, t, dir 這一刀往哪邊揮 }]（一個人可以同時有好幾個：主刀＋飛出去的刀光）
-  reset() { this.parts = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; },
+  reset() { this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; },
   burst(x, y, n, color, sp, life, size) { for (let i = 0; i < n; i++) { const a = rand(0, 7), v = rand(sp * 0.3, sp); this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life, max: life, size: rand(size * 0.5, size), color }); } },
   // 跳出的字（傷害、提示）：一律跳出放大 → 往上飛 → 淡出（drawNums）；life＝留多久
   num(o) { o.max = o.life; o.y0 = o.y; this.nums.push(o); },
   ring(x, y, r0, r1, life, color, wd = 4) { this.rings.push({ x, y, r0, r1, life, max: life, color, wd }); },
+  // 障礙物碎掉：石色方塊往上噴、掉回地上停一下再一格一格縮掉（RUBBLE.fly）＋底座一圈灰塵
+  smash(o) {
+    const F = RUBBLE.fly, L = FLOOR_LOOK[Run.floor % FLOOR_LOOK.length], r0 = Math.max(...OBSTACLES[o.kind].foot.map(f => Math.hypot(f[0], f[1]) + f[2]));
+    for (let i = 0; i < F.n; i++) { const a = rand(0, 7), v = rand(F.sp * 0.3, F.sp); this.chunks.push({ x: o.x + Math.cos(a) * r0 * 0.5, y: o.y + Math.sin(a) * r0 * 0.4, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7, z: 10, vz: F.g * F.up, t: 0, n: Math.round(rand(F.size[0], F.size[1])), color: i % 2 ? L.face : L.rim }); }
+    this.ring(o.x, o.y, r0, r0 * 1.6, 0.35, '#cdbb9c', 5); this.shake = Math.max(this.shake, 5);
+  },
   // 刀打中：沿著揮的方向噴白色刀屑＋一道斜的閃光
   hitSpark(v, a, heavy, blocked) {
     const c = blocked ? '#c5b7aa' : heavy ? '#ffd2a0' : '#ffffff';
@@ -166,6 +172,7 @@ const Fx = {
       case 'eswing': this.arcs.push({ x: ev.x, y: ev.y, a: ev.a, r: ev.r, arc: ev.arc, life: 0.22, max: 0.22, c: '#ff4060' }); break;
       case 'eboom': this.ring(ev.x, ev.y, 10, ev.r, 0.35, '#ff3b5c', 6); this.burst(ev.x, ev.y, 18, '#ff6a3d', ev.r * 2.5, 0.5, 5); this.shake = Math.max(this.shake, 5); break;
       case 'blink': this.burst(ev.x, ev.y, 18, '#c08cff', 240, 0.45, 5); break;
+      case 'smash': { const o = terrain().obs[ev.rm] && terrain().obs[ev.rm][ev.i]; if (o) this.smash(o); break; }
       case 'thud': this.shake = Math.max(this.shake, 10); this.burst(ev.x, ev.y, 16, '#b7aca3', 260, 0.5, 5); break;
       case 'brood': this.ring(ev.x, ev.y, 40, 130, 0.5, '#b6ff5c', 5); break;
       case 'bossin': { const B = BOSSES[ev.kind] || BOSSES.mother; this.banner(B.name + '出現', B.intro, UI_C.blood, 3); this.shake = 14; } break;
@@ -204,6 +211,8 @@ const Fx = {
       p.x += p.vx * dt; p.y += p.vy * dt; const k = decay(0.05, dt); p.vx *= k; p.vy *= k; p.life -= dt; }
     this.parts = this.parts.filter(p => p.life > 0); if (this.parts.length > 1500) this.parts.splice(0, this.parts.length - 1500);
     for (const r of this.rings) r.life -= dt; this.rings = this.rings.filter(r => r.life > 0);
+    for (const c of this.chunks) { c.t += dt; if (c.z > 0 || c.vz > 0) { c.x += c.vx * dt; c.y += c.vy * dt; c.vz -= RUBBLE.fly.g * dt; c.z = Math.max(0, c.z + c.vz * dt); if (!c.z) { c.vz = 0; c.land = c.t; } } }
+    this.chunks = this.chunks.filter(c => c.land == null || c.t - c.land < RUBBLE.fly.stay + RUBBLE.fly.fade);
     for (const a of this.arcs) a.life -= dt; this.arcs = this.arcs.filter(a => a.life > 0);
     for (const s of this.slashes) s.life -= dt; this.slashes = this.slashes.filter(s => s.life > 0);
     for (const b of this.bolts) b.life -= dt; this.bolts = this.bolts.filter(b => b.life > 0);
@@ -255,6 +264,7 @@ function renderFight(dt) {
   // 先畫完所有房間的地面（地板、走道、牆：用房間自己的座標，移到它在地圖上的位置），再畫站著的東西：人在走道上時不會被隔壁那間的地板蓋住
   for (const r of near) { R.ofs = roomOrg(r); ctx.save(); ctx.translate(R.ofs.x, R.ofs.y); drawRoomGround(ctx, r, me); ctx.restore(); }
   R.ofs = { x: 0, y: 0 };
+  for (const r of near) for (const i of r.broke || []) drawRubble(ctx, terrain().obs[r.id][i]);
   drawMarks(ctx, fightOn, dt);
   drawStanding(ctx, near, fightOn, me, dt);
   drawFx(ctx);
@@ -332,7 +342,7 @@ function drawStanding(ctx, near, fightOn, me, dt) {
   if (fightOn) for (const e of W.enemies) stand.push([viewPos(e).y, () => { const v = R.eased('e' + e.id, e.x, e.y, dt); spawnRing(ctx, e, v); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'e' + e.id, v, monBox(e.type), g => drawEnemy(g, e), 1); if (e.buried > 0) drawMound(ctx, v, e.r); if (e.frozen > 0) drawIce(ctx, v, e.r); ctx.restore(); }]);
   if (boss) stand.push([W.boss.y, () => { const B = W.boss, flat = B.kind === 'worm'; ctx.save(); if (flat) { if (B.under) drawBoss(ctx, B, dt); else drawOutlined(ctx, 'boss', B, WORM_BOX, g => drawBoss(g, B, dt), 1); } else { const v = viewPos(B); upright(ctx, v.x, v.y); drawOutlined(ctx, 'boss', v, frameBox(FRAME.boss), g => drawBoss(g, B, dt), 1); } ctx.restore(); }]);   // 鑽地巨蟲是貼地的長條：小圖開大、腳底放中間；鑽在地下只有土堆，不描
   for (const p of W.players) if (!p.gone) stand.push([p.y, () => drawPlayer(ctx, p, p === me, dt)]);
-  for (const r of near) for (const o of terrain().obs[r.id] || []) stand.push([o.y, () => drawObstacle(ctx, o)]);
+  for (const r of near) (terrain().obs[r.id] || []).forEach((o, i) => { if (!(r.broke || []).includes(i)) stand.push([o.y, () => drawObstacle(ctx, o)]); });
   for (const r of near) fenceItems(ctx, r, stand);
   for (const s of W.stones || []) if (s.t >= 0) stand.push([s.y, () => drawStone(ctx, s)]);
   stand.sort((a, b) => a[0] - b[0]);
@@ -656,6 +666,31 @@ function drawObstacle(ctx, o, bare) {
   }
   ctx.save(); upright(ctx, o.x, o.y); blit(ctx, spriteOf(`obs|${k}|${fi}`, (A.h + d + 8) / (2 * P), g => { g.translate(0, d / P); A.draw(g, L); }), o.x, o.y); ctx.restore();
   ctx.globalAlpha = 1;
+}
+// 碎掉剩下的（畫在地板那層，人踩過去蓋住它）：那張圖只留最下面 stub 格、拿掉亮面、壓暗，上面散幾塊碎石
+const RUBBLE = {
+  fly: { n: 20, sp: 260, size: [6, 10], g: 1500, up: 0.2, stay: 0.3, fade: 0.3 },   // 碎的那一下：幾顆、往外速度、幾格大、重力、幾秒到最高、落地停幾秒、縮幾秒
+  stub: { broken: 8, grand: 8, coffin: 5, stones: 4, bones: 3, eggs: 3 }, dark: 0.85, bits: [5, 7], bitSize: [4, 8], spread: 1.4,
+};
+const darken = (c, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+function drawRubble(ctx, o) {
+  if (!o) return;
+  const P = CFG.VIEW.worldPx, [k, L0] = obsArt(o), A = OBS_ART[k], d = obsDrop(o.kind), fi = Run.floor % FLOOR_LOOK.length, U = RUBBLE;
+  const L = {}; for (const key in L0) L[key] = /^#[0-9a-f]{6}$/i.test(L0[key]) ? darken(L0[key], U.dark) : L0[key];
+  L.rimHi = L.rim; L.faceLit = L.face;
+  const r0 = Math.max(...OBSTACLES[o.kind].foot.map(f => Math.hypot(f[0], f[1]) + f[2])) * U.spread * P, h = hash2(Math.round(o.x), Math.round(o.y), 11);
+  ctx.save(); upright(ctx, o.x, o.y);
+  blit(ctx, spriteOf(`rubble|${k}|${fi}|${Math.round(o.x)},${Math.round(o.y)}`, (A.h + d + 8) / (2 * P), g => {
+    g.translate(0, d / P);
+    g.save(); g.beginPath(); g.rect(-200, -U.stub[k] / P, 400, 400); g.clip(); A.draw(g, L); g.restore();
+    const n = U.bits[0] + Math.floor(h * (U.bits[1] - U.bits[0] + 1));
+    for (let i = 0; i < n; i++) {
+      const a = hash2(i, Math.round(o.x), 12) * 7, rr = Math.sqrt(hash2(i, Math.round(o.y), 13)) * r0, z = Math.round(U.bitSize[0] + hash2(i, 7, 14) * (U.bitSize[1] - U.bitSize[0]));
+      const x = Math.round(Math.cos(a) * rr), y = Math.round(Math.sin(a) * rr * CFG.VIEW.tilt) - Math.round(U.stub[k] / 2);
+      g.fillStyle = i % 2 ? L.face : L.rim; g.fillRect((x - z / 2) / P, (y - z / 2) / P, z / P, z / P);
+    }
+  }), o.x, o.y);
+  ctx.restore();
 }
 // 墓碑：冒出來、快消失時晃一晃變淡
 function drawStone(ctx, s) {
@@ -1035,7 +1070,7 @@ function drawOccluded(ctx, near) {
     const S = RIM.k['p' + p.slot]; if (p.gone || p.down || !S || S.on !== W.t) continue;
     const [bw, bh] = [S.L.width, S.L.height];
     if (mk.width !== bw || mk.height !== bh) { mk.width = bw; mk.height = bh; }
-    const front = []; for (const r of near) for (const o of terrain().obs[r.id] || []) if (obsHides(S, o)) front.push(o);
+    const front = []; for (const r of near) (terrain().obs[r.id] || []).forEach((o, i) => { if (!(r.broke || []).includes(i) && obsHides(S, o)) front.push(o); });
     if (!front.length) continue;
     m.globalCompositeOperation = 'source-over'; m.setTransform(1, 0, 0, 1, 0, 0); m.clearRect(0, 0, bw, bh);
     m.setTransform(M.a, M.b, M.c, M.d, M.e - S.bx, M.f - S.by);
@@ -1575,6 +1610,12 @@ function drawLob(ctx, o) {
 }
 
 function drawFx(ctx) {
+  { const PX = CFG.VIEW.worldPx, PY = PX * CFG.VIEW.tilt, F = RUBBLE.fly;   // 碎塊：不發光，1 格黑邊；落地停 stay 秒後分 3 階縮
+    for (const c of Fx.chunks) {
+      const k = c.land == null ? 1 : 1 - Math.floor(clamp((c.t - c.land - F.stay) / F.fade, 0, 0.99) * 3) / 3, n = Math.max(2, Math.round(c.n * k)), y = c.y - c.z / CFG.VIEW.tilt;
+      ctx.fillStyle = INK; ctx.fillRect(c.x - (n / 2 + 1) / PX, y - (n / 2 + 1) / PY, (n + 2) / PX, (n + 2) / PY);
+      ctx.fillStyle = c.color; ctx.fillRect(c.x - n / 2 / PX, y - n / 2 / PY, n / PX, n / PY);
+    } }
   ctx.globalCompositeOperation = 'lighter';
   // 碎片：方塊，邊長整數格（像從像素圖上掉下來的），位置照樣平滑
   const PX = CFG.VIEW.worldPx, PY = PX * CFG.VIEW.tilt;

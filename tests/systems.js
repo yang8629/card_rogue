@@ -557,6 +557,48 @@ function eliteRoom(team = ['blade']) {
   ok('巨角甲蟲撞牆：暈、殼打開、打牠兩倍傷害（暈著再爆擊 ×1.5）；沒撞到就沒有', wall.stun && wall.open && wall.dmg === 10 * 2 * loadGame().CFG.CRIT.mul && !short.stun && short.dmg === 10, JSON.stringify([wall, short]));
 }
 
+{
+  // 障礙物不能拿來卡王、卡精英：王繞過柱子走；蟲母衝撞、巨角甲蟲撞到柱子會撞碎（之後不擋路）；蟲母撞碎後整招收掉、收招多 CFG.SMASH.bossRec 秒
+  const obsNear = (G, x, y) => { const r = G.fightRoom(), at = here(G, x, y); return G.vm('terrain')().obs[r.id].findIndex(o => Math.hypot(o.x - at.x, o.y - at.y) < 60); };
+  const bossRoom = () => {
+    const S = start(), { G, W } = S; goto(G, 'boss'); step(G, 1.5);
+    const p = W.players[0]; Object.assign(p, { hp: 9999, maxhp: 9999, inv: 999 });
+    S.p = p; S.b = W.boss; S.b.cd = 99; S.b.m = null; return S;
+  };
+  const walk = direct => {
+    const S = bossRoom(), { G, W, p, b } = S;
+    if (direct) G.vm('globalThis').pathAngle = (e, rm, x, y) => Math.atan2(y - e.y, x - e.x);
+    Object.assign(p, here(G, 380, 560)); Object.assign(b, here(G, 380, 160));
+    for (let i = 0; i < 6 * 60; i++) { b.cd = 99; G.worldUpdate(1 / 60); }
+    return Math.round(Math.hypot(p.x - b.x, p.y - b.y));
+  };
+  const around = walk(false), stuck = walk(true);
+  ok('王走路被柱子擋住會繞過去；直直走（不繞）會頂在柱子上', around < 200 && stuck > 300, `繞 ${around} / 不繞 ${stuck}`);
+  const charge = (ty, tx = 1450) => {
+    const S = bossRoom(), { G, W, p, b } = S, r = G.fightRoom();
+    Object.assign(p, here(G, tx, ty)); Object.assign(b, here(G, 800, 300)); b.phase = 2;
+    b.m = Object.assign({ id: 'charge' }, G.BOSSES.mother.moves.charge.start(b, p));
+    let rec = 0, n = 0;
+    for (let i = 0; i < 4 * 60 && b.m; i++) { G.worldUpdate(1 / 60); if (b.m && b.m.st === 'rec') { rec += 1 / 60; n = b.m.n; } if (b.m && b.m.st === 'wind' && n) break; }
+    const blocked = G.vm('pillarsIn')(r).length;
+    return { broke: (r.broke || []).slice(), want: obsNear(G, 1220, 300), rec: +rec.toFixed(2), n, blocked, all: G.vm('terrain')().pil[r.id].length };
+  };
+  const hit = charge(300), miss = charge(700, 800);
+  ok('蟲母衝撞撞到柱子：柱子碎掉、不擋路，整招收掉，收招 0.35＋1 秒', hit.broke.length === 1 && hit.broke[0] === hit.want && hit.blocked === hit.all - 1 && hit.n === 3 && Math.abs(hit.rec - 1.35) < 0.05, JSON.stringify(hit));
+  ok('蟲母衝撞沒撞到柱子：沒有碎、收招 0.35 秒接下一衝', !miss.broke.length && miss.n === 1 && Math.abs(miss.rec - 0.35) < 0.05, JSON.stringify(miss));
+  const ram = py => {
+    const S = eliteRoom(), { G, W } = S, p = W.players[0], r = G.fightRoom(); S.put(p, 1300, py); p.inv = 99;
+    const H = G.ENEMIES.horn, e = spawnAt(G, 'horn', 700, py); Object.assign(e, { spawnT: 0, cd: 0 });
+    S.run(H.aimT + 0.05); S.put(p, 1300, 900); S.run(1);
+    return { broke: (r.broke || []).length, want: obsNear(G, 1040, 380), got: (r.broke || [])[0], stun: e.stun > 0 };
+  };
+  const rp = ram(380), rn = ram(500);
+  ok('巨角甲蟲撞到柱子：暈、柱子碎掉；中間沒柱子就不會碎', rp.stun && rp.broke === 1 && rp.got === rp.want && rn.broke === 0, JSON.stringify([rp, rn]));
+  // 隊友那邊：收到碎掉的事件就不被那根擋
+  { const S = bossRoom(), { G } = S, r = G.fightRoom(), i = obsNear(G, 380, 300), n0 = G.vm('pillarsIn')(r).length;
+    G.applyOwnFx(S.p, { k: 'smash', rm: r.id, i }); ok('隊友收到碎掉事件：那根不擋路', G.vm('pillarsIn')(r).length === n0 - 1 && r.broke[0] === i); }
+}
+
 // 單人不出現多人的東西：拿牌、商店、寶石 300 次，給隊友的牌（接力、信號瓶、聖印）和幫隊友寶石一次都不出；多人照舊會出
 {
   const roll = team => { const G = loadGame(); G.worldStart(team.map((c, i) => ({ slot: i + 1, name: c, char: c }))); const cc = G.vm('cardChoices'), rg = G.vm('randomGem'), ms = G.vm('makeShop'), tc = G.vm('teamCard'), GM = G.vm('GEMS');

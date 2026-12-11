@@ -66,7 +66,7 @@ const BOSSES = {
           return true;
         },
       },
-      // 第 2 階段：連續衝撞三次（撞牆、撞柱子就停）
+      // 第 2 階段：連續衝撞三次（撞牆就停；撞到障礙物：撞碎、整招收掉，收招多 CFG.SMASH.bossRec 秒＝破綻）
       charge: {
         from: 2, w: 3,
         start(b, t) { return { st: 'wind', t: 0, a: angTo(b, t), n: 0, go: 0, hit: {} }; },
@@ -77,12 +77,13 @@ const BOSSES = {
             b.x += Math.cos(m.a) * s; b.y += Math.sin(m.a) * s; b.a = m.a;
             const c = clampTo(fightRoom(), b.x, b.y, b.r), wall = c.x !== b.x || c.y !== b.y;
             b.x = c.x; b.y = c.y;
-            b.bumped = false; pushOutOfPillars(b);
+            b.bumped = false; b.bumpObs = null; pushOutOfPillars(b);
             for (const p of fighters()) if (!m.hit[p.slot] && dist(p, b) < b.r + p.r + 4) { if (hurtPlayer(p, bossHit('big'), b)) { m.hit[p.slot] = 1; pushPlayer(p, b.x, b.y, 650); } }
-            if (wall || b.bumped || m.go >= 720) { m.st = 'rec'; m.t = 0; m.n++; if (wall || b.bumped) emitFx({ k: 'thud', x: Math.round(b.x), y: Math.round(b.y) }); }
+            if (b.bumpObs != null) { smashObstacle(b.bumpObs); Object.assign(m, { st: 'rec', t: 0, n: 3, ext: CFG.SMASH.bossRec }); emitFx({ k: 'thud', x: Math.round(b.x), y: Math.round(b.y) }); }
+            else if (wall || b.bumped || m.go >= 720) { m.st = 'rec'; m.t = 0; m.n++; if (wall || b.bumped) emitFx({ k: 'thud', x: Math.round(b.x), y: Math.round(b.y) }); }
             return false;
           }
-          if (m.st === 'rec' && m.t >= 0.35) { if (m.n < 3) { m.st = 'wind'; m.t = 0; return false; } return true; }
+          if (m.st === 'rec' && m.t >= 0.35 + (m.ext || 0)) { if (m.n < 3) { m.st = 'wind'; m.t = 0; return false; } return true; }
           return false;
         },
       },
@@ -201,8 +202,9 @@ function updateBoss(dt) {
   }
   b.cd -= dt;
   if (b.cd <= 0 && t) { const id = bossPickMove(b, t); b.m = Object.assign({ id }, B.moves[id].start(b, t)); return; }
-  // 走位：靠近目標，繞開柱子
+  // 走位：靠近目標；被障礙物擋住就照格子繞過去（pathAngle），不頂著不動
   if (t && dist(b, t) > 130) {
+    b.a = pathAngle(b, fightRoom(), t.x, t.y);
     const sp = B.speed * (pitAt(b) ? CFG.CARD.pitSlow : 1) * chillMul(b);   // 王埋不住、凍不住：走過坑、冰冷只會變慢
     b.x += Math.cos(b.a) * sp * dt; b.y += Math.sin(b.a) * sp * dt;
     Object.assign(b, clampTo(fightRoom(), b.x, b.y, b.r));

@@ -421,6 +421,18 @@ note('王戰', await page.evaluate(() => ({ boss: W.boss && Math.round(W.boss.hp
   if (g.most > g.max || g.registered <= g.max) note('錯誤', '大光暈同一幀超過上限，或沒有登記到超過上限的情況');
   await page.evaluate(() => { W.orbs = W.orbs.filter(o => o.id < 90000); });
 }
+{ // 王的衝撞撞碎大柱：碎的那一下（碎塊在空中）、落地後剩下的底座（只截那一塊）
+  const ok = await page.evaluate(() => { const me = playerBySlot(1), rm = fightRoom(), O = terrain().obs[rm.id], i = O.reduce((b, o, k) => (Math.hypot(o.x - me.x, o.y - me.y) < Math.hypot(O[b].x - me.x, O[b].y - me.y) ? k : b), 0), o = O[i];
+    W.enemies = []; W.boss.cd = 99; W.boss.m = null; const c = roomMid(rm); Object.assign(W.boss, { x: 2 * c.x - o.x, y: 2 * c.y - o.y });   // 王站到對角，不擋到要截的那塊
+    Object.assign(me, { x: o.x - 90, y: o.y + 40, inv: 9 }); window.__smash = i; return !!o; });
+  const clip = { x: 520, y: 250, width: 400, height: 300 };
+  await wait(700); await page.screenshot({ path: path.join(OUT, '14c_大柱_碎之前.png'), clip });
+  await page.evaluate(() => smashObstacle(window.__smash)); await wait(150);
+  await page.screenshot({ path: path.join(OUT, '14c_大柱_碎的那一下.png'), clip });
+  await wait(1400); await page.screenshot({ path: path.join(OUT, '14c_大柱_碎掉剩下.png'), clip });
+  note('大柱撞碎', await page.evaluate(() => ({ broke: fightRoom().broke, blocking: pillarsIn(fightRoom()).length, chunks: Fx.chunks.length })));
+  if (!ok) note('錯誤', '王房找不到大柱');
+}
 if (CH === 'digger') {
   await page.evaluate(() => { const me = playerBySlot(1), b = W.boss; me.inv = 4; me.cd = 0; W.enemies = []; b.cd = 99; b.x = me.x + b.r + 45; b.y = me.y; b.under = 0; });
   await page.mouse.move(1100, 450); await wait(100);

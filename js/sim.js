@@ -591,6 +591,7 @@ function runSteps(clock, real, maxLag, step) {
 // 每個玩家的角色在自己電腦算（位置、牌堆、招式）。房主改到它（推開、換房間排位置、被打換牌）時：
 //   房主改自己那份＋發事件；那個玩家的電腦收到「關於自己的」事件，照這張表改自己那份。單人、房主自己的角色不會收到這種事件（房主那份就是本人）。
 const OWN_FX = {
+  smash(p, ev) { const r = Run.rooms[ev.rm]; if (r && !(r.broke || []).includes(ev.i)) (r.broke = r.broke || []).push(ev.i); },   // 不等 Run 廣播：我這邊走路馬上不被擋
   push(p, ev) { if (ev.s === p.slot) { p.kx += ev.vx; p.ky += ev.vy; } },
   enter(p, ev) {
     if (ev.s === p.slot && ev.walk) { p.room = ev.id; p.chain = 0; p.nock = 0; p.load = 0; p.recast = null; p.laps = 0; p.lapR = 0; p.lapY = 0; p.askT = 0.5; return; }
@@ -1099,12 +1100,22 @@ function segmentHits(list, x0, y0, x1, y1, w) {
 }
 
 // 擋路的東西：這間的柱子＋墓碑（玩家照自己在哪間，怪在打架那間）
-const solids = rm => (terrain().pil[rm] || []).concat(W.stones.filter(s => s.t >= 0).map(s => [s.x, s.y, s.r]));
+const solids = rm => pillarsIn(Run.rooms[rm]).concat(W.stones.filter(s => s.t >= 0).map(s => [s.x, s.y, s.r]));
+// 推出來時記下撞到哪個障礙物（bumpObs，墓碑沒有）：王的衝撞照這個把它撞碎
 function pushOutOfPillars(o) {
-  for (const [x, y, r] of solids(o.room != null ? o.room : W.room)) {
+  for (const [x, y, r, i] of solids(o.room != null ? o.room : W.room)) {
     const d = Math.hypot(o.x - x, o.y - y), R = r + o.r;
-    if (d < R && d > 0.01) { o.x = x + (o.x - x) / d * R; o.y = y + (o.y - y) / d * R; o.bumped = true; }
+    if (d < R && d > 0.01) { o.x = x + (o.x - x) / d * R; o.y = y + (o.y - y) / d * R; o.bumped = true; if (i != null) o.bumpObs = i; }
   }
+}
+const pillarAt = (x, y, pad = 0) => pillarsIn(fightRoom()).find(([px, py, r]) => Math.hypot(x - px, y - py) < r + pad);
+// 王的衝、巨角甲蟲撞碎障礙物（房主）：之後不擋路、不擋子彈；隊友照事件＋Run 同步
+function smashObstacle(i) {
+  const room = fightRoom(), o = room && terrain().obs[room.id][i];
+  if (!o || (room.broke || []).includes(i)) return;
+  (room.broke = room.broke || []).push(i);
+  emitFx({ k: 'smash', rm: room.id, i });
+  Run.changed();
 }
 const inPillar = (x, y, pad = 0) => solids(W.room).some(([px, py, r]) => Math.hypot(x - px, y - py) < r + pad);
 

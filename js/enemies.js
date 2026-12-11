@@ -263,7 +263,8 @@ Object.assign(ENEMY_AI, {
       const nx = e.x + Math.cos(e.a) * T.ramSpeed * dt, ny = e.y + Math.sin(e.a) * T.ramSpeed * dt;
       const stuck = e.lx != null && Math.hypot(e.x - e.lx, e.y - e.ly) < T.ramSpeed * dt * 0.3;   // 上一步被牆角推回來（判定圈比推人的圈小，撞到凸角時會這樣）
       e.lx = e.x; e.ly = e.y;
-      if (stuck || eliteBlocked(nx, ny, e.r * 0.7)) {   // 撞上去：暈、殼打開
+      if (stuck || eliteBlocked(nx, ny, e.r * 0.7)) {   // 撞上去：暈、殼打開；撞到的是障礙物就撞碎
+        const c = pillarAt(nx, ny, e.r * 0.7); if (c && c[3] != null) smashObstacle(c[3]);
         emitFx({ k: 'thud', x: Math.round(nx), y: Math.round(ny) });
         Object.assign(e, { st: 'move', t: 0, cd: T.every + T.stun, stun: T.stun, open: T.stun });
         return;

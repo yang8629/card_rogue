@@ -74,7 +74,10 @@ function obstaclesOf(room) {
   for (const o of L) { o.x += (Math.floor(rnd() * 3) - 1) * MT; o.y += (Math.floor(rnd() * 3) - 1) * MT; }
   return L;
 }
-const pillarsOf = room => obstaclesOf(room).flatMap(o => OBSTACLES[o.kind].foot.map(([dx, dy, r]) => [o.x + dx, o.y + dy, r]));
+const pillarsOf = room => obstaclesOf(room).flatMap((o, i) => OBSTACLES[o.kind].foot.map(([dx, dy, r]) => [o.x + dx, o.y + dy, r, i]));   // 第 4 欄：第幾個障礙物（碎掉照這個）
+// 還擋路的圓：碎掉的障礙物（room.broke，房主記、跟著 Run 同步）不算
+function pillarsIn(room) { const P = (room && terrain().pil[room.id]) || [], b = room && room.broke; return b && b.length ? P.filter(c => !b.includes(c[3])) : P; }
+const brokeN = room => (room.broke || []).length;
 const firesOf = room => ((ROOM_SHAPES[room.shape] || {}).fires || []).map(([x, y]) => [(room.fx ? A.w / MT - x : x) * MT, (room.fy ? A.h / MT - y : y) * MT]);
 
 // 通路的形狀（CFG.MAP.passKinds 抽，密室那條固定 corridor）：par 先用種子抽好參數；at(u, t, N, par) 回傳第 t 格（u＝t/N，0～1 從這間到隔壁）
@@ -143,7 +146,7 @@ function terrain() {
   for (let b = 1; b < H0 - 1; b++) for (let a = 0; a < W0; a++) { const q = b * W0 + a; if (!g[q] && g[q - W0] && g[q + W0] && pas[q - W0] < 0 && pas[q + W0] < 0) g[q] = 1; }
   const pil = {};
   const obs = {};   // 畫圖用（哪一種、錨點）；pil 是擋路的圓
-  for (const r of R) { const o = roomOrg(r); obs[r.id] = obstaclesOf(r).map(b => ({ x: b.x + o.x, y: b.y + o.y, kind: b.kind })); pil[r.id] = pillarsOf(r).map(([x, y, rr]) => [x + o.x, y + o.y, rr]); }
+  for (const r of R) { const o = roomOrg(r); obs[r.id] = obstaclesOf(r).map(b => ({ x: b.x + o.x, y: b.y + o.y, kind: b.kind })); pil[r.id] = pillarsOf(r).map(([x, y, rr, i]) => [x + o.x, y + o.y, rr, i]); }
   TERR = { rooms: R, g, pas, ps, W: W0, H: H0, ox, oy, pil, obs, flow: {}, spots: {} };
   return TERR;
 }
@@ -211,22 +214,23 @@ function keepOnFloor(room, p, pad) {
 // 這間裡站得下的地方（離牆至少一格半）：怪生出來、王跳的落點從這裡挑
 function roomSpots(room) {
   const T = terrain();
-  if (T.spots[room.id]) return T.spots[room.id];
+  const key = room.id + ':' + brokeN(room);
+  if (T.spots[key]) return T.spots[key];
   const o = roomOrg(room), out = [];
   for (let y = o.y + MT; y < o.y + A.h - MT; y += MT) for (let x = o.x + MT; x < o.x + A.w - MT; x += MT) {
     const c = { x: x + MT / 2, y: y + MT / 2 };
-    if (!tileHit(c.x, c.y, MT * 1.2) && !T.pil[room.id].some(([px, py, pr]) => Math.hypot(c.x - px, c.y - py) < pr + 30)) out.push(c);
+    if (!tileHit(c.x, c.y, MT * 1.2) && !pillarsIn(room).some(([px, py, pr]) => Math.hypot(c.x - px, c.y - py) < pr + 30)) out.push(c);
   }
-  return (T.spots[room.id] = out.length ? out : [roomMid(room)]);
+  return (T.spots[key] = out.length ? out : [roomMid(room)]);
 }
 
 // 怪繞路：直直走會撞牆時，照「離目標幾步」的地圖（從目標那格往外一格一格數）挑下一格
 //   只算打架那間；目標換了一格才重算
 function flowTo(room, tx, ty) {
-  const T = terrain(), o = roomOrg(room), CW = A.w / MT, CH = A.h / MT, ti = Math.floor((tx - o.x) / MT), tj = Math.floor((ty - o.y) / MT), key = room.id + ':' + ti + ',' + tj;
+  const T = terrain(), o = roomOrg(room), CW = A.w / MT, CH = A.h / MT, ti = Math.floor((tx - o.x) / MT), tj = Math.floor((ty - o.y) / MT), key = room.id + ':' + ti + ',' + tj + ':' + brokeN(room), P = pillarsIn(room);
   if (T.flow[key]) return T.flow[key];
   const D = new Int16Array(CW * CH).fill(-1), ok = (i, j) => i >= 0 && j >= 0 && i < CW && j < CH && tileOpen(Math.floor(o.x / MT) + i, Math.floor(o.y / MT) + j) &&
-    !T.pil[room.id].some(([px, py, pr]) => Math.hypot(o.x + (i + 0.5) * MT - px, o.y + (j + 0.5) * MT - py) < pr + 8);
+    !P.some(([px, py, pr]) => Math.hypot(o.x + (i + 0.5) * MT - px, o.y + (j + 0.5) * MT - py) < pr + 8);
   const q = [];
   if (ok(ti, tj)) { D[tj * CW + ti] = 0; q.push([ti, tj]); }
   for (let h = 0; h < q.length; h++) {
@@ -240,8 +244,8 @@ function flowTo(room, tx, ty) {
 // 往目標走的方向：看得到目標（中間沒有石頭、柱子）就直走，看不到就照 flowTo 走到隔壁比較近的那一格
 function pathAngle(e, room, tx, ty) {
   const a = Math.atan2(ty - e.y, tx - e.x), d = Math.hypot(tx - e.x, ty - e.y), n = Math.ceil(d / 20);
-  let clear = true;
-  for (let k = 1; k <= n && clear; k++) { const x = e.x + (tx - e.x) * k / n, y = e.y + (ty - e.y) * k / n; if (tileHit(x, y, e.r * 0.8) || terrain().pil[room.id].some(([px, py, pr]) => Math.hypot(x - px, y - py) < pr + e.r * 0.8)) clear = false; }
+  let clear = true; const P = pillarsIn(room);
+  for (let k = 1; k <= n && clear; k++) { const x = e.x + (tx - e.x) * k / n, y = e.y + (ty - e.y) * k / n; if (tileHit(x, y, e.r * 0.8) || P.some(([px, py, pr]) => Math.hypot(x - px, y - py) < pr + e.r * 0.8)) clear = false; }
   if (clear) return a;
   const F = flowTo(room, tx, ty), i = Math.floor((e.x - F.o.x) / MT), j = Math.floor((e.y - F.o.y) / MT), at = (u, v) => (u >= 0 && v >= 0 && u < F.CW && v < F.CH ? F.D[v * F.CW + u] : -1);
   let best = null, bv = at(i, j) < 0 ? 1e9 : at(i, j);
