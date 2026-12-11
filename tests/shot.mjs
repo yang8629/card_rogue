@@ -292,8 +292,8 @@ if (SLASH_DECKS[CH]) {
     seen.y = !!await until(() => Fx.chainN && Fx.chainN.n === 3 && Fx.chainN.fin); await wait(30); await snapC('6r_黃_一組');
     await wait(700);
     await deckOfEnds(['-B', 'BB', 'B-']); await wait(150); await press();
-    await until(() => breathing(playerBySlot(1)) && comboBlue(playerBySlot(1)));
-    await page.keyboard.press(' '); seen.b = !!await until(() => Fx.ghosts.length >= 2); await snapC('6s_藍_衝刺殘影');
+    await until(() => Fx.chainN && Fx.chainN.n === 2 && breathing(playerBySlot(1)) && comboBlue(playerBySlot(1)));
+    await page.keyboard.press(' '); seen.b = !!await until(() => Fx.ghosts.length >= 2 && Fx.chainN && !Fx.chainN.cut); await snapC('6s_藍_衝刺殘影');
     await wait(900);
     await deckOfEnds(['-R', 'RR', 'R-']); await wait(150); await press();
     await until(() => Fx.chainN && Fx.chainN.n === 2 && breathing(playerBySlot(1)));
