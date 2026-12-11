@@ -93,7 +93,6 @@ const TESTS = {
   orb(S, tr) { foe(S.G, 680, 500); swing(S, card(S.G, 'slash', tr), 0.4); return S.W.orbs.length; },
   // 給隊友：旁邊站一個隊友（自己的 S 只有一個人，另開兩人的場地）
   rally(S0, tr) { const S = arena(['blade', 'blade']), q = S.W.players[1]; q.x = 640; q.y = 560; foe(S.G, 680, 500); swing(S, card(S.G, 'slash', tr), 0.4); return q.chain; },
-  charge(S0, tr) { const S = arena(['blade', 'blade']), q = S.W.players[1]; q.x = 640; q.y = 560; q.cd = 5; foe(S.G, 680, 500); swing(S, card(S.G, 'slash', tr), 0.4); return +q.cd.toFixed(1); },
   prime(S, tr) { foe(S.G, 680, 500); swing(S, card(S.G, 'slash', tr), 0.4); return S.p.prime; },
   plate(S, tr) { foe(S.G, 680, 500); swing(S, card(S.G, 'slash', tr), 0.4); return Math.round(S.p.armor); },
   slam(S, tr) { const e = foe(S.G, 680, 500); S.p.armor = 20; swing(S, card(S.G, 'slash', tr), 0.4); return [Math.round(dmgOf(e)), Math.round(S.p.armor)]; },
@@ -109,8 +108,7 @@ const TESTS = {
   // 斬彈：前面一顆不動的子彈，砍完還在不在
   deflect(S, tr) { S.W.eb.push({ x: 660, y: 500, vx: 0, vy: 0, r: 7, dmg: 10, life: 4, from: -1 }); swing(S, card(S.G, 'slash', tr), 0.2); return S.W.eb.length; },
   // 拉近：怪往自己這邊移（沒有就被斬的擊退推開）
-  // 回氣：右鍵冷卻 5 秒，打中一刀後剩多少；蓄右鍵：打中存幾層
-  breath(S, tr) { S.p.cd = 5; foe(S.G, 680, 500); swing(S, card(S.G, 'slash', tr), 0.4); return +S.p.cd.toFixed(1); },
+  // 蓄右鍵：打中存幾層
   load(S, tr) { foe(S.G, 680, 500); swing(S, card(S.G, 'slash', tr), 0.4); return S.p.load; },
   // 追身：只衝刺不按左鍵，衝過去的地方有怪 → 有追身才砍得到
   chase(S, tr) {
@@ -523,6 +521,54 @@ const MODE_TESTS = {
     S.Run.decks[1] = [c]; S.p.pile = []; const hits = []; for (let i = 0; i < 120; i++) { const d0 = dmgOf(e); tick(S, 1, () => ({ lmb: i === 0, lmbP: i === 0 })); if (dmgOf(e) > d0) hits.push(i); }
     ok('融三次的牌（四段短刀、紅）：四段一前一後都打出去', hits.length === 4 && Math.round(dmgOf(e)) === 4 * G.CARDS.dagger.dmg, JSON.stringify({ hits, d: Math.round(dmgOf(e)) })); }
   ok('融合的牌（紅）：兩段一前一後打（都打到）；（黃）：兩段同一下；沒融只有一段', r.hits.length === 2 && r.hits[1] > r.hits[0] && y.hits.length === 1 && y.d === r.d && n.d < r.d, JSON.stringify([r, y, n])); }
+
+// ---------- 4b. 寶石（步驟 3）：亮不亮、孔、敲碎、每種數字 ----------
+{
+  const S = arena(['blade', 'blade']), G = S.G, { p, Run, W } = S, q = W.players[1], V = G.CFG.GEM.per, R = G.vm('RUN_OPS');
+  const mk = (id, e, g) => Object.assign(card(G, id), e ? { e } : {}, g ? { g } : {}), st = (slot = 1) => G.vm('gemStats')(slot);
+  const a = mk('slash', ['-', 'R'], [null, 'def']), b = mk('slash', ['R', '-'], ['hp', null]);
+  Run.decks[1] = [a, b]; const on = st(); Run.decks[1] = [b, a]; const off = st();
+  ok('排成接上時寶石亮（兩邊孔裡的都亮）、拆開就暗', on.n === 2 && on.def === V.def && on.hp === V.hp && off.n === 0, JSON.stringify([on.n, off.n]));
+  { const c = mk('slash', ['R', 'B'], ['def', null]); c.fl = 1;
+    ok('翻面：寶石跟著那一頭換邊', JSON.stringify(G.vm('gemsOf')(c)) === '[null,"def"]'); }
+  { const c = mk('slash', ['-', '-']); Run.decks[1] = [c]; Run.gems[1] = ['str'];
+    const before = G.vm('hasSocket')(c, 0), put0 = R.gem(1, { from: { b: 0 }, to: { u: c.u, s: 0 } });
+    const smash = R.smash(1, { b: 0, u: c.u, s: 0, col: 'B' }), after = G.vm('hasSocket')(c, 0);
+    ok('空白頭沒有孔（嵌不上）；敲碎一顆把它染藍，就多一個孔、寶石用掉', !before && !put0 && smash && after && G.vm('cardEnds')(c)[0] === 'B' && Run.gems[1].length === 0); }
+  { const c = mk('slash', ['R', 'R']); Run.decks[1] = [c]; Run.gems[1] = ['str', 'hp'];
+    const put = R.gem(1, { from: { b: 0 }, to: { u: c.u, s: 0 } }), swap = R.gem(1, { from: { b: 0 }, to: { u: c.u, s: 0 } }), back = R.gem(1, { from: { u: c.u, s: 0 }, to: 'bag' });
+    ok('嵌寶石：放到空孔＝嵌上；放到有寶石的孔＝互換（舊的回寶石欄）；拿下來回寶石欄', put && swap && back && !c.g && Run.gems[1].slice().sort().join() === 'hp,str', JSON.stringify(Run.gems[1])); }
+  // 每種數字
+  const lit = (slot, ...ids) => { const L = [], n = ids.length; for (let i = 0; i <= n; i++) L.push(mk('slash', [i ? 'R' : '-', i < n ? 'R' : '-'], [i ? ids[i - 1] : null, null])); Run.decks[slot] = L; };   // 一排接上，每條接縫右邊那張的左頭嵌一顆
+  lit(1, 'def'); p.inv = 0; p.dInv = 0; p.armor = 0; p.hp = 100;
+  G.vm('hurtPlayer')(p, 54, null);
+  ok(`防禦 ${V.def}：受傷 ×100/${100 + V.def}`, Math.abs(100 - p.hp - 54 * 100 / (100 + V.def)) < 1e-6, (100 - p.hp).toFixed(3));
+  lit(1, 'dash'); p.dashCd = 0; p.act = null; p.combo = null; G.stepPlayer(p, { mx: 1, my: 0, dash: true, aim: 0, ax: p.x + 100, ay: p.y }, DT);
+  ok(`衝刺急速 ${V.dash}：冷卻 ${G.CFG.PLAYER.dash.cd} → ${(G.CFG.PLAYER.dash.cd * 100 / (100 + V.dash)).toFixed(2)}`, p.dashCd.toFixed(2) === (G.CFG.PLAYER.dash.cd * 100 / (100 + V.dash)).toFixed(2), p.dashCd.toFixed(3));
+  { const c = mk('slash', ['-', '-']); c.fu = [0, 1, 2, 3].map(() => ({ id: 'slash', tr: [], col: 'R', g: ['speed', 'speed'] })); Run.decks[1] = [c];
+    ok(`融好的牌裡面鎖住的寶石永遠亮；移動速度疊到 +${G.CFG.GEM.speedMax * 100}% 停住（8 顆）`, st().n === 8 && Math.abs(st().speed - G.CFG.GEM.speedMax) < 1e-9, st().speed); }
+  lit(2, 'guard'); q.room = p.room; q.down = false; q.gone = false; q.x = p.x + 200; q.y = p.y; const near = G.vm('guardNear')(p); q.x = p.x + 400; const far = G.vm('guardNear')(p);
+  ok(`隊友防禦：隊友在 ${G.CFG.CARD.giftR} 內才吃到 +${V.guard}`, near === V.guard && far === 0, [near, far]);
+  { const e = foe(G, p.x + 40, p.y); lit(1); const d0 = (G.vm('hitEnemy')(e, 10, 1, {}), 5000 - e.hp); e.hp = 5000; lit(1, 'str'); G.vm('hitEnemy')(e, 10, 1, {});
+    ok(`力量寶石：每一下 +${V.str}（常駐）`, d0 === 10 && 5000 - e.hp === 10 + V.str, [d0, 5000 - e.hp]); }
+  { const e = foe(G, p.x + 40, p.y); lit(1, 'regen', 'charge'); p.cd = 5; q.cd = 5; q.x = p.x + 100; q.y = p.y;
+    G.vm('ACT_APPLY').hit(p, { key: 'c' + Run.decks[1][0].u, ids: [e.id], a: 0 });
+    ok(`回氣：打中自己右鍵冷卻 -${V.regen}；充能：${G.CFG.CARD.giftR} 內隊友右鍵冷卻 -${V.charge}`, Math.abs(p.cd - (5 - V.regen)) < 1e-9 && Math.abs(q.cd - (5 - V.charge)) < 1e-9, [p.cd, q.cd]); }
+  { lit(1, 'hp'); const m0 = p.maxhp; G.vm('syncGemHp')(p); lit(1); const m1 = p.maxhp; G.vm('syncGemHp')(p);
+    ok(`血量上限 +${V.hp}（拆掉就回去）`, m1 === m0 + V.hp && p.maxhp === m0, [m0, m1, p.maxhp]); }
+  { lit(1, 'armor'); p.armor = 0; G.vm('gemArmor')(W.room != null ? Run.rooms[W.room] : Run.rooms.find(r => r.id === p.room)); ok(`開打護甲 +${V.armor}`, p.armor === V.armor, p.armor); }
+  { const rate = gem => { lit(2, ...(gem ? ['revive'] : [])); p.down = true; p.rev = 0; q.x = p.x + 10; q.y = p.y; q.down = false; G.vm('updateRevive')(0.1); const r = p.rev; p.down = false; return r; };
+    const r0 = rate(false), r1 = rate(true); ok(`救人：快 ${V.revive * 100}%`, Math.abs(r1 / r0 - (1 + V.revive)) < 1e-9, [r0, r1]); }
+  { const m = mk('slash', ['-', 'R'], ['hp', 'def']), s2 = mk('slash', ['B', 'Y'], ['str', 'dash']); Run.decks[1] = [m, s2];
+    const ok1 = G.vm('fuseCards')(1, { u: [m.u, s2.u], col: 'B' });
+    ok('融合：主牌右頭、副牌左頭的寶石鎖進接縫（永遠亮），左頭照主牌、右頭照副牌', ok1 && JSON.stringify(m.fu[0].g) === '["def","str"]' && JSON.stringify(G.vm('gemsOf')(m)) === '["hp","dash"]' && st().n === 2, JSON.stringify(m)); }
+  { const c = mk('slash', ['R', 'R'], ['hp', 'def']); c.fu = [{ id: 'slash', tr: [], col: 'R', g: ['str'] }]; Run.decks[1] = [c, mk('slash'), mk('slash'), mk('slash')]; Run.gems[1] = [];
+    G.vm('takeCard')(1, c.u); ok('刪牌：身上的寶石（含鎖住的）都回寶石欄', Run.gems[1].slice().sort().join() === 'def,hp,str', Run.gems[1].join()); }
+  { Run.gems[1] = []; const r = Run.rooms.find(x => x.kind === 'elite'); G.vm('ROOM_STEPS').reward.start(r);
+    ok(`精英：每人 ${G.CFG.GEM.elite} 顆寶石進寶石欄`, Run.gems[1].length === G.CFG.GEM.elite && Run.gems[2].length === G.CFG.GEM.elite); }
+  const gone = ['breathcut', 'gbreath', 'breathvial', 'breathstaff', 'bspade'];
+  ok('刪掉的牌（調息斬、調息劈、調息杖、調息鏟、回氣瓶）和特性（回氣、充能）不會再出現', gone.every(id => !G.CARDS[id]) && !G.TRAITS.breath && !G.TRAITS.charge && Object.values(G.CHARS).every(C => C.pool.every(id => G.CARDS[id])) && Object.values(G.CARDS).every(c => !(c.tr || []).some(t => !G.TRAITS[t])));
+}
 
 // ---------- 5. 每個遺物：有／沒有 ----------
 const drawIds = (G, S, ids, n) => { const { p, Run } = S; Run.decks[1] = ids.map(id => G.makeCard(id)); p.pile = []; p.laps = 0; return Array.from({ length: n }, () => G.vm('drawCard')(p).card.id).join(','); };

@@ -7,6 +7,10 @@ const CFG = {
   //   res：世界固定畫在這麼大的畫面上（像素感，跟 Godot 的 viewport 一樣；視窗比較寬／高就多看一點），再不平滑地放大到視窗；字另外用原本的解析度畫。worldPx：一個世界單位是幾個像素（地形一格 40 → 32×24 像素；跟 tilt 一起要讓一格是整數像素）
   // MAP：房間的格子。tile 每格多大；bite／bump 房型邊緣咬掉、凸出的機會；passKinds 通路形狀抽到的比重（terrain.js PASS_SHAPES）；passStyles 通路的樣子（畫面查 PASS_LOOK）
   MAP: { tile: 40, bite: 0.22, bump: 0.14, passKinds: { corridor: 2, breach: 2, cave: 2, snake: 2, twin: 1.5, funnel: 1.5 }, passStyles: ['arcade', 'rubble'] },
+  // 寶石（步驟 3）：每顆的數字 per（同種疊加；每顆約等於角色強 8%，docs/平衡.md「寶石的數值」）
+  //   str 每一下 +幾、hp 血量上限、def 防禦（受傷 ×100/(100+防禦)）、armor 開打護甲、speed 移動速度（speedMax 全部加起來最多）、dash／rmbcd 急速（冷卻 ×100/(100+急速)）
+  //   regen 回氣（打中自己右鍵冷卻少幾秒）、revive 救人快幾成、guard 附近隊友防禦（giftR 內）、charge 充能（打中時 giftR 內隊友右鍵冷卻少幾秒）；elite 精英給幾顆
+  GEM: { per: { str: 1, hp: 10, def: 8, armor: 10, speed: 0.05, dash: 10, rmbcd: 10, regen: 0.8, revive: 0.25, guard: 8, charge: 1 }, speedMax: 0.3, elite: 3 },
   VIEW: { tilt: 0.75, res: [960, 600], worldPx: 0.8, numMerge: 0.12, linkBig: 3, fusePrev: { lead: 0.4, tail: 1.2, toss: 170, gap: 46, dummies: 8 } },   // numMerge：同一隻怪幾秒內挨的好幾下合成一個數字（黃的一組同一下打中）；linkBig：一招接到第幾下多一聲（不跳字，畫面看腳下的喘弧）；fusePrev：融合台的出招動畫（出手前等幾秒、打完停幾秒、瓶子丟多遠、木樁至少隔多遠、最多幾根）
   PILLARS: [[380, 300], [1220, 300], [380, 700], [1220, 700]],   // 王房大柱的位置 [x, y]（房間座標）：擋人、擋子彈
   NET: { rate: 1 / 30, prefix: 'bossdump-proto-v3-', codeChars: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', codeLen: 4 },
@@ -38,19 +42,19 @@ const CFG = {
   LAP: { red: 0.05, redMax: 3, blue: 0.5, yellow: 2, yellowMax: 3 },
   // 連擊（特性）：chainMax 最多存幾層、chainDmg 用掉時每層加幾點傷害
   // 光球：一刀最多掉 orbMax 顆；orbPick 內撿到回 orbHeal（滿血撿不起來）；orbLife 秒消失；一間最多 orbCap 顆
-  // 給隊友（接力、充能）：giftR 給多遠內的隊友、giftCd 右鍵冷卻少幾秒（連擊一次給 1 層）
+  // 給隊友（接力、隊友防禦寶石、充能寶石）：giftR 給多遠內的隊友（連擊一次給 1 層）
   // 蓄爆 primeMax 最多存幾層、primePer 每層讓下一次右鍵引爆每層毒多幾點；上甲 plateArm 打中給幾點護甲；甲擊 slamMul 每點護甲變成幾點傷害
   // 特性的數字：spin 轉一圈（半徑、傷害倍率、打中後幾秒）；fly 飛出去（距離、寬、傷害倍率、速度）；
   //   back 迴旋鏢回來（幾秒後）；fan3 千刃的張角；twice 多打一次（幾秒後、傷害倍率）；
   //   parry 格擋（出手時無敵幾秒）；kb／kbStun 擊退的力道、小怪暈幾秒；stun 暈的秒數；vuln 上幾秒易傷；big 收尾的範圍倍率
   CARD: {
-    loadMax: 3, loadPer: 0.25, breathCd: 0.8,   // 蓄右鍵最多幾層、每層右鍵的距離範圍 +幾成；回氣打中自己右鍵冷卻少幾秒
+    loadMax: 3, loadPer: 0.25,   // 蓄右鍵最多幾層、每層右鍵的距離範圍 +幾成
     nockMax: 5, volleySpread: 0.14, zoneLife: 4, zoneCut: 0.6, zoneWeak: 0.5,   // 搭箭最多幾支、齊射每支箭散開幾度；聖域留幾秒、站在裡面受傷 ×幾、怪在裡面虛弱
     // 放掉弱化（特性）：放電跳多遠；擴散傳多遠；碎冰噴多遠、每層多痛（凍住算滿層）
     dischargeR: 160, spreadR: 110, shatterR: 90, shatterPer: 8,
     swingStep: 8,   // 掄擊：鏟子上的怪每 8 半徑算一級（招式代號 #級數），範圍多 2 倍半徑
     pitR: 34, pitLife: 5, pitMax: 3, buryT: 3, buryV: 150, pitSlow: 0.5,   // 坑：半徑、留幾秒、每人最多幾個；被推進去（速度超過 buryV）埋幾秒；王走過去速度 ×幾
-    chainMax: 5, chainDmg: 8, orbMax: 2, orbHeal: 4, orbLife: 8, orbPick: 26, orbCap: 24, giftR: 300, giftCd: 1, primeMax: 5, primePer: 1, plateArm: 8, slamMul: 1, spinR: 95, spinDmg: 0.6, spinAt: 0.1, flyLen: 300, flyW: 22, flyDmg: 0.7, flySpeed: 1000, backAt: 0.42, fan3: 0.35,
+    chainMax: 5, chainDmg: 8, orbMax: 2, orbHeal: 4, orbLife: 8, orbPick: 26, orbCap: 24, giftR: 300, primeMax: 5, primePer: 1, plateArm: 8, slamMul: 1, spinR: 95, spinDmg: 0.6, spinAt: 0.1, flyLen: 300, flyW: 22, flyDmg: 0.7, flySpeed: 1000, backAt: 0.42, fan3: 0.35,
     twiceAt: 0.14, twiceDmg: 0.6, parry: 0.3, kb: 200, kbStun: 0.35, stun: 0.9, vuln: 3, big: 2, heavyMul: 2, slamT: 0.6, slamV: 80, stoneR: 26, stoneLife: 6, stoneMax: 2,   // heavyMul：重箭（一招最後一下）傷害倍率
     // 出招方式（牌本身的，融合跟著主牌）：hold 蓄力最久幾秒、蓄滿傷害多幾倍、範圍多幾倍；tri 三段的第二、三下在第幾秒、傷害倍率（第三下重擊）；
     //   lunge 突進衝多遠；stance 架勢擺多久、被打到反擊的傷害倍率；fuse 埋設落地後幾秒炸

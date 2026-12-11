@@ -77,6 +77,8 @@ const CS = { combos: 0, cards: 0, seams: { R: 0, B: 0, Y: 0 }, brk: { dash: 0, r
 let ymax = 0;
 const FIGHT_KINDS = ['fight', 'elite', 'boss'];
 // 融合、休息：休息三選一各幾次、融合選了哪種接法（配方另算）、在哪融（融合台／休息）
+// 寶石：每人拿到（寶石欄＋孔裡）／嵌上／亮的顆數、寶石欄剩幾顆、敲碎幾顆（每局最後算）
+const GM = { got: [], on: [], lit: [], bag: [], smash: 0 };
 const FZ = { rest: { heal: 0, remove: 0, fuse: 0 }, col: { R: 0, B: 0, Y: 0, rc: 0 }, at: { fusion: 0, rest: 0 } };
 let wins = 0; const times = [], ends = [], dmg = {}, assist = {}, taken = {}, heal = {}, downs = {}, played = {}, routes = [], bossLeft = [], levels = [], deckN = [];
 let lastDecks = '';
@@ -87,6 +89,7 @@ for (let g = 0; g < N; g++) {
   const G = loadGame(), { W, Run } = G;
   { const O = G.vm('RUN_OPS'), fz = O.fuse, rs = O.rest, col = op => { const D = G.vm('deckOf')(0); FZ.col[op.col && 'RBY'.includes(op.col) ? op.col : 'rc']++; };
     O.fuse = (slot, op) => { const ok = fz(slot, op); if (ok) { FZ.at.fusion++; col(op); } return ok; };
+    const sm = O.smash; O.smash = (slot, op) => { const ok = sm(slot, op); if (ok) GM.smash++; return ok; };
     O.rest = (slot, op) => { const ok = rs(slot, op); if (ok) { FZ.rest[op.v]++; if (op.v === 'fuse') { FZ.at.rest++; col(op); } } return ok; }; }
   if (args.elite) for (const F of G.CFG.FLOORS) F.elites = [args.elite];
   G.worldStart(TEAM.map((c, i) => ({ slot: i + 1, name: c, char: c })));
@@ -115,7 +118,8 @@ for (let g = 0; g < N; g++) {
   times.push(t); routes.push(route); levels.push(`Lv${Run.lv + 1}`); deckN.push(Run.decks[1].length);
   ends.push(W.result ? `${W.result.floor + 1}層` : '超時');
   for (const p of W.players) {
-    const st = W.stats[p.slot], C = p.cstat;
+    const st = W.stats[p.slot], C = p.cstat, gc = G.vm('gemCount')(p.slot);
+    GM.got.push(gc.bag + gc.on); GM.on.push(gc.on); GM.lit.push(gc.lit); GM.bag.push(gc.bag);
     CS.combos += C.combos; CS.cards += C.cards; CS.blueDash += C.blueDash; ymax = Math.max(ymax, st.ymax || 0);
     for (const k in C.seams) CS.seams[k] += C.seams[k];
     for (const k in C.brk) CS.brk[k] += C.brk[k];
@@ -140,3 +144,4 @@ const avg = a => (a.length ? (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1
 console.log(`一招：平均 ${(CS.cards / Math.max(1, CS.combos)).toFixed(2)} 張（${CS.combos} 招）；接縫 紅 ${CS.seams.R}、藍 ${CS.seams.B}、黃 ${CS.seams.Y}；斷招 衝刺 ${CS.brk.dash}、右鍵 ${CS.brk.rmb}；藍的喘裡衝刺 ${CS.blueDash}；黃一組最大的一個數字 ${Math.round(ymax)}`);
 console.log(`打完一輪：每間打架的房平均 ${avg(roomLaps)} 輪（${roomLaps.length} 間）；紅的層數疊滿平均 ${avg(redFull)} 秒（${redFull.length} 次）；最後一張右頭 ${['R', 'B', 'Y', '-'].map(k => `${{ R: '紅', B: '藍', Y: '黃', '-': '空白' }[k]} ${CS.endCol[k] || 0}`).join('、')}`);
 console.log(`休息：回血 ${FZ.rest.heal}、刪牌 ${FZ.rest.remove}、融合 ${FZ.rest.fuse}；融合 ${FZ.at.fusion + FZ.at.rest} 次（融合台 ${FZ.at.fusion}、休息 ${FZ.at.rest}），接法 紅 ${FZ.col.R}、藍 ${FZ.col.B}、黃 ${FZ.col.Y}、特別配方 ${FZ.col.rc}`);
+console.log(`寶石（每人每局平均）：手上 ${avg(GM.got)}（寶石欄＋孔裡）、嵌上 ${avg(GM.on)}、亮 ${avg(GM.lit)}、寶石欄剩 ${avg(GM.bag)}；敲碎一共 ${GM.smash} 顆`);

@@ -18,7 +18,7 @@ const SMALL_ROOMS = ['nook', 'den', 'alcove'];   // 只有一樣東西的房間�
 const ROOM_KINDS = {
   start: { name: '起點', col: '#c8b898', mark: '起', shapes: ['hall', 'round'], desc: '從這裡出發' },
   fight: { name: '戰鬥', col: '#c8b898', mark: '戰', fight: 1, budget: 1, gold: 'fight', desc: '關門，打完才開・掉金幣' },
-  elite: { name: '精英', col: '#ff8a3d', mark: '精', shapes: ['arena'], fight: 1, solo: 1, hp: 1.25, gold: 'elite', relic: 1, desc: '一隻精英，會生小怪・打完拿遺物' },
+  elite: { name: '精英', col: '#ff8a3d', mark: '精', shapes: ['arena'], fight: 1, solo: 1, hp: 1.25, gold: 'elite', relic: 1, gems: 1, desc: '一隻精英，會生小怪・打完拿遺物和寶石' },
   chest: { name: '寶箱', col: '#ffd84d', mark: '寶', shapes: SMALL_ROOMS, obj: 'chest', desc: '每人三選一拿牌' },
   fusion: { name: '融合台', col: '#d090ff', mark: '融', shapes: SMALL_ROOMS, obj: 'fusion', desc: '兩張牌融成一張' },
   rest: { name: '休息', col: '#6bff8f', mark: '休', shapes: SMALL_ROOMS, obj: 'rest', desc: `每人選一個：融合一次、刪一張牌、或回 ${Math.round(RN.restHeal * 100)}% 血` },
@@ -42,19 +42,19 @@ const doorEnd = (room, d) => { const dp = doorPos(room, d); return { x: dp.x + D
 const clampTo = (room, x, y, pad = 0) => { const o = roomOrg(room), p = { x: clamp(x, o.x + pad, o.x + A.w - pad), y: clamp(y, o.y + pad, o.y + A.h - pad) }; return pad < 0 ? p : keepOnFloor(room, p, pad); };
 
 const Run = {
-  order: [], chars: {}, decks: {}, relics: {}, ups: {}, gold: {}, potions: {}, offers: {}, shops: {}, floor: 0, rooms: [], uid: 1, xp: 0, lv: 0,
+  order: [], chars: {}, decks: {}, relics: {}, ups: {}, gold: {}, potions: {}, offers: {}, shops: {}, gems: {}, floor: 0, rooms: [], uid: 1, xp: 0, lv: 0,   // gems：每人的寶石欄（js/gems.js）
   onChange: null,
   changed() { if (this.onChange) this.onChange(); },
   init(roster) {
-    Object.assign(this, { order: roster.map(r => r.slot), chars: {}, decks: {}, relics: {}, gold: {}, potions: {}, offers: {}, shops: {}, floor: 0, rooms: [], uid: 1, xp: 0, lv: 0 });
+    Object.assign(this, { order: roster.map(r => r.slot), chars: {}, decks: {}, relics: {}, gold: {}, potions: {}, offers: {}, shops: {}, gems: {}, floor: 0, rooms: [], uid: 1, xp: 0, lv: 0 });
     for (const r of roster) {
       const ch = CHARS[r.char] ? r.char : 'blade';
-      this.chars[r.slot] = ch; this.relics[r.slot] = []; this.ups[r.slot] = []; this.gold[r.slot] = 0; this.potions[r.slot] = RN.potion.start; this.offers[r.slot] = [];
+      this.chars[r.slot] = ch; this.relics[r.slot] = []; this.ups[r.slot] = []; this.gold[r.slot] = 0; this.potions[r.slot] = RN.potion.start; this.offers[r.slot] = []; this.gems[r.slot] = [];
       this.decks[r.slot] = [];
       for (const [id, n] of CHARS[ch].start) for (let i = 0; i < n; i++) this.decks[r.slot].push(makeCard(id));
     }
   },
-  pack() { const o = {}; for (const k of ['order', 'chars', 'decks', 'relics', 'ups', 'gold', 'potions', 'offers', 'shops', 'floor', 'rooms', 'uid', 'xp', 'lv']) o[k] = this[k]; return o; },
+  pack() { const o = {}; for (const k of ['order', 'chars', 'decks', 'relics', 'ups', 'gold', 'potions', 'offers', 'shops', 'gems', 'floor', 'rooms', 'uid', 'xp', 'lv']) o[k] = this[k]; return o; },
   unpack(f) { Object.assign(this, f); },
 };
 const makeCard = id => ({ u: Run.uid++, id, tr: CARDS[id].tr.slice() });
@@ -82,7 +82,7 @@ const ROOM_STEPS = {
   intro: { tick: () => W.stepT >= RN.intro },
   // 小怪分批出來，殺光、沒有排隊的就完成
   waves: {
-    start(room) { emitFx({ k: 'wave', id: room.id }); W.pending = roomQueue(room); spawnBatch(); },
+    start(room) { emitFx({ k: 'wave', id: room.id }); W.pending = roomQueue(room); spawnBatch(); gemArmor(room); },
     tick() {
       const alive = W.enemies.filter(e => !e.dead).length;
       if (W.pending.length && alive < CFG.WAVES.batchMin) spawnBatch();
@@ -91,7 +91,7 @@ const ROOM_STEPS = {
   },
   // 王：最後一層的王打倒就贏（checkEnd 結束整局，不會走到下一步）；不然清掉小怪、往下走
   boss: {
-    start() { spawnBoss(CFG.FLOORS[Run.floor].boss); },
+    start(room) { spawnBoss(CFG.FLOORS[Run.floor].boss); gemArmor(room); },
     tick() {
       if (!W.boss || W.boss.hp > 0 || isLastFloor()) return false;
       for (const e of W.enemies) e.dead = true;
@@ -113,6 +113,7 @@ const ROOM_STEPS = {
       for (const slot of Run.order) {
         if (T.gold) Run.gold[slot] = (Run.gold[slot] || 0) + RN.gold[T.gold];
         if (T.relic) addRelicOffer(slot);
+        if (T.gems) for (let i = 0; i < CFG.GEM.elite; i++) Run.gems[slot] = bagOf(slot).concat(randomGem());   // 精英：寶石直接進寶石欄（步驟 3 暫時；步驟 5 拿掉遺物）
       }
     },
   },
@@ -121,6 +122,8 @@ const ROOM_STEPS = {
   // 王房中間出現往下一層的洞
   stairs: { start(room) { room.stairs = 1; } },
 };
+// 開打護甲寶石：這間開打時在房間裡的人護甲 +
+function gemArmor(room) { for (const p of W.players) { const v = !p.gone && p.room === room.id ? gemStats(p.slot).armor : 0; if (v) p.armor = Math.min(S.armor.max, (p.armor || 0) + v); } }
 const flowOf = room => ROOM_FLOW[room.kind] || [];
 const flowDone = room => (room.step || 0) >= flowOf(room).length;
 // 平靜＝流程走完：門開著、可以用房間中間的東西、可以整理牌組
@@ -301,15 +304,22 @@ const objLeft = (r, slot) => objUses(slot, ROOM_KINDS[r.kind].obj) - (r.used[slo
 const roomDone = (r, slot) => { const obj = ROOM_KINDS[r.kind].obj; return !!r.seen && roomCalm(r) && !r.stairs && (!obj || (obj !== 'shop' && objLeft(r, slot) <= 0)); };
 const myObj = (slot, obj) => { const r = roomOfSlot(slot); return r && ROOM_KINDS[r.kind].obj === obj && objLeft(r, slot) > 0 ? r : null; };
 const deckOk = slot => deckOf(slot).length > CFG.DECK.min;
-function takeCard(slot, u) { const D = Run.decks[slot], i = D.findIndex(c => c.u === u); return i >= 0 ? D.splice(i, 1)[0] : null; }
+// 拿掉一張牌（刪牌、融合用掉的副牌）：身上的寶石回寶石欄（keep：融合自己搬，不回）
+function takeCard(slot, u, keep) { const D = Run.decks[slot], i = D.findIndex(c => c.u === u), c = i >= 0 ? D.splice(i, 1)[0] : null; if (c && !keep) gemsBack(slot, c); return c; }
 // 融合兩張：主牌原地變成融合後的牌（編號不變：牌堆裡的那張也跟著變）；兩端照接起來的頭尾寫進牌（翻面已經算進去了）
 function fuseCards(slot, op) {
   const us = Array.isArray(op.u) ? op.u.slice(0, 2) : [];
   const main = findCard(slot, us[0]), subs = us.slice(1).map(u => findCard(slot, u)), col = typeof op.col === 'string' ? op.col : null;
   if (!canFuse(main, subs, col)) return false;
   const res = fuseResult(main, subs, col);
-  for (const s of subs) takeCard(slot, s.u);
-  Object.assign(main, { tr: res.tr, rc: res.rc, fu: res.fu }, res.e ? { e: res.e, fl: 0, v: null } : null);
+  if (res.rc) { for (const s of subs) takeCard(slot, s.u); Object.assign(main, { tr: res.tr, rc: res.rc }); return true; }   // 特別配方：兩端不變，副牌的寶石回寶石欄
+  // 寶石：主牌右頭、副牌左頭的鎖進接縫那一段（永遠亮）；左頭照主牌、右頭照副牌
+  const s = subs[0], [mL, mR] = gemsOf(main), [sL, sR] = gemsOf(s), seam = [mR, sL].filter(Boolean);
+  takeCard(slot, s.u, true);
+  const fu = res.fu.map(f => Object.assign({}, f)), at = (main.fu || []).length;
+  if (seam.length) fu[at].g = seam;
+  Object.assign(main, { tr: res.tr, rc: res.rc, fu }, { e: res.e, fl: 0, v: null });
+  main.g = [mL, sR]; if (!mL && !sR) delete main.g;
   return true;
 }
 const RUN_OPS = {
@@ -351,6 +361,31 @@ const RUN_OPS = {
       else Run.decks[slot].push(c);
     }
     L.splice(op.n, 1);
+    return true;
+  },
+  // 寶石：拿起（from：寶石欄第幾顆 { b }，或牌的一頭 { u, s }）放到牌的一頭（to：{ u, s }，那頭要有孔）或寶石欄（to：'bag'）
+  //   放到有寶石的孔＝互換，舊的回寶石欄。s：0 左頭、1 右頭（看得到的那一頭，翻面算進去）
+  gem(slot, op) {
+    const B = bagOf(slot).slice(), from = op.from || {}, to = op.to, fromBag = Number.isInteger(from.b);
+    const src = fromBag ? null : findCard(slot, from.u), id = fromBag ? B[from.b] : src && [0, 1].includes(from.s) ? gemsOf(src)[from.s] : null;
+    if (!id) return false;
+    if (to === 'bag') { if (fromBag) return false; setGem(src, from.s, null); B.push(id); Run.gems[slot] = B; return true; }
+    const t = to && findCard(slot, to.u);
+    if (!t || ![0, 1].includes(to.s) || !hasSocket(t, to.s) || (src === t && from.s === to.s)) return false;
+    const old = gemsOf(t)[to.s];
+    if (fromBag) B.splice(from.b, 1); else setGem(src, from.s, null);
+    setGem(t, to.s, id);
+    if (old) B.push(old);
+    Run.gems[slot] = B;
+    return true;
+  },
+  // 敲碎：寶石欄第 b 顆敲掉，把一張牌的一頭（u、s）染成 col（R／B／Y；空白頭染了就多一個孔）
+  smash(slot, op) {
+    const B = bagOf(slot).slice(), c = findCard(slot, op.u);
+    if (!Number.isInteger(op.b) || !B[op.b] || !c || ![0, 1].includes(op.s) || !LINKS[op.col] || cardEnds(c)[op.s] === op.col) return false;
+    B.splice(op.b, 1); Run.gems[slot] = B;
+    const e = cardEnds(c).slice(); e[op.s] = op.col;
+    c.e = c.fl ? [e[1], e[0]] : e;   // 牌上存沒翻面時的兩頭
     return true;
   },
   // 融合台：op.u [主牌, 副牌]、op.col 接法（R／B／Y；特別配方不用）
@@ -413,6 +448,24 @@ function bestFuse(slot) {
   }
   return best;
 }
+// 寶石：先嵌會亮的空孔、再嵌其他空孔；沒有空孔了就敲碎一顆，把沒接上的接縫染成對上的顏色（一次最多一顆）
+function gemAuto(slot) {
+  let smashed = 0;
+  for (let k = 0; k < 60 && bagOf(slot).length; k++) {
+    const D = deckOf(slot), spots = [];
+    D.forEach((c, i) => [0, 1].forEach(s => {
+      if (!hasSocket(c, s) || gemsOf(c)[s]) return;
+      const nb = D[i + (s ? 1 : -1)], lit = nb && (s ? endMatch(cardEnds(c)[1], cardEnds(nb)[0]) : endMatch(cardEnds(nb)[1], cardEnds(c)[0]));
+      spots.push({ u: c.u, s, lit: !!lit });
+    }));
+    const t = spots.find(x => x.lit) || spots[0];
+    if (t) { if (!RUN_OPS.gem(slot, { from: { b: 0 }, to: { u: t.u, s: t.s } })) break; continue; }
+    if (smashed || bagOf(slot).length < 2) break;
+    const i = D.findIndex((a, j) => D[j + 1] && 'RBY'.includes(cardEnds(a)[1][0]) && !endMatch(cardEnds(a)[1], cardEnds(D[j + 1])[0]));
+    if (i < 0 || !RUN_OPS.smash(slot, { b: 0, u: D[i + 1].u, s: 0, col: cardEnds(D[i])[1][0] })) break;
+    smashed = 1;
+  }
+}
 function runAuto(slot) {
   const p = playerBySlot(slot), r = roomOf(p);
   if (!r || !roomCalm(r) || !p) return;
@@ -428,6 +481,7 @@ function runAuto(slot) {
     else if (fz && (!del || Math.random() < 0.5)) RUN_OPS.rest(slot, { v: 'fuse', u: fz.u, col: fz.col });
     else RUN_OPS.rest(slot, { v: 'remove', u: plain.u });
   }
+  gemAuto(slot);
   if (r.kind === 'shop') {
     const S = Run.shops[r.id];
     S.wares.forEach((it, w) => { if (canBuy(slot, it) && (it.k === 'relic' || p.hp < p.maxhp * 0.7)) RUN_OPS.buy(slot, { w }); });

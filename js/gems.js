@@ -1,0 +1,110 @@
+'use strict';
+// ---------- 寶石（步驟 3）----------
+//   孔：牌每一頭有顏色就有一個孔（空白頭沒有；染色後就有）。寶石存在牌上 c.g = [左頭, 右頭]（照牌沒翻面時的兩頭存，翻面時寶石跟著那一頭換邊）
+//   亮：戰鬥外排好的牌組裡，相鄰兩張顏色對上（不管一招幾張、不管誰能接在後面；最後一張不接第一張），那條接縫兩邊孔裡的寶石亮
+//       融好的牌裡面的接縫：融的時候主牌右頭、副牌左頭的寶石鎖進那一段（fu[].g），永遠亮
+//   寶石欄 Run.gems[slot]：沒嵌的放這裡，不限數量、不亮；不能送隊友。寶石不屬於任何角色
+//   數字在 CFG.GEM（每顆約等於角色強 8%，docs/平衡.md；同種疊加）。gemStats(slot) 照牌組算：牌組在 Run 裡同步，每台電腦算得一樣
+const GEM_CATS = {   // 五類（照這個順序排：寶石欄、說明）
+  atk: { name: '傷害', col: '#D457C8' },
+  def: { name: '防禦', col: '#C8D0D8' },
+  move: { name: '移動', col: '#2FC7A6' },
+  rmb: { name: '右鍵', col: '#8F6CFF' },
+  ally: { name: '幫隊友', col: '#6CCB4F' },
+};
+const GEM_V = () => CFG.GEM.per;
+const GEMS = {
+  str: { cat: 'atk', name: '力量', text: () => `每一下 +${GEM_V().str}（加在所有倍率後面）`, px: [
+    '..........XX', '.........XXX', '........XXX.', '.......XXX..', '..X...XXX...', '..XX.XXX....',
+    '...XXXX.....', '....XXX.....', '...XXXXX....', '..XXX..XX...', '.XXX........', '.XX.........'] },
+  hp: { cat: 'def', name: '血量上限', text: () => `血量上限 +${GEM_V().hp}`, px: [
+    '............', '..XX....XX..', '.XXXX..XXXX.', 'XXXXXXXXXXXX', 'XXXXXXXXXXXX', 'XXXXXXXXXXXX',
+    '.XXXXXXXXXX.', '..XXXXXXXX..', '...XXXXXX...', '....XXXX....', '.....XX.....', '............'] },
+  def: { cat: 'def', name: '防禦', text: () => `防禦 +${GEM_V().def}（受傷 ×100/(100+防禦)）`, px: [
+    '............', 'XX..XXXX..XX', 'XX..XXXX..XX', 'XXXXXXXXXXXX', 'XXXXXXXXXXXX', 'XXXX....XXXX',
+    'XXX......XXX', 'XXX......XXX', 'XXX......XXX', 'XXX......XXX', 'XXX......XXX', '............'] },
+  armor: { cat: 'def', name: '開打護甲', text: () => `每間房開打時護甲 +${GEM_V().armor}`, px: [
+    '.XXXXXXXXXX.', '.XXXXXXXXXX.', '.XXXX..XXXX.', '.XXXX..XXXX.', '.XX......XX.', '.XX......XX.',
+    '.XXXX..XXXX.', '..XXX..XXX..', '..XXXXXXXX..', '...XXXXXX...', '....XXXX....', '.....XX.....'] },
+  speed: { cat: 'move', name: '移動速度', text: () => `移動速度 +${Math.round(GEM_V().speed * 100)}%（全部加起來最多 +${Math.round(CFG.GEM.speedMax * 100)}%）`, px: [
+    '............', '....XXXX....', '....XXXX....', '....XXXX....', '....XXXX....', 'XX..XXXX....',
+    '....XXXXX...', 'XX..XXXXXXX.', '...XXXXXXXXX', '...XXXXXXXXX', '...XXXXXXXXX', '............'] },
+  dash: { cat: 'move', name: '衝刺急速', text: () => `衝刺急速 +${GEM_V().dash}（衝刺冷卻 ×100/(100+急速)）`, px: [
+    '............', '.......X....', '.......XX...', 'XXX....XXX..', '....XXXXXXX.', 'XXXXXXXXXXXX',
+    '....XXXXXXX.', 'XXX....XXX..', '.......XX...', '.......X....', '............', '............'] },
+  rmbcd: { cat: 'rmb', name: '右鍵急速', text: () => `右鍵急速 +${GEM_V().rmbcd}（右鍵冷卻 ×100/(100+急速)）`, px: [
+    '...XXXXXX...', '..X...XXXX..', '..X...XXXX..', '..X...XXXX..', '..X...XXXX..', '..XXXXXXXX..',
+    '..X......X..', '..X......X..', '..X......X..', '..X......X..', '...X....X...', '....XXXX....'] },
+  regen: { cat: 'rmb', name: '回氣', text: () => `打中時自己右鍵冷卻 -${GEM_V().regen} 秒`, px: [
+    '....XXXX.X..', '..XXXXXXXXX.', '.XXX....XXX.', '.XX....XXXX.', 'XX..........', 'XX..........',
+    'XX..........', 'XX........XX', '.XX......XX.', '.XXX....XXX.', '..XXXXXXXX..', '....XXXX....'] },
+  revive: { cat: 'ally', name: '救人', text: () => `救隊友快 ${Math.round(GEM_V().revive * 100)}%`, px: [
+    '............', '....XXXX....', '....XXXX....', '....XXXX....', '.XXXXXXXXXX.', '.XXXXXXXXXX.',
+    '.XXXXXXXXXX.', '.XXXXXXXXXX.', '....XXXX....', '....XXXX....', '....XXXX....', '............'] },
+  guard: { cat: 'ally', name: '隊友防禦', text: () => `${CFG.CARD.giftR} 內的隊友防禦 +${GEM_V().guard}`, px: [
+    '.XXX....XXX.', '.XXX....XXX.', '.XXX....XXX.', '............', 'XXXXX..XXXXX', 'XXXXX..XXXXX',
+    'XXXXX..XXXXX', 'XXXXX..XXXXX', '.XXX....XXX.', '.XXX....XXX.', '.X.X....X.X.', '............'] },
+  charge: { cat: 'ally', name: '充能', text: () => `打中時 ${CFG.CARD.giftR} 內隊友右鍵冷卻 -${GEM_V().charge} 秒`, px: [
+    '.......XXX..', '......XXX...', '.....XXX....', '....XXX.....', '...XXXXXXX..', '.....XXXX...',
+    '....XXXX....', '...XXX......', '..XXX.......', '.XXX........', '.XX.........', '............'] },
+};
+const GEM_IDS = Object.keys(GEMS);
+const gemSort = (a, b) => Object.keys(GEM_CATS).indexOf(GEMS[a].cat) - Object.keys(GEM_CATS).indexOf(GEMS[b].cat) || GEM_IDS.indexOf(a) - GEM_IDS.indexOf(b);
+const bagOf = slot => (Run.gems && Run.gems[slot]) || [];
+
+// 牌現在左、右頭的寶石（照翻面）；side：0 左、1 右（看得到的那一頭）
+const gemsOf = c => { const g = (c && c.g) || [null, null]; return c && c.fl ? [g[1] || null, g[0] || null] : [g[0] || null, g[1] || null]; };
+const gemIdx = (c, side) => (c.fl ? 1 - side : side);   // 看得到的那一頭存在 c.g 的第幾格
+function setGem(c, side, id) { c.g = c.g ? c.g.slice() : [null, null]; c.g[gemIdx(c, side)] = id || null; if (!c.g[0] && !c.g[1]) delete c.g; }
+const hasSocket = (c, side) => cardEnds(c)[side] !== '-';
+// 牌組裡亮著的寶石：[{ id, u 哪張牌, side 哪一頭（-1：鎖在牌裡面）}]
+function litGems(slot) {
+  const D = deckOf(slot), out = [];
+  for (let i = 0; i + 1 < D.length; i++) {
+    const a = D[i], b = D[i + 1];
+    if (!endMatch(cardEnds(a)[1], cardEnds(b)[0])) continue;
+    const ga = gemsOf(a)[1], gb = gemsOf(b)[0];
+    if (ga) out.push({ id: ga, u: a.u, side: 1 });
+    if (gb) out.push({ id: gb, u: b.u, side: 0 });
+  }
+  for (const c of D) for (const f of c.fu || []) for (const id of f.g || []) if (id) out.push({ id, u: c.u, side: -1 });
+  return out;
+}
+const gemLit = (slot, u, side) => litGems(slot).some(x => x.u === u && x.side === side);
+// 加起來的數字（同種疊加）：{ str, hp, def, armor, speed（已封頂）, dash, rmbcd, regen, revive, guard, charge, n 亮幾顆 }
+const GEM_CACHE = {};
+function gemStats(slot) {
+  const D = deckOf(slot), sig = D.map(c => `${c.u}${c.fl ? '~' : ''}${c.e ? c.e.join('') : ''}:${(c.g || []).join('.')}/${(c.fu || []).map(f => (f.g || []).join('.')).join('|')}`).join(',');
+  const C = GEM_CACHE[slot];
+  if (C && C.sig === sig && C.deck === D) return C.S;
+  const S = { n: 0 };
+  for (const id of GEM_IDS) S[id] = 0;
+  for (const x of litGems(slot)) { S[x.id] += GEM_V()[x.id]; S.n++; }
+  S.speed = Math.min(CFG.GEM.speedMax, S.speed);
+  GEM_CACHE[slot] = { sig, deck: D, S };
+  return S;
+}
+const haste = h => 100 / (100 + (h || 0));   // 急速、防禦：×100/(100+數字)（疊多少都不會到 0）
+// 房主：300 內隊友給的防禦（隊友防禦寶石）
+const guardNear = p => alivePlayers().filter(q => q !== p && q.room === p.room && dist(q, p) <= CFG.CARD.giftR).reduce((v, q) => v + gemStats(q.slot).guard, 0);
+// 牌組改了：血量上限照寶石改（多了血也跟著多，少了不超過上限）；房主每一步跑
+function syncGemHp(p) {
+  if (!Run.decks || !Run.decks[p.slot]) return;
+  const want = CHARS[p.char].hp + gemStats(p.slot).hp;
+  if (p.maxhp === want) return;
+  if (want > p.maxhp && !p.down) p.hp += want - p.maxhp;
+  p.maxhp = want; p.hp = Math.min(p.hp, want);
+}
+// 隨機一顆（精英給的）
+const randomGem = () => pick(GEM_IDS);
+// 拿掉一張牌：它身上的寶石（兩頭、鎖住的）都回寶石欄，不會不見
+function gemsBack(slot, c) {
+  if (!c) return;
+  const B = Run.gems[slot] = bagOf(slot).slice();
+  for (const id of (c.g || []).concat(...(c.fu || []).map(f => f.g || []))) if (id) B.push(id);
+}
+// 寶石數量（smoke 用）：拿到幾顆（寶石欄＋孔裡）、嵌上幾顆、亮幾顆
+function gemCount(slot) {
+  const D = deckOf(slot), on = D.reduce((n, c) => n + (c.g || []).filter(Boolean).length + (c.fu || []).reduce((m, f) => m + (f.g || []).filter(Boolean).length, 0), 0);
+  return { bag: bagOf(slot).length, on, lit: litGems(slot).length };
+}

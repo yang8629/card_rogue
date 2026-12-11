@@ -192,7 +192,7 @@
   .card .c-var { display: inline-block; margin-left: 5px; padding: 0 4px; font-size: 10px; letter-spacing: 0; vertical-align: middle; color: #1a110a; background: #d8ccb4; border-radius: 3px; }
   .card .c-tr { display: flex; flex-wrap: nowrap; gap: 4px; justify-content: center; min-height: 20px; } .card .tr.more { --tc: #9e9287; padding: 1px 5px; }
   .card .c-up { font-style: normal; font-size: .62em; color: #ff8a3d; margin-left: 2px; }   /* 有加成：算式寫在說明框 */
-  .card .c-foot { display: flex; gap: 3px; height: 14px; margin-top: auto; } .card.l .c-foot { height: 20px; align-items: center; }   /* 牌腳：升級、融合段數、遺物影響、這間限定 */
+  .card .c-foot { display: flex; align-items: center; gap: 3px; height: 16px; margin-top: auto; } .card .c-foot .cg { width: 16px; height: 16px; image-rendering: pixelated; } .card.l .c-foot .cg { width: 22px; height: 22px; } .card.l .c-foot { height: 20px; align-items: center; }   /* 牌腳：升級、融合段數、遺物影響、這間限定 */
   .card .cf { width: 12px; height: 12px; font-style: normal; font-size: 9px; font-weight: 900; line-height: 12px; text-align: center; color: #0d0a07; background: #f3e6cc; }
   .card .tr { display: inline-flex; align-items: center; gap: 2px; padding: 1px 6px 1px 3px; font-size: 11px; font-weight: 900; color: var(--tc); background: rgba(17,12,9, 0.7); box-shadow: inset 0 0 0 1px var(--tc); border-radius: 3px; }
   .card .tr img { width: 16px; height: 16px; image-rendering: pixelated; }
@@ -210,14 +210,23 @@
   .card .ce.l { left: 0; box-shadow: inset -1.5px 0 0 #1a110a, inset -2.5px 0 0 rgba(240,200,130,.35); }
   .card .ce.r { right: 0; box-shadow: inset 1.5px 0 0 #1a110a, inset 2.5px 0 0 rgba(240,200,130,.35); }
   .card .ce.off { filter: saturate(.7) brightness(.6); }
-  /* 半顆寶石凹槽 17×34（兩張接上時拼成一顆）：黑邊、接口色框、暗槽，尖端朝牌裡；之後的素材放這裡 */
-  .card .ce b, .card .ce b::before, .card .ce b::after { position: absolute; top: 50%; transform: translateY(-50%); }
-  .card .ce b { width: 17px; height: 34px; background: #0d0a07; } .card .ce b::before { content: ''; width: 14px; height: 28px; background: var(--st); } .card .ce b::after { content: ''; width: 8px; height: 16px; background: #16100c; }
-  .card .ce.l b, .card .ce.l b::before, .card .ce.l b::after { left: 0; clip-path: polygon(0 0, 100% 50%, 0 100%); } .card .ce.r b, .card .ce.r b::before, .card .ce.r b::after { right: 0; clip-path: polygon(100% 0, 0 50%, 100% 100%); }
+  /* 孔（步驟 3）：貼在色條內側、上下在牌圖正中間；小牌 20、大牌 32（js/card_art.js 畫）。亮／暗兩張圖跟著前面色條的 on／off 換 */
+  .card .sock { position: absolute; top: 66px; z-index: 3; transform: translateY(-50%); line-height: 0; } .card.m .sock { top: 74px; } .card.l .sock { top: 100px; } .card .sock.l { left: 8px; } .card .sock.r { right: 8px; }
+  .card .sock img { display: block; image-rendering: pixelated; } .card .ce.off + .sock .on, .card .ce:not(.off) + .sock .off { display: none; }
+  .card .sock.has { cursor: grab; } .card .sock.lift { opacity: .3; }
+  body.gemdrag .card .sock { animation: sockfl .6s steps(3) infinite alternate; }   /* 拿著寶石：所有孔一階一階閃燭光金 */
+  @keyframes sockfl { from { filter: none; } to { filter: drop-shadow(1px 0 0 #ffd84d) drop-shadow(-1px 0 0 #ffd84d) drop-shadow(0 1px 0 #ffd84d) drop-shadow(0 -1px 0 #ffd84d); } }
+  body.gemdrag .card .sock.hov { animation: none; filter: drop-shadow(3px 0 0 #ffd84d) drop-shadow(-3px 0 0 #ffd84d) drop-shadow(0 3px 0 #ffd84d) drop-shadow(0 -3px 0 #ffd84d); }   /* 滑過的孔：外面 3px 燭光金 */
+  /* 敲碎選一頭：兩端（含空白頭）亮燭光金框；剛染色的那頭色條從牌邊往裡三階填上 */
+  .hand-row.smashing .card .ce { box-shadow: inset 0 0 0 2px #ffd84d; cursor: pointer; } .hand-row.smashing .card .sock { cursor: pointer; }
+  .card .ce.l.dye { animation: dyeL .3s steps(3); } .card .ce.r.dye { animation: dyeR .3s steps(3); }
+  @keyframes dyeL { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } } @keyframes dyeR { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
+  .dye-menu { position: absolute; top: 26px; z-index: 9; display: flex; gap: 4px; padding: 6px; background: #2b231c; box-shadow: inset 1px 1px 0 #4a3e32, inset -1px -1px 0 #16100c, 0 0 0 2px #0a0705; } .dye-menu.l { left: 0; } .dye-menu.r { right: 0; }
+  .dye-menu .dyec { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0; border: 0; background: none; cursor: pointer; clip-path: none; } .dye-menu .dyec i { width: 36px; height: 24px; background: var(--lc); box-shadow: inset 0 0 0 1px #0a0705; }
+  .dye-menu .dyec small { font-size: 11px; color: #ece0d6; } .dye-menu .dyec:hover i { box-shadow: inset 0 0 0 1px #0a0705, 0 0 0 2px #ffd84d; } .dye-menu .dyec.no { opacity: .35; cursor: not-allowed; }
   .slotw .cj { position: absolute; top: 22px; bottom: 33px; right: -17px; width: 34px; z-index: 4; pointer-events: none; }
-  .slotw .cj::before { content: ''; position: absolute; left: 9px; width: 16px; top: 0; bottom: 0; background: var(--st); box-shadow: inset 1.5px 0 0 #1a110a, inset -1.5px 0 0 #1a110a; }   /* 兩條色條併成一條平塗色柱，蓋住兩張牌之間的細縫 */ .slotw .cj .gem { pointer-events: auto; }   /* 接合寶石：坐在兩張牌的交界正中間 */
-  .slotw .cj .gem, .slotw .cj .gem::before, .slotw .cj .gem::after { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
-  .slotw .cj .gem { width: 34px; height: 34px; background: #0d0a07; } .slotw .cj .gem::before { content: ''; width: 28px; height: 28px; background: var(--st); } .slotw .cj .gem::after { content: ''; width: 16px; height: 16px; background: #16100c; }   /* 接合寶石：黑邊、接口色框、暗槽 */
+  .slotw .cj::before { content: ''; position: absolute; left: 9px; width: 16px; top: 0; bottom: 0; background: var(--st); box-shadow: inset 1.5px 0 0 #1a110a, inset -1.5px 0 0 #1a110a; }   /* 兩條色條併成一條平塗色柱，蓋住兩張牌之間的細縫 */
+  .slotw .cj .bridge { position: absolute; left: 8px; width: 18px; top: 63px; height: 6px; background: #0a0705; pointer-events: auto; } .slotw .cj .bridge::before { content: ''; position: absolute; left: 0; right: 0; top: 1px; height: 4px; background: #f3e6cc; }   /* 骨白橋：橫過色柱連起兩邊的孔（.cj 的頂＝牌頂，牌圖中間在 66）＝這條接縫的寶石亮著 */
   .slotw .cj.wrap, body.dragging .slotw .cj:not(.pre) { display: none; }
   /* 拖曳中預告：放下去會接上的接縫一階一階變亮（不發光） */
   .slotw .cj.pre { animation: cjpre .6s steps(3) infinite alternate; }
@@ -254,6 +263,20 @@
   .ov-bag { min-height: 0; display: flex; flex-direction: column; padding: 16px 22px 12px; background: linear-gradient(180deg, #241b13, #17110c); box-shadow: inset 1px 0 0 #5a4734, -12px 0 30px #0009; }
   .hand-title { font-size: 13px; color: #cbbeb3; font-weight: 700; margin-bottom: 8px; text-align: center; } .hand-title b { color: #fff; font-size: 17px; }
   .hand-title .hint { color: var(--gold); margin-left: 14px; } .hand-title .tip { margin-left: 14px; font-weight: 400; color: #9e9287; } .hand-title .tip b { color: #ece0d6; font-size: 13px; }
+  /* 寶石欄（牌組下面、說明框上面）：一顆 32×32、間距 6、一排放不下左右捲；最右邊敲碎台 */
+  .gem-bar { flex: none; display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 4px 6px; } .gem-bar.hov { box-shadow: 0 0 0 2px #ffd84d; }
+  .gem-bar .gb-t { flex: none; font-size: 12px; color: #f3e6cc; } .gem-bar .gb-list { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; overflow-x: auto; padding: 3px 3px 5px; min-height: 40px; }
+  .gem-bar .gb-list::-webkit-scrollbar { height: 3px; } .gem-bar .gb-list::-webkit-scrollbar-thumb { background: #f3e6cc; } .gem-bar .gb-list .dim { font-size: 12px; }
+  .gem32 { position: relative; flex: none; width: 32px; height: 32px; cursor: grab; } .gem32 img { display: block; image-rendering: pixelated; } .gem32.lift { opacity: .3; }
+  .gem32 b { position: absolute; right: -5px; bottom: -5px; min-width: 16px; height: 12px; padding: 0 2px; box-sizing: border-box; font-size: 12px; font-weight: 900; font-style: normal; line-height: 12px; text-align: center; color: #0d0a07; background: #f3e6cc; box-shadow: 0 0 0 2px #0a0705; }   /* 疊幾顆：骨白小數字牌、墓底黑字（跟 HUD 水瓶剩幾瓶同一種） */
+  .gem-bar .gb-smash { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; } .gem-bar .gb-smash i { display: grid; place-items: center; width: 32px; height: 32px; box-sizing: border-box; border: 1px dashed rgba(243,230,204,.5); }
+  .gem-bar .gb-smash i img { width: 24px; height: 24px; image-rendering: pixelated; } .gem-bar .gb-smash i.full { border-style: solid; } .gem-bar .gb-smash i.full img { width: 30px; height: 30px; }   /* 準備敲碎：那顆寶石放在敲碎台格子裡 */ .gem-bar .gb-smash small { font-size: 11px; color: #9e9287; } .gem-bar .gb-smash.hov i { border: 1px solid #ffd84d; }
+  .gem-ghost { position: fixed; z-index: 1000; width: 38px; height: 38px; pointer-events: none; image-rendering: pixelated; }   /* 拿著的寶石：放大 1.2 倍，左下角在滑鼠右上 +12、−12 */
+  .gem-fly { position: fixed; z-index: 1000; pointer-events: none; image-rendering: pixelated; transition: left .2s ease-out, top .2s ease-out, width .2s, height .2s; }   /* 飛回寶石欄、飛回原位 */
+  .gem-bit { position: fixed; z-index: 1000; width: 6px; height: 6px; pointer-events: none; box-shadow: 0 0 0 1px #0a0705; transition: transform .35s steps(4), opacity .35s steps(4); }   /* 敲碎的碎塊 */
+  .card .sock.flash img { filter: brightness(0) invert(1); } .slotw .cj .bridge.flash::before { background: #fff; }   /* 嵌上閃白、橋亮一下 */
+  .hand-info .gtag { align-self: center; padding: 1px 6px; font-size: 11px; font-weight: 900; color: var(--tc); background: rgba(17,12,9, 0.7); box-shadow: inset 0 0 0 1px var(--tc); border-radius: 3px; }   /* 寶石類別小標（跟牌上特性小標同一種） */
+  .gem-bar + .hand-info { margin-top: 10px; }
   .hand-info { flex: none; margin-top: 22px; padding: 12px 16px; font-size: 14px; line-height: 1.7; color: #ece0d6; background: #1e1813; box-shadow: inset 2px 2px 0 #16100c, inset -2px -2px 0 #4a3e32; }   /* 牌的說明：牌組正下方、不跟著捲 */
   .hand-info .hi-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; } .hand-info .hi-head b { font-family: "Noto Serif TC", serif; font-size: 22px; font-weight: 900; color: #f3e6cc; } .hand-info .hi-head small { font-size: 13px; color: #9e9287; }
   .hand-info ul { margin: 0; padding: 0; list-style: none; } .hand-info li::before { content: ''; display: inline-block; width: 4px; height: 4px; margin: 0 8px 3px 2px; background: #9e9287; }
@@ -413,6 +436,7 @@
 <script src="js/chars.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/cards.js"></script>
+<script src="js/gems.js"></script>
 <script src="js/relics.js"></script>
 <script src="js/floor.js"></script>
 <script src="js/terrain.js"></script>

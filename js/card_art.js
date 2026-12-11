@@ -31,10 +31,6 @@ const TRAIT_ART = {
   rally: {
     icon(ctx, s, col) { arrow(ctx, s * 0.5, s * 0.75, s * 0.9, s * 0.35, col, s * 0.1); arrow(ctx, s * 0.5, s * 0.75, s * 0.1, s * 0.35, col, s * 0.1); },
   },
-  // 充能：閃電
-  charge: {
-    icon(ctx, s, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(s * 0.62, s * 0.05); ctx.lineTo(s * 0.2, s * 0.55); ctx.lineTo(s * 0.48, s * 0.55); ctx.lineTo(s * 0.36, s * 0.95); ctx.lineTo(s * 0.82, s * 0.4); ctx.lineTo(s * 0.54, s * 0.4); ctx.closePath(); ctx.fill(); },
-  },
   // 蓄爆：一顆冒泡的毒
   prime: {
     icon(ctx, s, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(s * 0.45, s * 0.6, s * 0.3, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(s * 0.78, s * 0.25, s * 0.12, 0, 7); ctx.fill(); },
@@ -95,10 +91,7 @@ const TRAIT_ART = {
     icon(ctx, s, col) { ctx.strokeStyle = col; ctx.lineWidth = s * 0.1; for (let i = 0; i < 2; i++) { const y = s * (0.7 - i * 0.28); ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.moveTo(s * 0.2, y + s * 0.1); ctx.lineTo(s * 0.5, y - s * 0.1); ctx.lineTo(s * 0.8, y + s * 0.1); ctx.stroke(); } ctx.globalAlpha = 1; ctx.lineWidth = s * 0.13; ctx.beginPath(); ctx.moveTo(s * 0.15, s * 0.15); ctx.lineTo(s * 0.85, s * 0.85); ctx.moveTo(s * 0.85, s * 0.15); ctx.lineTo(s * 0.15, s * 0.85); ctx.stroke(); },
   },
   // 先手：往前衝的兩個箭頭（一輪的第一張）
-  // 回氣：繞一圈回來的箭頭；蓄右鍵：滑鼠＋往上疊的三格；追身：往前衝的速度線＋刀光
-  breath: {
-    icon(ctx, s, col) { ctx.strokeStyle = col; ctx.lineWidth = s * 0.11; ctx.beginPath(); ctx.arc(s * 0.5, s * 0.52, s * 0.32, -0.3, Math.PI * 1.5); ctx.stroke(); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(s * 0.5, s * 0.02); ctx.lineTo(s * 0.86, s * 0.2); ctx.lineTo(s * 0.5, s * 0.38); ctx.closePath(); ctx.fill(); },
-  },
+  // 蓄右鍵：滑鼠＋往上疊的三格；追身：往前衝的速度線＋刀光
   load: {
     icon(ctx, s, col) { ctx.fillStyle = col; for (let i = 0; i < 3; i++) { const x = s * 0.5, y = s * (0.8 - i * 0.3); ctx.beginPath(); ctx.moveTo(x, y - s * 0.14); ctx.lineTo(x + s * 0.2, y); ctx.lineTo(x, y + s * 0.14); ctx.lineTo(x - s * 0.2, y); ctx.closePath(); ctx.fill(); } },
   },
@@ -373,3 +366,52 @@ function relicArt(ctx, id, col, c) {
   ctx.strokeStyle = '#16100c'; ctx.beginPath(); ctx.moveTo(1, 99); ctx.lineTo(1, c); ctx.lineTo(c, 1); ctx.lineTo(99, 1); ctx.stroke();
   ctx.strokeStyle = '#4a3e32'; ctx.beginPath(); ctx.moveTo(99, 1); ctx.lineTo(99, 100 - c); ctx.lineTo(100 - c, 99); ctx.lineTo(1, 99); ctx.stroke();
 }
+
+// ---------- 寶石、孔（步驟 3；照 tests/out/設計參考/寶石/gems.js，docs/畫面規範.md 第十二節）----------
+//   畫成 canvas 存成圖（照參數快取）：寶石欄 32×32、牌上的孔小牌 20 / 大牌 32
+const GEM_INK = '#0a0705', GEM_PIT = '#16100c', GEM_BONE = '#f3e6cc';
+const gemMix = (a, b, t) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); const A = p(a), B = p(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+function gemPix(g, rows, x, y, s, col) { rows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch === 'X') { g.fillStyle = col; g.fillRect(x + i * s, y + j * s, s, s); } })); }
+// 切角方塊：一階一階切，c＝切掉幾點
+function gemOct(g, x, y, s, c, col) {
+  g.fillStyle = col;
+  for (let k = 0; k < c; k++) g.fillRect(x + c - k, y + k, s - 2 * (c - k), 1), g.fillRect(x + c - k, y + s - 1 - k, s - 2 * (c - k), 1);
+  g.fillRect(x, y + c, s, s - 2 * c);
+}
+// 一顆寶石：s＝外框（含 1 點黑邊）；off＝沒接上（暗：跟墓底混 62%、沒有反光點）
+function drawGem(g, x, y, s, id, off) {
+  const base = GEM_CATS[GEMS[id].cat].col, c = Math.round(s / 5), body = off ? gemMix(base, GEM_PIT, 0.62) : base;
+  gemOct(g, x, y, s, c, GEM_INK);
+  gemOct(g, x + 1, y + 1, s - 2, c - 1, gemMix(body, GEM_INK, 0.35));
+  gemOct(g, x + 1, y + 1, s - 3, c - 1, gemMix(body, '#ffffff', off ? 0.05 : 0.35));
+  gemOct(g, x + 2, y + 2, s - 4, c - 1, body);
+  const sc = s >= 56 ? 4 : s >= 28 ? 2 : 1, o = Math.floor((s - 12 * sc) / 2);
+  gemPix(g, GEMS[id].px, x + o, y + o, sc, off ? gemMix(GEM_INK, body, 0.25) : GEM_INK);
+  if (!off) { g.fillStyle = '#ffffff'; g.fillRect(x + c + 1, y + 2, 2, 1); g.fillRect(x + 2, y + c + 1, 1, 2); }
+}
+// 孔：黑邊＋接口色框，裡面暗槽或寶石
+function drawSocket(g, x, y, s, rim, id, off) {
+  const c = Math.round(s / 5);
+  gemOct(g, x, y, s, c, GEM_INK);
+  gemOct(g, x + 1, y + 1, s - 2, c - 1, rim);
+  if (id) drawGem(g, x + 2, y + 2, s - 4, id, off);
+  else gemOct(g, x + 3, y + 3, s - 6, Math.max(0, c - 2), GEM_PIT);
+}
+const GEM_URL = {};
+const gemCv = (s, f) => { const cv = document.createElement('canvas'); cv.width = cv.height = s; const g = cv.getContext('2d'); f(g); return cv.toDataURL(); };
+const gemURL = (id, s = 32, off = false) => GEM_URL[`g${id}${s}${off}`] ||= gemCv(s, g => drawGem(g, 0, 0, s, id, off));
+const socketURL = (rim, id, s, off) => GEM_URL[`s${rim}${id}${s}${off}`] ||= gemCv(s, g => drawSocket(g, 0, 0, s, rim, id, off));
+// 敲碎台的圖示（裂開的寶石）
+const PX_HAMMER = ['.....XX.....', '....X..X....', '...X..X.X...', '..X...X..X..', '.X...X....X.', 'X....XX....X', 'X.....X....X', '.X....X...X.', '..X..X...X..', '...X.X..X...', '....X..X....', '.....XX.....'];
+// 鎖住的寶石（融好的牌裡面）：骨白框＋原本的寶石（永遠亮）
+const lockedURL = (id, s = 16) => GEM_URL[`L${id}${s}`] ||= gemCv(s, g => drawSocket(g, 0, 0, s, GEM_BONE, id, false));
+// 準備敲碎的寶石：整顆壓暗 30%、兩道從左上往右下的裂痕（1 點骨白線＋右下 1 點黑）
+const crackedURL = (id, s = 32) => GEM_URL[`c${id}${s}`] ||= gemCv(s, g => {
+  drawGem(g, 0, 0, s, id, false);
+  g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(0, 0, s, s); g.globalCompositeOperation = 'source-over';
+  for (const [x0, y0, n] of [[7, 4, 13], [15, 13, 12]]) for (let k = 0; k < n; k++) {
+    const x = x0 + Math.round(k * 0.6), y = y0 + k;
+    g.fillStyle = GEM_INK; g.fillRect(x + 1, y + 1, 1, 1); g.fillStyle = GEM_BONE; g.fillRect(x, y, 1, 1);
+  }
+});
+const hammerURL = () => GEM_URL.hammer ||= gemCv(24, g => gemPix(g, PX_HAMMER, 0, 0, 2, '#f3e6cc'));

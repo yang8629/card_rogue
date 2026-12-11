@@ -39,7 +39,6 @@ const TRAITS = {
   //   右鍵的效果不放到牌上（不然右鍵沒存在感），牌只能「餵」右鍵：充能、蓄爆
   // 給隊友：打中時給旁邊的隊友一樣東西（給什麼查 sim.js 的 GIFTS）
   rally: { name: '接力', col: '#ffb347', on: ALL, text: () => `打中時 ${K.giftR} 內隊友 +1 層連擊` },
-  charge: { name: '充能', col: '#5ee6ff', on: ALL, text: () => `打中時 ${K.giftR} 內隊友右鍵冷卻 -${K.giftCd} 秒` },
   orb: { name: '光球', col: '#fff0a0', on: ALL, text: () => `每隻怪掉光球，撿到回 ${K.orbHeal} 血；最多 ${K.orbMax} 顆、留 ${K.orbLife} 秒`, needs: C => C.rmb.kind === 'repair' },
   prime: { name: '蓄爆', col: '#b6ff3d', on: ALL, text: () => `打中 +1 層，最多 ${K.primeMax}；下次引爆每層毒 +層數×${K.primePer} 傷害`, needs: C => C.rmb.kind === 'detonate' && C.pool.some(id => CARDS[id].poison) },
   plate: { name: '上甲', col: '#9ec3ff', on: ALL, text: () => `打中 +${K.plateArm} 護甲` },
@@ -66,8 +65,7 @@ const TRAITS = {
   deflect: { name: '斬彈', col: '#e8f0ff', on: MELEE, text: () => `斬掉子彈` },
   // 控場：把敵人往自己（丟的：往落點）拉過來
   pull: { name: '拉近', col: '#9a7aff', on: ALL, text: d => `把怪拉向${SHAPES[d.shape].thrown ? '落點' : '自己'}`, mod(d) { d.kb = -K.pull; d.stun = Math.max(d.stun || 0, K.kbStun); } },
-  // 右鍵流：回氣（房主算，打中自己右鍵冷卻少一點）、蓄右鍵（自己電腦存 p.load，下一次右鍵用掉，招式代號 rmb#層數）
-  breath: { name: '回氣', col: '#7fe0c0', on: ALL, text: () => `打中時右鍵冷卻 -${K.breathCd} 秒` },
+  // 右鍵流：蓄右鍵（自己電腦存 p.load，下一次右鍵用掉，招式代號 rmb#層數）
   load: { name: '蓄右鍵', col: '#ffb05a', on: MELEE, text: () => `打中 +1 層，最多 ${K.loadMax}；下次右鍵距離、範圍每層 +${Math.round(K.loadPer * 100)}%`, needs: C => !!C.rmb.grow },
   // 衝刺流：衝刺結束時自動出這張（自己電腦，stepPlayer 的 bufC）
   chase: { name: '追身', col: '#ff8fb0', on: MELEE, text: () => `衝刺結束自動往前打出` },
@@ -120,7 +118,6 @@ const CARDS = {
   relay: { name: '呼應斬', shape: 'fan', dmg: 11, range: 70, arc: 1.9, dur: 0.24, hitAt: 0.07, cancel: 0.17, kb: 30, hitStop: 0.04, tr: ['rally'], feel: '給旁邊的隊友連擊' },
   loadcut: { name: '蓄勢斬', shape: 'fan', dmg: 10, range: 70, arc: 1.9, dur: 0.24, hitAt: 0.07, cancel: 0.17, kb: 25, hitStop: 0.04, tr: ['load'], feel: '存起來，下一次突進斬衝更遠' },
   chasecut: { name: '追身斬', shape: 'fan', dmg: 14, range: 72, arc: 2.0, dur: 0.26, hitAt: 0.07, cancel: 0.19, kb: 35, hitStop: 0.05, tr: ['chase'], feel: '衝刺完自動砍一刀' },
-  breathcut: { name: '調息斬', shape: 'fan', dmg: 10, range: 70, arc: 1.9, dur: 0.24, hitAt: 0.07, cancel: 0.17, kb: 25, hitStop: 0.04, tr: ['breath'], feel: '打中右鍵快點好' },
   arcslash: { name: '放電斬', shape: 'fan', dmg: 10, range: 68, arc: 1.9, dur: 0.22, hitAt: 0.07, cancel: 0.17, kb: 20, hitStop: 0.05, tr: ['discharge'], feel: '把電放掉：電跳到所有帶電的怪' },
   // 葬劍士（大劍：範圍大、出手慢）
   slash: { name: '斬', shape: 'fan', dmg: 16, range: 108, arc: 2.3, dur: 0.32, hitAt: 0.1, cancel: 0.22, kb: 45, stun: 0.15, hitStop: 0.055, tr: ['chain'], feel: '基本，大劍橫掃，存連擊' },
@@ -131,7 +128,6 @@ const CARDS = {
   allin: { name: '捨身斬', shape: 'fan', dmg: 22, range: 110, arc: 2.3, dur: 0.36, hitAt: 0.12, cancel: 0.26, kb: 50, hitStop: 0.07, tr: ['expose'], feel: '很痛，但砍完要閃' },
   gload: { name: '蓄勢劈', shape: 'fan', dmg: 14, range: 108, arc: 2.2, dur: 0.32, hitAt: 0.1, cancel: 0.22, kb: 35, hitStop: 0.05, tr: ['load'], feel: '存起來，下一次跳劈跳更遠' },
   gchase: { name: '追身劈', shape: 'fan', dmg: 18, range: 110, arc: 2.3, dur: 0.34, hitAt: 0.1, cancel: 0.24, kb: 45, hitStop: 0.06, tr: ['chase'], feel: '衝刺完自動劈一刀' },
-  gbreath: { name: '調息劈', shape: 'fan', dmg: 14, range: 108, arc: 2.2, dur: 0.32, hitAt: 0.1, cancel: 0.22, kb: 35, hitStop: 0.05, tr: ['breath'], feel: '打中右鍵快點好' },
   // 盜墓遊俠（shot：畫成子彈的光，不是刀光）
   //   遠程比近戰安全：出手間隔約近戰的 2 倍、不破盾
   bowcharge: { name: '蓄力箭', mode: 'hold', shape: 'line', shot: 1, dmg: 18, range: 420, width: 16, dur: 0.45, hitAt: 0.06, cancel: 0.38, cd: 0.2, kb: 60, hitStop: 0.06, tr: ['knock'], feel: '按住拉弓，放開把怪射退' },
@@ -161,20 +157,18 @@ const CARDS = {
   knife: { name: '毒刃', shape: 'fan', dmg: 8, range: 72, arc: 1.8, poison: 2, dur: 0.26, hitAt: 0.07, cancel: 0.2, hitStop: 0.03, tr: ['knock'], feel: '被貼身時砍一刀推開' },
   primer: { name: '蓄爆瓶', shape: 'lob', dmg: 5, range: 320, r: 62, poison: 2, fly: 0.32, dur: 0.32, hitAt: 0.02, cancel: 0.5, tr: ['prime'], feel: '下一次引爆更痛' },
   plague: { name: '擴散瓶', shape: 'lob', dmg: 4, range: 320, r: 60, fly: 0.32, dur: 0.32, hitAt: 0.02, cancel: 0.5, tr: ['spread'], feel: '把一隻的毒分給旁邊，再一次引爆' },
-  signal: { name: '信號瓶', shape: 'lob', dmg: 4, range: 340, r: 72, poison: 2, fly: 0.34, dur: 0.32, hitAt: 0.02, cancel: 0.5, tr: ['charge'], feel: '丟到隊友身邊的怪，隊友的右鍵快點好' },
-  breathvial: { name: '回氣瓶', shape: 'lob', dmg: 5, range: 320, r: 60, poison: 3, fly: 0.32, dur: 0.32, hitAt: 0.02, cancel: 0.5, tr: ['breath'], feel: '丟中引爆快點好' },
+  signal: { name: '信號瓶', shape: 'lob', dmg: 4, range: 340, r: 72, poison: 2, fly: 0.34, dur: 0.32, hitAt: 0.02, cancel: 0.5, tr: [], feel: '丟到隊友身邊的怪，隊友的右鍵快點好' },
   chaseknife: { name: '追身刃', shape: 'fan', dmg: 8, range: 76, arc: 2.0, poison: 3, dur: 0.26, hitAt: 0.07, cancel: 0.2, hitStop: 0.03, tr: ['chase'], feel: '衝進去自動劃一刀上毒' },
   fog: { name: '毒霧', shape: 'ring', dmg: 4, range: 110, poison: 3, dur: 0.36, hitAt: 0.12, cancel: 0.3, hitStop: 0.02, tr: [], feel: '身邊全部上毒' },
   // 驅魔神官
   judge: { name: '審判', mode: 'hold', shape: 'ring', dmg: 16, range: 120, dur: 0.42, hitAt: 0.14, cancel: 0.36, cd: 0.3, kb: 120, weak: 3, hitStop: 0.08, tr: [], feel: '蓄滿放出聖光，上虛弱' },
   ward: { name: '驅散', shape: 'fan', dmg: 10, range: 96, arc: 2.6, dur: 0.28, hitAt: 0.07, cancel: 0.2, kb: 40, hitStop: 0.03, tr: ['deflect', 'orb'], feel: '把子彈驅散、掉光球' },
   wrench: { name: '杖擊', shape: 'fan', dmg: 11, range: 80, arc: 2.0, dur: 0.28, hitAt: 0.08, cancel: 0.2, kb: 40, hitStop: 0.045, tr: ['orb'], feel: '基本，打中掉光球' },
-  clamp: { name: '聖印', shape: 'fan', dmg: 12, range: 80, arc: 1.8, dur: 0.3, hitAt: 0.09, cancel: 0.24, kb: 30, hitStop: 0.04, tr: ['charge'], feel: '隊友的右鍵快點好' },
+  clamp: { name: '聖印', shape: 'fan', dmg: 12, range: 80, arc: 1.8, dur: 0.3, hitAt: 0.09, cancel: 0.24, kb: 30, hitStop: 0.04, tr: [], feel: '隊友的右鍵快點好' },
   bigwrench: { name: '重杖', shape: 'fan', dmg: 26, range: 92, arc: 2.4, dur: 0.44, hitAt: 0.15, cancel: 0.34, cd: 0.3, hitStop: 0.09, heavy: 1, tr: ['knock'], feel: '慢、痛、推開' },
   bind: { name: '束縛', shape: 'fan', dmg: 10, range: 84, arc: 2.0, weak: 3, dur: 0.3, hitAt: 0.09, cancel: 0.24, hitStop: 0.04, tr: ['stun'], feel: '上虛弱、打暈' },
   callwr: { name: '呼喚', shape: 'fan', dmg: 11, range: 84, arc: 2.1, dur: 0.28, hitAt: 0.08, cancel: 0.22, kb: 35, hitStop: 0.04, tr: ['rally'], feel: '給旁邊的隊友連擊' },
   loadstaff: { name: '蓄念杖', shape: 'fan', dmg: 12, range: 80, arc: 2.0, dur: 0.28, hitAt: 0.08, cancel: 0.2, kb: 35, hitStop: 0.04, tr: ['load'], feel: '存起來，下一次祈禱吸更遠' },
-  breathstaff: { name: '調息杖', shape: 'fan', dmg: 12, range: 80, arc: 2.0, dur: 0.28, hitAt: 0.08, cancel: 0.2, kb: 35, hitStop: 0.04, tr: ['breath'], feel: '打中祈禱快點好' },
   smite: { name: '聖錘', shape: 'circle', dmg: 18, reach: 96, range: 62, dur: 0.36, hitAt: 0.14, cancel: 0.28, kb: 60, hitStop: 0.07, heavy: 1, tr: [], feel: '隔一段距離砸下去' },
   sanct: { name: '聖域', shape: 'circle', dmg: 12, reach: 90, range: 80, dur: 0.4, hitAt: 0.16, cancel: 0.32, cd: 0.3, hitStop: 0.05, tr: ['sanctum'], feel: '砸下去留一片光，站在裡面比較不痛' },
   scan: { name: '聖光波', shape: 'ring', dmg: 8, range: 120, weak: 2, dur: 0.36, hitAt: 0.12, cancel: 0.3, hitStop: 0.02, tr: [], feel: '身邊全部上虛弱' },
@@ -206,7 +200,6 @@ const CARDS = {
   smash: { name: '砸地', shape: 'circle', fx: ['smash'], dmg: 24, vuln: 2, reach: 80, range: 64, dur: 0.46, hitAt: 0.18, cancel: 0.38, cd: 0.3, hitStop: 0.09, heavy: 1, tr: ['stun'], feel: '鏟子上有怪：把牠往前砸下去' },
   pitdig: { name: '掘坑', shape: 'fan', fx: ['pit'], pit: 1, dmg: 10, range: 84, arc: 1.9, dur: 0.36, hitAt: 0.12, cancel: 0.3, hitStop: 0.03, tr: [], feel: '前面挖一個坑：把怪推進去就埋住' },
   pitline: { name: '陷坑', shape: 'line', fx: ['pit'], pit: 3, dmg: 8, range: 220, width: 22, dur: 0.44, hitAt: 0.14, cancel: 0.36, cd: 0.3, hitStop: 0.03, tr: [], feel: '沿路挖三個坑' },
-  bspade: { name: '調息鏟', shape: 'fan', dmg: 12, range: 84, arc: 1.9, dur: 0.3, hitAt: 0.09, cancel: 0.22, kb: 30, hitStop: 0.04, tr: ['breath'], feel: '打中鏟起快點好' },
   // 共用牌（share）：每個角色都拿得到；copy -1 抄前面那張、1 抄後面那張；back 打向背後
   echo: { name: '回音', share: 1, shape: 'copy', copy: -1, dur: 0.3, tr: [], feel: '放在最強的那張後面' },
   mirror: { name: '鏡像', share: 1, shape: 'copy', copy: 1, dur: 0.3, tr: [], feel: '放在最強的那張前面' },
@@ -217,15 +210,15 @@ const CARDS = {
 //   哪一端有顏色照這張表；起始牌組照表上的顏色，獎勵、商店拿到的每一端重新隨機抽（rollEnds）
 //   有出招方式的牌（蓄力、突進、架勢、三段）只能當一串的開頭：左端空白。沒寫的兩端空白（基本牌、追身、埋設、搭箭、齊射）
 const ENDS = {
-  toss: '-R', stepcut: '-Y', parry: '-Y', pounce: '-Y', swat: '-Y', upper: 'R-', flurry: 'Y-', arcslash: 'Y-', relay: 'Y-', loadcut: 'Y-', breathcut: 'Y-',
+  toss: '-R', stepcut: '-Y', parry: '-Y', pounce: '-Y', swat: '-Y', upper: 'R-', flurry: 'Y-', arcslash: 'Y-', relay: 'Y-', loadcut: 'Y-',
   zap: 'YY', thrust: 'BR', double: 'BR', storm: 'RB', whirl: 'RB',
-  bigcharge: '-B', tricut: '-B', quake: '-R', heavy: 'B-', gload: 'B-', gbreath: 'B-', allin: 'BB',
-  bigvial: '-R', signal: '-R', pullvial: '-R', knife: 'R-', fog: 'R-', primer: 'R-', plague: 'R-', breathvial: 'RR',
+  bigcharge: '-B', tricut: '-B', quake: '-R', heavy: 'B-', gload: 'B-', allin: 'BB',
+  bigvial: '-R', signal: '-R', pullvial: '-R', knife: 'R-', fog: 'R-', primer: 'R-', plague: 'R-',
   aimshot: '-R', scatter: '-R', backshot: '-R', bowcharge: '-R', quickdraw: '-R', frost: '-R',
   icebloom: 'R-', twinshot: 'B-', relayshot: 'B-', icicle: 'B-', icebreak: 'B-', loadshot: 'B-', frostring: 'RB', pinshot: 'BR',
   shieldup: '-B', maul: '-B', rift: '-R', shove: 'B-', wall: 'B-', crush: 'B-', wrath: 'B-', loadbash: 'B-', charge: '-R', spinshield: 'RB',
-  judge: '-B', smite: '-R', clamp: 'B-', bigwrench: 'B-', loadstaff: 'B-', breathstaff: 'B-', bind: 'R-', sanct: 'R-', scan: 'RB',
-  spade: '-R', dirt: '-R', trench: '-R', pitline: '-R', smash: 'R-', pitdig: 'R-', lspade: 'R-', bspade: 'R-', dspade: 'B-', stomp: 'RB',
+  judge: '-B', smite: '-R', clamp: 'B-', bigwrench: 'B-', loadstaff: 'B-', bind: 'R-', sanct: 'R-', scan: 'RB',
+  spade: '-R', dirt: '-R', trench: '-R', pitline: '-R', smash: 'R-', pitdig: 'R-', lspade: 'R-', dspade: 'B-', stomp: 'RB',
   echo: 'RR', mirror: 'BB', backecho: 'YY',
 };
 // 三種接法＝三種節奏（一招裡兩下之間怎麼接：sim.js 的 combo）

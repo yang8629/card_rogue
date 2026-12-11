@@ -14,7 +14,8 @@ function cardHTML(c, size = 'm', attr = '', extra = '', cls = '', at = {}) {
   const trs = c.tr.map(t => `<span class="tr" style="--tc:${TRAITS[t].col}"><img src="${traitIconURL(t)}" alt="">${TRAITS[t].name}</span>`);
   const tr = (trs.length > 3 ? trs.slice(0, 2).concat(`<span class="tr more">+${trs.length - 2}</span>`) : trs).join('');   // 一排最多 3 個，全部寫在說明框
   const info = cardInfo(c, d, dmg, why, at.where);
-  const ends = at.pool ? '' : cardEnds(c).map((k, i) => k === '-' ? `<i class="ce ${'lr'[i]} blank" style="--st:#1e1813"></i>` : `<i class="ce ${'lr'[i]}${at.lk ? (at.lk[i] ? ' on' : ' off') : ''}" style="--st:${endFill(k)}" title="${'左右'[i]}端 ${endTip(k)}"><b></b></i>`).join('');   // at.pool：還沒拿到的牌（牌池、圖鑑）：顏色拿到時才抽，不畫接口（不是牌組順序，相鄰的凹槽會被看成接上）
+  const G = gemsOf(c), E = at.lk ? ` data-end="${c.u},` : '', big = size === 'l' ? 32 : 20;
+  const ends = at.pool ? '' : cardEnds(c).map((k, i) => k === '-' ? `<i class="ce ${'lr'[i]} blank" style="--st:#1e1813"${E ? E + i + '"' : ''}></i>` : `<i class="ce ${'lr'[i]}${at.lk ? (at.lk[i] ? ' on' : ' off') : ''}" style="--st:${endFill(k)}" title="${'左右'[i]}端 ${endTip(k)}"${E ? E + i + '"' : ''}></i>${sockHTML(c, i, k, G[i], big, at.lk)}`).join('');   // at.pool：還沒拿到的牌（牌池、圖鑑）：顏色拿到時才抽，不畫接口（不是牌組順序，相鄰的凹槽會被看成接上）
   return `<div class="card ${size}${c.rc ? ' rc' : ''} ${cls}" style="--sc:${S.col}" ${attr} data-info="${esc(info)}">${ends}
     <div class="c-top"><b class="c-dmg">${hasFx(d, 'nock') ? '—' : d.copy ? '抄' : dmg}${dmg !== d.dmg && !d.copy && !hasFx(d, 'nock') ? '<i class="c-up">▲</i>' : ''}</b><span class="c-shape">${S.name}${d.mode ? '・' + MODES[d.mode].name : ''}</span></div>
     <img class="c-art" src="${cardArtURL(c)}" alt="">
@@ -22,7 +23,18 @@ function cardHTML(c, size = 'm', attr = '', extra = '', cls = '', at = {}) {
     <div class="c-tr">${tr}</div>
     <div class="c-feel">${esc(CARDS[c.id].feel || '')}</div>
     <div class="c-desc">${esc(cardText(c))}</div>
-    <div class="c-foot">${footIcons(c)}</div>${extra}</div>`;
+    <div class="c-foot">${footIcons(c, size)}</div>${extra}</div>`;
+}
+// 孔（牌有顏色的那一頭）：亮、暗兩張圖，跟著前面那條色條的 on／off 換（拖牌時不用重畫）。lk：在牌組裡（可以拖寶石進來）
+function sockHTML(c, i, k, id, s, lk) {
+  const rim = k === 'W' ? END_WHITE : LINKS[k[0]].col, dim = gemMix(rim, '#16100c', 0.45);
+  const info = id ? ` data-info="${esc(gemInfo(id, lk ? (lk[i] ? '現在亮著' : '現在沒亮：這一頭沒跟隔壁接上') : ''))}"` : '';
+  return `<i class="sock ${'lr'[i]}${id ? ' has' : ''}"${lk ? ` data-sock="${c.u},${i}"` : ''}${info}><img class="on" src="${socketURL(rim, id, s, false)}" alt=""><img class="off" src="${socketURL(dim, id, s, true)}" alt=""></i>`;
+}
+// 寶石的說明框：名字、類別、一行效果、亮著才有效（now：在孔裡的再寫現在亮不亮）
+function gemInfo(id, now) {
+  const G = GEMS[id];
+  return infoHTML(G.name, '', `<li>${esc(G.text())}</li><li>亮著才有效：這一頭要跟隔壁接上</li>${now ? `<li>${esc(now)}</li>` : ''}`, `<span class="gtag" style="--tc:${GEM_CATS[G.cat].col}">寶石・${GEM_CATS[G.cat].name}</span>`);
 }
 // 說明框（牌組下面）寫的：名字、一行一件事、加成的算式
 // 第一行只寫形狀和範圍（傷害看牌上的數字）；特性名用特性的顏色
@@ -33,7 +45,7 @@ function cardInfo(c, d, dmg, why, where) {
   if (why.length) li.push(`<li>加成：${d.dmg} ${esc(why.join(' '))} ＝ ${dmg}</li>`);
   return infoHTML(cardName(c), where, li.join(''));
 }
-const infoHTML = (name, where, items) => `<div class="hi-head"><b>${esc(name)}</b>${where ? `<small>${esc(where)}</small>` : ''}</div><ul>${items}</ul>`;
+const infoHTML = (name, where, items, tag = '') => `<div class="hi-head"><b>${esc(name)}</b>${tag}${where ? `<small>${esc(where)}</small>` : ''}</div><ul>${items}</ul>`;
 // 選遺物時滑鼠停著：右邊牌組直接標出它改了什麼（靜態，不播動畫）。n＝牌數、x＝下一招是第幾張（0 起算）
 // arc：金色虛線弧從哪張到哪張＋中間小字；tag：牌上方小標（foot＝標在牌腳旁）；gold：被標的牌加金框；arrow：牌組上方往左的箭頭
 const RELIC_DEMO = {
@@ -48,10 +60,11 @@ const RELIC_DEMO = {
   refuse: { ex: '例：融完一次，同一個融合台還能再融一次' },
 };
 // 牌腳的小圖示（最多 4 個：升級、融合段數、遺物影響、這間限定）；沒有就空著，牌高不變
-function footIcons(c) {
-  const out = [];
+function footIcons(c, size) {
+  // 順序：強化 → 鎖住的寶石 → 融合段數。鎖在牌裡的寶石（融合時接縫兩邊的）：骨白框＝永遠亮（步驟 4 才合成，現在一顆一顆畫）
+  const out = (c.fu || []).flatMap(f => f.g || []).map(id => `<img class="cg" src="${lockedURL(id, size === 'l' ? 22 : 16)}" alt="" data-info="${esc(gemInfo(id, '鎖在牌裡：永遠亮'))}">`);
   if (c.fu && c.fu.length) out.push(`<i class="cf" title="融了 ${c.fu.length + 1} 段">${c.fu.length + 1}</i>`);
-  return out.slice(0, 4).join('');
+  return out.join('');
 }
 
 // 右鍵升級的牌（選獎勵、牌組總覽）：說明照這個人現在的右鍵數字寫
@@ -61,15 +74,15 @@ function upHTML(id, p, attr, small) {
 }
 const UP_COL = '#ffb14a';
 const deckSlots = row => [...row.children].filter(x => x.dataset.slot);   // 牌組那排的牌（不含最後的虛線格、示範的標記）
-// 接上的牌靠攏（中間那側不留空）、交界放接合寶石、底下托條＋「一招・N 張」；換到下一行的地方不畫寶石
-//   pre：拖曳中的預告（寶石一階一階變亮）
+// 接上的牌靠攏（中間那側不留空）、交界兩條色條併成一條色柱＋骨白橋（連起兩邊的孔＝這條接縫的寶石亮著）、底下托條＋「一招・N 張」；換到下一行的地方不畫橋
+//   pre：拖曳中的預告（橋一階一階變亮）
 function markChains(row, lk, pre) {
   for (const x of row.querySelectorAll('.cj, .chain')) x.remove();
   const S = deckSlots(row);
   S.forEach((x, i) => {
     const l = !!lk[i - 1], r = !!lk[i];
     x.classList.toggle('lkl', l); x.classList.toggle('lkr', r);
-    if (r) x.insertAdjacentHTML('beforeend', `<i class="cj${pre ? ' pre' : ''}" style="--st:${endFill(lk[i])}" title="接上了：${linkName(lk[i])}・${[...lk[i]].map(k => LINKS[k].text).join('；')}"><b class="gem"></b></i>`);
+    if (r) x.insertAdjacentHTML('beforeend', `<i class="cj${pre ? ' pre' : ''}" style="--st:${endFill(lk[i])}" title="接上了：${linkName(lk[i])}・${[...lk[i]].map(k => LINKS[k].text).join('；')}"><b class="bridge"></b></i>`);
     if (!l && !r) return;
     let n = 1; if (!l) while (lk[i + n - 1]) n++;
     x.insertAdjacentHTML('beforeend', `<i class="chain">${l ? '' : `<span>一招・${n} 張</span>`}</i>`);
@@ -92,6 +105,37 @@ const lapIcon = c => { const L = LAP_ICON[cardEnds(c)[1][0]]; return L ? `<i cla
 // 一端的底色：白端米白；半色上下兩段（中間一條暗縫隔開，像兩張書籤），上面那段＝兩種都對上時算的顏色
 const endFill = k => k === 'W' ? END_WHITE : k.length > 1 ? `linear-gradient(${LINKS[k[0]].col} calc(50% - 2px), #1a110a calc(50% - 2px) calc(50% + 2px), ${LINKS[k[1]].col} calc(50% + 2px))` : LINKS[k].col;
 const END_WHITE = '#d8ccb4';
+// ---------- 寶石的小動畫（畫在面板上面一層，面板重畫也不斷）----------
+const rectOf = sel => { const e = document.querySelector('#panel ' + sel); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
+const fxLayer = (tag, cls) => { const e = document.createElement(tag); e.className = cls; document.body.appendChild(e); return e; };
+// 飛：一顆寶石從 a 飛到 b（0.2 秒）
+function flyGem(id, a, b) {
+  const g = fxLayer('img', 'gem-fly'); g.src = gemURL(id, 32);
+  const r = x => ({ x: x.x ?? x.left, y: x.y ?? x.top, w: x.w ?? x.width, h: x.h ?? x.height }), A = r(a), B = r(b);
+  Object.assign(g.style, { left: A.x + 'px', top: A.y + 'px', width: A.w + 'px', height: A.h + 'px' });
+  g.offsetWidth;
+  Object.assign(g.style, { left: B.x + 'px', top: B.y + 'px', width: B.w + 'px', height: B.h + 'px' });
+  setTimeout(() => g.remove(), 220);
+}
+// 嵌上那一下：孔閃一下白（0.1 秒）；那條接縫亮著的話骨白橋也亮一下
+function gemFlash(u, s) {
+  const k = document.querySelector(`#panel [data-sock="${u},${s}"]`);
+  if (!k) return;
+  k.classList.add('flash'); setTimeout(() => k.classList.remove('flash'), 100);
+  const w = k.closest('.slotw'), j = (s ? w : w && w.previousElementSibling)?.querySelector('.cj:not(.wrap) .bridge');
+  if (j && k.previousElementSibling && k.previousElementSibling.classList.contains('on')) { j.classList.add('flash'); setTimeout(() => j.classList.remove('flash'), 250); }
+}
+// 敲碎：碎成 6 顆方塊（類別色，0.35 秒往外飛）
+function shatterFx(at, col) {
+  const cx = at.x + at.w / 2, cy = at.y + at.h / 2;
+  for (let i = 0; i < 6; i++) {
+    const q = fxLayer('i', 'gem-bit'), a = i / 6 * Math.PI * 2 + 0.4, d = 22 + (i % 2) * 10;
+    Object.assign(q.style, { left: cx - 3 + 'px', top: cy - 3 + 'px', background: col });
+    q.offsetWidth;
+    Object.assign(q.style, { transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d + 8}px)`, opacity: 0 });
+    setTimeout(() => q.remove(), 380);
+  }
+}
 const RoomUI = {
   on: false,
   obj: null,       // 用 E 打開的：房間中間的哪個東西
@@ -104,9 +148,12 @@ const RoomUI = {
   hoverU: null,    // 融合只選了主牌時，滑鼠停在哪張（預覽結果）
   sel: [],         // 選了哪幾張（融合：第一張是主牌）
   confirm: null,   // 刪牌：點第一次標起來，再點一次才刪（不小心點到不會直接刪掉）
+  gdrag: null,     // 正在拖的寶石 { from: { b } 寶石欄第幾顆 | { u, s } 牌的一頭, id }
+  smash: null,     // 敲碎：{ b 寶石欄第幾顆, pick: { u, s } 點了哪一頭（還沒選顏色）}；Esc 退回、寶石不扣
+  dyed: null,      // 剛染色的那一頭 { u, s, t }（色條三階填上）
 
   open(obj) {
-    this.on = true; this.obj = obj || null; this.sel = []; this.confirm = null; this.fuseCol = null; this.hoverU = null;
+    this.on = true; this.obj = obj || null; this.sel = []; this.confirm = null; this.fuseCol = null; this.hoverU = null; this.smash = null;
     this.pickMode = obj === 'fusion' && objLeft(myRoom(), Net.mySlot) > 0 ? 'fuse' : null;
     $('panel').style.display = 'flex'; R.cv.style.cursor = 'default';
     Input.lmb = false;
@@ -132,7 +179,8 @@ const RoomUI = {
     if (!ok) { this.close(); this.want = false; return; }
     if (this.warp && (me.room === this.warp.to || performance.now() - this.warp.t > 1500)) { if (me.room === this.warp.to && this.obj === 'map') this.close(); this.warp = null; }
     if (this.want) { this.want = false; if (n) { this.auto = false; if (!this.on || this.obj === 'map') this.open(null); return; } }
-    if (esc && this.on) this.close();
+    if (esc && this.on && this.smash) { this.smash = null; this.refresh(); }   // 敲碎選到一半：Esc 退回（不關面板）
+    else if (esc && this.on) this.close();
     else if (map) { if (this.on && this.obj === 'map') this.close(); else this.open('map'); }
     else if (tab) { if (this.on) this.close(); else this.open(nearObj(me)); }
     else if (use) { const o = nearObj(me); if (this.on && (!o || o === this.obj)) this.close(); else this.open(o); }
@@ -141,7 +189,7 @@ const RoomUI = {
 
   // ---------- 畫面 ----------
   refresh() {
-    if (!this.on || (this.drag && this.drag.on)) return;   // 拖到一半不重畫（會把拿著的牌換掉）
+    if (!this.on || (this.drag && this.drag.on) || (this.gdrag && this.gdrag.on)) return;   // 拖到一半不重畫（會把拿著的牌、寶石換掉）
     const me = Net.mySlot, room = myRoom(), gold = Run.gold[me] || 0;
     const offers = Run.offers[me] || [], used = room && room.used[me];
     // 舞台：先選獎勵；再來是房間中間的東西；都沒有就是牌組總覽
@@ -156,14 +204,16 @@ const RoomUI = {
     else if (this.obj === 'fusion') v = ['融合台', '這個融合台你用過了', '#d090ff', ''];
     else v = this.deckStage(me);
     const [title, sub, col, stage] = v;
-    const hint = { fuse: '點牌：先主牌，再副牌', remove: '點要刪的牌，再點一次確定', rest: '點要刪的牌，再點一次確定' }[this.pickMode];
+    if (this.smash && (this.pickMode || !bagOf(me)[this.smash.b])) this.smash = null;
+    const hint = this.smash ? '點一張牌的一頭　Esc：不敲了' : { fuse: '點牌：先主牌，再副牌', remove: '點要刪的牌，再點一次確定', rest: '點要刪的牌，再點一次確定' }[this.pickMode];
     const slotNew = offers.length && offers[0].k === 'card' ? '<div class="slotw new"><span class="ord"></span><div class="new-card">選的牌放這裡</div></div>' : '';
     $('panel').innerHTML = `
       <div class="ov-top"><div class="ov-title">${title}</div><div class="ov-sub">${sub}</div>
         <div class="ov-info"><span class="gold">◆ ${gold}</span><span>第 ${Run.floor + 1}／${CFG.FLOORS.length} 層</span><span><span class="key">Esc</span> 關閉</span></div></div>
       ${map ? `<div class="ov-stage">${stage}</div>` : `<div class="ov-body"><div class="ov-stage">${stage}</div>
         <div class="ov-bag"><div class="hand-title">我的牌組 <b>${deckOf(me).length}</b> 張${hint ? `<span class="hint">${hint}</span>` : this.rulesText()}</div>
-        <div class="hand-row">${this.handHTML(me)}${slotNew}</div>
+        <div class="hand-row${this.smash ? ' smashing' : ''}">${this.handHTML(me)}${slotNew}</div>
+        ${this.gemBarHTML(me)}
         <div class="hand-info">${INFO_EMPTY}</div></div></div>`}`;
     const info = document.querySelector('#panel .hand-info');   // 說明框：滑鼠停在哪張寫哪張
     if (this.demo && !document.querySelector(`#panel [data-relic="${this.demo}"]`)) this.demo = null;   // 面板重畫後滑鼠還停在同一個遺物上：照樣標
@@ -188,6 +238,23 @@ const RoomUI = {
     }
     const hr = document.querySelector('#panel .hand-row');
     if (hr && !this.pickMode) markChains(hr, deckLinks(Net.mySlot));
+    if (hr && this.smash && this.smash.pick) this.dyeMenu(hr);
+    if (this.dyed && performance.now() - this.dyed.t < 600) { const e = document.querySelector(`#panel [data-end="${this.dyed.u},${this.dyed.s}"]`); if (e) e.classList.add('dye'); }
+  },
+  // 寶石欄（牌組下面、說明框上面）：同一種疊成一顆、照類別排；最右邊固定一格敲碎台
+  gemBarHTML(me) {
+    const B = bagOf(me), sm = this.smash ? B[this.smash.b] : null, L = B.filter((x, i) => !this.smash || i !== this.smash.b), ids = [...new Set(L)].sort(gemSort);
+    const list = ids.map(id => { const n = L.filter(x => x === id).length, b = B.findIndex((x, i) => x === id && (!this.smash || i !== this.smash.b));
+      return `<i class="gem32" data-bag="${b}" data-gem="${id}" data-info="${esc(gemInfo(id))}"><img src="${gemURL(id, 32)}" alt="">${n > 1 ? `<b>${n}</b>` : ''}</i>`; }).join('');
+    return `<div class="gem-bar"><span class="gb-t">寶石欄 ${L.length} 顆</span><div class="gb-list">${list || '<span class="dim">打精英拿得到寶石</span>'}</div>
+      <div class="gb-smash" data-smash title="寶石拖到這裡：敲碎它，把一張牌的一頭染成你要的顏色"><i${sm ? ' class="full"' : ''}><img src="${sm ? crackedURL(sm) : hammerURL()}" alt=""></i><small>敲碎→染色</small></div></div>`;
+  },
+  // 敲碎：點了一頭，那頭上面跳出三塊顏色（現在的顏色那塊不能選）
+  dyeMenu(hr) {
+    const { u, s } = this.smash.pick, e = hr.querySelector(`[data-end="${u},${s}"]`), c = findCard(Net.mySlot, u);
+    if (!e || !c) return;
+    const cur = cardEnds(c)[s];
+    e.closest('.slotw').insertAdjacentHTML('beforeend', `<div class="dye-menu ${'lr'[s]}">${Object.keys(LINKS).map(k => `<button class="dyec${cur === k ? ' no' : ''}" data-dye="${k}" style="--lc:${LINKS[k].col}"${cur === k ? ' disabled' : ''}><i></i><small>${LINKS[k].name}</small></button>`).join('')}</div>`);
   },
   relicDemo(id) {
     const row = document.querySelector('#panel .hand-row'), info = document.querySelector('#panel .hand-info');
@@ -376,7 +443,7 @@ const RoomUI = {
   //   按住移動超過 6 點才算拖（只是點一下照樣是點）；整張牌浮起來跟著滑鼠，經過的位置即時讓開；放開才送出新順序
   initDrag() {
     $('panel').addEventListener('pointerdown', e => {
-      const s = e.button === 0 && !e.target.closest('[data-flip]') && e.target.closest('.slotw.drag');
+      const s = e.button === 0 && !this.smash && !e.target.closest('[data-flip], .sock.has') && e.target.closest('.slotw.drag');
       if (!s) return;
       e.preventDefault();
       this.drag = { s, x0: e.clientX, y0: e.clientY, on: false };
@@ -444,14 +511,77 @@ const RoomUI = {
     this.refresh();
   },
 
+  // 拖寶石：寶石欄的、孔裡的都能拿起來。放到孔＝嵌上（有寶石就互換）、孔裡的放回寶石欄＝拿下來、寶石欄的放到敲碎台＝準備敲碎
+  initGemDrag() {
+    $('panel').addEventListener('pointerdown', e => {
+      if (e.button !== 0 || this.smash || this.pickMode) return;
+      const t = e.target.closest('.gem32[data-bag], .sock.has[data-sock]');
+      if (!t) return;
+      const me = Net.mySlot;
+      let from, id;
+      if (t.dataset.bag != null) { from = { b: +t.dataset.bag }; id = bagOf(me)[from.b]; }
+      else { const [u, s] = t.dataset.sock.split(',').map(Number), c = findCard(me, u); from = { u, s }; id = c && gemsOf(c)[s]; }
+      if (!id) return;
+      e.preventDefault(); e.stopPropagation();
+      this.gdrag = { from, id, el: t, x0: e.clientX, y0: e.clientY, on: false };
+    }, true);
+    addEventListener('pointermove', e => {
+      const d = this.gdrag;
+      if (!d) return;
+      if (!d.on) {
+        if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 4) return;
+        d.on = true; d.ghost = document.createElement('img'); d.ghost.className = 'gem-ghost'; d.ghost.src = gemURL(d.id, 32); document.body.appendChild(d.ghost);
+        d.el.classList.add('lift'); document.body.classList.add('gemdrag'); $('tip').style.display = 'none';
+      }
+      d.ghost.style.left = e.clientX + 12 + 'px'; d.ghost.style.top = e.clientY - 12 - 38 + 'px';   // 寶石左下角在滑鼠右上（不蓋住目標孔和它的金框）
+      const at = this.gemDrop(e);
+      for (const x of document.querySelectorAll('#panel .hov')) if (x !== at.el) x.classList.remove('hov');
+      if (at.el) at.el.classList.add('hov');
+    });
+    addEventListener('pointerup', e => {
+      const d = this.gdrag;
+      if (!d) return;
+      if (!d.on) { this.gdrag = null; return; }
+      const at = this.gemDrop(e);
+      d.ghost.remove(); d.el.classList.remove('lift'); document.body.classList.remove('gemdrag');
+      d.done = true; setTimeout(() => { this.gdrag = null; }, 0);   // 放開那一下的 click 不算
+      const me = Net.mySlot, mouse = { x: e.clientX + 12, y: e.clientY - 50, w: 38, h: 38 }, home = d.el.getBoundingClientRect();
+      const old = at.to && at.to.u != null ? gemsOf(findCard(me, at.to.u) || {})[at.to.s] : null, oldAt = old && at.el.getBoundingClientRect();
+      let ok = false;
+      if (at.to) { ok = runDo({ k: 'gem', from: d.from, to: at.to }) !== false; if (ok) Sfx.play('ui'); }
+      else if (at.smash) { this.smash = { b: d.from.b, pick: null }; Sfx.play('ui'); ok = true; }
+      this.gdrag.on = false; this.refresh();
+      if (!ok) { flyGem(d.id, mouse, home); return; }   // 放在別的地方：飛回原位
+      if (at.to === 'bag') { const t = rectOf(`.gem32[data-gem="${d.id}"]`); if (t) flyGem(d.id, mouse, t); return; }
+      if (old) { const t = rectOf(`.gem32[data-gem="${old}"]`); if (t) flyGem(old, oldAt, t); }   // 互換：舊的那顆飛回寶石欄
+      if (at.to && at.to.u != null) gemFlash(at.to.u, at.to.s);
+    });
+  },
+  // 寶石放在這裡會怎樣：{ el 要亮框的東西, to 嵌到哪（RUN_OPS.gem 的 to）, smash 敲碎台 }
+  gemDrop(e) {
+    const d = this.gdrag, x = document.elementFromPoint(e.clientX, e.clientY);
+    const s = x && x.closest('.sock[data-sock]');
+    if (s) { const [u, k] = s.dataset.sock.split(',').map(Number); return d.from.u === u && d.from.s === k ? {} : { el: s, to: { u, s: k } }; }
+    if (x && x.closest('.gb-smash') && d.from.b != null) return { el: x.closest('.gb-smash'), smash: 1 };
+    if (x && x.closest('.gem-bar') && d.from.u != null) return { el: x.closest('.gem-bar'), to: 'bag' };
+    return {};
+  },
+
   init() {
     const SEL = '[data-mode],[data-flip],[data-card],[data-fuse],[data-fcol],[data-pick],[data-buy],[data-ware],[data-rest],[data-warp]';
     $('panel').addEventListener('click', e => {
+      if (this.smash && !this.dragged && !(this.gdrag && this.gdrag.done)) {   // 敲碎：先點一頭、再點顏色；點別的地方不算
+        const y = e.target.closest('[data-dye]'), end = e.target.closest('[data-end], .sock[data-sock]');
+        if (y && !y.disabled) { const { b } = this.smash, { u, s } = this.smash.pick, id = bagOf(Net.mySlot)[b], at = rectOf('.gb-smash i'); if (runDo({ k: 'smash', b, u, s, col: y.dataset.dye }) !== false) { this.smash = null; this.dyed = { u, s, t: performance.now() }; Sfx.play('ui'); if (at && id) shatterFx(at, GEM_CATS[GEMS[id].cat].col); } this.refresh(); return; }
+        if (end) { const [u, s] = (end.dataset.end || end.dataset.sock).split(',').map(Number); this.smash.pick = { u, s }; Sfx.play('ui'); this.refresh(); return; }
+        if (e.target.closest('.hand-row')) return;
+      }
       const b = e.target.closest(SEL);
-      if (!b || b.disabled || b.classList.contains('dis') || this.dragged) return;
+      if (!b || b.disabled || b.classList.contains('dis') || this.dragged || (this.gdrag && this.gdrag.done)) return;
       if (this.click(b)) { Sfx.play('ui'); this.refresh(); }
     });
     this.initDrag();
+    this.initGemDrag();
     // 選獎勵：1～3
     addEventListener('keydown', e => {
       if (!this.on || !/^[1-3]$/.test(e.key) || !(Run.offers[Net.mySlot] || []).length) return;

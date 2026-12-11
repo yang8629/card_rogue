@@ -187,7 +187,7 @@ note('共用牌', await page.evaluate(() => deckOf(1).map(c => cardName(c)).join
 { // 兩端的變化：踏步斬接左端白的迴旋（黃）；連刺右端半色藍黃，接連閃左黃（黃）；最後的突刺半色沒接上。暫時換一副牌看，看完換回來
   const got = await page.evaluate(() => {
     const D = Run.decks[1], mk = (id, e, v) => Object.assign(makeCard(id), e ? { e, v } : {});
-    window._keep = D.slice(); D.length = 0; D.push(mk('stepcut'), mk('whirl', ['W', 'B'], 'white'), mk('upper', ['R', 'R']), mk('double', ['B', 'BY'], 'half'), mk('flurry'), mk('thrust', ['B', 'RY'], 'half'), (c => Object.assign(c, (r => ({ fu: r.fu, e: r.e }))(fuseResult(c, [makeCard('whirl')], 9))))(mk('thrust')));
+    window._keep = D.slice(); D.length = 0; D.push(mk('stepcut'), mk('whirl', ['W', 'B'], 'white'), mk('upper', ['R', 'R']), mk('double', ['B', 'BY'], 'half'), mk('flurry'), mk('thrust', ['B', 'RY'], 'half'), (c => Object.assign(c, (r => ({ fu: r.fu, e: r.e }))(fuseResult(c, [makeCard('whirl')], 'R'))))(mk('thrust')));
     Run.changed(); RoomUI.refresh();
     return { lk: deckLinks(1).map(x => x || '-').join('') };
   });

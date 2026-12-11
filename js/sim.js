@@ -71,7 +71,8 @@ function hitEnemy(e, base, slot, mods = {}) {
   }
   const str = P && P.str > 0 && !mods.noStr ? P.str : 0;
   const vul = e.vuln > 0 ? S.vuln.mul : 1, open = e.open > 0 ? ENEMIES[e.type].openMul : 1;   // open：巨角甲蟲撞牆殼打開
-  const dmg = (base + str * S.str.per) * vul * open;
+  const might = P && base > 0 && !mods.noStr ? gemStats(slot).str : 0;   // 力量寶石：常駐、每一下 +1（不像力量層數會消失）
+  const dmg = (base + str * S.str.per + might) * vul * open;
   if (dmg > 0) {
     e.hp -= dmg; e.flash = 0.1; e.taken = (e.taken || 0) + dmg;
     if (st) st.dmg += dmg;
@@ -176,6 +177,7 @@ function hurtPlayer(p, dmg, src) {
   if (held && held.held) dmg *= passiveOf(p).holdHurt || 1;   // 掘墓人（被動）
   if (p.charging) dmg *= passiveOf(p).chargeHurt || 1;   // 葬劍士（被動）
   if (W.zones.some(z => dist(z, p) < z.r)) dmg *= CFG.CARD.zoneCut;   // 站在聖域裡
+  dmg *= haste(gemStats(p.slot).def + guardNear(p));   // 防禦寶石、附近隊友的隊友防禦寶石：×100/(100+防禦)
   const absorbed = Math.min(p.armor, dmg);
   p.armor -= absorbed; dmg -= absorbed;
   p.hp -= dmg; p.inv = CFG.PLAYER.hitInv;
@@ -200,8 +202,7 @@ function pushPlayer(p, fx, fy, speed) {
 //   give(隊友, 給的人) 回傳畫面上寫的字；own：這個東西在隊友自己電腦算（連擊、右鍵冷卻），要照 OWN_FX.gift 改
 const GIFTS = {
   chain: { own: 1, give: q => { q.chain = Math.min(CFG.CARD.chainMax, (q.chain || 0) + 1); return `連擊 ${q.chain}`; } },
-  cd: { own: 1, give: q => { q.cd = Math.max(0, (q.cd || 0) - CFG.CARD.giftCd); return `右鍵 -${CFG.CARD.giftCd} 秒`; } },
-  breath: { own: 1, give: q => { q.cd = Math.max(0, (q.cd || 0) - CFG.CARD.breathCd); return `右鍵 -${CFG.CARD.breathCd} 秒`; } },   // 回氣：給自己
+  cd: { own: 1, give: (q, by, v) => { q.cd = Math.max(0, (q.cd || 0) - v); return `右鍵 -${+v.toFixed(1)} 秒`; } },   // 充能寶石：給隊友；回氣寶石：給自己（v：少幾秒）
 };
 // ---------- 牌的效果（牌的底層：docs/開發規定.md「牌的底層」）----------
 //   流程只在固定的時間點跑掛在牌上的效果（招式的 fx：出招方式、牌自己的 fx、特性，照這個順序），不認得任何一張牌。時間點：
@@ -235,9 +236,7 @@ const CARD_FX = {
   orb: { host: ev => dropOrbs(ev.p, ev.got) },
   plate: { host(ev) { ev.p.armor = Math.min(S.armor.max, ev.p.armor + CFG.CARD.plateArm); } },
   prime: { host(ev) { ev.p.prime = Math.min(CFG.CARD.primeMax, (ev.p.prime || 0) + 1); } },
-  breath: { host(ev) { const p = ev.p, txt = GIFTS.breath.give(p, p); emitFx({ k: 'gift', g: 'breath', s: p.slot, by: p.slot, txt, x: Math.round(p.x), y: Math.round(p.y) }); } },
   rally: { host: ev => giveNear(ev.p, ev.at, 'chain') },
-  charge: { host: ev => giveNear(ev.p, ev.at, 'cd') },
   slam: { show(ev) { if (ev.p.armor > 0) { const v = Math.round(ev.p.armor * CFG.CARD.slamMul); ev.add += v; if (ev.why) ev.why.push(`護甲 +${v}`); } }, bonus(ev) {   // 甲擊：把護甲全部變成這一刀的傷害（打中才用掉）
     const p = ev.p; if (!(p.armor > 0)) return;
     const n = Math.round(p.armor * CFG.CARD.slamMul); p.armor = 0; ev.bonus += n;
@@ -294,13 +293,14 @@ function runFx(def, t, ev) {
   for (const F of EVERY_FX) if (F[t]) F[t](ev);
 }
 // 給 at 旁邊的隊友一樣東西（GIFTS）：房主自己的角色、node 測試直接改；own 的別台電腦照 OWN_FX.gift 改
-function giveNear(p, at, g) {
+function giveNear(p, at, g, v) {
   for (const q of alivePlayers()) {
     if (q === p || q.room !== p.room || Math.hypot(q.x - at.x, q.y - at.y) > CFG.CARD.giftR) continue;
-    const txt = GIFTS[g].give(q, p);
-    emitFx({ k: 'gift', g, s: q.slot, by: p.slot, txt, x: Math.round(q.x), y: Math.round(q.y) });
+    giveTo(q, p, g, v);
   }
 }
+// 給一個人（房主改他的角色；隊友的右鍵冷卻在他自己電腦，收到 gift 事件再改：OWN_FX）
+function giveTo(q, p, g, v) { const txt = GIFTS[g].give(q, p, v); emitFx({ k: 'gift', g, v, s: q.slot, by: p.slot, txt, x: Math.round(q.x), y: Math.round(q.y) }); }
 // 光球：掉在被打中的怪旁邊，走過去撿才回血
 function dropOrbs(p, got) {
   const K = CFG.CARD;
@@ -347,9 +347,10 @@ function realDmg(c, last, p, next, why) {
   if (!p) return d.dmg;
   const ev = { p, def: d, add: 0, why };
   if (next) runFx(d, 'show', ev);
-  const str = p.str > 0 ? p.str * S.str.per : 0;
+  const str = p.str > 0 ? p.str * S.str.per : 0, might = d.dmg > 0 && Run.decks && Run.decks[p.slot] ? gemStats(p.slot).str : 0;
   if (why && str) why.push(`力量 +${str}`);
-  return d.dmg + ev.add + str;
+  if (why && might) why.push(`力量寶石 +${might}`);
+  return d.dmg + ev.add + str + might;
 }
 function giveStr(p, n, by) {
   p.str += n; p.strT = S.str.dur; p.strBy = by;
@@ -380,6 +381,10 @@ const ACT_APPLY = {
     }
     if (String(m.key).startsWith('rmb') && def.reap && got.some(e => e.dead)) { p.cd = 0; emitFx({ k: 'reap', s: p.slot, x: Math.round(p.x), y: Math.round(p.y) }); }
     if (main) runFx(def, 'host', ev);
+    // 寶石（打中時）：回氣＝自己右鍵冷卻少、充能＝附近隊友右鍵冷卻少（每一刀算一次，後面那幾段不算）
+    const G = main && !String(m.key).startsWith('rmb') ? gemStats(p.slot) : null;
+    if (G && G.regen) giveTo(p, p, 'cd', G.regen);
+    if (G && G.charge) giveNear(p, o, 'cd', G.charge);
   },
   // 黃的一組打完：每隻怪吃組裡擊退最大的那張（hits：[[怪, 代號]]）
   kb(p, m) {
@@ -556,7 +561,7 @@ const OWN_FX = {
   reap(p, ev) { if (ev.s === p.slot) p.cd = 0; },
   counter(p, ev) { if (ev.s === p.slot && p.act && p.act.kind === 'stance') p.act.hit = 1; },
   // 隊友給我的東西裡，在我自己電腦算的（連擊）
-  gift(p, ev) { if (ev.s === p.slot && GIFTS[ev.g] && GIFTS[ev.g].own) GIFTS[ev.g].give(p, playerBySlot(ev.by) || p); },
+  gift(p, ev) { if (ev.s === p.slot && GIFTS[ev.g] && GIFTS[ev.g].own) GIFTS[ev.g].give(p, playerBySlot(ev.by) || p, ev.v); },
 };
 function applyOwnFx(p, ev) { if (p && OWN_FX[ev.k]) OWN_FX[ev.k](p, ev); }
 
@@ -599,7 +604,8 @@ function stepPlayer(p, inp, dt) {
     if (hasRelic(p.slot, 'sidestep')) { if (cut === 'go') p.combo.skip = 1; else skipCard(p); emitLocal({ k: 'skip', s: p.slot, x: Math.round(p.x), y: Math.round(p.y) }); }
     p.bufD = 0; p.hitStop = 0;
     const rush = passiveOf(p).rush; if (rush) p.rushT = D.time + rush[0];   // 竊影者（被動）：衝刺完一小段時間出招加快
-    p.dashT = D.time; p.dashCd = D.cd; p.dInv = D.inv; p.dashA = l > 0.1 ? Math.atan2(my, mx) : p.aim;
+    p.dashT = D.time; p.dashCd = D.cd * haste(gemStats(p.slot).dash); p.dInv = D.inv;   // 衝刺急速寶石
+    p.dashA = l > 0.1 ? Math.atan2(my, mx) : p.aim;
   }
   if (p.act && p.act.kind === 'hold') p.act.held = !!inp.lmb;
   stepCombo(p, inp);   // 一招：這一下喘完（衝刺、右鍵做完）就出下一下
@@ -620,7 +626,7 @@ function stepPlayer(p, inp, dt) {
   let vx, vy;
   if (p.dashT > 0) { vx = Math.cos(p.dashA) * D.speed; vy = Math.sin(p.dashA) * D.speed; }
   else if (p.act && p.act.moveT && p.act.t < p.act.moveT) { const k = stop ? 0 : 1; vx = p.act.vx * k; vy = p.act.vy * k; }
-  else { const slow = p.act && !(C.passive && C.passive.noSlow) && !comboBlue(p) && !(p.act.wait > p.act.t); const sp = rooted(p) ? 0 : C.speed * (slow ? P.actSlow : 1); vx = mx * sp; vy = my * sp; }   // 盜墓遊俠（被動）出招不減速；祈禱、架勢、硬直時不能動
+  else { const slow = p.act && !(C.passive && C.passive.noSlow) && !comboBlue(p) && !(p.act.wait > p.act.t); const sp = rooted(p) ? 0 : C.speed * (1 + gemStats(p.slot).speed) * (slow ? P.actSlow : 1); vx = mx * sp; vy = my * sp; }   // 盜墓遊俠（被動）出招不減速；祈禱、架勢、硬直時不能動
   p.vx = vx; p.vy = vy;
   p.stance = p.act && p.act.kind === 'stance' ? 1 : 0;   // 架勢：送給房主（net.js 的 in），被打到時房主才知道要反擊
   p.charging = p.act && p.act.kind === 'hold' ? 1 : 0;   // 蓄力中：一樣送給房主（葬劍士的被動）
@@ -902,7 +908,7 @@ function startRmb(p, mx, my) {
   const n = CHARS[p.char].rmb.grow ? Math.min(CFG.CARD.loadMax, p.load || 0) : 0, key = n ? 'rmb#' + n : 'rmb';
   const R0 = rmbDef(p, n), a = p.aim, S0 = RMB_START[R0.kind];
   if (S0.ok && !S0.ok(p, R0)) { emitLocal({ k: S0.no, s: p.slot, x: Math.round(p.x), y: Math.round(p.y) }); return; }
-  p.cd = R0.cd * (passiveOf(p).cdMul || 1);   // 祕術師（被動）
+  p.cd = R0.cd * (passiveOf(p).cdMul || 1) * haste(gemStats(p.slot).rmbcd);   // 祕術師（被動）；右鍵急速寶石
   p.load = 0;
   S0.go(p, R0, a, mx, my, key);
   if (hasRelic(p.slot, 'recall')) resetPile(p);
@@ -1084,6 +1090,7 @@ function worldUpdate(dt) {
   updateBullets(dt);
   updateTele(dt);
   updateRevive(dt);
+  for (const p of W.players) if (!p.gone) syncGemHp(p);   // 血量上限寶石
   checkEnd();
 }
 
@@ -1234,7 +1241,7 @@ function updateRevive(dt) {
     if (!p.down || p.gone) continue;
     // 驅魔神官（被動）在旁邊：救得比較快、救起來血比較多
     const helpers = alivePlayers().filter(q => q.room === p.room && dist(q, p) < R0.r);
-    const rate = Math.max(1, ...helpers.map(q => passiveOf(q).revive || 1)), hp = Math.max(R0.hp, ...helpers.map(q => passiveOf(q).reviveHp || 0));
+    const rate = Math.max(1, ...helpers.map(q => passiveOf(q).revive || 1)) * (1 + helpers.reduce((v, q) => v + gemStats(q.slot).revive, 0)), hp = Math.max(R0.hp, ...helpers.map(q => passiveOf(q).reviveHp || 0));   // 救人寶石：旁邊每個人的加起來
     p.rev = helpers.length ? p.rev + rate * dt / R0.time : Math.max(0, p.rev - dt / R0.time);
     if (p.rev >= 1) { p.down = false; p.rev = 0; p.hp = p.maxhp * hp; p.inv = R0.inv; emitFx({ k: 'revive', s: p.slot, x: Math.round(p.x), y: Math.round(p.y), rm: p.room }); }
   }
