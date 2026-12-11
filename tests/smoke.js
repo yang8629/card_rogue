@@ -120,7 +120,7 @@ const GM = { got: [], on: [], lit: [], bag: [], smash: 0, same: 0, combo: {} }; 
 const EC = { lv: [], shown: {}, chose: {}, upg: 0, buy: {}, sell: 0, spent: 0, gold: [], relics: [], prize: {} };
 const FZ = { rest: { heal: 0, remove: 0, fuse: 0 }, col: { R: 0, B: 0, Y: 0, rc: 0 }, at: { fusion: 0, rest: 0 } };
 let wins = 0; const times = [], ends = [], dmg = {}, assist = {}, taken = {}, heal = {}, downs = {}, played = {}, routes = [], bossLeft = [], levels = [], deckN = [];
-let lastDecks = '';
+let lastDecks = '', lastDeckJson = {};
 const fightT = {};   // 每間戰鬥房開打到清完幾秒（層:房）；每局清空前併進 fightAll
 const fightAll = [];
 // 步驟 6（企劃要的證據）：輸在哪（房型＋第幾層）、受傷照怪的種類分、護甲擋掉多少、接力給隊友的連擊用掉幾層
@@ -236,6 +236,7 @@ for (let g = 0; g < N; g++) {
     heal[p.char] = (heal[p.char] || 0) + st.heal; downs[p.char] = (downs[p.char] || 0) + st.downs;
     for (const [id, n] of Object.entries(st.played)) played[id] = (played[id] || 0) + n;
   }
+  for (const p of W.players) lastDeckJson[p.char] = { team: TEAM.join(','), deck: JSON.parse(JSON.stringify(Run.decks[p.slot])) };
   lastDecks = W.players.map(p => `${p.char}（${Run.gold[p.slot]} 金）：${Run.decks[p.slot].map(c => G.cardName(c) + (c.tr.length ? '[' + c.tr.map(t => G.TRAITS[t].name).join('・') + ']' : '')).join('、')}｜遺物 ${Run.relics[p.slot].map(id => G.RELICS[id].name).join('、') || '無'}｜右鍵升級 ${Run.ups[p.slot].map(id => G.vm('RMB_UPS')[id].name).join('、') || '無'}`).join('\n');
 }
 console.log(`隊伍：${TEAM.join('＋')}，${N} 局：通關 ${wins}；平均 ${(times.reduce((a, b) => a + b, 0) / N).toFixed(0)} 秒；結束在：${ends.join(',')}`);
@@ -246,6 +247,10 @@ if (Object.keys(eliteRec).length) console.log('精英：' + Object.entries(elite
 console.log(`最後升到：${levels.join(' ')}；1P 最後幾張牌：${deckN.join(' ')}`);
 console.log('最後一局的牌組：');
 console.log(lastDecks);
+// 最後一局的牌組存給 value.js 算「整副牌打一輪」：照角色合併，別的隊伍跑過的角色留著
+{ const fs = require('fs'), path = require('path'), F = path.join(__dirname, 'out', 'smoke_decks.json'); let o = {};
+  try { o = JSON.parse(fs.readFileSync(F, 'utf8')); } catch (e) { }
+  Object.assign(o, lastDeckJson); fs.mkdirSync(path.dirname(F), { recursive: true }); fs.writeFileSync(F, JSON.stringify(o)); }
 console.log('翻到幾次（全部局加起來）：' + Object.entries(played).sort((a, b) => b[1] - a[1]).map(([id, n]) => `${G0.CARDS[id].name} ${n}`).join('、'));
 console.log('輸在哪：' + (Object.entries(LOSS).map(([k, n]) => `${k} ${n}`).join('、') || '沒輸'));
 for (const ch of Object.keys(HURT)) { const H = HURT[ch], tot = Object.values(H).reduce((a, b) => a + b, 0); console.log(`受傷照怪分（${ch}，每局）：` + Object.entries(H).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${(G0.ENEMIES[k] && G0.ENEMIES[k].name) || (k.startsWith('boss:') ? G0.BOSSES[k.slice(5)].name : k)} ${(v / N).toFixed(0)}（${Math.round(100 * v / tot)}%）`).join('、') + `｜護甲擋掉 ${((ARMOR[ch] || 0) / N).toFixed(0)}`); }

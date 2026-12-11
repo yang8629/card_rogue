@@ -731,8 +731,8 @@ function startCard(p) {
   p.idle = 0;
   const beats = [], cols = [null];
   for (const sg of nx.seq) { if (!beats.length || sg.col !== 'Y') { if (beats.length) cols.push(sg.col); beats.push([]); } beats[beats.length - 1].push(sg); }
-  // 這招的牌自己的冷卻（大招）：取最長的，從這招出完才開始算
-  p.lcd = p.lcdMax = Math.max(0, ...nx.seq.map(sg => (moveDef(p, sg.key) || {}).cd || 0));
+  // 這招的牌自己的冷卻（大招）：加起來，從這招出完才開始算（取最長的話大招塞在一招中間等於不用等）
+  p.lcd = p.lcdMax = nx.seq.reduce((s, sg) => s + ((moveDef(p, sg.key) || {}).cd || 0), 0);
   p.combo = { beats, cols, i: 0, last: nx.last, end: nx.end, tgt: null, go: 0, skip: 0 };
   const C = p.cstat; C.combos++; C.cards += nx.seq.length; for (const sg of nx.seq) if (sg.col) C.seams[sg.col]++;
   startBeat(p);
