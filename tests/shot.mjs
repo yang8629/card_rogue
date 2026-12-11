@@ -199,7 +199,25 @@ note('共用牌', await page.evaluate(() => deckOf(1).map(c => cardName(c)).join
   note('兩端變化', got.lk);
   if (got.lk !== 'Y--Y---') note('錯誤', '變化的兩端沒照規則接');
 }
+// 嵌寶石：正常拖進孔、放開後手還在動，畫面上不能留下拿著的寶石圖（關掉面板也是）
+{
+  const keep = await page.evaluate(() => { const k = JSON.stringify({ g: Run.decks[1].map(c => c.g || null), b: Run.gems[1] }); Run.gems[1] = ['hp', 'dash', 'regen']; Run.changed(); RoomUI.refresh(); return k; });
+  await wait(200);
+  let n = 0;
+  for (let k = 0; k < 3; k++) {
+    const a = await (await page.$('#panel .gem32[data-bag]'))?.boundingBox(), b = await (await page.$('#panel .sock[data-sock]:not(.has)'))?.boundingBox();
+    if (!a || !b) break;
+    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 6 });
+    await page.mouse.up(); await page.mouse.move(b.x + b.width / 2 + 30, b.y + b.height / 2 + 30, { steps: 3 }); await wait(300); n++;
+  }
+  const left = await page.evaluate(() => document.querySelectorAll('.gem-ghost, .gem-fly').length);
+  note('嵌寶石', `嵌 ${n} 次，畫面上留下 ${left} 顆`);
+  if (!n || left) note('錯誤', '嵌寶石後畫面上留下拿著的寶石圖（或孔找不到）');
+  await page.evaluate(k => { const K = JSON.parse(k); Run.decks[1].forEach((c, i) => { c.g = K.g[i]; }); Run.gems[1] = K.b; Run.changed(); RoomUI.refresh(); }, keep); await wait(200);
+}
 await page.keyboard.press('Tab'); await wait(300);
+if (await page.evaluate(() => document.querySelectorAll('.gem-ghost').length)) note('錯誤', '關掉面板後還留著拿著的寶石圖');
 await shot('5e_下一張_照抄');
 
 // 各種形狀和特性的刀光：換成一副特別的牌，放一排很硬的怪來砍（null＝照牌本來的特性）

@@ -248,6 +248,7 @@ const RoomUI = {
   },
   close() {
     if (!this.on) return;
+    this.gemDragCancel(); this.dragEnd(true);   // 拖到一半關掉：拿著的寶石、牌放回去
     const L = Run.offers[Net.mySlot] || [], gi = L.findIndex(o => o.k === 'gems');   // 拿到寶石：沒嵌的關掉時自動進寶石欄
     if (gi >= 0) { const at = rectOf('.gemcard'), ids = L[gi].list.filter(Boolean); runDo({ k: 'pick', n: gi, c: 0 }); if (at) for (const id of ids) flyGem(id, at, { x: at.x, y: innerHeight - 120, w: 32, h: 32 }); }
     this.on = false; this.obj = null;
@@ -699,8 +700,8 @@ const RoomUI = {
     }, true);
     addEventListener('pointermove', e => {
       const d = this.gdrag;
-      if (!d) return;
-      if (!e.buttons && !d.done) return this.gemDragCancel();   // 左鍵已經放開卻沒收到 pointerup
+      if (!d || d.done) return;   // 剛放開（gdrag 下一拍才清掉）：手還在動不能再拿起一顆，不然那顆圖會一直留在畫面上
+      if (!e.buttons) return this.gemDragCancel();   // 左鍵已經放開卻沒收到 pointerup
       if (!d.on) {
         if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 4) return;
         d.on = true; d.ghost = document.createElement('img'); d.ghost.className = 'gem-ghost'; d.ghost.src = gemURL(d.id, 32); document.body.appendChild(d.ghost);
