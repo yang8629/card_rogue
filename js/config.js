@@ -10,7 +10,7 @@ const CFG = {
   // 寶石（步驟 3）：每顆的數字 per（同種疊加；每顆約等於角色強 8%，docs/平衡.md「寶石的數值」）
   //   str 每一下 +幾、hp 血量上限、def 防禦（受傷 ×100/(100+防禦)）、armor 開打護甲、speed 移動速度（speedMax 全部加起來最多）、dash／rmbcd 急速（冷卻 ×100/(100+急速)）
   //   regen 回氣（打中自己右鍵冷卻少幾秒）、revive 救人快幾成、guard 附近隊友防禦（giftR 內）、charge 充能（打中時 giftR 內隊友右鍵冷卻少幾秒）；elite 精英給幾顆
-  GEM: { per: { str: 1, hp: 10, def: 8, armor: 10, speed: 0.05, dash: 10, rmbcd: 10, regen: 0.8, revive: 0.25, guard: 8, charge: 1 }, speedMax: 0.3, elite: 3,
+  GEM: { per: { str: 1, hp: 10, def: 8, armor: 10, speed: 0.05, dash: 10, rmbcd: 10, regen: 1.4, revive: 0.25, guard: 8, charge: 1.8 }, speedMax: 0.3, elite: 3,
     // 合成（步驟 4，融合時接縫兩邊兩顆）：同一類 same 倍、不同類兩顆照留再多一個新效果（js/gems.js GEM_COMBO；同名只算一次）
     same: 1.2,
     combo: { dashInv: 0.4, rmbDash: 0.5, passArmor: 8, passCd: 2, rmbHurtCd: 1, rmbHurtEvery: 1, downArmor: 20, rmbStrMax: 3, mateDownStr: 2 } },
