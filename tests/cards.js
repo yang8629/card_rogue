@@ -81,7 +81,7 @@ const TESTS = {
   pierce(S, tr) { const e = foe(S.G, 680, 500, 'shield', { stun: 0, a: Math.PI }); S.G.ENEMIES.shield.speed = 0; swing(S, card(S.G, 'slash', tr), 0.4); return Math.round(dmgOf(e)); },
   spin(S, tr) { const e = foe(S.G, 540, 500); swing(S, card(S.G, 'slash', tr), 0.6); return Math.round(dmgOf(e)); },
   fly(S, tr) { const e = foe(S.G, 840, 500); swing(S, card(S.G, 'slash', tr), 0.6); return Math.round(dmgOf(e)); },
-  stun(S, tr) { const e = foe(S.G, 680, 500, 'mite', { stun: 0 }); swing(S, card(S.G, 'slash', tr), 0.12); return +e.stun.toFixed(2); },
+  stun(S, tr) { const e = foe(S.G, 680, 500, 'mite', { stun: 0 }); swing(S, card(S.G, 'slash', tr), 0.18); return +e.stun.toFixed(2); },
   step(S, tr) { return Math.round(swing(S, card(S.G, 'slash', tr), 0.5).dx); },
   hop(S, tr) { return Math.round(swing(S, card(S.G, 'slash', tr), 0.5).dx); },
   twice(S, tr) { const e = foe(S.G, 680, 500); swing(S, card(S.G, 'slash', tr), 0.6); return Math.round(dmgOf(e)); },
@@ -101,7 +101,7 @@ const TESTS = {
   boomerang(S, tr) { const e = foe(S.G, 840, 500); swing(S, card(S.G, 'slash', tr), 1); return Math.round(dmgOf(e)); },
   fan3(S, tr) { const e = foe(S.G, 600 + Math.cos(0.35) * 250, 500 + Math.sin(0.35) * 250); swing(S, card(S.G, 'slash', tr), 0.6); return Math.round(dmgOf(e)); },
   // 代價：硬直（按著往右走，砍完站著 → 走得比較少）、空門（砍完被打多扣）、清空（存的連擊丟掉）
-  stiff(S, tr) { return Math.round(swing(S, card(S.G, 'heavy', tr), 0.5, { mx: 1 }).dx); },
+  stiff(S, tr) { return Math.round(swing(S, card(S.G, 'heavy', tr), 0.8, { mx: 1 }).dx); },
   expose(S, tr) { const { G, p } = S; swing(S, card(G, 'slash', tr), 0.4); p.inv = 0; p.dInv = 0; p.armor = 0; const h = p.hp; G.vm('hurtPlayer')(p, 10, null); return Math.round(h - p.hp); },
   purge(S, tr) { const e = foe(S.G, 680, 500); S.p.chain = 2; swing(S, card(S.G, 'heavy', tr), 0.5); return [Math.round(dmgOf(e)), S.p.chain]; },
   // 位置：一輪的第一張出手變快
@@ -127,9 +127,9 @@ const TESTS = {
   // 後撤斬往後跳，0.5 秒後出這張：看第二張出手後人往前走了多少
   hitrun(S, tr) { const { G, Run, p } = S; Run.decks[p.slot] = [card(G, 'backcut'), card(G, 'slash', tr)]; p.pile = []; p.act = null; let x1 = 0; tick(S, 60, i => { if (i === 30) x1 = p.x; const on = i === 0 || i === 30; return { lmb: on, lmbP: on }; }); return Math.round(p.x - x1); },
   discharge(S, tr) { const a = foe(S.G, 680, 500), b = foe(S.G, 790, 500); a.shock = b.shock = 5; swing(S, card(S.G, 'slash', tr), 0.4); return [Math.round(dmgOf(b)), a.shock > 0 ? 1 : 0]; },
-  spread(S, tr) { const a = foe(S.G, 680, 500), b = foe(S.G, 770, 500); a.poison = 10; swing(S, card(S.G, 'slash', tr), 0.12); return [a.poison, b.poison]; },
+  spread(S, tr) { const a = foe(S.G, 680, 500), b = foe(S.G, 770, 500); a.poison = 10; swing(S, card(S.G, 'slash', tr), 0.18); return [a.poison, b.poison]; },
   shatter(S, tr) { const a = foe(S.G, 680, 500), b = foe(S.G, 750, 500); a.chill = 3; swing(S, card(S.G, 'slash', tr), 0.4); return [Math.round(dmgOf(b)), a.chill]; },
-  pull(S, tr) { const e = foe(S.G, 680, 500); const x0 = e.x; swing(S, card(S.G, 'slash', tr), 0.12); for (let i = 0; i < 20; i++) S.G.worldUpdate(DT); return Math.sign(Math.round(e.x - x0)); },
+  pull(S, tr) { const e = foe(S.G, 680, 500); const x0 = e.x; swing(S, card(S.G, 'slash', tr), 0.18); for (let i = 0; i < 20; i++) S.G.worldUpdate(DT); return Math.sign(Math.round(e.x - x0)); },
 };
 // 出招方式（牌本身的）：同一張牌加上這種出招方式 vs 沒有
 //   mk(G, 原本的牌, 出招方式) 做一張只差 mode 的測試牌
@@ -236,7 +236,7 @@ const MODE_TESTS = {
   { const S = arena(); S.p.chain = 3; S.G.enterRoom(S.p, S.Run.rooms.find(r => r.kind === 'rest').id, null);
     ok('連擊：換房間歸零', S.p.chain === 0); }
   // 丟的牌（毒瓶）也能用掉：落地時每個打到的都加
-  { const S = arena(['alch']), e = foe(S.G, 800, 500); S.p.chain = 3;
+  { const S = arena(['alch']), e = foe(S.G, 800, 500); S.p.chain = 3; S.G.CARDS.vial.poison = 0;   // 只看落地那一下（毒跳的傷害不算）
     const d = combo(S, [card(S.G, 'vial')], e); for (let i = 0; i < 60; i++) S.G.worldUpdate(DT);
     ok('連擊：毒瓶也能用掉（落地多打）', Math.round(dmgOf(e)) === S.G.CARDS.vial.dmg + 3 * K.chainDmg && S.p.chain === 0, Math.round(dmgOf(e))); }
   // 停手＋連擊：停手回到第一張，連擊還在（斬、斬、停一下、斬… 可以一直存到最後才出重斬）
@@ -974,7 +974,8 @@ const UP_TESTS = {
 { const G = loadGame(); G.worldStart([{ slot: 1, name: 'a', char: 'gunner' }]);
   const own = id => card(G, id, G.CARDS[id].tr.slice()), lap = ids => { G.Run.decks[1] = ids.map(own); G.Run.decks[1].forEach(c => { c.e = '--'; }); return G.vm('deckLap')(1); };
   const withN = lap(['nockcard', 'nockcard', 'volley', 'shot']), without = lap(['shot', 'volley', 'shot']);
-  ok('一輪：搭箭兩支給齊射，齊射算多 2×0.5 支', Math.abs(withN.dmg - (11 * 2 + 9)) < 0.01 && Math.abs(without.dmg - (11 + 18)) < 0.01, `有搭箭 ${withN.dmg}、沒有 ${without.dmg}`);
+  const V = G.CARDS.volley.dmg, Sd = G.CARDS.shot.dmg;
+  ok('一輪：搭箭兩支給齊射，齊射算多 2×0.5 支', Math.abs(withN.dmg - (V * 2 + Sd)) < 0.01 && Math.abs(without.dmg - (V + 2 * Sd)) < 0.01, `有搭箭 ${withN.dmg}、沒有 ${without.dmg}`);
   G.Run.decks[1] = ['volley', 'shot', 'nockcard'].map(own); G.vm('nockArrange')(1);
   const D = G.Run.decks[1].map(c => c.id).join(',');
   ok('電腦排牌：搭箭搬到齊射前面', D === 'nockcard,volley,shot', D);
