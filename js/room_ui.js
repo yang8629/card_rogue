@@ -461,7 +461,7 @@ const RoomUI = {
     }
     const hasUp = o.list.some(c => c.up);
     const items = o.list.map((c, i) => c.up
-      ? `<div class="pick">${upHTML(c.up, me, `data-pick="0,${i}"`)}<span class="key">${i + 1}</span></div>`
+      ? `<div class="pick" data-pick="0,${i}">${upTile(c.up, playerBySlot(me), '')}<span class="key">${i + 1}</span></div>`
       : o.k === 'card'
       ? `<div class="pick">${cardHTML(c, 'l', `data-pick="0,${i}"`, '', '', { where: '選牌' })}<span class="key">${i + 1}</span></div>`
       : `<div class="pick"><div class="relic big" style="--rc:${RELICS[c].col}" data-pick="0,${i}" data-relic="${c}"><img class="r-art" src="${relicArtURL(c)}" alt=""><b>${RELICS[c].name}</b><span>${esc(RELICS[c].text())}</span></div><span class="key">${i + 1}</span></div>`).join('');
