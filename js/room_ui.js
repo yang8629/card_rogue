@@ -309,7 +309,7 @@ const RoomUI = {
         <div class="hand-row${this.smash ? ' smashing' : ''}">${this.handHTML(me)}${slotNew}</div>
         ${this.gemBarHTML(me)}
         ${this.relicBarHTML(me)}
-        <div class="hand-info">${INFO_EMPTY}</div></div></div>`}`;
+        <div class="info-slot"><div class="hand-info">${INFO_EMPTY}</div></div></div></div>`}`;
     this.relicLand(fresh);
     const sp = document.querySelector('#panel .st-panel'); if (sp) paintPortraits(sp, () => (playerBySlot(me) || {}).color || '#c8b898');
     const info = document.querySelector('#panel .hand-info');   // 說明框：滑鼠停在哪張寫哪張
