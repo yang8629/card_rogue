@@ -184,7 +184,7 @@ const UI = {
     if (App.screen !== 'lobby') return;
     const me = Net.mySlot;
     const copy = Net.code && Net.active() ? `<button class="copy" data-copy>${performance.now() < (this.copiedT || 0) ? '已複製' : '複製'}</button>` : '';
-    $('roomCode').innerHTML = (Net.role === 'host' ? `房號 <b>${Net.code || '…'}</b>` : Net.role === 'client' ? `房間 <b>${Net.code}</b>` : '單人練習') + copy;
+    $('roomCode').innerHTML = Net.role === 'host' ? `房號 <b>${Net.code || '…'}</b>` + copy : Net.role === 'client' ? `房間 <b>${Net.code}</b>` + copy : '';   // 單人不顯示房號
     $('team').innerHTML = Lobby.list.map(e => `<div class="mate" style="--mc:${CFG.COLORS[(e.slot - 1) % 4]}"><b>${esc(e.name)}${e.slot === me ? '（你）' : ''}</b><span>${CHARS[e.char].name}</span>${e.slot === 1 && Net.active() ? '<i>房主</i>' : e.ready ? '<i class="ok">準備好了</i>' : Net.active() ? '<i>選角色中</i>' : '<i class="ok">準備好了</i>'}</div>`).join('')
       + (Net.active() ? '<div class="mate wait">等待隊友</div>'.repeat(Math.max(0, CFG.MAX_PLAYERS - Lobby.list.length)) : '');
     const btn = $('go');

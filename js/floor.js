@@ -253,7 +253,7 @@ function startTravel(p, to, d, t = RN.soloWait) {
 //     | { k: 'upg' }（選一張牌強化） | { k: 'lvl', list: [{ t: 'card'|'gem'|'upg'|'up', up }] }（升級：先選長哪裡，選了牌／寶石再三選一）
 function cardChoices(slot, n) {
   // 基本牌（起始牌組裡那 4 張）不拿來當獎勵、不賣：開局就有好幾張了，拿到等於沒拿；共用牌每個角色都混在裡面
-  const C = CHARS[Run.chars[slot]], pool = C.pool.filter(id => id !== C.basic).concat(SHARED_CARDS);
+  const C = CHARS[Run.chars[slot]], pool = C.pool.filter(id => id !== C.basic).concat(SHARED_CARDS).filter(id => !(soloRun() && teamCard(id)));   // 單人不出給隊友的牌
   return shuffle(pool.slice()).slice(0, n).map(id => rollEnds(makeCard(id)));
 }
 // ---------- 經驗（房主）：全隊一條；升級每人排一個三選一（打架中排著，房間打完才跳出來選） ----------

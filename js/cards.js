@@ -38,7 +38,7 @@ const TRAITS = {
   // 下面都在房主算（sim.js 的 CARD_FX 的 host）：打中才算，主刀才算（後面那幾段不算）
   //   右鍵的效果不放到牌上（不然右鍵沒存在感），牌只能「餵」右鍵：充能、蓄爆
   // 給隊友：打中時給旁邊的隊友一樣東西（給什麼查 sim.js 的 GIFTS）
-  rally: { name: '接力', col: '#ffb347', on: ALL, text: () => `打中時 ${K.giftR} 內隊友 +1 層連擊` },
+  rally: { name: '接力', team: 1, col: '#ffb347', on: ALL, text: () => `打中時 ${K.giftR} 內隊友 +1 層連擊` },
   orb: { name: '光球', col: '#fff0a0', on: ALL, text: () => `每隻怪掉光球，撿到回 ${K.orbHeal} 血；最多 ${K.orbMax} 顆、留 ${K.orbLife} 秒`, needs: C => C.rmb.kind === 'repair' },
   prime: { name: '蓄爆', col: '#b6ff3d', on: ALL, text: () => `打中 +1 層，最多 ${K.primeMax}；下次引爆每層毒 +層數×${K.primePer} 傷害`, needs: C => C.rmb.kind === 'detonate' && C.pool.some(id => CARDS[id].poison) },
   plate: { name: '上甲', col: '#9ec3ff', on: ALL, text: () => `打中 +${K.plateArm} 護甲` },
@@ -157,14 +157,14 @@ const CARDS = {
   knife: { name: '毒刃', shape: 'fan', dmg: 8, range: 72, arc: 1.8, poison: 2, dur: 0.26, hitAt: 0.07, cancel: 0.2, hitStop: 0.03, tr: ['knock'], feel: '被貼身時砍一刀推開' },
   primer: { name: '蓄爆瓶', shape: 'lob', dmg: 5, range: 320, r: 62, poison: 3, fly: 0.32, dur: 0.32, hitAt: 0.02, cancel: 0.5, tr: ['prime'], feel: '下一次引爆更痛' },
   plague: { name: '擴散瓶', shape: 'lob', dmg: 4, range: 320, r: 60, fly: 0.32, dur: 0.32, hitAt: 0.02, cancel: 0.5, tr: ['spread'], feel: '把一隻的毒分給旁邊，再一次引爆' },
-  signal: { name: '信號瓶', shape: 'lob', dmg: 4, range: 340, r: 72, poison: 3, fly: 0.34, dur: 0.32, hitAt: 0.02, cancel: 0.5, tr: [], feel: '丟到隊友身邊的怪，隊友的右鍵快點好' },
+  signal: { name: '信號瓶', team: 1, shape: 'lob', dmg: 4, range: 340, r: 72, poison: 3, fly: 0.34, dur: 0.32, hitAt: 0.02, cancel: 0.5, tr: [], feel: '丟到隊友身邊的怪，隊友的右鍵快點好' },
   chaseknife: { name: '追身刃', shape: 'fan', dmg: 8, range: 76, arc: 2.0, poison: 2, dur: 0.26, hitAt: 0.07, cancel: 0.2, hitStop: 0.03, tr: ['chase'], feel: '衝進去自動劃一刀上毒' },
   fog: { name: '毒霧', shape: 'ring', dmg: 5, range: 110, poison: 4, dur: 0.36, hitAt: 0.12, cancel: 0.3, hitStop: 0.02, tr: [], feel: '身邊全部上毒' },
   // 驅魔神官
   judge: { name: '審判', mode: 'hold', shape: 'ring', dmg: 22, range: 120, dur: 0.42, hitAt: 0.14, cancel: 0.36, cd: 0.3, kb: 120, weak: 3, hitStop: 0.08, tr: [], feel: '蓄滿放出聖光，上虛弱' },
   ward: { name: '驅散', shape: 'fan', dmg: 10, range: 96, arc: 2.6, dur: 0.28, hitAt: 0.07, cancel: 0.2, kb: 40, hitStop: 0.03, tr: ['deflect', 'orb'], feel: '把子彈驅散、掉光球' },
   wrench: { name: '杖擊', shape: 'fan', dmg: 11, range: 80, arc: 2.0, dur: 0.28, hitAt: 0.08, cancel: 0.2, kb: 40, hitStop: 0.045, tr: ['orb'], feel: '基本，打中掉光球' },
-  clamp: { name: '聖印', shape: 'fan', dmg: 13, range: 80, arc: 1.8, dur: 0.3, hitAt: 0.09, cancel: 0.24, kb: 30, hitStop: 0.04, tr: [], feel: '隊友的右鍵快點好' },
+  clamp: { name: '聖印', team: 1, shape: 'fan', dmg: 13, range: 80, arc: 1.8, dur: 0.3, hitAt: 0.09, cancel: 0.24, kb: 30, hitStop: 0.04, tr: [], feel: '隊友的右鍵快點好' },
   bigwrench: { name: '重杖', shape: 'fan', dmg: 30, range: 92, arc: 2.4, dur: 0.44, hitAt: 0.15, cancel: 0.34, cd: 0.15, hitStop: 0.09, heavy: 1, tr: ['knock'], feel: '慢、痛、推開' },
   bind: { name: '束縛', shape: 'fan', dmg: 11, range: 84, arc: 2.0, weak: 3, dur: 0.3, hitAt: 0.09, cancel: 0.24, hitStop: 0.04, tr: ['stun'], feel: '上虛弱、打暈' },
   callwr: { name: '呼喚', shape: 'fan', dmg: 12, range: 84, arc: 2.1, dur: 0.28, hitAt: 0.08, cancel: 0.22, kb: 35, hitStop: 0.04, tr: ['rally'], feel: '給旁邊的隊友連擊' },
@@ -371,6 +371,9 @@ function moveDef(p, key) {
 
 // ---------- 說明（從數字產生） ----------
 const SHARED_CARDS = Object.keys(CARDS).filter(id => CARDS[id].share);
+// 只有多人才有用的牌（team：給隊友的；帶 team 特性＝接力）：單人（一局只有一個人）不出現在拿牌、商店、獎勵
+const soloRun = () => Run.order.length === 1;
+const teamCard = id => !!(CARDS[id].team || CARDS[id].tr.some(t => TRAITS[t] && TRAITS[t].team));
 const cardName = c => (c.rc ? RECIPES[c.rc].name : CARDS[c.id].name) + (c.fu || []).map(f => '＋' + CARDS[f.id].name).join('');
 const traitNames = c => c.tr.map(t => TRAITS[t].name);
 // 照順序讀就是這一刀：打哪裡、多痛 → 上什麼狀態 → 這張自己的效果 → 怎麼出 → 特性 → 出完要多等

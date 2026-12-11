@@ -131,8 +131,8 @@ function syncGemHp(p) {
   if (want > p.maxhp && !p.down) p.hp += want - p.maxhp;
   p.maxhp = want; p.hp = Math.min(p.hp, want);
 }
-// 隨機一顆（精英給的）
-const randomGem = () => pick(GEM_IDS);
+// 隨機一顆（精英、三選一、商店）：單人不出「幫隊友」那類（合成的 *+ally 也就不會出現）
+const randomGem = () => pick(soloRun() ? GEM_IDS.filter(id => GEMS[id].cat !== 'ally') : GEM_IDS);
 // 拿掉一張牌（刪牌）：兩頭沒鎖住的寶石回寶石欄；鎖在牌裡的跟著牌一起沒了（企劃步驟 3 規格）
 function gemsBack(slot, c) {
   if (!c) return;

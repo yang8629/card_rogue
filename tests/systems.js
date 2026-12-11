@@ -557,5 +557,19 @@ function eliteRoom(team = ['blade']) {
   ok('巨角甲蟲撞牆：暈、殼打開、打牠兩倍傷害（暈著再爆擊 ×1.5）；沒撞到就沒有', wall.stun && wall.open && wall.dmg === 10 * 2 * loadGame().CFG.CRIT.mul && !short.stun && short.dmg === 10, JSON.stringify([wall, short]));
 }
 
+// 單人不出現多人的東西：拿牌、商店、寶石 300 次，給隊友的牌（接力、信號瓶、聖印）和幫隊友寶石一次都不出；多人照舊會出
+{
+  const roll = team => { const G = loadGame(); G.worldStart(team.map((c, i) => ({ slot: i + 1, name: c, char: c }))); const cc = G.vm('cardChoices'), rg = G.vm('randomGem'), ms = G.vm('makeShop'), tc = G.vm('teamCard'), GM = G.vm('GEMS');
+    let cards = 0, gems = 0;
+    for (let i = 0; i < 300; i++) for (const s of G.Run.order) {
+      const S = ms(); cards += cc(s, 3).concat(S.cards[s].map(x => x.c)).filter(c => tc(c.id)).length;
+      gems += [rg(), ...S.goods[s].filter(x => x.k === 'gem').map(x => x.id)].filter(id => GM[id].cat === 'ally').length;
+    }
+    return { cards, gems };
+  };
+  const one = loadGame().CHAR_IDS.map(c => roll([c])), multi = roll(['guard', 'medic', 'gunner']);
+  ok('單人（一個人）拿牌、商店、寶石 300 次：給隊友的牌、幫隊友寶石一次都不出；多人照舊會出', one.every(r => !r.cards && !r.gems) && multi.cards > 0 && multi.gems > 0, JSON.stringify({ one, multi }));
+}
+
 console.log(bad ? `沒過 ${bad} 項` : '全部通過');
 process.exit(bad ? 1 : 0);
