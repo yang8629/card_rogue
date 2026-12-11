@@ -487,7 +487,34 @@ function bestFuse(slot) {
     const v = (rc ? 99 : 0) + cardDef(b).dmg + cardDef(a).dmg * 0.5 + gem;
     if (!best || v > best.v) best = { v, u: [a.u, b.u], col, rc };
   }
+  if (best && !best.rc) best.col = lapCol(slot, best.u, best.col);
   return best;
+}
+// 融合的接法：三種能融的都先在一副假的牌組上融好，選整副牌一輪每秒最高的（一樣高就照 fuseColFor 的）
+function lapCol(slot, [ua, ub], first) {
+  const real = Run.decks[slot], a = findCard(slot, ua), b = findCard(slot, ub);
+  let best = first, bv = -1;
+  try {
+    for (const col of [first, ...'RBY'.split('').filter(k => k !== first)]) {
+      if (!canFuse(a, [b], col)) continue;
+      const res = fuseResult(a, [b], col);
+      Run.decks[slot] = real.filter(c => c !== b).map(c => (c === a ? Object.assign({}, c, { tr: res.tr, rc: res.rc, fu: res.fu, e: res.e, fl: 0 }) : c));
+      const v = deckLap(slot).dps;
+      if (v > bv + 1e-9) { bv = v; best = col; }
+    }
+  } finally { Run.decks[slot] = real; }
+  return best;
+}
+// 搭箭排在齊射那張前面（同一招出也好、隔幾張也好，箭都留著）；翻面能接成黃就翻
+function nockArrange(slot) {
+  const D = Run.decks[slot], hasV = c => [c, ...(c.fu || [])].some(f => hasFx(cardDef(f), 'volley'));
+  const nocks = D.filter(c => hasFx(cardDef(c), 'nock')), v = D.find(hasV);
+  if (!v || !nocks.length) return;
+  for (const n of nocks) {
+    D.splice(D.indexOf(n), 1); D.splice(D.indexOf(v), 0, n);
+    const y = () => (linkCol(n, D[D.indexOf(n) + 1]) || '').includes('Y');
+    if (!y()) { n.fl = n.fl ? 0 : 1; if (!y()) n.fl = n.fl ? 0 : 1; }
+  }
 }
 // 寶石：先嵌會亮的空孔、再嵌其他空孔；沒有空孔了就敲碎一顆，把沒接上的接縫染成對上的顏色（一次最多一顆）
 function gemAuto(slot) {
@@ -569,6 +596,7 @@ function runAuto(slot) {
   gemArrange(slot);
   gemAuto(slot);
   gemArrange(slot);
+  nockArrange(slot);
   if (r.kind === 'shop') while (bagOf(slot).length > Math.max(1, freeSockets(slot)) && RUN_OPS.sell(slot, { b: 0 }));
   Run.changed();
 }

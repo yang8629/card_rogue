@@ -5,7 +5,7 @@
 //   整副牌打一輪的平均每秒（起始牌組；smoke 跑過就再印每一局最後牌組的平均／最低／最高，讀 tests/out/smoke_decks.json）
 //   --decks=角色代號：印那個角色 smoke 存的每一副牌一輪怎麼出（哪幾張、接什麼顏色、哪段是融進來的）
 //   超過標準的行尾標「超」（太低標「低」）：單張 95～125%（蓄力牌單張 ≥ 60）、接紅 ≤ 1.3、黃組每秒 ≤ 基本牌 ×2（真正看整副牌平均）；一下的大數字不設上限，只印
-//   沒算進去的：連擊、打完一輪的獎勵、合成寶石、遺物、牌的特殊效果；黃組、一輪都只算單體（不乘打到幾隻）
+//   沒算進去的：連擊、打完一輪的獎勵、合成寶石、遺物、牌的特殊效果（搭箭給齊射的箭有算：一輪用遊戲的 deckLap）；黃組、一輪都只算單體（不乘打到幾隻）
 const { loadGame } = require('./load');
 const fs = require('fs'), path = require('path');
 let SMOKE = {};
@@ -91,25 +91,9 @@ function lap(ch, deck) {
   const g = loadGame();
   g.worldStart([{ slot: 1, name: ch, char: ch }]);
   if (deck) g.Run.decks[1] = JSON.parse(JSON.stringify(deck));
-  const p = g.W.players[0], draw = g.vm('drawCard');
-  let dmg = 0, t = 0, n = 0, cards = 0;
-  const text = [], COL = { R: ' 紅 ', B: ' 藍 ', Y: ' 黃 ' }, KR = g.vm('KEY_RE'), find = g.vm('findCard');
+  const r = g.vm('deckLap')(1), COL = { R: ' 紅 ', B: ' 藍 ', Y: ' 黃 ' }, KR = g.vm('KEY_RE'), find = g.vm('findCard'), p = { slot: 1 };
   const segName = key => { const x = KR.exec(key), c = x && find(1, +x[1]), f = c && (x[2] != null ? (c.fu || [])[+x[2]] : c); return f ? CARDS[f.id].name + (f.pw ? '+'.repeat(f.pw) : '') + (x[2] != null ? '(融)' : '') : key; };
-  for (let k = 0; k < 200; k++) {
-    const nx = draw(p);
-    if (!nx) break;
-    const beats = [];
-    for (const sg of nx.seq) { if (!beats.length || sg.col !== 'Y') beats.push({ col: beats.length ? sg.col : null, defs: [] }); beats[beats.length - 1].defs.push(g.moveDef(p, sg.key)); }
-    for (const b of beats) {
-      const D = b.defs.filter(Boolean), H = Math.max(...D.map(d => d.hitAt || 0)), hold = D.some(d => d.mode === 'hold'), mul = (hold ? HOLD : 1) * (D.some(d => d.vuln) ? VULN : 1);
-      t += H * (b.col === 'R' ? CFG.LINK.redWind : 1) + D.reduce((s, d) => s + d.cancel, 0) - H + (hold ? K.holdT : 0);
-      for (const d of D) for (const x of [d, ...(d.parts || [])]) dmg += (x.dmg > 0 ? x.dmg : 0) * mul + (x.poison ? x.poison * 3 : 0);
-    }
-    t += nx.seq.reduce((s, sg) => s + ((g.moveDef(p, sg.key) || {}).cd || 0), 0);
-    n++; cards += nx.seq.length;
-    text.push(nx.seq.map((sg, i) => (i ? COL[sg.col] || ' ? ' : '') + segName(sg.key)).join('') + (nx.seq.some(sg => (g.moveDef(p, sg.key) || {}).cd) ? `（冷卻 ${nx.seq.reduce((s, sg) => s + ((g.moveDef(p, sg.key) || {}).cd || 0), 0).toFixed(1)}）` : ''));
-    if (nx.last) break;
-  }
-  return { dps: dmg / t, dmg, t, n, cards, text };
+  r.text = r.combos.map(seq => seq.map((sg, i) => (i ? COL[sg.col] || ' ? ' : '') + segName(sg.key)).join('') + (seq.some(sg => (g.moveDef(p, sg.key) || {}).cd) ? `（冷卻 ${seq.reduce((s, sg) => s + ((g.moveDef(p, sg.key) || {}).cd || 0), 0).toFixed(1)}）` : ''));
+  return r;
 }
 function fmt(r) { return `每秒 ${r.dps.toFixed(0)}（${r.cards} 段、${r.n} 招、${r.t.toFixed(2)} 秒、傷害 ${Math.round(r.dmg)}）`; }

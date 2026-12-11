@@ -952,5 +952,23 @@ const UP_TESTS = {
   }
 }
 
+// 電腦玩家估牌組：搭箭在齊射前面，一輪每秒比沒搭箭高；nockArrange 把隔開的搭箭搬到齊射前面
+{ const G = loadGame(); G.worldStart([{ slot: 1, name: 'a', char: 'gunner' }]);
+  const own = id => card(G, id, G.CARDS[id].tr.slice()), lap = ids => { G.Run.decks[1] = ids.map(own); G.Run.decks[1].forEach(c => { c.e = '--'; }); return G.vm('deckLap')(1); };
+  const withN = lap(['nockcard', 'nockcard', 'volley', 'shot']), without = lap(['shot', 'volley', 'shot']);
+  ok('一輪：搭箭兩支給齊射，齊射算多 2×0.5 支', Math.abs(withN.dmg - (11 * 2 + 9)) < 0.01 && Math.abs(without.dmg - (11 + 18)) < 0.01, `有搭箭 ${withN.dmg}、沒有 ${without.dmg}`);
+  G.Run.decks[1] = ['volley', 'shot', 'nockcard'].map(own); G.vm('nockArrange')(1);
+  const D = G.Run.decks[1].map(c => c.id).join(',');
+  ok('電腦排牌：搭箭搬到齊射前面', D === 'nockcard,volley,shot', D);
+  G.Run.decks[1] = ['volley', 'shot'].map(own); G.vm('nockArrange')(1);
+  ok('電腦排牌：沒有搭箭就不動', G.Run.decks[1].map(c => c.id).join(',') === 'volley,shot'); }
+// 電腦融合選接法：三種能融的接法裡，選整副牌一輪每秒最高的
+{ const G = loadGame(); G.worldStart([{ slot: 1, name: 'a', char: 'great' }]);
+  const D = G.Run.decks[1] = ['slash', 'heavy', 'slash'].map(id => card(G, id, G.CARDS[id].tr.slice())), [a, b] = D, v = {};
+  for (const col of 'RBY') if (G.canFuse(a, [b], col)) { const res = G.fuseResult(a, [b], col); G.Run.decks[1] = [Object.assign({}, a, { fu: res.fu, e: res.e, fl: 0 }), D[2]]; v[col] = G.vm('deckLap')(1).dps; }
+  G.Run.decks[1] = D;
+  const pick = G.vm('lapCol')(1, [a.u, b.u], 'B'), top = Object.keys(v).sort((x, y) => v[y] - v[x])[0];
+  ok('電腦融合選接法：選一輪每秒最高的', Object.keys(v).length > 1 && v[pick] === v[top] && G.Run.decks[1] === D, `${JSON.stringify(v)} 選 ${pick}`); }
+
 console.log(bad ? `沒過 ${bad} 項` : '全部通過');
 process.exit(bad ? 1 : 0);

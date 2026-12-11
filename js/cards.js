@@ -538,5 +538,34 @@ function drawCard(p) {
   takeTop(p);
   return next;
 }
+// 整副牌打一輪的單體每秒（電腦選融合接法、tests/value.js 用）：照翻牌切成一招一招，一下＝黃的一組（打中取最慢、喘加起來、蓄力整組 ×2 多 1 秒、易傷整組 ×1.5），
+//   紅那一下準備動作減半、冷卻每招加起來；搭箭存的箭給下一張齊射。跑兩輪算第二輪（上一輪剩的箭會帶過來）。沒算連擊、打完一輪、寶石、遺物
+function deckLap(slot) {
+  const q = { slot, pile: [], laps: 0 }, out = { dmg: 0, t: 0, n: 0, cards: 0, combos: [] };
+  let nock = 0;
+  for (let lap = 0, k = 0; lap < 2 && k < 400; k++) {
+    const nx = drawCard(q);
+    if (!nx) break;
+    const beats = [];
+    for (const sg of nx.seq) { const d = moveDef(q, sg.key); if (!d) continue; if (!beats.length || sg.col !== 'Y') beats.push({ col: beats.length ? sg.col : null, D: [] }); beats[beats.length - 1].D.push(d); }
+    let dmg = 0, t = 0;
+    for (const b of beats) {
+      const D = b.D, H = Math.max(...D.map(d => d.hitAt || 0)), hold = D.some(d => d.mode === 'hold'), mul = (hold ? 1 + K.holdMul : 1) * (D.some(d => d.vuln) ? CFG.STATUS.vuln.mul : 1);
+      t += H * (b.col === 'R' ? CFG.LINK.redWind : 1) + D.reduce((s, d) => s + d.cancel, 0) - H + (hold ? K.holdT : 0);
+      for (const d of D) if (hasFx(d, 'nock')) nock = Math.min(K.nockMax, nock + 1);   // 同一下先搭再射（FIRE_ORDER）
+      for (const d of D) {
+        if (hasFx(d, 'nock')) continue;
+        let m = mul;
+        if (hasFx(d, 'volley') && nock) { m *= 1 + K.volleyHit * nock; nock = 0; }
+        for (const x of [d, ...(d.parts || [])]) dmg += (x.dmg > 0 ? x.dmg : 0) * m + (x.poison ? x.poison * 3 : 0);
+      }
+    }
+    t += nx.seq.reduce((s, sg) => s + ((moveDef(q, sg.key) || {}).cd || 0), 0);
+    if (lap === 1) { out.dmg += dmg; out.t += t; out.n++; out.cards += nx.seq.length; out.combos.push(nx.seq.map(sg => ({ key: sg.key, col: sg.col }))); }
+    if (nx.last) lap++;
+  }
+  out.dps = out.t > 0 ? out.dmg / out.t : 0;
+  return out;
+}
 // 跳過下一張（閃身）
 function skipCard(p) { fillPile(p, 1); takeTop(p); }

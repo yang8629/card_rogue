@@ -52,7 +52,7 @@ const CFG = {
   //   parry 格擋（出手時無敵幾秒）；kb／kbStun 擊退的力道、小怪暈幾秒；stun 暈的秒數；vuln 上幾秒易傷；big 收尾的範圍倍率
   CARD: {
     loadMax: 3, loadPer: 0.25,   // 蓄右鍵最多幾層、每層右鍵的距離範圍 +幾成
-    nockMax: 5, volleySpread: 0.14, zoneLife: 4, zoneCut: 0.6, zoneWeak: 0.5,   // 搭箭最多幾支、齊射每支箭散開幾度；聖域留幾秒、站在裡面受傷 ×幾、怪在裡面虛弱
+    nockMax: 5, volleySpread: 0.14, volleyHit: 0.5, zoneLife: 4, zoneCut: 0.6, zoneWeak: 0.5,   // 搭箭最多幾支、齊射每支箭散開幾度、打一隻時多的每支箭算幾支（電腦估牌組用）；聖域留幾秒、站在裡面受傷 ×幾、怪在裡面虛弱
     // 放掉弱化（特性）：放電跳多遠；擴散傳多遠；碎冰噴多遠、每層多痛（凍住算滿層）
     dischargeR: 160, spreadR: 110, shatterR: 90, shatterPer: 8,
     swingStep: 8,   // 掄擊：鏟子上的怪每 8 半徑算一級（招式代號 #級數），範圍多 2 倍半徑
