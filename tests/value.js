@@ -2,15 +2,16 @@
 // 牌的價值表（企劃的量測，算法照 docs/平衡.md「平衡標準」「打群改用實戰量的」）：只印，不當測試擋
 //   node value.js [角色代號] [-v]
 //   每個角色印：每張牌單張 %、接紅倍率；黃組（2～4 張，可重複）每秒傷害前 3、一下數字前 3；再印強化 2 次＋力量寶石 1 的黃組；
-//   整副牌打一輪的平均每秒（起始牌組；smoke 跑過就再印最後一局的牌組，讀 tests/out/smoke_decks.json）
-//   超過標準的行尾標「超」（太低標「低」）：單張 95～125%（蓄力牌單張 ≥ 60）、接紅 ≤ 1.3、黃組每秒 ≤ 基本牌 ×1.6；一下的大數字不設上限，只印
+//   整副牌打一輪的平均每秒（起始牌組；smoke 跑過就再印每一局最後牌組的平均／最低／最高，讀 tests/out/smoke_decks.json）
+//   --decks=角色代號：印那個角色 smoke 存的每一副牌一輪怎麼出（哪幾張、接什麼顏色、哪段是融進來的）
+//   超過標準的行尾標「超」（太低標「低」）：單張 95～125%（蓄力牌單張 ≥ 60）、接紅 ≤ 1.3、黃組每秒 ≤ 基本牌 ×2（真正看整副牌平均）；一下的大數字不設上限，只印
 //   沒算進去的：連擊、打完一輪的獎勵、合成寶石、遺物、牌的特殊效果；黃組、一輪都只算單體（不乘打到幾隻）
 const { loadGame } = require('./load');
 const fs = require('fs'), path = require('path');
 let SMOKE = {};
 try { SMOKE = JSON.parse(fs.readFileSync(path.join(__dirname, 'out', 'smoke_decks.json'), 'utf8')); } catch (e) { }
 const G = loadGame(), { CARDS, CHARS, CFG } = G, K = CFG.CARD;
-const args = process.argv.slice(2), ONLY = args.find(a => !a.startsWith('-')), V = args.includes('-v');
+const args = process.argv.slice(2), ONLY = args.find(a => !a.startsWith('-')), V = args.includes('-v'), SHOW = (args.find(a => a.startsWith('--decks=')) || '').slice(8);
 
 // 企劃定的價錢（% 點數，跟基本牌的差算進去）
 const PRICE = { knock: 10, stun: 20, pierce: 10, parry: 20, deflect: 20, vuln: 20, chain: 25, plate: 20, rally: 15, orb: 25, prime: 15, load: 10, chase: 10, sanctum: 30, discharge: 20, spread: 20, shatter: 20, lead: 10, pull: 15, expose: -30, stiff: -25, heavyshot: 15 };
@@ -26,7 +27,7 @@ const area = d => d.shape === 'fan' ? 0.5 * (d.arc || 1.6) * d.range * d.range
   : d.shape === 'lob' ? Math.PI * (d.r || 50) ** 2 : 0;
 const crowd = d => Math.min(2.5, 1 + (PER[d.shape] || 0) * area(d) / 1000);
 
-const STD = { lo: 95, hi: 125, holdLo: 60, red: 1.3, yel: 1.6 };
+const STD = { lo: 95, hi: 125, holdLo: 60, red: 1.3, yel: 2 };
 const HOLD = 1 + K.holdMul, VULN = CFG.STATUS ? CFG.STATUS.vuln.mul : 1.5, MIGHT = CFG.GEM.per.str;
 const flag = (bad, low) => bad ? '　超' : low ? '　低' : '';
 
@@ -78,8 +79,12 @@ for (const ch of G.CHAR_IDS) {
     console.log('   一下最大：'); for (const o of [...out].sort((x, y) => y.hit - x.hit).slice(0, 3)) console.log(line(o));
   }
   // ---- 整副牌打一輪：照遊戲翻牌切成一招一招，一下＝黃接起來的一組（打中取最慢、喘加起來），紅的那一下準備動作減半，冷卻每招加起來 ----
-  console.log(`  整副牌打一輪（單體）：起始 ${lap(ch)}`);
-  if (SMOKE[ch]) console.log(`    smoke 最後一局（${SMOKE[ch].team}）：${lap(ch, SMOKE[ch].deck)}`);
+  const st = lap(ch);
+  console.log(`  整副牌打一輪（單體）：起始 ${fmt(st)}`);
+  const sm = SMOKE[ch] && SMOKE[ch].decks ? SMOKE[ch].decks.map(d => lap(ch, d)) : [];
+  if (sm.length) { const v = sm.map(r => r.dps), avg = v.reduce((a, b) => a + b, 0) / v.length;
+    console.log(`    smoke 最後的牌組（${SMOKE[ch].team}，${v.length} 副）：平均 ${avg.toFixed(0)}（起始 ×${(avg / st.dps).toFixed(2)}）、最低 ${Math.min(...v).toFixed(0)}、最高 ${Math.max(...v).toFixed(0)}`);
+    if (SHOW === ch) sm.forEach((r, i) => console.log(`    第 ${i + 1} 副 ${fmt(r)}\n      ${r.text.join('\n      ')}`)); }
 }
 
 function lap(ch, deck) {
@@ -88,6 +93,8 @@ function lap(ch, deck) {
   if (deck) g.Run.decks[1] = JSON.parse(JSON.stringify(deck));
   const p = g.W.players[0], draw = g.vm('drawCard');
   let dmg = 0, t = 0, n = 0, cards = 0;
+  const text = [], COL = { R: ' 紅 ', B: ' 藍 ', Y: ' 黃 ' }, KR = g.vm('KEY_RE'), find = g.vm('findCard');
+  const segName = key => { const x = KR.exec(key), c = x && find(1, +x[1]), f = c && (x[2] != null ? (c.fu || [])[+x[2]] : c); return f ? CARDS[f.id].name + (f.pw ? '+'.repeat(f.pw) : '') + (x[2] != null ? '(融)' : '') : key; };
   for (let k = 0; k < 200; k++) {
     const nx = draw(p);
     if (!nx) break;
@@ -100,7 +107,9 @@ function lap(ch, deck) {
     }
     t += nx.seq.reduce((s, sg) => s + ((g.moveDef(p, sg.key) || {}).cd || 0), 0);
     n++; cards += nx.seq.length;
+    text.push(nx.seq.map((sg, i) => (i ? COL[sg.col] || ' ? ' : '') + segName(sg.key)).join('') + (nx.seq.some(sg => (g.moveDef(p, sg.key) || {}).cd) ? `（冷卻 ${nx.seq.reduce((s, sg) => s + ((g.moveDef(p, sg.key) || {}).cd || 0), 0).toFixed(1)}）` : ''));
     if (nx.last) break;
   }
-  return `每秒 ${(dmg / t).toFixed(0)}（${cards} 段、${n} 招、${t.toFixed(2)} 秒、傷害 ${Math.round(dmg)}）`;
+  return { dps: dmg / t, dmg, t, n, cards, text };
 }
+function fmt(r) { return `每秒 ${r.dps.toFixed(0)}（${r.cards} 段、${r.n} 招、${r.t.toFixed(2)} 秒、傷害 ${Math.round(r.dmg)}）`; }

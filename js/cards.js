@@ -112,7 +112,7 @@ const CARDS = {
   upper: { name: '上挑', shape: 'fan', dmg: 12, range: 68, arc: 1.6, dur: 0.26, hitAt: 0.08, cancel: 0.19, hitStop: 0.05, tr: ['stun'], feel: '打斷怪正要出的招' },
   stepcut: { name: '踏步斬', shape: 'fan', dmg: 14, range: 70, arc: 1.9, dur: 0.26, hitAt: 0.08, cancel: 0.19, kb: 30, hitStop: 0.04, tr: [], feel: '比短刀寬、痛一點' },
   double: { name: '連刺', shape: 'line', dmg: 11, range: 130, width: 16, dur: 0.28, hitAt: 0.07, cancel: 0.22, hitStop: 0.03, tr: ['twice'], feel: '一張牌兩下' },
-  pounce: { name: '飛撲', mode: 'lunge', shape: 'fan', dmg: 16, range: 70, arc: 1.8, dur: 0.32, hitAt: 0.14, cancel: 0.24, kb: 35, hitStop: 0.05, tr: [], feel: '衝過去砍・無敵' },
+  pounce: { name: '飛撲', mode: 'lunge', shape: 'fan', dmg: 16, range: 70, arc: 1.8, dur: 0.32, hitAt: 0.1, cancel: 0.24, kb: 35, hitStop: 0.05, tr: [], feel: '衝過去砍・無敵' },
   swat: { name: '撥刀', shape: 'fan', dmg: 10, range: 74, arc: 2.2, dur: 0.22, hitAt: 0.05, cancel: 0.15, kb: 25, hitStop: 0.04, tr: ['deflect'], feel: '把飛來的子彈砍掉' },
   parry: { name: '格擋斬', shape: 'fan', dmg: 13, range: 70, arc: 1.9, dur: 0.28, hitAt: 0.1, cancel: 0.22, kb: 30, hitStop: 0.045, tr: ['parry'], feel: '擋一下再砍' },
   relay: { name: '呼應斬', shape: 'fan', dmg: 11, range: 70, arc: 1.9, dur: 0.24, hitAt: 0.07, cancel: 0.17, kb: 30, hitStop: 0.04, tr: ['rally'], feel: '給旁邊的隊友連擊' },
