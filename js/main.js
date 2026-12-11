@@ -10,7 +10,7 @@ const App = {
     this.startFight(roster);
   },
   startFight(roster) {
-    Fx.reset(); R.ease.clear(); Input.clear(); App.clock.acc = 0;
+    Fx.reset(); R.ease.clear(); Input.clear(); App.clock.acc = 0; Lerp.prev.clear();
     worldStart(roster);
     App.screen = 'fight'; App.endT = 0; UI.show('none');
   },
@@ -24,6 +24,20 @@ function localControl(p, dt) {
   stepPlayer(p, ui ? { mx: 0, my: 0, aim: p.aim, ax: p.x, ay: p.y } : { mx: mv.mx, my: mv.my, dash, lmb: Input.lmb, lmbP, rmb, potion, aim: Math.atan2(wp.y - p.y, wp.x - p.x), ax: wp.x, ay: wp.y }, dt);
 }
 
+// 畫面補間：模擬一步固定 1/60 秒，畫面的一幀不會剛好落在步上（60Hz 也有幀跑 0 步、有幀跑 2 步；120Hz 以上一半的幀 0 步）→ 人一頓一頓。
+//   每一步前記下位置，畫的時候取「上一步 → 這一步」之間的比例（acc／步長），畫完放回去；模擬本身不變。跳太遠（換房間、傳送）不補。
+//   隊友電腦只補自己的角色（別人、怪照快照補位 viewPos）
+const Lerp = {
+  prev: new Map(),
+  list() { const me = playerBySlot(Net.mySlot); return Net.isClient() ? (me ? [me] : []) : new Set([...W.players, ...W.enemies, ...(W.boss ? [W.boss] : []), ...W.eb]); },
+  save() { this.prev.clear(); for (const o of this.list()) this.prev.set(o, [o.x, o.y]); },
+  draw(k, fn) {
+    const back = [];
+    for (const [o, [x, y]] of this.prev) if (Math.hypot(o.x - x, o.y - y) < 200) { back.push([o, o.x, o.y]); o.x = x + (o.x - x) * k; o.y = y + (o.y - y) * k; }
+    try { fn(); } finally { for (const [o, x, y] of back) { o.x = x; o.y = y; } }
+  },
+};
+
 // 模擬照固定步長跑（runSteps），畫面照實際時間畫；draw = false 是分頁在背景時只推模擬、不畫
 function pump(now, draw) {
   const real = Math.max(0, (now - App.last) / 1000 || 0);
@@ -33,6 +47,7 @@ function pump(now, draw) {
     RoomUI.sync();
     const paused = GameMenu.paused();
     if (!paused) runSteps(App.clock, real, draw ? CFG.SIM.maxLag : CFG.SIM.bgLag, dt => {
+      if (draw) Lerp.save();
       const me = playerBySlot(Net.mySlot);
       if (App.screen === 'fight' && me && W.mode === 'fight') localControl(me, dt);
       // 單人時打中的停頓連整個世界一起停（多人只停自己的招，不影響別人）
@@ -41,7 +56,7 @@ function pump(now, draw) {
       if (App.screen === 'fight' && W.mode === 'end') { App.endT += dt; if (App.endT > CFG.RUN.endWait) UI.result(); }
     });
     Net.tick(real);   // 送快照照實際時間（每秒 30 次）
-    if (draw) renderFight(paused ? 0 : Math.min(real, 0.1));
+    if (draw) Lerp.draw(paused ? 1 : Math.min(1, App.clock.acc / CFG.SIM.step), () => renderFight(paused ? 0 : Math.min(real, 0.1)));
   } else if (draw) {
     const { ctx } = R;
     ctx.setTransform(R.dpr, 0, 0, R.dpr, 0, 0);

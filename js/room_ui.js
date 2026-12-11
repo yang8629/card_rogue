@@ -611,11 +611,13 @@ const RoomUI = {
       const s = e.button === 0 && !this.smash && !e.target.closest('[data-flip], .sock.has') && e.target.closest('.slotw.drag');
       if (!s) return;
       e.preventDefault();
+      this.dragEnd(true);   // 上一次沒收到放開：先收掉拿著的牌
       this.drag = { s, x0: e.clientX, y0: e.clientY, on: false };
     });
     addEventListener('pointermove', e => {
       const d = this.drag;
       if (!d) return;
+      if (!e.buttons) return this.dragEnd(true);   // 左鍵已經放開卻沒收到 pointerup
       if (!d.on) { if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 6) return; this.dragStart(d, e); }
       this.dragMove(d, e);
     });
@@ -689,11 +691,13 @@ const RoomUI = {
       else { const [u, s] = t.dataset.sock.split(',').map(Number), c = findCard(me, u); from = { u, s }; id = c && gemsOf(c)[s]; }
       if (!id) return;
       e.preventDefault(); e.stopPropagation();
+      this.gemDragCancel();   // 上一次沒收到放開（在視窗外放開）：先收掉，不然那顆拿著的寶石圖會一直留在畫面上
       this.gdrag = { from, id, el: t, x0: e.clientX, y0: e.clientY, on: false };
     }, true);
     addEventListener('pointermove', e => {
       const d = this.gdrag;
       if (!d) return;
+      if (!e.buttons && !d.done) return this.gemDragCancel();   // 左鍵已經放開卻沒收到 pointerup
       if (!d.on) {
         if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 4) return;
         d.on = true; d.ghost = document.createElement('img'); d.ghost.className = 'gem-ghost'; d.ghost.src = gemURL(d.id, 32); document.body.appendChild(d.ghost);
@@ -725,6 +729,20 @@ const RoomUI = {
       if (old) { const t = rectOf(`.gem32[data-gem="${old}"]`); if (t) flyGem(old, oldAt, t); }   // 互換：舊的那顆飛回寶石欄
       if (at.to && at.to.u != null) gemFlash(at.to.u, at.to.s);
     });
+    addEventListener('pointercancel', () => this.gemDragCancel());
+    addEventListener('blur', () => { this.gemDragCancel(); this.dragEnd(true); });   // 切走視窗：拿著的寶石、牌都放回去
+  },
+  // 拖寶石沒放成（取消、沒收到放開）：拿著的圖收掉、飛回原位
+  gemDragCancel() {
+    const d = this.gdrag;
+    if (!d || d.done) return;
+    this.gdrag = null;
+    if (!d.on) return;
+    const g = d.ghost.getBoundingClientRect(), home = d.el.isConnected && d.el.getBoundingClientRect();
+    d.ghost.remove(); d.el.classList.remove('lift'); document.body.classList.remove('gemdrag');
+    for (const x of document.querySelectorAll('#panel .hov')) x.classList.remove('hov');
+    this.refresh();
+    if (home) flyGem(d.id, g, home);
   },
   // 嵌之前先看到：拿著寶石停在孔上，數值面板會變的那幾行寫「舊 → 新」；沒有面板的畫面寫在說明框
   gemPreview(d, to) {

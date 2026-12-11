@@ -183,7 +183,8 @@ const UI = {
   renderLobby() {
     if (App.screen !== 'lobby') return;
     const me = Net.mySlot;
-    $('roomCode').innerHTML = Net.role === 'host' ? `房號 <b>${Net.code || '…'}</b>` : Net.role === 'client' ? `房間 <b>${Net.code}</b>` : '單人練習';
+    const copy = Net.code && Net.active() ? `<button class="copy" data-copy>${performance.now() < (this.copiedT || 0) ? '已複製' : '複製'}</button>` : '';
+    $('roomCode').innerHTML = (Net.role === 'host' ? `房號 <b>${Net.code || '…'}</b>` : Net.role === 'client' ? `房間 <b>${Net.code}</b>` : '單人練習') + copy;
     $('team').innerHTML = Lobby.list.map(e => `<div class="mate" style="--mc:${CFG.COLORS[(e.slot - 1) % 4]}"><b>${esc(e.name)}${e.slot === me ? '（你）' : ''}</b><span>${CHARS[e.char].name}</span>${e.slot === 1 && Net.active() ? '<i>房主</i>' : e.ready ? '<i class="ok">準備好了</i>' : Net.active() ? '<i>選角色中</i>' : '<i class="ok">準備好了</i>'}</div>`).join('')
       + (Net.active() ? '<div class="mate wait">等待隊友</div>'.repeat(Math.max(0, CFG.MAX_PLAYERS - Lobby.list.length)) : '');
     const btn = $('go');
@@ -243,6 +244,13 @@ const UI = {
     };
     $('again').onclick = () => { Net.toLobby(); this.lobby(); };
     $('resMenu').onclick = () => { Net.leave(); this.menu(); };
+    // 房號旁的「複製」：複製 4 碼，按鈕寫「已複製」1.2 秒
+    $('roomCode').addEventListener('click', e => {
+      if (!e.target.closest('[data-copy]') || !Net.code) return;
+      const done = () => { this.copiedT = performance.now() + 1200; this.renderLobby(); setTimeout(() => this.renderLobby(), 1250); };
+      const old = () => { const t = document.createElement('textarea'); t.value = Net.code; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (err) {} t.remove(); done(); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(Net.code).then(done, old); else old();
+    });
     Net.onStatus = s => { $('netStatus').textContent = s; this.renderLobby(); };
     Net.onLobby = () => this.renderLobby();
     Net.onStart = roster => App.startFight(roster);
