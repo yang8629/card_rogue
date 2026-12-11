@@ -251,6 +251,7 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   Object.assign(p, G.vm('clampTo')(r, dp.x, dp.y, 60)); G.applyAct(p, { k: 'crack' });
   ok('站太遠打不開、站在裂牆旁邊打得開', far && r.revealed && G.openDoors(r).includes(r.hidden), JSON.stringify({ far, rev: r.revealed, shape: r.shape, mid: G.vm('roomMid')(r), dp, p: { x: Math.round(p.x), y: Math.round(p.y) } }));
   goto(G, 'secret');
+  for (const x of Run.rooms) if (x.kind === 'secret') x.prize = 'relic';   // 密室獎勵是抽的（四種都測在 cards.js 4d），這裡固定遺物
   // 裂牆那間如果是戰鬥房，打完的選牌會排在前面：找遺物那一個
   const rel = slot => Run.offers[slot].findIndex(o => o.k === 'relic');
   ok('密室：每人自己選遺物', G.runOp(1, { k: 'open' }) && G.runOp(2, { k: 'open' }) && rel(1) >= 0 && rel(2) >= 0);
@@ -264,9 +265,12 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   const r = goto(G, 'boss'); step(G, 1.5);
   ok('第 1 層的王：蟲母', W.boss && W.boss.kind === 'mother');
   W.boss.hp = 0; step(G, 0.2); clear(G);
-  ok('打倒蟲母：房間清完、中間開洞、每人拿遺物', r.cleared && r.stairs && !W.result && Run.offers[1].some(o => o.k === 'relic'));
+  const rl = Run.offers[1].find(o => o.k === 'relic');
+  ok('打倒蟲母：房間清完、中間開洞、每人遺物三選一＋強化一張牌', r.cleared && r.stairs && !W.result && rl && rl.list.length === G.CFG.RUN.bossRelicOffer && Run.offers[1].some(o => o.k === 'upg'), JSON.stringify(Run.offers[1]));
   const p = W.players[0]; Object.assign(p, G.vm('roomMid')(r));
   G.runOp(1, { k: 'pick', n: Run.offers[1].findIndex(o => o.k === 'relic'), c: 0 });   // 跳洞的人要先選完（第 19 段）；2P 沒選的跟著到下一層
+  const uc = Run.decks[1].find(c => G.vm('canUpg')(c));
+  ok('王的強化：選一張牌強化一次', G.runOp(1, { k: 'pick', n: Run.offers[1].findIndex(o => o.k === 'upg'), c: 0, u: uc.u }) && uc.pw === 1 && !Run.offers[1].length);
   G.applyAct(p, { k: 'down' }); step(G, G.CFG.RUN.doorWait + 0.2);
   ok('跳進洞：全隊到第 2 層、新的地圖、牌組和遺物留著、隊友沒選的獎勵還在', Run.floor === 1 && W.players.every(q => q.room === 0) && cur(G).kind === 'start' && Run.decks[1].length === G.CHARS.blade.start.reduce((t, [, n]) => t + n, 0) && Run.relics[1].length === 1 && Run.offers[2].length > 0);
   goto(G, 'boss'); step(G, 1.5);
@@ -399,7 +403,7 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   { const S = start(['blade', 'guard']), a = S.W.players[0], b = S.W.players[1], el = S.Run.rooms.find(r => r.kind === 'elite');
     S.G.ROOM_FLOW.elite = S.G.ROOM_FLOW.elite.filter(x => x !== 'pull');   // 不拉人，才測得到「不在房間裡」
     S.G.enterRoom(b, S.Run.rooms.find(r => r.kind === 'shop').id, null); S.G.enterRoom(a, el.id, null); step(S.G, 1.5); clear(S.G);
-    ok('不在房間裡的隊友也拿到一樣的獎勵（金幣、遺物）', b.room !== el.id && S.Run.gold[2] === S.Run.gold[1] && S.Run.gold[2] > 0 && S.Run.offers[2].some(o => o.k === 'relic'), `${S.Run.gold[1]}/${S.Run.gold[2]}`); }
+    ok('不在房間裡的隊友也拿到一樣的獎勵（金幣、精英的三顆寶石）、精英不給遺物', b.room !== el.id && S.Run.gold[2] === S.Run.gold[1] && S.Run.gold[2] > 0 && S.Run.offers[2].some(o => o.k === 'gems' && o.list.length === 3) && !S.Run.offers[2].some(o => o.k === 'relic'), `${S.Run.gold[1]}/${S.Run.gold[2]}`); }
   G.enterRoom(q, f1.id, null);
   ok('2P 進來幫忙（可以進正在打的那間）', q.room === f1.id && W.room === f1.id);
   clear(G);
@@ -464,7 +468,7 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   kill(e0);
   ok('王生的蟲（不是房間的）打死沒有經驗', Run.xp === 0);
   Run.xp = need(0) - 0.5; W.pending = ['mite']; G.vm('spawnBatch')(); kill(W.enemies[W.enemies.length - 1]);
-  ok('經驗滿了升級：每人排一個三選一拿牌、經驗扣掉這級要的', Run.lv === 1 && Run.offers[1].filter(o => o.k === 'card').length === 1 && Run.offers[2].filter(o => o.k === 'card').length === 1 && Run.xp < need(1), `Lv ${Run.lv} 經驗 ${Run.xp.toFixed(2)}`);
+  ok('經驗滿了升級：每人排一個三選一（選長哪裡）、經驗扣掉這級要的', Run.lv === 1 && Run.offers[1].filter(o => o.k === 'lvl').length === 1 && Run.offers[2].filter(o => o.k === 'lvl').length === 1 && Run.xp < need(1), `Lv ${Run.lv} 經驗 ${Run.xp.toFixed(2)}`);
   ok('下一級要的經驗比較多', need(1) > need(0));
 }
 

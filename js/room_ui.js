@@ -17,7 +17,7 @@ function cardHTML(c, size = 'm', attr = '', extra = '', cls = '', at = {}) {
   const G = gemsOf(c), E = at.lk ? ` data-end="${c.u},` : '', big = size === 'l' ? 32 : 20;
   const ends = at.pool ? '' : cardEnds(c).map((k, i) => k === '-' ? `<i class="ce ${'lr'[i]} blank" style="--st:#1e1813"${E ? E + i + '"' : ''}></i>` : `<i class="ce ${'lr'[i]}${at.lk ? (at.lk[i] ? ' on' : ' off') : ''}" style="--st:${endFill(k)}" title="${'左右'[i]}端 ${endTip(k)}"${E ? E + i + '"' : ''}></i>${sockHTML(c, i, k, G[i], big, at.lk)}`).join('');   // at.pool：還沒拿到的牌（牌池、圖鑑）：顏色拿到時才抽，不畫接口（不是牌組順序，相鄰的凹槽會被看成接上）
   return `<div class="card ${size}${c.rc ? ' rc' : ''} ${cls}" style="--sc:${S.col}" ${attr} data-info="${esc(info)}">${ends}
-    <div class="c-top"><b class="c-dmg">${hasFx(d, 'nock') ? '—' : d.copy ? '抄' : dmg}${dmg !== d.dmg && !d.copy && !hasFx(d, 'nock') ? '<i class="c-up">▲</i>' : ''}</b><span class="c-shape">${S.name}${d.mode ? '・' + MODES[d.mode].name : ''}</span></div>
+    <div class="c-top"><b class="c-dmg">${hasFx(d, 'nock') ? '—' : d.copy ? '抄' : dmg}${(dmg !== d.dmg || pwOf(c)) && !d.copy && !hasFx(d, 'nock') ? '<i class="c-up">▲</i>' : ''}${at.upg ? `<span class="upv"> → <em>${upgNext(c, at)}</em></span>` : ''}</b><span class="c-shape">${S.name}${d.mode ? '・' + MODES[d.mode].name : ''}</span></div>
     <img class="c-art" src="${cardArtURL(c)}" alt="">
     <div class="c-name">${esc(cardName(c))}${c.v ? `<small class="c-var" title="${END_VARIANTS[c.v].text}">${END_VARIANTS[c.v].name}</small>` : ''}</div>
     <div class="c-tr">${tr}</div>
@@ -25,6 +25,12 @@ function cardHTML(c, size = 'm', attr = '', extra = '', cls = '', at = {}) {
     <div class="c-desc">${esc(cardText(c))}</div>
     <div class="c-foot">${footIcons(c, size)}</div>${extra}</div>`;
 }
+// 三選一的大卡（升級的類型、寶石）：石板牌身＋牌圖的位置放圖＋名字＋類別小標＋一句
+const pickTile = (attr, art, name, line, tag = '') => `<div class="card l pickt" ${attr}><div class="pt-art">${art}</div><div class="c-name">${esc(name)}</div>${tag}<div class="c-feel">${esc(line)}</div></div>`;
+const gemTile = (id, attr) => pickTile(`${attr} data-info="${esc(gemInfo(id))}"`, `<i class="pt-slot"><img src="${gemURL(id, 64)}" alt=""></i>`, GEMS[id].name, shortLine(GEMS[id].text()), `<span class="gtag" style="--tc:${GEM_CATS[GEMS[id].cat].col}">${GEM_CATS[GEMS[id].cat].name}</span>`).replace('card l pickt', 'card l pickt gemcard');
+// 強化：這張強化最多的那段強化了幾次（牌腳圖示、▲）；強化一次後左上的數字（強化選牌時滑鼠停著顯示）
+const pwOf = c => Math.max(0, ...segsOf(c).map(f => f.pw || 0));
+function upgNext(c, at) { const x = JSON.parse(JSON.stringify(c)); x.u = c.u; upgCard(x); return realDmg(x, at.last, at.p, at.next); }
 // 孔（牌有顏色的那一頭）：亮、暗兩張圖，跟著前面那條色條的 on／off 換（拖牌時不用重畫）。lk：在牌組裡（可以拖寶石進來）
 function sockHTML(c, i, k, id, s, lk) {
   const rim = k === 'W' ? END_WHITE : LINKS[k[0]].col, dim = gemMix(rim, '#16100c', 0.45);
@@ -48,6 +54,7 @@ function cardInfo(c, d, dmg, why, where) {
   const lines = cardText(c).split('；');
   if (!d.copy && !hasFx(d, 'nock')) lines[0] = SHAPES[d.shape].text(d);
   const li = lines.map(l => { const T = c.tr.map(t => TRAITS[t]).find(T => l.startsWith(T.name + '：')); return `<li>${T ? `<b style="color:${T.col}">${esc(T.name)}</b>${esc(l.slice(T.name.length))}` : esc(l)}</li>`; });
+  if (c.pw) li.push(`<li>強化 ${c.pw} 次：基礎傷害 ${CARDS[c.id].dmg} → ${d.dmg}</li>`);
   if (why.length) li.push(`<li>加成：${d.dmg} ${esc(why.join(' '))} ＝ ${dmg}</li>`);
   return infoHTML(cardName(c), where, li.join(''));
 }
@@ -67,11 +74,12 @@ const RELIC_DEMO = {
 };
 // 牌腳的小圖示（最多 4 個：升級、融合段數、遺物影響、這間限定）；沒有就空著，牌高不變
 function footIcons(c, size) {
-  // 順序：強化 → 鎖住的寶石 → 融合段數。鎖在牌裡的寶石（融合時接縫兩邊的）：骨白框＝永遠亮（步驟 4 才合成，現在一顆一顆畫）
-  const z = size === 'l' ? 22 : 16;
-  const out = (c.fu || []).filter(f => f.g && f.g.length).map(f => f.g.length === 2
+  // 順序：強化（火光橘箭頭，1 次一層、2 次兩層）→ 鎖住的寶石 → 融合段數。鎖在牌裡的寶石（融合時接縫兩邊的）：骨白框＝永遠亮（步驟 4 才合成，現在一顆一顆畫）
+  const z = size === 'l' ? 22 : 16, pw = pwOf(c);
+  const up = pw ? [`<img class="cg" src="${upgURL(pw)}" alt="" title="強化 ${pw} 次">`] : [];
+  const out = up.concat((c.fu || []).filter(f => f.g && f.g.length).map(f => f.g.length === 2
     ? `<img class="cg" src="${pairURL(f.g[0], f.g[1], z)}" alt="" data-info="${esc(pairInfo(f.g[0], f.g[1]))}">`   // 兩顆合成
-    : `<img class="cg" src="${lockedURL(f.g[0], z)}" alt="" data-info="${esc(gemInfo(f.g[0], '鎖在牌裡：永遠亮'))}">`);
+    : `<img class="cg" src="${lockedURL(f.g[0], z)}" alt="" data-info="${esc(gemInfo(f.g[0], '鎖在牌裡：永遠亮'))}">`));
   if (c.fu && c.fu.length) out.push(`<i class="cf" title="融了 ${c.fu.length + 1} 段">${c.fu.length + 1}</i>`);
   return out.join('');
 }
@@ -160,9 +168,10 @@ const RoomUI = {
   gdrag: null,     // 正在拖的寶石 { from: { b } 寶石欄第幾顆 | { u, s } 牌的一頭, id }
   smash: null,     // 敲碎：{ b 寶石欄第幾顆, pick: { u, s } 點了哪一頭（還沒選顏色）}；Esc 退回、寶石不扣
   dyed: null,      // 剛染色的那一頭 { u, s, t }（色條三階填上）
+  upgFrom: null,   // 強化選牌：從哪來 { n, c } 升級三選一／密室（c 沒有＝密室的強化）| { g } 商店
 
   open(obj) {
-    this.on = true; this.obj = obj || null; this.sel = []; this.confirm = null; this.fuseCol = null; this.hoverU = null; this.smash = null;
+    this.on = true; this.obj = obj || null; this.sel = []; this.confirm = null; this.fuseCol = null; this.hoverU = null; this.smash = null; this.upgFrom = null;
     this.pickMode = obj === 'fusion' && objLeft(myRoom(), Net.mySlot) > 0 ? 'fuse' : null;
     $('panel').style.display = 'flex'; R.cv.style.cursor = 'default';
     Input.lmb = false;
@@ -172,6 +181,8 @@ const RoomUI = {
   },
   close() {
     if (!this.on) return;
+    const L = Run.offers[Net.mySlot] || [], gi = L.findIndex(o => o.k === 'gems');   // 拿到寶石：沒嵌的關掉時自動進寶石欄
+    if (gi >= 0) { const at = rectOf('.gemcard'), ids = L[gi].list.filter(Boolean); runDo({ k: 'pick', n: gi, c: 0 }); if (at) for (const id of ids) flyGem(id, at, { x: at.x, y: innerHeight - 120, w: 32, h: 32 }); }
     this.on = false; this.obj = null;
     $('panel').style.display = 'none'; R.cv.style.cursor = 'none';
   },
@@ -189,6 +200,7 @@ const RoomUI = {
     if (this.warp && (me.room === this.warp.to || performance.now() - this.warp.t > 1500)) { if (me.room === this.warp.to && this.obj === 'map') this.close(); this.warp = null; }
     if (this.want) { this.want = false; if (n) { this.auto = false; if (!this.on || this.obj === 'map') this.open(null); return; } }
     if (esc && this.on && this.smash) { this.smash = null; this.refresh(); }   // 敲碎選到一半：Esc 退回（不關面板）
+    else if (esc && this.on && this.upgFrom && this.upgFrom.c != null || esc && this.on && this.upgFrom && this.upgFrom.g != null) { this.upgFrom = null; this.refresh(); }   // 升級、商店的強化選到一半：退回
     else if (esc && this.on) this.close();
     else if (map) { if (this.on && this.obj === 'map') this.close(); else this.open('map'); }
     else if (tab) { if (this.on) this.close(); else this.open(nearObj(me)); }
@@ -205,7 +217,11 @@ const RoomUI = {
     // 地圖也排在獎勵後面：有獎勵沒選不能傳送（owesPick）
     let v;
     const map = this.obj === 'map' && !offers.length;
-    if (offers.length) v = this.rewardStage(offers);
+    if (offers.length && offers[0].k === 'upg' && !this.upgFrom) this.upgFrom = { n: 0 };   // 密室的強化：直接選牌
+    if (this.upgFrom && this.upgFrom.n != null && !offers[this.upgFrom.n]) this.upgFrom = null;
+    this.pickMode = this.upgFrom ? 'upg' : this.pickMode === 'upg' ? null : this.pickMode;
+    if (this.upgFrom) v = this.upgStage();
+    else if (offers.length) v = this.rewardStage(offers);
     else if (map) v = this.mapStage();
     else if (this.pickMode === 'fuse') v = this.fuseStage(me);
     else if (this.obj === 'rest') v = this.restStage(me, used);
@@ -213,8 +229,8 @@ const RoomUI = {
     else if (this.obj === 'fusion') v = ['融合台', '這個融合台你用過了', '#d090ff', ''];
     else v = this.deckStage(me);
     const [title, sub, col, stage] = v;
-    if (this.smash && (this.pickMode || !bagOf(me)[this.smash.b])) this.smash = null;
-    const hint = this.smash ? '點一張牌的一頭　Esc：不敲了' : { fuse: '點牌：先主牌，再副牌', remove: '點要刪的牌，再點一次確定', rest: '點要刪的牌，再點一次確定' }[this.pickMode];
+    if (this.smash && (this.pickMode || (this.smash.b != null && !bagOf(me)[this.smash.b]))) this.smash = null;
+    const hint = this.smash ? `點一張牌的一頭　Esc：${this.smash.buy != null ? '不染了' : '不敲了'}` : { fuse: '點牌：先主牌，再副牌', remove: '點要刪的牌，再點一次確定', rest: '點要刪的牌，再點一次確定', upg: '點一張牌強化　Esc：不要了' }[this.pickMode];
     const slotNew = offers.length && offers[0].k === 'card' ? '<div class="slotw new"><span class="ord"></span><div class="new-card">選的牌放這裡</div></div>' : '';
     $('panel').innerHTML = `
       <div class="ov-top"><div class="ov-title">${title}</div><div class="ov-sub">${sub}</div>
@@ -252,10 +268,10 @@ const RoomUI = {
   },
   // 寶石欄（牌組下面、說明框上面）：同一種疊成一顆、照類別排；最右邊固定一格敲碎台
   gemBarHTML(me) {
-    const B = bagOf(me), sm = this.smash ? B[this.smash.b] : null, L = B.filter((x, i) => !this.smash || i !== this.smash.b), ids = [...new Set(L)].sort(gemSort);
-    const list = ids.map(id => { const n = L.filter(x => x === id).length, b = B.findIndex((x, i) => x === id && (!this.smash || i !== this.smash.b));
+    const B = bagOf(me), sb = this.smash ? this.smash.b : null, sm = sb != null ? B[sb] : null, L = B.filter((x, i) => i !== sb), ids = [...new Set(L)].sort(gemSort);
+    const list = ids.map(id => { const n = L.filter(x => x === id).length, b = B.findIndex((x, i) => x === id && i !== sb);
       return `<i class="gem32" data-bag="${b}" data-gem="${id}" data-info="${esc(gemInfo(id))}"><img src="${gemURL(id, 32)}" alt="">${n > 1 ? `<b>${n}</b>` : ''}</i>`; }).join('');
-    return `<div class="gem-bar"><span class="gb-t">寶石欄 ${L.length} 顆</span><div class="gb-list">${list || '<span class="dim">打精英拿得到寶石</span>'}</div>
+    return `<div class="gem-bar"><span class="gb-t">寶石欄 ${L.length} 顆</span><div class="gb-list">${list || '<span class="dim">打精英、密室、商店拿得到寶石</span>'}</div>
       <div class="gb-smash" data-smash title="寶石拖到這裡：敲碎它，把一張牌的一頭染成你要的顏色"><i${sm ? ' class="full"' : ''}><img src="${sm ? crackedURL(sm) : hammerURL()}" alt=""></i><small>敲碎→染色</small></div></div>`;
   },
   // 敲碎：點了一頭，那頭上面跳出三塊顏色（現在的顏色那塊不能選）
@@ -321,15 +337,31 @@ const RoomUI = {
     const L = deckOf(me), lk = deckLinks(me);
     return L.map((c, i) => {
       const k = this.sel.indexOf(c.u), cf = this.confirm === c.u;
-      const tag = cf ? '再點一次刪掉' : k >= 0 ? (this.pickMode === 'fuse' ? (k ? '副牌' : '主牌') : '刪這張') : '';
+      const full = this.pickMode === 'upg' && !canUpg(c);   // 強化選牌：滿了的變暗、標「滿了」
+      const tag = cf ? '再點一次刪掉' : k >= 0 ? (this.pickMode === 'fuse' ? (k ? '副牌' : '主牌') : '刪這張') : full ? '滿了' : '';
       const e = cardEnds(c), flip = !this.pickMode && e[0] !== e[1] ? `<button class="flip" data-flip="${c.u}" title="翻面">⇄</button>` : '';
-      return `<div class="slotw${this.pickMode ? '' : ' drag'}" data-slot="${c.u}"><span class="ord${tag ? (cf ? ' warn' : ' sel') : c.u === nu ? ' nx' : ''}">${tag || (c.u === nu ? '下一招' : i + 1)}</span>${flip}${cardHTML(c, 'h', `data-card="${c.u}"`, '', `${this.pickMode ? 'pickable' : ''}${k >= 0 || cf ? ' on' : ''}`, { last: i === L.length - 1, p, next: c.u === nu, lk: this.pickMode ? null : [!!lk[i - 1], !!lk[i]], where: `第 ${i + 1} 張${c.fu && c.fu.length ? '・融合' : ''}` })}${i === L.length - 1 ? lapIcon(c) : ''}</div>`;
+      return `<div class="slotw${this.pickMode ? '' : ' drag'}" data-slot="${c.u}"><span class="ord${tag ? (cf ? ' warn' : full && k < 0 ? ' full' : ' sel') : c.u === nu ? ' nx' : ''}">${tag || (c.u === nu ? '下一招' : i + 1)}</span>${flip}${cardHTML(c, 'h', `data-card="${c.u}"`, '', `${this.pickMode ? (full ? 'dis' : 'pickable') : ''}${k >= 0 || cf ? ' on' : ''}`, { upg: this.pickMode === 'upg' && !full, last: i === L.length - 1, p, next: c.u === nu, lk: this.pickMode ? null : [!!lk[i - 1], !!lk[i]], where: `第 ${i + 1} 張${c.fu && c.fu.length ? '・融合' : ''}` })}${i === L.length - 1 ? lapIcon(c) : ''}</div>`;
     }).join('');
   },
 
   // 獎勵：三張大卡（按 1～3 也能選）；遺物是三個圓牌
   rewardStage(offers) {
-    const o = offers[0], more = offers.length > 1 ? ` 還有 ${offers.length - 1} 個` : '', me = playerBySlot(Net.mySlot), hasUp = o.list.some(c => c.up);
+    const o = offers[0], more = offers.length > 1 ? ` 還有 ${offers.length - 1} 個` : '', me = playerBySlot(Net.mySlot);
+    const key = i => `<span class="key">${i + 1}</span>`;
+    // 升級：選長哪裡（三種不一樣），每張上緣一塊類型小標
+    if (o.k === 'lvl') {
+      const T = { card: ['牌', pickTile('', `<img class="pt-card" src="${cardBackURL()}" alt="">`, '新的牌', `再從 ${CFG.RUN.offer} 張選 1 張`)],
+        gem: ['寶石', pickTile('', `<i class="pt-slot"><img src="${gemURL(GEM_IDS[Run.lv % GEM_IDS.length], 64)}" alt=""></i>`, '寶石', `再從 ${CFG.RUN.offer} 顆選 1 顆`)],
+        upg: ['強化', pickTile('', `<img class="pt-up" src="${upgURL(2, 4)}" alt="">`, '強化', `選一張牌：傷害 +${Math.round(CFG.RUN.upg.per * 100)}%`)] };
+      const items = o.list.map((c, i) => `<div class="pick" data-pick="0,${i}"><i class="ttag">${c.t === 'up' ? '右鍵升級' : T[c.t][0]}</i>${c.t === 'up' ? upHTML(c.up, me, '') : T[c.t][1]}${key(i)}</div>`).join('');
+      return ['升級：選一個長', more.trim(), '', `<div class="picks lvl">${items}</div><button class="btn" data-pick="0,-1">都不要</button>`];
+    }
+    // 寶石：三選一（升級、密室）／精英三顆全部拿（可以直接拖到牌的孔，關掉面板自動收下）
+    if (o.k === 'gem' || o.k === 'gems') {
+      const all = o.k === 'gems', items = o.list.map((id, i) => !id ? '<div class="pick"><div class="card l gemcard used"></div></div>' : `<div class="pick"${all ? '' : ` data-pick="0,${i}"`}>${gemTile(id, all ? `data-ogem="0,${i}"` : '')}${all ? '' : key(i)}</div>`).join('');
+      return [all ? '拿到寶石' : '選一顆寶石', all ? `可以直接拖到牌的孔${more}` : more.trim(), '', `<div class="picks">${items}</div><button class="btn" data-pick="0,${all ? 0 : -1}">${all ? '收下' : '都不要'}</button>`];
+    }
+    const hasUp = o.list.some(c => c.up);
     const items = o.list.map((c, i) => c.up
       ? `<div class="pick">${upHTML(c.up, me, `data-pick="0,${i}"`)}<span class="key">${i + 1}</span></div>`
       : o.k === 'card'
@@ -337,6 +369,12 @@ const RoomUI = {
       : `<div class="pick"><div class="relic big" style="--rc:${RELICS[c].col}" data-pick="0,${i}" data-relic="${c}"><img class="r-art" src="${relicArtURL(c)}" alt=""><b>${RELICS[c].name}</b><span>${esc(RELICS[c].text())}</span></div><span class="key">${i + 1}</span></div>`).join('');
     return [o.k !== 'card' ? '選一個遺物' : hasUp ? '選一個' : '選一張牌', more.trim(), '',
       `<div class="picks">${items}</div><button class="btn" data-pick="0,-1">都不要</button>`];
+  },
+  // 強化：點下面一張牌（升級三選一、密室、王、商店都走這裡）
+  upgStage() {
+    const F = this.upgFrom, sub = F.g != null ? `商店・◆ ${CFG.RUN.price.upg}` : '';
+    return ['強化：選一張牌', sub, '', `<div class="upg-stage"><img src="${upgURL(2, 6)}" alt=""><div class="diff">點下面一張牌：基礎傷害 +${Math.round(CFG.RUN.upg.per * 100)}%，每張最多 ${CFG.RUN.upg.max} 次<br><span class="dim">滑鼠停在牌上看強化後的數字；融好的牌每一段都加</span></div></div>
+      <button class="btn" data-upgx="1">${F.c == null && F.g == null ? '不要' : '返回'}</button>`];
   },
 
   // 融合台（休息選了融合也是這塊）：主牌 ＋ 接法 ＋ 副牌 ＝ 結果；下面寫清楚融完這一刀怎麼打
@@ -387,21 +425,33 @@ const RoomUI = {
 
   shopStage(me, room, gold) {
     const P = CFG.RUN.price, S = Run.shops[room.id] || { cards: {}, wares: [] }, L = S.cards[me] || [], small = deckOf(me).length <= CFG.DECK.min;
-    const shelf = L.map((it, n) => !it ? '<div class="ware"><div class="sold">賣掉了</div></div>' : `<div class="ware">${cardHTML(it.c, 'm', `data-buy="${n}"`, '', gold < it.cost ? 'dis' : '', { where: `商店・◆${it.cost}` })}<div class="price${gold < it.cost ? ' no' : ''}">◆ ${it.cost}</div></div>`).join('');
+    const shelf = L.map((it, n) => !it ? '<div class="ware"><div class="sold">賣掉了</div></div>' : `<div class="ware">${cardHTML(it.c, 'h', `data-buy="${n}"`, '', gold < it.cost ? 'dis' : '', { where: `商店・◆${it.cost}` })}<div class="price${gold < it.cost ? ' no' : ''}">◆ ${it.cost}</div></div>`).join('');
     // 共用貨架：紅水瓶、遺物（被隊友買走就變「賣掉了」）；買不了的寫原因
     const ware = (it, w) => {
       if (!it) return '<div class="ware"><div class="sold sm">賣掉了</div></div>';
       const pot = it.k === 'potion', col = pot ? POTION_COL : RELICS[it.id].col, no = !canBuy(me, it);
       const why = gold < it.cost ? `還差 ◆ ${it.cost - gold}` : pot && no ? `最多帶 ${CFG.RUN.potion.max} 瓶` : no ? '已經有了' : '';
       const name = pot ? '紅水瓶' : RELICS[it.id].name, text = pot ? `Q 喝，回 ${Math.round(CFG.RUN.potion.heal * 100)}% 血` : RELICS[it.id].text();
-      return `<div class="ware"><div class="relic chip${no ? ' dis' : ''}" style="--rc:${col}" data-ware="${w}"><img class="r-art" src="${relicArtURL(pot ? '_potion' : it.id)}" alt=""><div><b>${name}</b><span>${esc(text)}</span></div></div><div class="price${no ? ' no' : ''}">◆ ${it.cost}${why ? `<small class="why"> ${why}</small>` : ''}</div></div>`;
+      return `<div class="ware"><div class="good${no ? ' dis' : ''}" style="--rc:${col}" data-ware="${w}" data-info="${esc(text)}"><img class="r-art" src="${relicArtURL(pot ? '_potion' : it.id)}" alt=""><div><b>${name}</b><span>${esc(shortLine(text))}</span></div></div><div class="price${no ? ' no' : ''}">◆ ${it.cost}${why ? `<small class="why"> ${why}</small>` : ''}</div></div>`;
     };
-    const shared = `<div class="sec">全隊搶<small>被買走就沒了</small></div><div class="shelf wares">${S.wares.map(ware).join('')}</div>`;
+    // 自己的寶石、強化、染色：200×88 商品格（左圖右字，價錢在下面）
+    const good = (it, g) => {
+      if (!it) return '<div class="ware"><div class="good sold">賣掉了</div></div>';
+      const no = !canBuy(me, it), art = it.k === 'gem' ? gemURL(it.id, 56) : it.k === 'upg' ? upgURL(2, 4) : dyeURL();
+      const name = it.k === 'gem' ? GEMS[it.id].name : it.k === 'upg' ? '強化' : '染色', text = it.k === 'gem' ? shortLine(GEMS[it.id].text()) : it.k === 'upg' ? `選一張牌：傷害 +${Math.round(CFG.RUN.upg.per * 100)}%` : '牌的一頭改成要的顏色';
+      return `<div class="ware"><div class="good${no ? ' dis' : ''}"${no ? '' : ` data-good="${g}"`}${it.k === 'gem' ? ` data-info="${esc(gemInfo(it.id))}"` : ''}><img src="${art}" alt=""><div><b>${name}</b><span>${esc(text)}</span></div></div><div class="price${gold < it.cost ? ' no' : ''}">◆ ${it.cost}</div></div>`;
+    };
+    const goods = `<div class="goods">${(S.goods && S.goods[me] || []).map(good).join('')}</div>`;
+    // 別人賣的寶石：左上角那個人的顏色圓點
+    const sold = (it, w) => !it ? '<div class="ware"><div class="good sold">賣掉了</div></div>'
+      : `<div class="ware"><div class="good${gold < it.cost ? ' dis' : ''}" data-ware="${w}" data-info="${esc(gemInfo(it.id))}"><i class="by" style="background:${CFG.COLORS[(Run.order.indexOf(it.by) + CFG.COLORS.length) % CFG.COLORS.length]}"></i><img src="${gemURL(it.id, 56)}" alt=""><div><b>${GEMS[it.id].name}</b><span>${esc(shortLine(GEMS[it.id].text()))}</span></div></div><div class="price${gold < it.cost ? ' no' : ''}">◆ ${it.cost}</div></div>`;
+    const shared = `<div class="sec">全隊搶<small>被買走就沒了</small></div><div class="shelf wares">${S.wares.map((it, w) => it && it.k === 'gem' ? sold(it, w) : ware(it, w)).join('')}</div>`;
     // 按不了的寫原因（錢不夠只變灰的話看不出為什麼）
     const why = (cost, extra) => (extra || (gold < cost ? `還差 ◆ ${cost - gold}` : ''));
     const opt = (mode, name, cost, extra) => { const w = why(cost, extra); return `<button class="btn${this.pickMode === mode ? ' on' : ''}"${w ? ' disabled' : ''} data-mode="${mode}">${name} <span class="price${gold < cost ? ' no' : ''}">◆ ${cost}</span></button>${w ? `<small class="why">${w}</small>` : ''}`; };
-    return ['商店', '', '', `<div class="sec">牌<small>只賣給你</small></div><div class="shelf">${shelf}</div>${shared}<div class="shop-ops">
-      ${opt('remove', '刪一張牌', P.remove, small ? `牌組最少 ${CFG.DECK.min} 張` : '')}</div>`];
+    // 刪牌、賣寶石放在 2×2 商品格右邊（跟牌組一起放，放最下面會超出畫面、賣寶石拖不到）
+    return ['商店', '', '', `<div class="sec">只賣給你</div><div class="shop-mine"><div class="shelf">${shelf}</div><div class="mine-row">${goods}<div class="shop-ops col">
+      ${opt('remove', '刪一張牌', P.remove, small ? `牌組最少 ${CFG.DECK.min} 張` : '')}<div class="sell-zone"><img src="${coinURL()}" alt=""><span>拖寶石來賣 ◆ ${P.sell}</span></div></div></div></div>${shared}`];
   },
 
   // 牌組總覽（Tab）：遺物、隊友（看得到幾張、幾個遺物；不能送牌）
@@ -431,6 +481,11 @@ const RoomUI = {
         if (i >= 0) this.sel.splice(i, 1); else if (this.sel.length < 2) this.sel.push(u);
         const [a, b] = this.sel.map(x => findCard(me, x)); this.fuseCol = a && b ? fuseSuggest(a, b) : null; this.hoverU = null;   // 先幫忙選兩頭對上的顏色
       }
+      else if (this.pickMode === 'upg') {   // 強化：升級三選一、密室帶 n／c，商店帶 g
+        if (!canUpg(findCard(me, u))) return false;
+        const F = this.upgFrom; this.upgFrom = null; this.pickMode = null;
+        runDo(F.g != null ? { k: 'buy', g: F.g, u } : { k: 'pick', n: F.n, c: F.c != null ? F.c : 0, u });
+      }
       else if (this.pickMode === 'remove' || this.pickMode === 'rest') {
         if (this.confirm !== u) this.confirm = u;
         else { runDo(this.pickMode === 'rest' ? { k: 'rest', v: 'remove', u } : { k: 'remove', u }); this.pickMode = null; this.confirm = null; }
@@ -444,7 +499,13 @@ const RoomUI = {
       else { const more = objLeft(myRoom(), me) > 1; runDo(Object.assign({ k: 'fuse' }, op)); this.pickMode = more ? 'fuse' : null; }
       this.sel = []; this.fuseCol = null;
     }
-    else if (d.pick) { const [n, c] = d.pick.split(',').map(Number); runDo({ k: 'pick', n, c }); }
+    else if (d.pick) {
+      const [n, c] = d.pick.split(',').map(Number), o = (Run.offers[me] || [])[n], it = o && o.list && o.list[c];
+      if (o && o.k === 'lvl' && it && it.t === 'upg') this.upgFrom = { n, c };   // 升級選了強化：先選一張牌
+      else runDo({ k: 'pick', n, c });
+    }
+    else if (d.upgx) { const F = this.upgFrom; this.upgFrom = null; if (F && F.c == null && F.g == null) runDo({ k: 'pick', n: F.n, c: -1 }); }   // 密室的強化不要了／其他退回
+    else if (d.good) { const g = +d.good, S = Run.shops[myRoom().id], it = S && S.goods[me][g]; if (!it) return false; if (it.k === 'upg') this.upgFrom = { g }; else if (it.k === 'dye') this.smash = { buy: g, pick: null }; else runDo({ k: 'buy', g }); }
     else if (d.buy) runDo({ k: 'buy', n: +d.buy });
     else if (d.ware) runDo({ k: 'buy', w: +d.ware });
     else if (d.warp) { runDo({ k: 'warp', to: +d.warp }); this.warp = { to: +d.warp, t: performance.now() }; return false; }   // 地圖等人到了新房間才關（隊友要等房主回覆）
@@ -528,11 +589,12 @@ const RoomUI = {
   initGemDrag() {
     $('panel').addEventListener('pointerdown', e => {
       if (e.button !== 0 || this.smash || this.pickMode) return;
-      const t = e.target.closest('.gem32[data-bag], .sock.has[data-sock]');
+      const t = e.target.closest('.gem32[data-bag], .sock.has[data-sock], [data-ogem]');
       if (!t) return;
       const me = Net.mySlot;
       let from, id;
-      if (t.dataset.bag != null) { from = { b: +t.dataset.bag }; id = bagOf(me)[from.b]; }
+      if (t.dataset.ogem != null) { const [o, i] = t.dataset.ogem.split(',').map(Number); from = { o, i }; id = ((Run.offers[me] || [])[o] || { list: [] }).list[i]; }   // 精英的寶石：直接從卡上拖
+      else if (t.dataset.bag != null) { from = { b: +t.dataset.bag }; id = bagOf(me)[from.b]; }
       else { const [u, s] = t.dataset.sock.split(',').map(Number), c = findCard(me, u); from = { u, s }; id = c && gemsOf(c)[s]; }
       if (!id) return;
       e.preventDefault(); e.stopPropagation();
@@ -563,6 +625,7 @@ const RoomUI = {
       let ok = false;
       if (at.to) { ok = runDo({ k: 'gem', from: d.from, to: at.to }) !== false; if (ok) Sfx.play('ui'); }
       else if (at.smash) { this.smash = { b: d.from.b, pick: null }; Sfx.play('ui'); ok = true; }
+      else if (at.sell) { ok = runDo({ k: 'sell', b: d.from.b }) !== false; if (ok) Sfx.play('ui'); }
       this.gdrag.on = false; this.refresh();
       if (!ok) { flyGem(d.id, mouse, home); return; }   // 放在別的地方：飛回原位
       if (at.to === 'bag') { const t = rectOf(`.gem32[data-gem="${d.id}"]`); if (t) flyGem(d.id, mouse, t); return; }
@@ -576,16 +639,22 @@ const RoomUI = {
     const s = x && x.closest('.sock[data-sock]');
     if (s) { const [u, k] = s.dataset.sock.split(',').map(Number); return d.from.u === u && d.from.s === k ? {} : { el: s, to: { u, s: k } }; }
     if (x && x.closest('.gb-smash') && d.from.b != null) return { el: x.closest('.gb-smash'), smash: 1 };
+    if (x && x.closest('.sell-zone') && d.from.b != null) return { el: x.closest('.sell-zone'), sell: 1 };
     if (x && x.closest('.gem-bar') && d.from.u != null) return { el: x.closest('.gem-bar'), to: 'bag' };
     return {};
   },
 
   init() {
-    const SEL = '[data-mode],[data-flip],[data-card],[data-fuse],[data-fcol],[data-pick],[data-buy],[data-ware],[data-rest],[data-warp]';
+    const SEL = '[data-mode],[data-flip],[data-card],[data-fuse],[data-fcol],[data-pick],[data-buy],[data-ware],[data-rest],[data-warp],[data-upgx],[data-good]';
     $('panel').addEventListener('click', e => {
       if (this.smash && !this.dragged && !(this.gdrag && this.gdrag.done)) {   // 敲碎：先點一頭、再點顏色；點別的地方不算
         const y = e.target.closest('[data-dye]'), end = e.target.closest('[data-end], .sock[data-sock]');
-        if (y && !y.disabled) { const { b } = this.smash, { u, s } = this.smash.pick, id = bagOf(Net.mySlot)[b], at = rectOf('.gb-smash i'); if (runDo({ k: 'smash', b, u, s, col: y.dataset.dye }) !== false) { this.smash = null; this.dyed = { u, s, t: performance.now() }; Sfx.play('ui'); if (at && id) shatterFx(at, GEM_CATS[GEMS[id].cat].col); } this.refresh(); return; }
+        if (y && !y.disabled) {
+          const { b, buy } = this.smash, { u, s } = this.smash.pick, id = b != null && bagOf(Net.mySlot)[b], at = rectOf('.gb-smash i'), col = y.dataset.dye;
+          const ok = buy != null ? runDo({ k: 'buy', g: buy, u, s, col }) : runDo({ k: 'smash', b, u, s, col });   // 商店的染色：不用寶石，用金幣
+          if (ok !== false) { this.smash = null; this.dyed = { u, s, t: performance.now() }; Sfx.play('ui'); if (at && id) shatterFx(at, GEM_CATS[GEMS[id].cat].col); }
+          this.refresh(); return;
+        }
         if (end) { const [u, s] = (end.dataset.end || end.dataset.sock).split(',').map(Number); this.smash.pick = { u, s }; Sfx.play('ui'); this.refresh(); return; }
         if (e.target.closest('.hand-row')) return;
       }

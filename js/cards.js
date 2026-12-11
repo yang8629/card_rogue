@@ -291,11 +291,12 @@ const RECIPES = {
 const defCache = new Map();
 const hasFx = (d, f) => !!d && !!d.fx && d.fx.includes(f);
 function cardDef(c) {
-  const ck = c.id + '|' + c.tr.join(',');
+  const ck = c.id + '|' + c.tr.join(',') + '|' + (c.pw || 0);
   if (defCache.has(ck)) return defCache.get(ck);
   const d = JSON.parse(JSON.stringify(CARDS[c.id]));
   delete d.feel; delete d.name;
   Object.assign(d, SHAPES[d.shape].fix);
+  if (c.pw) d.dmg = Math.round(d.dmg * (1 + CFG.RUN.upg.per * c.pw));   // 強化（每段自己的次數）：先加，蓄力、重箭這些倍率再乘上去
   d.tr = c.tr.slice(); d.parts = [];
   d.fx = [...new Set([d.mode, ...(d.fx || []), ...c.tr].filter(Boolean))];   // 效果名單：sim.js 的 CARD_FX 照名字跑（牌的底層）
   if (d.mode) MODES[d.mode].mod(d);   // 出招方式先算（三段的後兩下照特性改完之前的傷害，下面的特性再各自改）
@@ -323,6 +324,14 @@ const swingDef = (d, n) => Object.assign({}, d, { shape: 'ring', arc: Math.PI * 
 const volleyDef = (d, n) => Object.assign({}, d, { dirs: (d.dirs || [0]).flatMap(o => Array.from({ length: n + 1 }, (_, i) => o + (i - n / 2) * K.volleySpread)), nocked: n });
 const heavyDef = d => Object.assign({}, d, { dmg: Math.round(d.dmg * K.heavyMul), kb: Math.max(d.kb || 0, K.kb), stun: Math.max(d.stun || 0, K.kbStun), heavy: 1 });
 
+// 強化：融好的牌每一段各記自己的次數（c.pw、fu[].pw）；還有一段沒滿就能再強化，強化一次＝每段 +1（滿的不加）
+const segsOf = c => [c, ...(c.fu || [])];
+const canUpg = c => !!c && segsOf(c).some(f => (f.pw || 0) < CFG.RUN.upg.max && CARDS[f.id].dmg > 0 && !CARDS[f.id].copy);
+function upgCard(c) {
+  if (!canUpg(c)) return false;
+  for (const f of segsOf(c)) if ((f.pw || 0) < CFG.RUN.upg.max && CARDS[f.id].dmg > 0) f.pw = (f.pw || 0) + 1;
+  return true;
+}
 // 這個人牌組裡的某一張
 const deckOf = slot => (Run.decks && Run.decks[slot]) || [];
 const findCard = (slot, u) => deckOf(slot).find(c => c.u === u) || null;
@@ -398,7 +407,7 @@ function fuseResult(main, subs, col) {
   const fu = (main.fu || []).map(f => Object.assign({}, f));
   let right = cardEnds(main)[1], gl = gemsOf(main)[0], gr = gemsOf(main)[1];
   // 寶石：前一張右頭、這張左頭的兩顆鎖進接縫那一段（兩顆就合成，js/gems.js）；左頭照主牌、右頭照最後一張副牌
-  for (const s of subs) { const seam = [gr, gemsOf(s)[0]].filter(Boolean); fu.push(Object.assign({ id: s.id, tr: s.tr.slice(), col }, seam.length ? { g: seam } : null), ...(s.fu || []).map(f => Object.assign({}, f))); right = cardEnds(s)[1]; gr = gemsOf(s)[1]; }
+  for (const s of subs) { const seam = [gr, gemsOf(s)[0]].filter(Boolean); fu.push(Object.assign({ id: s.id, tr: s.tr.slice(), col }, seam.length ? { g: seam } : null, s.pw ? { pw: s.pw } : null), ...(s.fu || []).map(f => Object.assign({}, f))); right = cardEnds(s)[1]; gr = gemsOf(s)[1]; }   // 強化次數每段跟著自己
   return { id: main.id, tr: main.tr.slice(), rc: main.rc || null, fu, e: [cardEnds(main)[0], right], g: gl || gr ? [gl, gr] : null };
 }
 // 融好的牌一路接下去，出招方式有沒有撞到（紅後面接蓄力這類、黃的一組兩種出招方式）

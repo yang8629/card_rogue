@@ -565,7 +565,8 @@ const MODE_TESTS = {
   { const c = mk('slash', ['R', 'R'], ['hp', 'def']); c.fu = [{ id: 'slash', tr: [], col: 'R', g: ['str'] }]; Run.decks[1] = [c, mk('slash'), mk('slash'), mk('slash')]; Run.gems[1] = [];
     G.vm('takeCard')(1, c.u); ok('刪牌：兩頭沒鎖住的寶石回寶石欄，鎖在牌裡的跟著牌沒了', Run.gems[1].slice().sort().join() === 'def,hp', Run.gems[1].join()); }
   { Run.gems[1] = []; const r = Run.rooms.find(x => x.kind === 'elite'); G.vm('ROOM_STEPS').reward.start(r);
-    ok(`精英：每人 ${G.CFG.GEM.elite} 顆寶石進寶石欄`, Run.gems[1].length === G.CFG.GEM.elite && Run.gems[2].length === G.CFG.GEM.elite); }
+    const o1 = Run.offers[1].find(o => o.k === 'gems'); G.vm('RUN_OPS').pick(1, { n: Run.offers[1].indexOf(o1), c: 0 });
+    ok(`精英：每人 ${G.CFG.GEM.elite} 顆寶石，收下全部進寶石欄`, Run.gems[1].length === G.CFG.GEM.elite && Run.offers[2].some(o => o.k === 'gems' && o.list.length === G.CFG.GEM.elite)); }
   const gone = ['breathcut', 'gbreath', 'breathvial', 'breathstaff', 'bspade'];
   ok('刪掉的牌（調息斬、調息劈、調息杖、調息鏟、回氣瓶）和特性（回氣、充能）不會再出現', gone.every(id => !G.CARDS[id]) && !G.TRAITS.breath && !G.TRAITS.charge && Object.values(G.CHARS).every(C => C.pool.every(id => G.CARDS[id])) && Object.values(G.CARDS).every(c => !(c.tr || []).some(t => !G.TRAITS[t])));
 }
@@ -617,6 +618,47 @@ const MODE_TESTS = {
     ok('合成的寶石拿不下來（孔裡沒有，從牌裡也拿不出）', !t1 && !t2 && JSON.stringify(c.fu[0].g) === '["str","def"]');
     const m = Object.assign(card(G, 'slash'), { e: ['-', 'R'], g: [null, 'speed'] }), sb = Object.assign(card(G, 'slash'), { e: ['R', '-'], g: ['def', null] });
     const r = G.vm('fuseResult')(m, [sb], 'R'); ok('融合前就知道會合成什麼（fuseResult 帶著接縫兩顆）', JSON.stringify(r.fu[0].g) === '["speed","def"]' && G.vm('gemPair')('speed', 'def').combo.k === 'dashInv'); }
+}
+
+// ---------- 4d. 取得方式和經濟（步驟 5） ----------
+{
+  const S = arena(['blade', 'blade']), G = S.G, { p, Run, W } = S, q = W.players[1], R = G.vm('RUN_OPS'), RN = G.CFG.RUN, P = RN.price;
+  ok(`經驗：每一級要 ${RN.xp.base}、${RN.xp.base + RN.xp.grow}、${RN.xp.base + 2 * RN.xp.grow}…`, G.vm('xpNeed')(0) === 18 && G.vm('xpNeed')(1) === 20 && G.vm('xpNeed')(2) === 22);
+  // 升級三選一：三種一定不一樣；沒能強化的牌不出強化；右鍵升級拿完不出；不夠三種多出牌
+  { let diff = true, noUpg = true, noUp = true, fill = true;
+    for (let k = 0; k < 60; k++) {
+      Run.offers[1] = []; Run.ups[1] = []; Run.decks[1] = [card(G, 'slash'), card(G, 'heavy')]; G.vm('addLevelOffer')(1);
+      const t = Run.offers[1][0].list.map(x => x.t); if (new Set(t).size !== 3) diff = false;
+      Run.offers[1] = []; Run.decks[1].forEach(c => { c.pw = RN.upg.max; }); G.vm('addLevelOffer')(1); if (Run.offers[1][0].list.some(x => x.t === 'upg')) noUpg = false;
+      Run.offers[1] = []; Run.ups[1] = Object.keys(G.vm('RMB_UPS')).filter(id => G.vm('RMB_UPS')[id].ch === 'blade'); G.vm('addLevelOffer')(1);
+      const t3 = Run.offers[1][0].list.map(x => x.t); if (t3.includes('up')) noUp = false; if (t3.join() !== 'card,card,gem') fill = false;
+    }
+    ok('升級三選一：三個類型都不一樣（60 次）', diff); ok('沒有能強化的牌就不出強化；右鍵升級拿完就不出', noUpg && noUp); ok('不夠三種就多出牌（只剩牌、寶石 → 牌、牌、寶石）', fill); }
+  { Run.offers[1] = [{ k: 'lvl', list: [{ t: 'card' }, { t: 'gem' }, { t: 'upg' }] }]; R.pick(1, { n: 0, c: 0 }); const a = Run.offers[1][0];
+    Run.offers[1] = [{ k: 'lvl', list: [{ t: 'card' }, { t: 'gem' }, { t: 'upg' }] }]; R.pick(1, { n: 0, c: 1 }); const b = Run.offers[1][0];
+    Run.gems[1] = []; R.pick(1, { n: 0, c: 2 });
+    ok('升級選了牌 → 再出 3 張選 1；選了寶石 → 3 顆選 1，選了進寶石欄', a.k === 'card' && a.list.length === 3 && b.k === 'gem' && b.list.length === 3 && Run.gems[1].length === 1 && !Run.offers[1].length); }
+  // 強化
+  { const c = card(G, 'slash'), base = G.cardDef(c).dmg; Run.decks[1] = [c]; Run.offers[1] = [{ k: 'lvl', list: [{ t: 'upg' }, { t: 'card' }, { t: 'gem' }] }];
+    const noU = R.pick(1, { n: 0, c: 0 }), ok1 = R.pick(1, { n: 0, c: 0, u: c.u }), d1 = G.cardDef(c).dmg; G.vm('upgCard')(c); const d2 = G.cardDef(c).dmg;
+    ok(`強化：沒選牌不行；一次基礎傷害 +${RN.upg.per * 100}%（${base} → ${d1} → ${d2}）、${RN.upg.max} 次後這張不能再強化`, !noU && ok1 && d1 === Math.round(base * 1.3) && d2 === Math.round(base * 1.6) && !G.vm('canUpg')(c), [base, d1, d2]);
+    const h = G.vm('heavyDef')(G.cardDef(c)); ok('重箭這類倍率乘在強化後的傷害上', h.dmg === Math.round(d2 * G.CFG.CARD.heavyMul), h.dmg);
+    const m = card(G, 'slash'), sb = Object.assign(card(G, 'slash'), { pw: 2 }); Run.decks[1] = [m, sb]; G.vm('fuseCards')(1, { u: [m.u, sb.u], col: 'R' });
+    const can1 = G.vm('canUpg')(m); G.vm('upgCard')(m); G.vm('upgCard')(m); const can2 = G.vm('canUpg')(m);
+    ok('融好的牌每段記自己的強化次數；還有段沒滿就能強化，強化一次每段 +1（滿的不加）', can1 && JSON.stringify([m.pw, m.fu[0].pw]) === '[2,2]' && !can2, JSON.stringify([m.pw, m.fu[0].pw]));
+    p.pile = []; const key = 'c' + m.u + '+0'; ok('融進來的那一段打出去用自己的強化', G.moveDef(p, key).dmg === d2, G.moveDef(p, key).dmg); }
+  // 密室：四種都出得來
+  { const n = {}; for (let k = 0; k < 120; k++) { const r = G.vm('makeFloor')(0).find(x => x.kind === 'secret'); if (r) n[r.prize] = (n[r.prize] || 0) + 1; }
+    ok('密室：遺物、寶石、強化、牌四種都出得來（120 張圖）', ['relic', 'gem', 'upg', 'card'].every(k => n[k] > 0), JSON.stringify(n)); }
+  // 商店：買寶石、強化、染色；賣寶石進全隊搶、隊友買得到
+  { const shop = Run.rooms.find(r => r.kind === 'shop'); G.enterRoom(p, shop.id, null); G.enterRoom(q, shop.id, null);
+    const Sh = Run.shops[shop.id], g = Sh.goods[1]; Run.gold[1] = Run.gold[2] = 500; Run.gems[1] = ['hp']; Run.gems[2] = [];
+    const c = Object.assign(card(G, 'slash'), { e: ['-', '-'] }); Run.decks[1] = [c, card(G, 'slash'), card(G, 'slash'), card(G, 'slash'), card(G, 'slash'), card(G, 'slash')];
+    const k = g.map(x => x.k).join(), bg = R.buy(1, { g: 0 }), bu0 = R.buy(1, { g: 2 }), bu = R.buy(1, { g: 2, u: c.u }), bd = R.buy(1, { g: 3, u: c.u, s: 0, col: 'Y' });
+    ok(`商店每人自己的：寶石 ${RN.shopGems}、強化、染色；買寶石進寶石欄、強化要選牌、染色改一頭`, k === 'gem,gem,upg,dye' && bg && !bu0 && bu && c.pw === 1 && bd && G.vm('cardEnds')(c)[0] === 'Y' && Run.gold[1] === 500 - P.gem - P.upg - P.dye, `${k} ${Run.gold[1]}`);
+    const sold = R.sell(1, { b: 0 }), w = Sh.wares.findIndex(x => x && x.k === 'gem' && x.by === 1), g2 = Run.gold[1], bb = R.buy(2, { w });
+    ok(`賣寶石 +${P.sell}，放進全隊搶照 ${P.gem} 賣、隊友買得到`, sold && w >= 0 && g2 === 500 - P.gem - P.upg - P.dye + P.sell && bb && Run.gems[2].length === 1 && Run.gold[2] === 500 - P.gem, [g2, Run.gold[2]]);
+    G.vm('startFloor')(1); ok('換層：商店（含賣掉的寶石）不見', !Run.shops[shop.id]); }
 }
 
 // ---------- 5. 每個遺物：有／沒有 ----------

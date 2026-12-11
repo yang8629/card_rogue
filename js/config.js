@@ -69,14 +69,16 @@ const CFG = {
   // 地圖（floor.js）：每層有哪些房間各幾間（另外有起點、王房、一間密室）；depthPer：每下一層，蟲的強度算深幾間
   FLOOR: { rooms: { fight: 4, elite: 1, chest: 1, fusion: 1, rest: 1, shop: 1 }, depthPer: 5 },
   FLOORS: [{ boss: 'mother', elites: ['lich', 'butcher'] }, { boss: 'worm', elites: ['brood', 'horn'] }],
-  // 一局：offer 拿牌幾選一、upChance 升級時其中一個換成右鍵升級的機率、relicOffer 遺物幾選一；gold 打完房間每人拿多少金幣；price 商店價錢；
+  // 一局：offer 拿牌、拿寶石幾選一、relicOffer 遺物幾選一（密室；bossRelicOffer 王）；gold 打完房間每人拿多少金幣；price 商店價錢（sell 賣寶石拿多少，賣掉的放進全隊搶照 gem 賣）；shopGems 商店每人幾顆寶石；
+  //   upg 強化：每次基礎傷害 +per、每段最多 max 次；secret 密室抽哪種獎勵的機率；
   //   restHeal 休息回幾成血；floorHeal 往下一層時每人回幾成血（倒地的也站起來）；clearRevive 清完房間倒地的人站起來時的血；doorWait 精英／王房把全隊拉進來、往下一層的倒數；soloWait 一個人玩跳洞的倒數；clearWait 最後一隻死掉後多久算清完；endWait 整局結束多久跳結算；intro 進戰鬥房幾秒後出怪；
   //   hall 門外走道多長（一層是連起來的地圖）；door 門的寬度；objR 離房間中間的東西多近能按 E；crackR 離裂牆多近揮刀能打開
-  //   xp 經驗：全隊一條，打死房間的怪拿那隻的點數（ENEMY_COST，照人數攤）；升第 n 級要 base＋grow×(n−1)，每升一級每人三選一拿一張牌
+  //   xp 經驗：全隊一條，打死房間的怪拿那隻的點數（ENEMY_COST，照人數攤）；升第 n 級要 base＋grow×(n−1)，每升一級每人三選一（選長哪裡：牌、寶石、強化、右鍵升級）
   RUN: {
-    offer: 3, upChance: 0.4, relicOffer: 2, gold: { fight: 10, elite: 18, boss: 30 }, price: { card: 25, remove: 30, potion: 20, relic: 45 }, shopCards: 3, shopPotions: 2, shopRelics: 2,
+    offer: 3, relicOffer: 2, bossRelicOffer: 3, gold: { fight: 10, elite: 18, boss: 30 }, price: { card: 25, remove: 30, potion: 20, relic: 45, gem: 35, upg: 40, dye: 30, sell: 17 }, shopCards: 3, shopGems: 2, shopPotions: 2, shopRelics: 2,
+    upg: { per: 0.3, max: 2 }, secret: { relic: 0.4, gem: 0.2, upg: 0.2, card: 0.2 },
     potion: { start: 2, max: 3, heal: 0.4 },   // 紅水瓶：開局幾瓶、最多帶幾瓶、一瓶回最大血量的幾成（按 Q）
-    xp: { base: 25, grow: 15 },
+    xp: { base: 18, grow: 2 },
     restHeal: 0.5, floorHeal: 0.5, clearRevive: 0.3, doorWait: 2.5, soloWait: 0.4, clearWait: 0.6, endWait: 1.2, intro: 1.2, hall: 240, objR: 110, crackR: 150,
   },
 };

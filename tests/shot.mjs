@@ -140,7 +140,10 @@ note('打完自己跳出選牌', await page.evaluate(() => RoomUI.on));
 await shot('5_清完_自己跳出選牌');
 { const b = await page.evaluate(() => { const r = document.querySelector('#panel .hand-row .card').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
   await page.mouse.move(b[0], b[1]); await new Promise(r => setTimeout(r, 200)); await shot('5b_牌組說明框'); await page.mouse.move(5, 5); }
-note('獎勵', await page.evaluate(() => Run.offers[1].map(o => o.list.map(c => o.k === 'relic' ? RELICS[c].name : c.up ? RMB_UPS[c.up].name : cardName(c)).join('／'))));
+note('獎勵', await page.evaluate(() => Run.offers[1].map(o => o.k + ':' + (o.list || []).map(c => o.k === 'relic' ? RELICS[c].name : o.k === 'lvl' ? c.t : c.up ? RMB_UPS[c.up].name : c.id ? cardName(c) : c).join('／'))));
+// 升級先選長哪裡：這裡選「牌」（沒有就把牌補進去），再從三張牌選第一張
+await page.evaluate(() => { const o = Run.offers[1][0]; if (o && o.k === 'lvl') { if (!o.list.some(c => c.t === 'card')) o.list[0] = { t: 'card' }; RoomUI.refresh(); document.querySelector(`[data-pick="0,${o.list.findIndex(c => c.t === 'card')}"]`).click(); } }); await wait(300);
+await shot('5c_升級選牌_再三選一');
 await page.evaluate(() => document.querySelector('[data-pick="0,0"]').click()); await wait(300);
 // 拖曳排順序：用滑鼠把剛拿到的（最後一張）拖到第一張前面；拖到一半截一張（牌浮起來、原位留空位）
 {
@@ -161,14 +164,14 @@ await page.evaluate(() => { const D = Run.decks[1]; D.unshift(makeCard('mirror')
 await wait(400);
 await shot('5d_共用牌_照抄');
 note('共用牌', await page.evaluate(() => deckOf(1).map(c => cardName(c)).join('→') + '｜下一張：' + (p => { const n = peekCards(p, 1)[0]; return (n.via ? cardName(n.via) + '・' : '') + cardName(n.card); })(playerBySlot(1))));
-{ // 翻面：點迴旋上面的 ⇄，突刺接不上迴旋（迴旋接連刺變成開頭）；再點一次翻回來
+{ // 翻面：點迴旋上面的 ⇄，突刺接不上迴旋（迴旋接連刺變成開頭）；再點一次翻回來。前三條接縫：突刺紅迴旋、迴旋藍連刺、連刺紅回音（RBR）
   const lk = () => page.evaluate(() => deckLinks(1).slice(0, 3).map(x => x || '-').join(''));
   const before = await lk(), u = await page.evaluate(() => deckOf(1)[1].u);
   await page.evaluate(u => document.querySelector(`[data-flip="${u}"]`).click(), u); await wait(300);
   const flipped = await lk(); await shot('5d2_翻面');
   await page.evaluate(u => document.querySelector(`[data-flip="${u}"]`).click(), u); await wait(300);
   note('翻面', { before, flipped, back: await lk() });
-  if (before !== 'RB-' || flipped === before || await lk() !== before) note('錯誤', '翻面之後接法沒變');
+  if (before !== 'RBR' || flipped === before || await lk() !== before) note('錯誤', '翻面之後接法沒變');
 }
 { // 拖曳預告：把連刺拖到突刺前面還沒放下（連刺接不上突刺、突刺還接迴旋），接縫照新位置先亮；拖回原位放下，順序不變
   const lk = () => page.evaluate(() => deckLinks(1).slice(0, 3).map(x => x || '-').join(''));
@@ -182,7 +185,7 @@ note('共用牌', await page.evaluate(() => deckOf(1).map(c => cardName(c)).join
   for (let i = 1; i <= 10; i++) { await page.mouse.move(to[2] + 8 + (from[0] + 12 - to[2] - 8) * i / 10, from[1]); await wait(16); }   // 停在原位置中間偏右（正中間會碰到欄寬的小數點，左右半邊判斷不穩）
   await wait(250); await page.mouse.up(); await wait(300);
   note('拖曳預告', { pre, after: await lk(), order: await page.evaluate(() => deckOf(1).slice(0, 4).map(c => cardName(c)).join('→')) });
-  if (pre !== '-x-' || await lk() !== 'RB-') note('錯誤', '拖曳中的接縫沒有照新位置預告');
+  if (pre !== '-x-' || await lk() !== 'RBR') note('錯誤', '拖曳中的接縫沒有照新位置預告');
 }
 { // 兩端的變化：踏步斬接左端白的迴旋（黃）；連刺右端半色藍黃，接連閃左黃（黃）；最後的突刺半色沒接上。暫時換一副牌看，看完換回來
   const got = await page.evaluate(() => {
@@ -338,6 +341,7 @@ if (cracked) {
   await page.mouse.move(cracked.x, cracked.y); await page.mouse.down(); await wait(300); await page.mouse.up(); await wait(400);
   await shot('11b_牆打開');
   note('密室', await page.evaluate(() => { const r = Run.rooms.find(x => x.hidden); return { revealed: !!r.revealed, doors: openDoors(r) }; }));
+  await page.evaluate(() => { for (const x of Run.rooms) if (x.kind === 'secret') x.prize = 'relic'; });   // 密室獎勵是抽的：這裡要截遺物示範，固定遺物（另外三種在 s1 截圖腳本）
   await visit('secret', '11c_密室遺物', async () => {
     for (const [id, x, y] of await page.evaluate(() => [...document.querySelectorAll('[data-relic]')].map(e => { const r = e.getBoundingClientRect(); return [e.dataset.relic, r.x + r.width / 2, r.y + r.height / 2]; }))) {
       await page.mouse.move(x, y); await wait(150); await shot(`11d_遺物示範_${id}`);
@@ -416,7 +420,11 @@ await page.evaluate(() => { Object.assign(playerBySlot(1), roomMid(myRoom())); }
 await wait(700);
 note('沒選遺物踩洞', await page.evaluate(() => ({ floor: Run.floor, panel: RoomUI.on, offers: Run.offers[1].length })));
 await shot('15b_沒選遺物踩洞');
-while (await page.evaluate(() => Run.offers[1].length)) { await page.evaluate(() => document.querySelector('[data-pick="0,0"]').click()); await wait(250); }
+for (let k = 0; k < 8 && await page.evaluate(() => Run.offers[1].length); k++) {   // 王：遺物三選一，接著強化（點一張牌）
+  if (await page.evaluate(() => RoomUI.pickMode === 'upg')) { await shot('15c_王_強化選牌'); await page.evaluate(() => document.querySelector('#panel .hand-row .card.pickable').click()); }
+  else await page.evaluate(() => document.querySelector('[data-pick="0,0"]').click());
+  await wait(250);
+}
 if (await page.evaluate(() => RoomUI.on)) await page.keyboard.press('Escape'); await wait(300);
 await page.evaluate(() => { const me = Object.assign(playerBySlot(1), roomMid(myRoom())); me.askT = 0; });
 await wait(1200);

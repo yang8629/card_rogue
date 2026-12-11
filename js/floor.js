@@ -18,13 +18,13 @@ const SMALL_ROOMS = ['nook', 'den', 'alcove'];   // 只有一樣東西的房間�
 const ROOM_KINDS = {
   start: { name: '起點', col: '#c8b898', mark: '起', shapes: ['hall', 'round'], desc: '從這裡出發' },
   fight: { name: '戰鬥', col: '#c8b898', mark: '戰', fight: 1, budget: 1, gold: 'fight', desc: '關門，打完才開・掉金幣' },
-  elite: { name: '精英', col: '#ff8a3d', mark: '精', shapes: ['arena'], fight: 1, solo: 1, hp: 1.25, gold: 'elite', relic: 1, gems: 1, desc: '一隻精英，會生小怪・打完拿遺物和寶石' },
+  elite: { name: '精英', col: '#ff8a3d', mark: '精', shapes: ['arena'], fight: 1, solo: 1, hp: 1.25, gold: 'elite', gems: 1, desc: '一隻精英，會生小怪・打完拿三顆寶石' },
   chest: { name: '寶箱', col: '#ffd84d', mark: '寶', shapes: SMALL_ROOMS, obj: 'chest', desc: '每人三選一拿牌' },
   fusion: { name: '融合台', col: '#d090ff', mark: '融', shapes: SMALL_ROOMS, obj: 'fusion', desc: '兩張牌融成一張' },
   rest: { name: '休息', col: '#6bff8f', mark: '休', shapes: SMALL_ROOMS, obj: 'rest', desc: `每人選一個：融合一次、刪一張牌、或回 ${Math.round(RN.restHeal * 100)}% 血` },
-  shop: { name: '商店', col: '#4fd1ff', mark: '店', shapes: SMALL_ROOMS, obj: 'shop', desc: '買牌、刪牌・紅水瓶和遺物全隊搶' },
-  secret: { name: '密室', col: '#ff8ad8', mark: '密', shapes: ['nook'], obj: 'relic', hidden: 1, desc: '藏在牆後，打裂縫打開・每人選一個遺物' },
-  boss: { name: '王', col: '#e8503a', mark: '王', shapes: ['throne'], fight: 1, boss: 1, gold: 'boss', relic: 1, desc: '打倒牠往下一層' },
+  shop: { name: '商店', col: '#4fd1ff', mark: '店', shapes: SMALL_ROOMS, obj: 'shop', desc: '買牌、寶石、強化、染色，刪牌、賣寶石・紅水瓶、遺物、別人賣的寶石全隊搶' },
+  secret: { name: '密室', col: '#ff8ad8', mark: '密', shapes: ['nook'], obj: 'relic', hidden: 1, desc: '藏在牆後，打裂縫打開・每人拿一樣（遺物、寶石、強化或牌，進去前看得到是哪種）' },
+  boss: { name: '王', col: '#e8503a', mark: '王', shapes: ['throne'], fight: 1, boss: 1, gold: 'boss', relic: 1, desc: '打倒牠往下一層・遺物三選一、強化一張牌' },
 };
 const DIRS = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }, OPP = { n: 's', s: 'n', w: 'e', e: 'w' };
 // 一層是一整張地圖：房間照格子排、中間隔一段走道。會動的東西（人、怪、子彈、瓶子）都用整張地圖的座標；
@@ -112,8 +112,9 @@ const ROOM_STEPS = {
       const T = ROOM_KINDS[room.kind];
       for (const slot of Run.order) {
         if (T.gold) Run.gold[slot] = (Run.gold[slot] || 0) + RN.gold[T.gold];
-        if (T.relic) addRelicOffer(slot);
-        if (T.gems) for (let i = 0; i < CFG.GEM.elite; i++) Run.gems[slot] = bagOf(slot).concat(randomGem());   // 精英：寶石直接進寶石欄（步驟 3 暫時；步驟 5 拿掉遺物）
+        if (T.relic) addRelicOffer(slot, T.boss ? RN.bossRelicOffer : RN.relicOffer);
+        if (T.boss && deckOf(slot).some(canUpg)) Run.offers[slot].push({ k: 'upg' });   // 王：遺物三選一＋強化一次
+        if (T.gems) Run.offers[slot].push({ k: 'gems', list: Array.from({ length: CFG.GEM.elite }, randomGem) });   // 精英：三顆寶石全部拿（「拿到寶石」面板）
       }
     },
   },
@@ -170,6 +171,8 @@ function makeFloor(fl) {
   for (const r of rooms) if (r.kind !== 'boss' && r.kind !== 'start') for (const [d, [dx, dy]] of Object.entries(DIRS)) if (free(r.gx + dx, r.gy + dy)) spots.push([r, d]);
   if (spots.length) {
     const [r, d] = pick(spots), s = { id: rooms.length, gx: r.gx + DIRS[d][0], gy: r.gy + DIRS[d][1], kind: 'secret', doors: { [OPP[d]]: r.id }, used: {}, cleared: 0, seen: 0, known: 0 };
+    const R = RN.secret, x = Math.random() * Object.values(R).reduce((a, b) => a + b, 0); let acc = 0;
+    s.prize = Object.keys(R).find(k => (acc += R[k]) > x) || 'relic';   // 密室的獎勵：地圖生成時抽一種（進去前就看得到）
     rooms.push(s); r.doors[d] = s.id; r.hidden = d; r.revealed = 0;
     depth[s.id] = depth[r.id] + 1;
   }
@@ -184,7 +187,7 @@ function makeFloor(fl) {
 
 // ---------- 進房間、流程、走門（房主） ----------
 function startFloor(fl) {
-  Run.floor = fl; Run.rooms = makeFloor(fl); W.room = null;
+  Run.floor = fl; Run.rooms = makeFloor(fl); Run.shops = {}; W.room = null;   // 商店（含別人賣的寶石）換層就不見
   // 往下一層：王戰打完常常剩一點血，兩層之間又沒有別的回血，直接進下一層太難（試玩 12-08：打完蟲母剩 14／110）
   if (fl > 0) for (const p of W.players) if (!p.gone) { p.down = false; p.rev = 0; p.hp = Math.min(p.maxhp, Math.max(0, p.hp) + p.maxhp * RN.floorHeal); }
   emitFx({ k: 'floor', n: fl, heal: fl > 0 ? Math.round(RN.floorHeal * 100) : 0 });
@@ -246,7 +249,8 @@ function startTravel(p, to, d, t = RN.soloWait) {
 }
 
 // ---------- 獎勵（每人自己的，排著等選） ----------
-//   offer = { k: 'card', list: [牌] } | { k: 'relic', list: [遺物] }
+//   offer = { k: 'card', list: [牌] }（選一張） | { k: 'relic', list: [遺物] } | { k: 'gem', list: [寶石] }（選一顆） | { k: 'gems', list: [寶石] }（精英：全部拿）
+//     | { k: 'upg' }（選一張牌強化） | { k: 'lvl', list: [{ t: 'card'|'gem'|'upg'|'up', up }] }（升級：先選長哪裡，選了牌／寶石再三選一）
 function cardChoices(slot, n) {
   // 基本牌（起始牌組裡那 4 張）不拿來當獎勵、不賣：開局就有好幾張了，拿到等於沒拿；共用牌每個角色都混在裡面
   const C = CHARS[Run.chars[slot]], pool = C.pool.filter(id => id !== C.basic).concat(SHARED_CARDS);
@@ -265,28 +269,48 @@ function gainXp(v) {
 // 還有獎勵沒選：走不出這間（走門、地圖傳送、跳洞都不行；選了或「都不要」才能走）
 const owesPick = slot => (Run.offers[slot] || []).length > 0;
 function addCardOffer(slot) { Run.offers[slot].push({ k: 'card', list: cardChoices(slot, RN.offer) }); }
-// 升級的三選一：偶爾把一張換成右鍵升級（{ up: 代號 }）
+// 升級：三種不同類型（牌、寶石、強化、右鍵升級抽三種）；沒有能強化的牌不出強化、右鍵升級拿完不出；不夠三種就多出牌
+const LVL_T = ['card', 'gem', 'upg', 'up'];
 function addLevelOffer(slot) {
-  const list = cardChoices(slot, RN.offer), left = upsLeft(slot);
-  if (left.length && Math.random() < RN.upChance) list[list.length - 1] = { up: pick(left) };
-  Run.offers[slot].push({ k: 'card', list });
+  const left = upsLeft(slot), can = ['card', 'gem', ...(deckOf(slot).some(canUpg) ? ['upg'] : []), ...(left.length ? ['up'] : [])];
+  const ts = shuffle(can).slice(0, 3);
+  while (ts.length < 3) ts.push('card');
+  ts.sort((a, b) => LVL_T.indexOf(a) - LVL_T.indexOf(b));
+  Run.offers[slot].push({ k: 'lvl', list: ts.map(t => t === 'up' ? { t, up: pick(left) } : { t }) });
 }
-const upsLeft = slot => Object.keys(RMB_UPS).filter(id => RMB_UPS[id].ch === Run.chars[slot] && !upsOf(slot).includes(id) && !Run.offers[slot].some(o => o.list.some(c => c && c.up === id)));
-function addRelicOffer(slot) {
+const addGemOffer = slot => Run.offers[slot].push({ k: 'gem', list: Array.from({ length: RN.offer }, randomGem) });
+const upsLeft = slot => Object.keys(RMB_UPS).filter(id => RMB_UPS[id].ch === Run.chars[slot] && !upsOf(slot).includes(id) && !Run.offers[slot].some(o => (o.list || []).some(c => c && c.up === id)));
+function addRelicOffer(slot, n = RN.relicOffer) {
   const left = RELIC_IDS.filter(id => !hasRelic(slot, id) && !Run.offers[slot].some(o => o.k === 'relic' && o.list.includes(id)));
-  if (left.length) Run.offers[slot].push({ k: 'relic', list: shuffle(left).slice(0, RN.relicOffer) });
+  if (left.length) Run.offers[slot].push({ k: 'relic', list: shuffle(left).slice(0, n) });
 }
 // 商店：牌每人自己一份（cards[slot]）；紅水瓶、遺物全隊一個貨架（wares），誰買走了別人就沒得買
+//   goods[slot]：每人自己的寶石、強化、染色；別人賣的寶石放進 wares（by：誰賣的）
 function makeShop() {
-  const cards = {}, wares = [];
-  for (const s of Run.order) cards[s] = cardChoices(s, RN.shopCards).map(c => ({ k: 'card', c, cost: RN.price.card }));
+  const cards = {}, goods = {}, wares = [], P = RN.price;
+  for (const s of Run.order) {
+    cards[s] = cardChoices(s, RN.shopCards).map(c => ({ k: 'card', c, cost: P.card }));
+    goods[s] = [...Array.from({ length: RN.shopGems }, () => ({ k: 'gem', id: randomGem(), cost: P.gem })), { k: 'upg', cost: P.upg }, { k: 'dye', cost: P.dye }];
+  }
   for (let i = 0; i < RN.shopPotions; i++) wares.push({ k: 'potion', cost: RN.price.potion });
   for (const id of shuffle(RELIC_IDS.slice()).slice(0, RN.shopRelics)) wares.push({ k: 'relic', id, cost: RN.price.relic });
-  return { cards, wares };
+  return { cards, goods, wares };
 }
 // 買不買得了：錢、紅水瓶帶滿了、遺物已經有了
-const canBuy = (slot, it) => !!it && Run.gold[slot] >= it.cost && (it.k === 'potion' ? (Run.potions[slot] || 0) < RN.potion.max : it.k === 'relic' ? !hasRelic(slot, it.id) : true);
+const canBuy = (slot, it) => !!it && Run.gold[slot] >= it.cost && (it.k === 'potion' ? (Run.potions[slot] || 0) < RN.potion.max : it.k === 'relic' ? !hasRelic(slot, it.id) : it.k === 'upg' ? deckOf(slot).some(canUpg) : true);
+// 染色：牌的一頭改成要的顏色（敲碎寶石、商店買染色共用）
+function dyeEnd(slot, op) {
+  const c = findCard(slot, op.u);
+  if (!c || ![0, 1].includes(op.s) || !LINKS[op.col] || cardEnds(c)[op.s] === op.col) return false;
+  const e = cardEnds(c).slice(); e[op.s] = op.col;
+  c.e = c.fl ? [e[1], e[0]] : e;   // 牌上存沒翻面時的兩頭
+  return true;
+}
+// 買了拿到什麼；回傳 false＝買不了（強化、染色要先選牌，不對就不扣錢）
 const BUY_GOT = {
+  gem: (slot, it) => { Run.gems[slot] = bagOf(slot).concat(it.id); },
+  upg: (slot, it, op) => upgCard(findCard(slot, op.u)),
+  dye: (slot, it, op) => dyeEnd(slot, op),
   card: (slot, it) => Run.decks[slot].push(it.c),
   potion: slot => Run.potions[slot]++,
   relic: (slot, it) => Run.relics[slot].push(it.id),
@@ -343,16 +367,26 @@ const RUN_OPS = {
   open(slot) {
     const r = myObj(slot, 'chest') || myObj(slot, 'relic');
     if (!r) return false;
-    if (ROOM_KINDS[r.kind].obj === 'chest') addCardOffer(slot); else addRelicOffer(slot);
+    if (ROOM_KINDS[r.kind].obj === 'chest') addCardOffer(slot);
+    else ({ relic: addRelicOffer, gem: addGemOffer, card: addCardOffer, upg: s => Run.offers[s].push({ k: 'upg' }) })[r.prize || 'relic'](slot);   // 密室：地圖生成時抽好的那種
     r.used[slot] = 1;
     return true;
   },
+  //   pick {n 第幾個獎勵, c 選第幾個（-1 不拿）, u 強化哪張牌}
   pick(slot, op) {
     const L = Run.offers[slot], o = L && L[op.n];
     if (!o) return false;
+    if (o.k === 'gems') { Run.gems[slot] = bagOf(slot).concat(o.list.filter(Boolean)); L.splice(op.n, 1); return true; }   // 精英：全部拿
+    if (o.k === 'upg') { if (op.c !== -1 && !upgCard(findCard(slot, op.u))) return false; L.splice(op.n, 1); return true; }
     const c = o.list[op.c];
-    if (c != null) {
-      if (o.k !== 'card') { if (!hasRelic(slot, c)) Run.relics[slot].push(c); }
+    if (o.k === 'lvl' && c) {   // 升級：選了長哪裡；牌、寶石換成三選一（排在同一個位置），強化要帶 u
+      if (c.t === 'card') { L[op.n] = { k: 'card', list: cardChoices(slot, RN.offer) }; return true; }
+      if (c.t === 'gem') { L[op.n] = { k: 'gem', list: Array.from({ length: RN.offer }, randomGem) }; return true; }
+      if (c.t === 'upg' && !upgCard(findCard(slot, op.u))) return false;
+      if (c.t === 'up' && !upsOf(slot).includes(c.up)) Run.ups[slot].push(c.up);
+    } else if (c != null) {
+      if (o.k === 'relic') { if (!hasRelic(slot, c)) Run.relics[slot].push(c); }
+      else if (o.k === 'gem') Run.gems[slot] = bagOf(slot).concat(c);
       else if (c.up) { if (!upsOf(slot).includes(c.up)) Run.ups[slot].push(c.up); }
       else Run.decks[slot].push(c);
     }
@@ -363,6 +397,8 @@ const RUN_OPS = {
   //   放到有寶石的孔＝互換，舊的回寶石欄。s：0 左頭、1 右頭（看得到的那一頭，翻面算進去）
   gem(slot, op) {
     const B = bagOf(slot).slice(), from = op.from || {}, to = op.to, fromBag = Number.isInteger(from.b);
+    const O = Number.isInteger(from.o) && Run.offers[slot][from.o], fromO = !!(O && O.k === 'gems' && O.list[from.i]);   // 精英的寶石：從還沒收下的卡上直接嵌
+    if (fromO) { const t = to && findCard(slot, to.u); if (!t || ![0, 1].includes(to.s) || !hasSocket(t, to.s)) return false; const old = gemsOf(t)[to.s]; setGem(t, to.s, O.list[from.i]); O.list = O.list.slice(); O.list[from.i] = null; if (old) Run.gems[slot] = B.concat(old); if (!O.list.some(Boolean)) Run.offers[slot].splice(from.o, 1); return true; }
     const src = fromBag ? null : findCard(slot, from.u), id = fromBag ? B[from.b] : src && [0, 1].includes(from.s) ? gemsOf(src)[from.s] : null;
     if (!id) return false;
     if (to === 'bag') { if (fromBag) return false; setGem(src, from.s, null); B.push(id); Run.gems[slot] = B; return true; }
@@ -378,10 +414,8 @@ const RUN_OPS = {
   // 敲碎：寶石欄第 b 顆敲掉，把一張牌的一頭（u、s）染成 col（R／B／Y；空白頭染了就多一個孔）
   smash(slot, op) {
     const B = bagOf(slot).slice(), c = findCard(slot, op.u);
-    if (!Number.isInteger(op.b) || !B[op.b] || !c || ![0, 1].includes(op.s) || !LINKS[op.col] || cardEnds(c)[op.s] === op.col) return false;
+    if (!Number.isInteger(op.b) || !B[op.b] || !c || !dyeEnd(slot, op)) return false;
     B.splice(op.b, 1); Run.gems[slot] = B;
-    const e = cardEnds(c).slice(); e[op.s] = op.col;
-    c.e = c.fl ? [e[1], e[0]] : e;   // 牌上存沒翻面時的兩頭
     return true;
   },
   // 融合台：op.u [主牌, 副牌]、op.col 接法（R／B／Y；特別配方不用）
@@ -402,11 +436,19 @@ const RUN_OPS = {
     return true;
   },
   buy(slot, op) {
-    // op.n：自己的牌第幾張；op.w：共用貨架第幾樣
-    const r = roomOfSlot(slot), S = r && r.kind === 'shop' && Run.shops[r.id], L = S && (op.w != null ? S.wares : S.cards[slot]), i = op.w != null ? op.w : op.n, it = L && L[i];
-    if (!canBuy(slot, it)) return false;
+    // op.n：自己的牌第幾張；op.g：自己的寶石、強化、染色第幾樣（強化帶 u，染色帶 u、s、col）；op.w：共用貨架第幾樣
+    const r = roomOfSlot(slot), S = r && r.kind === 'shop' && Run.shops[r.id], L = S && (op.w != null ? S.wares : op.g != null ? S.goods[slot] : S.cards[slot]), i = op.w != null ? op.w : op.g != null ? op.g : op.n, it = L && L[i];
+    if (!canBuy(slot, it) || BUY_GOT[it.k](slot, it, op) === false) return false;
     Run.gold[slot] -= it.cost; L[i] = null;
-    BUY_GOT[it.k](slot, it);
+    return true;
+  },
+  // 賣寶石：寶石欄第 b 顆換金幣，放進這間店的全隊搶（照寶石價賣，誰都能買）
+  sell(slot, op) {
+    const r = roomOfSlot(slot), S = r && r.kind === 'shop' && Run.shops[r.id], B = bagOf(slot).slice(), id = Number.isInteger(op.b) && B[op.b];
+    if (!S || !id) return false;
+    B.splice(op.b, 1); Run.gems[slot] = B;
+    Run.gold[slot] += RN.price.sell;
+    S.wares.push({ k: 'gem', id, cost: RN.price.gem, by: slot });
     return true;
   },
   remove(slot, op) {
@@ -439,7 +481,10 @@ function bestFuse(slot) {
     if (a === b) continue;
     const rc = fuseRecipe(a, [b]), col = rc ? null : fuseColFor(a, b);
     if (rc ? !canFuse(a, [b]) : !col) continue;
-    const v = (rc ? 99 : 0) + cardDef(b).dmg + cardDef(a).dmg * 0.5;
+    // 寶石：接縫兩邊（主牌右頭、副牌左頭）都有寶石就會合成（不同類多一個新效果、同類 ×1.2）；有一顆也會鎖住永遠亮。空孔、寶石欄有寶石也算（融之前會先嵌上）
+    const ga = gemsOf(a)[1] || (hasSocket(a, 1) && bagOf(slot).length ? '?' : null), gb = gemsOf(b)[0] || (hasSocket(b, 0) && bagOf(slot).length > (ga && !gemsOf(a)[1] ? 1 : 0) ? '?' : null);
+    const gem = rc ? 0 : ga && gb ? (ga !== '?' && gb !== '?' && GEMS[ga].cat === GEMS[gb].cat ? 25 : 40) : ga || gb ? 6 : 0;
+    const v = (rc ? 99 : 0) + cardDef(b).dmg + cardDef(a).dmg * 0.5 + gem;
     if (!best || v > best.v) best = { v, u: [a.u, b.u], col, rc };
   }
   return best;
@@ -462,27 +507,69 @@ function gemAuto(slot) {
     smashed = 1;
   }
 }
+// 強化哪張：還能強化的牌裡傷害最高的
+const autoUpg = slot => deckOf(slot).filter(canUpg).sort((a, b) => cardDef(b).dmg - cardDef(a).dmg)[0] || null;
+const freeSockets = slot => deckOf(slot).reduce((n, c) => n + [0, 1].filter(s => hasSocket(c, s) && !gemsOf(c)[s]).length, 0);
+// 讓寶石亮：一直試翻面、兩張換位置、一張抽出來插到別的位置，亮的顆數變多就留（企劃 12-11：電腦玩家要會為了寶石排牌）
+function gemArrange(slot) {
+  const lit = () => litGems(slot).length, D = () => Run.decks[slot];
+  if (!D().some(c => c.g)) return;
+  for (let pass = 0, better = true; better && pass < 6; pass++) {
+    better = false;
+    for (const c of D().slice()) { const e = cardEnds(c); if (e[0] === e[1]) continue; const n0 = lit(); c.fl = c.fl ? 0 : 1; if (lit() > n0) better = true; else c.fl = c.fl ? 0 : 1; }
+    for (let i = 0; i < D().length; i++) for (let j = i + 1; j < D().length; j++) {
+      const L = D(), n0 = lit(); [L[i], L[j]] = [L[j], L[i]];
+      if (lit() > n0) better = true; else [L[i], L[j]] = [L[j], L[i]];
+    }
+    for (let i = 0; i < D().length; i++) for (let j = 0; j < D().length; j++) {
+      if (i === j) continue;
+      const L = D(), n0 = lit(), [c] = L.splice(i, 1); L.splice(j, 0, c);
+      if (lit() > n0) better = true; else { L.splice(j, 1); L.splice(i, 0, c); }
+    }
+  }
+}
+// 融合前：接縫兩邊的空孔先從寶石欄嵌上（兩顆才會合成）
+function gemSeam(slot, b) {
+  const [ua, ub] = b.u, a = findCard(slot, ua), c = findCard(slot, ub);
+  if (b.rc || !a || !c) return;
+  if (hasSocket(a, 1) && !gemsOf(a)[1] && bagOf(slot).length) RUN_OPS.gem(slot, { from: { b: 0 }, to: { u: ua, s: 1 } });
+  if (hasSocket(c, 0) && !gemsOf(c)[0] && bagOf(slot).length) RUN_OPS.gem(slot, { from: { b: 0 }, to: { u: ub, s: 0 } });
+}
 function runAuto(slot) {
   const p = playerBySlot(slot), r = roomOf(p);
   if (!r || !roomCalm(r) || !p) return;
   RUN_OPS.open(slot);
-  while (Run.offers[slot].length) {
-    const o = Run.offers[slot][0], v = o.list.map(c => (o.k === 'card' ? cardValue(slot, c) : Math.random()));
-    RUN_OPS.pick(slot, { n: 0, c: v.indexOf(Math.max(...v)) });
+  for (let k = 0; k < 40 && Run.offers[slot].length; k++) {
+    const o = Run.offers[slot][0], up = autoUpg(slot);
+    if (o.k === 'gems') { RUN_OPS.pick(slot, { n: 0, c: 0 }); continue; }
+    if (o.k === 'upg') { RUN_OPS.pick(slot, up ? { n: 0, c: 0, u: up.u } : { n: 0, c: -1 }); continue; }
+    // 升級選長哪裡：右鍵升級 > 強化（有傷害高的牌可以強化）> 寶石、牌（隨機一點）
+    const v = o.list.map(c => (o.k === 'lvl' ? ({ up: 9, upg: up ? 3 + cardDef(up).dmg / 20 : 0, gem: 3 + Math.random(), card: 3 + Math.random() })[c.t] : o.k === 'card' ? cardValue(slot, c) : Math.random()));
+    const c = v.indexOf(Math.max(...v));
+    if (!RUN_OPS.pick(slot, { n: 0, c, u: up && up.u })) RUN_OPS.pick(slot, { n: 0, c: -1 });
   }
-  while (myObj(slot, 'fusion')) { const b = bestFuse(slot); if (!b || !RUN_OPS.fuse(slot, { u: b.u, col: b.col })) break; }
+  while (myObj(slot, 'fusion')) { const b = bestFuse(slot); if (!b) break; gemSeam(slot, b); if (!RUN_OPS.fuse(slot, { u: b.u, col: b.col })) break; }
   if (myObj(slot, 'rest')) {   // 休息：血少回血；不然一半刪基本牌、一半融合（沒得刪就融、都不行就回血）
     const plain = deckOf(slot).find(c => !c.tr.length && !(c.fu || []).length), fz = bestFuse(slot), del = plain && deckOk(slot);
     if (p.hp < p.maxhp * 0.6 || (!del && !fz)) RUN_OPS.rest(slot, { v: 'heal' });
-    else if (fz && (!del || Math.random() < 0.5)) RUN_OPS.rest(slot, { v: 'fuse', u: fz.u, col: fz.col });
+    else if (fz && (!del || Math.random() < 0.5)) { gemSeam(slot, fz); RUN_OPS.rest(slot, { v: 'fuse', u: fz.u, col: fz.col }); }
     else RUN_OPS.rest(slot, { v: 'remove', u: plain.u });
   }
-  gemAuto(slot);
-  if (r.kind === 'shop') {
+  if (r.kind === 'shop') {   // 商店：血少買水；遺物；有空孔就買寶石、沒有就賣多的；有錢再強化、買牌
     const S = Run.shops[r.id];
-    S.wares.forEach((it, w) => { if (canBuy(slot, it) && (it.k === 'relic' || p.hp < p.maxhp * 0.7)) RUN_OPS.buy(slot, { w }); });
+    S.wares.forEach((it, w) => { if (canBuy(slot, it) && (it.k === 'relic' || (it.k === 'potion' && p.hp < p.maxhp * 0.7) || (it.k === 'gem' && it.by !== slot && freeSockets(slot) > bagOf(slot).length))) RUN_OPS.buy(slot, { w }); });
+    S.goods[slot].forEach((it, g) => {
+      if (!canBuy(slot, it) || Run.gold[slot] < it.cost + 10) return;
+      if (it.k === 'gem' && freeSockets(slot) > bagOf(slot).length) RUN_OPS.buy(slot, { g });
+      if (it.k === 'upg' && autoUpg(slot)) RUN_OPS.buy(slot, { g, u: autoUpg(slot).u });
+    });
     S.cards[slot].forEach((it, n) => { if (canBuy(slot, it) && Run.gold[slot] >= it.cost + 10) RUN_OPS.buy(slot, { n }); });
   }
+  gemAuto(slot);   // 先嵌（會亮的孔優先）、排一次讓更多亮，再嵌、敲碎染色，最後再排一次
+  gemArrange(slot);
+  gemAuto(slot);
+  gemArrange(slot);
+  if (r.kind === 'shop') while (bagOf(slot).length > Math.max(1, freeSockets(slot)) && RUN_OPS.sell(slot, { b: 0 }));
   Run.changed();
 }
 // 電腦選下一間（p 在的那間）：先走沒去過的（密室打開了也會去），都去過就去王房；回傳要走的門

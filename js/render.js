@@ -1628,6 +1628,8 @@ const OBJ_LOOK = {
   shop: { col: '#4fd1ff', text: '商店', act: '按 E 逛商店' },
   relic: { col: '#ff8ad8', text: '遺物台', act: '按 E 拿遺物' },
 };
+// 密室照獎勵換字（台座上浮的東西也跟著換：OBJ_ART.relic）
+const SECRET_LOOK = { relic: OBJ_LOOK.relic, gem: { col: '#ff8ad8', text: '寶石', act: '按 E 拿寶石' }, upg: { col: '#ff8ad8', text: '強化', act: '按 E 強化一張牌' }, card: { col: '#ff8ad8', text: '牌', act: '按 E 拿牌' } };
 // 房間中間的東西長什麼樣：原點在物件底部中間，往上是負 y；used 用過了（寶箱打開、營火熄了…）
 const OBJ_ART = {
   chest(ctx, col, used) {
@@ -1661,12 +1663,17 @@ const OBJ_ART = {
     ctx.fillStyle = '#5e5650'; ctx.fillRect(-40, -38, 80, 10); ctx.strokeRect(-40, -38, 80, 10);
     for (const [x, s] of [[-14, 1], [14, -1]]) { const y = -62 - (used ? 0 : 5 * k * s); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x, y - 14); ctx.lineTo(x + 8, y); ctx.lineTo(x, y + 14); ctx.lineTo(x - 8, y); ctx.closePath(); ctx.fill(); ctx.stroke(); }
   },
-  relic(ctx, col, used, k) {
+  // 密室的台座：上面浮的東西照獎勵換（遺物光球、寶石、強化圖示、牌背），進門前就看得到
+  relic(ctx, col, used, k, room) {
     ctx.strokeStyle = INK; ctx.lineWidth = 3;
     ctx.fillStyle = '#6a625a'; ctx.fillRect(-14, -40, 28, 40); ctx.strokeRect(-14, -40, 28, 40);
     ctx.fillStyle = '#857c72'; ctx.fillRect(-22, -48, 44, 10); ctx.strokeRect(-22, -48, 44, 10);
     if (used) return;
-    const y = -70 - 5 * k; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, y, 11, 0, 7); ctx.fill(); ctx.stroke();
+    const y = -70 - 5 * k, prize = (room && room.prize) || 'relic';
+    if (prize === 'gem') { drawGem(ctx, -16, y - 16, 32, GEM_IDS[(room.seed || 0) % GEM_IDS.length], false); return; }
+    if (prize === 'upg') { gemPix(ctx, PX_UP2, -18, y - 18, 3, UPG_COL); return; }
+    if (prize === 'card') { drawCardBack(ctx, -16, y - 23, 32, 46); return; }
+    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, y, 11, 0, 7); ctx.fill(); ctx.stroke();
     ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.arc(-4, y - 4, 3, 0, 7); ctx.fill();
   },
 };
@@ -1799,12 +1806,12 @@ function drawRoom(ctx, room, me) {
   // 房間中間的東西：畫成看得出是什麼的物件（寶箱、攤子、營火…），從走道看過去就知道隔壁是什麼；用過的變暗
   const obj = ROOM_KINDS[room.kind].obj;
   if (obj && calm) {
-    const L = OBJ_LOOK[obj], used = objLeft(room, Net.mySlot) <= 0 && obj !== 'shop', cx = A.w / 2, cy = A.h / 2, k = 0.5 + 0.5 * Math.sin(W.t * 2.5);
+    const L = obj === 'relic' ? SECRET_LOOK[room.prize || 'relic'] : OBJ_LOOK[obj], used = objLeft(room, Net.mySlot) <= 0 && obj !== 'shop', cx = A.w / 2, cy = A.h / 2, k = 0.5 + 0.5 * Math.sin(W.t * 2.5);
     bigGlow(ctx, 'r' + room.id, 'loot', roomMid(room), cx, cy, L.col, 80, used ? 0.12 : 0.3 + 0.12 * k);
     ctx.globalAlpha = used ? 0.3 : 0.8; ctx.strokeStyle = L.col; ctx.lineWidth = 3; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -W.t * 20; ctx.beginPath(); ctx.arc(cx, cy, 70, 0, 7); ctx.stroke(); ctx.setLineDash([]);
     ctx.globalAlpha = used ? 0.55 : 1;
     const kq = Math.round(k * 6) / 6;
-    ctx.save(); upright(ctx, cx, cy); blit(ctx, spriteOf(`o|${obj}|${L.col}|${used ? 1 : 0}|${kq}`, 70, g => OBJ_ART[obj](g, L.col, used, kq)), cx, cy + 18); ctx.restore();
+    ctx.save(); upright(ctx, cx, cy); blit(ctx, spriteOf(`o|${obj}|${L.col}|${used ? 1 : 0}|${kq}|${room.prize || ''}|${room.seed || 0}`, 70, g => OBJ_ART[obj](g, L.col, used, kq, room)), cx, cy + 18); ctx.restore();
     ctx.globalAlpha = 1;
     // 自己在這間才寫字；走近了換成按鍵提示
     const near = mineHere && nearObj(me) && !RoomUI.on;

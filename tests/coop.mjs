@@ -132,7 +132,7 @@ await host.screenshot({ path: path.join(OUT, 'coop_房主畫面.png') });
 // 經驗：房主那邊打死一隻房間的怪剛好升級 → 隊友看到等級、經驗條、自己也排到一個拿牌
 const xp0 = await host.evaluate(() => { const e = W.enemies.find(x => !x.dead); if (!e) return null; e.xp = 1; Run.xp = xpNeed(Run.lv) - 0.01; e.hp = 1; hitEnemy(e, 99, 1, { ignoreShield: 1 }); return Run.lv; });
 await wait(700);
-const xpM = await mate.evaluate(() => [Run.lv, +Run.xp.toFixed(2), Run.offers[2].filter(o => o.k === 'card').length]);
+const xpM = await mate.evaluate(() => [Run.lv, +Run.xp.toFixed(2), Run.offers[2].filter(o => o.k === 'lvl').length]);
 check(xp0 === 1 && xpM[0] === 1 && xpM[2] === 1, '打怪升級 → 隊友那邊看到 Lv、經驗，自己也有一個拿牌：' + JSON.stringify(xpM));
 // 清完：兩邊都拿金幣
 await host.evaluate(() => { for (const e of W.enemies) { e.hp = 0; e.dead = true; } W.pending = []; { const r = fightRoom(); if (r) { r.step = ROOM_FLOW[r.kind].indexOf('waves'); W.stepOn = true; } } });
@@ -199,6 +199,10 @@ await wait(1200);
 const owe = await Promise.all([host.evaluate(() => [Run.floor, !!playerBySlot(2).go]), mate.evaluate(() => RoomUI.on)]);
 check(owe[0][0] === 0 && !owe[0][1] && owe[1], '隊友沒選遺物就踩洞 → 不會往下、隊友的選牌畫面跳出來：' + JSON.stringify(owe));
 await mate.evaluate(() => document.querySelector('[data-pick="0,0"]').click()); await wait(700);
+// 王還給強化一次：隊友在面板點一張牌，房主那邊那張牌強化了
+const upU = await mate.evaluate(() => { const el = document.querySelector('#panel .hand-row .card.pickable'); const u = el && +el.closest('[data-slot]').dataset.slot; if (el) el.click(); return u; }); await wait(700);
+const upd = await Promise.all([host.evaluate(u => [(deckOf(2).find(c => c.u === u) || {}).pw, Run.offers[2].length], upU), mate.evaluate(u => (deckOf(2).find(c => c.u === u) || {}).pw, upU)]);
+check(upU != null && upd[0][0] === 1 && upd[1] === 1 && upd[0][1] === 0, '王的強化：隊友點一張牌 → 兩邊那張都強化 1 次、獎勵選完：' + JSON.stringify([upU, upd]));
 await mate.evaluate(() => { RoomUI.close(); const p = Object.assign(playerBySlot(2), roomMid(myRoom())); p.askT = 0; });
 await wait(3600);
 const fl = await Promise.all([host, mate].map(pg => pg.evaluate(() => Run.floor + ':' + myRoom().kind)));

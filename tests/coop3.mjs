@@ -91,8 +91,8 @@ const bh = await m2.evaluate(() => ({ hp: W.boss && W.boss.maxhp, want: BOSSES.m
 check(bh.hp === bh.want, '3 人時蟲母的血量：' + JSON.stringify(bh));
 await host.evaluate(() => { W.boss.hp = 0; });
 await wait(800);
-// 跳洞的人要先把遺物選完（沒選踩洞會跳出選牌畫面）；2P、3P 沒選的跟著到下一層
-await host.evaluate(() => { while (Run.offers[1].length) runOp(1, { k: 'pick', n: 0, c: 0 }); RoomUI.close(); Object.assign(playerBySlot(1), roomMid(myRoom())); });
+// 跳洞的人要先把遺物選完（沒選踩洞會跳出選牌畫面）；2P、3P 沒選的跟著到下一層。王：遺物、強化（強化要指定一張牌）
+await host.evaluate(() => { for (let k = 0; k < 9 && Run.offers[1].length; k++) { const o = Run.offers[1][0], c = deckOf(1).find(canUpg); runOp(1, o.k === 'upg' ? { k: 'pick', n: 0, c: 0, u: c.u } : { k: 'pick', n: 0, c: 0 }); } RoomUI.close(); Object.assign(playerBySlot(1), roomMid(myRoom())); });
 await wait(3600);
 const fl = await Promise.all(all.map(pg => pg.evaluate(() => Run.floor + ':' + myRoom().kind)));
 check(fl.every(x => x === '1:start'), '房主跳進洞 → 三邊都到第 2 層：' + fl.join(','));

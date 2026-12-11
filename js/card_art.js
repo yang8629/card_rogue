@@ -431,4 +431,26 @@ function drawLocked(g, x, y, s, a, b) {
   gemPix(g, STAR, sx, sy, 1, GEM_BONE);
 }
 const pairURL = (a, b, s = 16) => GEM_URL[`P${a}${b}${s}`] ||= gemCv(s, g => drawLocked(g, 0, 0, s, a, b));
+// 強化圖示（火光橘、往上的箭頭，強化 1 次一層、2 次兩層）
+const PX_UP1 = ['............', '............', '............', '............', '.....XX.....', '....XXXX....', '...XXXXXX...', '..XXX..XXX..', '.XXX....XXX.', '.XX......XX.', '............', '............'];
+const PX_UP2 = ['.....XX.....', '....XXXX....', '...XXXXXX...', '..XXX..XXX..', '.XXX....XXX.', '.XX..XX..XX.', '....XXXX....', '...XXXXXX...', '..XXX..XXX..', '.XXX....XXX.', '.XX......XX.', '............'];
+const UPG_COL = '#FF8A3D';
+const upgURL = (n, sc = 1) => GEM_URL[`u${n}${sc}`] ||= gemCv(12 * sc, g => gemPix(g, n > 1 ? PX_UP2 : PX_UP1, 0, 0, sc, UPG_COL));
+// 牌背（畫面規範第五節，跟標題畫面那張一樣）：45° 斜格紋 #3B2C1F／#2C2016、墓底黑外框、銅框 #9F7F63、裡面一圈暗邊
+function drawCardBack(g, x, y, w, h) {
+  const st = Math.max(2, Math.round(w / 13)), fr = Math.max(1, Math.round(w / 32));
+  g.fillStyle = '#0a0705'; g.fillRect(x, y, w, h);
+  g.save(); g.beginPath(); g.rect(x + 1, y + 1, w - 2, h - 2); g.clip();
+  for (let k = -h; k < w + h; k += st) { g.fillStyle = (Math.round(k / st) & 1) ? '#2C2016' : '#3B2C1F'; g.beginPath(); g.moveTo(x + k, y + h); g.lineTo(x + k + st, y + h); g.lineTo(x + k + st + h, y); g.lineTo(x + k + h, y); g.fill(); }
+  g.restore();
+  g.fillStyle = '#9F7F63'; g.fillRect(x + 1, y + 1, w - 2, fr); g.fillRect(x + 1, y + h - 1 - fr, w - 2, fr); g.fillRect(x + 1, y + 1, fr, h - 2); g.fillRect(x + w - 1 - fr, y + 1, fr, h - 2);
+  g.fillStyle = '#2a1f16'; const i = 1 + fr; g.fillRect(x + i, y + i, w - 2 * i, fr); g.fillRect(x + i, y + h - i - fr, w - 2 * i, fr); g.fillRect(x + i, y + i, fr, h - 2 * i); g.fillRect(x + w - i - fr, y + i, fr, h - 2 * i);
+}
+const cardBackURL = (w = 64, h = 92) => GEM_URL[`back${w}`] ||= (() => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; drawCardBack(cv.getContext('2d'), 0, 0, w, h); return cv.toDataURL(); })();
+// 卡、格子上只寫一句短的（遊戲視覺 12-11）：拿掉括號裡的算法；還是太長就只留第一句。完整的在說明框
+const shortLine = s => { s = String(s).replace(/（[^）]*）/g, '').replace(/\([^)]*\)/g, '').trim(); return s.length > 16 ? s.split(/[，；。]/)[0] : s; };
+// 三塊接口色色條（商店的染色）
+const dyeURL = () => GEM_URL.dye ||= gemCv(56, g => { ['#E5484D', '#4FA3FF', '#FFC93D'].forEach((c, i) => { g.fillStyle = '#0a0705'; g.fillRect(6 + i * 16, 6, 14, 44); g.fillStyle = c; g.fillRect(7 + i * 16, 7, 12, 42); }); });
+// 金幣菱形（賣寶石）
+const coinURL = () => GEM_URL.coin ||= gemCv(24, g => gemPix(g, ['.....XX.....', '....XXXX....', '...XXXXXX...', '..XXXXXXXX..', '.XXXXXXXXXX.', 'XXXXXXXXXXXX', 'XXXXXXXXXXXX', '.XXXXXXXXXX.', '..XXXXXXXX..', '...XXXXXX...', '....XXXX....', '.....XX.....'], 0, 0, 2, '#ffd84d'));
 const hammerURL = () => GEM_URL.hammer ||= gemCv(24, g => gemPix(g, PX_HAMMER, 0, 0, 2, '#f3e6cc'));
