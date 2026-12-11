@@ -129,7 +129,7 @@ const fightAll = [];
 // 步驟 6（企劃要的證據）：輸在哪（房型＋第幾層）、受傷照怪的種類分、護甲擋掉多少、接力給隊友的連擊用掉幾層
 const TELE0 = {};
 // --probe（企劃 12-11：有守墓騎士那隊王打不到人，查原因）：王每招扣血／護甲吃掉、護甲從哪來、王的攻擊被無敵擋掉、每人傷害照來源拆
-const PB = { bossArm: {}, bossRaw: {}, armSrc: {}, block: {}, dmgSrc: {}, roarGame: [], strMax: {}, strSrc: {} }, PB_LAST = {};
+const PB = { bossArm: {}, bossRaw: {}, armSrc: {}, block: {}, dmgSrc: {}, roarGame: [], strMax: {}, strSrc: {}, cdCut: {}, rmbN: {}, rmbFast: {} }, PB_LAST = {};
 const stackAt = () => { const m = (new Error().stack || '').split('\n').map(l => l.match(/\b(sim|floor|cards|gems|relics|enemies|boss)\.js:(\d+)/)).find(Boolean); return m ? `${m[1]}.js:${m[2]}` : '?'; };
 const ARM_LINE = {}, INV_LINE = {}, HIT_LINE = {};   // 開局時照原始碼找：哪一行是哪種護甲／閃身無敵／傷害（行號會變，用內容認）
 const KEY_MOD = { '!': '收尾', '%': '架勢反擊', '^': '先手', '*': '重箭', '<': '倒影' };
@@ -196,6 +196,15 @@ for (let g = 0; g < N; g++) {
     const STR_LINE = { 'R0.str': '戰吼', rmbStr: '合成 傷害＋右鍵', armorStr: '合成 護甲被打光', mateStr: '合成 隊友倒地' }, SL = {};
     for (const [i, l] of require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'sim.js'), 'utf8').split('\n').entries()) for (const k in STR_LINE) if (l.includes('giveStr') && l.includes(k)) SL[`sim.js:${i + 1}`] = STR_LINE[k];
     g.__strSrc = (q, n) => { const at = stackAt(), S = PB.strSrc[q.char] = PB.strSrc[q.char] || {}, k = SL[at] || at; S[k] = (S[k] || 0) + n; };
+    // 右鍵冷卻被縮短：giveTo 標來源（充能＝給別人、回氣、合成 防禦＋右鍵、清冷卻），其他照改 cd 的那一行（收割）；每次右鍵開始記間隔
+    const CD_LINE = {}; for (const [i, l] of require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'sim.js'), 'utf8').split('\n').entries()) {
+      const k = `sim.js:${i + 1}`; if (/p\.cd = Math\.max\(0, p\.cd - dt\)/.test(l)) CD_LINE[k] = 'tick'; else if (/p\.cd = R0\.cd \*/.test(l)) CD_LINE[k] = 'start'; else if (/G\.regen\) giveTo/.test(l)) CD_LINE[k] = '回氣'; else if (/GF\.hurtCd/.test(l)) CD_LINE[k] = '合成 防禦＋右鍵'; else if (/reap/.test(l) && /p\.cd = 0/.test(l)) CD_LINE[k] = '收割（右鍵升級）'; }
+    let cdSrc = null; g.__cdSrc = (q, p, k) => { cdSrc = k === 'cdclear' ? '清冷卻（合成 右鍵＋幫隊友）' : q !== p ? '充能（隊友寶石）' : CD_LINE[stackAt()] || stackAt(); };
+    g.__cdEnd = () => { cdSrc = null; };
+    G.vm(`(() => { const o = giveTo; giveTo = function (q, p, g, v) { if (g === 'cd' || g === 'cdclear') __cdSrc(q, p, g); try { return o(q, p, g, v); } finally { __cdEnd(); } }; })()`);
+    for (const q of W.players) { let v = q.cd || 0, last = null, full = 0; Object.defineProperty(q, 'cd', { enumerable: true, configurable: true, get: () => v, set: n => { const at = cdSrc ? null : stackAt(), w = cdSrc || CD_LINE[at] || at;
+      if (w === 'start') { const N0 = PB.rmbN[q.char] = PB.rmbN[q.char] || {}, F = PB.rmbFast[q.char] = PB.rmbFast[q.char] || {}; N0[PB.gi] = (N0[PB.gi] || 0) + 1; if (last != null && W.t - last < full - 0.05) F[PB.gi] = (F[PB.gi] || 0) + 1; last = W.t; full = n; }
+      else if (n < v && w !== 'tick') { const C = PB.cdCut[q.char] = PB.cdCut[q.char] || {}; C[w] = (C[w] || 0) + (v - n); } v = n; } }); }
     g.__strRec = q => { const M = PB.strMax[q.char] = PB.strMax[q.char] || []; M[PB.gi] = Math.max(M[PB.gi] || 0, q.str); };   // 力量最高同時幾層（每局）
     G.vm(`(() => { const o = giveStr; giveStr = function (p, n, by) { if (p) __strSrc(p, n); o(p, n, by); if (p) __strRec(p); }; })()`);
     G.vm(`(() => { const o = hitEnemy; hitEnemy = function (e, base, slot, mods) { const t0 = e ? (e.taken || 0) : 0; const r = o(e, base, slot, mods); if (e && slot) __heRec(e, slot, t0); return r; }; })()`);
@@ -277,6 +286,8 @@ if (PROBE) {
   for (const [bn, K] of Object.entries(BOSSMV)) { const A = PB.bossArm[bn] || {}, R = PB.bossRaw[bn] || {}, f = v => ((v || 0) / N).toFixed(0);
     console.log(`[probe] ${bn}每一招（全隊，每局）打中的原始傷害→減傷吃掉／護甲吃掉／扣到血：` + Object.keys(R).sort((x, y) => R[y] - R[x]).map(k => `${k} ${f(R[k])}→${f(R[k] - (A[k] || 0) - (K[k] || 0))}／${f(A[k])}／${f(K[k])}`).join('、')); }
   for (const [ch, S] of Object.entries(PB.armSrc)) console.log(`[probe] 護甲（${ch}，每局）：擋掉 ${((ARMOR[ch] || 0) / N).toFixed(0)}；拿到 ` + Object.entries(S).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(v / N).toFixed(0)}`).join('、'));
+  for (const ch of new Set([...Object.keys(PB.cdCut), ...Object.keys(PB.rmbN)])) { const C = PB.cdCut[ch] || {}, n = PB.rmbN[ch] || {}, f = PB.rmbFast[ch] || {}, sum = o => Object.values(o).reduce((a, b) => a + b, 0);
+    console.log(`[probe] 右鍵冷卻被縮短（${ch}，每局秒）：` + (Object.entries(C).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(v / N).toFixed(1)}`).join('、') || '無') + `；右鍵每局 ${(sum(n) / N).toFixed(1)} 次、間隔不到原冷卻 ${(sum(f) / N).toFixed(1)} 次`); }
   for (const [ch, S] of Object.entries(PB.strSrc)) console.log(`[probe] 力量從哪來（${ch}，每局幾層）：` + Object.entries(S).map(([k, v]) => `${k} ${(v / N).toFixed(1)}`).join('、'));
   for (const [ch, M] of Object.entries(PB.strMax)) console.log(`[probe] 力量最高同時幾層（${ch}，每局）：${Array.from({ length: N }, (_, i) => M[i] || 0).join(' ')}`);
   console.log(`[probe] 每局戰吼給全隊的護甲：${Array.from({ length: N }, (_, i) => Math.round(PB.roarGame[i] || 0)).join(' ')}`);
