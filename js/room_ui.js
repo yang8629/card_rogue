@@ -363,7 +363,9 @@ const RoomUI = {
         res = `<div class="${ok ? '' : 'peek'}">${cardHTML(r, 'm', '', '', 'result', { where: '融合結果' })}</div>`;
         if (r.rc) lines.push(`<b class="good">特別配方！融出「${RECIPES[r.rc].name}」</b>`);
         const sg = !r.rc && r.fu[(main.fu || []).length].g;   // 接縫兩顆寶石：融之前先寫會合成什麼
-        if (sg && sg.length === 2) lines.push(`<span class="gpair"><img src="${pairURL(sg[0], sg[1], 16)}" alt="">寶石合成：${esc(pairText(sg[0], sg[1]))}</span>`);
+        // 合成預覽：主牌右頭那顆 ＋ 副牌左頭那顆 → 合成那顆（鎖住的樣子），後面接說明；只有一顆畫那顆＋照留
+        if (sg && sg.length === 2) lines.push(`<span class="gpair"><img src="${gemURL(sg[0], 32)}" alt=""><b>＋</b><img src="${gemURL(sg[1], 32)}" alt=""><b>→</b><img src="${pairURL(sg[0], sg[1], 32)}" alt="">寶石合成：${esc(pairText(sg[0], sg[1]))}</span>`);
+        else if (sg && sg.length === 1) lines.push(`<span class="gpair"><img src="${lockedURL(sg[0], 32)}" alt=""><b>照留</b></span>`);
         else if (ok) { this.fusePrev = r; h2 = `<div class="fuse-how"><canvas class="fuse-anim" width="1240" height="400"></canvas><ol>${[r, ...r.fu].map((x, i) => `<li>${i ? `<b class="lk" style="--lc:${LAP_ICON[x.col[0]].c}">${LINKS[x.col[0]].name}</b>` : '先出'}<b>${CARDS[x.id].name}</b></li>`).join('')}</ol></div>`; }
       } else if (sel[1]) { const bad = CARDS[main.id].copy || CARDS[sub.id].copy ? '照抄的牌不能融' : hasFx(cardDef(main), 'nock') ? '搭箭不出手，不能當主牌' : ''; lines.push(bad ? `<span class="bad">${bad}</span>` : '選一種接法'); }   // 還沒選接法：一般骨白字
     }
