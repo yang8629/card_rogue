@@ -2272,11 +2272,11 @@ function drawMyPanel(ctx, me) {
 // 狀態列：每種加成、弱化一個像素圖示（圖示照狀態的顏色，底一律石板），右下角疊幾層、有時間的底下一條倒數；新狀態加一列就好
 //   n：層數（沒有就只看時間）；t：剩幾秒（沒有就不畫倒數）；px：8×8 圖示
 const STATUS_S = 24;
-const STATUS_HUD = {
+const STATUS_HUD = {   // n 層數、t 剩幾秒、T 倒數條的總長（沒寫＝這次上狀態時的秒數）
   // 打完一輪的層數（排最前面、沒有倒數條）：紅層＝雙箭頭（這間房喘變短），黃層＝爆開的星（存給下一次黃的一組）
   lapR: { n: p => p.lapR, px: ['X...X...', 'XX..XX..', '.XX..XX.', '..XX..XX', '..XX..XX', '.XX..XX.', 'XX..XX..', 'X...X...'] },
   lapY: { n: p => p.lapY, px: ['...X....', 'X..X..X.', '.X.X.X..', '..XXX...', 'XXXXXXX.', '..XXX...', '.X.X.X..', 'X..X..X.'] },
-  str: { n: p => p.str, t: p => p.strT, px: ['...XX...', '..XXXX..', '.XXXXXX.', 'XXXXXXXX', '..XXXX..', '..XXXX..', '..XXXX..', '..XXXX..'] },
+  str: { n: p => p.str, t: p => p.strT, T: () => CFG.STATUS.str.dur, px: ['...XX...', '..XXXX..', '.XXXXXX.', 'XXXXXXXX', '..XXXX..', '..XXXX..', '..XXXX..', '..XXXX..'] },
   armor: { n: p => Math.ceil(p.armor || 0), px: ['.XXXXXX.', 'XXXXXXXX', 'XXXXXXXX', 'XXXXXXXX', '.XXXXXX.', '.XXXXXX.', '..XXXX..', '...XX...'] },
   vuln: { t: p => p.vuln, px: ['.XXX.XX.', 'XXXX.XXX', 'XXX.XXXX', 'XXXX.XXX', '.XX.XXX.', '.XXX.XX.', '..X.XX..', '...XX...'] },
   weak: { t: p => p.weak, px: ['..XXXX..', '..XXXX..', '..XXXX..', '..XXXX..', 'XXXXXXXX', '.XXXXXX.', '..XXXX..', '...XX...'] },
@@ -2302,7 +2302,7 @@ function drawStatusIcons(ctx, p, x, y, s, max) {
     ctx.imageSmoothingEnabled = false; ctx.drawImage(statusIcon(k), x0 + (s - is) / 2, y + (s - is) / 2, is, is); ctx.imageSmoothingEnabled = true;
     if (n > 0) { ctx.font = `900 ${s > 20 ? 11 : 9}px ${GAME_FONT}`; ctx.textAlign = 'right'; ctx.lineWidth = 3; ctx.strokeStyle = '#0d0a07'; ctx.strokeText(n, x0 + s + 1, y + s - 3); ctx.fillStyle = '#f3e6cc'; ctx.fillText(n, x0 + s + 1, y + s - 3); }
     if (t > 0) {
-      if (!(STATUS_TMAX[key] >= t)) STATUS_TMAX[key] = t;
+      if (S.T) STATUS_TMAX[key] = S.T(); else if (!(STATUS_TMAX[key] >= t)) STATUS_TMAX[key] = t;   // 力量每次各自計時：t＝最早掉的那一次，掉了就接下一次
       ctx.fillStyle = '#16100c'; ctx.fillRect(x0, y + s + 1, s, 2); ctx.fillStyle = STATUS_C[k]; ctx.fillRect(x0, y + s + 1, s * t / STATUS_TMAX[key], 2);
     } else delete STATUS_TMAX[key];
   });

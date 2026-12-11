@@ -129,7 +129,7 @@ const fightAll = [];
 // 步驟 6（企劃要的證據）：輸在哪（房型＋第幾層）、受傷照怪的種類分、護甲擋掉多少、接力給隊友的連擊用掉幾層
 const TELE0 = {};
 // --probe（企劃 12-11：有守墓騎士那隊王打不到人，查原因）：王每招扣血／護甲吃掉、護甲從哪來、王的攻擊被無敵擋掉、每人傷害照來源拆
-const PB = { bossArm: {}, bossRaw: {}, armSrc: {}, block: {}, dmgSrc: {}, roarGame: [] }, PB_LAST = {};
+const PB = { bossArm: {}, bossRaw: {}, armSrc: {}, block: {}, dmgSrc: {}, roarGame: [], strMax: {}, strSrc: {} }, PB_LAST = {};
 const stackAt = () => { const m = (new Error().stack || '').split('\n').map(l => l.match(/\b(sim|floor|cards|gems|relics|enemies|boss)\.js:(\d+)/)).find(Boolean); return m ? `${m[1]}.js:${m[2]}` : '?'; };
 const ARM_LINE = {}, INV_LINE = {}, HIT_LINE = {};   // 開局時照原始碼找：哪一行是哪種護甲／閃身無敵／傷害（行號會變，用內容認）
 const KEY_MOD = { '!': '收尾', '%': '架勢反擊', '^': '先手', '*': '重箭', '<': '倒影' };
@@ -193,6 +193,11 @@ for (let g = 0; g < N; g++) {
       cur = !d ? null : /^rmb/.test(m.key) ? `右鍵${G.CHARS[p.char].rmb.name}` : (f && G.CARDS[f.id] ? G.CARDS[f.id].name : m.key) + (mods.length ? `（${mods.join('、')}）` : ''); try { return h0(p, m); } finally { cur = null; } };
     const he = G.vm('hitEnemy');
     g.__heRec = (e, slot, t0) => { const q = W.players.find(x => x.slot === slot); if (!q) return; const v = (e.taken || 0) - t0; if (!(v > 0)) return; const D = PB.dmgSrc[q.char] = PB.dmgSrc[q.char] || {}, at = cur ? null : stackAt(), k0 = cur || HIT_LINE[at] || at, k = k0 === '右鍵震' ? ({ ram: '右鍵衝撞（震一圈）', leap: '右鍵跳劈（落地）' }[G.CHARS[q.char].rmb.kind] || '右鍵震') : k0; D[k] = (D[k] || 0) + v; };
+    const STR_LINE = { 'R0.str': '戰吼', rmbStr: '合成 傷害＋右鍵', armorStr: '合成 護甲被打光', mateStr: '合成 隊友倒地' }, SL = {};
+    for (const [i, l] of require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'sim.js'), 'utf8').split('\n').entries()) for (const k in STR_LINE) if (l.includes('giveStr') && l.includes(k)) SL[`sim.js:${i + 1}`] = STR_LINE[k];
+    g.__strSrc = (q, n) => { const at = stackAt(), S = PB.strSrc[q.char] = PB.strSrc[q.char] || {}, k = SL[at] || at; S[k] = (S[k] || 0) + n; };
+    g.__strRec = q => { const M = PB.strMax[q.char] = PB.strMax[q.char] || []; M[PB.gi] = Math.max(M[PB.gi] || 0, q.str); };   // 力量最高同時幾層（每局）
+    G.vm(`(() => { const o = giveStr; giveStr = function (p, n, by) { if (p) __strSrc(p, n); o(p, n, by); if (p) __strRec(p); }; })()`);
     G.vm(`(() => { const o = hitEnemy; hitEnemy = function (e, base, slot, mods) { const t0 = e ? (e.taken || 0) : 0; const r = o(e, base, slot, mods); if (e && slot) __heRec(e, slot, t0); return r; }; })()`);
   }
   // 連擊：每人存的層數記下是誰給的（self 或給的人），用掉（chainGo）時算給的人的
@@ -272,6 +277,8 @@ if (PROBE) {
   for (const [bn, K] of Object.entries(BOSSMV)) { const A = PB.bossArm[bn] || {}, R = PB.bossRaw[bn] || {}, f = v => ((v || 0) / N).toFixed(0);
     console.log(`[probe] ${bn}每一招（全隊，每局）打中的原始傷害→減傷吃掉／護甲吃掉／扣到血：` + Object.keys(R).sort((x, y) => R[y] - R[x]).map(k => `${k} ${f(R[k])}→${f(R[k] - (A[k] || 0) - (K[k] || 0))}／${f(A[k])}／${f(K[k])}`).join('、')); }
   for (const [ch, S] of Object.entries(PB.armSrc)) console.log(`[probe] 護甲（${ch}，每局）：擋掉 ${((ARMOR[ch] || 0) / N).toFixed(0)}；拿到 ` + Object.entries(S).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(v / N).toFixed(0)}`).join('、'));
+  for (const [ch, S] of Object.entries(PB.strSrc)) console.log(`[probe] 力量從哪來（${ch}，每局幾層）：` + Object.entries(S).map(([k, v]) => `${k} ${(v / N).toFixed(1)}`).join('、'));
+  for (const [ch, M] of Object.entries(PB.strMax)) console.log(`[probe] 力量最高同時幾層（${ch}，每局）：${Array.from({ length: N }, (_, i) => M[i] || 0).join(' ')}`);
   console.log(`[probe] 每局戰吼給全隊的護甲：${Array.from({ length: N }, (_, i) => Math.round(PB.roarGame[i] || 0)).join(' ')}`);
   for (const [bn, B] of Object.entries(PB.block)) console.log(`[probe] ${bn}的攻擊被無敵擋掉（每局次數）：` + Object.entries(B).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(v / N).toFixed(1)}`).join('、'));
   for (const [ch, D] of Object.entries(PB.dmgSrc)) { const tot = Object.values(D).reduce((a, b) => a + b, 0); console.log(`[probe] 傷害來源（${ch}，每局 ${(tot / N).toFixed(0)}）：` + Object.entries(D).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(v / N).toFixed(0)}`).join('、')); }

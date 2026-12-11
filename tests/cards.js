@@ -576,7 +576,7 @@ const MODE_TESTS = {
 {
   const S = arena(['blade', 'blade']), G = S.G, { p, Run, W } = S, q = W.players[1], V = G.CFG.GEM.per, K = G.CFG.GEM.combo, R = G.vm('RUN_OPS'), st = (slot = 1) => G.vm('gemStats')(slot);
   const fused = (slot, ...pairs) => { Run.decks[slot] = [Object.assign(card(G, 'slash'), { e: ['-', '-'], fu: pairs.map(g => ({ id: 'slash', tr: [], col: 'R', g })) })]; return Run.decks[slot][0]; };
-  const reset = () => { for (const x of [p, q]) Object.assign(x, { str: 0, armor: 0, inv: 0, dInv: 0, cd: 0, hp: x.maxhp, down: false, gone: false, room: p.room, act: null, combo: null }); q.x = p.x + 60; q.y = p.y; Run.decks[2] = [card(G, 'slash')]; };
+  const reset = () => { for (const x of [p, q]) Object.assign(x, { str: 0, strT: 0, strL: [], armor: 0, inv: 0, dInv: 0, cd: 0, hp: x.maxhp, down: false, gone: false, room: p.room, act: null, combo: null }); q.x = p.x + 60; q.y = p.y; Run.decks[2] = [card(G, 'slash')]; };
   fused(1, ['hp', 'hp']); ok(`同一類合成：血量上限 ${V.hp}＋${V.hp} → ×${G.CFG.GEM.same}`, Math.abs(st().hp - (V.hp * 2) * G.CFG.GEM.same) < 1e-9, st().hp);
   fused(1, ['hp', 'def']); ok(`同一類不同種：血量上限 ${V.hp * G.CFG.GEM.same}、防禦 ${V.def * G.CFG.GEM.same}`, Math.abs(st().hp - V.hp * 1.2) < 1e-9 && Math.abs(st().def - V.def * 1.2) < 1e-9 && !Object.keys(st().fx).length, [st().hp, st().def]);
   fused(1, ['speed', 'def']); ok('不同類：兩顆照留＋新效果', st().def === V.def && Math.abs(st().speed - V.speed) < 1e-9 && st().fx.dashInv === 1, JSON.stringify(st().fx));
@@ -607,9 +607,10 @@ const MODE_TESTS = {
   // 8. 傷害＋右鍵：右鍵打中幾隻怪力量 +幾層（一次最多 3）
   { reset(); fused(1, ['str', 'rmbcd']); const es = [0, 1, 2, 3, 4].map(k => foe(G, p.x + 30, p.y - 20 + k * 10));
     G.vm('ACT_APPLY').hit(p, { key: 'rmb', ids: es.map(e => e.id), a: 0 }); ok(`合成（傷害＋右鍵）：右鍵打中 5 隻 → 力量 +${K.rmbStrMax} 層`, p.str === K.rmbStrMax, p.str); for (const e of es) e.dead = true; }
-  // 力量最多 CFG.STATUS.str.max 層：到頂再拿只重新計時
-  { reset(); const M = G.CFG.STATUS.str.max; p.str = M - 1; p.strT = 1; G.vm('giveStr')(p, 3, 1); const a = p.str, t = p.strT; G.vm('giveStr')(p, 2, 1);
-    ok(`力量最多 ${M} 層（到頂再拿只重新計時）`, a === M && p.str === M && t === G.CFG.STATUS.str.dur, [a, p.str, t]); }
+  // 力量每次拿到各自計時
+  { reset(); const T = G.CFG.STATUS.str.dur, up = s => { for (let i = 0; i < s * 60; i++) G.vm('worldUpdate')(1 / 60); };
+    G.vm('giveStr')(p, 2, 1); up(6); G.vm('giveStr')(p, 2, 1); const a = [p.str, +p.strT.toFixed(1)]; up(4.5); const b = [p.str, +p.strT.toFixed(1)]; up(6); const c = p.str;
+    ok(`力量每次各自計時 ${T} 秒（不設上限；到時間只扣那一次）`, a[0] === 4 && Math.abs(a[1] - (T - 6)) < 0.1 && b[0] === 2 && Math.abs(b[1] - (T - 4.5)) < 0.2 && c === 0, [a, b, c]); }
   // 9. 傷害＋幫隊友：附近隊友倒地，自己力量 +2
   { reset(); Run.decks[1] = [card(G, 'slash')]; fused(2, ['str', 'guard']); p.hp = 1; G.vm('hurtPlayer')(p, 999, null); ok(`合成（傷害＋幫隊友）：${G.CFG.CARD.giftR} 內隊友倒地，自己力量 +${K.mateDownStr} 層`, q.str === K.mateDownStr, q.str); }
   // 10. 右鍵＋幫隊友：救起隊友兩人右鍵冷卻清掉
@@ -939,13 +940,13 @@ const UP_TESTS = {
 // 牌上的數字＝真的打出去的傷害：每一種加成（重箭、力量、連擊、甲擊）有／沒有，都拿牌上寫的跟實際打到怪扣的血比
 {
   const realOf = (team, id, set) => {
-    const S = arena([team]), c = S.G.vm('baseCard')(id); set(S.p);
+    const S = arena([team]), c = S.G.vm('baseCard')(id); set(S.p, S.G);
     const shown = S.G.vm('realDmg')(c, true, S.p, true), base = S.G.vm('realDmg')(c, false), e = foe(S.G, 680, 500);
     return { shown, base, real: firstHit(S, c, e, 0) };
   };
   const CASES = [
     ['重箭（強弓自己一張＝最後一張）', 'gunner', 'aimshot', () => {}],
-    ['力量 +2', 'blade', 'heavy', p => { p.str = 2; p.strT = 9; }],
+    ['力量 +2', 'blade', 'heavy', (p, G) => G.vm('giveStr')(p, 2, p.slot)],
     ['存了 3 層連擊', 'blade', 'heavy', p => { p.chain = 3; }],
     ['甲擊，身上 20 護甲', 'guard', 'crush', p => { p.armor = 20; }],
     ['什麼都沒有', 'blade', 'heavy', () => {}],

@@ -28,7 +28,7 @@ function worldStart(roster) {
       slot: r.slot, name: r.name, char: ch, color: CFG.COLORS[(r.slot - 1) % CFG.COLORS.length],
       x: A.w / 2 + (i - (n - 1) / 2) * 70, y: A.h / 2 + 120, r: CFG.PLAYER.r, aim: -Math.PI / 2, aimX: A.w / 2, aimY: 0,
       vx: 0, vy: 0, kx: 0, ky: 0, dashT: 0, dashCd: 0, dInv: 0, inv: 1, hp: C.hp, maxhp: C.hp, down: false, rev: 0, gone: false,
-      str: 0, strT: 0, strBy: 0, armor: 0, cd: 0, act: null,
+      str: 0, strT: 0, strBy: 0, strL: [], armor: 0, cd: 0, act: null,
       // 牌（自己電腦）：牌堆、被打中換來的下一張（反擊架式）、打中後再出手的那幾段、問門的冷卻
       pile: [], guardNext: 0, later: [], nock: 0, load: 0, askT: 0, idle: 0, lcd: 0, lcdMax: 0,   // idle：多久沒翻牌（停手回到第一張）；lcd：左鍵還要等幾秒
       combo: null, lapR: 0, lapY: 0,   // 正在出的一招（startCard）；打完一輪存的層數（紅：喘的時間變短、黃：下一組加傷害），換房間歸零
@@ -377,10 +377,16 @@ function realDmg(c, last, p, next, why) {
   if (why && might) why.push(`力量寶石 +${might}`);
   return d.dmg + ev.add + str + might;
 }
-function giveStr(p, n, by) {   // 所有給力量的地方都走這裡：最多 S.str.max 層，到頂只重新計時
-  const got = Math.max(0, Math.min(n, S.str.max - p.str));
-  p.str += got; p.strT = S.str.dur; p.strBy = by;
-  if (W.stats[by]) W.stats[by].status.str += got;
+// 力量：所有給力量的地方都走 giveStr。每次拿到的層數各自計時（strL：[{ n, t }]），到時間只扣那一次的；
+//   p.str＝加總、p.strT＝最早掉的那一次還剩幾秒（同步、畫倒數條用）、strBy＝最近一次給的人
+function giveStr(p, n, by) {
+  if (!(n > 0)) return;
+  (p.strL = p.strL || []).push({ n, t: S.str.dur }); p.strBy = by; syncStr(p);
+  if (W.stats[by]) W.stats[by].status.str += n;
+}
+function syncStr(p) {
+  p.str = p.strL.reduce((a, L) => a + L.n, 0); p.strT = p.strL.length ? Math.min(...p.strL.map(L => L.t)) : 0;
+  if (!p.str) p.strBy = 0;
 }
 
 // ---------- 套用玩家的招（房主） ----------
@@ -1108,7 +1114,7 @@ function worldUpdate(dt) {
   W.t += dt;
   for (const p of W.players) {
     p.inv = Math.max(0, p.inv - dt);
-    if (p.strT > 0) { p.strT -= dt; if (p.strT <= 0) { p.str = 0; p.strBy = 0; } }
+    if (p.strL && p.strL.length) { for (const L of p.strL) L.t -= dt; p.strL = p.strL.filter(L => L.t > 0); syncStr(p); }   // 隊友電腦沒有 strL：str／strT 照快照
   }
   updateRoom(dt);
   updateStatuses(dt);
