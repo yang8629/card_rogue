@@ -607,6 +607,9 @@ const MODE_TESTS = {
   // 8. 傷害＋右鍵：右鍵打中幾隻怪力量 +幾層（一次最多 3）
   { reset(); fused(1, ['str', 'rmbcd']); const es = [0, 1, 2, 3, 4].map(k => foe(G, p.x + 30, p.y - 20 + k * 10));
     G.vm('ACT_APPLY').hit(p, { key: 'rmb', ids: es.map(e => e.id), a: 0 }); ok(`合成（傷害＋右鍵）：右鍵打中 5 隻 → 力量 +${K.rmbStrMax} 層`, p.str === K.rmbStrMax, p.str); for (const e of es) e.dead = true; }
+  // 力量最多 CFG.STATUS.str.max 層：到頂再拿只重新計時
+  { reset(); const M = G.CFG.STATUS.str.max; p.str = M - 1; p.strT = 1; G.vm('giveStr')(p, 3, 1); const a = p.str, t = p.strT; G.vm('giveStr')(p, 2, 1);
+    ok(`力量最多 ${M} 層（到頂再拿只重新計時）`, a === M && p.str === M && t === G.CFG.STATUS.str.dur, [a, p.str, t]); }
   // 9. 傷害＋幫隊友：附近隊友倒地，自己力量 +2
   { reset(); Run.decks[1] = [card(G, 'slash')]; fused(2, ['str', 'guard']); p.hp = 1; G.vm('hurtPlayer')(p, 999, null); ok(`合成（傷害＋幫隊友）：${G.CFG.CARD.giftR} 內隊友倒地，自己力量 +${K.mateDownStr} 層`, q.str === K.mateDownStr, q.str); }
   // 10. 右鍵＋幫隊友：救起隊友兩人右鍵冷卻清掉

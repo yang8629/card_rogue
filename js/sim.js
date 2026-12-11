@@ -377,9 +377,10 @@ function realDmg(c, last, p, next, why) {
   if (why && might) why.push(`力量寶石 +${might}`);
   return d.dmg + ev.add + str + might;
 }
-function giveStr(p, n, by) {
-  p.str += n; p.strT = S.str.dur; p.strBy = by;
-  if (W.stats[by]) W.stats[by].status.str += n;
+function giveStr(p, n, by) {   // 所有給力量的地方都走這裡：最多 S.str.max 層，到頂只重新計時
+  const got = Math.max(0, Math.min(n, S.str.max - p.str));
+  p.str += got; p.strT = S.str.dur; p.strBy = by;
+  if (W.stats[by]) W.stats[by].status.str += got;
 }
 
 // ---------- 套用玩家的招（房主） ----------

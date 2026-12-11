@@ -2,12 +2,12 @@
 //   平靜的房間：電腦把能做的都做掉（runAuto：拿牌、遺物、融合、休息、商店），然後選一個門走（autoDoor：先走沒去過的，都去過就去王房）
 //   一半的機會去打開密室的裂牆
 //   印出：通關幾局、打多久、走過的房間、升到幾級、每人最後的牌組和遺物、每種牌翻到幾次、一招的統計（幾張、紅藍黃、斷招、打完一輪）
-//   node smoke.js [--n=5] [--team=blade,alch,guard] [--elite=lich]（--elite：每層的精英都換成這一隻，看打不打得過）
+//   node smoke.js [--n=5] [--team=blade,alch,guard] [--elite=lich] [--probe] [--growth]（--elite：每層的精英都換成這一隻，看打不打得過；--growth：每次升級選完印整副牌每秒傷害表）
 //   電腦不太會躲，真人應該比較強；這裡只看「跑得完、數字合理」
 'use strict';
 const { loadGame } = require('./load');
 const args = Object.fromEntries(process.argv.slice(2).map(a => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v === undefined ? true : v]; }));
-const PROBE = !!args.probe, OLD_DODGE = !!args.olddodge, N = Number(args.n || 5), TEAM = String(args.team || 'blade,alch,guard').split(','), DT = 1 / 60;
+const GROWTH = !!args.growth, PROBE = !!args.probe, OLD_DODGE = !!args.olddodge, N = Number(args.n || 5), TEAM = String(args.team || 'blade,alch,guard').split(','), DT = 1 / 60;
 
 // 下一張牌打多遠（牌堆還沒翻過就用 80）
 function nextRange(G, p) {
@@ -108,7 +108,10 @@ function calm(G, crack, p) {
   for (const q of W.players) if (!q.gone && q.room === from && !q.down) { q.x = e.x; q.y = e.y; G.applyAct(q, { k: 'door', d, x: e.x, y: e.y }); }
 }
 
+// 整副牌每秒傷害（跟 value.js 同算法：遊戲的 deckLap）
+const growRec = (G, slot, i) => { const p = G.W.players.find(q => q.slot === slot); if (!p) return; const R = GROW[p.char] = GROW[p.char] || []; (R[i] = R[i] || []).push(G.vm('deckLap')(slot).dps); };
 const G0 = loadGame();
+for (const c of TEAM) if (!G0.CHARS[c]) throw new Error(`--team 沒有這個角色：${c}（有 ${Object.keys(G0.CHARS).join(',')}）`);
 // 一招的統計：每間打架的房打完幾輪、紅的層數進房後幾秒疊滿、黃一組打出最大的數字
 const CS = { combos: 0, cards: 0, seams: { R: 0, B: 0, Y: 0 }, brk: { dash: 0, rmb: 0 }, blueDash: 0, endCol: {} }, roomLaps = [], redFull = [];
 let ymax = 0;
@@ -131,6 +134,7 @@ const stackAt = () => { const m = (new Error().stack || '').split('\n').map(l =>
 const ARM_LINE = {}, INV_LINE = {}, HIT_LINE = {};   // 開局時照原始碼找：哪一行是哪種護甲／閃身無敵／傷害（行號會變，用內容認）
 const KEY_MOD = { '!': '收尾', '%': '架勢反擊', '^': '先手', '*': '重箭', '<': '倒影' };
 const LOSS = {}, HURT = {}, ARMOR = {}, RALLY = {}, BOSSMV = {}, BUR = [];   // BUR：巨蟲鑽地打中的每一次 [圈出現時離圈心, 打中時離圈心, 那時衝刺還在冷卻嗎]   // BOSSMV[王][招] 全隊被打掉的血   // HURT[角色][怪] 扣的血；ARMOR[角色] 護甲吃掉的；RALLY[給的人角色] = { given, used }
+const GROW = {}, growAt = {};   // --growth：GROW[角色][第幾次升級] = [整副牌每秒傷害…]（0＝開局）；growAt[slot]＝這局升級幾次了
 const eliteRec = {};   // 精英：[打贏, 死在牠手上]
 for (let g = 0; g < N; g++) {
   const G = loadGame(), { W, Run } = G; PB.gi = g;
@@ -138,6 +142,7 @@ for (let g = 0; g < N; g++) {
     O.fuse = (slot, op) => { const ok = fz(slot, op); if (ok) { FZ.at.fusion++; col(op); } return ok; };
     const pk = O.pick, by = O.buy, sl = O.sell, rm = O.remove;
     O.pick = (slot, op) => { const o = (Run.offers[slot] || [])[op.n], c = o && o.list && o.list[op.c], ok = pk(slot, op);
+      if (ok && o && o.k === 'lvl' && GROWTH) growRec(G, slot, ++growAt[slot]);
       if (ok && o && o.k === 'lvl') { for (const x of o.list) EC.shown[x.t] = (EC.shown[x.t] || 0) + 1; if (c) EC.chose[c.t] = (EC.chose[c.t] || 0) + 1; }
       if (ok && ((o && o.k === 'upg' && op.c !== -1) || (c && c.t === 'upg'))) EC.upg++; return ok; };
     O.buy = (slot, op) => { const r = G.vm('roomOfSlot')(slot), S = r && Run.shops[r.id], it = S && (op.w != null ? S.wares[op.w] : op.g != null ? S.goods[slot][op.g] : S.cards[slot][op.n]), ok = by(slot, op);
@@ -148,6 +153,7 @@ for (let g = 0; g < N; g++) {
     O.rest = (slot, op) => { const ok = rs(slot, op); if (ok) { FZ.rest[op.v]++; if (op.v === 'fuse') { FZ.at.rest++; col(op); } } return ok; }; }
   if (args.elite) for (const F of G.CFG.FLOORS) F.elites = [args.elite];
   G.worldStart(TEAM.map((c, i) => ({ slot: i + 1, name: c, char: c })));
+  if (GROWTH) for (const p of W.players) { growAt[p.slot] = 0; growRec(G, p.slot, 0); }
   for (const k in TELE0) delete TELE0[k];
   // 受傷：包一層 hurtPlayer（遊戲程式不用改；vm 裡頂層的 function 呼叫時照名字找，換掉就全部走這裡）
   G.vm('globalThis').__hurtRec = (p, src, hp0, arm0) => {
@@ -177,7 +183,8 @@ for (let g = 0; g < N; g++) {
       if (/p\.dashT = D\.time/.test(l)) INV_LINE[k] = '衝刺'; else if (/p\.dInv = Math\.max\(p\.dInv, dur \+ 0\.1\)/.test(l)) INV_LINE[k] = '右鍵衝過去'; else if (/^\s*lunge:/.test(l)) INV_LINE[k] = '突進（特性）';
       else if (/^\s*parry:/.test(l)) INV_LINE[k] = '撥刀（特性）'; else if (/begin: \(p, d\) => \{ p\.dInv/.test(l)) INV_LINE[k] = '架勢起手'; else if (/guardNext = 0/.test(l)) INV_LINE[k] = '反擊架式（遺物）';
       if (/hitEnemy\(e, dmg, by, \{ stun, heavy/.test(l)) HIT_LINE[k] = '把怪撞到牆'; else if (/hitEnemy\(e, n \* per/.test(l)) HIT_LINE[k] = '右鍵引爆毒'; else if (/L\.dmg \+ extra/.test(l)) HIT_LINE[k] = '丟的瓶子落地';
-      else if (/D\.quakeDmg/.test(l)) HIT_LINE[k] = '震地'; else if (/dmg \* K\.share/.test(l)) HIT_LINE[k] = '電傳到旁邊的怪'; else if (/D\.blast\)/.test(l)) HIT_LINE[k] = '右鍵炸飛'; });
+      else if (/D\.quakeDmg/.test(l)) HIT_LINE[k] = '右鍵震'; else if (/dmg \* K\.share/.test(l)) HIT_LINE[k] = '電傳到旁邊的怪'; else if (/D\.blast\)/.test(l)) HIT_LINE[k] = '右鍵炸飛';
+      else if (/hitEnemy\(e, R0\.dmg, p\.slot, \{ ignoreShield: 1, stun: R0\.hold/.test(l)) HIT_LINE[k] = '右鍵鏟起'; else if (/R0\.pryDmg/.test(l)) HIT_LINE[k] = '右鍵撬王'; else if (/wallDmg: R0\.wallDmg, wallStun: R0\.wallStun, pile/.test(l)) HIT_LINE[k] = '右鍵拋出'; });
     for (const q of W.players) { let v = q.dInv || 0; Object.defineProperty(q, 'dInv', { enumerable: true, configurable: true, get: () => v, set: n => { if (n > v) { const at = stackAt(); q.__invSrc = INV_LINE[at] || at; } v = n; } }); }
     for (const q of W.players) { let v = q.armor || 0; Object.defineProperty(q, 'armor', { enumerable: true, configurable: true, get: () => v, set: n => { if (n > v) { const at = stackAt(), S = PB.armSrc[q.char] = PB.armSrc[q.char] || {}, k = ARM_LINE[at] || at; S[k] = (S[k] || 0) + (n - v); if (/戰吼/.test(k)) PB.roarGame[PB.gi] = (PB.roarGame[PB.gi] || 0) + (n - v); } v = n; } }); }
     // 傷害來源：牌打中（ACT_APPLY.hit 帶的招式：牌名、右鍵）＋其他照呼叫 hitEnemy 的那一行
@@ -185,7 +192,7 @@ for (let g = 0; g < N; g++) {
     AA.hit = (p, m) => { const d = G.vm('moveDef')(p, m.key); const x = G.vm('KEY_RE').exec(String(m.key)), c = x && G.vm('findCard')(p.slot, +x[1]), f = c && (x[2] != null ? (c.fu || [])[+x[2]] : c), mods = x ? [...x[5]].map(ch => KEY_MOD[ch]).filter(Boolean).concat(x[4] != null ? ['蓄力'] : []) : [];
       cur = !d ? null : /^rmb/.test(m.key) ? `右鍵${G.CHARS[p.char].rmb.name}` : (f && G.CARDS[f.id] ? G.CARDS[f.id].name : m.key) + (mods.length ? `（${mods.join('、')}）` : ''); try { return h0(p, m); } finally { cur = null; } };
     const he = G.vm('hitEnemy');
-    g.__heRec = (e, slot, t0) => { const q = W.players.find(x => x.slot === slot); if (!q) return; const v = (e.taken || 0) - t0; if (!(v > 0)) return; const D = PB.dmgSrc[q.char] = PB.dmgSrc[q.char] || {}, at = cur ? null : stackAt(), k = cur || HIT_LINE[at] || at; D[k] = (D[k] || 0) + v; };
+    g.__heRec = (e, slot, t0) => { const q = W.players.find(x => x.slot === slot); if (!q) return; const v = (e.taken || 0) - t0; if (!(v > 0)) return; const D = PB.dmgSrc[q.char] = PB.dmgSrc[q.char] || {}, at = cur ? null : stackAt(), k0 = cur || HIT_LINE[at] || at, k = k0 === '右鍵震' ? ({ ram: '右鍵衝撞（震一圈）', leap: '右鍵跳劈（落地）' }[G.CHARS[q.char].rmb.kind] || '右鍵震') : k0; D[k] = (D[k] || 0) + v; };
     G.vm(`(() => { const o = hitEnemy; hitEnemy = function (e, base, slot, mods) { const t0 = e ? (e.taken || 0) : 0; const r = o(e, base, slot, mods); if (e && slot) __heRec(e, slot, t0); return r; }; })()`);
   }
   // 連擊：每人存的層數記下是誰給的（self 或給的人），用掉（chainGo）時算給的人的
@@ -283,4 +290,7 @@ console.log(`寶石（每人每局平均）：手上 ${avg(GM.got)}（寶石欄�
 console.log(`寶石合成（全部局最後的牌組）：同一類 ${GM.same}、新效果 ${Object.entries(GM.combo).map(([k, n]) => `${k} ${n}`).join('、') || '無'}`);
 { const n = EC.gold.length || 1, f = o => Object.entries(o).map(([k, v]) => `${k} ${v}`).join('、') || '無';
   console.log(`升級：每局平均 ${avg(EC.lv)} 次（${EC.lv.join(' ')}）；三選一出現 ${f(EC.shown)}；選了 ${f(EC.chose)}；強化一共 ${EC.upg} 次`);
+if (GROWTH) { const L = Math.max(...Object.values(GROW).map(R => R.length)), cell = a => a && a.length ? (a.reduce((x, y) => x + y, 0) / a.length).toFixed(0).padStart(4) + `(${a.length})` : '    －   ';
+  console.log(`成長（整副牌每秒傷害，deckLap；欄＝第幾次升級選完，0＝開局；括號＝幾筆）：\n  角色     ` + [...Array(L).keys()].map(i => String(i).padStart(4) + '     ').join(''));
+  for (const [ch, R] of Object.entries(GROW)) console.log('  ' + ch.padEnd(8) + [...Array(L).keys()].map(i => cell(R[i])).join(' ')); }
   console.log(`商店：買了 ${f(EC.buy)}；賣寶石 ${EC.sell} 顆；每人每局花 ${(EC.spent / n).toFixed(1)}、最後剩 ${avg(EC.gold)} 金幣（收入約 ${((EC.spent + EC.gold.reduce((a, b) => a + b, 0)) / n).toFixed(1)}）；遺物每人 ${avg(EC.relics)} 個；密室抽到（最後那層）${f(EC.prize)}`); }
