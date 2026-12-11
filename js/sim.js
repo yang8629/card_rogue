@@ -29,8 +29,10 @@ function worldStart(roster) {
       x: A.w / 2 + (i - (n - 1) / 2) * 70, y: A.h / 2 + 120, r: CFG.PLAYER.r, aim: -Math.PI / 2, aimX: A.w / 2, aimY: 0,
       vx: 0, vy: 0, kx: 0, ky: 0, dashT: 0, dashCd: 0, dInv: 0, inv: 1, hp: C.hp, maxhp: C.hp, down: false, rev: 0, gone: false,
       str: 0, strT: 0, strBy: 0, armor: 0, cd: 0, act: null,
-      // 牌（自己電腦）：牌堆、被打中換來的下一張（反擊架式）、打中後再出手的那幾段、往後跳、問門的冷卻
-      pile: [], guardNext: 0, later: [], nock: 0, load: 0, hopT: 0, hopA: 0, runT: 0, askT: 0, idle: 0, lcd: 0, lcdMax: 0,   // idle：多久沒翻牌（停手回到第一張）；lcd：左鍵還要等幾秒
+      // 牌（自己電腦）：牌堆、被打中換來的下一張（反擊架式）、打中後再出手的那幾段、問門的冷卻
+      pile: [], guardNext: 0, later: [], nock: 0, load: 0, askT: 0, idle: 0, lcd: 0, lcdMax: 0,   // idle：多久沒翻牌（停手回到第一張）；lcd：左鍵還要等幾秒
+      combo: null, lapR: 0, lapY: 0,   // 正在出的一招（startCard）；打完一輪存的層數（紅：喘的時間變短、黃：下一組加傷害），換房間歸零
+      cstat: { combos: 0, cards: 0, seams: { R: 0, B: 0, Y: 0 }, brk: { dash: 0, rmb: 0 }, blueDash: 0, laps: 0, endCol: {} },   // 一招的統計（自己電腦，只給 smoke.js 看）
       prime: 0,   // 蓄爆存了幾層（房主算，快照送）
       chain: 0,   // 連擊存了幾層（自己電腦算，跟牌堆一樣；用掉時跟著打中的回報一起送給房主）
       room: 0, go: null, enterT: 0,   // 在哪間、正在往哪走（{ to, d, t }）、什麼時候進來的
@@ -76,7 +78,7 @@ function hitEnemy(e, base, slot, mods = {}) {
     // 隊友加成：別人上的易傷、別人給的力量，多打出來的那部分記在他名下（slot 0＝不是玩家打的，例如爆屍炸到別的蟲，不算幫誰）
     if (vul > 1 && slot && e.vulnBy && e.vulnBy !== slot && W.stats[e.vulnBy]) W.stats[e.vulnBy].assist += dmg - dmg / vul;
     if (str && P.strBy && P.strBy !== slot && W.stats[P.strBy]) W.stats[P.strBy].assist += str * S.str.per * vul;
-    emitFx({ k: 'num', id: e.id, x: Math.round(e.x + rand(-10, 10)), y: Math.round(e.y - e.r), v: Math.round(dmg), c: vul > 1 ? '#ffb14a' : '#ffffff', big: mods.heavy || mods.big ? 1 : 0 });
+    emitFx({ k: 'num', id: e.id, x: Math.round(e.x + rand(-10, 10)), y: Math.round(e.y - e.r), v: Math.round(dmg), c: vul > 1 ? '#ffb14a' : '#ffffff', big: mods.heavy || mods.big ? 1 : 0, g: mods.grp ? 1 : 0 });   // g：黃的一組（畫面合成一個數字、加底線）
   }
   if (mods.release && !mods.shared && RELEASE[mods.release].has(e)) RELEASE[mods.release].go(e, dmg, slot);
   if (mods.vuln) { e.vuln = Math.max(e.vuln, mods.vuln); e.vulnBy = slot; if (st) st.status.vuln++; }
@@ -100,7 +102,7 @@ function hitEnemy(e, base, slot, mods = {}) {
   }
   if (!boss) {
     if (mods.stun) { e.stun = Math.max(e.stun, mods.stun); e.st = 'move'; e.t = 0; }
-    if (mods.kb && mods.from) { const a = mods.kbA != null ? mods.kbA : angTo(mods.from, e); e.kx += Math.cos(a) * mods.kb; e.ky += Math.sin(a) * mods.kb; }
+    if (mods.kb && mods.from) knockBack(e, mods.kb, mods.from, mods.kbA);
     if (mods.wallDmg) e.slam = { t: CFG.CARD.slamT, by: slot, dmg: mods.wallDmg, stun: mods.wallStun, pile: mods.pile };
   }
   checkDeath(e);
@@ -108,6 +110,14 @@ function hitEnemy(e, base, slot, mods = {}) {
 }
 // 放掉弱化（特性 放電／擴散／碎冰）：打中身上有那種弱化的怪，用掉它、換成一個動作；波及的傷害不再觸發（shared）
 const SPLASH = { shared: 1, noStr: 1, ignoreShield: 1 };
+// 擊退：從 from 往外推（kbA：照這個方向推）
+function knockBack(e, kb, from, kbA) { const a = kbA != null ? kbA : angTo(from, e); e.kx += Math.cos(a) * kb; e.ky += Math.sin(a) * kb; }
+// 黃的一組打到同一隻怪加起來（畫面合成一個數字；smoke.js 看最大的一個）
+function groupDmg(p, g, e, v) {
+  const st = W.stats[p.slot]; if (!st || !(v > 0)) return;
+  if (st.yg !== g) { st.yg = g; st.ysum = {}; }
+  st.ysum[e.id] = (st.ysum[e.id] || 0) + v; st.ymax = Math.max(st.ymax || 0, st.ysum[e.id]);
+}
 const foesNear = (e, R) => allEnemies().filter(o => o !== e && !o.dead && o.hp > 0 && dist(o, e) <= R + o.r);
 const RELEASE = {
   shock: { has: e => e.shock > 0, go(e, dmg, slot) {
@@ -196,13 +206,13 @@ const GIFTS = {
 // ---------- 牌的效果（牌的底層：docs/開發規定.md「牌的底層」）----------
 //   流程只在固定的時間點跑掛在牌上的效果（招式的 fx：出招方式、牌自己的 fx、特性，照這個順序），不認得任何一張牌。時間點：
 //     prep      準備動作（蓄力、架勢）：{ kind, dur(def), done(act), key(act) 出手的代號, begin?(p, def), root? }
-//     start     開始出這一張（自己電腦；從人身上出的、接在串裡的都有）
-//     play      從人身上出手那一下（自己電腦；會動人、無敵的放這裡，接在串裡的不跑）
-//     cast      算打中誰之前，丟的、搭箭也會跑（自己電腦；ev.stop＝不打；ev.lead＝從人身上出的那一張）   hit  算完打中誰（ev.ids）
+//     play      開始出這一下（自己電腦；會動人、無敵的放這裡；黃的一組每張都跑）
+//     start     打出去那一刻、算打中誰之前（自己電腦；黃的一組照「先存、先上狀態」的順序一張一張跑，連擊這類用掉的放這裡）
+//     cast      算打中誰之前，丟的、搭箭也會跑（自己電腦；ev.stop＝不打）   hit  算完打中誰（ev.ids）
 //     bonus     房主扣血前（ev.bonus 加傷害）               host  房主扣完血（ev.got 打中的；主刀才有）
 //     show      牌上顯示的傷害（ev.add；下一張才算，要跟 bonus／連擊實際加的一樣）
 //     played    房主收到「翻了這張」                         apply(p, m, def) 房主收到這個效果自己的訊息（report { k: 'fx', f, key, … }）
-//   ev：{ p 玩家, def 招式, key 代號, a 方向, o 出手的點, at 接在串裡的出手點, local 主刀, cb 用掉的連擊, ids, got, act }
+//   ev：{ p 玩家, def 招式, key 代號, a 方向, o 出手的點, local 主刀, cb 用掉的連擊, ids, got, act }
 //   自己電腦算的效果改的是自己的角色；要動到別人的、房主的東西就 report 給 apply
 const stepMove = (ev, dist) => { const T = ev.def.hitAt + 0.04; Object.assign(ev.act, { moveT: T, vx: Math.cos(ev.a) * dist / T, vy: Math.sin(ev.a) * dist / T }); return T; };
 const say = (ev, k, more) => emitLocal(Object.assign({ k, s: ev.p.slot, x: Math.round(ev.o.x), y: Math.round(ev.o.y) }, more));
@@ -213,14 +223,7 @@ const CARD_FX = {
   stance: { prep: { kind: 'stance', root: 1, dur: d => d.stance, done: act => act.hit || act.t >= act.dur, key: act => act.key + (act.hit ? '%' : ''),   // 被打到就反擊（代號加 %）
     begin: (p, d) => { p.dInv = Math.max(p.dInv, d.stance); } } },
   lunge: { play(ev) { ev.p.dInv = Math.max(ev.p.dInv, stepMove(ev, ev.def.step)); } },   // 突進：衝的時候不會受傷
-  // 動人、無敵（從人身上出的才有）
-  step: { play: ev => stepMove(ev, ev.def.step) },
   parry: { play(ev) { ev.p.dInv = Math.max(ev.p.dInv, ev.def.parry); } },
-  hitrun: { play(ev) {   // 打帶跑：往後跳之後 runT 內出，衝回去
-    if (!(ev.p.runT > 0)) return;
-    ev.p.runT = 0; ev.p.dInv = Math.max(ev.p.dInv, stepMove(ev, CFG.CARD.lunge)); say(ev, 'hitrun');
-  } },
-  hop: { cast(ev) { if (!ev.lead) return; const p = ev.p; p.hopT = CFG.CARD.hopT; p.hopA = ev.a + Math.PI; p.runT = CFG.CARD.hitrunWin; p.dInv = Math.max(p.dInv, CFG.CARD.hopInv); } },
   expose: { play: ev => say(ev, 'expose'), played(ev) { ev.p.exposeT = W.t + ev.def.expose; } },   // 破綻：被打多扣（hurtPlayer）
   // 存起來的東西
   purge: { show(ev) { ev.noChain = 1; }, start(ev) { if (ev.p.chain > 0) { ev.p.chain = 0; say(ev, 'purge'); } } },   // 清空：存的連擊丟掉、不加傷害
@@ -274,7 +277,7 @@ const CARD_FX = {
     const c = shapeCenter(ev.o, ev.def, ev.a); report(p, { k: 'drop', key: ev.key, x: Math.round(c.x), y: Math.round(c.y) }); p.recast = null;
   } },
   deflect: {   // 斬彈：子彈在房主那邊，叫房主砍
-    hit(ev) { if (ev.local && !ev.at) report(ev.p, { k: 'fx', f: 'deflect', key: ev.key, a: +ev.a.toFixed(2) }); },
+    hit(ev) { if (ev.local) report(ev.p, { k: 'fx', f: 'deflect', key: ev.key, a: +ev.a.toFixed(2) }); },
     apply(p, m, def) {
       const a = +m.a || 0;
       for (const b of W.eb) if (!b.dead && inShape(p, def, a, b)) { b.dead = true; W.stats[p.slot].cut = (W.stats[p.slot].cut || 0) + 1; emitFx({ k: 'block', x: Math.round(b.x), y: Math.round(b.y) }); }
@@ -361,35 +364,36 @@ const ACT_APPLY = {
   hit(p, m) {
     const def = moveDef(p, m.key);
     if (!def || !Array.isArray(m.ids)) return;
-    const a = +m.a || 0;
-    // 接在串裡的從前一張打到的地方出手（ox, oy）：那個點本身離人太遠就不認
-    const o = Number.isFinite(m.ox) && Number.isFinite(m.oy) ? { x: m.ox, y: m.oy } : p;
-    if (o !== p && Math.hypot(o.x - p.x, o.y - p.y) > CFG.CARD.linkReach) return;
+    const a = +m.a || 0, o = p;
     // 突進斬從背後看是從起點砍過來的：骷髏盾兵照起點判斷擋不擋
     const from = def.dist && !def.push ? { x: p.x - Math.cos(a) * def.dist, y: p.y - Math.sin(a) * def.dist } : o;
     const main = !/\.p/.test(m.key), got = m.ids.slice(0, 30).map(enemyById).filter(e => e && dist(e, o) <= (def.range || def.dist || 100) + e.r + 160);   // 太遠的不算（隊友畫面和房主差太多）
     if (!got.length) return;
     const ev = { p, def, at: o, got, bonus: 0 };
     if (main) runFx(def, 'bonus', ev);   // 扣血前加的傷害（甲擊）
-    const extra = chainDmg(m.cb) + ev.bonus;
+    // ly：打完一輪存的黃（黃的一組每張加傷害，加在牌的倍率後面）；nk：黃的一組，擊退等整組打完（ACT_APPLY.kb）
+    const extra = chainDmg(m.cb) + ev.bonus + (main ? clamp(+m.ly || 0, 0, CFG.LAP.yellowMax) * CFG.LAP.yellow : 0);
     for (const e of got) {
-      hitEnemy(e, def.dmg + extra, p.slot, Object.assign({ from }, def, extra ? { big: 1 } : null, def.push ? { kbA: a } : null));
+      const v = hitEnemy(e, def.dmg + extra, p.slot, Object.assign({ from }, def, extra ? { big: 1 } : null, def.push ? { kbA: a } : null, m.nk ? { kb: 0 } : null, m.g ? { grp: 1 } : null));
       if (def.wallDmg && e === W.boss) slamHit(e, def.wallDmg, 0, p.slot);
+      if (m.g) groupDmg(p, m.g, e, v);
     }
     if (String(m.key).startsWith('rmb') && def.reap && got.some(e => e.dead)) { p.cd = 0; emitFx({ k: 'reap', s: p.slot, x: Math.round(p.x), y: Math.round(p.y) }); }
     if (main) runFx(def, 'host', ev);
+  },
+  // 黃的一組打完：每隻怪吃組裡擊退最大的那張（hits：[[怪, 代號]]）
+  kb(p, m) {
+    if (!Array.isArray(m.hits)) return;
+    for (const [id, key] of m.hits.slice(0, 30)) {
+      const def = moveDef(p, key), e = enemyById(id);
+      if (!def || !def.kb || !e || e === W.boss || e.dead) continue;
+      knockBack(e, def.kb, p, def.push ? +m.a || 0 : null);
+    }
   },
   lob(p, m) {
     const L = moveDef(p, m.key);
     if (!L || !SHAPE_SIM[L.shape].thrown) return;
     const tx = +m.tx || p.x, ty = +m.ty || p.y, d = Math.hypot(tx - p.x, ty - p.y), k = d > L.range ? L.range / d : 1;
-    // 融合接上的那一段（代號有 +n）：不用飛，在接上的那一點直接炸開（同一下）；那一點離人最多 linkReach
-    if (/^c\d+\+/.test(m.key)) {
-      if (d > CFG.CARD.linkReach) return;
-      const pt = lobLand(p, tx, ty);
-      W.lobs.push({ id: nid(), slot: p.slot, key: m.key, cb: +m.cb || 0, x0: pt.x, y0: pt.y, x1: pt.x, y1: pt.y, t: 0, dur: 0.001, fz: L.fuse || 0 });
-      return;
-    }
     const at = lobLand(p, p.x + (tx - p.x) * k, p.y + (ty - p.y) * k);
     W.lobs.push({ id: nid(), slot: p.slot, key: m.key, cb: +m.cb || 0, x0: p.x, y0: p.y, x1: at.x, y1: at.y, t: 0, dur: L.fly, fz: L.fuse || 0 });   // fz：埋設，落地後幾秒才炸
   },
@@ -516,7 +520,7 @@ const ACT_APPLY = {
 };
 // 只有人在打架那間才算的招（打中、引爆）：剛走出去的那台電腦可能還送過來
 //   丟出去的（lob）不在這裡：哪間都丟得出去，飛到牆就停（lobLand），落在打架那間裡面才打得到怪
-const FIGHT_ACTS = new Set(['hit', 'detonate', 'fx', 'quake', 'scoop', 'drop']);
+const FIGHT_ACTS = new Set(['hit', 'kb', 'detonate', 'fx', 'quake', 'scoop', 'drop']);
 function applyAct(p, m) {
   if (!p || p.down || p.gone || W.mode !== 'fight' || !m || !ACT_APPLY[m.k]) return;
   if (FIGHT_ACTS.has(m.k) && p.room !== W.room) return;
@@ -542,11 +546,11 @@ function runSteps(clock, real, maxLag, step) {
 const OWN_FX = {
   push(p, ev) { if (ev.s === p.slot) { p.kx += ev.vx; p.ky += ev.vy; } },
   enter(p, ev) {
-    if (ev.s === p.slot && ev.walk) { p.room = ev.id; p.chain = 0; p.nock = 0; p.load = 0; p.recast = null; p.laps = 0; p.askT = 0.5; return; }
+    if (ev.s === p.slot && ev.walk) { p.room = ev.id; p.chain = 0; p.nock = 0; p.load = 0; p.recast = null; p.laps = 0; p.lapR = 0; p.lapY = 0; p.askT = 0.5; return; }
     const at = ev.ps && ev.ps[p.slot];
     if (at) p.room = ev.id;
     if (!at) return;
-    [p.x, p.y] = at; p.act = null; p.later = []; p.kx = p.ky = 0; p.inv = Math.max(p.inv, 1); p.askT = 1; p.chain = 0; p.nock = 0; p.load = 0; p.laps = 0;
+    [p.x, p.y] = at; p.act = null; p.combo = null; p.later = []; p.kx = p.ky = 0; p.inv = Math.max(p.inv, 1); p.askT = 1; p.chain = 0; p.nock = 0; p.load = 0; p.laps = 0; p.lapR = 0; p.lapY = 0;
   },
   hurt(p, ev) { if (ev.s === p.slot) onMyHurt(p); },
   reap(p, ev) { if (ev.s === p.slot) p.cd = 0; },
@@ -562,18 +566,17 @@ function stepPlayer(p, inp, dt) {
   const P = CFG.PLAYER, D = P.dash, C = CHARS[p.char];
   const dashing = p.dashT > 0;
   p.dashCd = Math.max(0, p.dashCd - dt); p.dashT = Math.max(0, p.dashT - dt); p.rushT = Math.max(0, (p.rushT || 0) - dt); p.dInv = Math.max(0, p.dInv - dt);
-  p.cd = Math.max(0, p.cd - dt); p.hopT = Math.max(0, p.hopT - dt); p.runT = Math.max(0, p.runT - dt); p.askT = Math.max(0, p.askT - dt);
+  p.cd = Math.max(0, p.cd - dt); p.askT = Math.max(0, p.askT - dt);
   // 按鍵緩衝：揮砍中、冷卻快好時按的鍵先記住，能出的時候馬上出
   const B = P.buffer;
   if (inp.potion && !p.down) report(p, { k: 'potion' });   // 紅水瓶在房主那邊（瓶數是 Run 的）
   p.bufL = inp.lmbP ? B : Math.max(0, (p.bufL || 0) - dt);
   p.bufR = inp.rmb ? B : Math.max(0, (p.bufR || 0) - dt);
   p.bufD = inp.dash ? B : Math.max(0, (p.bufD || 0) - dt);
-  p.bufX = dashing && p.dashT <= 0 && hasRelic(p.slot, 'dashcut') ? B : Math.max(0, (p.bufX || 0) - dt);   // 衝刺接招（遺物）：衝完自動出下一張
   p.bufC = dashing && p.dashT <= 0 ? B : Math.max(0, (p.bufC || 0) - dt);   // 追身（特性）：衝完自動出牌組裡有追身的牌
-  if (p.down || p.gone) { p.vx = p.vy = p.kx = p.ky = 0; p.act = null; p.later = []; return; }
-  // 停手夠久，下一張回到第一張（連擊這類存起來的不歸零）
-  p.idle = (p.idle || 0) + dt;
+  if (p.down || p.gone) { p.vx = p.vy = p.kx = p.ky = 0; p.act = null; p.later = []; p.combo = null; return; }
+  // 停手夠久，下一張回到第一張（連擊這類存起來的不歸零）；一招還在出不算停手
+  p.idle = p.combo || p.act ? 0 : (p.idle || 0) + dt;
   if (p.idle >= CFG.DECK.reset && (p.pile.length || p.pileRev)) resetPile(p);
   p.rollT = Math.max(0, (p.rollT || 0) - dt);
   if (p.recast) {
@@ -588,35 +591,36 @@ function stepPlayer(p, inp, dt) {
   p.aimX = inp.ax; p.aimY = inp.ay;
   let mx = inp.mx, my = inp.my; const l = Math.hypot(mx, my);
   if (l > 1) { mx /= l; my /= l; }
-  // 衝刺：可以取消揮砍（突進斬中不行）；蓄力中衝刺不會中斷蓄力；閃身（遺物）：跳過下一張牌
+  // 衝刺：可以取消揮砍（突進斬中不行）；蓄力中衝刺不會中斷蓄力；一招中途衝刺：藍的喘裡不斷、其他斷招（comboCut）
   if (p.bufD > 0 && p.dashCd <= 0 && !(p.act && p.act.lockAim)) {
-    if (!(p.act && p.act.kind === 'hold')) p.act = null;
-    p.bufD = 0; p.hitStop = 0; p.hopT = 0; p.runT = 0;
+    const keep = p.act && p.act.kind === 'hold', cut = keep ? null : comboCut(p, 'dash');
+    if (!keep) p.act = null;
+    // 閃身（遺物）：跳過下一張；藍的喘裡衝刺＝跳過這招的下一下
+    if (hasRelic(p.slot, 'sidestep')) { if (cut === 'go') p.combo.skip = 1; else skipCard(p); emitLocal({ k: 'skip', s: p.slot, x: Math.round(p.x), y: Math.round(p.y) }); }
+    p.bufD = 0; p.hitStop = 0;
     const rush = passiveOf(p).rush; if (rush) p.rushT = D.time + rush[0];   // 竊影者（被動）：衝刺完一小段時間出招加快
     p.dashT = D.time; p.dashCd = D.cd; p.dInv = D.inv; p.dashA = l > 0.1 ? Math.atan2(my, mx) : p.aim;
-    if (hasRelic(p.slot, 'sidestep')) { skipCard(p); emitLocal({ k: 'skip', s: p.slot, x: Math.round(p.x), y: Math.round(p.y) }); }
   }
   if (p.act && p.act.kind === 'hold') p.act.held = !!inp.lmb;
-  // 左鍵冷卻（大招、翻完一輪）：從這一刀本來能接下一刀的時候才開始算，衝刺中也照算
-  const free = !p.act || (p.act.kind === 'card' && p.act.t >= (p.act.cancel || p.act.def.cancel) && !p.hitStop);
+  stepCombo(p, inp);   // 一招：這一下喘完（衝刺、右鍵做完）就出下一下
+  // 左鍵冷卻（大招）：從這一招出完才開始算，衝刺中也照算
+  const free = !p.combo && (!p.act || (p.act.kind === 'card' && p.act.t >= (p.act.cancel || p.act.def.cancel) && !p.hitStop));
   if (free) p.lcd = Math.max(0, (p.lcd || 0) - dt);
-  if (p.dashT <= 0 && p.hopT <= 0) {
-    if (p.bufR > 0 && (p.cd <= 0 || p.recast) && free) { p.bufR = 0; startRmb(p, mx, my); }
-    else if ((inp.lmb || p.bufL > 0) && free && !(p.lcd > 0)) { p.bufL = 0; p.bufX = 0; startCard(p); }
+  if (p.dashT <= 0) {
+    if (p.bufR > 0 && (p.cd <= 0 || p.recast) && (free || breathing(p))) { p.bufR = 0; if (p.combo) comboCut(p, 'rmb'); startRmb(p, mx, my); }
+    else if ((inp.lmb || p.bufL > 0) && free && !(p.lcd > 0)) { p.bufL = 0; startCard(p); }
     else if (p.bufC > 0 && free && chaseCard(p)) p.bufC = 0;
-    else if (p.bufX > 0 && free && !(p.lcd > 0)) { p.bufX = 0; p.aim = p.dashA; startCard(p); }
   }
   // 打中的停頓：招式的時間和往前踏都停一下
   const stop = p.hitStop > 0;
   if (stop) p.hitStop = Math.max(0, p.hitStop - dt);
   if (p.act) stepAct(p, stop ? 0 : dt);
   stepLater(p, stop ? 0 : dt);
-  // 速度：衝刺 > 往後跳 > 招式自帶的位移（往前踏、突進斬）> 走路（出招時走路變慢）
+  // 速度：衝刺 > 招式自帶的位移（突進斬、紅踏過去）> 走路（出招時走路變慢；藍的喘、藍的喘裡先開始蓄的不慢）
   let vx, vy;
   if (p.dashT > 0) { vx = Math.cos(p.dashA) * D.speed; vy = Math.sin(p.dashA) * D.speed; }
-  else if (p.hopT > 0) { const sp = CFG.CARD.hop / CFG.CARD.hopT; vx = Math.cos(p.hopA) * sp; vy = Math.sin(p.hopA) * sp; }
   else if (p.act && p.act.moveT && p.act.t < p.act.moveT) { const k = stop ? 0 : 1; vx = p.act.vx * k; vy = p.act.vy * k; }
-  else { const sp = rooted(p) ? 0 : C.speed * (p.act && !(C.passive && C.passive.noSlow) ? P.actSlow : 1); vx = mx * sp; vy = my * sp; }   // 盜墓遊俠（被動）出招不減速；祈禱、架勢、硬直時不能動
+  else { const slow = p.act && !(C.passive && C.passive.noSlow) && !comboBlue(p) && !(p.act.wait > p.act.t); const sp = rooted(p) ? 0 : C.speed * (slow ? P.actSlow : 1); vx = mx * sp; vy = my * sp; }   // 盜墓遊俠（被動）出招不減速；祈禱、架勢、硬直時不能動
   p.vx = vx; p.vy = vy;
   p.stance = p.act && p.act.kind === 'stance' ? 1 : 0;   // 架勢：送給房主（net.js 的 in），被打到時房主才知道要反擊
   p.charging = p.act && p.act.kind === 'hold' ? 1 : 0;   // 蓄力中：一樣送給房主（葬劍士的被動）
@@ -685,27 +689,80 @@ function pushOutOfEnemies(p) {
   }
 }
 
-// 翻一張牌出招：格擋＝出手時無敵一下；往前踏＝打中前往前移
+// ---------- 一招（自己電腦）：翻到的那一串照接縫一下一下出 ----------
+//   一下＝一段，或黃接起來的一組（同一下出）。兩下之間的接縫：紅＝喘完馬上出、準備動作變短、朝前一下打中的怪（打不到就踏過去）；
+//   藍＝喘的時候照常走，衝刺／右鍵不斷招、做完馬上出；沒接上＝這招結束。紅、黃的喘裡衝刺／右鍵＝斷招，剩下的這輪跳過
+//   p.combo = { beats: [[段…]…], cols: [第 i 下前面的接縫], i 第幾下, last 一輪最後一招, end 最後一張右頭, tgt 紅要朝的怪, go 衝刺／右鍵完馬上出下一下, skip 閃身跳過幾下 }
 const rooted = p => !!p.act && (p.act.root || (p.act.def && p.act.def.stiff && p.act.kind === 'card' && p.act.t >= p.act.dur - p.act.def.stiff));
 function startCard(p) {
   const nx = drawCard(p);
   if (!nx || !nx.card) return;
   p.idle = 0;
-  const def = moveDef(p, nx.key);
-  if (!def) return;
-  // 翻完一輪和這張自己的冷卻取長的：大招排在最後一張，兩段冷卻會重疊；接成一串取整串最長的
-  const cds = nx.links.map(l => (moveDef(p, l.key) || {}).cd || 0);
-  p.lcd = p.lcdMax = Math.max(def.cd || 0, ...cds, nx.last && !hasRelic(p.slot, 'tireless') ? CFG.DECK.wrap : 0);
-  // 有準備動作的（蓄力、架勢）：先進準備（stepAct），準備完才變成真正的那一刀
-  const pf = def.fx.find(f => CARD_FX[f] && CARD_FX[f].prep);
-  if (pf) {
-    const P = CARD_FX[pf].prep;
-    p.act = { kind: P.kind, pf, key: nx.key, def, t: 0, dur: P.dur(def), a: p.aim, held: true, root: !!P.root, links: nx.links };
+  const beats = [], cols = [null];
+  for (const sg of nx.seq) { if (!beats.length || sg.col !== 'Y') { if (beats.length) cols.push(sg.col); beats.push([]); } beats[beats.length - 1].push(sg); }
+  // 這招的牌自己的冷卻（大招）：取最長的，從這招出完才開始算
+  p.lcd = p.lcdMax = Math.max(0, ...nx.seq.map(sg => (moveDef(p, sg.key) || {}).cd || 0));
+  p.combo = { beats, cols, i: 0, last: nx.last, end: nx.end, tgt: null, go: 0, skip: 0 };
+  const C = p.cstat; C.combos++; C.cards += nx.seq.length; for (const sg of nx.seq) if (sg.col) C.seams[sg.col]++;
+  startBeat(p);
+}
+const comboCol = p => p.combo && p.combo.cols[p.combo.i + 1];   // 現在這一下後面的接縫
+// 喘的時候：這一下打出去了、還沒到能出下一下
+const breathing = p => !!p.combo && !!p.act && !!p.act.segs && p.act.done;
+// 藍的喘：前一下是單張（黃的一組後面接藍照紅的規則）
+const comboBlue = p => breathing(p) && comboCol(p) === 'B' && p.combo.beats[p.combo.i].length === 1;
+// 衝刺、右鍵打斷一招：藍的喘裡（衝刺接招：紅、黃的喘也算）不斷、做完馬上出下一下；最後一下已經打出去了就算打完；其他斷招
+//   回傳 'go' 不斷、'cut' 斷了、null 沒有在出招
+function comboCut(p, how) {
+  const cb = p.combo;
+  if (!cb) return null;
+  if (breathing(p) && !comboCol(p)) { endCombo(p, true); return null; }
+  if (breathing(p) && (comboBlue(p) || (how === 'dash' && hasRelic(p.slot, 'dashcut')))) { cb.go = 1; if (how === 'dash') p.cstat.blueDash++; return 'go'; }
+  const col = comboCol(p) || null;
+  p.cstat.brk[how]++; p.combo = null;
+  emitLocal({ k: 'cut', s: p.slot, col, x: Math.round(p.x), y: Math.round(p.y) });
+  return 'cut';
+}
+function endCombo(p, done) {
+  const cb = p.combo;
+  p.combo = null;
+  if (!done || !cb.last) return;
+  p.cstat.laps++; p.cstat.endCol[cb.end || '-'] = (p.cstat.endCol[cb.end || '-'] || 0) + 1;
+  if (cb.end) { LAP_GIVE[cb.end](p); emitLocal({ k: 'lap', s: p.slot, col: cb.end, n: cb.end === 'R' ? p.lapR : cb.end === 'Y' ? p.lapY : 0, x: Math.round(p.x), y: Math.round(p.y) }); }
+}
+// 打完一輪（真的打到最後一張）照最後一張右頭給
+const LAP_GIVE = {
+  R: p => { p.lapR = Math.min(CFG.LAP.redMax, (p.lapR || 0) + 1); },
+  B: p => { p.dashCd = Math.max(0, p.dashCd - CFG.LAP.blue); },
+  Y: p => { p.lapY = Math.min(CFG.LAP.yellowMax, (p.lapY || 0) + 1); },
+};
+// 每一步：這一下喘完、或衝刺／右鍵做完 → 出下一下；藍的喘裡按住左鍵、下一下是蓄力 → 先開始蓄（喘完才放得出去）
+function stepCombo(p, inp) {
+  const cb = p.combo;
+  if (!cb) return;
+  const act = p.act, more = cb.i + 1 + cb.skip < cb.beats.length;
+  if (more && comboBlue(p) && inp.lmb && act.t < act.cancel && beatPrep(p, cb.beats[cb.i + 1])) { cb.i++; startBeat(p, act.cancel - act.t); return; }
+  const ready = cb.go ? !p.act && p.dashT <= 0 : !!act && !!act.segs && act.done && act.t >= act.cancel && !p.hitStop;
+  if (!ready) { if (!act && !cb.go && p.dashT <= 0) p.combo = null; return; }   // 被別的東西打斷（被推、換房間）
+  if (!more) { endCombo(p, !cb.skip); return; }
+  cb.i += 1 + cb.skip; cb.skip = 0;
+  if (cb.go) { cb.go = 0; cb.tgt = null; p.aim = inp.aim; }   // 衝刺停下：從站的地方朝滑鼠出
+  startBeat(p);
+}
+const beatPrep = (p, segs) => segs.map(sg => moveDef(p, sg.key)).find(d => d && d.fx.some(f => CARD_FX[f] && CARD_FX[f].prep));
+// 出這一下：有準備動作的（蓄力、架勢）先準備（整組一起），準備完才打出去；wait：藍的喘還剩多久（準備好了也要等到那時候）
+function startBeat(p, wait) {
+  const cb = p.combo, segs = cb.beats[cb.i], keys = segs.map(sg => sg.key);
+  if (cb.i) emitLocal({ k: 'link', s: p.slot, col: cb.cols[cb.i], n: cb.i + 1, x: Math.round(p.x), y: Math.round(p.y) });
+  const def = beatPrep(p, segs);
+  if (def) {
+    const pf = def.fx.find(f => CARD_FX[f] && CARD_FX[f].prep), P = CARD_FX[pf].prep;
+    p.act = { kind: P.kind, pf, key: keys[0], keys, def, t: 0, dur: P.dur(def), a: p.aim, held: true, root: !!P.root, wait: wait || 0 };
     if (P.begin) P.begin(p, def);
     emitLocal({ k: 'prep', s: p.slot, m: p.act.kind, x: Math.round(p.x), y: Math.round(p.y) });
     return;
   }
-  strike(p, nx.key, nx.links);
+  strikeBeat(p, keys);
 }
 // 追身：牌組裡有追身的牌輪流出（不動左鍵的牌堆、不看左鍵冷卻；衝刺的冷卻就是它的冷卻）
 function chaseCard(p) {
@@ -713,34 +770,76 @@ function chaseCard(p) {
   if (!list.length) return false;
   const c = list[(p.chaseI || 0) % list.length];
   p.chaseI = (p.chaseI || 0) + 1; p.aim = p.dashA;
-  strike(p, 'c' + c.u);
+  strikeBeat(p, ['c' + c.u]);
   return true;
 }
-// 準備結束 → 出手（代號照準備的結果改：CARD_FX 的 prep.key）
-function releaseCard(p) { const act = p.act; strike(p, CARD_FX[act.pf].prep.key(act), act.links); }
-function strike(p, key, links) {
-  if (p.rollT > 0 && moveDef(p, key + '&')) { key += '&'.repeat(1 + (p.rollN || 0)); p.rollT = 0; }
-  // 齊射：搭著的箭一起射出去
-  if (p.nock > 0 && moveDef(p, key + '#' + p.nock)) { key += '#' + p.nock; p.nock = 0; }
-  const held = p.recast && p.recast.scoop && !p.recast.boss && enemyById(p.recast.scoop);   // 掄擊：代號帶鏟子上那隻的大小級數
-  if (held) { const n = clamp(Math.round(held.r / CFG.CARD.swingStep), 1, 9); if (moveDef(p, key + '#' + n)) key += '#' + n; }
-  const def = moveDef(p, key), a = def && def.back ? p.aim + Math.PI : p.aim;
+// 準備結束 → 打出去（代號照準備的結果改：CARD_FX 的 prep.key；黃的一組每張都改）
+function releaseCard(p) { const act = p.act, P = CARD_FX[act.pf].prep; strikeBeat(p, act.keys.map(key => P.key(Object.assign({}, act, { key })))); }
+// 開始這一下：時間照組裡的牌算（打中的時間取最慢的；喘＝每張的喘加起來）；紅：準備動作變短、朝前一下打中的怪，打不到就踏過去
+function strikeBeat(p, keys) {
+  const cb = p.combo, col = cb ? cb.cols[cb.i] : null;
+  const src = cb ? cb.beats[cb.i] : [], segs = keys.map((key, i) => ({ key, def: moveDef(p, key), bonus: src[i] && src[i].bonus })).filter(sg => sg.def);
   p.act = null;
-  if (!def) return;
-  p.act = { kind: 'card', key, def, t: 0, dur: def.dur, a, done: false };
-  const ev = { p, def, key, a, act: p.act, o: p, cb: 0 };
-  runFx(def, 'start', ev); runFx(def, 'play', ev);
-  p.act.cb = ev.cb;
-  if (p.guardNext) { p.guardNext = 0; p.dInv = Math.max(p.dInv, CFG.CARD.parry); }   // 反擊架式（遺物）：只管被打中後的下一張
-  report(p, { k: 'play', key });
-  // 接成一串：紅、藍接在前一張後面（時間接起來），黃跟前一張同一下（取長的）；後面的等前一張打中才排出去（stepAct、stepLater）
-  const rest = (links || []).map((l, i) => ({ key: l.key, col: l.col, bonus: l.bonus, n: i + 2, def: moveDef(p, l.key) })).filter(l => l.def);
-  if (rest.length) {
-    let t0 = 0, prev = def, cancel = def.cancel, dur = def.dur;
-    for (const l of rest) { if (!linkSame(l.col)) t0 += prev.cancel; cancel = Math.max(cancel, t0 + l.def.cancel); dur = Math.max(dur, t0 + l.def.dur); prev = l.def; report(p, { k: 'play', key: l.key }); }
-    Object.assign(p.act, { rest, cancel, dur });
+  if (!segs.length) { if (cb) p.combo = null; return; }
+  let a = p.aim, tgt = null;
+  if (col === 'R' && cb.tgt) { const e = enemyById(cb.tgt); if (e && !e.dead && e.hp > 0 && foesOf(p).includes(e)) { tgt = e; a = angTo(p, W.viewPos(e)); } }
+  const back = segs[0].def.back;
+  if (back) a += Math.PI;
+  const H = Math.max(...segs.map(sg => sg.def.hitAt)), hitAt = H * (col === 'R' ? CFG.LINK.redWind : 1);
+  const br = (segs.reduce((v, sg) => v + sg.def.cancel, 0) - H) * (1 - CFG.LAP.red * (p.lapR || 0));
+  const cancel = hitAt + br, dur = cancel + Math.max(...segs.map(sg => sg.def.dur - sg.def.cancel));
+  p.act = { kind: 'card', key: segs[0].key, def: segs[0].def, segs, t: 0, hitAt, cancel, dur, a, done: false, tgt: tgt && tgt.id };
+  if (tgt) {   // 紅：打不到就往牠踏，踏到打得到為止
+    const need = Math.max(...segs.map(sg => (sg.def.reach || 0) + sg.def.range)) + tgt.r - 6, d = dist(p, W.viewPos(tgt)) - need;
+    if (d > 0) { const T = Math.max(hitAt, 0.06), go = Math.min(d, CFG.LINK.redStep); Object.assign(p.act, { moveT: T, vx: Math.cos(a) * go / T, vy: Math.sin(a) * go / T }); }
   }
-  emitLocal({ k: 'act', s: p.slot, key, a: +a.toFixed(2), x: Math.round(p.x), y: Math.round(p.y) });
+  for (const sg of segs) {
+    runFx(sg.def, 'play', { p, def: sg.def, key: sg.key, a, act: p.act, o: p });
+    report(p, { k: 'play', key: sg.key });
+    emitLocal({ k: 'act', s: p.slot, key: sg.key, a: +a.toFixed(2), x: Math.round(p.x), y: Math.round(p.y), col: col || 0 });
+  }
+  if (p.guardNext) { p.guardNext = 0; p.dInv = Math.max(p.dInv, CFG.CARD.parry); }   // 反擊架式（遺物）：只管被打中後的下一張
+}
+// 黃的一組打出去的順序：先存、先上狀態，再用掉、再算傷害（同一下）
+const FIRE_ORDER = [
+  d => ['chain', 'load', 'nock', 'plate', 'prime'].some(f => hasFx(d, f)),
+  d => !!(d.vuln || d.weak || d.poison || d.chill || d.shock),
+  d => !(d.release || hasFx(d, 'slam') || hasFx(d, 'volley') || hasFx(d, 'purge')),
+  () => true,
+];
+const fireRank = d => FIRE_ORDER.findIndex(f => f(d));
+// 這一下打出去：一張一張跑（組的照 FIRE_ORDER）；組的擊退等整組打完，每隻怪取最大的一張（ACT_APPLY.kb）；記下打最痛的那隻給下一下的紅
+function fireBeat(p, act) {
+  act.done = true;
+  if (act.tgt) { const e = enemyById(act.tgt); if (e && !e.dead) act.a = angTo(p, W.viewPos(e)) + (act.def.back ? Math.PI : 0); }
+  const group = act.segs.length > 1, order = group ? act.segs.map((sg, i) => [fireRank(sg.def), i, sg]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map(x => x[2]) : act.segs;
+  const g = group ? (W.gseq = (W.gseq || 0) + 1) : 0, ly = group ? p.lapY || 0 : 0, dealt = {}, kbs = {};
+  if (ly) p.lapY = 0;
+  for (const sg of order) {
+    const key = finalKey(p, sg.key), def = moveDef(p, key);
+    if (!def) continue;
+    const ev = { p, def, key, a: act.a, act, o: p, cb: 0 };
+    runFx(def, 'start', ev);
+    if (sg.bonus && LINK_BONUS[sg.bonus]) LINK_BONUS[sg.bonus].start(ev);
+    const ids = cardHit(p, key, def, act.a, true, ev.cb, group ? { nk: 1, g, ly: ly || undefined } : null);
+    for (const id of ids) {
+      dealt[id] = (dealt[id] || 0) + def.dmg;
+      if (group && Math.abs(def.kb || 0) > Math.abs((kbs[id] || {}).kb || 0)) kbs[id] = { kb: def.kb, key };
+    }
+    // 打中後再出手的那幾段（轉一圈、飛出去、多打一次）：排進 p.later，接下一下或衝刺都不會吃掉
+    const base = key.replace(/~\d|[!*^%&<]|#\d/g, '');
+    def.parts.forEach((pt, i) => p.later.push({ t: pt.at, key: base + '.p' + i, a: act.a }));
+  }
+  if (group && Object.keys(kbs).length) report(p, { k: 'kb', a: +act.a.toFixed(3), hits: Object.entries(kbs).map(([id, v]) => [+id, v.key]) });
+  if (p.combo) { const ids = Object.keys(dealt); p.combo.tgt = ids.length ? +ids.reduce((x, y) => (dealt[y] > dealt[x] ? y : x)) : null; }
+}
+// 出手那一刻才定的代號：翻滾完的箭（&）、齊射搭著幾支（#）、掄擊鏟子上那隻多大（#）
+function finalKey(p, key) {
+  if (p.rollT > 0 && moveDef(p, key + '&')) { key += '&'.repeat(1 + (p.rollN || 0)); p.rollT = 0; }
+  if (p.nock > 0 && moveDef(p, key + '#' + p.nock)) { key += '#' + p.nock; p.nock = 0; }
+  const held = p.recast && p.recast.scoop && !p.recast.boss && enemyById(p.recast.scoop);
+  if (held) { const n = clamp(Math.round(held.r / CFG.CARD.swingStep), 1, 9); if (moveDef(p, key + '#' + n)) key += '#' + n; }
+  return key;
 }
 
 // 衝過去的右鍵（突進斬、衝撞、翻滾）：照時間等速移動，衝的時候不會受傷、不轉向
@@ -810,21 +909,21 @@ function startRmb(p, mx, my) {
   emitLocal({ k: 'act', s: p.slot, key, a: +a.toFixed(2), x: Math.round(p.x), y: Math.round(p.y) });
 }
 
-const reportHit = (p, key, ids, a, cb, at) => report(p, Object.assign({ k: 'hit', key, ids, a: +a.toFixed(3) }, cb ? { cb } : null, at ? { ox: at.x, oy: at.y } : null));
-// 一刀打出去（主刀、後面那幾段、接在串裡的都走這裡）：時間點 cast（算打中前，ev.stop 不打）→ 形狀找打中誰 → hit
-//   local：主刀（不是後面那幾段）；cb：這一刀用掉的連擊層數；at：從這個點出手（接在串裡的），不然從人身上；lead：從人身上出的那一張（會動人的效果只看這張）
-function cardHit(p, key, def, a, local, cb, at, lead) {
-  const o = at ? Object.assign(Object.create(p), at) : p, ev = { p, key, def, a, local, cb, at, o, lead };
+const reportHit = (p, key, ids, a, cb, more) => report(p, Object.assign({ k: 'hit', key, ids, a: +a.toFixed(3) }, cb ? { cb } : null, more));
+// 一刀打出去（主刀、後面那幾段都走這裡）：時間點 cast（算打中前，ev.stop 不打）→ 形狀找打中誰 → hit；回傳打中的怪
+//   local：主刀（不是後面那幾段）；cb：這一刀用掉的連擊層數；more：跟著回報送的（黃的一組：nk 擊退等整組、g 第幾組、ly 打完一輪存的黃）
+function cardHit(p, key, def, a, local, cb, more) {
+  const o = p, ev = { p, key, def, a, local, cb, o, more };
   runFx(def, 'cast', ev);
-  if (ev.stop) return;
+  if (ev.stop) return [];
   const S = SHAPE_SIM[def.shape];
-  if (S.cast) return S.cast(ev);
+  if (S.cast) { S.cast(ev); return []; }
   const ids = ev.ids = S.hits(o, def, a);
   const held = ev.held = p.recast && p.recast.scoop;
   if (held && !ids.includes(held) && enemyById(held)) ids.push(held);   // 鏟子上那隻（或插著的王）一定吃到
   runFx(def, 'hit', ev);
   if (ids.length) {
-    reportHit(p, key, ids, a, cb, at);
+    reportHit(p, key, ids, a, cb, more);
     // 手感：自己電腦馬上停頓＋火花（不等房主）；砍到盾只有一點點停頓
     const blocked = !def.ignoreShield && ids.every(id => { const e = enemyById(id); return e && shieldBlocks(e, p); });
     p.hitStop = Math.max(p.hitStop || 0, (def.hitStop || 0) * (blocked ? 0.5 : 1));
@@ -833,12 +932,13 @@ function cardHit(p, key, def, a, local, cb, at, lead) {
   // 密室：對著裂牆揮刀就打開
   const room = roomOf(p);
   if (local && room && room.hidden && !room.revealed && roomCalm(room)) { const dp = crackPos(room); if (Math.hypot(p.x - dp.x, p.y - dp.y) < CFG.RUN.crackR) report(p, { k: 'crack', x: Math.round(p.x), y: Math.round(p.y) }); }
+  return ids;
 }
 function stepAct(p, dt) {
   const act = p.act, rush = passiveOf(p).rush;
   if (act.pf) {
     act.t += dt;
-    if (CARD_FX[act.pf].prep.done(act)) releaseCard(p);
+    if (act.t >= act.wait && CARD_FX[act.pf].prep.done(act)) releaseCard(p);
     return;
   }
   act.t += dt * (rush && p.rushT > 0 && act.kind === 'card' ? rush[1] : 1);
@@ -850,15 +950,7 @@ function stepAct(p, dt) {
       if (front.includes(W.boss)) act.t = act.dur;
     }
   }
-  if (act.kind === 'card' && !act.done && act.t >= act.def.hitAt) {
-    act.done = true;
-    cardHit(p, act.key, act.def, act.a, true, act.cb, null, true);
-    // 打中後再出手的那幾段（轉一圈、飛出去、多打一次）：排進 p.later，接下一張或衝刺都不會吃掉
-    const base = act.key.replace(/~\d|[!*^%&<]|#\d/g, '');
-    act.def.parts.forEach((pt, i) => p.later.push({ t: pt.at, key: base + '.p' + i, a: act.a }));
-    fuseNext(p, act.key, act.def, null, act.a);
-    if (act.rest) linkNext(p, act.def, null, act.a, act.rest);
-  }
+  if (act.kind === 'card' && !act.done && act.t >= act.hitAt) fireBeat(p, act);
   if (act.t >= act.dur) {
     p.act = null;
     if (act.kind === 'dashslash' && (!act.back || act.def.backCut)) {
@@ -879,16 +971,8 @@ function stepLater(p, dt) {
     L.done = true;
     const def = moveDef(p, L.key);
     if (!def) continue;
-    const a = L.main && def.back ? L.a + Math.PI : L.a;
-    const o = L.at || { x: Math.round(p.x), y: Math.round(p.y) }, ev = { p, def, key: L.key, a, o, cb: 0 };
-    if (L.main) runFx(def, 'start', ev);
-    if (L.lk) emitLocal({ k: 'link', s: p.slot, col: L.lk, n: L.n, x: o.x, y: o.y });
-    if (L.bn && LINK_BONUS[L.bn]) LINK_BONUS[L.bn].start(ev);
-    cardHit(p, L.key, def, a, !!L.main, ev.cb, L.at);
-    if (L.main) def.parts.forEach((pt, i) => p.later.push({ t: pt.at, key: L.key.replace(/[<]/g, '') + '.p' + i, a, at: L.at }));
-    if (L.main && L.fz !== 0) fuseNext(p, L.key, def, L.at, a);
-    if (L.rest && L.rest.length) linkNext(p, def, L.at, a, L.rest);
-    emitLocal({ k: 'act', s: p.slot, key: L.key, a: +a.toFixed(2), x: L.at ? L.at.x : Math.round(p.x), y: L.at ? L.at.y : Math.round(p.y), at: L.at ? 1 : 0, col: L.col ? L.col[0] : 0 });   // col：接上的顏色（刀光帶這個顏色；半色帶上半那色）
+    cardHit(p, L.key, def, L.a, false, 0);
+    emitLocal({ k: 'act', s: p.slot, key: L.key, a: +L.a.toFixed(2), x: Math.round(p.x), y: Math.round(p.y), col: 0 });
   }
   p.later = p.later.filter(L => !L.done);
 }
@@ -912,7 +996,7 @@ const SEGS = {
 };
 const shapeCenter = (p, def, a) => (def.reach ? { x: p.x + Math.cos(a) * def.reach, y: p.y + Math.sin(a) * def.reach } : { x: p.x, y: p.y });
 const tip = (o, a, r) => ({ x: o.x + Math.cos(a) * r, y: o.y + Math.sin(a) * r, a });
-//   land：打到的盡頭（骨牌接法的紅・送從這裡出後一張）；cast：不照形狀找打中誰、改成自己出手（丟的交給房主飛）
+//   land：打到的地方（融合台的出招動畫擺木樁用）；cast：不照形狀找打中誰、改成自己出手（丟的交給房主飛）
 const SHAPE_SIM = {
   fan: Object.assign({ land: (o, def, a) => [tip(o, a, def.range)] }, CONE),                                       // 扇形最遠的正中間
   ring: Object.assign({ land: (o, def, a) => [0, 1, 2, 3].map(i => tip(o, a + i * Math.PI / 2, def.range)) }, CONE), // 身邊四個方向，朝外
@@ -924,58 +1008,17 @@ const SHAPE_SIM = {
     land: (o, def, a) => [Object.assign(shapeCenter(o, def, a), { a })],                                           // 砸下去的圓心
   },
   lob: {
-    thrown: 1, wait: def => def.fly,   // 丟出去的：後一張等它落地才接
-    // 丟到準星（接在串裡的丟到排好的點），落地在房主算
-    cast({ p, key, def, at, cb }) { const bx = def.back ? -1 : 1, t = at || { x: p.x + (p.aimX - p.x) * bx, y: p.y + (p.aimY - p.y) * bx }; report(p, Object.assign({ k: 'lob', key, tx: Math.round(t.x), ty: Math.round(t.y) }, cb ? { cb } : null)); },
-    land(o, def, a, p) {   // 瓶子落地的地方（照房主算落點的方法）；接在串裡的瓶子丟到哪就落在哪
-      if (o !== p) return [{ x: o.x, y: o.y, a }];
+    thrown: 1,
+    // 丟到準星，落地在房主算
+    cast({ p, key, def, cb }) { const bx = def.back ? -1 : 1, t = { x: p.x + (p.aimX - p.x) * bx, y: p.y + (p.aimY - p.y) * bx }; report(p, Object.assign({ k: 'lob', key, tx: Math.round(t.x), ty: Math.round(t.y) }, cb ? { cb } : null)); },
+    land(o, def, a, p) {   // 瓶子落地的地方（照房主算落點的方法）
       const bx = def.back ? -1 : 1, tx = p.x + (p.aimX - p.x) * bx, ty = p.y + (p.aimY - p.y) * bx, d = Math.hypot(tx - p.x, ty - p.y), k = d > def.range ? def.range / d : 1;
       return [Object.assign(lobLand(p, p.x + (tx - p.x) * k, p.y + (ty - p.y) * k), { a })];
     },
   },
 };
-// 接成一串：前一張打中時，照接上的顏色把後一張排出去（自己電腦算）
-//   at＝前一張從哪裡出手（null：人身上）；同一串一段最多 linkPts 個出手點（藍接藍不會一路翻倍）
-//   每種顏色管一件事：紅 at 在哪出、藍 dirs 往哪出、黃 什麼時候出（LINKS.Y.same）；半色兩種都對上就兩件事合在一起，後一張還是只出一次
-//   lob：後一張是丟出去的，丟到哪（沒寫＝丟到排好的點；null＝跟前一張一起丟向準星）
-const LINK_AT = {
-  R: { at: (o, def, a, p) => SHAPE_SIM[def.shape].land(o, def, a, p) },                                  // 前一張打到的盡頭
-  B: { dirs: pt => [0, 1, 2, 3].map(i => ({ x: pt.x, y: pt.y, a: pt.a + i * Math.PI / 2 })),            // 前後左右各一次
-       lob: (pt, nd) => tip(pt, pt.a, nd.r * 1.4) },                                                     // 瓶子往四方各丟一瓶
-  Y: { lob: () => null },
-};
-const linkSame = col => [...col].some(k => LINKS[k].same);
-function linkPts(col, o, def, a, p) {
-  const C = [...col].map(k => LINK_AT[k]), at = C.find(c => c.at), dirs = C.find(c => c.dirs);
-  let pts = at ? at.at(o, def, a, p) : [{ x: o.x, y: o.y, a }];
-  if (dirs) pts = pts.flatMap(dirs.dirs);
-  return { pts, lob: dirs ? dirs.lob : at ? null : C[0].lob };
-}
-// 形狀也對上的額外獎勵（之後加）：形狀代號（END_MARKS 的字）→ 效果（格式跟 CARD_FX 一樣，現在只跑 start：後一張出手那一下）
+// 形狀也對上的額外獎勵（之後加）：形狀代號（END_MARKS 的字）→ 效果（格式跟 CARD_FX 一樣，現在只跑 start：後一張打出去那一刻）
 const LINK_BONUS = {};
-// 融合：這一刀打中的那一下，下一段（融進來的副牌）照接上的顏色（linkPts：紅在盡頭、藍往四方、黃同一個地方）同時出
-//   前一段是丟出去的：它「打中的那一下」是落地，所以等它落地、以落點當出手的地方；丟出去的下一段不飛，在那一點直接炸開（ACT_APPLY.lob）
-//   好幾份的（一圈的四個盡頭、藍的四方）每份都出；再下一段只從第一份接下去（fz：0＝這份不再往下接），不然一段一段翻倍
-function fuseNext(p, key, def, at, a) {
-  const m = /^c(\d+)(?:\+(\d))?/.exec(key), c = m && findCard(p.slot, +m[1]);
-  if (!c) return;
-  const i = m[2] == null ? 0 : +m[2] + 1, f = (c.fu || [])[i], nk = `c${m[1]}+${i}`, nd = f && moveDef(p, nk);
-  if (!nd) return;
-  const W0 = SHAPE_SIM[def.shape], o = W0.thrown ? W0.land(at || p, def, a, p)[0] : at || p, L = linkPts(f.col, o, def, a, p);
-  const wait = W0.wait && m[2] == null ? W0.wait(def) : 0, thrown = SHAPE_SIM[nd.shape].thrown;   // 融合接上的段本身不飛（直接炸開），下一段不用等
-  L.pts.slice(0, CFG.CARD.linkPts).forEach((pt, j) => {
-    const q = thrown && L.lob ? L.lob(pt, nd) || pt : pt, put = o !== p || f.col !== 'Y' ? { x: Math.round(q.x), y: Math.round(q.y) } : null;
-    p.later.push({ t: wait, key: nk, a: pt.a, at: put, main: 1, fz: j ? 0 : 1 });
-  });
-}
-function linkNext(p, def, at, a, rest) {
-  const [n, ...more] = rest, o = at || p, L = linkPts(n.col, o, def, a, p);
-  const wait = linkSame(n.col) ? Math.max(0, n.def.hitAt - def.hitAt) : Math.max(def.cancel - def.hitAt, SHAPE_SIM[def.shape].wait ? SHAPE_SIM[def.shape].wait(def) : 0) + n.def.hitAt;
-  L.pts.slice(0, CFG.CARD.linkPts).forEach((pt, j) => {
-    const q = SHAPE_SIM[n.def.shape].thrown && L.lob ? L.lob(pt, n.def) : pt, put = q && (at || n.col !== 'Y') ? { x: Math.round(q.x), y: Math.round(q.y) } : null;
-    p.later.push({ t: wait, key: n.key, a: pt.a, at: put, main: 1, col: n.col, lk: j ? 0 : n.col, bn: j ? 0 : n.bonus, n: n.n, rest: more });   // lk：頭上跳字、bn：形狀獎勵（一段只一次）
-  });
-}
 const shapeHits = (p, def, a) => SHAPE_SIM[def.shape].hits(p, def, a);
 const inShape = (p, def, a, o) => SHAPE_SIM[def.shape].inside(p, def, a, o, o.r || 4);
 // 扇形範圍內的敵人（用 W.viewPos：隊友那邊照畫面上的位置判定）

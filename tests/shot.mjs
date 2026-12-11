@@ -262,12 +262,6 @@ if (SLASH_DECKS[CH]) {
     if (!merged) note('錯誤', '融合的兩段沒有同一下打中同一隻');
     await wait(500);
   }
-  if (CH === 'blade') {   // 打帶跑：後撤斬往後跳，接著回身刺衝回去
-    await page.evaluate(() => { Run.decks[1] = [makeCard('backcut'), makeCard('runcut')]; const me = playerBySlot(1); me.pile = []; me.act = null; Run.changed(); });
-    await wait(200);
-    await page.mouse.down(); await wait(60); await page.mouse.up(); await wait(380);
-    await page.mouse.down(); await wait(70); await shot('6m_打帶跑_衝回去'); await page.mouse.up(); await wait(400);
-  }
   {   // 蓄力動畫（姿勢照武器）：蓄一半、快滿、放開（數字跳出）；不是葬劍士的拿基本牌加蓄力
     await page.evaluate(ch => { if (ch !== 'great') CARDS.shotHold = Object.assign({}, CARDS[CHARS[ch].basic], { mode: 'hold' }); Run.decks[1] = [makeCard(ch === 'great' ? 'bigcharge' : 'shotHold')]; const me = playerBySlot(1); me.pile = []; drawCard(me); me.cd = 0; me.y += 130; const e = W.enemies.find(x => !x.dead); if (e) { e.x = me.x + Math.cos(me.aim) * 90; e.y = me.y + Math.sin(me.aim) * 90; e.a = Math.PI + me.aim; e.hp = e.maxhp = 9999; } }, CH);   // 走出柱子後面、面前擺一隻（盾朝這邊也會被蓄力斬打穿）
     await wait(500);

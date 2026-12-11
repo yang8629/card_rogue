@@ -200,7 +200,7 @@ function enterRoom(p, id, from, walked) {
   else { const dp = doorPos(room, side), inX = side === 'w' ? 90 : side === 'e' ? -90 : 0, inY = side === 'n' ? 90 : side === 's' ? -90 : 0; p.x = dp.x + inX + (inX ? 0 : off); p.y = dp.y + inY + (inY ? 0 : off); }
   // enterT：剛進來的一秒內不理會「走進門」（那台電腦還沒收到換房間、還站在舊的門口）
   if (!walked) { p.inv = Math.max(p.inv, 1); p.act = null; p.later = []; p.kx = p.ky = 0; }
-  p.enterT = W.t; p.chain = 0; p.nock = 0; p.load = 0; p.laps = 0;   // 換房間連擊、搭箭、蓄右鍵、增生歸零
+  p.enterT = W.t; p.chain = 0; p.nock = 0; p.load = 0; p.laps = 0; p.lapR = 0; p.lapY = 0;   // 換房間連擊、搭箭、蓄右鍵、增生、打完一輪的層數歸零
   if (!flowDone(room) && W.room == null) beginFlow(room);
   if (room.kind === 'shop' && !Run.shops[room.id]) Run.shops[room.id] = makeShop();
   // 走過來的不帶位置（那台電腦在等回覆時還在走）；傳送的帶新位置
@@ -346,10 +346,10 @@ const RUN_OPS = {
   fuse(slot, op) {
     const table = myObj(slot, 'fusion');
     if (!table) return false;
-    const us = Array.isArray(op.u) ? op.u.slice(0, fuseN(slot)) : [];
+    const us = Array.isArray(op.u) ? op.u.slice(0, 2) : [];
     const main = findCard(slot, us[0]), subs = us.slice(1).map(u => findCard(slot, u));
-    if (!canFuse(main, subs, fuseCapOf(slot))) return false;
-    const res = fuseResult(main, subs, fuseCapOf(slot));
+    if (!canFuse(main, subs, CFG.CARD.fuseMax)) return false;
+    const res = fuseResult(main, subs, CFG.CARD.fuseMax);
     for (const s of subs) takeCard(slot, s.u);
     Object.assign(main, { tr: res.tr, rc: res.rc, fu: res.fu }, res.e ? { e: res.e, fl: 0, v: null } : null);   // 兩端照接起來的頭尾寫進牌（翻面已經算進去了）   // 主牌原地變成融合後的牌（編號不變：牌堆裡的那張也跟著變）
     table.used[slot] = (table.used[slot] || 0) + 1;
@@ -389,7 +389,7 @@ function runOp(slot, op) {
 //   拿牌：挑自己還沒有的特性；遺物隨便挑；融合：挑接上去最痛的（配方優先）；休息：血少就回血，不然刪一張「斬」類的基本牌；商店：錢夠就買
 function cardValue(slot, c) { if (c.up) return 9; const have = new Set(deckOf(slot).flatMap(x => x.tr)); return c.tr.filter(t => !have.has(t)).length * 2 + c.tr.length + Math.random() * 0.5; }
 function bestFuse(slot) {
-  const D = deckOf(slot), mx = fuseCapOf(slot);
+  const D = deckOf(slot), mx = CFG.CARD.fuseMax;
   let best = null;
   for (const a of D) for (const b of D) {
     if (!canFuse(a, [b], mx)) continue;

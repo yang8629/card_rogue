@@ -354,15 +354,14 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
     return G.vm('peekCards')(p, 1)[0].card.id; };
   const short = idle(G.CFG.DECK.reset - 0.3), long = idle(G.CFG.DECK.reset + 0.2);
   ok('停手不夠久接下一張、停夠了回到第一張', short === 'heavy' && long === 'slash', `${short} / ${long}`);
-  // 左鍵冷卻：按住左鍵，量兩刀之間隔多久（秒）。翻完一輪要多等；大招自己要多等；兩個碰在一起取長的
-  const gaps = ids => { Run.decks[1] = ids.map(id => G.makeCard(id)); p.pile = []; p.act = null; p.lcd = 0; const t = [];
-    for (let i = 0; i < 180; i++) { G.stepPlayer(p, { mx: 0, my: 0, lmb: true, lmbP: i === 0, aim: 0, ax: p.x + 100, ay: p.y }, 1 / 60); if (p.idle === 0) t.push(i / 60); }
+  // 左鍵冷卻：按住左鍵，量兩招之間隔多久（秒）。翻完一輪不用多等；大招自己要多等
+  const gaps = ids => { Run.decks[1] = ids.map(id => G.makeCard(id)); p.pile = []; p.act = null; p.combo = null; p.lcd = 0; const t = [];
+    for (let i = 0; i < 180; i++) { const n0 = p.cstat.combos; G.stepPlayer(p, { mx: 0, my: 0, lmb: true, lmbP: i === 0, aim: 0, ax: p.x + 100, ay: p.y }, 1 / 60); if (p.cstat.combos > n0) t.push(i / 60); }
     return t.slice(1).map((x, i) => +(x - t[i]).toFixed(2)); };
-  const near = (a, b) => Math.abs(a - b) < 0.05, CD = G.CARDS, WRAP = G.CFG.DECK.wrap;
-  const g1 = gaps(['slash', 'slash']), g2 = gaps(['heavy', 'slash', 'slash']), g3 = gaps(['slash', 'heavy']);
-  ok('翻完一輪：最後一張之後多等，一輪中間不用等', near(g1[0], CD.slash.cancel) && near(g1[1], CD.slash.cancel + WRAP), g1.slice(0, 2).join(' / '));
+  const near = (a, b) => Math.abs(a - b) < 0.05, CD = G.CARDS;
+  const g1 = gaps(['slash', 'slash']), g2 = gaps(['heavy', 'slash', 'slash']);
+  ok('翻完一輪不用多等：最後一張之後跟一輪中間一樣', near(g1[0], CD.slash.cancel) && near(g1[1], CD.slash.cancel), g1.slice(0, 2).join(' / '));
   ok('大招（重斬）出完要多等，斬不用', near(g2[0], CD.heavy.cancel + CD.heavy.cd) && near(g2[1], CD.slash.cancel), g2.slice(0, 2).join(' / '));
-  ok('大招排最後一張：兩段冷卻取長的、不疊加', near(g3[1], CD.heavy.cancel + Math.max(CD.heavy.cd, WRAP)), g3.slice(0, 2).join(' / '));
   ok('起始牌組 3 張', start(['blade', 'alch', 'guard']).Run.decks[2].length === 3);
 }
 

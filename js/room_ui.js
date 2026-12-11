@@ -43,10 +43,8 @@ const RELIC_DEMO = {
   twin: { tag: () => [[0, '×2']], ex: '例：每輪第 1 張連出兩次，才換第 2 張' },
   reverse: { arrow: '下一輪倒著出', ex: '例：這輪 1→2→3，下一輪 3→2→1' },
   riposte: { gold: 1, tag: (n, x) => [[x, '+格擋']], ex: '例：被打中之後，下一招這張多一個格擋' },
-  tireless: { gold: 1, tag: n => [[n - 1, '直接接第 1 張']], ex: `例：出完最後一張，不用等 ${CFG.DECK.wrap} 秒` },
-  dashcut: { gold: 1, tag: (n, x) => [[x, '衝刺完自動出']], ex: '例：衝刺一結束，下一招這張自己打出去' },
+  dashcut: { gold: 1, tag: (n, x) => [[x, '衝刺不斷招']], ex: '例：紅、黃接著出的時候衝刺，衝完接著出下一張' },
   grow: { gold: 1, tag: () => [[0, '多一張']], ex: '例：每輪第 1 張多複製一張放進牌組，離開這間就消失' },
-  triple: { ex: '例：融合台放主牌＋兩張副牌，一次融三段' },
   refuse: { ex: '例：融完一次，同一個融合台還能再融一次' },
 };
 // 牌腳的小圖示（最多 4 個：升級、融合段數、遺物影響、這間限定）；沒有就空著，牌高不變
@@ -83,6 +81,13 @@ const INFO_EMPTY = '<span class="dim">滑鼠移到牌上看說明</span>';
 const pixSvg = (rows, pal) => `<svg class="pix" viewBox="0 0 ${rows[0].length} ${rows.length}" shape-rendering="crispEdges">${rows.flatMap((r, y) => [...r].map((ch, x) => pal[ch] ? `<rect x="${x}" y="${y}" width="1" height="1" fill="${pal[ch]}"/>` : '')).join('')}</svg>`;
 const PIX_HEART = pixSvg(['.KK.KK.', 'KRRKRRK', 'KRWRRRK', 'KRRRRRK', '.KRRRK.', '..KRK..', '...K...'], { K: '#0a0705', R: '#e5484d', W: '#ffb0a0' });
 const PIX_CUT = pixSvg(['KKKKKK..', 'KSSSSK..', 'KSSSSK..', 'KSSKXK.X', 'KSSSKXKX', 'KSSSSKX.', 'KKKKKXKX', '.....X.X'], { K: '#0a0705', S: '#4a3e32', X: '#e5484d' });
+// 打完一輪的小圖示（牌組最後一張的右頭旁邊；照右頭顏色：紅層、黃層、藍是衝刺鈕的小圖；空白、白不放）
+const LAP_ICON = {
+  R: { px: ['X...X...', 'XX..XX..', '.XX..XX.', '..XX..XX', '..XX..XX', '.XX..XX.', 'XX..XX..', 'X...X...'], c: '#E5484D', tip: () => `打完一輪：這間房喘的時間 −${Math.round(CFG.LAP.red * 100)}%，最多 ${CFG.LAP.redMax} 層` },
+  B: { px: ['..XXXX..', '.X....X.', 'X..X...X', 'X..XX..X', 'X..XX..X', 'X..X...X', '.X....X.', '..XXXX..'], c: '#4FA3FF', tip: () => `打完一輪：衝刺冷卻立刻少 ${CFG.LAP.blue} 秒` },
+  Y: { px: ['...X....', 'X..X..X.', '.X.X.X..', '..XXX...', 'XXXXXXX.', '..XXX...', '.X.X.X..', 'X..X..X.'], c: '#FFC93D', tip: () => `打完一輪：下一次黃的一組每張 +${CFG.LAP.yellow}，最多 ${CFG.LAP.yellowMax} 層` },
+};
+const lapIcon = c => { const L = LAP_ICON[cardEnds(c)[1][0]]; return L ? `<i class="lapic" title="${L.tip()}">${pixSvg(L.px, { X: L.c })}</i>` : ''; };
 // 一端的底色：白端米白；半色上下兩段（中間一條暗縫隔開，像兩張書籤），上面那段＝兩種都對上時算的顏色
 const endFill = k => k === 'W' ? END_WHITE : k.length > 1 ? `linear-gradient(${LINKS[k[0]].col} calc(50% - 2px), #1a110a calc(50% - 2px) calc(50% + 2px), ${LINKS[k[1]].col} calc(50% + 2px))` : LINKS[k].col;
 const END_WHITE = '#d8ccb4';
@@ -203,8 +208,10 @@ const RoomUI = {
 
   rulesText() {   // 操作說明拆成短句；接法只在牌組裡有帶顏色的牌時才寫（起始的基本牌兩端空白，寫了看不懂）
     const ends = deckOf(Net.mySlot).some(c => cardEnds(c).some(k => k !== '-'));
-    const tips = [['拖曳', '換順序'], ...(ends ? [['同色接上', `變成一招，最多 ${CFG.DECK.chainMax} 張`], ['⇄', '左右翻面']] : []), ['翻完一輪', `等 ${CFG.DECK.wrap} 秒`]];
-    return tips.map(([k, v]) => `<span class="tip"><b>${k}</b>：${v}</span>`).join('');
+    const tips = [['拖曳', '換順序'], ...(ends ? [['同色接上', '變成一招'], ['⇄', '左右翻面']] : [])];
+    // 最右邊三塊接口色小塊＋名字，滑鼠停著寫那種顏色做什麼
+    const legend = ends ? `<span class="tip lkleg">${Object.keys(LINKS).map(k => `<i title="${LINKS[k].name}：${LINKS[k].text}"><b class="lkc" style="background:${LAP_ICON[k].c}"></b>${LINKS[k].name}</i>`).join('')}</span>` : '';
+    return tips.map(([k, v]) => `<span class="tip"><b>${k}</b>：${v}</span>`).join('') + legend;
   },
 
   // 地圖：整層知道的地形（render.js drawBigMap 畫）；走過的房間點了就過去（全隊倒數），還沒進去過的不能點
@@ -233,7 +240,7 @@ const RoomUI = {
       const k = this.sel.indexOf(c.u), cf = this.confirm === c.u;
       const tag = cf ? '再點一次刪掉' : k >= 0 ? (this.pickMode === 'fuse' ? (k ? '副牌' : '主牌') : '刪這張') : '';
       const e = cardEnds(c), flip = !this.pickMode && e[0] !== e[1] ? `<button class="flip" data-flip="${c.u}" title="翻面">⇄</button>` : '';
-      return `<div class="slotw${this.pickMode ? '' : ' drag'}" data-slot="${c.u}"><span class="ord${tag ? (cf ? ' warn' : ' sel') : c.u === nu ? ' nx' : ''}">${tag || (c.u === nu ? '下一招' : i + 1)}</span>${flip}${cardHTML(c, 'h', `data-card="${c.u}"`, '', `${this.pickMode ? 'pickable' : ''}${k >= 0 || cf ? ' on' : ''}`, { last: i === L.length - 1, p, next: c.u === nu, lk: this.pickMode ? null : [!!lk[i - 1], !!lk[i]], where: `第 ${i + 1} 張${c.fu && c.fu.length ? '・融合' : ''}` })}</div>`;
+      return `<div class="slotw${this.pickMode ? '' : ' drag'}" data-slot="${c.u}"><span class="ord${tag ? (cf ? ' warn' : ' sel') : c.u === nu ? ' nx' : ''}">${tag || (c.u === nu ? '下一招' : i + 1)}</span>${flip}${cardHTML(c, 'h', `data-card="${c.u}"`, '', `${this.pickMode ? 'pickable' : ''}${k >= 0 || cf ? ' on' : ''}`, { last: i === L.length - 1, p, next: c.u === nu, lk: this.pickMode ? null : [!!lk[i - 1], !!lk[i]], where: `第 ${i + 1} 張${c.fu && c.fu.length ? '・融合' : ''}` })}${i === L.length - 1 ? lapIcon(c) : ''}</div>`;
     }).join('');
   },
 
@@ -251,7 +258,7 @@ const RoomUI = {
 
   // 融合台：主牌 ＋ 副牌 ＝ 結果；下面寫清楚融完這一刀怎麼打
   fuseStage(me) {
-    const n = fuseN(me), cap = fuseCapOf(me), sel = this.sel.map(u => findCard(me, u)).filter(Boolean);
+    const n = 2, cap = CFG.CARD.fuseMax, sel = this.sel.map(u => findCard(me, u)).filter(Boolean);
     const slot = (i, label, note) => `<div class="slot${sel[i] ? ' full' : ''}"><div class="s-label">${label}<small>${note}</small></div>${sel[i] ? cardHTML(sel[i], 'm', `data-card="${sel[i].u}"`, '', '', { where: label }) : '<div class="s-empty">點一張牌</div>'}</div>`;
     let h = '<div class="altar">' + slot(0, '主牌', '');
     for (let i = 1; i < n; i++) h += '<div class="op">＋</div>' + slot(i, '副牌', '');
@@ -322,7 +329,7 @@ const RoomUI = {
     if (d.mode) { this.pickMode = this.pickMode === d.mode ? null : d.mode; this.sel = []; this.confirm = null; }
     else if (d.card) {
       const u = +d.card, i = this.sel.indexOf(u);
-      if (this.pickMode === 'fuse') { if (i >= 0) this.sel.splice(i, 1); else if (this.sel.length < fuseN(me)) this.sel.push(u); }
+      if (this.pickMode === 'fuse') { if (i >= 0) this.sel.splice(i, 1); else if (this.sel.length < 2) this.sel.push(u); }
       else if (this.pickMode === 'remove' || this.pickMode === 'rest') {
         if (this.confirm !== u) this.confirm = u;
         else { runDo(this.pickMode === 'rest' ? { k: 'rest', v: 'remove', u } : { k: 'remove', u }); this.pickMode = null; this.confirm = null; }

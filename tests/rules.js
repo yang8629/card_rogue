@@ -23,7 +23,7 @@ function scenario(frames, rawDt = false) {
   for (const q of W.players) G.enterRoom(q, r.id, null);
   r.step = G.ROOM_FLOW.fight.indexOf('intro'); Object.assign(W, { stepOn: true, stepT: -1e9, pending: [] });   // 流程停在出怪前（自己放怪）
   const o = G.vm('roomOrg')(r), p = W.players[0]; Object.assign(p, { x: o.x + 600, y: o.y + 500, inv: 99 });   // 每局地圖不一樣：位置照這間算
-  Run.decks[1] = [G.makeCard('thrust', ['step'])];
+  Run.decks[1] = [G.makeCard('thrust', ['knock'])];
   const e = G.vm('spawnEnemy')('mite', o.x + 760, o.y + 520); Object.assign(e, { spawnT: 0, hp: 5000, maxhp: 5000 });
   const clock = { acc: 0 };
   let steps = 0, t = 0;
@@ -150,8 +150,8 @@ function scenario(frames, rawDt = false) {
   const shp = [];
   for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) for (const m of code(f).matchAll(/\.shape\s*[!=]==?\s*""/g)) shp.push(f);
   ok('流程不照形狀名字分支（查形狀表）', !shp.length, shp.join(' '));
-  // 刀光（fly）只會是後面那幾段，不會排在串裡，不用盡頭
-  ok('每個形狀模擬層都有打到誰、打到的盡頭', Object.entries(SIM).every(([n, S]) => S.cast || (S.hits && S.inside)) && Object.keys(SIM).filter(n => n !== 'fly').every(n => SIM[n].land));
+  // 刀光（fly）只會是後面那幾段，不用打到的地方（融合台擺木樁用）
+  ok('每個形狀模擬層都有打到誰、打到的地方', Object.entries(SIM).every(([n, S]) => S.cast || (S.hits && S.inside)) && Object.keys(SIM).filter(n => n !== 'fly').every(n => SIM[n].land));
   // 每個效果只用規定的時間點（打錯字就永遠不會跑）
   const T = new Set(['prep', 'start', 'play', 'cast', 'hit', 'bonus', 'host', 'show', 'played', 'apply']);
   const odd = Object.entries(CARD_FX).flatMap(([n, F]) => Object.keys(F).filter(k => !T.has(k)).map(k => `${n}.${k}`));

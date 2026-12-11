@@ -1,9 +1,9 @@
 // 融合組合的測試場地：每個角色牌池（含共用牌）裡所有融得起來的兩張，接口換成紅、藍、黃各試一次（拿牌時兩端顏色是隨機的），在一片木樁中間打一下
-//   看：會不會出錯、第二段有沒有出手、有沒有多打到東西（沒融的同一張當對照）、多出來的傷害跟第一段打中差幾幀（同一下＝很近）
+//   看：會不會出錯、第二段有沒有出手、有沒有多打到東西（沒融的同一張當對照）、黃的多出來的傷害跟第一段打中差幾幀（同一下＝很近）
 //   node combos.js [角色代號]　（列出每種顏色幾組、有問題的組合；有出錯或第二段沒出手就 exit 1）
 'use strict';
 const { loadGame } = require('./load');
-const DT = 1 / 60, ONLY = process.argv[2], GAP = 4, FIELD = 720;   // GAP：多出來的傷害跟第一段打中差超過幾幀算「不是同一下」；FIELD：木樁鋪多遠
+const DT = 1 / 60, ONLY = process.argv[2], GAP = 4, FIELD = 720;   // GAP：黃的多出來的傷害跟第一段打中差超過幾幀算「不是同一下」；FIELD：木樁鋪多遠
 
 // 開一局、進一間戰鬥房（不出怪），玩家站在 (600, 500) 朝右，周圍一片打不死、不會動的木樁
 function arena(ch) {
@@ -70,7 +70,7 @@ for (const ch of ids) {
     if (y.partAt < 0) { fails++; probs.push(`✗ ${name}：第二段沒出手`); continue; }
     if (y.dmg <= n.dmg) probs.push(`？ ${name}：融了沒多打到（${n.dmg} → ${y.dmg}）`);
     else { const extra = y.per.findIndex((v, i) => v > n.per[i]);   // 多出來的傷害第一次出現（丟出去的看落地）
-      if (n.mainAt >= 0 && Math.abs(extra - n.mainAt) > GAP) probs.push(`？ ${name}：多出來的傷害在第 ${extra} 幀，第一段第 ${n.mainAt} 幀打中（不是同一下）`); }
+      if (cb.col === 'Y' && n.mainAt >= 0 && Math.abs(extra - n.mainAt) > GAP) probs.push(`？ ${name}：多出來的傷害在第 ${extra} 幀，第一段第 ${n.mainAt} 幀打中（不是同一下）`); }
   }
   console.log(`${C.name}（${ch}）：${combos.size} 組　${Object.entries(byCol).map(([k, v]) => `${k} ${v}`).join('、')}`);
   for (const s of probs) console.log('  ' + s);

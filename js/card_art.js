@@ -66,12 +66,6 @@ const TRAIT_ART = {
   stun: {
     icon(ctx, s, col) { star(ctx, s * 0.4, s * 0.55, s * 0.36, col); star(ctx, s * 0.78, s * 0.25, s * 0.18, col); },
   },
-  step: {
-    icon(ctx, s, col) { ctx.strokeStyle = col; ctx.lineWidth = s * 0.12; for (const y of [0.35, 0.7]) { ctx.beginPath(); ctx.moveTo(s * 0.2, s * (y + 0.12)); ctx.lineTo(s * 0.5, s * (y - 0.15)); ctx.lineTo(s * 0.8, s * (y + 0.12)); ctx.stroke(); } },
-  },
-  hop: {
-    icon(ctx, s, col) { arrow(ctx, s * 0.5, s * 0.1, s * 0.5, s * 0.9, col, s * 0.12); },
-  },
   twice: {
     icon(ctx, s, col) { ctx.font = `900 ${Math.round(s * 0.62)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = col; ctx.fillText('×2', s * 0.5, s * 0.55); },
   },
@@ -120,10 +114,7 @@ const TRAIT_ART = {
   },
   sanctum: {
     icon(ctx, s, col) { ctx.strokeStyle = col; ctx.lineWidth = s * 0.09; ctx.beginPath(); ctx.ellipse(s * 0.5, s * 0.7, s * 0.42, s * 0.18, 0, 0, Math.PI * 2); ctx.stroke(); star(ctx, s * 0.5, s * 0.32, s * 0.26, col); },
-  },  // 放掉弱化：放電＝折線閃電、擴散＝往外的三個點、碎冰＝裂開的冰晶；打帶跑＝往後再往前的箭頭
-  hitrun: {
-    icon(ctx, s, col) { ctx.strokeStyle = col; ctx.lineWidth = s * 0.1; ctx.beginPath(); ctx.moveTo(s * 0.85, s * 0.3); ctx.lineTo(s * 0.15, s * 0.3); ctx.lineTo(s * 0.32, s * 0.14); ctx.moveTo(s * 0.15, s * 0.7); ctx.lineTo(s * 0.85, s * 0.7); ctx.lineTo(s * 0.68, s * 0.86); ctx.stroke(); },
-  },
+  },  // 放掉弱化：放電＝折線閃電、擴散＝往外的三個點、碎冰＝裂開的冰晶
   discharge: {
     icon(ctx, s, col) { ctx.strokeStyle = col; ctx.lineWidth = s * 0.12; ctx.beginPath(); ctx.moveTo(s * 0.4, s * 0.08); ctx.lineTo(s * 0.62, s * 0.42); ctx.lineTo(s * 0.38, s * 0.56); ctx.lineTo(s * 0.62, s * 0.92); ctx.stroke(); },
   },
@@ -344,12 +335,9 @@ const RELIC_ART = {
     ctx.strokeStyle = '#ff5470'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(8, 18); ctx.lineTo(18, 30); ctx.lineTo(13, 32); ctx.lineTo(24, 44); ctx.stroke();
     arrow(ctx, 60, 55, 70, 55, '#fff'); ctx.save(); glowOn(ctx, col); miniCard(ctx, 82, 55, col); ctx.restore();
   },
-  triple(ctx, col) { for (const x of [24, 50, 76]) { miniCard(ctx, x, 26, col, 0.8, 15, 22); arrow(ctx, x + (50 - x) * 0.1, 40, 50 + (x - 50) * 0.25, 58, '#fff', 2.2); } ctx.save(); glowOn(ctx, col, 16); miniCard(ctx, 50, 76, col, 1, 22, 30); ctx.restore(); },
   reverse(ctx, col) { for (const x of [28, 50, 72]) miniCard(ctx, x, 52, col); arrow(ctx, 18, 26, 82, 26, '#fff'); arrow(ctx, 82, 80, 18, 80, col); },
   twin(ctx, col) { ctx.save(); glowOn(ctx, col); miniCard(ctx, 20, 56, col); miniCard(ctx, 34, 56, col); ctx.restore(); miniCard(ctx, 60, 56, col, 0.45); miniCard(ctx, 80, 56, col, 0.45);
     ctx.fillStyle = '#fff'; ctx.font = '900 18px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('×2', 27, 32); },
-  tireless(ctx, col) { for (const x of [28, 50, 72]) miniCard(ctx, x, 44, col); bendArrow(ctx, 74, 64, 50, 104, 28, 66, '#fff');
-    ctx.strokeStyle = col; ctx.lineWidth = 2; for (const [x, y] of [[84, 20], [88, 30], [84, 40]]) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 8, y); ctx.stroke(); } },
   recall(ctx, col) { ctx.save(); glowOn(ctx, col); miniCard(ctx, 24, 48, col); ctx.restore(); miniCard(ctx, 48, 48, col, 0.5); miniCard(ctx, 72, 48, col, 0.5); bendArrow(ctx, 72, 30, 48, -2, 26, 30, '#fff'); mouseIcon(ctx, 74, 82, col); },
   dashcut(ctx, col) {
     ctx.lineCap = 'round'; for (const [y, k] of [[40, 0.5], [52, 1], [64, 0.5]]) { ctx.strokeStyle = `rgba(255,255,255,${k})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(10 + (1 - k) * 12, y); ctx.lineTo(44, y); ctx.stroke(); }

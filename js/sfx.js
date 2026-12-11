@@ -29,7 +29,7 @@ const SFX_EVENT = {
   bossdie: 'win', enter: 'ui', clear: 'revive', travel: 'ui', crack: 'guardbreak', repair: 'revive', heal: '', counter: 'guardbreak', block: 'hit',
   // 連擊只有自己聽得到（房主的會轉給隊友）
   chain: ev => (ev.s === Net.mySlot ? 'chain' : ''), nock: ev => (ev.s === Net.mySlot ? 'chain' : ''), chainGo: ev => (ev.s === Net.mySlot ? 'chainGo' : ''),
-  link: ev => (ev.s !== Net.mySlot ? '' : ev.n >= CFG.DECK.chainMax ? 'link3' : 'link'),   // 串到第三張多一聲
+  link: ev => (ev.s !== Net.mySlot ? '' : ev.n >= CFG.VIEW.linkBig ? 'link3' : 'link'),   // 接到第 linkBig 下多一聲
 };
 
 const Sfx = {

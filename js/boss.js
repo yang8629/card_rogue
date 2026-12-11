@@ -14,7 +14,7 @@ const BOSSES = {
         from: 1, w: 3,
         start(b, t) {
           const { x: tx, y: ty } = clampTo(fightRoom(), t.x, t.y, 80);
-          W.tele.push({ id: nid(), x: tx, y: ty, r: 105, t: 0, dur: 0.95, dmg: 24 });
+          W.tele.push({ id: nid(), x: tx, y: ty, r: 105, t: 0, dur: 0.95, dmg: 22 });
           return { st: 'wind', t: 0, x0: b.x, y0: b.y, tx, ty };
         },
         update(b, m) {
@@ -75,7 +75,7 @@ const BOSSES = {
             const c = clampTo(fightRoom(), b.x, b.y, b.r), wall = c.x !== b.x || c.y !== b.y;
             b.x = c.x; b.y = c.y;
             b.bumped = false; pushOutOfPillars(b);
-            for (const p of fighters()) if (!m.hit[p.slot] && dist(p, b) < b.r + p.r + 4) { if (hurtPlayer(p, 24, b)) { m.hit[p.slot] = 1; pushPlayer(p, b.x, b.y, 650); } }
+            for (const p of fighters()) if (!m.hit[p.slot] && dist(p, b) < b.r + p.r + 4) { if (hurtPlayer(p, 22, b)) { m.hit[p.slot] = 1; pushPlayer(p, b.x, b.y, 650); } }
             if (wall || b.bumped || m.go >= 720) { m.st = 'rec'; m.t = 0; m.n++; if (wall || b.bumped) emitFx({ k: 'thud', x: Math.round(b.x), y: Math.round(b.y) }); }
             return false;
           }
@@ -145,7 +145,7 @@ const BOSSES = {
       // 甩尾：身邊一大圈
       slam: {
         from: 1, w: 3, near: 300,
-        start(b) { W.tele.push({ id: nid(), x: b.x, y: b.y, r: 200, t: 0, dur: 1.0, dmg: 24, kb: 520 }); return { st: 'wind', t: 0 }; },
+        start(b) { W.tele.push({ id: nid(), x: b.x, y: b.y, r: 200, t: 0, dur: 1.0, dmg: 22, kb: 520 }); return { st: 'wind', t: 0 }; },
         update(b, m) { return m.t >= 1.5; },
       },
       // 第 2 階段：生爆屍
@@ -161,7 +161,7 @@ const BOSS_IDS = Object.keys(BOSSES);
 // 鑽地的目標：玩家腳下（紅圈先出來）
 function wormAim(t) {
   const at = t || roomMid(fightRoom()), { x: tx, y: ty } = clampTo(fightRoom(), at.x, at.y, 80);
-  W.tele.push({ id: nid(), x: tx, y: ty, r: 115, t: 0, dur: 1.15, dmg: 26, kb: 480 });
+  W.tele.push({ id: nid(), x: tx, y: ty, r: 115, t: 0, dur: 1.15, dmg: 22, kb: 480 });
   return { tx, ty };
 }
 function broodAround(b, list) {

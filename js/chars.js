@@ -16,7 +16,7 @@ const CHARS = {
     name: '竊影者', hp: 105, speed: 260, look: 'blade', group: 'melee', sig: '#b48cff', brief: '快刀、帶電',
     role: '近戰雙短刀，出手快。帶電連鎖',
     start: [['dagger', 2], ['zap', 1]], basic: 'dagger',   // basic：基本牌，不當獎勵、不賣
-    pool: ['dagger', 'zap', 'flurry', 'storm', 'thrust', 'whirl', 'toss', 'upper', 'stepcut', 'backcut', 'double', 'parry', 'arcslash', 'relay', 'pounce', 'runcut', 'swat', 'loadcut', 'chasecut', 'breathcut'],
+    pool: ['dagger', 'zap', 'flurry', 'storm', 'thrust', 'whirl', 'toss', 'upper', 'stepcut', 'double', 'parry', 'arcslash', 'relay', 'pounce', 'swat', 'loadcut', 'chasecut', 'breathcut'],
     rmb: { kind: 'dashslash', name: '突進斬', grow: ['dist', 'width'], cd: 5, dist: 250, dur: 0.16, dmg: 26, width: 46, shock: 2, back: 3 },
     rmbText: r => `突進 ${r.dist}・傷害 ${r.dmg}・帶電 ${r.shock} 秒・無敵；打中後 ${r.back} 秒內再按衝回原地・冷卻 ${r.cd} 秒`,
     passive: { rush: [1.5, 1.3], text: () => '衝刺後 1.5 秒出招 +30%' },
