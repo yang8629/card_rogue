@@ -57,7 +57,7 @@ const TRAITS = {
     part(d) { d.parts.push(flyPart(d, flyDirs(d))); d.parts.push(Object.assign(flyPart(d, flyDirs(d)), { at: K.backAt, back: 1 })); } },
   // 代價（不扣血，可以靠操作躲掉）：比較痛，但出完要停一下／自己變脆／把存的連擊丟掉
   stiff: { name: '硬直', col: '#c08a5a', on: ALL, text: () => `傷害 ×${K.cost}；打完硬直 ${K.stiff} 秒，衝刺可取消`, mod(d) { d.dmg = Math.round(d.dmg * K.cost); d.stiff = K.stiff; d.dur += K.stiff; d.cancel = d.dur; } },
-  expose: { name: '破綻', col: '#ff6a8a', on: ALL, text: () => `傷害 ×${K.cost}；出手後 ${K.expose} 秒受傷 ×${K.exposeMul}`, mod(d) { d.dmg = Math.round(d.dmg * K.cost); d.expose = K.expose; } },
+  expose: { name: '空門', col: '#ff6a8a', on: ALL, text: () => `傷害 ×${K.cost}；出手後 ${K.expose} 秒受傷 ×${K.exposeMul}`, mod(d) { d.dmg = Math.round(d.dmg * K.cost); d.expose = K.expose; } },
   purge: { name: '清空', col: '#b0a0ff', on: ALL, text: () => `傷害 ×${K.purgeMul}；清掉連擊`, mod(d) { d.dmg = Math.round(d.dmg * K.purgeMul); }, needs: C => C.pool.some(id => CARDS[id].tr.includes('chain')) },
   // 在一招裡的位置：一招的第一下變快（重箭是最後一下；黃的一組算一下）
   lead: { name: '先手', col: '#7affd8', on: ALL, text: () => `一招的第一下時出手快一倍` },
@@ -146,7 +146,7 @@ const CARDS = {
   // 祕術師
   toxmine: { name: '毒雷', mode: 'mine', shape: 'lob', dmg: 12, range: 300, r: 70, poison: 6, fly: 0.3, dur: 0.3, hitAt: 0.02, cancel: 0.5, cd: 0.4, tr: [], feel: '埋在怪要走過去的地方' },
   pullvial: { name: '引力瓶', shape: 'lob', dmg: 6, range: 300, r: 80, poison: 3, fly: 0.34, dur: 0.32, hitAt: 0.02, cancel: 0.5, cd: 0, tr: ['pull'], feel: '把一群怪吸到一起' },
-  // 冰（不用瓶子，使用者 12-09）：遠遠把怪凍住，讓自己和隊友安全
+  // 冰（不用瓶子）：遠遠把怪凍住，讓自己和隊友安全
   frost: { name: '寒霜箭', shape: 'line', shot: 1, dmg: 8, range: 340, width: 12, chill: 2, dur: 0.38, hitAt: 0.05, cancel: 0.32, hitStop: 0.02, tr: [], feel: '射中的怪變慢' },
   icebloom: { name: '冰雨', shape: 'circle', dmg: 11, reach: 200, range: 80, chill: 3, dur: 0.5, hitAt: 0.2, cancel: 0.42, cd: 0.1, hitStop: 0.05, tr: [], feel: '慢，前面一片冰箭落下' },
   icicle: { name: '冰錐箭', shape: 'line', shot: 1, dmg: 8, range: 380, width: 14, chill: 1, dur: 0.32, hitAt: 0.05, cancel: 0.27, hitStop: 0.03, tr: [], feel: '快，一直線冰過去' },

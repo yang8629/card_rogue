@@ -84,8 +84,9 @@ const gemIdx = (c, side) => (c.fl ? 1 - side : side);   // 看得到的那一頭
 function setGem(c, side, id) { c.g = c.g ? c.g.slice() : [null, null]; c.g[gemIdx(c, side)] = id || null; if (!c.g[0] && !c.g[1]) delete c.g; }
 const hasSocket = (c, side) => cardEnds(c)[side] !== '-';
 // 牌組裡亮著的寶石：[{ id, u 哪張牌, side 哪一頭（-1：鎖在牌裡面）}]
-function litGems(slot) {
-  const D = deckOf(slot), out = [];
+const litGems = slot => litGemsOf(deckOf(slot));
+function litGemsOf(D) {
+  const out = [];
   for (let i = 0; i + 1 < D.length; i++) {
     const a = D[i], b = D[i + 1];
     if (!endMatch(cardEnds(a)[1], cardEnds(b)[0])) continue;
@@ -107,11 +108,16 @@ function gemStats(slot) {
   const D = deckOf(slot), sig = D.map(c => `${c.u}${c.fl ? '~' : ''}${c.e ? c.e.join('') : ''}:${(c.g || []).join('.')}/${(c.fu || []).map(f => (f.g || []).join('.')).join('|')}`).join(',');
   const C = GEM_CACHE[slot];
   if (C && C.sig === sig && C.deck === D) return C.S;
+  const S = gemStatsOf(D);
+  GEM_CACHE[slot] = { sig, deck: D, S };
+  return S;
+}
+// 照一副牌算（牌組畫面嵌之前先看到：拿假設嵌好的牌組算）
+function gemStatsOf(D) {
   const S = { n: 0, fx: {} };
   for (const id of GEM_IDS) S[id] = 0;
-  for (const x of litGems(slot)) { S[x.id] += GEM_V()[x.id] * (x.mul || 1); S.n++; if (x.fx) S.fx[x.fx] = 1; }   // 新效果同名只算一次
+  for (const x of litGemsOf(D)) { S[x.id] += GEM_V()[x.id] * (x.mul || 1); S.n++; if (x.fx) S.fx[x.fx] = 1; }   // 新效果同名只算一次
   S.speed = Math.min(CFG.GEM.speedMax, S.speed);
-  GEM_CACHE[slot] = { sig, deck: D, S };
   return S;
 }
 const haste = h => 100 / (100 + (h || 0));   // 急速、防禦：×100/(100+數字)（疊多少都不會到 0）

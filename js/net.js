@@ -128,7 +128,7 @@ function packSnap(fx) {
     // 每個人：…、在哪間、正在往哪走（[去哪, 哪個門, 剩幾秒]）、蓄爆幾層
     p: W.players.map(p => [p.slot, r1(p.x), r1(p.y), r2(p.aim), Math.ceil(p.hp), p.down ? 1 : 0, r2(p.rev), p.gone ? 1 : 0, r2(p.inv), p.str, r2(p.strT), Math.round(p.armor), p.room, p.go ? [p.go.to, p.go.d || '', r2(p.go.t)] : 0, p.prime || 0]),
     e: W.enemies.map(packEnemy),
-    b: b ? packEnemy(b).concat([b.phase, b.m ? b.m.id : '', b.m ? b.m.st : '', b.m ? r2(b.m.t) : 0, b.m && b.m.a != null ? r2(b.m.a) : 0, b.kind, b.under ? 1 : 0]) : null,
+    b: b ? packEnemy(b).concat([b.phase, b.m ? b.m.id : '', b.m ? b.m.st : '', b.m ? r2(b.m.t) : 0, b.m && b.m.a != null ? r2(b.m.a) : 0, b.kind, b.under ? 1 : 0, r2(b.cd || 0)]) : null,
     eb: W.eb.map(e => [r1(e.x), r1(e.y), r1(e.vx), r1(e.vy), e.r]),
     ob: W.orbs.map(o => [o.id, r1(o.x), r1(o.y), o.rm, r2(o.t)]),   // 隊友要畫、要判斷能不能祈禱
     sn: W.stones.map(s => [s.id, r1(s.x), r1(s.y), s.rm, s.r, r2(s.t), s.life]),   // 隊友自己電腦算走路要被擋
@@ -157,9 +157,9 @@ function applySnap(s) {
   W.enemies = s.e.map(unpackEnemy);
   if (s.b) {
     const b = unpackEnemy(s.b);
-    const o = s.b.length - 7;   // 王多的 7 欄接在 packEnemy 後面
+    const o = s.b.length - 8;   // 王多的 8 欄接在 packEnemy 後面（cd：休息還剩幾秒，畫破綻記號）
     b.phase = s.b[o]; b.m = s.b[o + 1] ? { id: s.b[o + 1], st: s.b[o + 2], t: s.b[o + 3], a: s.b[o + 4] } : null;
-    b.kind = s.b[o + 5]; b.under = !!s.b[o + 6]; b.r = BOSSES[b.kind].r;
+    b.kind = s.b[o + 5]; b.under = !!s.b[o + 6]; b.cd = s.b[o + 7]; b.r = BOSSES[b.kind].r;
     W.boss = b;
   } else W.boss = null;
   W.eb = s.eb.map(a => ({ x: a[0], y: a[1], vx: a[2], vy: a[3], r: a[4] }));

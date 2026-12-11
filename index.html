@@ -272,6 +272,24 @@
   .gem-bar .gb-smash { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; } .gem-bar .gb-smash i { display: grid; place-items: center; width: 32px; height: 32px; box-sizing: border-box; border: 1px dashed rgba(243,230,204,.5); }
   .gem-bar .gb-smash i img { width: 24px; height: 24px; image-rendering: pixelated; } .gem-bar .gb-smash i.full { border-style: solid; } .gem-bar .gb-smash i.full img { width: 30px; height: 30px; }   /* 準備敲碎：那顆寶石放在敲碎台格子裡 */ .gem-bar .gb-smash small { font-size: 11px; color: #9e9287; } .gem-bar .gb-smash.hov i { border: 1px solid #ffd84d; }
   .gem-ghost { position: fixed; z-index: 1000; width: 38px; height: 38px; pointer-events: none; image-rendering: pixelated; }   /* 拿著的寶石：放大 1.2 倍，左下角在滑鼠右上 +12、−12 */
+  /* 遺物列（寶石欄下面）：遺物、右鍵升級 48×48 一格一格；剛拿到的金框亮 0.6 秒 */
+  .relic-bar { flex: none; display: flex; align-items: center; gap: 10px; margin-top: 6px; padding: 4px 6px; } .relic-bar .gb-t { flex: none; font-size: 12px; color: #f3e6cc; }
+  .relic-bar .rb-list { flex: 1; min-width: 0; display: flex; gap: 8px; align-items: center; overflow-x: auto; padding: 3px 3px 5px; min-height: 48px; } .relic-bar .rb-list::-webkit-scrollbar { height: 3px; } .relic-bar .rb-list::-webkit-scrollbar-thumb { background: #f3e6cc; } .relic-bar .dim { font-size: 12px; }
+  .r48 { flex: none; position: relative; width: 48px; height: 48px; background: linear-gradient(160deg, #31261d, #1c150f); cursor: help; } .r48 img { width: 48px; height: 48px; image-rendering: pixelated; display: block; }
+  .r48::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 -3px 0 var(--rc), inset 0 0 0 1px #473b30; pointer-events: none; }   /* 邊和色條蓋在圖上面（圖有自己的底色） */
+  .r48.new { box-shadow: 0 0 0 2px #ffd84d; } .rb-div { flex: none; width: 1px; height: 32px; background: #3a2e24; margin: 0 4px; }
+  /* 數值面板（Tab 牌組畫面左邊） */
+  .ov-stage:has(> .bag.top) { justify-content: flex-start; }   /* 數值面板靠上；左右照 .bag 置中 */
+  .st-panel { --cut: 10px; width: 400px; box-sizing: border-box; padding: 16px 20px 14px; background: linear-gradient(160deg, #31261d, #1c150f); box-shadow: inset 0 0 0 1px #473b30, inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c; clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut)); }
+  .st-head { display: flex; align-items: center; gap: 12px; padding-bottom: 10px; margin-bottom: 6px; box-shadow: 0 1px 0 #3a2e24; } .st-head canvas { width: 48px; height: 48px; background: #1e1813; box-shadow: inset 0 0 0 1px #4a3e32; }
+  .st-head b { font-family: "Noto Serif TC", serif; font-weight: 900; font-size: 20px; color: #f3e6cc; } .st-head small { font-size: 13px; font-weight: 700; color: #9e9287; margin-left: 8px; }
+  .st-g { padding: 5px 0; box-shadow: 0 1px 0 #3a2e24; } .st-g:last-child { box-shadow: none; }
+  .st-r { display: flex; align-items: center; gap: 10px; height: 26px; font-size: 14px; color: #ece0d6; } .st-r img { width: 16px; height: 16px; image-rendering: pixelated; flex: none; }
+  .st-r span { flex: 1; } .st-r em { font-style: normal; font-weight: 900; font-size: 16px; color: #9e9287; font-variant-numeric: tabular-nums; }
+  .st-r.up em { color: #f3e6cc; } .st-r.up em::after { content: '▲'; color: #ff8a3d; font-size: 10px; margin-left: 3px; vertical-align: 3px; }
+  .st-r.prev { box-shadow: inset 0 0 0 1px #ffd84d; margin: 0 -6px; padding: 0 6px; } .st-r.prev em { color: #ff8a3d; } .st-r.prev em .old { font-style: normal; color: #9e9287; }
+  .st-c { display: flex; align-items: center; gap: 10px; min-height: 24px; font-size: 13px; color: #ece0d6; } .st-c img { width: 16px; height: 16px; image-rendering: pixelated; flex: none; } .st-t { font-size: 12px; color: #f3e6cc; margin: 2px 0; }
+  .st-note { margin-top: 4px; font-size: 13px; color: #ff8a3d; }
   .gem-fly { position: fixed; z-index: 1000; pointer-events: none; image-rendering: pixelated; transition: left .2s ease-out, top .2s ease-out, width .2s, height .2s; }   /* 飛回寶石欄、飛回原位 */
   .gem-bit { position: fixed; z-index: 1000; width: 6px; height: 6px; pointer-events: none; box-shadow: 0 0 0 1px #0a0705; transition: transform .35s steps(4), opacity .35s steps(4); }   /* 敲碎的碎塊 */
   .card .sock.flash img { filter: brightness(0) invert(1); } .slotw .cj .bridge.flash::before { background: #fff; }   /* 嵌上閃白、橋亮一下 */

@@ -87,7 +87,7 @@ function footIcons(c, size) {
 // 右鍵升級的牌（選獎勵、牌組總覽）：說明照這個人現在的右鍵數字寫
 function upHTML(id, p, attr, small) {
   const U = RMB_UPS[id], C = CHARS[U.ch];
-  return `<div class="relic up${small ? '' : ' big'}" style="--rc:${UP_COL}" ${attr}><img class="r-art" src="${relicArtURL('_up')}" alt=""><b>${U.name}</b><small>右鍵${C.rmb.name}升級</small><span>${esc(U.text(p && p.char === U.ch ? rmbDef(p) : C.rmb))}</span></div>`;
+  return `<div class="relic up${small ? '' : ' big'}" style="--rc:${UP_COL}" data-upid="${id}" ${attr}><img class="r-art" src="${relicArtURL('_up')}" alt=""><b>${U.name}</b><small>右鍵${C.rmb.name}升級</small><span>${esc(U.text(p && p.char === U.ch ? rmbDef(p) : C.rmb))}</span></div>`;
 }
 const UP_COL = '#ffb14a';
 const deckSlots = row => [...row.children].filter(x => x.dataset.slot);   // 牌組那排的牌（不含最後的虛線格、示範的標記）
@@ -122,17 +122,81 @@ const lapIcon = c => { const L = LAP_ICON[cardEnds(c)[1][0]]; return L ? `<i cla
 // 一端的底色：白端米白；半色上下兩段（中間一條暗縫隔開，像兩張書籤），上面那段＝兩種都對上時算的顏色
 const endFill = k => k === 'W' ? END_WHITE : k.length > 1 ? `linear-gradient(${LINKS[k[0]].col} calc(50% - 2px), #1a110a calc(50% - 2px) calc(50% + 2px), ${LINKS[k[1]].col} calc(50% + 2px))` : LINKS[k].col;
 const END_WHITE = '#d8ccb4';
+// ---------- 數值面板（Tab 牌組畫面左邊）：當下的數值，數字直接用 gemStats ----------
+//   每一行：g 寶石（亮著的那顆有就亮）、base 角色本來的、val 現在的（S＝gemStats）、fmt 寫法；opt：有亮的才多這一行
+const fmtMul = v => Math.abs(v - 1) < 0.005 ? '×1' : '×' + v.toFixed(2);
+const fmtSec = v => Math.round(v * 10) / 10 + ' 秒';
+const fmtPct = v => Math.round(v * 100) + '%';
+const fmtInt = v => String(Math.round(v));
+const rmbCdBase = p => rmbDef(p).cd * (passiveOf(p).cdMul || 1);
+const STAT_ROWS = [
+  { cat: 'atk', rows: [{ g: 'str', name: '力量（每一下）', base: () => 0, val: (p, S) => S.str, fmt: v => v ? '+' + v : '0' }] },
+  { cat: 'def', rows: [
+    { g: 'hp', name: '血量上限', base: p => CHARS[p.char].hp, val: (p, S) => CHARS[p.char].hp + S.hp, fmt: fmtInt },
+    { g: 'def', name: '受到的傷害', base: () => 1, val: (p, S) => haste(S.def), fmt: fmtMul },
+    { g: 'armor', name: '開打護甲', base: () => 0, val: (p, S) => S.armor, fmt: fmtInt },
+  ] },
+  { cat: 'move', rows: [
+    { g: 'speed', name: '移動速度', base: () => 1, val: (p, S) => 1 + S.speed, fmt: fmtPct },
+    { g: 'dash', name: '衝刺冷卻', base: () => CFG.PLAYER.dash.cd, val: (p, S) => CFG.PLAYER.dash.cd * haste(S.dash), fmt: fmtSec },
+  ] },
+  { cat: 'rmb', rows: [
+    { g: 'rmbcd', name: '右鍵冷卻', base: rmbCdBase, val: (p, S) => rmbCdBase(p) * haste(S.rmbcd), fmt: fmtSec },
+    { g: 'regen', name: '打中時右鍵冷卻', opt: 1, base: () => 0, val: (p, S) => S.regen, fmt: v => '−' + fmtSec(v) },
+  ] },
+  { cat: 'ally', rows: [
+    { g: 'revive', name: '救人速度', base: p => passiveOf(p).revive || 1, val: (p, S) => (passiveOf(p).revive || 1) * (1 + S.revive), fmt: fmtPct },
+    { g: 'guard', name: '附近隊友受到的傷害', base: () => 1, val: (p, S) => haste(S.guard), fmt: fmtMul },
+    { g: 'charge', name: '打中時隊友右鍵冷卻', opt: 1, base: () => 0, val: (p, S) => S.charge, fmt: v => '−' + fmtSec(v) },
+  ] },
+];
+// 寶石加了多少（說明框「怎麼來的」）
+const gemAdd = (g, v) => ['speed', 'revive'].includes(g) ? `+${Math.round(v * 100)}%` : `+${Math.round(v * 10) / 10}`;
+// 數值面板；D2：拿著寶石停在孔上時，假設嵌好的牌組（會變的行寫「舊 → 新」）
+function statsPanelHTML(me, D2) {
+  const p = playerBySlot(me); if (!p) return '';
+  const D = deckOf(me), S = gemStatsOf(D), S2 = D2 && gemStatsOf(D2), lit = litGemsOf(D);
+  const groups = STAT_ROWS.map(({ rows }) => rows.filter(R => !R.opt || S[R.g] > 0 || (S2 && S2[R.g] > 0)).map(R => {
+    const b = R.base(p), v = R.val(p, S), v2 = S2 ? R.val(p, S2) : v, n = lit.filter(x => x.id === R.g).length, up = R.fmt(v) !== R.fmt(b), prev = R.fmt(v2) !== R.fmt(v);
+    const why = infoHTML(R.name, '', `<li>基本 ${R.fmt(b)}${n ? `＋${GEMS[R.g].name}寶石 ×${n}（${gemAdd(R.g, S[R.g])}）` : ''}＝ ${R.fmt(v)}</li><li>${esc(GEMS[R.g].text())}</li>`);
+    const num = prev ? `<i class="old">${R.fmt(v)} → </i>${R.fmt(v2)}` : R.fmt(v);
+    return `<div class="st-r${prev ? ' prev' : up ? ' up' : ''}" data-info="${esc(why)}"><img src="${gemURL(R.g, 16, !(S[R.g] > 0))}" alt=""><span>${R.name}</span><em>${num}</em></div>`;
+  }).join('')).filter(Boolean);
+  const pairs = {};
+  for (const c of D) for (const f of c.fu || []) { const g = (f.g || []).filter(Boolean); if (g.length === 2) { const P = gemPair(g[0], g[1]); if (P.combo && !pairs[P.combo.k]) pairs[P.combo.k] = [g[0], g[1], P.combo]; } }
+  const combo = Object.values(pairs).map(([a, b, C]) => `<div class="st-c"><img src="${pairURL(a, b, 16)}" alt=""><span>${esc(C.text())}</span></div>`).join('');
+  return `<div class="st-panel"><div class="st-head"><canvas data-portrait="${p.char}" data-bust="1"></canvas><div><b>${CHARS[p.char].name}</b><small>Lv ${Run.lv + 1}</small></div></div>
+    ${groups.map(h => `<div class="st-g">${h}</div>`).join('')}${combo ? `<div class="st-g"><div class="st-t">合成</div>${combo}</div>` : ''}</div>`;
+}
+// 其他畫面（沒有數值面板）：會變的寫成一行一行「血量上限 120 → 130」
+function statDiff(me, D2) {
+  const p = playerBySlot(me); if (!p) return [];
+  const S = gemStatsOf(deckOf(me)), S2 = gemStatsOf(D2), out = [];
+  for (const { rows } of STAT_ROWS) for (const R of rows) { const a = R.fmt(R.val(p, S)), b = R.fmt(R.val(p, S2)); if (a !== b) out.push(`${R.name} ${a} → ${b}`); }
+  return out;
+}
+// 假設把這顆寶石嵌進 to（照 RUN_OPS.gem：從孔拿的那個孔變空、孔裡原本的回寶石欄）；只複製牌，不動 Run
+function gemDeck(me, from, to, id) {
+  const D = deckOf(me).map(c => Object.assign({}, c)), at = u => D.find(c => c.u === u), t = at(to.u);
+  if (!t || !hasSocket(t, to.s)) return null;
+  if (from.u != null && at(from.u)) setGem(at(from.u), from.s, null);
+  setGem(t, to.s, id);
+  return D;
+}
+
 // ---------- 寶石的小動畫（畫在面板上面一層，面板重畫也不斷）----------
 const rectOf = sel => { const e = document.querySelector('#panel ' + sel); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
 const fxLayer = (tag, cls) => { const e = document.createElement(tag); e.className = cls; document.body.appendChild(e); return e; };
 // 飛：一顆寶石從 a 飛到 b（0.2 秒）
-function flyGem(id, a, b) {
-  const g = fxLayer('img', 'gem-fly'); g.src = gemURL(id, 32);
+const flyGem = (id, a, b) => flyImg(gemURL(id, 32), a, b, 0.2);
+// 一張圖從 a 飛到 b（sec 秒）：寶石、剛拿到的遺物
+function flyImg(src, a, b, sec) {
+  const g = fxLayer('img', 'gem-fly'); g.src = src; g.style.transitionDuration = sec + 's';
   const r = x => ({ x: x.x ?? x.left, y: x.y ?? x.top, w: x.w ?? x.width, h: x.h ?? x.height }), A = r(a), B = r(b);
   Object.assign(g.style, { left: A.x + 'px', top: A.y + 'px', width: A.w + 'px', height: A.h + 'px' });
   g.offsetWidth;
   Object.assign(g.style, { left: B.x + 'px', top: B.y + 'px', width: B.w + 'px', height: B.h + 'px' });
-  setTimeout(() => g.remove(), 220);
+  setTimeout(() => g.remove(), sec * 1000 + 20);
 }
 // 嵌上那一下：孔閃一下白（0.1 秒）；那條接縫亮著的話骨白橋也亮一下
 function gemFlash(u, s) {
@@ -231,6 +295,7 @@ const RoomUI = {
     const [title, sub, col, stage] = v;
     if (this.smash && (this.pickMode || (this.smash.b != null && !bagOf(me)[this.smash.b]))) this.smash = null;
     const hint = this.smash ? `點一張牌的一頭　Esc：${this.smash.buy != null ? '不染了' : '不敲了'}` : { fuse: '點牌：先主牌，再副牌', remove: '點要刪的牌，再點一次確定', rest: '點要刪的牌，再點一次確定', upg: '點一張牌強化　Esc：不要了' }[this.pickMode];
+    const fresh = this.relicFresh(me);
     const slotNew = offers.length && offers[0].k === 'card' ? '<div class="slotw new"><span class="ord"></span><div class="new-card">選的牌放這裡</div></div>' : '';
     $('panel').innerHTML = `
       <div class="ov-top"><div class="ov-title">${title}</div><div class="ov-sub">${sub}</div>
@@ -239,7 +304,10 @@ const RoomUI = {
         <div class="ov-bag"><div class="hand-title">我的牌組 <b>${deckOf(me).length}</b> 張${hint ? `<span class="hint">${hint}</span>` : this.rulesText()}</div>
         <div class="hand-row${this.smash ? ' smashing' : ''}">${this.handHTML(me)}${slotNew}</div>
         ${this.gemBarHTML(me)}
+        ${this.relicBarHTML(me)}
         <div class="hand-info">${INFO_EMPTY}</div></div></div>`}`;
+    this.relicLand(fresh);
+    const sp = document.querySelector('#panel .st-panel'); if (sp) paintPortraits(sp, () => (playerBySlot(me) || {}).color || '#c8b898');
     const info = document.querySelector('#panel .hand-info');   // 說明框：滑鼠停在哪張寫哪張
     if (this.demo && !document.querySelector(`#panel [data-relic="${this.demo}"]`)) this.demo = null;   // 面板重畫後滑鼠還停在同一個遺物上：照樣標
     if (this.demo) this.relicDemo(this.demo);
@@ -273,6 +341,32 @@ const RoomUI = {
       return `<i class="gem32" data-bag="${b}" data-gem="${id}" data-info="${esc(gemInfo(id))}"><img src="${gemURL(id, 32)}" alt="">${n > 1 ? `<b>${n}</b>` : ''}</i>`; }).join('');
     return `<div class="gem-bar"><span class="gb-t">寶石欄 ${L.length} 顆</span><div class="gb-list">${list || '<span class="dim">打精英、密室、商店拿得到寶石</span>'}</div>
       <div class="gb-smash" data-smash title="寶石拖到這裡：敲碎它，把一張牌的一頭染成你要的顏色"><i${sm ? ' class="full"' : ''}><img src="${sm ? crackedURL(sm) : hammerURL()}" alt=""></i><small>敲碎→染色</small></div></div>`;
+  },
+  // 遺物列（寶石欄下面）：遺物、右鍵升級一格一格；右邊是「我的」，左邊是拿東西的地方
+  relicBarHTML(me) {
+    const rel = relicsOf(me), ups = upsOf(me), p0 = playerBySlot(me), nw = this.relNew || {};
+    const cell = (key, col, art, attr) => `<i class="r48${nw[key] && performance.now() - nw[key] < 600 ? ' new' : ''}" style="--rc:${col}" data-rkey="${key}" ${attr}><img src="${art}" alt=""></i>`;
+    const list = rel.map(id => cell('r:' + id, RELICS[id].col, relicArtURL(id, 48), `data-relic="${id}"`)).join('');
+    const up = ups.map(id => { const U = RMB_UPS[id]; return cell('u:' + id, UP_COL, relicArtURL('_up', 48), `data-info="${esc(infoHTML(U.name, '右鍵升級', `<li>${esc(U.text(p0 && p0.char === U.ch ? rmbDef(p0) : CHARS[U.ch].rmb))}</li>`))}"`); }).join('');
+    return `<div class="relic-bar"><span class="gb-t">遺物 ${rel.length}</span><div class="rb-list">${list || '<span class="dim">還沒有遺物：密室、精英房、王會給</span>'}${ups.length ? `<i class="rb-div"></i><span class="gb-t">右鍵升級</span>${up}` : ''}</div></div>`;
+  },
+  // 剛拿到的遺物、右鍵升級：記下大卡上的圖在哪（重畫前），重畫後飛進遺物列那一格、金框亮 0.6 秒
+  relicFresh(me) {
+    const have = new Set([...relicsOf(me).map(id => 'r:' + id), ...upsOf(me).map(id => 'u:' + id)]), out = [];
+    if (this.relSeen && this.relSeenSlot === me) for (const k of have) if (!this.relSeen.has(k)) {
+      const id = k.slice(2), at = rectOf(k[0] === 'r' ? `.pick [data-relic="${id}"] .r-art` : `.pick [data-upid="${id}"] .r-art`);
+      (this.relNew = this.relNew || {})[k] = performance.now(); out.push({ k, at });
+    }
+    this.relSeen = have; this.relSeenSlot = me;
+    return out;
+  },
+  relicLand(fresh) {
+    for (const { k, at } of fresh) {
+      const el = document.querySelector(`#panel .r48[data-rkey="${k}"]`); if (!el) continue;
+      const to = el.getBoundingClientRect();
+      if (at) { el.style.visibility = 'hidden'; flyImg(el.querySelector('img').src, at, to, 0.25); setTimeout(() => { el.style.visibility = ''; }, 250); }
+      setTimeout(() => { const e = document.querySelector(`#panel .r48[data-rkey="${k}"]`); if (e) e.classList.remove('new'); }, 600);
+    }
   },
   // 敲碎：點了一頭，那頭上面跳出三塊顏色（現在的顏色那塊不能選）
   dyeMenu(hr) {
@@ -456,10 +550,7 @@ const RoomUI = {
 
   // 牌組總覽（Tab）：遺物、隊友（看得到幾張、幾個遺物；不能送牌）
   deckStage(me) {
-    const rel = relicsOf(me), chip = (col, art, name, text) => `<div class="relic chip" style="--rc:${col}"><img class="r-art" src="${art}" alt=""><div><b>${name}</b><span>${esc(text)}</span></div></div>`;
-    let side = `<div class="sec">遺物 ${rel.length}</div><div class="relics">${rel.length ? rel.map(id => chip(RELICS[id].col, relicArtURL(id), RELICS[id].name, RELICS[id].text())).join('') : '<span class="dim">還沒有遺物：密室、精英房、王會給</span>'}</div>`;
-    const ups = upsOf(me), p0 = playerBySlot(me);
-    if (ups.length) side += `<div class="sec">右鍵升級</div><div class="relics">${ups.map(id => { const U = RMB_UPS[id]; return chip(UP_COL, relicArtURL('_up'), U.name, U.text(p0 && p0.char === U.ch ? rmbDef(p0) : CHARS[U.ch].rmb)); }).join('')}</div>`;
+    let side = statsPanelHTML(me);
     const mates = W.players.filter(p => p.slot !== me && !p.gone);
     if (mates.length) {
       side += `<div class="sec">隊友</div><div class="mates">`;
@@ -467,7 +558,7 @@ const RoomUI = {
       side += '</div>';
     }
     // 牌組在右邊（每個面板都一樣）；左邊放牌以外的東西
-    return ['牌組', '', '', `<div class="bag">${side}</div>`];
+    return ['牌組', '', '', `<div class="bag top">${side}</div>`];
   },
 
   // 點了什麼：回傳有沒有做事
@@ -612,6 +703,8 @@ const RoomUI = {
       const at = this.gemDrop(e);
       for (const x of document.querySelectorAll('#panel .hov')) if (x !== at.el) x.classList.remove('hov');
       if (at.el) at.el.classList.add('hov');
+      const pk = at.to && at.to.u != null ? at.to.u + ',' + at.to.s : '';
+      if (pk !== d.pk) { d.pk = pk; setTimeout(() => this.gemPreview(d, at.to), 0); }   // 等滑鼠移進孔的 mouseover 先寫完說明框
     });
     addEventListener('pointerup', e => {
       const d = this.gdrag;
@@ -632,6 +725,16 @@ const RoomUI = {
       if (old) { const t = rectOf(`.gem32[data-gem="${old}"]`); if (t) flyGem(old, oldAt, t); }   // 互換：舊的那顆飛回寶石欄
       if (at.to && at.to.u != null) gemFlash(at.to.u, at.to.s);
     });
+  },
+  // 嵌之前先看到：拿著寶石停在孔上，數值面板會變的那幾行寫「舊 → 新」；沒有面板的畫面寫在說明框
+  gemPreview(d, to) {
+    const me = Net.mySlot, sp = document.querySelector('#panel .st-panel'), info = document.querySelector('#panel .hand-info');
+    const D2 = to && to.u != null && d.on ? gemDeck(me, d.from, to, d.id) : null;
+    const dead = D2 && !litGemsOf(D2).some(x => x.u === to.u && x.side === to.s);
+    if (sp) { sp.outerHTML = statsPanelHTML(me, D2 && !dead ? D2 : null); paintPortraits(document.querySelector('#panel .st-panel'), () => (playerBySlot(me) || {}).color || '#c8b898'); }
+    if (!info || !D2) return;
+    const add = dead ? ['這頭沒接上：不會亮'] : sp ? [] : statDiff(me, D2);
+    if (add.length) info.insertAdjacentHTML('beforeend', `<div class="st-note">${add.map(esc).join('<br>')}</div>`);
   },
   // 寶石放在這裡會怎樣：{ el 要亮框的東西, to 嵌到哪（RUN_OPS.gem 的 to）, smash 敲碎台 }
   gemDrop(e) {

@@ -82,7 +82,7 @@ const TRAIT_ART = {
   stiff: {
     icon(ctx, s, col) { ctx.fillStyle = col; ctx.fillRect(s * 0.2, s * 0.15, s * 0.2, s * 0.7); ctx.fillRect(s * 0.6, s * 0.15, s * 0.2, s * 0.7); },
   },
-  // 破綻：裂開的盾
+  // 空門：裂開的盾
   expose: {
     icon(ctx, s, col) { ctx.strokeStyle = col; ctx.lineWidth = s * 0.1; ctx.beginPath(); ctx.moveTo(s * 0.5, s * 0.08); ctx.lineTo(s * 0.86, s * 0.22); ctx.quadraticCurveTo(s * 0.84, s * 0.72, s * 0.5, s * 0.94); ctx.quadraticCurveTo(s * 0.16, s * 0.72, s * 0.14, s * 0.22); ctx.closePath(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(s * 0.5, s * 0.2); ctx.lineTo(s * 0.4, s * 0.45); ctx.lineTo(s * 0.58, s * 0.58); ctx.lineTo(s * 0.48, s * 0.85); ctx.stroke(); },
   },

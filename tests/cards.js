@@ -19,6 +19,7 @@ function arena(team = ['blade']) {
   // 流程停在出怪前（測試自己放怪）
   r.step = G.ROOM_FLOW.fight.indexOf('intro'); Object.assign(W, { stepOn: true, stepT: -1e9, pending: [] });
   for (const p of W.players) { p.x = 600; p.y = 500; p.inv = 99; p.aim = 0; }
+  G.CFG.CRIT.mul = 1;   // 測試的怪都暈著（stun 99）會一直爆擊：牌的數字照沒爆擊比，爆擊另外在「爆擊」那段測
   return { G, W, Run, p: W.players[0] };
 }
 function foe(G, x, y, type = 'mite', o = {}) {
@@ -99,7 +100,7 @@ const TESTS = {
   vuln(S, tr) { const e = foe(S.G, 680, 500); swing(S, card(S.G, 'slash', tr), 0.3); return +e.vuln.toFixed(1); },
   boomerang(S, tr) { const e = foe(S.G, 840, 500); swing(S, card(S.G, 'slash', tr), 1); return Math.round(dmgOf(e)); },
   fan3(S, tr) { const e = foe(S.G, 600 + Math.cos(0.35) * 250, 500 + Math.sin(0.35) * 250); swing(S, card(S.G, 'slash', tr), 0.6); return Math.round(dmgOf(e)); },
-  // 代價：硬直（按著往右走，砍完站著 → 走得比較少）、破綻（砍完被打多扣）、清空（存的連擊丟掉）
+  // 代價：硬直（按著往右走，砍完站著 → 走得比較少）、空門（砍完被打多扣）、清空（存的連擊丟掉）
   stiff(S, tr) { return Math.round(swing(S, card(S.G, 'heavy', tr), 0.5, { mx: 1 }).dx); },
   expose(S, tr) { const { G, p } = S; swing(S, card(G, 'slash', tr), 0.4); p.inv = 0; p.dInv = 0; p.armor = 0; const h = p.hp; G.vm('hurtPlayer')(p, 10, null); return Math.round(h - p.hp); },
   purge(S, tr) { const e = foe(S.G, 680, 500); S.p.chain = 2; swing(S, card(S.G, 'heavy', tr), 0.5); return [Math.round(dmgOf(e)), S.p.chain]; },
@@ -203,7 +204,7 @@ const MODE_TESTS = {
   const G = loadGame(), bad = [];
   for (const [ch, C] of Object.entries(G.CHARS)) for (const id of C.pool) for (const t of G.CARDS[id].tr) if (G.TRAITS[t].needs && !G.TRAITS[t].needs(C)) bad.push(`${C.name}「${G.CARDS[id].name}」的${G.TRAITS[t].name}`);
   ok('角色牌池的牌沒有用不上的特性', !bad.length, bad.join('、'));
-  // 一個角色只出一種弱化（使用者 12-09）：牌池的牌（含特性、聖域）＋右鍵
+  // 一個角色只出一種弱化：牌池的牌（含特性、聖域）＋右鍵
   const ST = { vuln: '易傷', weak: '虛弱', poison: '中毒', chill: '冰冷', shock: '帶電' }, many = [];
   for (const C of Object.values(G.CHARS)) {
     const defs = C.pool.map(id => G.cardDef(G.makeCard(id))).concat([C.rmb]), got = new Set();
@@ -969,6 +970,33 @@ const UP_TESTS = {
   G.Run.decks[1] = D;
   const pick = G.vm('lapCol')(1, [a.u, b.u], 'B'), top = Object.keys(v).sort((x, y) => v[y] - v[x])[0];
   ok('電腦融合選接法：選一輪每秒最高的', Object.keys(v).length > 1 && v[pick] === v[top] && G.Run.decks[1] === D, `${JSON.stringify(v)} 選 ${pick}`); }
+
+// 爆擊：怪在破綻中（暈、自己出完招在喘、王休息和收招）被打到那一下 ×CRIT.mul；波及不算；數字事件帶 cr
+{ const S = arena(), { G, W } = S, M = 1.5; G.CFG.CRIT.mul = M;
+  const hit = G.vm('hitEnemy'), fx = []; W.onFx = ev => { if (ev.k === 'num') fx.push(ev); };
+  const lost = (e, f) => { const h = e.hp; f(); return Math.round((h - e.hp) * 10) / 10; };
+  const a = foe(G, 900, 300), b = foe(G, 900, 700, 'mite', { stun: 0 });
+  ok('爆擊：暈住的怪 ×1.5、沒暈的照原本', lost(a, () => hit(a, 10, 1)) === 10 * M && lost(b, () => hit(b, 10, 1)) === 10, `暈 ${a.maxhp - a.hp}、沒暈 ${b.maxhp - b.hp}`);
+  ok('爆擊：數字事件帶 cr', fx.length === 2 && fx[0].cr === 1 && fx[1].cr === 0, JSON.stringify(fx.map(f => f.cr)));
+  const c = foe(G, 900, 500, 'mite', { stun: 0 }), first = lost(c, () => hit(c, 10, 1, { stun: 1 })), second = lost(c, () => hit(c, 10, 1));
+  ok('爆擊：打暈的那一下不算、暈了之後下一下算（黃的一組照這個順序）', first === 10 && second === 10 * M, `${first}、${second}`);
+  ok('爆擊：波及（帶電分出去、碎冰）不算', lost(a, () => hit(a, 10, 1, { shared: 1, noStr: 1, ignoreShield: 1 })) === 10);
+  const ch = foe(G, 1100, 300, 'charger', { stun: 0, st: 'rec', t: 0 }), cw = foe(G, 1100, 700, 'charger', { stun: 0, st: 'wind', t: 0 });
+  ok('爆擊：屍甲蟲撲完在喘算、蓄力中不算', lost(ch, () => hit(ch, 10, 1)) === 10 * M && lost(cw, () => hit(cw, 10, 1)) === 10);
+  const sh = foe(G, 1100, 500, 'shield', { stun: 0, st: 'rec', t: 0, a: 0 });
+  ok('爆擊：沒標 gap 的怪收招不算（骷髏盾兵）', lost(sh, () => hit(sh, 10, 1, { ignoreShield: 1 })) === 10);
+  G.vm('spawnBoss')('mother'); const B = W.boss; Object.assign(B, { hp: 5000, maxhp: 5000, cd: 1 });
+  const ups = G.vm('updateStatuses');
+  const rest = lost(B, () => hit(B, 10, 1)); B.m = { id: 'sweep', st: 'wind', t: 0 }; ups(0); const wind = lost(B, () => hit(B, 10, 1)); B.m.st = 'rec'; const rec = lost(B, () => hit(B, 10, 1));
+  ok('爆擊：王休息、收招算，蓄力不算', rest === 10 * M && wind === 10 && rec === 10 * M, `休息 ${rest}、蓄力 ${wind}、收招 ${rec}`);
+  // 一個破綻每人只爆 perOpen 下；隊友另外算；黃的一組同一下整組算；破綻結束後下一個重新算
+  const o = foe(G, 1300, 300), o1 = lost(o, () => hit(o, 10, 1)), o2 = lost(o, () => hit(o, 10, 1)), o3 = lost(o, () => hit(o, 10, 2));
+  ok('爆擊：同一個破綻自己只爆一下、隊友還能爆', o1 === 10 * M && o2 === 10 && o3 === 10 * M, `${o1}、${o2}、隊友 ${o3}`);
+  const y = foe(G, 1300, 500), ys = [7, 7, 8].map(g => lost(y, () => hit(y, 10, 1, { grp: g })));
+  ok('爆擊：黃的一組同一下整組算、下一下不算', ys[0] === 10 * M && ys[1] === 10 * M && ys[2] === 10, ys.join('、'));
+  o.stun = 0; ups(0); o.stun = 99; const again = lost(o, () => hit(o, 10, 1));
+  ok('爆擊：破綻結束、下一個破綻重新算', again === 10 * M, String(again));
+  const cs = W.stats[1].crit; ok('爆擊：統計分一般房／王戰、照來源', cs.room.crit > 0 && cs.room.src.stun > 0 && cs.room.src.rec > 0 && cs.boss.src.rest === 20 * M, JSON.stringify(cs)); }
 
 console.log(bad ? `沒過 ${bad} 項` : '全部通過');
 process.exit(bad ? 1 : 0);

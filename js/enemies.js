@@ -1,17 +1,17 @@
 // DECKSTRIKE · enemies.js：小怪表、行動（AI）、波次
 //   每種怪的差別寫在 ENEMIES（數值＋ai 名稱），行動寫在 ENEMY_AI；流程只查表
-//   e.st：'move' 走位 → 'wind' 蓄力（畫預兆） → 'act' 出招 → 'rec' 收招（破綻）
+//   e.st：'move' 走位 → 'wind' 蓄力（畫預兆） → 'act' 出招 → 'rec' 收招（ENEMIES 有 gap 的才算破綻）
 'use strict';
 
 const ENEMIES = {
   mite: { name: '屍蟲', hp: 22, r: 10, speed: 185, dmg: 6, ai: 'chase', every: 0.8 },
-  charger: { name: '屍甲蟲', aim: 'far', hp: 70, r: 16, speed: 105, dmg: 16, ai: 'charge', reach: 290, wind: 0.65, dashSpeed: 640, dashTime: 0.4, rec: 0.9 },
+  charger: { name: '屍甲蟲', aim: 'far', hp: 70, r: 16, speed: 105, dmg: 16, ai: 'charge', reach: 290, wind: 0.65, dashSpeed: 640, dashTime: 0.4, rec: 0.9, gap: 1 },
   shield: { name: '骷髏盾兵', hp: 110, r: 18, speed: 78, dmg: 14, ai: 'shield', turn: 2.0, atkTurn: 1.0, arc: 2.2, reach: 74, wind: 0.55, swing: 1.9, rec: 0.75 },
   spitter: { name: '吐酸蟲', aim: 'swap', hp: 45, r: 14, speed: 120, dmg: 9, ai: 'spit', keep: 340, every: 2.6, wind: 0.8, shots: 3, bulletSpeed: 470 },
   // 爆屍：衝到身邊停下來閃紅圈，時間到就炸（炸到別的蟲也會痛）；在炸之前打死就不會炸
   bomber: { name: '爆屍', hp: 26, r: 11, speed: 215, dmg: 20, ai: 'bomb', reach: 60, wind: 0.8, blast: 80, friendly: 25 },
   // 墓穴蜘蛛：專跳最遠的玩家（後排），落點先出紅圈
-  leaper: { name: '墓穴蜘蛛', aim: 'far', hp: 55, r: 13, speed: 150, dmg: 15, ai: 'leap', reach: 420, wind: 0.55, air: 0.5, rec: 1.0, blast: 66 },
+  leaper: { name: '墓穴蜘蛛', aim: 'far', hp: 55, r: 13, speed: 150, dmg: 15, ai: 'leap', reach: 420, wind: 0.55, air: 0.5, rec: 1.0, blast: 66, gap: 1 },
   // 精英：精英房只有一隻（這層的 CFG.FLOORS[n].elites 抽一隻），小怪是牠自己生的（打死沒經驗；牠死了一起死）；cost＝打死拿的經驗
   // 屍巫：一直瞬移；站定後在玩家附近畫紫圈，唸完圈裡爬出骷髏；唸的時候被打夠痛（breakDmg×最大血）就斷掉、圈消失
   lich: { name: '屍巫', elite: 1, cost: 18, hp: 460, r: 16, speed: 0, dmg: 7, ai: 'lich', idle: 0.9, cast: 1.7, rec: 0.7, breakDmg: 0.07, circle: 62, summon: ['bones', 'bones'], cap: 4, bolts: 3, bulletSpeed: 360, near: [280, 560], nearY: 260 },
@@ -68,6 +68,20 @@ function walk(e, a, sp, dt) {
   const g = e.goal, fr = fightRoom();
   if (g && fr && Math.cos(a - Math.atan2(g.y - e.y, g.x - e.x)) > 0.5) a = pathAngle(e, fr, g.x, g.y);
   e.x += Math.cos(a) * sp * dt; e.y += Math.sin(a) * sp * dt;
+}
+
+// 破綻：怪不能還手的時候被打到那一下爆擊（CFG.CRIT）。只看快照裡有的欄位，隊友那邊算得一樣
+//   暈（含冰凍、撞牆、鏟起…都寫成 stun）／怪自己出完招在喘（ENEMIES 的 gap）／王：沒在出招（休息）或收招段
+function gapOf(e) {
+  if (!e || e.dead || e.hp <= 0) return null;
+  if (e.type === 'boss') {
+    if (e.under) return null;
+    if (!e.m) return { src: 'rest', left: Math.max(0, e.cd || 0) };
+    return e.m.st === 'rec' ? { src: 'rest', left: Infinity } : null;
+  }
+  if (e.stun > 0) return { src: 'stun', left: e.stun };
+  const T = ENEMIES[e.type];
+  return T && T.gap && e.st === 'rec' ? { src: 'rec', left: T.rec - e.t } : null;
 }
 
 const ENEMY_AI = {

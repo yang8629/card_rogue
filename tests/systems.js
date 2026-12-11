@@ -554,7 +554,7 @@ function eliteRoom(team = ['blade']) {
     return { stun: e.stun > 0, open: e.open > 0, dmg: Math.round(hp - e.hp) };
   };
   const wall = ram(1.5), short = ram(0.2);
-  ok('巨角甲蟲撞牆：暈、殼打開、打牠兩倍傷害；沒撞到就沒有', wall.stun && wall.open && wall.dmg === 20 && !short.stun && short.dmg === 10, JSON.stringify([wall, short]));
+  ok('巨角甲蟲撞牆：暈、殼打開、打牠兩倍傷害（暈著再爆擊 ×1.5）；沒撞到就沒有', wall.stun && wall.open && wall.dmg === 10 * 2 * loadGame().CFG.CRIT.mul && !short.stun && short.dmg === 10, JSON.stringify([wall, short]));
 }
 
 console.log(bad ? `沒過 ${bad} 項` : '全部通過');

@@ -115,8 +115,8 @@ const Fx = {
       // 同一個地方的新數字直接蓋在舊的上面（後畫的在上面），不往上堆
       case 'num': {   // 同一隻怪同一下挨好幾段（融合）：加進同一個數字、變大字、越多段震越兇
         const o = ev.id != null && this.nums.find(n => n.id === ev.id && n.max - n.life < CFG.VIEW.numMerge);
-        if (o) { o.v += ev.v; o.n++; o.big = 1; o.g = o.g || ev.g; o.life = o.max = 1; this.shake = Math.max(this.shake, 3 + 2 * o.n); }
-        else { this.num({ id: ev.id, n: 1, g: ev.g, x: ev.x, y: ev.y, v: ev.v, c: ev.c, life: ev.big ? 1 : 0.7, big: ev.big }); if (ev.big) this.shake = Math.max(this.shake, 5); }
+        if (o) { o.v += ev.v; o.n++; o.big = 1; o.g = o.g || ev.g; o.cr = o.cr || ev.cr; o.life = o.max = 1; this.shake = Math.max(this.shake, 3 + 2 * o.n); }
+        else { this.num({ id: ev.id, n: 1, g: ev.g, cr: ev.cr, x: ev.x, y: ev.y, v: ev.v, c: ev.c, life: ev.big ? 1 : 0.7, big: ev.big }); if (ev.big || ev.cr) this.shake = Math.max(this.shake, 5); }
       } break;
       case 'act': if (ev.s !== me || ev.local) {
         // 每一刀換邊揮（第二刀反手），後面那幾段（.p）跟著主刀的方向
@@ -126,14 +126,14 @@ const Fx = {
         if (this.anims.length > 80) this.anims.shift();
       } break;
       case 'prep': this.prep[ev.s] = { m: ev.m, t: 0 }; break;
-      // 架勢接住了、破綻、清空：角色頭上跳字
+      // 架勢接住了、空門、清空：角色頭上跳字
       case 'counter': this.ring(ev.x, ev.y, 10, 70, 0.3, '#cfe4ff', 5); this.num({ x: ev.x, y: ev.y - 56, v: '反擊！', c: MODES.stance.col, life: 0.8, big: 1 }); this.shake = Math.max(this.shake, 5); break;
       // 一招的提示只畫自己：斷招＝腳下的喘弧碎成方塊、下一張預覽裂開；打完一輪＝牌堆閃右頭的顏色（紅黃：狀態列圖示放大；藍：衝刺鈕往外一圈）
       case 'cut': if (ev.s === me) { const q = pl(me), col = END_HEX[ev.col] || '#f3e6cc', R0 = q ? q.r + 2 / CFG.VIEW.worldPx : 20;
         for (let i = 0, n = 5 + Math.floor(rand(0, 4)); i < n; i++) { const a = rand(0, 7), v = rand(50, 110); this.parts.push({ x: ev.x + Math.cos(a) * R0, y: ev.y + Math.sin(a) * R0, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.35, max: 0.35, size: rand(2.5, 3) / CFG.VIEW.worldPx, color: col, fo: me, fx: q ? q.x : ev.x, fy: q ? q.y : ev.y }); }   // 從弧上往外噴（碎片會減速，最遠約弧外 20 點）、一顆約 4 點；跟著人（衝刺斷招時不會留在原地）
         this.cutPrev = this.beatPrev ? { e: this.beatPrev, at: W.t } : null; } break;
       case 'lap': if (ev.s === me) { this.lapFx = { col: ev.col, at: W.t }; } break;
-      case 'expose': if (ev.s === me) this.num({ x: ev.x, y: ev.y - 56, v: '破綻', c: TRAITS.expose.col, life: 0.7 }); break;
+      case 'expose': if (ev.s === me) this.num({ x: ev.x, y: ev.y - 56, v: '空門', c: TRAITS.expose.col, life: 0.7 }); break;
       case 'load': if (ev.s === me) this.num({ x: ev.x, y: ev.y - 56, v: `蓄右鍵 ${ev.n}`, c: TRAITS.load.col, life: 0.5 }); break;
       case 'nock': if (ev.s === me) this.num({ x: ev.x, y: ev.y - 56, v: `搭箭 ${ev.n}`, c: TRAITS.nock.col, life: 0.5 }); break;
       case 'purge': if (ev.s === me) this.num({ x: ev.x, y: ev.y - 56, v: '連擊清空', c: TRAITS.purge.col, life: 0.7 }); break;
@@ -1458,11 +1458,10 @@ function drawEnemyStatus(ctx, e) {
   }
   const tags = [];
   if (e.poison > 0) tags.push(['毒' + e.poison, STATUS_C.poison]);
-  if (e.frozen > 0) tags.push(['凍', STATUS_C.chill]); else if (e.chill > 0) tags.push(['冰' + e.chill, STATUS_C.chill]);
+  if (e.chill > 0 && !(e.frozen > 0)) tags.push(['冰' + e.chill, STATUS_C.chill]);   // 暈、凍住由破綻記號表示
   if (e.shock > 0) tags.push(['電', STATUS_C.shock]);
   if (e.vuln > 0) tags.push(['易傷', STATUS_C.vuln]);
   if (e.weak > 0) tags.push(['虛弱', STATUS_C.weak]);
-  if (e.stun > 0.25 && !(e.frozen > 0)) tags.push(['暈', '#ffd84d']);
   ctx.font = '900 11px ' + GAME_FONT; ctx.textAlign = 'center';
   let x = v.x - (tags.length - 1) * 17;
   for (const [t, c] of tags) {
@@ -1471,6 +1470,34 @@ function drawEnemyStatus(ctx, e) {
     ctx.fillStyle = c; ctx.fillText(t, x, top - 4);
     x += 34;
   }
+  drawGapMark(ctx, e, v, top, tags.length);
+}
+// 破綻記號：怪能被爆擊的時候頭上一道白月牙（跟爆擊數字後面那道同一種）；王放在圖框頂上、×1.5
+const GAP_MARK = { len: 24, thick: 6, up: 14, upTags: 30, boss: 1.5, bob: 2, bobT: 0.6, blinkAt: 0.3, blink: 0.08 };
+const gapSeen = new Map();
+function drawGapMark(ctx, e, v, top, nTags) {
+  const K = GAP_MARK, key = e.type + e.id, gap = gapOf(e), now = performance.now() / 1000;
+  if (!gap) { gapSeen.delete(key); return; }
+  if (!gapSeen.has(key)) gapSeen.set(key, now);
+  if (gap.left < K.blinkAt && Math.floor(now / K.blink) % 2) return;
+  const G = 1 / CFG.VIEW.worldPx, boss = e.type === 'boss', sc = boss ? K.boss : 1, t = now - gapSeen.get(key);
+  const y = (boss ? v.y - bossTop(e) : top + 4 - (nTags ? K.upTags : K.up) * G) + Math.sin(t / K.bobT * Math.PI * 2) * K.bob * G;
+  ctx.save(); ctx.translate(v.x, y); ctx.scale(sc * popScale(t), sc * popScale(t));
+  moonPath(ctx, K.len * G, K.thick * G); ctx.lineJoin = 'round'; ctx.lineWidth = 2 * G; ctx.strokeStyle = '#0a0705'; ctx.stroke(); ctx.fillStyle = '#ffffff'; ctx.fill();
+  ctx.restore();
+}
+// 王頭頂上：圖框（FRAME.boss）比畫出來的身體高很多，照身體半徑放（量過：2.5 個半徑在蟲母頭頂外面）
+const bossTop = b => b.r * 2.5;
+// 白月牙（刀光同一種：兩頭尖、中間粗＝thick），左下往右上斜 30°，中心在原點
+function moonPath(ctx, len, thick) {
+  const L = len / 2, T = thick, c = Math.cos(-Math.PI / 6), s = Math.sin(-Math.PI / 6);
+  const P = (x, y) => [x * c - (y + T * 0.6) * s, x * s + (y + T * 0.6) * c];
+  ctx.beginPath(); ctx.moveTo(...P(-L, 0)); ctx.quadraticCurveTo(...P(0, -T * 2.2), ...P(L, 0)); ctx.quadraticCurveTo(...P(0, -T * 0.2), ...P(-L, 0)); ctx.closePath();
+}
+// 跳出：pop 秒內放大到 over 倍再縮回（NUM_ANIM）
+function popScale(t, over = NUM_ANIM.over) {
+  const K = NUM_ANIM;
+  return t < K.pop / 2 ? 0.4 + (over - 0.4) * t / (K.pop / 2) : t < K.pop ? over + (1 - over) * (t - K.pop / 2) / (K.pop / 2) : 1;
 }
 
 // 蟲母：屍蟲的母親——後面拖著一大袋卵，前面立起來的上身、大顎；第 2 階段卵袋發紅光
@@ -1564,20 +1591,24 @@ function drawFx(ctx) {
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
 // 跳出的字：pop 秒內跳出（放大到 over 倍再縮回），再往上飛 rise（大字 riseBig），飛到 fadeAt 開始淡出
-const NUM_ANIM = { pop: 0.12, over: 1.45, rise: 38, riseBig: 48, fadeAt: 0.55 };
+const NUM_ANIM = { pop: 0.12, over: 1.45, overCrit: 1.7, rise: 38, riseBig: 48, fadeAt: 0.55, critMoon: 0.25, critFade: 0.1 };
 function drawNums(ctx) {
   const K = NUM_ANIM;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  // 字句（連擊打出去、搭箭、破綻…）先畫、最多 15 格；傷害數字後畫，永遠在最上層
+  // 字句（連擊打出去、搭箭、空門…）先畫、最多 15 格；傷害數字後畫，永遠在最上層
   const order = Fx.nums.filter(n => typeof n.v === 'string').concat(Fx.nums.filter(n => typeof n.v !== 'string'));
   for (const n of order) {
     const q = n.s && playerBySlot(n.s); if (q) { n.x = q.x + 16; n.y0 = q.y - 40; }   // 回血的數字跟著人（衝刺中喝水，數字才不會留在怪身上）
     const t = n.max - n.life, x = clamp((t - K.pop) / (n.max - K.pop), 0, 1);
-    const s = t < K.pop / 2 ? 0.4 + (K.over - 0.4) * t / (K.pop / 2) : t < K.pop ? K.over + (1 - K.over) * (t - K.pop / 2) / (K.pop / 2) : 1;   // 跳出：放大超過一點再縮回
+    const s = popScale(t, n.cr ? K.overCrit : K.over);
     const y = n.y0 - (n.big ? K.riseBig : K.rise) * (1 - (1 - x) * (1 - x));   // 往上飛、越飛越慢
     ctx.globalAlpha = x < K.fadeAt ? 1 : 1 - (x - K.fadeAt) / (1 - K.fadeAt);
     ctx.save(); upright(ctx, n.x, y); ctx.translate(n.x, y); ctx.scale(s, s);
-    const fh = (n.big && typeof n.v !== 'string' ? 24 : 15) / CFG.VIEW.worldPx; ctx.font = `900 ${fh}px ${GAME_FONT}`;   // 15／24 格高（docs/畫面規範.md 第六節）
+    const num = typeof n.v !== 'string', fh = (num && n.cr ? (n.big ? 32 : 24) : n.big && num ? 24 : 15) / CFG.VIEW.worldPx; ctx.font = `900 ${fh}px ${GAME_FONT}`;   // 15／24 格高，爆擊大一級 24／32（docs/畫面規範.md 第六節）
+    if (num && n.cr && t < K.critMoon + K.critFade) {   // 爆擊：字後面一道白月牙刀光，0.25 秒後淡掉
+      const a = ctx.globalAlpha; ctx.globalAlpha = a * clamp(1 - (t - K.critMoon) / K.critFade, 0, 1);
+      moonPath(ctx, ctx.measureText(n.v).width * 2 + 24 / CFG.VIEW.worldPx, fh * 0.3); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.globalAlpha = a;
+    }
     ctx.lineWidth = typeof n.v === 'string' ? 4 / CFG.VIEW.worldPx : fh / 4; ctx.strokeStyle = '#0a0705'; ctx.strokeText(n.v, 0, 0); ctx.fillStyle = n.c; ctx.fillText(n.v, 0, 0);   // 字句（附近沒有光球…）只描 2px 黑邊
     if (n.g && n.n > 1) {   // 黃的一組合成的數字：字下面一條黃底線（2 格高、1 格黑邊）＋右上「×張數」（10 格高）
       const G = 1 / CFG.VIEW.worldPx, w = ctx.measureText(n.v).width, uy = fh * 0.5;

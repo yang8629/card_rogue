@@ -39,7 +39,7 @@ function worldStart(roster) {
     };
   });
   W.stats = {};
-  for (const p of W.players) W.stats[p.slot] = { dmg: 0, assist: 0, poison: 0, taken: 0, downs: 0, heal: 0, status: { vuln: 0, weak: 0, poison: 0, chill: 0, shock: 0, str: 0 }, played: {} };
+  for (const p of W.players) W.stats[p.slot] = { dmg: 0, assist: 0, poison: 0, taken: 0, downs: 0, heal: 0, status: { vuln: 0, weak: 0, poison: 0, chill: 0, shock: 0, str: 0 }, played: {}, crit: { room: { all: 0, crit: 0, src: {} }, boss: { all: 0, crit: 0, src: {} } } };
   Run.init(roster);
   startFloor(0);
 }
@@ -72,14 +72,15 @@ function hitEnemy(e, base, slot, mods = {}) {
   const str = P && P.str > 0 && !mods.noStr ? P.str : 0;
   const vul = e.vuln > 0 ? S.vuln.mul : 1, open = e.open > 0 ? ENEMIES[e.type].openMul : 1;   // open：巨角甲蟲撞牆殼打開
   const might = P && base > 0 && !mods.noStr ? gemStats(slot).str : 0;   // 力量寶石：常駐、每一下 +1（不像力量層數會消失）
-  const dmg = (base + str * S.str.per + might) * vul * open;
+  const gap = base > 0 && !mods.shared ? critGap(e, slot, mods.grp) : null, crit = gap ? CFG.CRIT.mul : 1;   // 波及（帶電分出去、碎冰）不算「被打到那一下」
+  const dmg = (base + str * S.str.per + might) * vul * open * crit;
   if (dmg > 0) {
     e.hp -= dmg; e.flash = 0.1; e.taken = (e.taken || 0) + dmg;
-    if (st) st.dmg += dmg;
+    if (st) { st.dmg += dmg; critStat(st, dmg, gap); }
     // 隊友加成：別人上的易傷、別人給的力量，多打出來的那部分記在他名下（slot 0＝不是玩家打的，例如爆屍炸到別的蟲，不算幫誰）
     if (vul > 1 && slot && e.vulnBy && e.vulnBy !== slot && W.stats[e.vulnBy]) W.stats[e.vulnBy].assist += dmg - dmg / vul;
     if (str && P.strBy && P.strBy !== slot && W.stats[P.strBy]) W.stats[P.strBy].assist += str * S.str.per * vul;
-    emitFx({ k: 'num', id: e.id, x: Math.round(e.x + rand(-10, 10)), y: Math.round(e.y - e.r), v: Math.round(dmg), c: vul > 1 ? '#ffb14a' : '#ffffff', big: mods.heavy || mods.big ? 1 : 0, g: mods.grp ? 1 : 0 });   // g：黃的一組（畫面合成一個數字、加底線）
+    emitFx({ k: 'num', id: e.id, x: Math.round(e.x + rand(-10, 10)), y: Math.round(e.y - e.r), v: Math.round(dmg), c: vul > 1 ? '#ffb14a' : '#ffffff', big: mods.heavy || mods.big ? 1 : 0, g: mods.grp ? 1 : 0, cr: gap ? 1 : 0 });   // g：黃的一組（畫面合成一個數字、加底線）
   }
   if (mods.release && !mods.shared && RELEASE[mods.release].has(e)) RELEASE[mods.release].go(e, dmg, slot);
   if (mods.vuln) { e.vuln = Math.max(e.vuln, mods.vuln); e.vulnBy = slot; if (st) st.status.vuln++; }
@@ -108,6 +109,21 @@ function hitEnemy(e, base, slot, mods = {}) {
   }
   checkDeath(e);
   return dmg;
+}
+// 一個破綻每人只爆 perOpen 下（打完就要等下一個破綻：大招排到破綻上才划算）；黃的一組同一下出，整組算一下。記號照畫（隊友還能用）
+function critGap(e, slot, grp) {
+  const gap = gapOf(e); if (!gap) return null;
+  const U = e.critUsed = e.critUsed || {}, u = U[slot] = U[slot] || { n: 0, g: null };
+  if (grp && u.g === grp) return gap;
+  if (u.n >= CFG.CRIT.perOpen) return null;
+  u.n++; u.g = grp || null;
+  return gap;
+}
+// 爆擊統計（smoke 印）：一般房／王戰分開，all＝全部傷害、crit＝爆擊那幾下的傷害、src＝照破綻來源
+function critStat(st, dmg, gap) {
+  const c = st.crit[W.boss ? 'boss' : 'room'];
+  c.all += dmg;
+  if (gap) { c.crit += dmg; c.src[gap.src] = (c.src[gap.src] || 0) + dmg; }
 }
 // 放掉弱化（特性 放電／擴散／碎冰）：打中身上有那種弱化的怪，用掉它、換成一個動作；波及的傷害不再觸發（shared）
 const SPLASH = { shared: 1, noStr: 1, ignoreShield: 1 };
@@ -170,7 +186,7 @@ function hurtPlayer(p, dmg, src) {
     return false;
   }
   if (p.inv > 0 || p.dInv > 0) return false;
-  if (p.exposeT > W.t) dmg *= CFG.CARD.exposeMul;   // 破綻（代價）
+  if (p.exposeT > W.t) dmg *= CFG.CARD.exposeMul;   // 空門（代價）
   if (src && src.weak > 0) dmg *= S.weak.mul;
   dmg *= passiveOf(p).hurtMul || 1;   // 守墓騎士（被動）
   const held = p.hold && enemyById(p.hold);
@@ -234,7 +250,7 @@ const CARD_FX = {
     begin: (p, d) => { p.dInv = Math.max(p.dInv, d.stance); } } },
   lunge: { play(ev) { ev.p.dInv = Math.max(ev.p.dInv, stepMove(ev, ev.def.step)); } },   // 突進：衝的時候不會受傷
   parry: { play(ev) { ev.p.dInv = Math.max(ev.p.dInv, ev.def.parry); } },
-  expose: { play: ev => say(ev, 'expose'), played(ev) { ev.p.exposeT = W.t + ev.def.expose; } },   // 破綻：被打多扣（hurtPlayer）
+  expose: { play: ev => say(ev, 'expose'), played(ev) { ev.p.exposeT = W.t + ev.def.expose; } },   // 空門：被打多扣（hurtPlayer）
   // 存起來的東西
   purge: { show(ev) { ev.noChain = 1; }, start(ev) { if (ev.p.chain > 0) { ev.p.chain = 0; say(ev, 'purge'); } } },   // 清空：存的連擊丟掉、不加傷害
   chain: { hit(ev) { const p = ev.p; if (!ev.local) return; p.chain = ev.ids.length ? Math.min(CFG.CARD.chainMax, p.chain + 1) : 0; if (ev.ids.length) emitLocal({ k: 'chain', s: p.slot, n: p.chain }); } },
@@ -384,7 +400,7 @@ const ACT_APPLY = {
     // ly：打完一輪存的黃（黃的一組每張加傷害，加在牌的倍率後面）；nk：黃的一組，擊退等整組打完（ACT_APPLY.kb）
     const extra = chainDmg(m.cb) + ev.bonus + (main ? clamp(+m.ly || 0, 0, CFG.LAP.yellowMax) * CFG.LAP.yellow : 0);
     for (const e of got) {
-      const v = hitEnemy(e, def.dmg + extra, p.slot, Object.assign({ from }, def, extra ? { big: 1 } : null, def.push ? { kbA: a } : null, m.nk ? { kb: 0 } : null, m.g ? { grp: 1 } : null));
+      const v = hitEnemy(e, def.dmg + extra, p.slot, Object.assign({ from }, def, extra ? { big: 1 } : null, def.push ? { kbA: a } : null, m.nk ? { kb: 0 } : null, m.g ? { grp: m.g } : null));   // grp：黃的一組的代號（同一組算同一下爆擊）
       if (def.wallDmg && e === W.boss) slamHit(e, def.wallDmg, 0, p.slot);
       if (m.g) groupDmg(p, m.g, e, v);
     }
@@ -1144,6 +1160,7 @@ function holdStep(e, dt) {
   e.stun = Math.max(e.stun, 0.2); e.st = 'move';
 }
 function updateStatuses(dt) {
+  for (const e of W.boss ? W.enemies.concat(W.boss) : W.enemies) if (e.critUsed && !gapOf(e)) e.critUsed = null;   // 破綻結束：下一個重新算（王鑽在地下不在 allEnemies，也要清）
   for (const e of allEnemies()) {
     e.vuln = Math.max(0, e.vuln - dt); e.weak = Math.max(0, e.weak - dt); e.taunt = Math.max(0, e.taunt - dt);
     e.frozen = Math.max(0, (e.frozen || 0) - dt); e.shock = Math.max(0, (e.shock || 0) - dt);
@@ -1155,7 +1172,7 @@ function updateStatuses(dt) {
         e.poisonT = 0;
         const vul = e.vuln > 0 ? S.vuln.mul : 1, dmg = e.poison * vul, by = e.poisonBy;
         e.hp -= dmg;
-        if (W.stats[by]) { W.stats[by].dmg += dmg; W.stats[by].poison += dmg; }
+        if (W.stats[by]) { W.stats[by].dmg += dmg; W.stats[by].poison += dmg; critStat(W.stats[by], dmg, null); }
         if (vul > 1 && e.vulnBy && e.vulnBy !== by && W.stats[e.vulnBy]) W.stats[e.vulnBy].assist += dmg - dmg / vul;
         emitFx({ k: 'num', x: Math.round(e.x), y: Math.round(e.y - e.r - 10), v: Math.round(dmg), c: '#8cff5a' });
         e.poison--;

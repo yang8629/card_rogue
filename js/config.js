@@ -33,6 +33,7 @@ const CFG = {
     chill: { slow: 0.12, max: 5, freeze: 2, keep: 4 },
     shock: { share: 0.4, r: 120 },   // 帶電：受到的傷害 40% 分給身邊 120 內也帶電的怪（原本那隻照扣）；牌上的 shock＝帶電幾秒   // 冰冷：每層走路慢 12%，疊到 5 層凍住 2 秒（凍完歸零）；keep 秒沒再被冰到就退掉；王不會凍住、只會變慢
   },
+  CRIT: { mul: 1.5, perOpen: 1 },   // 爆擊：怪在破綻中（gapOf）被打到那一下的倍率，乘在最後；perOpen：一個破綻每人爆幾下
   REVIVE: { r: 70, time: 2.2, hp: 0.4, inv: 1.5 },
   HP_PER_PLAYER: 0.4,                // 敵人血量：每多一個玩家 +40%
   // 房間裡的蟲：點數 budget＋budgetPer×深度，人越多隻數越多（每多一人 ×perPlayer），分批出來（場上少於 batchMin 隻就放下一批，每批最多 batch 隻）
@@ -62,7 +63,7 @@ const CFG = {
     // 出招方式（牌本身的，融合跟著主牌）：hold 蓄力最久幾秒、蓄滿傷害多幾倍、範圍多幾倍；tri 三段的第二、三下在第幾秒、傷害倍率（第三下重擊）；
     //   lunge 突進衝多遠；stance 架勢擺多久、被打到反擊的傷害倍率；fuse 埋設落地後幾秒炸
     holdT: 1.0, holdMul: 1, holdRange: 0.35, triAt: [0.11, 0.24], triDmg: [0.8, 1.6], lunge: 170, stance: 0.8, counterMul: 2.2, fuse: 0.7,
-    // 代價（特性，不扣血）：cost 有代價的牌傷害倍率；stiff 硬直多停幾秒；expose 破綻幾秒、被打多扣幾倍；purgeMul 清空的傷害倍率
+    // 代價（特性，不扣血）：cost 有代價的牌傷害倍率；stiff 硬直多停幾秒；expose 空門幾秒、被打多扣幾倍；purgeMul 清空的傷害倍率
     //   lead 先手（一招第一下）動作時間倍率；pull 拉近的力道；stunPart 斬彈：砍掉子彈
     cost: 1.5, stiff: 0.45, expose: 2, exposeMul: 1.5, purgeMul: 1.7, lead: 0.5, pull: 190,
   },

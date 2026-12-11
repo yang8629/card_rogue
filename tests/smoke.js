@@ -119,7 +119,7 @@ const GM = { got: [], on: [], lit: [], bag: [], smash: 0, same: 0, combo: {} }; 
 // 經濟（步驟 5）：升級幾次、升級出了／選了哪種、強化幾次、買了什麼、賣幾顆、花了多少、最後剩多少金幣、遺物幾個
 const EC = { lv: [], shown: {}, chose: {}, upg: 0, buy: {}, sell: 0, spent: 0, gold: [], relics: [], prize: {} };
 const FZ = { rest: { heal: 0, remove: 0, fuse: 0 }, col: { R: 0, B: 0, Y: 0, rc: 0 }, at: { fusion: 0, rest: 0 } };
-let wins = 0; const times = [], ends = [], dmg = {}, assist = {}, taken = {}, heal = {}, downs = {}, played = {}, routes = [], bossLeft = [], levels = [], deckN = [];
+let wins = 0; const times = [], ends = [], dmg = {}, assist = {}, taken = {}, heal = {}, downs = {}, played = {}, routes = [], bossLeft = [], levels = [], deckN = [], crit = {};
 let lastDecks = '', deckJson = {};
 const fightT = {};   // 每間戰鬥房開打到清完幾秒（層:房）；每局清空前併進 fightAll
 const fightAll = [];
@@ -233,6 +233,8 @@ for (let g = 0; g < N; g++) {
     for (const k in C.brk) CS.brk[k] += C.brk[k];
     for (const k in C.endCol) CS.endCol[k] = (CS.endCol[k] || 0) + C.endCol[k];
     taken[p.char] = (taken[p.char] || 0) + st.taken; dmg[p.char] = (dmg[p.char] || 0) + st.dmg; assist[p.char] = (assist[p.char] || 0) + st.assist;
+    const cr = crit[p.char] = crit[p.char] || { room: { all: 0, crit: 0, src: {} }, boss: { all: 0, crit: 0, src: {} } };   // 爆擊：一般房、王戰分開，照破綻來源
+    for (const k of ['room', 'boss']) { cr[k].all += st.crit[k].all; cr[k].crit += st.crit[k].crit; for (const s in st.crit[k].src) cr[k].src[s] = (cr[k].src[s] || 0) + st.crit[k].src[s]; }
     heal[p.char] = (heal[p.char] || 0) + st.heal; downs[p.char] = (downs[p.char] || 0) + st.downs;
     for (const [id, n] of Object.entries(st.played)) played[id] = (played[id] || 0) + n;
   }
@@ -265,6 +267,9 @@ if (PROBE) {
 }
 if (BUR.length) { const avg = i => (BUR.reduce((s, x) => s + (x[i] || 0), 0) / BUR.length).toFixed(0); console.log(`巨蟲鑽地打中 ${BUR.length} 次（圈 115，打中算 115＋人半徑一半）：圈出現時離圈心平均 ${avg(0)}（${BUR.map(x => x[0]).join(' ')}）；打中時平均 ${avg(1)}（${BUR.map(x => x[1]).join(' ')}）；打中時衝刺在冷卻 ${BUR.filter(x => x[2]).length} 次`); }
 for (const [ch, R] of Object.entries(RALLY)) console.log(`接力的連擊（${ch} 給隊友，每局）：給 ${(R.given / N).toFixed(1)} 層、被用掉 ${(R.used / N).toFixed(1)} 層（一層 +${G0.CFG.CARD.chainDmg}，打中幾隻加幾次：至少 ${(R.used * G0.CFG.CARD.chainDmg / N).toFixed(0)} 傷害）`);
+{ const SRC = { stun: '暈', rec: '怪喘', rest: '王休息' }, pc = (a, b) => b ? Math.round(a / b * 100) + '%' : '-';
+  const one = c => c.crit ? `${pc(c.crit, c.all)}（${Object.keys(c.src).map(s => SRC[s] + ' ' + pc(c.src[s], c.all)).join('、')}）` : pc(0, c.all);
+  console.log('爆擊佔傷害（爆擊那幾下的傷害／全部）：' + Object.keys(crit).map(k => `${k} 一般房 ${one(crit[k].room)}、王戰 ${one(crit[k].boss)}`).join('；')); }
 console.log('每局平均傷害：' + Object.keys(dmg).map(k => `${k} ${(dmg[k] / N).toFixed(0)}（幫隊友多打 ${(assist[k] / N).toFixed(0)}，受傷 ${(taken[k] / N).toFixed(0)}，倒地 ${(downs[k] / N).toFixed(1)}${heal[k] ? `，祈禱回血 ${(heal[k] / N).toFixed(0)}` : ''}）`).join('、'));
 const avg = a => (a.length ? (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1) : '－');
 console.log(`一招：平均 ${(CS.cards / Math.max(1, CS.combos)).toFixed(2)} 張（${CS.combos} 招）；接縫 紅 ${CS.seams.R}、藍 ${CS.seams.B}、黃 ${CS.seams.Y}；斷招 衝刺 ${CS.brk.dash}、右鍵 ${CS.brk.rmb}；藍的喘裡衝刺 ${CS.blueDash}；黃一組最大的一個數字 ${Math.round(ymax)}`);
