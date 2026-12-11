@@ -568,6 +568,8 @@ function eliteRoom(team = ['blade']) {
     return { cards, gems };
   };
   const one = loadGame().CHAR_IDS.map(c => roll([c])), multi = roll(['guard', 'medic', 'gunner']);
+  const deck = team => { const G = loadGame(); G.worldStart(team.map((c, i) => ({ slot: i + 1, name: c, char: c }))); return G.Run.decks[1].map(c => c.id).sort().join(','); };
+  ok('單人神官起始牌組：聖印換成杖擊（多人不變）', deck(['medic']) === 'wrench,wrench,wrench' && deck(['medic', 'blade']) === 'clamp,wrench,wrench', [deck(['medic']), deck(['medic', 'blade'])].join(' ／ '));
   ok('單人（一個人）拿牌、商店、寶石 300 次：給隊友的牌、幫隊友寶石一次都不出；多人照舊會出', one.every(r => !r.cards && !r.gems) && multi.cards > 0 && multi.gems > 0, JSON.stringify({ one, multi }));
 }
 

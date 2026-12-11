@@ -51,7 +51,7 @@ const Run = {
       const ch = CHARS[r.char] ? r.char : 'blade';
       this.chars[r.slot] = ch; this.relics[r.slot] = []; this.ups[r.slot] = []; this.gold[r.slot] = 0; this.potions[r.slot] = RN.potion.start; this.offers[r.slot] = []; this.gems[r.slot] = [];
       this.decks[r.slot] = [];
-      for (const [id, n] of CHARS[ch].start) for (let i = 0; i < n; i++) this.decks[r.slot].push(makeCard(id));
+      for (const [id, n] of CHARS[ch].start) for (let i = 0; i < n; i++) this.decks[r.slot].push(makeCard(soloRun() && teamCard(id) ? CHARS[ch].basic : id));   // 單人：給隊友的起始牌換成基本牌（神官的聖印 → 杖擊）
     }
   },
   pack() { const o = {}; for (const k of ['order', 'chars', 'decks', 'relics', 'ups', 'gold', 'potions', 'offers', 'shops', 'gems', 'floor', 'rooms', 'uid', 'xp', 'lv']) o[k] = this[k]; return o; },
