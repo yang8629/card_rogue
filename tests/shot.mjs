@@ -278,6 +278,29 @@ if (SLASH_DECKS[CH]) {
     note('接上的刀光顏色', tint || '沒有');
     if (!tint && CH !== 'alch') note('錯誤', '接在串裡的刀光沒有帶接上的顏色');
     await wait(400);
+    // 接上的那一下（第十節）：紅三張（環、2 連、追線、最後一下）、黃一組、藍的喘裡衝刺（殘影）、紅的喘裡衝刺（斷招變灰）；只截人身邊
+    const clip = { x: 520, y: 250, width: 400, height: 300 }, snapC = n => page.screenshot({ path: path.join(OUT, n + '.png'), clip });
+    const deckOfEnds = ends => page.evaluate(ends => { const me = playerBySlot(1), b = CHARS[me.char].basic; Run.decks[1] = ends.map(k => Object.assign(makeCard(b), { e: k.split('') })); Object.assign(me, { pile: [], act: null, later: [], combo: null, inv: 9, dashCd: 0 }); Fx.chainN = null; W.enemies.forEach((e, i) => { e.x = i ? me.x - 900 : me.x + 40; e.y = i ? me.y : me.y + 40; e.stun = 9; e.hp = e.maxhp = 9999; }); Run.changed(); }, ends);
+    const press = async () => { await page.mouse.down(); await wait(30); await page.mouse.up(); };
+    const until = (f, arg) => page.waitForFunction(f, { timeout: 3000 }, arg).catch(() => null);
+    const seen = {};
+    await deckOfEnds(['-R', 'RR', 'R-']); await wait(150); await press();
+    seen.r2 = !!await until(() => Fx.chainN && Fx.chainN.n === 2); await snapC('6p_紅_2連');
+    seen.fin = !!await until(() => Fx.chainN && Fx.chainN.fin); await wait(30); await snapC('6q_紅_最後一下');
+    await wait(700);
+    await deckOfEnds(['-Y', 'YY', 'Y-']); await wait(150); await press();
+    seen.y = !!await until(() => Fx.chainN && Fx.chainN.n === 3 && Fx.chainN.fin); await wait(30); await snapC('6r_黃_一組');
+    await wait(700);
+    await deckOfEnds(['-B', 'BB', 'B-']); await wait(150); await press();
+    await until(() => breathing(playerBySlot(1)) && comboBlue(playerBySlot(1)));
+    await page.keyboard.press(' '); seen.b = !!await until(() => Fx.ghosts.length >= 2); await snapC('6s_藍_衝刺殘影');
+    await wait(900);
+    await deckOfEnds(['-R', 'RR', 'R-']); await wait(150); await press();
+    await until(() => Fx.chainN && Fx.chainN.n === 2 && breathing(playerBySlot(1)));
+    await page.keyboard.press(' '); seen.cut = !!await until(() => Fx.chainN && Fx.chainN.cut); await wait(120); await snapC('6t_斷招_連段變灰');
+    note('接上的那一下', seen);
+    if (Object.values(seen).some(v => !v)) note('錯誤', '接上的那一下有幾種沒出現：' + Object.keys(seen).filter(k => !seen[k]).join(','));
+    await wait(600);
     // 融合：同一對牌融成一張，第二段接在第一段打到的地方、同一下打；同一隻挨好幾段合成一個大數字
     await page.evaluate(ids => { const c = makeCard(ids[0]), r = fuseResult(c, [makeCard(ids[1])], 'Y'); Object.assign(c, { fu: r.fu, e: r.e }); Run.decks[1] = [c]; const me = playerBySlot(1); me.pile = []; me.act = null; me.later = []; me.cd = 0; Fx.nums = [];
       const L = moveDef(me, 'c' + c.u), t = SHAPE_SIM[L.shape].land(me, L, me.aim, me)[0];   // 擺在第一段打到的地方（瓶子是落點）

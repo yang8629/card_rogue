@@ -235,6 +235,11 @@ const MODE_TESTS = {
   // 換房間歸零
   { const S = arena(); S.p.chain = 3; S.G.enterRoom(S.p, S.Run.rooms.find(r => r.kind === 'rest').id, null);
     ok('連擊：換房間歸零', S.p.chain === 0); }
+  // 接上的那一下（畫面要的事件）：一招第 2 張起每下送 link（第幾張、最後一下 fin、紅追的那隻）；沒接上的不送
+  { const run = ends => { const S = arena(), ev = []; S.W.onLocalFx = x => { if (x.k === 'link') ev.push(x); };
+      const e = foe(S.G, 680, 500), cs = ends.map(k => Object.assign(card(S.G, 'dagger'), { e: k.split('') })); combo(S, cs, e); return ev.map(x => `${x.n}${x.col}${x.fin ? '!' : ''}${x.tx != null ? '>' : ''}`).join(' '); };
+    const red = run(['-R', 'RR', 'R-']), none = run(['--', '--', '--']);
+    ok('接上的那一下：紅接三張送「2 連、3 連（最後一下）」、帶紅追的那隻；沒接上不送', red === '2R> 3R!>' && none === '', `${red} / ${none || '無'}`); }
   // 丟的牌（毒瓶）也能用掉：落地時每個打到的都加
   { const S = arena(['alch']), e = foe(S.G, 800, 500); S.p.chain = 3; S.G.CARDS.vial.poison = 0;   // 只看落地那一下（毒跳的傷害不算）
     const d = combo(S, [card(S.G, 'vial')], e); for (let i = 0; i < 60; i++) S.G.worldUpdate(DT);

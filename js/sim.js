@@ -407,7 +407,7 @@ const ACT_APPLY = {
     // ly：打完一輪存的黃（黃的一組每張加傷害，加在牌的倍率後面）；nk：黃的一組，擊退等整組打完（ACT_APPLY.kb）
     const extra = chainDmg(m.cb) + ev.bonus + (main ? clamp(+m.ly || 0, 0, CFG.LAP.yellowMax) * CFG.LAP.yellow : 0);
     for (const e of got) {
-      const v = hitEnemy(e, def.dmg + extra, p.slot, Object.assign({ from }, def, extra ? { big: 1 } : null, def.push ? { kbA: a } : null, m.nk ? { kb: 0 } : null, m.g ? { grp: m.g } : null));   // grp：黃的一組的代號（同一組算同一下爆擊）
+      const v = hitEnemy(e, def.dmg + extra, p.slot, Object.assign({ from }, def, extra ? { big: 1 } : null, def.push ? { kbA: a } : null, m.nk ? { kb: 0 } : null, m.g ? { grp: m.g } : null, m.fin ? { big: 1 } : null));   // fin：一招最後一下（數字大一級）；grp：黃的一組的代號（同一組算同一下爆擊）
       if (def.wallDmg && e === W.boss) slamHit(e, def.wallDmg, 0, p.slot);
       if (m.g) groupDmg(p, m.g, e, v);
     }
@@ -772,7 +772,7 @@ function comboCut(p, how) {
   const cb = p.combo;
   if (!cb) return null;
   if (breathing(p) && !comboCol(p)) { endCombo(p, true); return null; }
-  if (breathing(p) && (comboBlue(p) || (how === 'dash' && hasRelic(p.slot, 'dashcut')))) { cb.go = 1; if (how === 'dash') p.cstat.blueDash++; return 'go'; }
+  if (breathing(p) && (comboBlue(p) || (how === 'dash' && hasRelic(p.slot, 'dashcut')))) { cb.go = 1; if (how === 'dash') { p.cstat.blueDash++; emitLocal({ k: 'blueGo', s: p.slot }); } return 'go'; }
   const col = comboCol(p) || null;
   p.cstat.brk[how]++; p.combo = null;
   emitLocal({ k: 'cut', s: p.slot, col, x: Math.round(p.x), y: Math.round(p.y) });
@@ -808,7 +808,7 @@ const beatPrep = (p, segs) => segs.map(sg => moveDef(p, sg.key)).find(d => d && 
 // 出這一下：有準備動作的（蓄力、架勢）先準備（整組一起），準備完才打出去；wait：藍的喘還剩多久（準備好了也要等到那時候）
 function startBeat(p, wait) {
   const cb = p.combo, segs = cb.beats[cb.i], keys = segs.map(sg => sg.key);
-  if (cb.i) emitLocal({ k: 'link', s: p.slot, col: cb.cols[cb.i], n: cb.i + 1, x: Math.round(p.x), y: Math.round(p.y) });
+  cb.pend = 1;   // 這一下真的打出去（strikeBeat，蓄力的放開時）才送 link
   const def = beatPrep(p, segs);
   if (def) {
     const pf = def.fx.find(f => CARD_FX[f] && CARD_FX[f].prep), P = CARD_FX[pf].prep;
@@ -845,6 +845,12 @@ function strikeBeat(p, keys) {
   const br = (segs.reduce((v, sg) => v + sg.def.cancel, 0) - H) * (1 - CFG.LAP.red * (p.lapR || 0));
   const cancel = hitAt + br, dur = cancel + Math.max(...segs.map(sg => sg.def.dur - sg.def.cancel));
   p.act = { kind: 'card', key: segs[0].key, def: segs[0].def, segs, t: 0, hitAt, cancel, dur, a, done: false, tgt: tgt && tgt.id };
+  // 接上了（畫面只畫自己）：n＝這招到這一下共幾張（黃的一組整組算），fin＝最後一下，tx／ty＝紅自動追的那隻
+  if (cb && cb.pend) {
+    cb.pend = 0;
+    const n = cb.beats.slice(0, cb.i + 1).reduce((v, b) => v + b.length, 0);
+    if (n >= 2) emitLocal(Object.assign({ k: 'link', s: p.slot, col: col || 'Y', n, fin: cb.i === cb.beats.length - 1 ? 1 : 0, grp: segs.length > 1 ? 1 : 0, x: Math.round(p.x), y: Math.round(p.y) }, tgt ? { tx: Math.round(W.viewPos(tgt).x), ty: Math.round(W.viewPos(tgt).y) } : null));
+  }
   if (tgt) {   // 紅：打不到就往牠踏，踏到打得到為止
     const need = Math.max(...segs.map(sg => (sg.def.reach || 0) + sg.def.range)) + tgt.r - 6, d = dist(p, W.viewPos(tgt)) - need;
     if (d > 0) { const T = Math.max(hitAt, 0.06), go = Math.min(d, CFG.LINK.redStep); Object.assign(p.act, { moveT: T, vx: Math.cos(a) * go / T, vy: Math.sin(a) * go / T }); }
@@ -869,7 +875,8 @@ function fireBeat(p, act) {
   act.done = true;
   if (act.tgt) { const e = enemyById(act.tgt); if (e && !e.dead) act.a = angTo(p, W.viewPos(e)) + (act.def.back ? Math.PI : 0); }
   const group = act.segs.length > 1, order = group ? act.segs.map((sg, i) => [fireRank(sg.def), i, sg]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map(x => x[2]) : act.segs;
-  const g = group ? (W.gseq = (W.gseq || 0) + 1) : 0, ly = group ? p.lapY || 0 : 0, dealt = {}, kbs = {};
+  const g = group ? (W.gseq = (W.gseq || 0) + 1) : 0, ly = group ? p.lapY || 0 : 0, dealt = {}, kbs = {}, cb = p.combo;
+  const fin = cb && cb.i === cb.beats.length - 1 && cb.beats.reduce((v, b) => v + b.length, 0) >= 2;   // 一招（2 張以上）的最後一下：傷害數字大一級
   if (ly) p.lapY = 0;
   for (const sg of order) {
     const key = finalKey(p, sg.key), def = moveDef(p, key);
@@ -877,7 +884,7 @@ function fireBeat(p, act) {
     const ev = { p, def, key, a: act.a, act, o: p, cb: 0 };
     runFx(def, 'start', ev);
     if (sg.bonus && LINK_BONUS[sg.bonus]) LINK_BONUS[sg.bonus].start(ev);
-    const ids = cardHit(p, key, def, act.a, true, ev.cb, group ? { nk: 1, g, ly: ly || undefined } : null);
+    const ids = cardHit(p, key, def, act.a, true, ev.cb, group || fin ? Object.assign(group ? { nk: 1, g, ly: ly || undefined } : {}, fin ? { fin: 1 } : null) : null);
     for (const id of ids) {
       dealt[id] = (dealt[id] || 0) + def.dmg;
       if (group && Math.abs(def.kb || 0) > Math.abs((kbs[id] || {}).kb || 0)) kbs[id] = { kb: def.kb, key };

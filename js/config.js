@@ -14,7 +14,7 @@ const CFG = {
     // 合成（步驟 4，融合時接縫兩邊兩顆）：同一類 same 倍、不同類兩顆照留再多一個新效果（js/gems.js GEM_COMBO；同名只算一次）
     same: 1.2,
     combo: { dashInv: 0.4, rmbDash: 0.5, passArmor: 8, passCd: 2, rmbHurtCd: 1, rmbHurtEvery: 1, downArmor: 20, rmbStrMax: 3, mateDownStr: 2 } },
-  VIEW: { tilt: 0.75, res: [960, 600], worldPx: 0.8, numMerge: 0.12, linkBig: 3, fusePrev: { lead: 0.4, tail: 1.2, toss: 170, gap: 46, dummies: 8 } },   // numMerge：同一隻怪幾秒內挨的好幾下合成一個數字（黃的一組同一下打中）；linkBig：一招接到第幾下多一聲（不跳字，畫面看腳下的喘弧）；fusePrev：融合台的出招動畫（出手前等幾秒、打完停幾秒、瓶子丟多遠、木樁至少隔多遠、最多幾根）
+  VIEW: { tilt: 0.75, res: [960, 600], worldPx: 0.8, numMerge: 0.12, linkBig: 3, fusePrev: { lead: 0.4, tail: 1.2, toss: 170, gap: 46, dummies: 8 } },   // numMerge：同一隻怪幾秒內挨的好幾下合成一個數字（黃的一組同一下打中）；linkBig：一招接到第幾張多一聲；fusePrev：融合台的出招動畫（出手前等幾秒、打完停幾秒、瓶子丟多遠、木樁至少隔多遠、最多幾根）
   PILLARS: [[380, 300], [1220, 300], [380, 700], [1220, 700]],   // 王房大柱的位置 [x, y]（房間座標）：擋人、擋子彈
   SMASH: { bossRec: 1 },   // 王的衝撞撞碎障礙物：收招段多幾秒（破綻）
   NET: { rate: 1 / 30, prefix: 'bossdump-proto-v3-', codeChars: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', codeLen: 4 },
