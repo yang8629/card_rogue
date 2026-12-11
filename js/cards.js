@@ -389,32 +389,45 @@ function cardText(c) {
 }
 
 // ---------- 融合 ----------
-//   跟骨牌接起來一樣：前一張的右端和副牌的左端對上的顏色（現在的兩端，翻面、變化都算）決定副牌怎麼接，裡面照一招的節奏出
-//   （sim.js 的 combo：紅、藍、黃）；對不上不能融。融好的牌左端照主牌、右端照最後一段
-//   一張牌最多 cap 段（主牌算一段；CFG.CARD.fuseMax）；副牌本身融過的照順序一起搬過來；兩張變一張
-//   特別配方：兩張剛好是配方的那兩種，照配方換特性（不接段、不看顏色）
-//   回傳 { id, tr, rc, fu: [{ id, tr, col 跟上一段接上的顏色 }], e 新的兩端（null：不變）, bad 第幾張副牌顏色對不上 }
-function fuseResult(main, subs, cap) {
-  if (subs.length === 1 && !main.rc && main.id !== subs[0].id) for (const [id, rcp] of Object.entries(RECIPES)) {
-    if (!rcp.cards.includes(main.id) || !rcp.cards.includes(subs[0].id) || !TRAITS[rcp.add].on.includes(CARDS[main.id].shape)) continue;
-    return { id: main.id, tr: [rcp.add, ...main.tr.filter(t => t !== rcp.drop)], rc: id, fu: main.fu || [], e: null, bad: -1 };
-  }
-  const fu = (main.fu || []).slice(), left = cardEnds(main)[0];
-  let right = cardEnds(main)[1], bad = -1;
-  for (const [i, s] of subs.entries()) {
-    const [sl, sr] = cardEnds(s), col = endMatch(right, sl);
-    if (!col) { bad = i; break; }
-    fu.push({ id: s.id, tr: s.tr.slice(), col }, ...(s.fu || []));
-    right = sr;
-  }
-  return { id: main.id, tr: main.tr.slice(), rc: main.rc || null, fu: fu.slice(0, cap - 1), e: [left, right], bad };
+//   兩張牌永久接成一張，接法紅／藍／黃自己選（不看兩頭顏色），裡面照一招的節奏出（sim.js 的 combo）；兩頭空白的基本牌也能融
+//   融好的牌左頭照主牌、右頭照副牌；副牌本身融過的照順序一起搬過來；沒有段數上限，融好的可以再融
+//   有出招方式（蓄力、架勢、突進、埋設）的副牌不能用紅接、黃的一組只能有一種出招方式（跟排在一起接上同一條規則，chainUp）
+//   特別配方：兩張剛好是配方的那兩種，照配方換特性（不接段、不選接法）
+//   回傳 { id, tr, rc, fu: [{ id, tr, col 跟上一段的接法 }], e 新的兩端（null：不變） }
+function fuseRecipe(main, subs) {
+  if (subs.length !== 1 || main.rc || main.id === subs[0].id) return null;
+  for (const [id, rcp] of Object.entries(RECIPES)) if (rcp.cards.includes(main.id) && rcp.cards.includes(subs[0].id) && TRAITS[rcp.add].on.includes(CARDS[main.id].shape)) return id;
+  return null;
 }
-// 能不能融：副牌要能接在後面（有出招方式、搭箭、追身的不行：它們的出手方式就是那張牌的玩法）、照抄的牌不行；顏色要一路對上；融完要多東西（段數滿了只是少一張牌）
-function canFuse(main, subs, cap) {
+function fuseResult(main, subs, col) {
+  const rc = fuseRecipe(main, subs);
+  if (rc) { const rcp = RECIPES[rc]; return { id: main.id, tr: [rcp.add, ...main.tr.filter(t => t !== rcp.drop)], rc, fu: main.fu || [], e: null }; }
+  const fu = (main.fu || []).slice();
+  let right = cardEnds(main)[1];
+  for (const s of subs) { fu.push({ id: s.id, tr: s.tr.slice(), col }, ...(s.fu || [])); right = cardEnds(s)[1]; }
+  return { id: main.id, tr: main.tr.slice(), rc: main.rc || null, fu, e: [cardEnds(main)[0], right] };
+}
+// 融好的牌一路接下去，出招方式有沒有撞到（紅後面接蓄力這類、黃的一組兩種出招方式）
+function fuseModesOk(r) {
+  let mode = sharedMode(r);
+  for (const f of r.fu) {
+    const col = f.col[0], bm = sharedMode(f);
+    if (bm && (col === 'R' || (col === 'Y' && mode))) return false;
+    mode = col === 'Y' ? mode || bm : bm;
+  }
+  return true;
+}
+// 能不能融：照抄的牌不行、搭箭不能當主牌；配方不用選接法；其他要選一種接法（R／B／Y），出招方式不能撞
+function canFuse(main, subs, col) {
   if (!main || !subs.length || subs.some(s => !s || s.u === main.u) || new Set(subs.map(s => s.u)).size !== subs.length) return false;
-  if ([main, ...subs].some(x => CARDS[x.id].copy) || hasFx(cardDef(main), 'nock') || !subs.every(canTrail)) return false;
-  const r = fuseResult(main, subs, cap);
-  return r.bad < 0 && (r.fu.length > (main.fu || []).length || (!!r.rc && !main.rc));
+  if ([main, ...subs].some(x => CARDS[x.id].copy) || hasFx(cardDef(main), 'nock')) return false;
+  if (fuseRecipe(main, subs)) return true;
+  return !!LINKS[col] && fuseModesOk(fuseResult(main, subs, col));
+}
+// 先幫忙選的接法：主牌右頭和副牌左頭對上的顏色（選得了才算）
+function fuseSuggest(main, sub) {
+  const m = endMatch(cardEnds(main)[1], cardEnds(sub)[0]), col = m && m[0];
+  return col && LINKS[col] && canFuse(main, [sub], col) ? col : null;
 }
 
 // ---------- 牌堆（自己電腦） ----------
@@ -449,7 +462,6 @@ function takeTop(p) {
 //   有出招方式的（蓄力、架勢、突進、埋設）不能接在紅後面（紅馬上出，沒時間）；黃的一組整組共用出招方式，一組只能有一種
 const playedCard = (slot, u) => { const c = findCard(slot, u); return c && CARDS[c.id].copy ? copyTarget(slot, c) : c; };
 // 融合的副牌：有出招方式、搭箭、追身的不行（它們的出手方式就是那張牌的玩法）
-const canTrail = c => { if (!c) return false; const d = cardDef(c); return !d.mode && !hasFx(d, 'nock') && !hasFx(d, 'chase'); };
 const sharedMode = c => { const d = c && cardDef(c); return d && d.mode && d.mode !== 'tri' ? d.mode : null; };   // 三段只管自己那張
 function chainUp(slot, L, rev) {
   const out = [];

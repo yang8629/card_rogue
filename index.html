@@ -294,6 +294,13 @@
   .s-empty { width: 150px; height: 214px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 13px; color: var(--dim); border: 2px dashed #605041; }
   .s-empty.bad { color: #ff5470; border-color: #ff547088; font-size: 18px; font-weight: 900; }
   .slot.res .s-empty { font-size: 40px; color: #d090ff66; }
+  .fcols { display: flex; flex-direction: column; gap: 8px; margin-top: 30px; } .fcols.rc { width: 72px; font-size: 12px; color: #f3e6cc; text-align: center; }   /* 融合的接法：直排三顆 */
+  .fcol { position: relative; width: 64px; padding: 0; background: none; border: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; font: 900 11px var(--sans, sans-serif); color: #f3e6cc; }
+  .fcol i { display: block; width: 64px; height: 36px; background: var(--lc); border: 1px solid #0a0705; box-sizing: border-box; }
+  .fcol.on i { outline: 3px solid #ffd84d; outline-offset: 1px; }   /* 選中：燭光金框 */
+  .fcol.no { cursor: help; } .fcol.no i { filter: brightness(0.4); background-image: linear-gradient(to top right, transparent calc(50% - 1px), #f3e6cc calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)); }   /* 選不了：壓暗、斜一道骨白細線 */
+  .slot.res .peek { opacity: 0.6; }
+  .btn.dis { filter: brightness(0.45) saturate(0.6); cursor: default; }   /* 按不了（融合還沒選接法） */   /* 只選了主牌、滑鼠停在別張：結果先半透明預覽 */
   .op { font-size: 40px; font-weight: 900; color: #9e9287; margin-top: 30px; }
   .diff { max-width: 680px; text-align: center; font-size: 14px; line-height: 1.8; color: #ece0d6; min-height: 3.6em; }
   .good { color: #6bff8f; } .bad { color: #ff7088; }

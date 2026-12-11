@@ -80,6 +80,7 @@ const INFO_EMPTY = '<span class="dim">滑鼠移到牌上看說明</span>';
 // 休息的像素圖示（一格 3px）
 const pixSvg = (rows, pal) => `<svg class="pix" viewBox="0 0 ${rows[0].length} ${rows.length}" shape-rendering="crispEdges">${rows.flatMap((r, y) => [...r].map((ch, x) => pal[ch] ? `<rect x="${x}" y="${y}" width="1" height="1" fill="${pal[ch]}"/>` : '')).join('')}</svg>`;
 const PIX_HEART = pixSvg(['.KK.KK.', 'KRRKRRK', 'KRWRRRK', 'KRRRRRK', '.KRRRK.', '..KRK..', '...K...'], { K: '#0a0705', R: '#e5484d', W: '#ffb0a0' });
+const PIX_FUSE = pixSvg(['KKKKKKKKK', 'KSSSRSSSK', 'KSSSRSSSK', 'KSSSBSSSK', 'KSSSBSSSK', 'KSSSYSSSK', 'KSSSYSSSK', 'KKKKKKKKK'], { K: '#0a0705', S: '#4a3e32', R: '#E5484D', B: '#4FA3FF', Y: '#FFC93D' });   // 兩張牌黏在一起、接縫紅藍黃
 const PIX_CUT = pixSvg(['KKKKKK..', 'KSSSSK..', 'KSSSSK..', 'KSSKXK.X', 'KSSSKXKX', 'KSSSSKX.', 'KKKKKXKX', '.....X.X'], { K: '#0a0705', S: '#4a3e32', X: '#e5484d' });
 // 打完一輪的小圖示（牌組最後一張的右頭旁邊；照右頭顏色：紅層、黃層、藍是衝刺鈕的小圖；空白、白不放）
 const LAP_ICON = {
@@ -98,12 +99,14 @@ const RoomUI = {
   offerN: 0,       // 上一幀有幾個獎勵：變多了就等房間收尾演完自己跳出來
   auto: false,
   want: false,     // 有獎勵沒選就走到門口：馬上跳出來（不等房間收尾演完）
-  pickMode: null,  // 在下面的牌組點牌是要做什麼：'fuse' 融合台 | 'remove' 商店刪牌 | 'rest' 休息刪牌
+  pickMode: null,  // 在下面的牌組點牌是要做什麼：'fuse' 融合台、休息選了融合 | 'remove' 商店刪牌 | 'rest' 休息刪牌
+  fuseCol: null,   // 融合選的接法（R／B／Y）
+  hoverU: null,    // 融合只選了主牌時，滑鼠停在哪張（預覽結果）
   sel: [],         // 選了哪幾張（融合：第一張是主牌）
   confirm: null,   // 刪牌：點第一次標起來，再點一次才刪（不小心點到不會直接刪掉）
 
   open(obj) {
-    this.on = true; this.obj = obj || null; this.sel = []; this.confirm = null;
+    this.on = true; this.obj = obj || null; this.sel = []; this.confirm = null; this.fuseCol = null; this.hoverU = null;
     this.pickMode = obj === 'fusion' && objLeft(myRoom(), Net.mySlot) > 0 ? 'fuse' : null;
     $('panel').style.display = 'flex'; R.cv.style.cursor = 'default';
     Input.lmb = false;
@@ -166,6 +169,10 @@ const RoomUI = {
     if (this.demo && !document.querySelector(`#panel [data-relic="${this.demo}"]`)) this.demo = null;   // 面板重畫後滑鼠還停在同一個遺物上：照樣標
     if (this.demo) this.relicDemo(this.demo);
     $('panel').onmouseover = e => {
+      if (this.pickMode === 'fuse' && this.sel.length === 1) {   // 只選了主牌：停在別張上先預覽結果
+        const c = e.target.closest('.hand-row [data-card]'), u = c ? +c.dataset.card : null;
+        if (u !== this.hoverU) { this.hoverU = u; this.refresh(); return; }
+      }
       const r = e.target.closest('[data-relic]');
       if (r) { if (this.demo !== r.dataset.relic) this.relicDemo(this.demo = r.dataset.relic); return; }
       if (this.demo) this.relicDemo(this.demo = null);
@@ -256,28 +263,37 @@ const RoomUI = {
       `<div class="picks">${items}</div><button class="btn" data-pick="0,-1">都不要</button>`];
   },
 
-  // 融合台：主牌 ＋ 副牌 ＝ 結果；下面寫清楚融完這一刀怎麼打
+  // 融合台（休息選了融合也是這塊）：主牌 ＋ 接法 ＋ 副牌 ＝ 結果；下面寫清楚融完這一刀怎麼打
+  //   接法：直排三顆（選不了的壓暗、斜一道線）；先幫忙選兩頭對上的顏色；特別配方不用選
+  //   只選了主牌：滑鼠停在別張上，結果那格先半透明預覽（hoverU）
   fuseStage(me) {
-    const n = 2, cap = CFG.CARD.fuseMax, sel = this.sel.map(u => findCard(me, u)).filter(Boolean);
-    const slot = (i, label, note) => `<div class="slot${sel[i] ? ' full' : ''}"><div class="s-label">${label}<small>${note}</small></div>${sel[i] ? cardHTML(sel[i], 'm', `data-card="${sel[i].u}"`, '', '', { where: label }) : '<div class="s-empty">點一張牌</div>'}</div>`;
-    let h = '<div class="altar">' + slot(0, '主牌', '');
-    for (let i = 1; i < n; i++) h += '<div class="op">＋</div>' + slot(i, '副牌', '');
+    const rest = this.obj === 'rest', sel = this.sel.map(u => findCard(me, u)).filter(Boolean), main = sel[0];
+    const hov = !sel[1] && main && this.hoverU != null && this.hoverU !== main.u ? findCard(me, this.hoverU) : null, sub = sel[1] || hov;
+    const rc = main && sub ? fuseRecipe(main, [sub]) : null;
+    const col = rc ? null : sel[1] ? this.fuseCol : sub ? fuseSuggest(main, sub) || ['B', 'Y', 'R'].find(k => canFuse(main, [sub], k)) : null;
+    const slot = (c, label) => `<div class="slot${c ? ' full' : ''}"><div class="s-label">${label}</div>${c ? cardHTML(c, 'm', `data-card="${c.u}"`, '', '', { where: label }) : '<div class="s-empty">點一張牌</div>'}</div>`;
+    const why = k => k === 'R' ? '蓄力這類牌接不了紅：沒時間蓄' : '黃的一組只能有一種出手方式';
+    const cols = rc ? '<div class="fcols rc">特別配方：<br>換特性</div>' : `<div class="fcols">${Object.keys(LINKS).map(k => {
+      const can = !main || !sub || canFuse(main, [sub], k);
+      return `<button class="fcol${sel[1] && this.fuseCol === k ? ' on' : ''}${can ? '' : ' no'}" style="--lc:${LAP_ICON[k].c}" ${can && sel[1] ? `data-fcol="${k}"` : ''} title="${can ? `${LINKS[k].name}：${LINKS[k].fuse}` : why(k)}"><i></i><span>${LINKS[k].name}</span></button>`; }).join('')}</div>`;
+    let h = '<div class="altar">' + slot(main, '主牌') + cols + slot(sel[1], '副牌');
     let res = '<div class="s-empty">？</div>', ok = false, h2 = '';
     const lines = [];
-    if (sel.length >= 2) {
-      const main = sel[0], subs = sel.slice(1), r = Object.assign({ u: 0 }, fuseResult(main, subs, cap));
-      ok = canFuse(main, subs, cap);
-      res = ok ? cardHTML(r, 'm', '', '', 'result', { where: '融合結果' }) : '<div class="s-empty bad">融不了</div>';
-      if (r.rc) lines.push(`<b class="good">特別配方！融出「${RECIPES[r.rc].name}」</b>`);
-      else if (ok) { this.fusePrev = r; h2 = `<div class="fuse-how"><canvas class="fuse-anim" width="1240" height="400"></canvas><ol>${[r, ...r.fu].map((x, i) => `<li>${i ? `<b class="lk" style="--lc:${LINKS[x.col[0]].fx}">${linkName(x.col)}</b>同一下${[...x.col].map(k => LINKS[k].fuse).join('、')}出` : '先出'}<b>${CARDS[x.id].name}</b></li>`).join('')}</ol></div>`; }
-      const lost = subs.flatMap(s => [s, ...(s.fu || [])]).length - (r.fu.length - (main.fu || []).length);
-      if (!r.rc && lost > 0 && ok) lines.push(`<span class="bad">一張牌最多 ${cap} 段：後面 ${lost} 段接不上</span>`);
-      if (!ok) lines.push(`<span class="bad">${r.bad >= 0 ? `「${esc(cardName(subs[r.bad]))}」顏色對不上，翻面試試` : subs.some(s => s && !canTrail(s)) ? '蓄力、突進、架勢、三段、搭箭、追身的牌不能當副牌' : CARDS[main.id].copy || subs.some(s => CARDS[s.id].copy) ? '照抄的牌不能融' : hasFx(cardDef(main), 'nock') ? '搭箭不出手，不能當主牌' : `主牌已經 ${cap} 段了：只能當副牌`}</span>`);
+    if (main && sub) {
+      const can = canFuse(main, [sub], col);
+      if (can) {
+        const r = Object.assign({ u: 0 }, fuseResult(main, [sub], col));
+        ok = !!sel[1];
+        res = `<div class="${ok ? '' : 'peek'}">${cardHTML(r, 'm', '', '', 'result', { where: '融合結果' })}</div>`;
+        if (r.rc) lines.push(`<b class="good">特別配方！融出「${RECIPES[r.rc].name}」</b>`);
+        else if (ok) { this.fusePrev = r; h2 = `<div class="fuse-how"><canvas class="fuse-anim" width="1240" height="400"></canvas><ol>${[r, ...r.fu].map((x, i) => `<li>${i ? `<b class="lk" style="--lc:${LAP_ICON[x.col[0]].c}">${LINKS[x.col[0]].name}</b>` : '先出'}<b>${CARDS[x.id].name}</b></li>`).join('')}</ol></div>`; }
+      } else if (sel[1]) lines.push(`<span class="bad">${CARDS[main.id].copy || CARDS[sub.id].copy ? '照抄的牌不能融' : hasFx(cardDef(main), 'nock') ? '搭箭不出手，不能當主牌' : '選一種接法'}</span>`);
     }
     h += `<div class="op">＝</div><div class="slot res"><div class="s-label">結果</div>${res}</div></div>`;
-    h += h2 + `<div class="diff">${lines.join('<br>') || h2 ? lines.join('<br>') : `主牌右端和副牌左端同色才能融，同一下打出：${Object.values(LINKS).map(l => `<b style="color:${l.fx}">${l.name}</b>${l.fuse}`).join('、')}。最多 ${cap} 段`}</div>`;
-    if (ok) h += '<button class="btn main" data-fuse="1">融合</button>';
-    return ['融合台', `剩 ${objLeft(myRoom(), me)} 次`, '#d090ff', h];
+    h += h2 + `<div class="diff">${lines.join('<br>') || `兩張牌永久接成一張，接法自己選：${Object.keys(LINKS).map(k => `<b style="color:${LAP_ICON[k].c}">${LINKS[k].name}</b>${LINKS[k].fuse}`).join('、')}`}</div>`;
+    if (sel[1]) h += `<button class="btn main${ok ? '' : ' dis'}" data-fuse="1">融合</button>`;
+    if (rest) h += '<button class="btn" data-mode="fuse">換別的</button>';
+    return rest ? ['休息・融合', '融完就用掉這次休息', '#6bff8f', h] : ['融合台', `剩 ${objLeft(myRoom(), me)} 次`, '#d090ff', h];
   },
 
   restStage(me, used) {
@@ -285,7 +301,8 @@ const RoomUI = {
     const p = playerBySlot(me), heal = p ? Math.round(Math.min(p.maxhp - p.hp, p.maxhp * CFG.RUN.restHeal)) : 0, small = deckOf(me).length <= CFG.DECK.min;
     return ['休息', '選一個', '#6bff8f', `<div class="choices">
       <div class="choice" data-rest="heal">${PIX_HEART}<b>回血</b>${p ? `<i class="hpbar"><i style="width:${p.hp / p.maxhp * 100}%"></i><i class="add" style="width:${heal / p.maxhp * 100}%"></i></i>` : ''}<span>${heal ? `回 ${heal} 血` : '滿血'}</span></div>
-      <div class="choice${this.pickMode === 'rest' ? ' on' : ''}${small ? ' dis' : ''}" data-mode="rest">${PIX_CUT}<b>刪一張牌</b><span>${small ? `牌組最少 ${CFG.DECK.min} 張` : '點這裡，再點下面的牌'}</span></div></div>`];
+      <div class="choice${this.pickMode === 'rest' ? ' on' : ''}${small ? ' dis' : ''}" data-mode="rest">${PIX_CUT}<b>刪一張牌</b><span>${small ? `牌組最少 ${CFG.DECK.min} 張` : '點這裡，再點下面的牌'}</span></div>
+      <div class="choice${deckOf(me).length < 2 ? ' dis' : ''}" data-mode="fuse">${PIX_FUSE}<b>融合一次</b><span>選兩張牌，接法自己選</span></div></div>`];
   },
 
   shopStage(me, room, gold) {
@@ -326,10 +343,14 @@ const RoomUI = {
   // 點了什麼：回傳有沒有做事
   click(b) {
     const d = b.dataset, me = Net.mySlot;
-    if (d.mode) { this.pickMode = this.pickMode === d.mode ? null : d.mode; this.sel = []; this.confirm = null; }
+    if (d.mode) { this.pickMode = this.pickMode === d.mode ? null : d.mode; this.sel = []; this.confirm = null; this.fuseCol = null; this.hoverU = null; }
+    else if (d.fcol) this.fuseCol = d.fcol;
     else if (d.card) {
       const u = +d.card, i = this.sel.indexOf(u);
-      if (this.pickMode === 'fuse') { if (i >= 0) this.sel.splice(i, 1); else if (this.sel.length < 2) this.sel.push(u); }
+      if (this.pickMode === 'fuse') {
+        if (i >= 0) this.sel.splice(i, 1); else if (this.sel.length < 2) this.sel.push(u);
+        const [a, b] = this.sel.map(x => findCard(me, x)); this.fuseCol = a && b ? fuseSuggest(a, b) : null; this.hoverU = null;   // 先幫忙選兩頭對上的顏色
+      }
       else if (this.pickMode === 'remove' || this.pickMode === 'rest') {
         if (this.confirm !== u) this.confirm = u;
         else { runDo(this.pickMode === 'rest' ? { k: 'rest', v: 'remove', u } : { k: 'remove', u }); this.pickMode = null; this.confirm = null; }
@@ -337,7 +358,12 @@ const RoomUI = {
       else return false;
     }
     else if (d.flip) runDo({ k: 'flip', u: +d.flip });
-    else if (d.fuse) { const more = objLeft(myRoom(), me) > 1; runDo({ k: 'fuse', u: this.sel.slice() }); this.sel = []; this.pickMode = more ? 'fuse' : null; }
+    else if (d.fuse) {
+      const op = { u: this.sel.slice(), col: this.fuseCol };
+      if (this.obj === 'rest') { runDo(Object.assign({ k: 'rest', v: 'fuse' }, op)); this.pickMode = null; }   // 休息：融完就用掉這次
+      else { const more = objLeft(myRoom(), me) > 1; runDo(Object.assign({ k: 'fuse' }, op)); this.pickMode = more ? 'fuse' : null; }
+      this.sel = []; this.fuseCol = null;
+    }
     else if (d.pick) { const [n, c] = d.pick.split(',').map(Number); runDo({ k: 'pick', n, c }); }
     else if (d.buy) runDo({ k: 'buy', n: +d.buy });
     else if (d.ware) runDo({ k: 'buy', w: +d.ware });
@@ -419,7 +445,7 @@ const RoomUI = {
   },
 
   init() {
-    const SEL = '[data-mode],[data-flip],[data-card],[data-fuse],[data-pick],[data-buy],[data-ware],[data-rest],[data-warp]';
+    const SEL = '[data-mode],[data-flip],[data-card],[data-fuse],[data-fcol],[data-pick],[data-buy],[data-ware],[data-rest],[data-warp]';
     $('panel').addEventListener('click', e => {
       const b = e.target.closest(SEL);
       if (!b || b.disabled || b.classList.contains('dis') || this.dragged) return;

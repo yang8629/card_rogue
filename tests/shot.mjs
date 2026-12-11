@@ -250,7 +250,7 @@ if (SLASH_DECKS[CH]) {
     if (!tint && CH !== 'alch') note('錯誤', '接在串裡的刀光沒有帶接上的顏色');
     await wait(400);
     // 融合：同一對牌融成一張，第二段接在第一段打到的地方、同一下打；同一隻挨好幾段合成一個大數字
-    await page.evaluate(ids => { const c = makeCard(ids[0]), r = fuseResult(c, [makeCard(ids[1])], 9); Object.assign(c, { fu: r.fu, e: r.e }); Run.decks[1] = [c]; const me = playerBySlot(1); me.pile = []; me.act = null; me.later = []; me.cd = 0; Fx.nums = [];
+    await page.evaluate(ids => { const c = makeCard(ids[0]), r = fuseResult(c, [makeCard(ids[1])], 'Y'); Object.assign(c, { fu: r.fu, e: r.e }); Run.decks[1] = [c]; const me = playerBySlot(1); me.pile = []; me.act = null; me.later = []; me.cd = 0; Fx.nums = [];
       const L = moveDef(me, 'c' + c.u), t = SHAPE_SIM[L.shape].land(me, L, me.aim, me)[0];   // 擺在第一段打到的地方（瓶子是落點）
       W.enemies.filter(e => !e.dead).forEach((e, i) => { e.x = t.x + (i % 3 - 1) * 40; e.y = t.y + (Math.floor(i / 3) - 0.5) * 60; e.a = me.aim; }); Run.changed(); }, MERGE_SHOT[CH]);
     await wait(200);
@@ -285,13 +285,14 @@ async function visit(kind, name, act) {
   if (await page.evaluate(() => RoomUI.on)) await page.keyboard.press('Escape'); await wait(200);
 }
 await visit('fusion', '7_融合台', async () => {
-  // 放一對顏色對得上的牌，挑第一對融得了、不是特別配方的（主牌右端碰副牌左端的顏色決定怎麼接）
-  const pickU = await page.evaluate(ids => { Run.decks[1].push(...ids.map(id => makeCard(id))); Run.changed(); const D = deckOf(1), cap = fuseCapOf(1); for (const a of D) for (const b of D) if (canFuse(a, [b], cap) && !fuseResult(a, [b], cap).rc) return [a.u, b.u]; return [D[0].u, D[1].u]; }, MERGE_SHOT[CH]);
+  // 放一對牌，挑第一對融得了、不是特別配方的（接法自己選：選了兩張先幫忙選兩頭對上的顏色，沒對上再點黃）
+  const pickU = await page.evaluate(ids => { Run.decks[1].push(...ids.map(id => makeCard(id))); Run.changed(); const D = deckOf(1); for (const a of D) for (const b of D) if (canFuse(a, [b], 'Y') && !fuseRecipe(a, [b])) return [a.u, b.u]; return [D[0].u, D[1].u]; }, MERGE_SHOT[CH]);
   await wait(300);
   // 融合台：一打開就是選牌融合（不用再點「融合」）
   for (const u of pickU) { await page.evaluate(u => document.querySelector(`[data-card="${u}"]`).click(), u); await wait(100); }
+  if (await page.evaluate(() => !RoomUI.fuseCol)) { await page.evaluate(() => document.querySelector('[data-fcol="Y"]').click()); await wait(100); }
   await shot('7b_融合預覽');
-  const can = await page.evaluate(() => !!document.querySelector('[data-fuse]'));
+  const can = await page.evaluate(() => !!document.querySelector('[data-fuse]:not(.dis)'));
   if (can) await page.evaluate(() => document.querySelector('[data-fuse]').click());
   await wait(200);
   note('融合', await page.evaluate(() => ({ deck: deckOf(1).map(c => cardName(c) + (c.tr.length ? '[' + traitNames(c).join('・') + ']' : '')).join('、'), used: !!myRoom().used[1] })));

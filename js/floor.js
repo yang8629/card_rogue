@@ -21,7 +21,7 @@ const ROOM_KINDS = {
   elite: { name: '精英', col: '#ff8a3d', mark: '精', shapes: ['arena'], fight: 1, solo: 1, hp: 1.25, gold: 'elite', relic: 1, desc: '一隻精英，會生小怪・打完拿遺物' },
   chest: { name: '寶箱', col: '#ffd84d', mark: '寶', shapes: SMALL_ROOMS, obj: 'chest', desc: '每人三選一拿牌' },
   fusion: { name: '融合台', col: '#d090ff', mark: '融', shapes: SMALL_ROOMS, obj: 'fusion', desc: '兩張牌融成一張' },
-  rest: { name: '休息', col: '#6bff8f', mark: '休', shapes: SMALL_ROOMS, obj: 'rest', desc: `每人選一個：刪一張牌、或回 ${Math.round(RN.restHeal * 100)}% 血` },
+  rest: { name: '休息', col: '#6bff8f', mark: '休', shapes: SMALL_ROOMS, obj: 'rest', desc: `每人選一個：融合一次、刪一張牌、或回 ${Math.round(RN.restHeal * 100)}% 血` },
   shop: { name: '商店', col: '#4fd1ff', mark: '店', shapes: SMALL_ROOMS, obj: 'shop', desc: '買牌、刪牌・紅水瓶和遺物全隊搶' },
   secret: { name: '密室', col: '#ff8ad8', mark: '密', shapes: ['nook'], obj: 'relic', hidden: 1, desc: '藏在牆後，打裂縫打開・每人選一個遺物' },
   boss: { name: '王', col: '#e8503a', mark: '王', shapes: ['throne'], fight: 1, boss: 1, gold: 'boss', relic: 1, desc: '打倒牠往下一層' },
@@ -302,6 +302,16 @@ const roomDone = (r, slot) => { const obj = ROOM_KINDS[r.kind].obj; return !!r.s
 const myObj = (slot, obj) => { const r = roomOfSlot(slot); return r && ROOM_KINDS[r.kind].obj === obj && objLeft(r, slot) > 0 ? r : null; };
 const deckOk = slot => deckOf(slot).length > CFG.DECK.min;
 function takeCard(slot, u) { const D = Run.decks[slot], i = D.findIndex(c => c.u === u); return i >= 0 ? D.splice(i, 1)[0] : null; }
+// 融合兩張：主牌原地變成融合後的牌（編號不變：牌堆裡的那張也跟著變）；兩端照接起來的頭尾寫進牌（翻面已經算進去了）
+function fuseCards(slot, op) {
+  const us = Array.isArray(op.u) ? op.u.slice(0, 2) : [];
+  const main = findCard(slot, us[0]), subs = us.slice(1).map(u => findCard(slot, u)), col = typeof op.col === 'string' ? op.col : null;
+  if (!canFuse(main, subs, col)) return false;
+  const res = fuseResult(main, subs, col);
+  for (const s of subs) takeCard(slot, s.u);
+  Object.assign(main, { tr: res.tr, rc: res.rc, fu: res.fu }, res.e ? { e: res.e, fl: 0, v: null } : null);
+  return true;
+}
 const RUN_OPS = {
   // 排順序：u＝整副牌的新順序（要剛好是自己的每一張）
   order(slot, op) {
@@ -343,22 +353,19 @@ const RUN_OPS = {
     L.splice(op.n, 1);
     return true;
   },
+  // 融合台：op.u [主牌, 副牌]、op.col 接法（R／B／Y；特別配方不用）
   fuse(slot, op) {
     const table = myObj(slot, 'fusion');
-    if (!table) return false;
-    const us = Array.isArray(op.u) ? op.u.slice(0, 2) : [];
-    const main = findCard(slot, us[0]), subs = us.slice(1).map(u => findCard(slot, u));
-    if (!canFuse(main, subs, CFG.CARD.fuseMax)) return false;
-    const res = fuseResult(main, subs, CFG.CARD.fuseMax);
-    for (const s of subs) takeCard(slot, s.u);
-    Object.assign(main, { tr: res.tr, rc: res.rc, fu: res.fu }, res.e ? { e: res.e, fl: 0, v: null } : null);   // 兩端照接起來的頭尾寫進牌（翻面已經算進去了）   // 主牌原地變成融合後的牌（編號不變：牌堆裡的那張也跟著變）
+    if (!table || !fuseCards(slot, op)) return false;
     table.used[slot] = (table.used[slot] || 0) + 1;
     return true;
   },
+  // 休息三選一：回血、刪一張牌、融合一次（op.u、op.col 跟融合台一樣）
   rest(slot, op) {
     const r = myObj(slot, 'rest'), p = playerBySlot(slot);
     if (!r) return false;
     if (op.v === 'heal' && p) p.hp = Math.min(p.maxhp, p.hp + p.maxhp * RN.restHeal);
+    else if (op.v === 'fuse') { if (!fuseCards(slot, op)) return false; }
     else if (op.v !== 'remove' || !deckOk(slot) || !takeCard(slot, op.u)) return false;
     r.used[slot] = 1;
     return true;
@@ -388,13 +395,21 @@ function runOp(slot, op) {
 // ---------- 電腦玩家（測試用）：在平靜的房間把能做的都做掉 ----------
 //   拿牌：挑自己還沒有的特性；遺物隨便挑；融合：挑接上去最痛的（配方優先）；休息：血少就回血，不然刪一張「斬」類的基本牌；商店：錢夠就買
 function cardValue(slot, c) { if (c.up) return 9; const have = new Set(deckOf(slot).flatMap(x => x.tr)); return c.tr.filter(t => !have.has(t)).length * 2 + c.tr.length + Math.random() * 0.5; }
+//   融合的接法：有蓄力牌選黃（整組一起蓄）、近戰快刀選紅、其他選藍；選不了就換下一個
+function fuseColFor(a, b) {
+  const da = cardDef(a), db = cardDef(b), fast = !SHAPES[db.shape].thrown && !db.shot && db.hitAt <= 0.12;
+  const want = da.mode === 'hold' || db.mode === 'hold' ? 'Y' : fast ? 'R' : 'B';
+  return [want, 'B', 'Y', 'R'].find(k => canFuse(a, [b], k)) || null;
+}
 function bestFuse(slot) {
-  const D = deckOf(slot), mx = CFG.CARD.fuseMax;
+  const D = deckOf(slot);
   let best = null;
   for (const a of D) for (const b of D) {
-    if (!canFuse(a, [b], mx)) continue;
-    const r = fuseResult(a, [b], mx), v = (r.rc ? 99 : 0) + cardDef(b).dmg + cardDef(a).dmg * 0.5;
-    if (!best || v > best.v) best = { v, u: [a.u, b.u] };
+    if (a === b) continue;
+    const rc = fuseRecipe(a, [b]), col = rc ? null : fuseColFor(a, b);
+    if (rc ? !canFuse(a, [b]) : !col) continue;
+    const v = (rc ? 99 : 0) + cardDef(b).dmg + cardDef(a).dmg * 0.5;
+    if (!best || v > best.v) best = { v, u: [a.u, b.u], col, rc };
   }
   return best;
 }
@@ -406,10 +421,12 @@ function runAuto(slot) {
     const o = Run.offers[slot][0], v = o.list.map(c => (o.k === 'card' ? cardValue(slot, c) : Math.random()));
     RUN_OPS.pick(slot, { n: 0, c: v.indexOf(Math.max(...v)) });
   }
-  if (myObj(slot, 'fusion')) { const b = bestFuse(slot); if (b) RUN_OPS.fuse(slot, { u: b.u }); }
-  if (myObj(slot, 'rest')) {
-    const plain = deckOf(slot).find(c => !c.tr.length);
-    if (p.hp < p.maxhp * 0.6 || !plain || !deckOk(slot)) RUN_OPS.rest(slot, { v: 'heal' }); else RUN_OPS.rest(slot, { v: 'remove', u: plain.u });
+  while (myObj(slot, 'fusion')) { const b = bestFuse(slot); if (!b || !RUN_OPS.fuse(slot, { u: b.u, col: b.col })) break; }
+  if (myObj(slot, 'rest')) {   // 休息：血少回血；不然一半刪基本牌、一半融合（沒得刪就融、都不行就回血）
+    const plain = deckOf(slot).find(c => !c.tr.length && !(c.fu || []).length), fz = bestFuse(slot), del = plain && deckOk(slot);
+    if (p.hp < p.maxhp * 0.6 || (!del && !fz)) RUN_OPS.rest(slot, { v: 'heal' });
+    else if (fz && (!del || Math.random() < 0.5)) RUN_OPS.rest(slot, { v: 'fuse', u: fz.u, col: fz.col });
+    else RUN_OPS.rest(slot, { v: 'remove', u: plain.u });
   }
   if (r.kind === 'shop') {
     const S = Run.shops[r.id];

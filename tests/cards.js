@@ -264,7 +264,7 @@ const MODE_TESTS = {
   { const S = arena(), c = card(S.G, 'dagger'); S.Run.decks[1] = [c];
     ok('倒影的代號：牌組裡沒有倒影就不認（房主不照隊友亂送的打）', S.G.moveDef(S.p, 'c' + c.u + '<') === null && S.G.moveDef(S.p, 'c' + c.u) !== null); }
   { const G = loadGame(), a = G.makeCard('echo'), b = G.makeCard('dagger');
-    ok('照抄的牌不能融合', !G.canFuse(a, [b], 3) && !G.canFuse(b, [a], 3)); }
+    ok('照抄的牌不能融合', !G.canFuse(a, [b], 'B') && !G.canFuse(b, [a], 'B')); }
   { const S = arena(), seen = new Set(); for (let i = 0; i < 300; i++) for (const c of S.G.vm('cardChoices')(1, 3)) seen.add(c.id);
     ok('共用牌每個角色的選牌都拿得到', S.G.vm('SHARED_CARDS').every(id => seen.has(id)), [...seen].filter(id => S.G.CARDS[id].share)); }
 }
@@ -484,36 +484,44 @@ const MODE_TESTS = {
   G.worldStart([{ slot: 1, name: 'a', char: 'blade' }]);
   const mk = (id, tr) => card(G, id, tr);
   const fl = c => Object.assign(c, { fl: 1 }), ends = (id, e) => Object.assign(mk(id), { e });
-  let r = G.fuseResult(mk('thrust'), [mk('whirl')], 3);
-  ok('融合：突刺右紅碰迴旋左紅＝紅接；主牌不變，副牌帶著自己的特性接成第二段；兩端＝突刺的左＋迴旋的右', r.id === 'thrust' && r.bad < 0 && JSON.stringify(r.fu) === '[{"id":"whirl","tr":["spin"],"col":"R"}]' && r.e.join('') === 'BB', JSON.stringify(r));
-  ok('顏色對不上不能融（突刺右紅、連刺左藍）；把連刺翻面就對上', !G.canFuse(mk('thrust'), [mk('double')], 3) && G.canFuse(mk('thrust'), [fl(mk('double'))], 3) && G.fuseResult(mk('thrust'), [fl(mk('double'))], 3).fu[0].col === 'R');
-  ok('兩端空白的基本牌不能融（當主牌、副牌都不行）', !G.canFuse(mk('slash'), [mk('thrust')], 3) && !G.canFuse(mk('thrust'), [mk('slash')], 3));
-  ok('變化的牌照它自己的兩端：白端什麼都接、半色兩種都對上就兩種都算', G.fuseResult(mk('thrust'), [ends('heavy', ['W', '-'])], 3).fu[0].col === 'R' && G.fuseResult(ends('thrust', ['B', 'RB']), [ends('heavy', ['BR', '-'])], 3).fu[0].col === 'RB');
+  let r = G.fuseResult(mk('thrust'), [mk('whirl')], 'B');
+  ok('融合：接法自己選（突刺右紅、迴旋左紅，選藍也行）；主牌不變，副牌帶著自己的特性接成第二段；兩端＝突刺的左＋迴旋的右', r.id === 'thrust' && JSON.stringify(r.fu) === '[{"id":"whirl","tr":["spin"],"col":"B"}]' && r.e.join('') === 'BB', JSON.stringify(r));
+  ok('不看兩頭顏色：顏色對不上也能融（突刺右紅、連刺左藍，三種都行）', ['R', 'B', 'Y'].every(k => G.canFuse(mk('thrust'), [mk('double')], k)));
+  ok('兩端空白的基本牌也能融（斬＋斬）；沒選接法不能融', G.canFuse(mk('slash'), [mk('slash')], 'Y') && !G.canFuse(mk('slash'), [mk('slash')], null) && !G.canFuse(mk('slash'), [mk('slash')], 'X'));
+  ok('先幫忙選的接法：兩頭對上的顏色（突刺右紅＋迴旋左紅＝紅；對不上＝不選）', G.vm('fuseSuggest')(mk('thrust'), mk('whirl')) === 'R' && G.vm('fuseSuggest')(mk('thrust'), mk('double')) === null);
   { const m = Object.assign(mk('thrust'), { fu: [{ id: 'whirl', tr: [], col: 'R' }], e: ['B', 'B'] });
-    ok('融過的牌當主牌：從它現在的右端（最後一段的右端）接下去', G.fuseResult(m, [mk('heavy')], 3).fu.map(x => x.id + x.col).join() === 'whirlR,heavyB'); }
-  { const s2 = Object.assign(mk('whirl'), { fu: [{ id: 'heavy', tr: [], col: 'B' }], e: ['R', '-'] });
-    ok('融過的牌當副牌：它的段照順序搬過來，超過上限的接不上', G.fuseResult(mk('thrust'), [s2], 3).fu.map(x => x.id).join() === 'whirl,heavy' && G.fuseResult(mk('thrust'), [s2], 2).fu.map(x => x.id).join() === 'whirl'); }
-  r = G.fuseResult(mk('whirl'), [mk('toss')], 3);
-  ok('特別配方：迴旋＋投擲＝迴旋鏢（拿掉飛出去、換成迴旋鏢，不接段、不看顏色）', r.rc === 'boomerang' && r.tr.includes('boomerang') && !r.tr.includes('fly') && !r.fu.length && G.canFuse(mk('whirl'), [mk('toss')], 3), r.tr.join());
-  r = G.fuseResult(mk('toss'), [mk('whirl')], 3);
+    ok('融過的牌當主牌：接在最後一段後面', G.fuseResult(m, [mk('heavy')], 'Y').fu.map(x => x.id + x.col).join() === 'whirlR,heavyY'); }
+  { const s2 = Object.assign(mk('whirl'), { fu: [{ id: 'heavy', tr: [], col: 'B' }], e: ['R', 'Y'] });
+    ok('融過的牌當副牌：它的段照順序搬過來（自己的接法不變）、右頭照它', G.fuseResult(mk('thrust'), [s2], 'R').fu.map(x => x.id + x.col).join() === 'whirlR,heavyB' && G.fuseResult(mk('thrust'), [s2], 'R').e[1] === 'Y'); }
+  { let m = mk('dagger'); for (let i = 0; i < 3; i++) { const t = G.fuseResult(m, [mk('dagger')], 'R'); m = Object.assign(m, { fu: t.fu, e: t.e }); }
+    ok('沒有段數上限：融三次（四段）還能再融', m.fu.length === 3 && G.canFuse(m, [mk('dagger')], 'B')); }
+  r = G.fuseResult(mk('whirl'), [mk('toss')]);
+  ok('特別配方：迴旋＋投擲＝迴旋鏢（拿掉飛出去、換成迴旋鏢，不接段、不選接法）', r.rc === 'boomerang' && r.tr.includes('boomerang') && !r.tr.includes('fly') && !r.fu.length && G.canFuse(mk('whirl'), [mk('toss')]), r.tr.join());
+  r = G.fuseResult(mk('toss'), [mk('whirl')]);
   ok('特別配方不分主副', r.rc === 'boomerang');
-  r = G.fuseResult(mk('double'), [mk('toss')], 3);
+  r = G.fuseResult(mk('double'), [mk('toss')]);
   ok('特別配方：連刺＋投擲＝千刃', r.rc === 'fan3' && r.tr.includes('fan3'), r.tr.join());
-  ok('有出招方式的不能當副牌、可以當主牌（蓄力斬右藍＋重斬左藍）；搭箭不能當主牌；段數滿了不能當主牌', !G.canFuse(ends('heavy', ['B', 'B']), [mk('bigcharge')], 3) && G.canFuse(mk('bigcharge'), [mk('heavy')], 3)
-    && !G.canFuse(ends('nockcard', ['R', 'R']), [mk('whirl')], 3) && !G.canFuse(Object.assign(mk('thrust'), { fu: [{ id: 'heavy', tr: [], col: 'R' }, { id: 'heavy', tr: [], col: 'R' }] }), [mk('whirl')], 3));
-  ok('同一張不能融自己', !G.canFuse(G.Run.decks[1][0], [G.Run.decks[1][0]], 3));
+  ok('蓄力牌當副牌：紅選不了、藍黃可以；當主牌三種都行', !G.canFuse(mk('heavy'), [mk('bigcharge')], 'R') && G.canFuse(mk('heavy'), [mk('bigcharge')], 'B') && G.canFuse(mk('heavy'), [mk('bigcharge')], 'Y') && ['R', 'B', 'Y'].every(k => G.canFuse(mk('bigcharge'), [mk('heavy')], k)));
+  ok('黃的一組只能有一種出手方式（蓄力斬黃接審判不行、藍可以）；搭箭不能當主牌', !G.canFuse(mk('bigcharge'), [mk('judge')], 'Y') && G.canFuse(mk('bigcharge'), [mk('judge')], 'B') && !G.canFuse(mk('nockcard'), [mk('whirl')], 'B'));
+  ok('同一張不能融自己', !G.canFuse(G.Run.decks[1][0], [G.Run.decks[1][0]], 'B'));
   // 牌堆裡的那張也跟著變：主牌原地改、編號不變
   const W = G.W, p = W.players[0], room = G.Run.rooms.find(x => x.kind === 'fusion');
   G.enterRoom(p, room.id, null);
   const D = G.Run.decks[1]; D.push(mk('whirl'), mk('toss'));
   const a = D.find(c => c.id === 'whirl'), b = D.find(c => c.id === 'toss'), n0 = D.length;
   ok('融合台：融合成功、兩張變一張、主牌編號不變', G.runOp(1, { k: 'fuse', u: [a.u, b.u] }) && D.length === n0 - 1 && D.includes(a) && a.rc === 'boomerang');
-  ok('融合台每人只能用一次', !G.runOp(1, { k: 'fuse', u: [D[0].u, D.find(c => c !== D[0]).u] }));
+  ok('融合台每人只能用一次', !G.runOp(1, { k: 'fuse', u: [D[0].u, D.find(c => c !== D[0]).u], col: 'B' }));
 }
 // 融合好的牌裡面照一招的節奏出：紅＝一段打完接下一段（第二段準備動作變短）、黃＝同一下出；都從人身上出
 { const run = col => { const S = arena(), G = S.G, e = foe(G, 650, 500), c = card(G, 'dagger'); if (col) c.fu = [{ id: 'whirl', tr: [], col }];
     S.Run.decks[1] = [c]; S.p.pile = []; const hits = []; for (let i = 0; i < 60; i++) { const d0 = dmgOf(e); tick(S, 1, () => ({ lmb: i === 0, lmbP: i === 0 })); if (dmgOf(e) > d0) hits.push(i); } return { d: Math.round(dmgOf(e)), hits }; };
   const r = run('R'), y = run('Y'), n = run(null);
+  { const S = arena(), G = S.G, e = foe(G, 650, 500), c = card(G, 'slash'), t = G.fuseResult(c, [card(G, 'slash')], 'Y'); Object.assign(c, { fu: t.fu, e: t.e });
+    S.Run.decks[1] = [c]; S.p.pile = []; const hits = []; for (let i = 0; i < 60; i++) { const d0 = dmgOf(e); tick(S, 1, () => ({ lmb: i === 0, lmbP: i === 0 })); if (dmgOf(e) > d0) hits.push(i); }
+    ok('兩張空白的斬融成黃：同一下出（一個時間點挨兩刀）', hits.length === 1 && Math.round(dmgOf(e)) === 2 * G.CARDS.slash.dmg, JSON.stringify({ hits, d: Math.round(dmgOf(e)) })); }
+  { const S = arena(), G = S.G, e = foe(G, 650, 500), c = card(G, 'dagger'); for (let i = 0; i < 3; i++) { const t = G.fuseResult(c, [card(G, 'dagger')], 'R'); Object.assign(c, { fu: t.fu, e: t.e }); }
+    S.Run.decks[1] = [c]; S.p.pile = []; const hits = []; for (let i = 0; i < 120; i++) { const d0 = dmgOf(e); tick(S, 1, () => ({ lmb: i === 0, lmbP: i === 0 })); if (dmgOf(e) > d0) hits.push(i); }
+    ok('融三次的牌（四段短刀、紅）：四段一前一後都打出去', hits.length === 4 && Math.round(dmgOf(e)) === 4 * G.CARDS.dagger.dmg, JSON.stringify({ hits, d: Math.round(dmgOf(e)) })); }
   ok('融合的牌（紅）：兩段一前一後打（都打到）；（黃）：兩段同一下；沒融只有一段', r.hits.length === 2 && r.hits[1] > r.hits[0] && y.hits.length === 1 && y.d === r.d && n.d < r.d, JSON.stringify([r, y, n])); }
 
 // ---------- 5. 每個遺物：有／沒有 ----------
@@ -545,7 +553,7 @@ const RELIC_TESTS = {
     return n + ' 下'; },
   refuse(G, S) { const { Run } = S, r = Run.rooms.find(x => x.kind === 'fusion'); G.enterRoom(S.p, r.id, null); const D = Run.decks[1], mk = id => { const c = G.makeCard(id); D.push(c); return c.u; };
     const a = [mk('whirl'), mk('toss')], b = [mk('double'), mk('toss')];
-    return [G.runOp(1, { k: 'fuse', u: a }), G.runOp(1, { k: 'fuse', u: b })].join(','); },
+    return [G.runOp(1, { k: 'fuse', u: a }), G.runOp(1, { k: 'fuse', u: b, col: 'B' })].join(','); },
 };
 {
   const G = loadGame();

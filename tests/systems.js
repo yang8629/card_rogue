@@ -170,17 +170,20 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   ok('不拿：獎勵消失、牌組不變', G.runOp(2, { k: 'pick', n: 0, c: -1 }) && !Run.offers[2].length && Run.decks[2].length === G.CHARS.alch.start.reduce((t, [, n]) => t + n, 0));
 }
 
-// 5. 休息：回血或刪牌（每人一次）；牌組不能少於下限
+// 5. 休息：三選一（回血、刪牌、融合一次；每人一次）；牌組不能少於下限
 {
-  const { G, W, Run } = start(['blade', 'guard']);
+  const { G, W, Run } = start(['blade', 'guard', 'alch']);
   goto(G, 'rest');
   W.players[0].hp = 20;
-  ok('休息：回血', G.runOp(1, { k: 'rest', v: 'heal' }) && W.players[0].hp > 20);
+  ok('休息：回血 ' + Math.round(G.CFG.RUN.restHeal * 100) + '%', G.runOp(1, { k: 'rest', v: 'heal' }) && Math.abs(W.players[0].hp - 20 - W.players[0].maxhp * G.CFG.RUN.restHeal) < 1e-6);
   ok('休息：每人一次', !G.runOp(1, { k: 'rest', v: 'heal' }));
   const n0 = Run.decks[2].length;
   ok('休息：刪一張牌', G.runOp(2, { k: 'rest', v: 'remove', u: Run.decks[2][0].u }) && Run.decks[2].length === n0 - 1);
   const S2 = start(); goto(S2.G, 'rest'); S2.Run.decks[1].length = S2.G.CFG.DECK.min;
   ok('牌組到下限就不能刪', !S2.G.runOp(1, { k: 'rest', v: 'remove', u: S2.Run.decks[1][0].u }));
+  const D3 = Run.decks[3], [a3, b3] = D3, n3 = D3.length;
+  ok('休息：融合一次（沒選接法不行；選了黃，兩張變一張）', !G.runOp(3, { k: 'rest', v: 'fuse', u: [a3.u, b3.u] }) && G.runOp(3, { k: 'rest', v: 'fuse', u: [a3.u, b3.u], col: 'Y' }) && D3.length === n3 - 1 && a3.fu.length === 1 && a3.fu[0].col === 'Y');
+  ok('休息：融完就用掉這次', !G.runOp(3, { k: 'rest', v: 'heal' }) && !G.runOp(3, { k: 'rest', v: 'fuse', u: [D3[0].u, D3[1].u], col: 'B' }));
 }
 
 // 6. 商店：牌每人自己的、用自己的金幣；紅水瓶和遺物全隊一個貨架；買牌、刪牌；不能融合
