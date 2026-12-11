@@ -36,7 +36,7 @@ const CFG = {
   REVIVE: { r: 70, time: 2.2, hp: 0.4, inv: 1.5 },
   HP_PER_PLAYER: 0.4,                // 敵人血量：每多一個玩家 +40%
   // 房間裡的蟲：點數 budget＋budgetPer×深度，人越多隻數越多（每多一人 ×perPlayer），分批出來（場上少於 batchMin 隻就放下一批，每批最多 batch 隻）
-  WAVES: { perPlayer: 0.7, budget: 7, budgetPer: 2.2, batch: 9, batchMin: 3, hpPerDepth: 0.06 },
+  WAVES: { perPlayer: 1.5, budget: 6, budgetPer: 2.2, batch: 9, batchMin: 3, hpPerDepth: 0.06 },
   // 牌（cards.js）：牌組最少幾張（刪牌不能低於這個）、看得到後面幾張、停手幾秒回到第一張
   DECK: { min: 2, preview: 1, reset: 1.5, growMax: 3, variant: 0.15 },   // growMax：增生（遺物）一間房最多多幾張；variant：獎勵、商店的牌抽完兩端顏色後，再出少見變化（半色、白端：END_VARIANTS）的機會
   // 一招裡的接縫（sim.js 的 combo）：紅＝下一下準備動作 ×redWind、打不到前一下打中的怪就往牠踏，最多 redStep

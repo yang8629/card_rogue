@@ -467,7 +467,8 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   const spawn = G.vm('spawnEnemy'), e0 = spawn('mite', 300, 300);
   kill(e0);
   ok('王生的蟲（不是房間的）打死沒有經驗', Run.xp === 0);
-  Run.xp = need(0) - 0.5; W.pending = ['mite']; G.vm('spawnBatch')(); kill(W.enemies[W.enemies.length - 1]);
+  // 一隻屍蟲的經驗照人數攤（WAVES.perPlayer 越大越少）：經驗只差一點點
+  Run.xp = need(0) - 0.05; W.pending = ['mite']; G.vm('spawnBatch')(); kill(W.enemies[W.enemies.length - 1]);
   ok('經驗滿了升級：每人排一個三選一（選長哪裡）、經驗扣掉這級要的', Run.lv === 1 && Run.offers[1].filter(o => o.k === 'lvl').length === 1 && Run.offers[2].filter(o => o.k === 'lvl').length === 1 && Run.xp < need(1), `Lv ${Run.lv} 經驗 ${Run.xp.toFixed(2)}`);
   ok('下一級要的經驗比較多', need(1) > need(0));
 }

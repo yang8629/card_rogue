@@ -7,12 +7,48 @@
 'use strict';
 const { loadGame } = require('./load');
 const args = Object.fromEntries(process.argv.slice(2).map(a => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v === undefined ? true : v]; }));
-const N = Number(args.n || 5), TEAM = String(args.team || 'blade,alch,guard').split(','), DT = 1 / 60;
+const OLD_DODGE = !!args.olddodge, N = Number(args.n || 5), TEAM = String(args.team || 'blade,alch,guard').split(','), DT = 1 / 60;
 
 // 下一張牌打多遠（牌堆還沒翻過就用 80）
 function nextRange(G, p) {
   const x = p.pile && p.pile[0], c = x && G.vm('playedCard')(p.slot, x.u);
   return (c && G.cardDef(c).range) || 80;
+}
+
+// 躲紅圈、王的橫掃和衝撞（企劃 12-11）。沒有怪也要跑：巨蟲鑽在地下時不算在 allEnemies 裡，以前這時候直接 return，人站在圈中間不動
+function dodge(G, p, b, inp) {
+  const { W } = G;
+  // 紅圈（企劃 12-11）：圈一出現、人在圈裡就往圈外走（離圈心的方向）；最後 0.3 秒還在圈裡就朝那個方向衝刺
+  const inC = OLD_DODGE ? [] : W.tele.filter(c => Math.hypot(c.x - p.x, c.y - p.y) < c.r + p.r);
+  if (inC.length) {
+    const c = inC.reduce((a, x) => (x.dur - x.t < a.dur - a.t ? x : a)), d = Math.hypot(p.x - c.x, p.y - c.y);
+    let out = d > 1 ? Math.atan2(p.y - c.y, p.x - c.x) : p.aim + Math.PI / 2;
+    // 巨蟲的地刺（一排 r 44 的圈沿一條線）：往離圈心走會走進下一個圈 → 改往垂直那條線的方向（人在線的哪一邊就往哪邊）
+    const nb = c.r === 44 && W.tele.filter(x => x !== c && x.r === 44 && Math.hypot(x.x - c.x, x.y - c.y) < 100).sort((u, v) => Math.hypot(u.x - c.x, u.y - c.y) - Math.hypot(v.x - c.x, v.y - c.y))[0];
+    if (nb) { const la = Math.atan2(nb.y - c.y, nb.x - c.x), cr = Math.cos(la) * (p.y - c.y) - Math.sin(la) * (p.x - c.x); out = la + (cr > 0 ? 1 : cr < 0 ? -1 : b.side) * Math.PI / 2; }
+    inp.mx = Math.cos(out); inp.my = Math.sin(out); inp.lmb = false;
+    if (c.dur - c.t < 0.3) inp.dash = true;
+  }
+  const B = W.boss, m = B && B.m;   // 王正在出的招（橫掃、衝撞用）
+  // 蟲母的橫掃：蓄力中、人在扇形裡（半徑 m.r＋人、角度 ±arc/2）→ 往 m.r 外或牠背後走（哪邊近走哪邊）、不出招；蓄力過 0.5 秒（方向定了）還在裡面就朝那方向衝刺
+  if (!OLD_DODGE && m && m.id === 'sweep' && m.st === 'wind' && p.room === W.room) {
+    const d = G.dist(p, B), off = G.angDiff(m.a, G.angTo(B, p));
+    if (d < m.r + p.r && Math.abs(off) < m.arc / 2) {
+      const outD = m.r + p.r + 10 - d, backD = d * (m.arc / 2 - Math.abs(off) + 0.1), mvA = outD <= backD ? G.angTo(B, p) : G.angTo(B, p) + (off >= 0 ? 1 : -1) * Math.PI / 2;
+      inp.mx = Math.cos(mvA); inp.my = Math.sin(mvA); inp.lmb = false;
+      if (m.t >= 0.5) inp.dash = true;
+    }
+  }
+  // 王的衝撞（蟲母 charge）：預兆和衝的時候，人在牠前面那條路上就往側面走；快衝了（預兆 0.35 秒後方向定了）或已經在衝就往側面衝刺
+  if (!OLD_DODGE && m && m.id === 'charge' && (m.st === 'wind' || m.st === 'dash') && p.room === W.room) {
+    const dx = p.x - B.x, dy = p.y - B.y, along = dx * Math.cos(m.a) + dy * Math.sin(m.a), side = -dx * Math.sin(m.a) + dy * Math.cos(m.a);
+    if (along > -B.r && along < 760 && Math.abs(side) < B.r + p.r + 24) {
+      const sa = m.a + (side >= 0 ? 1 : -1) * Math.PI / 2;
+      inp.mx = Math.cos(sa); inp.my = Math.sin(sa); inp.lmb = false;
+      if (m.st === 'dash' || m.t >= 0.35) inp.dash = true;
+    }
+  }
+  return inp;
 }
 
 function bot(G, p, b) {
@@ -21,7 +57,7 @@ function bot(G, p, b) {
   if (p.down) return inp;
   inp.potion = p.hp < p.maxhp * 0.35;   // 快死了喝紅水瓶
   const es = G.allEnemies();
-  if (!es.length) return inp;
+  if (!es.length) return dodge(G, p, b, inp);
   let e = es[0], bd = Infinity;
   for (const x of es) { const d = G.dist(x, p); if (d < bd) { bd = d; e = x; } }
   let a = G.angTo(p, e); inp.aim = a; inp.ax = e.x; inp.ay = e.y;
@@ -38,7 +74,7 @@ function bot(G, p, b) {
   // 骷髏盾兵：站在盾前面就繞著牠橫走（半徑＝下一張牌的距離），繞到側面才打；往離盾邊比較近的那一側繞
   //   太近不往後退、1 秒幾乎沒動就換邊繞：後退加橫走會頂進牆角站著挨打
   const off = G.angDiff(e.a, G.angTo(e, p));
-  if (e.type === 'shield' && !e.stun && Math.abs(off) < G.ENEMIES.shield.arc / 2) {
+  if (e.type === 'shield' && !(e.stun > 0) && Math.abs(off) < G.ENEMIES.shield.arc / 2) {   // stun 倒數會掉到負的（-0.016），要用 > 0（跟 sim.js 的 shieldBlocks 一樣）
     if ((b.chk = (b.chk || 0) + 1) >= 60) { if (Math.hypot(p.x - b.px, p.y - b.py) < 30) b.flip = !b.flip; b.chk = 0; b.px = p.x; b.py = p.y; }
     const R = nextRange(G, p) + e.r, way = (off >= 0 ? 1 : -1) * (b.flip ? -1 : 1), around = G.angTo(e, p) + way * Math.PI / 2, rad = bd > R + 10 ? 0.7 : 0;
     inp.mx = Math.cos(around) + Math.cos(a) * rad; inp.my = Math.sin(around) + Math.sin(a) * rad;
@@ -53,11 +89,12 @@ function bot(G, p, b) {
   // 驅魔神官：存到 2 層以上、旁邊有人（含自己）掉了 30 血以上就祈禱
   if (p.char === 'medic') inp.rmb = G.vm('nearOrbs')(p, R0.pull).length >= 2 && W.players.some(q => !q.down && q.room === p.room && G.dist(q, p) < R0.r && q.maxhp - q.hp >= 30);
   if (p.char === 'alch') inp.rmb = dive && es.reduce((s, x) => s + (G.dist(x, p) < R0.r ? x.poison : 0), 0) >= 10;
-  // 躲：附近有子彈、怪在蓄力、紅圈
-  const danger = W.eb.some(x => Math.hypot(x.x - p.x, x.y - p.y) < 60) || es.some(x => x.st === 'wind' && G.dist(x, p) < 150 && x.t > 0.4) || W.tele.some(c => Math.hypot(c.x - p.x, c.y - p.y) < c.r + 10 && c.t > c.dur - 0.3);
+  // 躲：附近有子彈、怪在蓄力
+  const danger = W.eb.some(x => Math.hypot(x.x - p.x, x.y - p.y) < 60) || es.some(x => x.st === 'wind' && G.dist(x, p) < 150 && x.t > 0.4)
+    || (OLD_DODGE && W.tele.some(c => Math.hypot(c.x - p.x, c.y - p.y) < c.r + 10 && c.t > c.dur - 0.3));   // --olddodge：舊的躲法（紅圈最後 0.3 秒、30% 機率、照原本方向衝），對照用
   if (danger && Math.random() < 0.3) inp.dash = true;
   if (G.vm('comboBlue')(p) && Math.random() < 0.08) inp.dash = true;   // 藍的喘裡衝刺：不斷招、衝完馬上出下一張
-  return inp;
+  return dodge(G, p, b, inp);
 }
 
 // 平靜的房間：整理完就走；電腦全隊跟著第一個人走同一個門（人在不同房間要真人才測得出來）；一半機會先打開密室
@@ -86,6 +123,9 @@ let wins = 0; const times = [], ends = [], dmg = {}, assist = {}, taken = {}, he
 let lastDecks = '';
 const fightT = {};   // 每間戰鬥房開打到清完幾秒（層:房）；每局清空前併進 fightAll
 const fightAll = [];
+// 步驟 6（企劃要的證據）：輸在哪（房型＋第幾層）、受傷照怪的種類分、護甲擋掉多少、接力給隊友的連擊用掉幾層
+const TELE0 = {};
+const LOSS = {}, HURT = {}, ARMOR = {}, RALLY = {}, BOSSMV = {}, BUR = [];   // BUR：巨蟲鑽地打中的每一次 [圈出現時離圈心, 打中時離圈心, 那時衝刺還在冷卻嗎]   // BOSSMV[王][招] 全隊被打掉的血   // HURT[角色][怪] 扣的血；ARMOR[角色] 護甲吃掉的；RALLY[給的人角色] = { given, used }
 const eliteRec = {};   // 精英：[打贏, 死在牠手上]
 for (let g = 0; g < N; g++) {
   const G = loadGame(), { W, Run } = G;
@@ -103,6 +143,28 @@ for (let g = 0; g < N; g++) {
     O.rest = (slot, op) => { const ok = rs(slot, op); if (ok) { FZ.rest[op.v]++; if (op.v === 'fuse') { FZ.at.rest++; col(op); } } return ok; }; }
   if (args.elite) for (const F of G.CFG.FLOORS) F.elites = [args.elite];
   G.worldStart(TEAM.map((c, i) => ({ slot: i + 1, name: c, char: c })));
+  for (const k in TELE0) delete TELE0[k];
+  // 受傷：包一層 hurtPlayer（遊戲程式不用改；vm 裡頂層的 function 呼叫時照名字找，換掉就全部走這裡）
+  G.vm('globalThis').__hurtRec = (p, src, hp0, arm0) => {
+    const who = src ? (src.kind && G.BOSSES[src.kind] ? 'boss:' + src.kind : src.type || '其他') : '其他(紅圈等)';
+    if (src && src.kind && G.BOSSES[src.kind]) {   // 王每一招各打多少：蟲母照傳進來的傷害分（22 的三招再看正在出哪招）
+      const raw = G.vm('globalThis').__hurtRaw, mid = src.m && src.m.id, BK = G.BOSSES[src.kind];
+      const mv = raw === BK.touch ? '碰到' : src.kind === 'mother' ? ({ 10: '酸液扇', 18: '酸雨' }[raw] || ({ pounce: '撲擊', sweep: '橫掃', charge: '連續衝撞' }[mid]) || `撲擊(落地時已換招)`) : (mid || '?') + '/' + raw;
+      const K = BOSSMV[BK.name] = BOSSMV[BK.name] || {}; K[mv] = (K[mv] || 0) + Math.max(0, hp0 - p.hp);
+      if (src.kind === 'worm' && raw === 22) { const c = W.tele.filter(x => x.r === 115).sort((u, v) => Math.hypot(u.x - p.x, u.y - p.y) - Math.hypot(v.x - p.x, v.y - p.y))[0];
+        if (c && c.t >= c.dur - 0.05) BUR.push([TELE0[c.id] && TELE0[c.id][p.slot], Math.round(Math.hypot(c.x - p.x, c.y - p.y)), p.dashCd > 0 ? 1 : 0]); }
+    }
+    const H = HURT[p.char] = HURT[p.char] || {}; H[who] = (H[who] || 0) + Math.max(0, hp0 - p.hp);
+    ARMOR[p.char] = (ARMOR[p.char] || 0) + Math.max(0, arm0 - p.armor);
+  };
+  G.vm(`(() => { const o = hurtPlayer; hurtPlayer = function (p, dmg, src) { __hurtRaw = dmg; const hp0 = p && p.hp, arm0 = p && p.armor; const r = o(p, dmg, src); if (r) __hurtRec(p, src, hp0, arm0); return r; }; })()`);
+  // 連擊：每人存的層數記下是誰給的（self 或給的人），用掉（chainGo）時算給的人的
+  { const pool = {}, sync = () => { for (const q of W.players) { const L = pool[q.slot] = pool[q.slot] || []; if (q.chain < L.length) L.length = Math.max(0, q.chain); while (L.length < q.chain) L.push('self'); } };
+    W.onFx = ev => { if (ev.k === 'gift' && ev.g === 'chain') { const q = W.players.find(x => x.slot === ev.s), L = pool[ev.s] = pool[ev.s] || [], giver = W.players.find(x => x.slot === ev.by);   // 事件發出來時那一層已經加上去了：前面補自己的，最後一層才是給的
+      if (L.length > q.chain - 1) L.length = Math.max(0, q.chain - 1); while (L.length < q.chain - 1) L.push('self');
+      if (L.length < q.chain && giver) { L.push(giver.char); (RALLY[giver.char] = RALLY[giver.char] || { given: 0, used: 0 }).given++; } } };
+    W.onLocalFx = ev => { if (ev.k === 'chainGo') { const L = pool[ev.s] || []; for (const x of L.splice(0, ev.n)) if (x !== 'self') (RALLY[x] = RALLY[x] || { given: 0, used: 0 }).used++; } };
+    W.__chainSync = sync; }
   const bs = W.players.map((p, i) => ({ side: i % 2 ? 1 : -1 })), crack = g % 2 === 0;
   let t = 0, route = '', lastRoom = -1, lastFloor = -1, eliteNow = null;
   while (W.mode === 'fight' && t < 1500) {
@@ -110,6 +172,8 @@ for (let g = 0; g < N; g++) {
     if (lead.room !== lastRoom || Run.floor !== lastFloor) { lastRoom = lead.room; if (Run.floor !== lastFloor) { route += (route ? '｜' : ''); lastFloor = Run.floor; } route += G.ROOM_KINDS[G.roomOf(lead).kind].mark; }
     if (G.roomCalm(G.roomOf(lead)) && !lead.go && W.players.every(q => q.gone || q.room === lead.room)) calm(G, crack, lead);
     W.players.forEach((p, i) => G.stepPlayer(p, bot(G, p, bs[i]), DT));
+    W.__chainSync();
+    for (const c of W.tele) if (c.r === 115 && !TELE0[c.id]) { TELE0[c.id] = {}; for (const q of W.players) TELE0[c.id][q.slot] = Math.round(Math.hypot(c.x - q.x, c.y - q.y)); }   // 鑽地的圈出現那一刻人在哪
     for (const p of W.players) {   // 換房間：記上一間打完幾輪
       const L = p.lapS = p.lapS || { room: p.room, laps: 0, t: 0, full: false };
       if (L.room !== p.room) { const k = Run.rooms[L.room] && Run.rooms[L.room].kind; if (FIGHT_KINDS.includes(k)) roomLaps.push(p.cstat.laps - L.laps); Object.assign(L, { room: p.room, laps: p.cstat.laps, t: W.t, full: false }); }
@@ -124,6 +188,7 @@ for (let g = 0; g < N; g++) {
   if (eliteNow && !(W.result && W.result.win)) { (eliteRec[eliteNow[1]] = eliteRec[eliteNow[1]] || [0, 0])[1]++; eliteNow = null; }
   if (W.result && W.result.win) wins++;
   else if (W.boss) bossLeft.push(Math.round(100 * W.boss.hp / W.boss.maxhp) + '%');
+  if (!(W.result && W.result.win)) { const r = G.roomOf(W.players[0]), k = r ? r.kind : '?', key = `${W.result ? '' : '超時・'}第${Run.floor + 1}層${{ fight: '戰鬥', elite: '精英', boss: '王' }[k] || G.ROOM_KINDS[k].name}`; LOSS[key] = (LOSS[key] || 0) + 1; }
   fightAll.push(...Object.values(fightT)); for (const k in fightT) delete fightT[k];
   EC.lv.push(Run.lv); for (const r of Run.rooms) if (r.prize) EC.prize[r.prize] = (EC.prize[r.prize] || 0) + 1;
   times.push(t); routes.push(route); levels.push(`Lv${Run.lv + 1}`); deckN.push(Run.decks[1].length);
@@ -152,6 +217,11 @@ console.log(`最後升到：${levels.join(' ')}；1P 最後幾張牌：${deckN.j
 console.log('最後一局的牌組：');
 console.log(lastDecks);
 console.log('翻到幾次（全部局加起來）：' + Object.entries(played).sort((a, b) => b[1] - a[1]).map(([id, n]) => `${G0.CARDS[id].name} ${n}`).join('、'));
+console.log('輸在哪：' + (Object.entries(LOSS).map(([k, n]) => `${k} ${n}`).join('、') || '沒輸'));
+for (const ch of Object.keys(HURT)) { const H = HURT[ch], tot = Object.values(H).reduce((a, b) => a + b, 0); console.log(`受傷照怪分（${ch}，每局）：` + Object.entries(H).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${(G0.ENEMIES[k] && G0.ENEMIES[k].name) || (k.startsWith('boss:') ? G0.BOSSES[k.slice(5)].name : k)} ${(v / N).toFixed(0)}（${Math.round(100 * v / tot)}%）`).join('、') + `｜護甲擋掉 ${((ARMOR[ch] || 0) / N).toFixed(0)}`); }
+for (const [bn, K] of Object.entries(BOSSMV)) { const tot = Object.values(K).reduce((a, b) => a + b, 0); console.log(`${bn}每一招（全隊，每局）：` + Object.entries(K).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(v / N).toFixed(0)}（${Math.round(100 * v / tot)}%）`).join('、')); }
+if (BUR.length) { const avg = i => (BUR.reduce((s, x) => s + (x[i] || 0), 0) / BUR.length).toFixed(0); console.log(`巨蟲鑽地打中 ${BUR.length} 次（圈 115，打中算 115＋人半徑一半）：圈出現時離圈心平均 ${avg(0)}（${BUR.map(x => x[0]).join(' ')}）；打中時平均 ${avg(1)}（${BUR.map(x => x[1]).join(' ')}）；打中時衝刺在冷卻 ${BUR.filter(x => x[2]).length} 次`); }
+for (const [ch, R] of Object.entries(RALLY)) console.log(`接力的連擊（${ch} 給隊友，每局）：給 ${(R.given / N).toFixed(1)} 層、被用掉 ${(R.used / N).toFixed(1)} 層（一層 +${G0.CFG.CARD.chainDmg}，打中幾隻加幾次：至少 ${(R.used * G0.CFG.CARD.chainDmg / N).toFixed(0)} 傷害）`);
 console.log('每局平均傷害：' + Object.keys(dmg).map(k => `${k} ${(dmg[k] / N).toFixed(0)}（幫隊友多打 ${(assist[k] / N).toFixed(0)}，受傷 ${(taken[k] / N).toFixed(0)}，倒地 ${(downs[k] / N).toFixed(1)}${heal[k] ? `，祈禱回血 ${(heal[k] / N).toFixed(0)}` : ''}）`).join('、'));
 const avg = a => (a.length ? (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1) : '－');
 console.log(`一招：平均 ${(CS.cards / Math.max(1, CS.combos)).toFixed(2)} 張（${CS.combos} 招）；接縫 紅 ${CS.seams.R}、藍 ${CS.seams.B}、黃 ${CS.seams.Y}；斷招 衝刺 ${CS.brk.dash}、右鍵 ${CS.brk.rmb}；藍的喘裡衝刺 ${CS.blueDash}；黃一組最大的一個數字 ${Math.round(ymax)}`);
