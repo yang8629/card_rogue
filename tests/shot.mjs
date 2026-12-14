@@ -61,6 +61,23 @@ await shot('3_起點');
 // 地面圖集（每層一張）：之後換手繪圖的範本
 for (const [k, url] of await page.evaluate(() => FLOOR_LOOK.map((L, k) => [k + 1, tileSet(L).cv.toDataURL()]))) fs.writeFileSync(path.join(OUT, `tileset_${k}.png`), Buffer.from(url.split(',')[1], 'base64'));
 note('起點', await page.evaluate(() => ({ room: myRoom().kind, doors: openDoors(myRoom()), deck: deckOf(1).map(cardName).join('、') })));
+// 練習木樁：沒在打（每秒傷害灰 0）、正在打（數字、晃、腳下的牌）；只截木樁那塊。晃的每一格另存一張圖集
+{
+  const at = () => page.evaluate(() => { const d = W.dummies[0], s = R.toScreen(d.x, d.y), k = R.Z; return { x: s.x, y: s.y, clip: { x: s.x - 110 * k, y: s.y - 120 * k, width: 220 * k, height: 160 * k } }; });
+  await page.evaluate(() => { const me = playerBySlot(1), d = W.dummies[0]; me.x = d.x - 75; me.y = d.y + 15; });
+  await wait(300); let a = await at();
+  await page.screenshot({ path: path.join(OUT, '3d_木樁_沒在打.png'), clip: a.clip });
+  const dmg0 = await page.evaluate(() => W.stats[1].dmg);
+  await page.mouse.move(a.x, a.y - 20); await page.mouse.down();
+  await wait(1800); a = await at();
+  await page.screenshot({ path: path.join(OUT, '3e_木樁_正在打.png'), clip: a.clip });
+  await page.mouse.up();
+  const d = await page.evaluate(dmg0 => { const d = W.dummies[0]; return { dps: d.dps[1] || 0, hp: Math.round(d.hp), statDmg: W.stats[1].dmg - dmg0, lean: [...SPR.keys()].filter(k => k.startsWith('dummy|')) }; }, dmg0);
+  note('練習木樁', d);
+  if (!(d.dps > 0) || d.statDmg) note('錯誤', '打木樁沒有每秒傷害，或算進了傷害統計');
+  const url = await page.evaluate(() => spriteSheet('dummy|').toDataURL());
+  fs.writeFileSync(path.join(OUT, 'sprites_dummy.png'), Buffer.from(url.split(',')[1], 'base64'));
+}
 
 // 站到某個門外走道的另一頭（＝走過去），等自己換到隔壁
 async function walkDoor(d) {

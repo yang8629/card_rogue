@@ -43,6 +43,17 @@ const st = await mate.evaluate(() => ({ screen: App.screen, chars: W.players.map
 check(st.screen === 'fight' && st.chars.join() === 'guard,blade' && st.slot === 2 && st.mode === 'fight', '隊友進入遊戲：' + JSON.stringify(st));
 const mapOf = pg => pg.evaluate(() => JSON.stringify(Run.rooms.map(r => [r.kind, r.gx, r.gy])) + '@' + myRoom().id);
 check(await mapOf(host) === await mapOf(mate), '兩邊是同一張地圖、在同一間房');
+// 起點的練習木樁：隊友那邊收得到；隊友打它，房主算傷害（每人分開）、不算進統計，隊友那邊的牌照快照顯示自己的
+{
+  await mate.evaluate(() => { const d = W.dummies[0], me = playerBySlot(Net.mySlot); if (d) { me.x = d.x - 60; me.y = d.y; } }); await wait(500);   // 等鏡頭跟過去再算螢幕座標
+  const d = await mate.evaluate(() => { const d = W.dummies[0]; if (!d) return null; const s = R.toScreen(d.x, d.y); return { x: s.x, y: s.y - 20 }; });
+  check(!!d, '隊友那邊收得到起點的練習木樁');
+  if (d) {
+    await mate.mouse.move(d.x, d.y); await mate.mouse.down(); await wait(1500); await mate.mouse.up(); await wait(300);
+    const h = await host.evaluate(() => ({ dps: W.dummies[0].dps, dmg: W.stats[2].dmg })), m = await mate.evaluate(() => W.dummies[0].dps[2] || 0);
+    check(h.dps[2] > 0 && !h.dps[1] && !h.dmg && m > 0, `隊友打木樁：房主算到隊友的每秒傷害、不算進統計，隊友那邊看得到：${JSON.stringify(h)}／${m}`);
+  }
+}
 check(await mate.evaluate(() => { const st = ch => CHARS[ch].start.flatMap(([k, n]) => Array(n).fill(k)).join(); return deckOf(1).map(c => c.id).join() === st('guard') && deckOf(2).map(c => c.id).join() === st('blade'); }), '兩邊都看得到每個人的起始牌組');
 
 // 隊友自己走進門（往戰鬥房）：只有隊友過去，房主留在起點；房主再走同一個門進去幫忙

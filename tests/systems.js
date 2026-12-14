@@ -666,5 +666,32 @@ function eliteRoom(team = ['blade']) {
   ok('單人（一個人）拿牌、商店、寶石 300 次：給隊友的牌、幫隊友寶石一次都不出；多人照舊會出', one.every(r => !r.cards && !r.gems) && multi.cards > 0 && multi.gems > 0, JSON.stringify({ one, multi }));
 }
 
+// 21. 練習木樁：每層起點一根；打中照常（扣血、上毒），不算進統計、不給經驗；每人的每秒傷害分開、5 秒沒打歸零；被推走彈回、打到 0 原地補滿
+{
+  const { G, W, Run } = start(['blade', 'guard']), [p, q] = W.players, d = W.dummies[0], K = G.CFG.DUMMY, foes = G.vm('foesOf');
+  for (const x of W.players) Object.assign(x, { x: d.x - 40, y: d.y });
+  ok('起點房間有一根木樁，不是怪', W.dummies.length === 1 && Run.rooms[d.room].kind === 'start' && p.room === d.room && W.room == null && !W.enemies.length && !G.allEnemies().includes(d));
+  ok('在起點打得到木樁', foes(p).includes(d));
+  const st0 = JSON.stringify(W.stats), xp0 = Run.xp, hit = (x, n = 1) => { for (let i = 0; i < n; i++) G.applyAct(x, { k: 'hit', key: 'c' + Run.decks[x.slot][0].u, ids: [d.id], a: 0 }); };
+  hit(p, 3); hit(q, 1); step(G, K.every + 0.02);
+  ok('打中扣血；每秒傷害每人分開算', d.hp < d.maxhp && d.dps[1] > 0 && d.dps[2] > 0 && d.dps[1] > d.dps[2], JSON.stringify(d.dps));
+  d.poison = 4; d.poisonBy = 1; step(G, 1.5);
+  ok('打木樁、毒木樁都不算進統計（傷害、助攻、毒、爆擊）', JSON.stringify(W.stats) === st0 && d.poison < 4);
+  for (let i = 0; i < 20 && d.poison > 0; i++) step(G, 0.5);
+  step(G, K.win + 0.5);
+  ok(`${K.win} 秒沒打每秒傷害歸零`, !d.dps[1] && !d.dps[2], JSON.stringify(d.dps));
+  d.kx = 700; step(G, 0.15); const moved = Math.hypot(d.x - d.hx, d.y - d.hy); step(G, 2);
+  ok('被推走，停下來彈回原位', moved > 20 && d.x === d.hx && d.y === d.hy, `推走 ${Math.round(moved)}`);
+  d.stun = 1; d.kx = 700; step(G, 0.8); const away = Math.hypot(d.x - d.hx, d.y - d.hy);
+  ok('暈著的時候不彈回', away > 20, `離原位 ${Math.round(away)}`);
+  step(G, 2); d.hp = 1; d.poison = 3; hit(p);
+  ok('打到 0：原地補滿、清掉毒，不給經驗、不會死', d.hp === d.maxhp && !d.dead && !d.poison && Run.xp === xp0 && W.dummies.includes(d) && d.x === d.hx);
+  G.startFloor(1);
+  ok('第 2 層起點也有一根', W.dummies.length === 1 && Run.rooms[W.dummies[0].room].kind === 'start');
+  const keep = G.ROOM_KINDS.start.dummy; G.ROOM_KINDS.start.dummy = 0; G.startFloor(0);
+  ok('房間表拿掉木樁：起點就沒有、打不到東西', !W.dummies.length && !foes(p).length);
+  G.ROOM_KINDS.start.dummy = keep;
+}
+
 console.log(bad ? `沒過 ${bad} 項` : '全部通過');
 process.exit(bad ? 1 : 0);

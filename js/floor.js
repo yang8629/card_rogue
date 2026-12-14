@@ -16,7 +16,7 @@ const RN = CFG.RUN;
 //   budget：蟲的點數倍率；hp：蟲的血量倍率；hidden：藏在牆後面（密室）
 const SMALL_ROOMS = ['nook', 'den', 'alcove'];   // 只有一樣東西的房間用小房型（terrain.js）
 const ROOM_KINDS = {
-  start: { name: '起點', col: '#c8b898', mark: '起', shapes: ['hall', 'round'], desc: '從這裡出發' },
+  start: { name: '起點', col: '#c8b898', mark: '起', shapes: ['hall', 'round'], dummy: 1, desc: '從這裡出發' },
   fight: { name: '戰鬥', col: '#c8b898', mark: '戰', fight: 1, budget: 1, gold: 'fight', desc: '關門，打完才開・掉金幣' },
   elite: { name: '精英', col: '#ff8a3d', mark: '精', shapes: ['arena'], fight: 1, solo: 1, hp: 1.25, gold: 'elite', gems: 1, desc: '一隻精英，會生小怪・打完拿三顆寶石' },
   chest: { name: '寶箱', col: '#ffd84d', mark: '寶', shapes: SMALL_ROOMS, obj: 'chest', desc: '每人三選一拿牌' },
@@ -191,6 +191,7 @@ function startFloor(fl) {
   // 往下一層：王戰打完常常剩一點血，兩層之間又沒有別的回血，直接進下一層太難（試玩 12-08：打完蟲母剩 14／110）
   if (fl > 0) for (const p of W.players) if (!p.gone) { p.down = false; p.rev = 0; p.hp = Math.min(p.maxhp, Math.max(0, p.hp) + p.maxhp * RN.floorHeal); }
   emitFx({ k: 'floor', n: fl, heal: fl > 0 ? Math.round(RN.floorHeal * 100) : 0 });
+  W.dummies = Run.rooms.filter(r => ROOM_KINDS[r.kind].dummy).map(makeDummy);
   for (const p of W.players) { p.go = null; enterRoom(p, 0, null); }
 }
 // p 進 id 這間。walked：走過門進來的（位置已經換算好，不動）；from：傳送過來時從哪個門（站在對面的門口），沒有就站中間

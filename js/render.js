@@ -47,7 +47,12 @@ function fxHere(ev) {
   if (ev.rm != null) return ev.rm === me.room;
   if (FX_ROOM_ID.has(ev.k)) return ev.id === me.room;
   if (ev.s != null) { const q = playerBySlot(ev.s); if (q) return q.room === me.room; }
-  return W.room != null && W.room === me.room;
+  if (W.room != null && W.room === me.room) return true;
+  // 不在打架那間：我這間有練習木樁，打在這間裡面的（傷害數字、碎冰…）照畫
+  const x = ev.x != null ? ev.x : ev.x0, y = ev.y != null ? ev.y : ev.y0;
+  if (x == null || !W.dummies.some(d => d.room === me.room)) return false;
+  const o = roomOrg(roomOf(me));
+  return x >= o.x && y >= o.y && x <= o.x + A.w && y <= o.y + A.h;
 }
 // 敵人畫面上的位置（隊友出招判定也用這個：看到什麼就打到什麼）
 const viewPos = e => R.ease.get((e.type === 'boss' ? 'b' : 'e') + e.id) || e;
@@ -295,6 +300,7 @@ function renderFight(dt) {
   for (const f of R.over) f(ctx);
   if (me && !me.down) { ctx.save(); upright(ctx, me.x, me.y); drawNextCards(ctx, me); ctx.restore(); }
   if (fightOn) for (const e of W.enemies.concat(W.boss && W.boss.hp > 0 ? [W.boss] : [])) { const v = viewPos(e); ctx.save(); upright(ctx, v.x, v.y); drawEnemyStatus(ctx, e); ctx.restore(); }
+  for (const d of W.dummies) if (near.some(r => r.id === d.room)) { const v = R.ease.get('e' + d.id) || d; ctx.save(); upright(ctx, v.x, v.y); drawEnemyStatus(ctx, d); drawDpsPlate(ctx, d, v, me); ctx.restore(); }
   if (me) drawChainN(ctx, me);
   drawNums(ctx);
   ctx.restore();
@@ -359,6 +365,7 @@ function drawStanding(ctx, near, fightOn, me, dt) {
   const stand = [], boss = fightOn && W.boss && W.boss.hp > 0;
   if (fightOn) for (const e of W.enemies) stand.push([viewPos(e).y, () => { const v = R.eased('e' + e.id, e.x, e.y, dt); spawnRing(ctx, e, v); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'e' + e.id, v, monBox(e.type), g => drawEnemy(g, e), 1); if (e.buried > 0) drawMound(ctx, v, e.r); if (e.frozen > 0) drawIce(ctx, v, e.r); ctx.restore(); }]);
   if (boss) stand.push([W.boss.y, () => { const B = W.boss, flat = B.kind === 'worm'; ctx.save(); if (flat) { if (B.under) drawBoss(ctx, B, dt); else drawOutlined(ctx, 'boss', B, WORM_BOX, g => drawBoss(g, B, dt), 1); } else { const v = viewPos(B); upright(ctx, v.x, v.y); drawOutlined(ctx, 'boss', v, frameBox(FRAME.boss), g => drawBoss(g, B, dt), 1); } ctx.restore(); }]);   // 鑽地巨蟲是貼地的長條：小圖開大、腳底放中間；鑽在地下只有土堆，不描
+  for (const d of W.dummies) if (near.some(r => r.id === d.room)) stand.push([viewPos(d).y, () => drawDummy(ctx, d, dt)]);
   for (const p of W.players) if (!p.gone) stand.push([p.y, () => drawPlayer(ctx, p, p === me, dt)]);
   for (const r of near) (terrain().obs[r.id] || []).forEach((o, i) => { if (!(r.broke || []).includes(i)) stand.push([o.y, () => drawObstacle(ctx, o)]); });
   for (const r of near) fenceItems(ctx, r, stand);
@@ -1507,10 +1514,62 @@ function drawEnemy(ctx, e) {
   ctx.globalAlpha = 1;
 }
 
+// 練習木樁（docs/畫面規範.md 第六節）：像素圖照抄設計稿，腳底在第 46 列、柱子中間；不畫白邊、血條（它不是要注意的敵人）
+//   字：K 黑邊、W 木頭、w 木頭暗面、L 裹屍布、l 布暗面、S 麻袋頭、s 袋暗面、R 繩、E 縫線眼
+const DUMMY_ART = {
+  px: [
+    '..............KKKKK.............', '............KKSSSSSKK...........', '...........KSSSSSSSSsK..........', '..........KSSSSSSSSSssK.........',
+    '..........KSSESSSESSSsK.........', '..........KSSSESESSSSsK.........', '..........KSSESSSESSSsK.........', '..........KSSSSSSSSSssK.........',
+    '..........KSSKKKKKSSSsK.........', '...........KSSSSSSSSsK..........', '............KRRRRRRRK...........', '.............KKWwwKK............',
+    '..KKKKKKKKKKKKKWwwKKKKKKKKKKKK..', '..KWWWWWWWWWWWWWWwWWWWWWWWWWwK..', '..KwwwwwwwwwwwwwwwwwwwwwwwwwwK..', '..KKKLLKKKKKKKKKKKKKKKKKKLLKKK..',
+    '.....KLLK...KKWwwKK....KLLK.....', '.....KLlK..KLLLLLLlK...KLlK.....', '.....KLlK.KLLLLLLLllK..KLlK.....', '......KK..KLLLLLLLllK...KK......',
+    '..........KRRRRRRRRRK...........', '..........KLLLLLLLllK...........', '..........KLLLLLLLllK...........', '..........KLLLLLLlllK...........',
+    '..........KRRRRRRRRRK...........', '..........KLLLLLLLllK...........', '..........KLLLLLLlllK...........', '...........KLLLLLLlK............',
+    '............KKWwwKK.............', '.............KWwwK..............', '.............KWwwK..............', '.............KWwwK..............',
+    '.............KWwwK..............', '.............KWwwK..............', '.............KWwwK..............', '.............KWwwK..............',
+    '.............KWwwK..............', '.............KWwwK..............', '.............KWwwK..............', '.............KWwwK..............',
+    '..........KKKKWwwKKKK...........', '.........KRRRRRRRRRRRK..........', '........KKWWWWWWWWWWwKK.........', '.......KWWWWWWWWWWWWWwwK........',
+    '.......KwwwwwwwwwwwwwwwK........', '........KKKKKKKKKKKKKKK.........',
+  ],
+  pal: { K: '#0A0705', W: '#7A5634', w: '#4E3522', L: '#D8C9AD', l: '#9C8D76', S: '#B89A6A', s: '#8A7048', R: '#8A6A3A', E: '#0A0705' },
+  foot: [16, 46], top: 46, body: 28,   // 腳底在圖上的位置、頭頂離腳幾格、第幾列以上算上半身（被打中會晃）
+  lean: [2, 1], leanT: 0.06, flashT: 0.1,   // 被打中上半身晃幾格（一格一格）、每格幾秒；閃白幾秒
+};
+function drawDummy(ctx, d, dt) {
+  const K = DUMMY_ART, P = CFG.VIEW.worldPx, v = R.eased('e' + d.id, d.x, d.y, dt), ago = W.t - d.hitT;
+  const lean = (K.lean[Math.floor(ago / K.leanT)] || 0) * (d.hitDir || 1), fl = ago < K.flashT ? 1 : 0, lift = d.held && !d.held.pin ? d.r * 0.6 : 0;
+  const spr = spriteOf(`dummy|${lean}|${fl}`, 32, g => {
+    const px = (x, y) => g.fillRect((x - K.foot[0]) / P, (y - K.foot[1]) / P, 1 / P, 1 / P);
+    g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(-9 / P, -2 / P, 18 / P, 3 / P);   // 平的像素影子
+    K.px.forEach((row, y) => [...row].forEach((ch, x) => {
+      if (ch === '.') return;
+      g.fillStyle = fl && ch !== 'K' && ch !== 'E' ? '#ffffff' : K.pal[ch];
+      px(x + (y < K.body ? Math.round(lean * (K.body - y) / K.body) : 0), y);
+    }));
+  }, { raw: true });
+  ctx.save(); upright(ctx, v.x, v.y);
+  blit(ctx, spr, v.x, v.y - lift);
+  if (d.buried > 0) drawMound(ctx, v, d.r);
+  if (d.frozen > 0) drawIce(ctx, v, d.r);
+  ctx.restore();
+}
+// 每秒傷害牌：放腳下（頭上是傷害數字往上飄的路），只顯示自己打的
+function drawDpsPlate(ctx, d, v, me) {
+  const G = 1 / CFG.VIEW.worldPx, val = me && d.dps ? d.dps[me.slot] || 0 : 0, t = String(val), lab = '每秒傷害', big = `900 ${9 * G}px ${GAME_FONT}`, small = `500 ${6 * G}px ${GAME_FONT}`;   // 比傷害數字（15 格）小：不搶數字
+  ctx.font = big; const w1 = ctx.measureText(t).width;
+  ctx.font = small; const w2 = ctx.measureText(lab).width;
+  const w = w1 + w2 + 12 * G, h = 13 * G, x = v.x - w / 2, y = v.y + 6 * G;   // 左右內距 3 格、字之間 6 格；高＝數字高 +4 格
+  ctx.fillStyle = '#1c150f'; ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = '#4a3e32'; ctx.lineWidth = G; ctx.strokeRect(x + G / 2, y + G / 2, w - G, h - G);
+  ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+  ctx.fillStyle = '#9e9287'; ctx.fillText(lab, x + 3 * G, y + h / 2 + G / 2);
+  ctx.font = big; ctx.fillStyle = val ? '#f3e6cc' : '#9e9287'; ctx.fillText(t, x + 9 * G + w2, y + h / 2 + G / 2);
+  ctx.textBaseline = 'alphabetic';
+}
 function drawEnemyStatus(ctx, e) {
   if (e.spawnT > 0) return;
-  const v = R.ease.get((e.type === 'boss' ? 'b' : 'e') + e.id) || e, top = v.y - e.r - 14;
-  if (e.hp < e.maxhp && e.type !== 'boss') {
+  const v = R.ease.get((e.type === 'boss' ? 'b' : 'e') + e.id) || e, top = v.y - (e.dummy ? DUMMY_ART.top / CFG.VIEW.worldPx - 10 : e.r) - 14;   // 木樁比怪高：字條放頭上
+  if (e.hp < e.maxhp && e.type !== 'boss' && !e.dummy) {
     ctx.fillStyle = '#2a0a12'; ctx.fillRect(v.x - e.r, top + 4, e.r * 2, 4);
     ctx.fillStyle = '#ff5470'; ctx.fillRect(v.x - e.r, top + 4, e.r * 2 * clamp(e.hp / e.maxhp, 0, 1), 4);
   }

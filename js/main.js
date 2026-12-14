@@ -29,7 +29,7 @@ function localControl(p, dt) {
 //   隊友電腦只補自己的角色（別人、怪照快照補位 viewPos）
 const Lerp = {
   prev: new Map(),
-  list() { const me = playerBySlot(Net.mySlot); return Net.isClient() ? (me ? [me] : []) : new Set([...W.players, ...W.enemies, ...(W.boss ? [W.boss] : []), ...W.eb]); },
+  list() { const me = playerBySlot(Net.mySlot); return Net.isClient() ? (me ? [me] : []) : new Set([...W.players, ...W.enemies, ...W.dummies, ...(W.boss ? [W.boss] : []), ...W.eb]); },
   save() { this.prev.clear(); for (const o of this.list()) this.prev.set(o, [o.x, o.y]); },
   draw(k, fn) {
     const back = [];

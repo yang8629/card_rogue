@@ -120,7 +120,7 @@ const Net = {
 // ---------- 快照 ----------
 const r1 = v => Math.round(v), r2 = v => Math.round(v * 100) / 100;
 const packEnemy = e => [e.id, e.type, r1(e.x), r1(e.y), r2(e.a), r1(e.hp), e.maxhp, e.st, r2(e.t), r2(e.stun), r2(e.vuln), r2(e.weak), e.poison, r2(e.spawnT), r2(e.taunt), e.tauntBy || 0, e.held ? [e.held.by, e.held.pin || 0] : 0, r2(e.buried || 0), e.chill || 0, r2(e.frozen || 0), r2(e.shock || 0), r1(e.tx || 0), r1(e.ty || 0), r2(e.open || 0)];   // held：鏟子上（王是插著）
-const unpackEnemy = a => ({ id: a[0], type: a[1], x: a[2], y: a[3], a: a[4], hp: a[5], maxhp: a[6], st: a[7], t: a[8], stun: a[9], vuln: a[10], weak: a[11], poison: a[12], spawnT: a[13], taunt: a[14], tauntBy: a[15], held: a[16] ? { by: a[16][0], pin: a[16][1] } : null, buried: a[17] || 0, chill: a[18] || 0, frozen: a[19] || 0, shock: a[20] || 0, tx: a[21] || 0, ty: a[22] || 0, open: a[23] || 0, r: a[1] === 'boss' ? 40 : ENEMIES[a[1]].r });
+const unpackEnemy = a => ({ id: a[0], type: a[1], x: a[2], y: a[3], a: a[4], hp: a[5], maxhp: a[6], st: a[7], t: a[8], stun: a[9], vuln: a[10], weak: a[11], poison: a[12], spawnT: a[13], taunt: a[14], tauntBy: a[15], held: a[16] ? { by: a[16][0], pin: a[16][1] } : null, buried: a[17] || 0, chill: a[18] || 0, frozen: a[19] || 0, shock: a[20] || 0, tx: a[21] || 0, ty: a[22] || 0, open: a[23] || 0, r: a[1] === 'boss' ? 40 : (ENEMIES[a[1]] || CFG.DUMMY).r });
 function packSnap(fx) {
   const b = W.boss;
   return {
@@ -128,6 +128,7 @@ function packSnap(fx) {
     // 每個人：…、在哪間、正在往哪走（[去哪, 哪個門, 剩幾秒]）、蓄爆幾層
     p: W.players.map(p => [p.slot, r1(p.x), r1(p.y), r2(p.aim), Math.ceil(p.hp), p.down ? 1 : 0, r2(p.rev), p.gone ? 1 : 0, r2(p.inv), p.str, r2(p.strT), Math.round(p.armor), p.room, p.go ? [p.go.to, p.go.d || '', r2(p.go.t)] : 0, p.prime || 0]),
     e: W.enemies.map(packEnemy),
+    dm: W.dummies.map(d => packEnemy(d).concat([d.room, r2(d.hitT), d.hitDir, d.dps, d.hx, d.hy])),   // 練習木樁：在哪間、上次被打（晃）、每人的每秒傷害
     b: b ? packEnemy(b).concat([b.phase, b.m ? b.m.id : '', b.m ? b.m.st : '', b.m ? r2(b.m.t) : 0, b.m && b.m.a != null ? r2(b.m.a) : 0, b.kind, b.under ? 1 : 0, r2(b.cd || 0)]) : null,
     eb: W.eb.map(e => [r1(e.x), r1(e.y), r1(e.vx), r1(e.vy), e.r]),
     ob: W.orbs.map(o => [o.id, r1(o.x), r1(o.y), o.rm, r2(o.t)]),   // 隊友要畫、要判斷能不能祈禱
@@ -155,6 +156,7 @@ function applySnap(s) {
     Object.assign(p, { hp: a[4], down: !!a[5], rev: a[6], gone: !!a[7], inv: a[8], str: a[9], strT: a[10], armor: a[11], room: a[12], go: a[13] ? { to: a[13][0], d: a[13][1], t: a[13][2] } : null, prime: a[14] || 0 });
   }
   W.enemies = s.e.map(unpackEnemy);
+  W.dummies = (s.dm || []).map(a => { const o = a.length - 6; return Object.assign(unpackEnemy(a), { dummy: 1, room: a[o], hitT: a[o + 1], hitDir: a[o + 2], dps: a[o + 3] || {}, hx: a[o + 4], hy: a[o + 5] }); });
   if (s.b) {
     const b = unpackEnemy(s.b);
     const o = s.b.length - 8;   // 王多的 8 欄接在 packEnemy 後面（cd：休息還剩幾秒，畫破綻記號）

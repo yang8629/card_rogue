@@ -8,6 +8,7 @@ const W = {
   mode: 'idle',      // 'fight'（在房間裡，打仗或整理）| 'end'
   t: 0, players: [], enemies: [], boss: null, eb: [], lobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [],
   waveT: 0, started: false, pending: [], hpMul: 1, nextId: 1, stats: {}, result: null,
+  dummies: [],       // 練習木樁（起點房間；不在 enemies：不鎖門、不給經驗、電腦玩家不理）
   room: null,        // 正在打架（走流程）的房間；同時只有一間。怪、子彈、預兆都屬於這間
   stepOn: false, stepT: 0,   // 流程現在這一步開始了沒、開始多久
   onFx: null, onLocalFx: null,
@@ -47,11 +48,14 @@ function worldStart(roster) {
 const alivePlayers = () => W.players.filter(p => !p.down && !p.gone);
 // 在打架那間、還站著的人（怪只打得到、只追這些人；在別間的隊友不受影響）
 const fighters = () => alivePlayers().filter(p => p.room === W.room);
-// p 打得到的敵人：人在打架那間才有
-const foesOf = p => (p && W.room != null && p.room === W.room ? allEnemies() : []);
+// p 打得到的敵人：人在打架那間才有；加上 p 那間的練習木樁
+const foesOf = p => { if (!p) return []; const f = W.room != null && p.room === W.room ? allEnemies() : [], d = dummiesIn(p.room); return d.length ? f.concat(d) : f; };
+const dummiesIn = rm => W.dummies.filter(d => d.room === rm);
+// 跟 e 同一間的（帶電分傷、毒擴散、碎冰波及）：木樁只波及木樁
+const roomFoes = e => (e.dummy ? dummiesIn(e.room) : allEnemies());
 const playerBySlot = s => W.players.find(p => p.slot === s);
 const allEnemies = () => (W.boss && W.boss.hp > 0 && !W.boss.under ? [W.boss] : []).concat(W.enemies.filter(e => !e.dead && !(e.spawnT > 0)));
-const enemyById = id => (W.boss && W.boss.id === id ? W.boss : W.enemies.find(e => e.id === id));
+const enemyById = id => (W.boss && W.boss.id === id ? W.boss : W.enemies.find(e => e.id === id) || W.dummies.find(e => e.id === id));
 
 // ---------- 傷害與狀態 ----------
 // 骷髏盾兵：從正面來的攻擊擋掉（被打暈時盾放下）
@@ -63,7 +67,7 @@ function shieldBlocks(e, from) {
 // 打敵人：(基礎傷害 ＋ 力量) × 易傷；mods＝招式資料（帶狀態：vuln/weak 秒數、poison 層數、stun、kb、heavy）
 function hitEnemy(e, base, slot, mods = {}) {
   if (!e || e.dead || e.hp <= 0) return 0;
-  const P = playerBySlot(slot), st = W.stats[slot], boss = e === W.boss;
+  const P = playerBySlot(slot), st = e.dummy ? null : W.stats[slot], boss = e === W.boss;   // 木樁不算進任何統計，只算它自己的每秒傷害
   if (!mods.ignoreShield && shieldBlocks(e, mods.from)) {
     emitFx({ k: 'block', x: Math.round(e.x + Math.cos(e.a) * e.r), y: Math.round(e.y + Math.sin(e.a) * e.r) });
     if (mods.breakShield) { e.stun = mods.stun || 1; e.st = 'move'; e.t = 0; emitFx({ k: 'guardbreak', x: Math.round(e.x), y: Math.round(e.y) }); }
@@ -78,8 +82,9 @@ function hitEnemy(e, base, slot, mods = {}) {
     e.hp -= dmg; e.flash = 0.1; e.taken = (e.taken || 0) + dmg;
     if (st) { st.dmg += dmg; critStat(st, dmg, gap); }
     // 隊友加成：別人上的易傷、別人給的力量，多打出來的那部分記在他名下（slot 0＝不是玩家打的，例如爆屍炸到別的蟲，不算幫誰）
-    if (vul > 1 && slot && e.vulnBy && e.vulnBy !== slot && W.stats[e.vulnBy]) W.stats[e.vulnBy].assist += dmg - dmg / vul;
-    if (str && P.strBy && P.strBy !== slot && W.stats[P.strBy]) W.stats[P.strBy].assist += str * S.str.per * vul;
+    if (e.dummy) dummyHit(e, slot, dmg, mods.from);
+    else if (vul > 1 && slot && e.vulnBy && e.vulnBy !== slot && W.stats[e.vulnBy]) W.stats[e.vulnBy].assist += dmg - dmg / vul;
+    if (str && !e.dummy && P.strBy && P.strBy !== slot && W.stats[P.strBy]) W.stats[P.strBy].assist += str * S.str.per * vul;
     emitFx({ k: 'num', id: e.id, x: Math.round(e.x + rand(-10, 10)), y: Math.round(e.y - e.r), v: Math.round(dmg), c: vul > 1 ? '#ffb14a' : '#ffffff', big: mods.heavy || mods.big ? 1 : 0, g: mods.grp ? 1 : 0, cr: gap ? 1 : 0 });   // g：黃的一組（畫面合成一個數字、加底線）
   }
   if (mods.release && !mods.shared && RELEASE[mods.release].has(e)) RELEASE[mods.release].go(e, dmg, slot);
@@ -90,7 +95,7 @@ function hitEnemy(e, base, slot, mods = {}) {
   // 帶電：這一下的傷害分一部分給身邊也帶電的怪（分出去的不再分）
   if (dmg > 0 && e.shock > 0 && !mods.shared) {
     const K = S.shock;
-    for (const o of allEnemies()) {
+    for (const o of roomFoes(e)) {
       if (o === e || o.dead || o.hp <= 0 || !(o.shock > 0) || dist(o, e) > K.r + o.r) continue;
       emitFx({ k: 'zap', x0: Math.round(e.x), y0: Math.round(e.y), x1: Math.round(o.x), y1: Math.round(o.y) });
       hitEnemy(o, dmg * K.share, slot, SPLASH);
@@ -135,7 +140,7 @@ function groupDmg(p, g, e, v) {
   if (st.yg !== g) { st.yg = g; st.ysum = {}; }
   st.ysum[e.id] = (st.ysum[e.id] || 0) + v; st.ymax = Math.max(st.ymax || 0, st.ysum[e.id]);
 }
-const foesNear = (e, R) => allEnemies().filter(o => o !== e && !o.dead && o.hp > 0 && dist(o, e) <= R + o.r);
+const foesNear = (e, R) => roomFoes(e).filter(o => o !== e && !o.dead && o.hp > 0 && dist(o, e) <= R + o.r);
 const RELEASE = {
   shock: { has: e => e.shock > 0, go(e, dmg, slot) {
     const got = foesNear(e, CFG.CARD.dischargeR).filter(o => o.shock > 0); e.shock = 0;
@@ -170,6 +175,7 @@ function slamCheck(e, hitWall, dt) {
 }
 function checkDeath(e) {
   if (e.hp > 0 || e.dead || e === W.boss) return;
+  if (e.dummy) return dummyReset(e);
   e.dead = true;
   if (e.xp) gainXp(e.xp);
   for (const m of W.enemies) if (m.from === e.id && !m.dead) { m.hp = 0; checkDeath(m); }   // 精英死了，牠生的一起死
@@ -439,7 +445,7 @@ const ACT_APPLY = {
     const e = enemyById(p.hold);
     if (!e || !e.held || e.held.by !== p.slot || e.held.pin) return;
     p.hold = null; e.held = null;
-    Object.assign(e, clampTo(fightRoom(), +m.x || e.x, +m.y || e.y, e.r));
+    Object.assign(e, clampTo(e.dummy ? Run.rooms[e.room] : fightRoom(), +m.x || e.x, +m.y || e.y, e.r));
     e.stun = Math.max(e.stun, 0.6); e.st = 'move'; e.t = 0;
   },
   // 鏟起：小怪卡在鏟子上（e.held），王、精英插進去（e.held.pin）；p.hold 記著鏟到誰（受傷減免、拋的時候找牠）
@@ -570,7 +576,7 @@ const ACT_APPLY = {
 const FIGHT_ACTS = new Set(['hit', 'kb', 'detonate', 'fx', 'quake', 'scoop', 'drop', 'pass']);
 function applyAct(p, m) {
   if (!p || p.down || p.gone || W.mode !== 'fight' || !m || !ACT_APPLY[m.k]) return;
-  if (FIGHT_ACTS.has(m.k) && p.room !== W.room) return;
+  if (FIGHT_ACTS.has(m.k) && p.room !== W.room && !dummiesIn(p.room).length) return;   // 起點房間打木樁也算
   ACT_APPLY[m.k](p, m);
 }
 const report = (p, m) => (W.report ? W.report(p, m) : applyAct(p, m));
@@ -1150,6 +1156,7 @@ function worldUpdate(dt) {
     buryCheck(e);
   }
   separate();
+  updateDummies(dt);
   if (W.boss && W.boss.hp > 0) { if (W.boss.held) holdStep(W.boss, dt); updateBoss(dt); }
   W.enemies = W.enemies.filter(e => !e.dead);
   updateLobs(dt);
@@ -1165,6 +1172,49 @@ function worldUpdate(dt) {
   checkEnd();
 }
 
+// ---------- 練習木樁（起點房間）----------
+//   不會走、不會打人；擊退、鏟起、撞牆照常，控制結束彈回原位。每人打的每秒傷害分開算（房主算、快照送）
+function makeDummy(room) {
+  const K = CFG.DUMMY, t = inRoom(room, K.at[0], K.at[1]), spots = roomSpots(room);
+  const at = spots.reduce((b, s) => (Math.hypot(s.x - t.x, s.y - t.y) < Math.hypot(b.x - t.x, b.y - t.y) ? s : b), spots[0]);
+  return newEnemy({ type: 'dummy', dummy: 1, room: room.id, x: at.x, y: at.y, hx: at.x, hy: at.y, r: K.r, hp: K.hp, maxhp: K.hp, cd: 0, log: [], dps: {}, dpsT: 0, hitT: -9, hitDir: 1 });
+}
+function dummyHit(e, slot, dmg, from) {
+  if (!slot) return;
+  e.log.push([W.t, slot, dmg]);
+  if (from) { e.hitT = W.t; e.hitDir = e.x >= from.x ? 1 : -1; }   // 上半身往打過來的反方向晃（畫面）
+}
+// 打到 0：原位補滿、身上的東西清掉
+function dummyReset(e) {
+  if (e.held) { const p = playerBySlot(e.held.by); if (p) p.hold = null; }
+  Object.assign(e, { hp: e.maxhp, x: e.hx, y: e.hy, kx: 0, ky: 0, stun: 0, vuln: 0, weak: 0, poison: 0, chill: 0, frozen: 0, shock: 0, held: null, buried: 0, slam: null, critUsed: null });
+  emitFx({ k: 'die', rm: e.room, x: Math.round(e.x), y: Math.round(e.y), big: 0 });
+}
+function updateDummies(dt) {
+  const K = CFG.DUMMY;
+  for (const e of W.dummies) {
+    e.bumped = false; const back = { x: e.x, y: e.y };
+    if (e.held) holdStep(e, dt); else if (e.buried > 0) { e.buried -= dt; e.kx = e.ky = 0; } else if (e.stun > 0) e.stun -= dt;
+    e.x += e.kx * dt; e.y += e.ky * dt; const k = decay(0.01, dt); e.kx *= k; e.ky *= k;
+    const c = clampTo(Run.rooms[e.room], e.x, e.y, e.r, back), wall = c.x !== e.x || c.y !== e.y;
+    e.x = c.x; e.y = c.y;
+    pushOutOfPillars(e);
+    slamCheck(e, wall, dt);
+    buryCheck(e);
+    // 沒被控制（暈、凍、鏟子上、埋著、還在飛）：彈回原位
+    if (!e.held && !(e.buried > 0) && !(e.stun > 0) && !e.slam && Math.hypot(e.kx, e.ky) < 30) {
+      const d = Math.hypot(e.hx - e.x, e.hy - e.y), s = K.back * dt;
+      if (d <= s) { e.x = e.hx; e.y = e.hy; } else { e.x += (e.hx - e.x) / d * s; e.y += (e.hy - e.y) / d * s; }
+    }
+    if ((e.dpsT += dt) >= K.every) {   // 每秒傷害：最近 win 秒打的 ÷ 這段打了多久（剛開打不會被整段 win 秒攤薄）
+      e.dpsT = 0; e.log = e.log.filter(L => W.t - L[0] < K.win);
+      const out = {}, first = {};
+      for (const [t, s, v] of e.log) { out[s] = (out[s] || 0) + v; if (!(first[s] <= t)) first[s] = t; }
+      for (const s in out) out[s] = Math.round(out[s] / clamp(W.t - first[s], 1, K.win));
+      e.dps = out;
+    }
+  }
+}
 // 坑：被推、被拋進來（還在飛）的小怪埋住，坑填掉；自己走進來不算
 const pitAt = o => W.pits.find(q => Math.hypot(q.x - o.x, q.y - o.y) < q.r + o.r * 0.3);
 function buryCheck(e) {
@@ -1181,15 +1231,15 @@ function buryCheck(e) {
 function holdStep(e, dt) {
   const p = playerBySlot(e.held.by);
   e.held.t += dt;
-  if (!p || p.down || p.gone || p.room !== W.room || e.held.t > e.held.life) { if (p) p.hold = null; e.held = null; return; }
+  if (!p || p.down || p.gone || p.room !== (e.dummy ? e.room : W.room) || e.held.t > e.held.life) { if (p) p.hold = null; e.held = null; return; }
   if (e.held.pin) return;
   const d = p.r + e.r + 6;
   e.x = p.x + Math.cos(p.aim) * d; e.y = p.y + Math.sin(p.aim) * d; e.kx = e.ky = 0;
   e.stun = Math.max(e.stun, 0.2); e.st = 'move';
 }
 function updateStatuses(dt) {
-  for (const e of W.boss ? W.enemies.concat(W.boss) : W.enemies) if (e.critUsed && !gapOf(e)) e.critUsed = null;   // 破綻結束：下一個重新算（王鑽在地下不在 allEnemies，也要清）
-  for (const e of allEnemies()) {
+  for (const e of (W.boss ? W.enemies.concat(W.boss) : W.enemies).concat(W.dummies)) if (e.critUsed && !gapOf(e)) e.critUsed = null;   // 破綻結束：下一個重新算（王鑽在地下不在 allEnemies，也要清）
+  for (const e of allEnemies().concat(W.dummies)) {
     e.vuln = Math.max(0, e.vuln - dt); e.weak = Math.max(0, e.weak - dt); e.taunt = Math.max(0, e.taunt - dt);
     e.frozen = Math.max(0, (e.frozen || 0) - dt); e.shock = Math.max(0, (e.shock || 0) - dt);
     if (e.chill > 0 && (e.chillT = (e.chillT || 0) + dt) > S.chill.keep) e.chill = 0;
@@ -1200,8 +1250,9 @@ function updateStatuses(dt) {
         e.poisonT = 0;
         const vul = e.vuln > 0 ? S.vuln.mul : 1, dmg = e.poison * vul, by = e.poisonBy;
         e.hp -= dmg;
-        if (W.stats[by]) { W.stats[by].dmg += dmg; W.stats[by].poison += dmg; critStat(W.stats[by], dmg, null); }
-        if (vul > 1 && e.vulnBy && e.vulnBy !== by && W.stats[e.vulnBy]) W.stats[e.vulnBy].assist += dmg - dmg / vul;
+        if (e.dummy) dummyHit(e, by, dmg);
+        else if (W.stats[by]) { W.stats[by].dmg += dmg; W.stats[by].poison += dmg; critStat(W.stats[by], dmg, null); }
+        if (vul > 1 && !e.dummy && e.vulnBy && e.vulnBy !== by && W.stats[e.vulnBy]) W.stats[e.vulnBy].assist += dmg - dmg / vul;
         emitFx({ k: 'num', x: Math.round(e.x), y: Math.round(e.y - e.r - 10), v: Math.round(dmg), c: '#8cff5a' });
         e.poison--;
         checkDeath(e);
@@ -1247,7 +1298,7 @@ function updateLobs(dt) {
     if (!p) continue;
     const L = moveDef(p, o.key);
     if (!L) continue;
-    const r = L.r, got = inFightRoom(o.x1, o.y1) ? allEnemies().filter(e => Math.hypot(e.x - o.x1, e.y - o.y1) < r + e.r) : [];
+    const r = L.r, got = (inFightRoom(o.x1, o.y1) ? allEnemies() : []).concat(W.dummies).filter(e => Math.hypot(e.x - o.x1, e.y - o.y1) < r + e.r);
     emitFx({ k: 'splash', rm: p.room, x: Math.round(o.x1), y: Math.round(o.y1), r: Math.round(r) });
     // 毒不怕盾；擊退從落點往外推
     if (!got.length) continue;
@@ -1265,7 +1316,7 @@ const outOfRoom = (b, pad) => { const c = clampTo(fightRoom(), b.x, b.y, -pad); 
 function updateZones(dt) {
   for (const z of W.zones) {
     z.t += dt;
-    for (const e of allEnemies()) if (dist(e, z) < z.r + e.r) { e.weak = Math.max(e.weak, CFG.CARD.zoneWeak); e.weakBy = z.slot; }
+    for (const e of allEnemies().concat(W.dummies)) if (dist(e, z) < z.r + e.r) { e.weak = Math.max(e.weak, CFG.CARD.zoneWeak); e.weakBy = z.slot; }
   }
   W.zones = W.zones.filter(z => z.t < z.life);
 }

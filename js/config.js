@@ -15,6 +15,8 @@ const CFG = {
     same: 1.2,
     combo: { dashInv: 0.4, rmbDash: 0.5, passArmor: 8, passCd: 2, rmbHurtCd: 1, rmbHurtEvery: 1, downArmor: 20, rmbStrMax: 3, mateDownStr: 2 } },
   VIEW: { tilt: 0.75, res: [960, 600], worldPx: 0.8, numMerge: 0.12, linkBig: 3, fusePrev: { lead: 0.4, tail: 1.2, toss: 170, gap: 46, dummies: 8 } },   // numMerge：同一隻怪幾秒內挨的好幾下合成一個數字（黃的一組同一下打中）；linkBig：一招接到第幾張多一聲；fusePrev：融合台的出招動畫（出手前等幾秒、打完停幾秒、瓶子丟多遠、木樁至少隔多遠、最多幾根）
+  // 練習木樁（起點房間）：r 打中範圍、hp 打到 0 原地補滿、at 放在房間的哪（房間座標，挑最近站得下的地方）、win 每秒傷害看最近幾秒、every 幾秒更新一次、back 控制結束彈回原位的速度
+  DUMMY: { r: 16, hp: 1000, at: [560, 330], win: 5, every: 0.25, back: 900 },
   PILLARS: [[380, 300], [1220, 300], [380, 700], [1220, 700]],   // 王房大柱的位置 [x, y]（房間座標）：擋人、擋子彈
   SMASH: { bossRec: 1 },   // 王的衝撞撞碎障礙物：收招段多幾秒（破綻）
   NET: { rate: 1 / 30, prefix: 'bossdump-proto-v3-', codeChars: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', codeLen: 4 },
