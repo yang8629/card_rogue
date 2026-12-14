@@ -171,9 +171,10 @@ function tilePush(x, y, r) {
     if (tileOpen(i, j)) continue;
     const cx = clamp(x, i * MT, i * MT + MT), cy = clamp(y, j * MT, j * MT + MT), dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy);
     let push;
-    if (d > 0.001) { if (d >= r) continue; push = { x: dx / d * (r - d), y: dy / d * (r - d), depth: r - d }; }
-    else {   // 圓心在石頭裡：往最近的那一邊推出去
-      const out = [[i * MT - x - r, 0], [i * MT + MT - x + r, 0], [0, j * MT - y - r], [0, j * MT + MT - y + r]].sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0];
+    if (d > 0.001) { if (d >= r) continue; push = { x: dx / d * (r - d + 0.01), y: dy / d * (r - d + 0.01), depth: r - d }; }   // 多推 0.01：剛好貼牆會留浮點誤差的重疊，下一幀又推不出來
+    else {   // 圓心在石頭裡：往最近、隔壁是地板的那一邊推出去（不看隔壁會推進更深的石頭，來回推不出來）
+      const all = [[i * MT - x - r - 0.01, 0, i - 1, j], [i * MT + MT - x + r + 0.01, 0, i + 1, j], [0, j * MT - y - r - 0.01, i, j - 1], [0, j * MT + MT - y + r + 0.01, i, j + 1]], open = all.filter(o => tileOpen(o[2], o[3]));
+      const out = (open.length ? open : all).sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]))[0];
       push = { x: out[0], y: out[1], depth: r + MT };
     }
     if (!best || push.depth > best.depth) best = push;
@@ -184,17 +185,19 @@ const tileHit = (x, y, r) => !!tilePush(x, y, r);
 // 把一個圓推出石頭（碰到牆就貼著牆）；推不出來（整個卡在石頭裡）回傳 false
 function pushOffRock(o, r) {
   for (let n = 0; n < 6; n++) { const q = tilePush(o.x, o.y, r); if (!q) return true; o.x += q.x; o.y += q.y; }
-  return !tileHit(o.x, o.y, r);
+  const q = tilePush(o.x, o.y, r);
+  return !q || q.depth < 1;   // 卡在兩個石頭角中間會上下鋸齒、收得慢：剩不到 1 的重疊下一幀再推，不算推不出來
 }
 // 這間裡離 (x, y) 最近、站得下半徑 r 的地方（格子中心）；完全找不到就回傳房間中間
-function nearestFloor(room, x, y, r) {
+//   boxes（世界座標 [x0, y0, x1, y1] 的清單）：只找這些範圍裡的格子，給站在走道上的人用（不然會挑到門內）
+function nearestFloor(room, x, y, r, boxes) {
   const o = roomOrg(room), i0 = Math.floor(x / MT), j0 = Math.floor(y / MT);
   for (let ring = 0; ring < 30; ring++) {
     let best = null, bd = Infinity;
     for (let j = j0 - ring; j <= j0 + ring; j++) for (let i = i0 - ring; i <= i0 + ring; i++) {
       if (Math.max(Math.abs(i - i0), Math.abs(j - j0)) !== ring) continue;
       const cx = i * MT + MT / 2, cy = j * MT + MT / 2;
-      if (cx < o.x || cy < o.y || cx > o.x + A.w || cy > o.y + A.h || tileHit(cx, cy, Math.min(r, MT * 0.9))) continue;
+      if ((boxes ? !boxes.some(q => cx >= q[0] && cx <= q[2] && cy >= q[1] && cy <= q[3]) : cx < o.x || cy < o.y || cx > o.x + A.w || cy > o.y + A.h) || tileHit(cx, cy, Math.min(r, MT * 0.9))) continue;
       const d = Math.hypot(cx - x, cy - y);
       if (d < bd) { bd = d; best = { x: cx, y: cy }; }
     }
@@ -203,12 +206,14 @@ function nearestFloor(room, x, y, r) {
   return roomMid(room);
 }
 // 夾在房間的地板上（離牆至少 pad）：先夾進房間那一格，再推出石頭
-function keepOnFloor(room, p, pad) {
+//   back（上一幀的位置）：推不出來就退回那裡（大隻的怪擠不進一格寬的凹口），不搬到格子中間
+function keepOnFloor(room, p, pad, back) {
   if (!room || !room.shape) return p;
   const r = Math.max(4, Math.min(pad, MT * 1.5)), o = roomOrg(room);
   if (!tileHit(p.x, p.y, r)) return p;
   const q = { x: p.x, y: p.y };
   if (pushOffRock(q, r) && q.x >= o.x && q.y >= o.y && q.x <= o.x + A.w && q.y <= o.y + A.h) return q;
+  if (back && !tileHit(back.x, back.y, r - 1)) return { x: back.x, y: back.y };
   return nearestFloor(room, p.x, p.y, r);
 }
 // 這間裡站得下的地方（離牆至少一格半）：怪生出來、王跳的落點從這裡挑

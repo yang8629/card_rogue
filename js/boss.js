@@ -73,9 +73,9 @@ const BOSSES = {
         update(b, m, t, dt) {
           if (m.st === 'wind') { if (m.t < 0.35 && t) m.a = angTo(b, t); if (m.t >= 0.6) { m.st = 'dash'; m.t = 0; m.go = 0; m.hit = {}; } return false; }
           if (m.st === 'dash') {
-            const s = 950 * dt; m.go += s;
+            const s = 950 * dt, back = { x: b.x, y: b.y }; m.go += s;
             b.x += Math.cos(m.a) * s; b.y += Math.sin(m.a) * s; b.a = m.a;
-            const c = clampTo(fightRoom(), b.x, b.y, b.r), wall = c.x !== b.x || c.y !== b.y;
+            const c = clampTo(fightRoom(), b.x, b.y, b.r, back), wall = c.x !== b.x || c.y !== b.y;
             b.x = c.x; b.y = c.y;
             b.bumped = false; b.bumpObs = null; pushOutOfPillars(b);
             for (const p of fighters()) if (!m.hit[p.slot] && dist(p, b) < b.r + p.r + 4) { if (hurtPlayer(p, bossHit('big'), b)) { m.hit[p.slot] = 1; pushPlayer(p, b.x, b.y, 650); } }
@@ -206,8 +206,9 @@ function updateBoss(dt) {
   if (t && dist(b, t) > 130) {
     b.a = pathAngle(b, fightRoom(), t.x, t.y);
     const sp = B.speed * (pitAt(b) ? CFG.CARD.pitSlow : 1) * chillMul(b);   // 王埋不住、凍不住：走過坑、冰冷只會變慢
+    const back = { x: b.x, y: b.y };
     b.x += Math.cos(b.a) * sp * dt; b.y += Math.sin(b.a) * sp * dt;
-    Object.assign(b, clampTo(fightRoom(), b.x, b.y, b.r));
+    Object.assign(b, clampTo(fightRoom(), b.x, b.y, b.r, back));
     pushOutOfPillars(b);
   }
 }

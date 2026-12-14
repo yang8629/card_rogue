@@ -39,7 +39,7 @@ const outBy = (room, p, d) => { const o = roomOrg(room), x = p.x - o.x, y = p.y 
 // 隔壁房間裡面一點：電腦玩家、測試直接站過去
 const doorEnd = (room, d) => { const dp = doorPos(room, d); return { x: dp.x + DIRS[d][0] * (RN.hall + 40), y: dp.y + DIRS[d][1] * (RN.hall + 40) }; };
 // 夾在房間裡（離牆至少 pad）：先夾進房間那一格，再推出石頭（房型的形狀，terrain.js）；pad 是負的只夾那一格（放寬給走道上的人）
-const clampTo = (room, x, y, pad = 0) => { const o = roomOrg(room), p = { x: clamp(x, o.x + pad, o.x + A.w - pad), y: clamp(y, o.y + pad, o.y + A.h - pad) }; return pad < 0 ? p : keepOnFloor(room, p, pad); };
+const clampTo = (room, x, y, pad = 0, back) => { const o = roomOrg(room), p = { x: clamp(x, o.x + pad, o.x + A.w - pad), y: clamp(y, o.y + pad, o.y + A.h - pad) }; return pad < 0 ? p : keepOnFloor(room, p, pad, back); };
 
 const Run = {
   order: [], chars: {}, decks: {}, relics: {}, ups: {}, gold: {}, potions: {}, offers: {}, shops: {}, gems: {}, floor: 0, rooms: [], uid: 1, xp: 0, lv: 0,   // gems：每人的寶石欄（js/gems.js）

@@ -135,7 +135,7 @@ const ENEMY_AI = {
         W.tele.push({ id: nid(), x: tx, y: ty, r: T.blast, t: 0, dur: T.wind + T.air, dmg: T.dmg, src: e.id });
       }
     } else if (e.st === 'wind') { if (e.t >= T.wind) { e.st = 'act'; e.t = 0; } }
-    else if (e.st === 'act') { const k = clamp(e.t / T.air, 0, 1); e.x = lerp(e.x0, e.tx, k); e.y = lerp(e.y0, e.ty, k); if (k >= 1) { e.st = 'rec'; e.t = 0; } }
+    else if (e.st === 'act') { const k = clamp(e.t / T.air, 0, 1); e.x = lerp(e.x0, e.tx, k); e.y = lerp(e.y0, e.ty, k); e.air = k < 1; if (k >= 1) { e.st = 'rec'; e.t = 0; } }
     else if (e.t >= T.rec) { e.st = 'move'; e.cd = 1.5; }
   },
   spit(e, T, t, dt) {

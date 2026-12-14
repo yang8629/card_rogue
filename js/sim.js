@@ -710,11 +710,12 @@ function walkBoxes(p) {
 function moveIn(p, nx, ny) {
   const B = walkBoxes(p), at = (x, y) => B.find(b => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]);
   let b = at(p.x, p.y);
-  if (!b) { b = B[0]; p.x = clamp(p.x, b[0], b[2]); p.y = clamp(p.y, b[1], b[3]); }   // 門關了還站在走道上：推回房間
+  // 不在範圍裡：夾回最近的那個（門關了只剩房間：推回房間；推出石頭時多出走道盡頭一點：留在走道，不是拉回房間）
+  if (!b) { const off = q => Math.hypot(p.x - clamp(p.x, q[0], q[2]), p.y - clamp(p.y, q[1], q[3])); b = B.reduce((m, q) => off(q) < off(m) ? q : m); p.x = clamp(p.x, b[0], b[2]); p.y = clamp(p.y, b[1], b[3]); }
   p.x = at(nx, p.y) ? nx : clamp(nx, b[0], b[2]);
   b = at(p.x, p.y) || b;
   p.y = at(p.x, ny) ? ny : clamp(ny, b[1], b[3]);
-  if (!pushOffRock(p, p.r) && roomOf(p)) Object.assign(p, nearestFloor(roomOf(p), p.x, p.y, p.r));
+  if (!pushOffRock(p, p.r) && roomOf(p)) Object.assign(p, nearestFloor(roomOf(p), p.x, p.y, p.r, B));
 }
 
 // 平靜的房間：走過門 → 請房主換房間；站在往下一層的洞上 → 往下一層（每 0.5 秒最多問一次）
@@ -1137,13 +1138,15 @@ function worldUpdate(dt) {
   updateRoom(dt);
   updateStatuses(dt);
   for (const e of W.enemies) if (!e.dead) {
-    e.bumped = false;
+    e.bumped = false; e.air = false; const back = { x: e.x, y: e.y };
     if (e.held) holdStep(e, dt); else if (e.buried > 0) { e.buried -= dt; e.kx = e.ky = 0; } else updateEnemy(e, dt);
     e.x += e.kx * dt; e.y += e.ky * dt; const k = decay(0.01, dt); e.kx *= k; e.ky *= k;
-    const c = clampTo(fightRoom(), e.x, e.y, e.r), wall = c.x !== e.x || c.y !== e.y;
-    e.x = c.x; e.y = c.y;
-    pushOutOfPillars(e);
-    slamCheck(e, wall, dt);
+    if (!e.air) {   // 在空中（跳躍）飛過石頭、柱子不算撞到：落點出招前就夾在地板上了
+      const c = clampTo(fightRoom(), e.x, e.y, e.r, back), wall = c.x !== e.x || c.y !== e.y;
+      e.x = c.x; e.y = c.y;
+      pushOutOfPillars(e);
+      slamCheck(e, wall, dt);
+    }
     buryCheck(e);
   }
   separate();

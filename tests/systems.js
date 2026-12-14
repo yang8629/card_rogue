@@ -110,6 +110,57 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   step(G, 9);
   ok('怪繞過 L 形的角走到人旁邊', Math.hypot(e.x - p.x, e.y - p.y) < 80, `${Math.round(d0)} → ${Math.round(Math.hypot(e.x - p.x, e.y - p.y))}`);
 }
+// 1d. 推出石頭：剛好貼牆不留浮點誤差的重疊、推不出來不搬到格子中間
+{
+  // 貼著牆走走道（隔壁還進不去，停在走道裡）：以前推到剛好貼牆會留 1e-14 的重疊、被當成推不出來，拉回房門口
+  let jump = 0, n = 0;
+  for (let k = 0; k < 3; k++) {
+    const { G, W } = start(), p = W.players[0], r0 = cur(G);
+    for (const d of G.openDoors(r0)) for (const side of [-1, 1]) {
+      const dp = G.doorPos(r0, d), [dx, dy] = G.vm('DIRS')[d], mx = dx + side * dy * 0.7, my = dy + side * dx * 0.7, m = Math.hypot(mx, my);
+      Object.assign(p, { x: dp.x - dx * 40, y: dp.y - dy * 40 }); n++;
+      for (let i = 0; i < 120; i++) { const x0 = p.x, y0 = p.y; p.askT = 99; G.stepPlayer(p, { mx: mx / m, my: my / m, aim: 0, ax: p.x, ay: p.y }, 1 / 60); if (i) jump = Math.max(jump, Math.hypot(p.x - x0, p.y - y0)); }
+    }
+  }
+  ok('貼著牆走走道不會被拉回房間', jump < 10, `${n} 趟，一幀最多走 ${jump.toFixed(1)}`);
+  // 在打架那間的中間挖地形：cells 是 [格, 格, 1 地板／0 石頭]（相對中間那格），附近的障礙物拿掉
+  const dig = cells => {
+    const { G, W } = start(), MT = G.CFG.MAP.tile, r = goto(G, 'fight'); step(G, 0.1); hold(G);
+    const T = G.vm('terrain')(), m = G.vm('roomMid')(r), ci = Math.floor(m.x / MT), cj = Math.floor(m.y / MT);
+    for (let j = -6; j <= 6; j++) for (let i = -6; i <= 6; i++) { const k = (cj + j - T.oy) * T.W + (ci + i - T.ox); T.g[k] = 1; T.pas[k] = -1; }
+    for (const [i, j, v] of cells) T.g[(cj + j - T.oy) * T.W + (ci + i - T.ox)] = v;
+    T.pil[r.id] = T.pil[r.id].filter(([x, y]) => Math.hypot(x - m.x, y - m.y) > 400);
+    for (const p of W.players) Object.assign(p, { x: (ci + 5.5) * MT, y: (cj + 5.5) * MT, inv: 99 });
+    return { G, W, MT, x0: ci * MT, y0: cj * MT };
+  };
+  // 大隻的怪（直徑比一格寬）一步踩到一格寬的凹口口上：上下兩個石頭角輪流推、推不出來 → 退回上一步，不搬到格子中間（座標照 smoke 抓到的角怪）
+  {
+    const cells = []; for (let j = -3; j <= 3; j++) for (let i = -3; i <= -1; i++) if (j || i !== -1) cells.push([i, j, 0]);
+    const S = dig(cells), back = { x: S.x0 + 13.1, y: S.y0 + 19.88 }, c = S.G.vm('clampTo')(S.G.fightRoom(), S.x0 - 0.3, S.y0 + 22.54, 24, back);
+    ok('大隻的怪擠不進一格寬的凹口：退回上一步', Math.hypot(c.x - back.x, c.y - back.y) < 0.5, `離上一步 ${Math.hypot(c.x - back.x, c.y - back.y).toFixed(1)}`);
+  }
+  // 圓心已經進了石頭格、最近那一邊的隔壁也是石頭：往有地板的那邊推出去（以前在兩格石頭之間來回推不出來）
+  {
+    const cells = []; for (let i = -2; i <= 2; i++) for (let j = 0; j <= 2; j++) cells.push([i, j, 0]);   // 只有上面是地板
+    const S = dig(cells), o = { x: S.x0 + 18, y: S.y0 + S.MT - 2 }, okPush = S.G.vm('pushOffRock')(o, 10);
+    ok('圓心在石頭裡：往有地板的那邊推出去', okPush && o.y <= S.y0 - 10, `${okPush} y ${(o.y - S.y0).toFixed(1)}`);
+  }
+  // 推完不留重疊（剛好貼牆會留 1e-14）：留著的話下一幀沿牆滑也算撞牆（撞牆傷害、王衝刺停下）
+  {
+    const S = dig([[0, 0, 0], [1, 0, 0], [0, 1, 0]]), tp = S.G.vm('tilePush'), po = S.G.vm('pushOffRock'); let left = 0, n = 0;
+    for (let k = 0; k < 400; k++) { const a = k * 2.399, d = 6 + (k % 37) * 0.73, o = { x: S.x0 + 40 + Math.cos(a) * (40 + d), y: S.y0 + 40 + Math.sin(a) * (40 + d) }; if (!tp(o.x, o.y, 16)) continue; n++; po(o, 16); if (tp(o.x, o.y, 16)) left++; }
+    ok('推出石頭後不留重疊', !left, `${left}/${n} 個位置還有重疊`);
+  }
+  // 跳蛛在空中越過石頭角：照直線飛到落點，中途不被搬到格子中間
+  {
+    const cells = []; for (let j = -3; j <= 0; j++) for (let i = 0; i <= 3; i++) cells.push([i, j, 0]);
+    const S = dig(cells), MT = S.MT, e = S.G.vm('spawnEnemy')('leaper', S.x0 - 2 * MT, S.y0 - 2 * MT);
+    Object.assign(e, { spawnT: 0, st: 'act', t: 0, x0: e.x, y0: e.y, tx: S.x0 + 5 * MT, ty: S.y0 + 4 * MT });
+    const L = Math.hypot(e.tx - e.x0, e.ty - e.y0); let off = 0;
+    for (let i = 0; i < 40 && e.st === 'act'; i++) { S.G.worldUpdate(1 / 60); off = Math.max(off, Math.abs((e.x - e.x0) * (e.ty - e.y0) - (e.y - e.y0) * (e.tx - e.x0)) / L); }
+    ok('跳蛛在空中越過石頭角：照直線飛到落點', off < 1 && Math.hypot(e.x - e.tx, e.y - e.ty) < 2, `離直線最多 ${off.toFixed(1)}、離落點 ${Math.hypot(e.x - e.tx, e.y - e.ty).toFixed(1)}`);
+  }
+}
 
 // 2. 走門（一層是連起來的）：從門口往外走過走道，踏進隔壁就換到那間、位置接著走道（不傳送、不重擺）；隊友留在原地；剛進來一秒內不會又被判走門
 {
