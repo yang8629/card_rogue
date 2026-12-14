@@ -40,8 +40,11 @@ const CFG = {
   CRIT: { mul: 1.5, perOpen: 1 },   // 爆擊：怪在破綻中（gapOf）被打到那一下的倍率，乘在最後；perOpen：一個破綻每人爆幾下
   REVIVE: { r: 70, time: 2.2, hp: 0.4, inv: 1.5 },
   HP_PER_PLAYER: 0.4,                // 敵人血量：每多一個玩家 +40%
-  // 房間裡的蟲：點數 budget＋budgetPer×深度，人越多隻數越多（每多一人 ×perPlayer），分批出來（場上少於 batchMin 隻就放下一批，每批最多 batch 隻）
-  WAVES: { perPlayer: 1.5, budget: 6, budgetPer: 2.2, batch: 9, batchMin: 3, hpPerDepth: 0.06 },
+  // 房間裡的蟲：點數 budget＋budgetPer×深度，人越多隻數越多（每多一人 ×perPlayer）；場上最多 perHead×人數 隻，少於就每 gap／人數 秒補一隻（每個人身邊一直有怪）
+  WAVES: { perPlayer: 1.5, budget: 6, budgetPer: 2.2, perHead: 3, gap: 0.4, hpPerDepth: 0.06 },
+  // 王的招照人數（n＝隊伍人數，單人跟以前一樣）：蟲母連撲 n 次、撲之間收招 pounceGap 秒；橫掃、甩尾的半徑和出招距離每多一人 +rPer；
+  //   生蟲隻數 ×(1＋broodPer×(n−1))、能生的上限每多一人 +capPer；連續衝撞至少 chargeMin 次；鑽地第 1 階段最多 burrowMax 次（第 2 階段再 +1）
+  BOSS_N: { pounceGap: 0.3, rPer: 40, broodPer: 0.5, capPer: 4, chargeMin: 3, burrowMax: 3 },
   // 牌（cards.js）：牌組最少幾張（刪牌不能低於這個）、看得到後面幾張、停手幾秒回到第一張
   DECK: { min: 2, preview: 1, reset: 1.5, growMax: 3, variant: 0.15 },   // growMax：增生（遺物）一間房最多多幾張；variant：獎勵、商店的牌抽完兩端顏色後，再出少見變化（半色、白端：END_VARIANTS）的機會
   // 一招裡的接縫（sim.js 的 combo）：紅＝下一下準備動作 ×redWind、打不到前一下打中的怪就往牠踏，最多 redStep

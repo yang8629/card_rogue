@@ -5,6 +5,11 @@
 
 // 王每招打多痛：CFG.HIT 的格數 × 一格
 const bossHit = k => Math.floor(CFG.HIT.unit * CFG.HIT.boss[k]);
+// 人數（跟王血一樣算）；照人數變大的半徑、出招距離
+const bossN = () => W.players.length;
+const grow = base => base + CFG.BOSS_N.rPer * (bossN() - 1);
+// 還沒打過的人裡最近的（連撲、鑽地換人）
+const nextVictim = (b, done) => fighters().filter(p => !done[p.slot]).sort((p, q) => dist(p, b) - dist(q, b))[0] || null;
 
 const BOSSES = {
   // 第 1 層：蟲母
@@ -12,24 +17,23 @@ const BOSSES = {
     name: '蟲母', col: '#e8503a', hpBase: -1070, hpPer: 2870, r: 54, speed: 95, phase2: 0.5, rest: [1.1, 0.8], touch: 7,
     intro: '注意地上的紅圈和牠蓄力的方向', p2: '新招式：連續衝撞、酸雨',
     moves: {
-      // 撲擊：目標腳下出現紅圈，跳過去砸下來
+      // 撲擊：目標腳下出現紅圈，跳過去砸下來；人多連撲 n 次，每次撲一個還沒撲過的人（近的先），中間收招 pounceGap
       pounce: {
         from: 1, w: 3,
-        start(b, t) {
-          const { x: tx, y: ty } = clampTo(fightRoom(), t.x, t.y, 80);
-          W.tele.push({ id: nid(), x: tx, y: ty, r: 105, t: 0, dur: 0.95, dmg: bossHit('big') });
-          return { st: 'wind', t: 0, x0: b.x, y0: b.y, tx, ty };
-        },
+        start(b, t) { return pounceAt(b, { n: 1, done: {} }, t); },
         update(b, m) {
           if (m.st === 'wind' && m.t >= 0.4) { m.st = 'air'; m.t = 0; }
           if (m.st === 'air') { const k = clamp(m.t / 0.55, 0, 1); b.x = lerp(m.x0, m.tx, k); b.y = lerp(m.y0, m.ty, k); if (k >= 1) { m.st = 'rec'; m.t = 0; } }
-          return m.st === 'rec' && m.t >= 0.6;
+          if (m.st !== 'rec') return false;
+          const next = m.n < bossN() && nextVictim(b, m.done);
+          if (next) { if (m.t >= CFG.BOSS_N.pounceGap) { m.n++; pounceAt(b, m, next); } return false; }
+          return m.t >= 0.6;
         },
       },
       // 橫掃：前方一大片扇形，蓄力後掃過去
       sweep: {
-        from: 1, w: 3, near: 260,
-        start(b, t) { return { st: 'wind', t: 0, a: angTo(b, t), r: 175, arc: 3.4 }; },
+        from: 1, w: 3, near: 260,   // near、半徑照人數變大（grow）
+        start(b, t) { return { st: 'wind', t: 0, a: angTo(b, t), r: grow(175), arc: 3.4 }; },
         update(b, m, t) {
           if (m.st === 'wind') {
             if (m.t < 0.5 && t) m.a = angTo(b, t);
@@ -43,14 +47,17 @@ const BOSSES = {
           return m.t >= 0.55;
         },
       },
-      // 酸液扇：朝目標連吐三波
+      // 酸液扇：連吐三波，每一波朝每個人各吐一扇
       spit: {
         from: 1, w: 2,
         start() { return { st: 'fire', t: 0, n: 0 }; },
         update(b, m, t) {
           if (m.n < 3 && m.t >= 0.3 + m.n * 0.42) {
-            const a0 = t ? angTo(b, t) : 0;
-            for (let i = 0; i < 5; i++) enemyShoot(b, a0 + (i / 4 - 0.5) * 0.75, 300, bossHit('shot'), 8);
+            const F = fighters();
+            for (const p of F.length ? F : [t]) {
+              const a0 = p ? angTo(b, p) : 0;
+              for (let i = 0; i < 5; i++) enemyShoot(b, a0 + (i / 4 - 0.5) * 0.75, 300, bossHit('shot'), 8);
+            }
             m.n++;
           }
           return m.n >= 3 && m.t >= 1.5;
@@ -58,7 +65,7 @@ const BOSSES = {
       },
       // 生屍蟲
       brood: {
-        from: 1, w: 2, ok: () => W.enemies.length <= 8,
+        from: 1, w: 2, ok: () => W.enemies.length <= 8 + CFG.BOSS_N.capPer * (bossN() - 1),
         start() { return { st: 'wind', t: 0 }; },
         update(b, m) {
           if (m.t < 0.7) return false;
@@ -66,12 +73,17 @@ const BOSSES = {
           return true;
         },
       },
-      // 第 2 階段：連續衝撞三次（撞牆就停；撞到障礙物：撞碎、整招收掉，收招多 CFG.SMASH.bossRec 秒＝破綻）
+      // 第 2 階段：連續衝撞 max(chargeMin, 人數) 次，每次換下一個人瞄（撞牆就停；撞到障礙物：撞碎、整招收掉，收招多 CFG.SMASH.bossRec 秒＝破綻）
       charge: {
         from: 2, w: 3,
-        start(b, t) { return { st: 'wind', t: 0, a: angTo(b, t), n: 0, go: 0, hit: {} }; },
+        start(b, t) { const order = [t.slot, ...fighters().filter(p => p !== t).sort((p, q) => dist(p, b) - dist(q, b)).map(p => p.slot)]; return { st: 'wind', t: 0, a: angTo(b, t), n: 0, max: Math.max(CFG.BOSS_N.chargeMin, bossN()), order, go: 0, hit: {} }; },
         update(b, m, t, dt) {
-          if (m.st === 'wind') { if (m.t < 0.35 && t) m.a = angTo(b, t); if (m.t >= 0.6) { m.st = 'dash'; m.t = 0; m.go = 0; m.hit = {}; } return false; }
+          if (m.st === 'wind') {
+            const q = playerBySlot(m.order[m.n % m.order.length]), aim = q && fighters().includes(q) ? q : t;
+            if (m.t < 0.35 && aim) m.a = angTo(b, aim);
+            if (m.t >= 0.6) { m.st = 'dash'; m.t = 0; m.go = 0; m.hit = {}; }
+            return false;
+          }
           if (m.st === 'dash') {
             const s = 950 * dt, back = { x: b.x, y: b.y }; m.go += s;
             b.x += Math.cos(m.a) * s; b.y += Math.sin(m.a) * s; b.a = m.a;
@@ -79,11 +91,11 @@ const BOSSES = {
             b.x = c.x; b.y = c.y;
             b.bumped = false; b.bumpObs = null; pushOutOfPillars(b);
             for (const p of fighters()) if (!m.hit[p.slot] && dist(p, b) < b.r + p.r + 4) { if (hurtPlayer(p, bossHit('big'), b)) { m.hit[p.slot] = 1; pushPlayer(p, b.x, b.y, 650); } }
-            if (b.bumpObs != null) { smashObstacle(b.bumpObs); Object.assign(m, { st: 'rec', t: 0, n: 3, ext: CFG.SMASH.bossRec }); emitFx({ k: 'thud', x: Math.round(b.x), y: Math.round(b.y) }); }
+            if (b.bumpObs != null) { smashObstacle(b.bumpObs); Object.assign(m, { st: 'rec', t: 0, n: m.max, ext: CFG.SMASH.bossRec }); emitFx({ k: 'thud', x: Math.round(b.x), y: Math.round(b.y) }); }
             else if (wall || b.bumped || m.go >= 720) { m.st = 'rec'; m.t = 0; m.n++; if (wall || b.bumped) emitFx({ k: 'thud', x: Math.round(b.x), y: Math.round(b.y) }); }
             return false;
           }
-          if (m.st === 'rec' && m.t >= 0.35 + (m.ext || 0)) { if (m.n < 3) { m.st = 'wind'; m.t = 0; return false; } return true; }
+          if (m.st === 'rec' && m.t >= 0.35 + (m.ext || 0)) { if (m.n < m.max) { m.st = 'wind'; m.t = 0; return false; } return true; }
           return false;
         },
       },
@@ -106,10 +118,10 @@ const BOSSES = {
     name: '鑽地巨蟲', col: '#ffb14a', hpBase: -213, hpPer: 3713, r: 44, speed: 125, phase2: 0.5, rest: [1.0, 0.7], touch: 7,
     intro: '牠鑽到地下時打不到：看地上的紅圈躲開，牠鑽出來後有破綻', p2: '新招式：連鑽兩次、生爆屍；酸液變三圈',
     moves: {
-      // 鑽地：鑽下去（打不到），在目標腳下鑽出來；第 2 階段連鑽兩次
+      // 鑽地：鑽下去（打不到），在目標腳下鑽出來；連鑽 min(人數, burrowMax) 次、第 2 階段再多 1 次，每次換一個人（都鑽過了再從頭）
       burrow: {
         from: 1, w: 3,
-        start(b, t) { b.under = true; emitFx({ k: 'dig', x: Math.round(b.x), y: Math.round(b.y) }); return Object.assign({ st: 'under', t: 0, n: 0 }, wormAim(t)); },
+        start(b, t) { b.under = true; emitFx({ k: 'dig', x: Math.round(b.x), y: Math.round(b.y) }); return Object.assign({ st: 'under', t: 0, n: 0, done: t ? { [t.slot]: 1 } : {} }, wormAim(t)); },
         update(b, m, t, dt) {
           if (m.st === 'under') {
             const k = Math.min(1, dt * 3); b.x = lerp(b.x, m.tx, k); b.y = lerp(b.y, m.ty, k);
@@ -117,7 +129,11 @@ const BOSSES = {
             return false;
           }
           if (m.t < 0.9) return false;
-          if (b.phase >= 2 && m.n < 2 && t) { b.under = true; Object.assign(m, { st: 'under', t: 0 }, wormAim(t)); emitFx({ k: 'dig', x: Math.round(b.x), y: Math.round(b.y) }); return false; }
+          const max = Math.min(bossN(), CFG.BOSS_N.burrowMax) + (b.phase >= 2 ? 1 : 0);
+          if (m.n < max && t) {
+            let q = nextVictim(b, m.done); if (!q) { m.done = {}; q = t; }
+            m.done[q.slot] = 1; b.under = true; Object.assign(m, { st: 'under', t: 0 }, wormAim(q)); emitFx({ k: 'dig', x: Math.round(b.x), y: Math.round(b.y) }); return false;
+          }
           return true;
         },
       },
@@ -125,7 +141,7 @@ const BOSSES = {
       spikes: {
         from: 1, w: 3,
         start(b) {
-          for (const p of fighters().slice(0, 3)) {
+          for (const p of fighters()) {
             const a = angTo(b, p);
             for (let i = 1; i <= 7; i++) W.tele.push(Object.assign({ id: nid(), r: 44, t: 0, dur: 0.75 + i * 0.1, dmg: bossHit('spike') }, clampTo(fightRoom(), b.x + Math.cos(a) * i * 78, b.y + Math.sin(a) * i * 78, 40)));
           }
@@ -149,12 +165,12 @@ const BOSSES = {
       // 甩尾：身邊一大圈
       slam: {
         from: 1, w: 3, near: 300,
-        start(b) { W.tele.push({ id: nid(), x: b.x, y: b.y, r: 200, t: 0, dur: 1.0, dmg: bossHit('big'), kb: 520 }); return { st: 'wind', t: 0 }; },
+        start(b) { W.tele.push({ id: nid(), x: b.x, y: b.y, r: grow(200), t: 0, dur: 1.0, dmg: bossHit('big'), kb: 520 }); return { st: 'wind', t: 0 }; },
         update(b, m) { return m.t >= 1.5; },
       },
       // 第 2 階段：生爆屍
       brood: {
-        from: 2, w: 2, ok: () => W.enemies.length <= 6,
+        from: 2, w: 2, ok: () => W.enemies.length <= 6 + CFG.BOSS_N.capPer * (bossN() - 1),
         start() { return { st: 'wind', t: 0 }; },
         update(b, m) { if (m.t < 0.7) return false; broodAround(b, ['bomber', 'bomber', 'mite', 'mite']); return true; },
       },
@@ -168,9 +184,19 @@ function wormAim(t) {
   W.tele.push({ id: nid(), x: tx, y: ty, r: 115, t: 0, dur: 1.15, dmg: bossHit('big'), kb: 480 });
   return { tx, ty };
 }
-function broodAround(b, list) {
+// 生蟲：人多照 broodPer 多生（照原本的種類輪著排）
+function broodAround(b, base) {
+  const k = Math.round(base.length * (1 + CFG.BOSS_N.broodPer * (bossN() - 1))), list = Array.from({ length: k }, (_, i) => base[i % base.length]);
   list.forEach((type, i) => { const a = i / list.length * Math.PI * 2; const e = spawnEnemy(type, b.x + Math.cos(a) * (b.r + 30), b.y + Math.sin(a) * (b.r + 30)); e.spawnT = 0.3; });
   emitFx({ k: 'brood', x: Math.round(b.x), y: Math.round(b.y) });
+}
+
+// 撲向 t：腳下出紅圈（跟起跳到落地一樣長）
+function pounceAt(b, m, t) {
+  const { x: tx, y: ty } = clampTo(fightRoom(), t.x, t.y, 80);
+  W.tele.push({ id: nid(), x: tx, y: ty, r: 105, t: 0, dur: 0.95, dmg: bossHit('big') });
+  if (t.slot) m.done[t.slot] = 1;
+  return Object.assign(m, { st: 'wind', t: 0, x0: b.x, y0: b.y, tx, ty });
 }
 
 function spawnBoss(kind) {
@@ -182,7 +208,7 @@ function spawnBoss(kind) {
 
 function bossPickMove(b, t) {
   const d = t ? dist(b, t) : 999, moves = BOSSES[b.kind].moves;
-  const list = Object.entries(moves).filter(([id, mv]) => b.phase >= mv.from && id !== b.last && (!mv.ok || mv.ok(b)) && (!mv.near || d < mv.near));
+  const list = Object.entries(moves).filter(([id, mv]) => b.phase >= mv.from && id !== b.last && (!mv.ok || mv.ok(b)) && (!mv.near || d < grow(mv.near)));   // 出招距離跟著半徑照人數變大
   let r = Math.random() * list.reduce((s, [, mv]) => s + mv.w, 0);
   for (const [id, mv] of list) { r -= mv.w; if (r <= 0) return id; }
   return list[0][0];

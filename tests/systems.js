@@ -519,7 +519,7 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   kill(e0);
   ok('王生的蟲（不是房間的）打死沒有經驗', Run.xp === 0);
   // 一隻屍蟲的經驗照人數攤（WAVES.perPlayer 越大越少）：經驗只差一點點
-  Run.xp = need(0) - 0.05; W.pending = ['mite']; G.vm('spawnBatch')(); kill(W.enemies[W.enemies.length - 1]);
+  Run.xp = need(0) - 0.05; W.pending = ['mite']; G.vm('spawnQueued')(); kill(W.enemies[W.enemies.length - 1]);
   ok('經驗滿了升級：每人排一個三選一（選長哪裡）、經驗扣掉這級要的', Run.lv === 1 && Run.offers[1].filter(o => o.k === 'lvl').length === 1 && Run.offers[2].filter(o => o.k === 'lvl').length === 1 && Run.xp < need(1), `Lv ${Run.lv} 經驗 ${Run.xp.toFixed(2)}`);
   ok('下一級要的經驗比較多', need(1) > need(0));
 }
@@ -691,6 +691,38 @@ function eliteRoom(team = ['blade']) {
   const keep = G.ROOM_KINDS.start.dummy; G.ROOM_KINDS.start.dummy = 0; G.startFloor(0);
   ok('房間表拿掉木樁：起點就沒有、打不到東西', !W.dummies.length && !foes(p).length);
   G.ROOM_KINDS.start.dummy = keep;
+}
+
+// 22. 人數難度：戰鬥房場上最多每人 perHead 隻、每 gap 秒補一隻；王的招照人數（單人跟以前一樣）
+{
+  const field = n => { const { G, W } = start(Array(n).fill('blade')), r = goto(G, 'fight'); r.list = [['mite', 30]];
+    for (const p of W.players) Object.assign(p, { inv: 999, hp: 9999, maxhp: 9999 });
+    step(G, G.CFG.RUN.intro + 0.02); const first = W.enemies.length; step(G, 0.3); const early = W.enemies.length; step(G, 6); return { first, early, full: W.enemies.length }; };
+  const f1 = field(1), f2 = field(2), K = loadGame().CFG.WAVES;
+  ok(`戰鬥房一隻一隻補（每 ${K.gap}／人數 秒：單人 0.3 秒時還只有 1 隻、兩人已經 2 隻），場上上限＝每人 ${K.perHead} 隻`, f1.first === 1 && f1.early === 1 && f2.early === 2 && f1.full === K.perHead && f2.full === K.perHead * 2, JSON.stringify({ f1, f2 }));
+  // 王：n 個人站開，叫王出某一招，數紅圈、子彈、半徑
+  const boss = (n, floor = 0) => { const S = start(Array(n).fill('blade')), { G, W, Run } = S; Run.floor = floor; goto(G, 'boss'); step(G, 1.5);
+    W.players.forEach((p, i) => Object.assign(p, { inv: 999, hp: 9999, maxhp: 9999 }, here(G, 300 + 330 * i, 800)));
+    const b = W.boss; b.cd = 99; b.m = null; Object.assign(b, here(G, 800, 480)); W.tele = []; W.eb = [];
+    S.run = (id, sec, phase = 1) => { b.phase = phase; W.tele = []; W.eb = []; b.m = Object.assign({ id }, G.BOSSES[b.kind].moves[id].start(b, W.players[0])); const m = b.m, tele = []; for (let i = 0; i < sec * 60 && b.m; i++) { step(G, 1 / 60); for (const c of W.tele) if (!tele.includes(c)) tele.push(c); } b.m = null; b.cd = 99; return { m, tele }; };
+    return S; };
+  const owners = (S, tele) => new Set(tele.map(c => S.W.players.findIndex(p => Math.hypot(p.x - c.x, p.y - c.y) < 90)).filter(i => i >= 0)).size;
+  { const A = boss(1), B = boss(3), pa = A.run('pounce', 4).tele.filter(c => c.r === 105), pb = B.run('pounce', 6).tele.filter(c => c.r === 105);
+    ok('蟲母撲擊：單人撲 1 次；三人連撲 3 次、每人腳下各一次', pa.length === 1 && pb.length === 3 && owners(B, pb) === 3, `${pa.length}／${pb.length}（${owners(B, pb)} 人）`);
+    const ra = A.run('sweep', 0.1).m.r, rb = boss(4).run('sweep', 0.1).m.r, C = loadGame().CFG.BOSS_N;
+    ok('橫掃半徑：單人 175、四人 175＋3×' + C.rPer, ra === 175 && rb === 175 + 3 * C.rPer, `${ra}／${rb}`);
+    const sa = A.run('spit', 0.32), sb = B.run('spit', 0.32);
+    ok('酸液扇：每一波朝每個人各一扇（單人 5 顆、三人 15 顆）', A.W.eb.length === 5 && B.W.eb.length === 15, `${A.W.eb.length}／${B.W.eb.length}`);
+    ok('連續衝撞：單人 3 次、四人 4 次', A.run('charge', 0.05, 2).m.max === 3 && boss(4).run('charge', 0.05, 2).m.max === 4);
+    const ba = A.W.enemies.length; A.run('brood', 1); const bb = B.W.enemies.length; B.run('brood', 1);
+    ok('蟲母生蟲：單人 3 隻、三人 ×2＝6 隻', A.W.enemies.length - ba === 3 && B.W.enemies.length - bb === 6, `${A.W.enemies.length - ba}／${B.W.enemies.length - bb}`); }
+  { const A = boss(1, 1), B = boss(3, 1), D = boss(4, 1), dig = S => S.run('burrow', 12).tele.filter(c => c.r === 115);
+    const d1 = dig(A), d3 = dig(B), d4 = dig(D); const d3b = B.run('burrow', 16, 2).tele.filter(c => c.r === 115);
+    ok('巨蟲鑽地：單人 1 次、三人 3 次（每人一次）、四人最多 3 次、第 2 階段再多 1 次', d1.length === 1 && d3.length === 3 && owners(B, d3) === 3 && d4.length === 3 && d3b.length === 4, [d1, d3, d4, d3b].map(x => x.length).join('／'));
+    const sp = D.run('spikes', 0.1).tele.filter(c => c.r === 44).length;
+    ok('地刺：四人每人一排（4×7 個圈）', sp === 28, String(sp));
+    const sl = D.run('slam', 0.1).tele.find(c => c.kb === 520), C = loadGame().CFG.BOSS_N;
+    ok('甩尾半徑：四人 200＋3×' + C.rPer, sl && sl.r === 200 + 3 * C.rPer && A.run('slam', 0.1).tele.find(c => c.kb === 520).r === 200); }
 }
 
 console.log(bad ? `沒過 ${bad} 項` : '全部通過');

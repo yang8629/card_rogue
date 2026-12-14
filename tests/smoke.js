@@ -67,8 +67,10 @@ function bot(G, p, b) {
   if (dive) { const t = poisoned.reduce((b0, x) => (G.dist(x, p) < G.dist(b0, p) ? x : b0)); a = G.angTo(p, t); bd = G.dist(t, p); }
   // 盜墓遊俠：站遠一點射（射程 330）；其他近身
   const want = p.char === 'alch' ? (dive ? 60 : 260) : p.char === 'gunner' ? 240 : 50 + e.r;
-  const radial = bd > want + 20 ? 1 : bd < want - 40 ? -1 : 0;
-  inp.mx = Math.cos(a) * radial + Math.cos(a + Math.PI / 2) * b.side * 0.5; inp.my = Math.sin(a) * radial + Math.sin(a + Math.PI / 2) * b.side * 0.5;
+  // 遠程（祕術師不衝毒時、遊俠）太近：慢慢退、多橫走（直直後退會退進牆角）
+  const far = p.char === 'gunner' || (p.char === 'alch' && !dive), close = bd < want - 40;
+  const radial = bd > want + 20 ? 1 : close ? (far ? -0.35 : -1) : 0, side = far && close ? 1 : 0.5;
+  inp.mx = Math.cos(a) * radial + Math.cos(a + Math.PI / 2) * b.side * side; inp.my = Math.sin(a) * radial + Math.sin(a + Math.PI / 2) * b.side * side;
   if (Math.random() < 0.005) b.side *= -1;
   inp.lmb = p.char === 'alch' ? bd < 320 : p.char === 'gunner' ? bd < 320 : bd < 130 + e.r;
   // 骷髏盾兵：站在盾前面就繞著牠橫走（半徑＝下一張牌的距離），繞到側面才打；往離盾邊比較近的那一側繞
@@ -126,6 +128,7 @@ let wins = 0; const times = [], ends = [], dmg = {}, assist = {}, taken = {}, he
 let lastDecks = '', deckJson = {};
 const fightT = {}, HARD = { boss: [], elite: [] }, hardNow = { boss: [0, 0], elite: [0, 0] };   // 王房／精英房：每局打幾秒、全隊掉多少血   // 每間戰鬥房開打到清完幾秒（層:房）；每局清空前併進 fightAll
 const fightAll = [];
+const FIELD = { n: 0, frames: 0, near: 0, pf: 0 }, MV = { cur: null, list: [] };   // 一般戰鬥場上幾隻、每人身邊 250 內幾隻（每幀取樣）；王的每一招（--probe：打中幾個人）
 // 步驟 6（企劃要的證據）：輸在哪（房型＋第幾層）、受傷照怪的種類分、護甲擋掉多少、接力給隊友的連擊用掉幾層
 const TELE0 = {};
 // --probe（企劃 12-11：有守墓騎士那隊王打不到人，查原因）：王每招扣血／護甲吃掉、護甲從哪來、王的攻擊被無敵擋掉、每人傷害照來源拆
@@ -167,6 +170,7 @@ for (let g = 0; g < N; g++) {
       if (src.kind === 'worm' && raw === 22) { const c = W.tele.filter(x => x.r === 115).sort((u, v) => Math.hypot(u.x - p.x, u.y - p.y) - Math.hypot(v.x - p.x, v.y - p.y))[0];
         if (c && c.t >= c.dur - 0.05) BUR.push([TELE0[c.id] && TELE0[c.id][p.slot], Math.round(Math.hypot(c.x - p.x, c.y - p.y)), p.dashCd > 0 ? 1 : 0]); }
     }
+    if (src && src.kind && G.BOSSES[src.kind]) { const mm = src.m || MV.cur; if (mm) (mm.__hit = mm.__hit || {})[p.slot] = 1; }   // 紅圈炸開時王可能已經換招：算給最近出的那招
     const H = HURT[p.char] = HURT[p.char] || {}; H[who] = (H[who] || 0) + Math.max(0, hp0 - p.hp);
     ARMOR[p.char] = (ARMOR[p.char] || 0) + Math.max(0, arm0 - p.armor);
   };
@@ -235,7 +239,10 @@ for (let g = 0; g < N; g++) {
     G.worldUpdate(DT); t += DT;
     if (hk) smashNow[hk][Run.floor] = (fr0.broke || []).length;
     if (hk) { hardNow[hk][0] += DT; hardNow[hk][1] += W.players.reduce((v, q) => v + W.stats[q.slot].taken, 0) - tk0; }
-    if (W.room != null) { const fr = G.fightRoom(); if (fr && fr.kind === 'fight') fightT[Run.floor + ':' + fr.id] = (fightT[Run.floor + ':' + fr.id] || 0) + DT; }
+    if (W.room != null) { const fr = G.fightRoom(); if (fr && fr.kind === 'fight') { fightT[Run.floor + ':' + fr.id] = (fightT[Run.floor + ':' + fr.id] || 0) + DT;
+      const es = G.allEnemies(); FIELD.n += es.length; FIELD.frames++;
+      for (const q of G.vm('fighters')()) { FIELD.near += es.filter(e => G.dist(e, q) < 250).length; FIELD.pf++; } } }
+    if (W.boss && W.boss.m && W.boss.m !== MV.cur) { MV.cur = W.boss.m; MV.list.push([G.BOSSES[W.boss.kind].name, W.boss.m]); }
     const er = Run.rooms.find(r => r.kind === 'elite');
     if (er && W.room === er.id) eliteNow = [Run.floor, er.list[0][0]];
     else if (eliteNow && G.flowDone(Run.rooms.find(r => r.kind === 'elite') || {})) { (eliteRec[eliteNow[1]] = eliteRec[eliteNow[1]] || [0, 0])[0]++; eliteNow = null; }
@@ -271,6 +278,9 @@ console.log(`隊伍：${TEAM.join('＋')}，${N} 局：通關 ${wins}；平均 $
 console.log('走過的房間：' + routes.join('  '));
 if (bossLeft.length) console.log('輸在王戰時王還剩：' + bossLeft.join(' '));
 console.log('王房／精英房（每局，打幾秒／全隊掉血）：' + Object.entries({ boss: '王房', elite: '精英房' }).map(([k, n]) => `${n} 平均 ${(HARD[k].reduce((a, b) => a + b[0], 0) / N).toFixed(0)} 秒／${(HARD[k].reduce((a, b) => a + b[1], 0) / N).toFixed(0)} 血（${HARD[k].map(x => x[0].toFixed(0) + '/' + x[1].toFixed(0)).join(' ')}）`).join('；'));
+console.log(`人數難度：一般戰鬥場上平均 ${(FIELD.n / Math.max(1, FIELD.frames)).toFixed(1)} 隻、每人身邊 250 內平均 ${(FIELD.near / Math.max(1, FIELD.pf)).toFixed(2)} 隻；王房每人掉血（每局）${(HARD.boss.reduce((a, b) => a + b[1], 0) / N / TEAM.length).toFixed(0)}`);
+if (PROBE) { const H = {}; for (const [bn, m] of MV.list) { const k = `${bn}・${m.id}`, h = H[k] = H[k] || [0, 0]; h[0]++; h[1] += Object.keys(m.__hit || {}).length; }
+  console.log('[probe] 王每招平均打中幾人（出了幾次）：' + Object.entries(H).map(([k, [n, v]]) => `${k} ${(v / n).toFixed(2)}（${n}）`).join('、')); }
 if (fightAll.length) console.log(`戰鬥房：${fightAll.length} 間，平均 ${(fightAll.reduce((a, b) => a + b, 0) / fightAll.length).toFixed(0)} 秒，最久 ${Math.max(...fightAll).toFixed(0)} 秒`);
 console.log('碎掉的障礙物（每間）：' + Object.entries({ boss: '王房', elite: '精英房' }).map(([k, n]) => `${n} 平均 ${(SMASH[k].reduce((a, b) => a + b, 0) / Math.max(1, SMASH[k].length)).toFixed(1)}（${SMASH[k].join(' ')}）`).join('；'));
 if (Object.keys(eliteRec).length) console.log('精英：' + Object.entries(eliteRec).map(([k, [w, l]]) => `${G0.ENEMIES[k].name} 贏 ${w} 輸 ${l}`).join('、'));

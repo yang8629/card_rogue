@@ -296,10 +296,10 @@ function roomQueue(room) {
   for (const [type, k] of room.list) for (let i = 0; i < Math.round(k * (1 + CFG.WAVES.perPlayer * (n - 1))); i++) list.push(type);
   return shuffle(list);
 }
-// 從場地邊緣、離玩家遠的地方生出來；帶著經驗（這種蟲的點數，人多隻數多所以照人數攤：升級快慢跟人數無關）
+// 從場地邊緣、離玩家遠的地方生出排隊的下 n 隻；帶著經驗（這種蟲的點數，人多隻數多所以照人數攤：升級快慢跟人數無關）
 //   王生出來的蟲不走這裡、沒有經驗（不然打王可以一直刷）
-function spawnBatch() {
-  const n = Math.min(W.pending.length, CFG.WAVES.batch), share = 1 + CFG.WAVES.perPlayer * (W.players.length - 1);
+function spawnQueued(k = 1) {
+  const n = Math.min(W.pending.length, k), share = 1 + CFG.WAVES.perPlayer * (W.players.length - 1);
   for (const type of W.pending.splice(0, n)) {
     let best = null;
     const spots = roomSpots(fightRoom());
