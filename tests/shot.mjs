@@ -212,17 +212,17 @@ note('共用牌', await page.evaluate(() => deckOf(1).map(c => cardName(c)).join
   note('拖曳預告', { pre, after: await lk(), order: await page.evaluate(() => deckOf(1).slice(0, 4).map(c => cardName(c)).join('→')) });
   if (pre !== '-x-' || await lk() !== 'RBR') note('錯誤', '拖曳中的接縫沒有照新位置預告');
 }
-{ // 兩端的變化：踏步斬接左端白的迴旋（黃）；連刺右端半色藍黃，接連閃左黃（黃）；最後的突刺半色沒接上。暫時換一副牌看，看完換回來
+{ // 兩端的變化：踏步斬接左端白的迴旋（黃）；連刺右端白，接連閃左黃（黃）；後面的突刺右端白，接融好的突刺左藍（藍）。暫時換一副牌看，看完換回來
   const got = await page.evaluate(() => {
     const D = Run.decks[1], mk = (id, e, v) => Object.assign(makeCard(id), e ? { e, v } : {});
-    window._keep = D.slice(); D.length = 0; D.push(mk('stepcut'), mk('whirl', ['W', 'B'], 'white'), mk('upper', ['R', 'R']), mk('double', ['B', 'BY'], 'half'), mk('flurry'), mk('thrust', ['B', 'RY'], 'half'), (c => Object.assign(c, (r => ({ fu: r.fu, e: r.e }))(fuseResult(c, [makeCard('whirl')], 'R'))))(mk('thrust')));
+    window._keep = D.slice(); D.length = 0; D.push(mk('stepcut'), mk('whirl', ['W', 'B'], 'white'), mk('upper', ['R', 'R']), mk('double', ['B', 'W'], 'white'), mk('flurry'), mk('thrust', ['B', 'W'], 'white'), (c => Object.assign(c, (r => ({ fu: r.fu, e: r.e }))(fuseResult(c, [makeCard('whirl')], 'R'))))(mk('thrust')));
     Run.changed(); RoomUI.refresh();
     return { lk: deckLinks(1).map(x => x || '-').join('') };
   });
   await wait(300); await shot('5d4_兩端變化');
   await page.evaluate(() => { const D = Run.decks[1]; D.length = 0; D.push(...window._keep); Run.changed(); RoomUI.refresh(); }); await wait(300);
   note('兩端變化', got.lk);
-  if (got.lk !== 'Y--Y---') note('錯誤', '變化的兩端沒照規則接');
+  if (got.lk !== 'Y--Y-B-') note('錯誤', '變化的兩端沒照規則接');
 }
 // 嵌寶石：正常拖進孔、放開後手還在動，畫面上不能留下拿著的寶石圖（關掉面板也是）
 {

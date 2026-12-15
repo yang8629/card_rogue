@@ -511,7 +511,7 @@ function nockArrange(slot) {
   if (!v || !nocks.length) return;
   for (const n of nocks) {
     D.splice(D.indexOf(n), 1); D.splice(D.indexOf(v), 0, n);
-    const y = () => (linkCol(n, D[D.indexOf(n) + 1]) || '').includes('Y');
+    const y = () => linkCol(n, D[D.indexOf(n) + 1]) === 'Y';
     if (!y()) { n.fl = n.fl ? 0 : 1; if (!y()) n.fl = n.fl ? 0 : 1; }
   }
 }
@@ -528,8 +528,8 @@ function gemAuto(slot) {
     const t = spots.find(x => x.lit) || spots[0];
     if (t) { if (!RUN_OPS.gem(slot, { from: { b: 0 }, to: { u: t.u, s: t.s } })) break; continue; }
     if (smashed || bagOf(slot).length < 2) break;
-    const i = D.findIndex((a, j) => D[j + 1] && 'RBY'.includes(cardEnds(a)[1][0]) && !endMatch(cardEnds(a)[1], cardEnds(D[j + 1])[0]));
-    if (i < 0 || !RUN_OPS.smash(slot, { b: 0, u: D[i + 1].u, s: 0, col: cardEnds(D[i])[1][0] })) break;
+    const i = D.findIndex((a, j) => D[j + 1] && 'RBY'.includes(cardEnds(a)[1]) && !endMatch(cardEnds(a)[1], cardEnds(D[j + 1])[0]));
+    if (i < 0 || !RUN_OPS.smash(slot, { b: 0, u: D[i + 1].u, s: 0, col: cardEnds(D[i])[1] })) break;
     smashed = 1;
   }
 }

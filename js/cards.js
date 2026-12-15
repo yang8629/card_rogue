@@ -236,7 +236,7 @@ function cardEnds(c, rev, T = ENDS) {
   return !!c.fl !== !!rev ? [e[1], e[0]] : [e[0], e[1]];
 }
 // 前一張的右端和後一張的左端對得上就接，回傳接上的字（顏色：ENDS；形狀：END_MARKS）
-//   一端可以是：- 空白、一個顏色、兩個顏色（半色：兩種都接；兩種都對上就回傳兩個字，照前一張右頭上半的顏色接：第一個字）、W 白端（接什麼都可以）
+//   一端可以是：- 空白、一個顏色、W 白端（接什麼都可以）
 function linkCol(a, b, rev, T = ENDS) {
   return endMatch(cardEnds(a, rev, T)[1], cardEnds(b, rev, T)[0]);
 }
@@ -245,15 +245,13 @@ function endMatch(r, l) {
   if (r === 'W' && l === 'W') return END_WW;
   if (r === 'W') return l;
   if (l === 'W') return r;
-  return [...r].filter(k => l.includes(k)).join('') || null;
+  return r === l ? r : null;
 }
 const END_WW = 'R';   // 兩個白端碰在一起：照紅接
 // 拿牌時少見的變化（抽完顏色後再有 CFG.DECK.variant 的機會出一種；起始牌組沒有）：只改有顏色的那幾端，空白的不動
 //   （有出招方式的牌左端一定空白，見 ENDS 上面）。ok：這張牌能不能出這種；roll：回傳新的兩端 [左, 右]
 const END_COLS = Object.keys(LINKS);
 const END_VARIANTS = {
-  half: { name: '半色', text: '一端兩色都接，兩色都對上照前一張右頭上半的顏色', ok: e => e.some(k => k !== '-'),
-    roll: e => { const i = pickEnd(e); e[i] += pick(END_COLS.filter(k => k !== e[i])); return e; } },
   white: { name: '白端', text: '一端白色，接什麼都可以', ok: e => e.some(k => k !== '-'),
     roll: e => { e[pickEnd(e)] = 'W'; return e; } },
 };
@@ -268,9 +266,9 @@ function rollEnds(c) {
   return c;
 }
 // 一端的說明（牌組面板的滑鼠提示）
-const linkName = col => [...col].map(k => LINKS[k].name).join('＋');
+const linkName = col => LINKS[col].name;
 const endName = e => e === '-' ? '空白' : e === 'W' ? '白' : linkName(e);
-const endTip = k => k === 'W' ? '白：接什麼都可以' : [...k].map(x => `${LINKS[x].name}：${LINKS[x].text}`).join('／') + (k.length > 1 ? '・半色：兩種都能接' : '');
+const endTip = k => k === 'W' ? '白：接什麼都可以' : `${LINKS[k].name}：${LINKS[k].text}`;
 
 // ---------- 牌自己的效果（不是特性：融合給不了別張；行為在 sim.js 的 CARD_FX，同一個名字）：說明 ----------
 const CARD_OWN = {
@@ -389,7 +387,7 @@ function cardText(c) {
   if (d.mode) out.push(`${MODES[d.mode].name}：${MODES[d.mode].text(d)}`);
   for (const t of c.tr) out.push(`${TRAITS[t].name}：${TRAITS[t].text(d)}`);
   if (d.cd) out.push(`出完等 ${d.cd} 秒`);
-  for (const f of c.fu || []) out.push(`${LINKS[f.col[0]].name}（${LINKS[f.col[0]].fuse}）接${CARDS[f.id].name}：${cardText({ id: f.id, tr: f.tr })}`);
+  for (const f of c.fu || []) out.push(`${LINKS[f.col].name}（${LINKS[f.col].fuse}）接${CARDS[f.id].name}：${cardText({ id: f.id, tr: f.tr })}`);
   return out.join('；');
 }
 
@@ -417,7 +415,7 @@ function fuseResult(main, subs, col) {
 function fuseModesOk(r) {
   let mode = sharedMode(r);
   for (const f of r.fu) {
-    const col = f.col[0], bm = sharedMode(f);
+    const col = f.col, bm = sharedMode(f);
     if (bm && (col === 'R' || (col === 'Y' && mode))) return false;
     mode = col === 'Y' ? mode || bm : bm;
   }
@@ -432,7 +430,7 @@ function canFuse(main, subs, col) {
 }
 // 先幫忙選的接法：主牌右頭和副牌左頭對上的顏色（選得了才算）
 function fuseSuggest(main, sub) {
-  const m = endMatch(cardEnds(main)[1], cardEnds(sub)[0]), col = m && m[0];
+  const col = endMatch(cardEnds(main)[1], cardEnds(sub)[0]);
   return col && LINKS[col] && canFuse(main, [sub], col) ? col : null;
 }
 
@@ -479,7 +477,7 @@ function chainUp(slot, L, rev) {
     while (i + 1 < L.length) {
       const a = findCard(slot, (x.mu ? x.mu[x.mu.length - 1] : x).u), b = findCard(slot, L[i + 1].u), m = a && b && a.u !== b.u && linkCol(a, b, rev), bc = b && playedCard(slot, b.u);
       if (!m || !bc) break;
-      const col = m[0], bm = sharedMode(bc);
+      const col = m, bm = sharedMode(bc);
       if (bm && (col === 'R' || (col === 'Y' && mode))) break;
       mode = col === 'Y' ? mode || bm : bm;
       (x.mu = x.mu || []).push({ u: b.u, col, bonus: linkCol(a, b, rev, END_MARKS) });
@@ -518,7 +516,7 @@ function peekCards(p, n) {
       const back = t.via && CARDS[t.via.id].back ? '<' : '';
       seq.push({ base: 'c' + t.card.u, back, def: cardDef(t.card), col: t.col, bonus: t.bonus, top: t });
       let turn = back;   // 倒影照抄融好的牌：跟第一段同一下出（黃）的也打背後
-      (t.card.fu || []).forEach((f, j) => { if (f.col[0] !== 'Y') turn = ''; seq.push({ base: `c${t.card.u}+${j}`, back: turn, def: cardDef(f), col: f.col[0], top: null }); });
+      (t.card.fu || []).forEach((f, j) => { if (f.col !== 'Y') turn = ''; seq.push({ base: `c${t.card.u}+${j}`, back: turn, def: cardDef(f), col: f.col, top: null }); });
     }
     let beat = 0;
     for (const sg of seq) { if (sg.col && sg.col !== 'Y') beat++; sg.beat = beat; }

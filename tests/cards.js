@@ -332,9 +332,6 @@ const MODE_TESTS = {
   { const m = (col, mode2) => { const S = arena(); deckOf(S, ['thrust', mode2 || 'bigcharge'], [], [['-', col], [col, '-']]); return S.G.vm('peekCards')(S.p, 1)[0].links.length; };
     const yy = (() => { const S = arena(); deckOf(S, ['bigcharge', 'judge'], [], [['-', 'Y'], ['Y', '-']]); return S.G.vm('peekCards')(S.p, 1)[0].links.length; })();
     ok('蓄力這類接在紅後面接不上；藍、黃後面接得上；黃的一組只能有一種出手方式（蓄力斬黃接審判接不上）', m('R') === 0 && m('B') === 1 && m('Y') === 1 && yy === 0, [m('R'), m('B'), m('Y'), yy]); }
-  { const S = arena(); deckOf(S, ['thrust', 'whirl'], [], [['B', 'RB'], ['BR', 'B']]); const a = S.G.vm('peekCards')(S.p, 1)[0].links[0].col;
-    const S2 = arena(); deckOf(S2, ['thrust', 'whirl'], [], [['B', 'BR'], ['RB', 'B']]); const b = S2.G.vm('peekCards')(S2.p, 1)[0].links[0].col;
-    ok('半色兩種都對上：照前一張右頭上半的顏色', a === 'R' && b === 'B', [a, b]); }
   { const n = peek(['thrust', 'echo', 'dagger'])[0];
     ok('照抄的牌照它自己的顏色接、出的是抄到的那張（突刺右紅接回音左紅，回音抄突刺）', n.links.length === 1 && n.links[0].card.id === 'thrust' && n.links[0].via.id === 'echo', n.links.map(l => l.card.id)); }
   { const S = arena(); deckOf(S, ['thrust', 'whirl', 'dagger']); S.G.vm('fillPile')(S.p, 1);
@@ -351,21 +348,20 @@ const MODE_TESTS = {
     ok('形狀也對上的額外獎勵（接口，還沒有牌有形狀）：有就跑一次、沒有不跑', hits(true) === 1 && hits(false) === 0, `${hits(true)} ${hits(false)}`); }
   { const { G } = arena(), E = G.vm('ENDS'), bad = Object.entries(E).filter(([id, e]) => !G.CARDS[id] || !/^[-RBY]{2}$/.test(e) || (G.CARDS[id].mode && e[0] !== '-'));
     ok('兩端表：每張都是真的牌、只有紅藍黃空白、有出招方式的左端空白', !bad.length, bad); }
-  // 兩端的變化（拿牌時少見）：半色、白端
+  // 兩端的變化（拿牌時少見）：白端
   { const { G } = arena(), V = G.vm('END_VARIANTS'), E = G.vm('ENDS'), bad = [];
     for (const id of Object.keys(G.CARDS)) for (const [v, X] of Object.entries(V)) {
       const e0 = [...(E[id] || '--')];
       if (!X.ok(e0.slice(), id)) continue;
       for (let k = 0; k < 20; k++) { const e = X.roll(e0.slice());
-        if (!e.every(x => /^(-|W|[RBY]|[RBY]{2})$/.test(x) && (x.length < 2 || x[0] !== x[1])) || (G.CARDS[id].mode && e[0] !== '-') || e.some((x, i) => (x === '-') !== (e0[i] === '-')) || e.join() === e0.join()) { bad.push(`${id} ${v} ${e0.join('')}→${e.join('|')}`); break; } } }
+        if (!e.every(x => /^[-WRBY]$/.test(x)) || (G.CARDS[id].mode && e[0] !== '-') || e.some((x, i) => (x === '-') !== (e0[i] === '-')) || e.join() === e0.join()) { bad.push(`${id} ${v} ${e0.join('')}→${e.join('|')}`); break; } } }
     const blank = Object.keys(G.CARDS).filter(id => !E[id] && Object.values(V).some(X => X.ok(['-', '-'], id)));
     ok('變化：每種都真的改了兩端、格式對；有出招方式的左端還是空白；不會把空白端填上；兩端空白的牌不出變化', !bad.length && !blank.length, bad.concat(blank).slice(0, 5)); }
   { const { G } = arena(), L = G.vm('linkCol'), c = (id, e) => Object.assign(G.makeCard(id), e ? { e } : {});
     const r = [L(c('thrust'), c('heavy')), L(c('thrust', ['B', 'B']), c('heavy')),   // 突刺右紅接不上重斬左藍；右端是藍就接上
-      L(c('thrust'), c('heavy', ['BR', '-'])), L(c('thrust', ['B', 'BR']), c('heavy', ['RB', '-'])), L(c('thrust', ['B', 'BR']), c('heavy')),   // 半色：重斬左端藍紅都接；兩邊都是藍紅時兩種都算
       L(c('thrust'), c('heavy', ['W', '-'])), L(c('thrust', ['B', 'W']), c('heavy', ['W', '-'])), L(c('thrust', ['B', 'W']), c('dagger')),   // 白端：接什麼都可以；兩個白照送；空白端還是接不上
       L(c('thrust'), c('heavy', ['Y', '-']))];   // 顏色不一樣：重斬左端黃接不上紅
-    ok('變化接得上：半色（兩種都對上就兩種都算）、白端（白碰白照送、碰空白不接）；顏色不一樣接不上', r.join() === ',B,R,BR,B,R,R,,', r); }
+    ok('變化接得上：白端（白碰白照送、碰空白不接）；顏色不一樣接不上', r.join() === ',B,R,R,,', r); }
   { const G = loadGame(); G.worldStart([{ slot: 1, name: 'a', char: 'blade' }]); const z = card(G, 'zap'), w = Object.assign(card(G, 'zap'), { e: ['Y', 'W'] }); G.Run.decks[1] = [z, w];
     ok('翻面看牌自己的兩端（雷刃兩端黃不能翻；變成一端白就能翻）', !G.runOp(1, { k: 'flip', u: z.u }) && G.runOp(1, { k: 'flip', u: w.u }) && w.fl === 1); }
   { const got = ch => { const S = arena(); S.G.CFG.DECK.variant = ch; return S.G.vm('cardChoices')(1, 30).filter(c => c.v).length; };

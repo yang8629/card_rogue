@@ -215,7 +215,7 @@ function drawCardArt(c) {
   // 融進來的每一段照接法接下去；接上的那一點用接口顏色
   const trs = c.tr.slice();
   for (const f of c.fu || []) {
-    const fd = cardDef({ id: f.id, tr: f.tr }), k = 'RBY'.split('').find(x => f.col.includes(x)) || 'Y', red = k === 'R';
+    const fd = cardDef({ id: f.id, tr: f.tr }), k = f.col, red = k === 'R';
     const ox = red ? g.tip[0] : g.ox, oy = red ? g.tip[1] : g.oy, r = g.R * ART_FUSE[k];
     let last; for (const i of k === 'B' ? [0, 1, 2, 3] : [0]) last = area(fd.shape, ox, oy, r, i * Math.PI / 2);
     for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) top(ox - 0.5 + dx, oy - 0.5 + dy, LINKS[k].fx);

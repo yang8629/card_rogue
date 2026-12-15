@@ -2618,7 +2618,7 @@ function fuseScene(slot, card) {
   const casts = [];
   let prev = null;
   for (const seg of [card, ...(card.fu || [])]) {
-    const def = cardDef(seg), thrown = !!SHAPE_SIM[def.shape].thrown, col = prev ? seg.col[0] : null;
+    const def = cardDef(seg), thrown = !!SHAPE_SIM[def.shape].thrown, col = prev ? seg.col : null;
     const c = { def, o: { x: 0, y: 0 }, a: 0, col, first: !prev };
     if (thrown) c.land = tip(c.o, 0, Math.min(def.range, K.toss));
     const t0 = !prev ? K.lead : col === 'Y' ? prev.t0 : prev.hit + Math.max(0, prev.def.cancel - prev.def.hitAt);
@@ -2679,7 +2679,7 @@ function drawFuseScene(ctx, cw, ch, sc, t) {
   for (const c of sc.casts) {
     const at = t - c.t0;
     if (at < 0 || at > c.def.dur + 0.6) continue;
-    const col = slashCol(sc.hero, c.def, c.col ? c.col[0] : null);
+    const col = slashCol(sc.hero, c.def, c.col || null);
     if (c.land) {
       if (c.first && t < c.hit) { const k = at / c.def.fly, x = lerp(c.o.x, c.land.x, k), y = lerp(c.o.y, c.land.y, k), h = Math.sin(Math.PI * k) * 50 / T;
         ctx.fillStyle = '#3c5a3c'; ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y - h, 6, 0, 7); ctx.fill(); ctx.stroke(); }
@@ -2706,7 +2706,7 @@ function drawFuseScene(ctx, cw, ch, sc, t) {
     if (!c.col || seen.has(c.t0 + c.col) || t < c.t0 || t > c.t0 + 0.6) continue;
     seen.add(c.t0 + c.col);
     const q = scr(c.o), k = (t - c.t0) / 0.6;
-    ctx.globalAlpha = 1 - k; ctx.font = `900 ${18 * u}px ${GAME_FONT}`; ctx.fillStyle = LINKS[c.col[0]].fx;
+    ctx.globalAlpha = 1 - k; ctx.font = `900 ${18 * u}px ${GAME_FONT}`; ctx.fillStyle = LINKS[c.col].fx;
     ctx.strokeText(linkName(c.col), q.x, q.y + (26 + k * 10) * u); ctx.fillText(linkName(c.col), q.x, q.y + (26 + k * 10) * u);   // 寫在腳下：頭上是傷害數字
   }
   for (const d of sc.dum) {

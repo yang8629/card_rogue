@@ -36,7 +36,7 @@ const pwOf = c => Math.max(0, ...segsOf(c).map(f => f.pw || 0));
 function upgNext(c, at) { const x = JSON.parse(JSON.stringify(c)); x.u = c.u; upgCard(x); return realDmg(x, at.last, at.p, at.next); }
 // 孔（牌有顏色的那一頭）：亮、暗兩張圖，跟著前面那條色條的 on／off 換（拖牌時不用重畫）。lk：在牌組裡（可以拖寶石進來）
 function sockHTML(c, i, k, id, s, lk) {
-  const rim = k === 'W' ? END_WHITE : LINKS[k[0]].col, dim = gemMix(rim, '#16100c', 0.45);
+  const rim = k === 'W' ? END_WHITE : LINKS[k].col, dim = gemMix(rim, '#16100c', 0.45);
   const info = id ? ` data-info="${esc(gemInfo(id, lk ? (lk[i] ? '現在亮著' : '現在沒亮：這一頭沒跟隔壁接上') : ''))}"` : '';
   return `<i class="sock ${'lr'[i]}${id ? ' has' : ''}"${lk ? ` data-sock="${c.u},${i}"` : ''}${info}><img class="on" src="${socketURL(rim, id, s, false)}" alt=""><img class="off" src="${socketURL(dim, id, s, true)}" alt=""></i>`;
 }
@@ -102,7 +102,7 @@ function markChains(row, lk, pre) {
   S.forEach((x, i) => {
     const l = !!lk[i - 1], r = !!lk[i];
     x.classList.toggle('lkl', l); x.classList.toggle('lkr', r);
-    if (r) x.insertAdjacentHTML('beforeend', `<i class="cj${pre ? ' pre' : ''}" style="--st:${endFill(lk[i])}" title="接上了：${linkName(lk[i])}・${[...lk[i]].map(k => LINKS[k].text).join('；')}"><b class="bridge"></b></i>`);
+    if (r) x.insertAdjacentHTML('beforeend', `<i class="cj${pre ? ' pre' : ''}" style="--st:${endFill(lk[i])}" title="接上了：${linkName(lk[i])}・${LINKS[lk[i]].text}"><b class="bridge"></b></i>`);
     if (!l && !r) return;
     let n = 1; if (!l) while (lk[i + n - 1]) n++;
     x.insertAdjacentHTML('beforeend', `<i class="chain">${l ? '' : `<span>一招・${n} 張</span>`}</i>`);
@@ -121,9 +121,9 @@ const LAP_ICON = {
   B: { px: ['..XXXX..', '.X....X.', 'X..X...X', 'X..XX..X', 'X..XX..X', 'X..X...X', '.X....X.', '..XXXX..'], c: '#4FA3FF', tip: () => `打完一輪：衝刺冷卻立刻少 ${CFG.LAP.blue} 秒` },
   Y: { px: ['...X....', 'X..X..X.', '.X.X.X..', '..XXX...', 'XXXXXXX.', '..XXX...', '.X.X.X..', 'X..X..X.'], c: '#FFC93D', tip: () => `打完一輪：下一次黃的一組每張 +${CFG.LAP.yellow}，最多 ${CFG.LAP.yellowMax} 層` },
 };
-const lapIcon = c => { const L = LAP_ICON[cardEnds(c)[1][0]]; return L ? `<i class="lapic" title="${L.tip()}">${pixSvg(L.px, { X: L.c })}</i>` : ''; };
-// 一端的底色：白端米白；半色上下兩段（中間一條暗縫隔開，像兩張書籤），上面那段＝兩種都對上時算的顏色
-const endFill = k => k === 'W' ? END_WHITE : k.length > 1 ? `linear-gradient(${LINKS[k[0]].col} calc(50% - 2px), #1a110a calc(50% - 2px) calc(50% + 2px), ${LINKS[k[1]].col} calc(50% + 2px))` : LINKS[k].col;
+const lapIcon = c => { const L = LAP_ICON[cardEnds(c)[1]]; return L ? `<i class="lapic" title="${L.tip()}">${pixSvg(L.px, { X: L.c })}</i>` : ''; };
+// 一端的底色：白端米白
+const endFill = k => k === 'W' ? END_WHITE : LINKS[k].col;
 const END_WHITE = '#d8ccb4';
 // ---------- 數值面板（Tab 牌組畫面左邊）：當下的數值，數字直接用 gemStats ----------
 //   每一行：g 寶石（亮著的那顆有就亮）、base 角色本來的、val 現在的（S＝gemStats）、fmt 寫法；opt：有亮的才多這一行
@@ -527,7 +527,7 @@ const RoomUI = {
         // 合成預覽：主牌右頭那顆 ＋ 副牌左頭那顆 → 合成那顆（鎖住的樣子），後面接說明；只有一顆畫那顆＋照留
         if (sg && sg.length === 2) lines.push(`<span class="gpair"><img src="${gemURL(sg[0], 32)}" alt=""><b>＋</b><img src="${gemURL(sg[1], 32)}" alt=""><b>→</b><img src="${pairURL(sg[0], sg[1], 32)}" alt="">寶石合成：${esc(pairText(sg[0], sg[1]))}</span>`);
         else if (sg && sg.length === 1) lines.push(`<span class="gpair"><img src="${lockedURL(sg[0], 32)}" alt=""><b>照留</b></span>`);
-        else if (ok) { this.fusePrev = r; h2 = `<div class="fuse-how"><canvas class="fuse-anim" width="1240" height="400"></canvas><ol>${[r, ...r.fu].map((x, i) => `<li>${i ? `<b class="lk" style="--lc:${LAP_ICON[x.col[0]].c}">${LINKS[x.col[0]].name}</b>` : '先出'}<b>${CARDS[x.id].name}</b></li>`).join('')}</ol></div>`; }
+        else if (ok) { this.fusePrev = r; h2 = `<div class="fuse-how"><canvas class="fuse-anim" width="1240" height="400"></canvas><ol>${[r, ...r.fu].map((x, i) => `<li>${i ? `<b class="lk" style="--lc:${LAP_ICON[x.col].c}">${LINKS[x.col].name}</b>` : '先出'}<b>${CARDS[x.id].name}</b></li>`).join('')}</ol></div>`; }
       } else if (sel[1]) { const bad = CARDS[main.id].copy || CARDS[sub.id].copy ? '照抄的牌不能融' : hasFx(cardDef(main), 'nock') ? '搭箭不出手，不能當主牌' : ''; lines.push(bad ? `<span class="bad">${bad}</span>` : '選一種接法'); }   // 還沒選接法：一般骨白字
     }
     h += `<div class="op">＝</div><div class="slot res"><div class="s-label">結果</div>${res}</div></div>`;

@@ -46,7 +46,7 @@ const CFG = {
   //   生蟲隻數 ×(1＋broodPer×(n−1))、能生的上限每多一人 +capPer；連續衝撞至少 chargeMin 次；鑽地第 1 階段最多 burrowMax 次（第 2 階段再 +1）
   BOSS_N: { pounceGap: 0.3, rPer: 40, broodPer: 0.5, capPer: 4, chargeMin: 3, burrowMax: 3 },
   // 牌（cards.js）：牌組最少幾張（刪牌不能低於這個）、看得到後面幾張、停手幾秒回到第一張
-  DECK: { min: 2, preview: 1, reset: 1.5, growMax: 3, variant: 0.15 },   // growMax：增生（遺物）一間房最多多幾張；variant：獎勵、商店的牌抽完兩端顏色後，再出少見變化（半色、白端：END_VARIANTS）的機會
+  DECK: { min: 2, preview: 1, reset: 1.5, growMax: 3, variant: 0.075 },   // growMax：增生（遺物）一間房最多多幾張；variant：獎勵、商店的牌抽完兩端顏色後，再出少見變化（白端：END_VARIANTS）的機會
   // 一招裡的接縫（sim.js 的 combo）：紅＝下一下準備動作 ×redWind、打不到前一下打中的怪就往牠踏，最多 redStep
   LINK: { redWind: 0.5, redStep: 80 },
   // 打完一輪（真的打到最後一張）照最後一張右頭給：紅＝這間房喘的時間 −red（最多 redMax 層）；藍＝衝刺冷卻立刻 −blue 秒；黃＝下一次黃的一組每張 +yellow 傷害（最多 yellowMax 層，用掉歸零）

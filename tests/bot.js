@@ -299,7 +299,7 @@ function makeBots(G, opt = {}) {
     const D0 = F.deckOf(p.slot), hot = f => f.id === 'swing' || f.id === 'smash', segs = c => [c, ...(c.fu || [])];
     if (!D0.some(c => segs(c).some(hot))) return null;
     let t = 0, dmg = 0, bt = 0, bd = 0;   // bt、bd：現在這一下的
-    const L = [], put = (c, col) => { if (c) segs(c).forEach((f, i) => L.push([f, i ? f.col[0] : col])); }, find = u => D0.find(x => x.u === u);
+    const L = [], put = (c, col) => { if (c) segs(c).forEach((f, i) => L.push([f, i ? f.col : col])); }, find = u => D0.find(x => x.u === u);
     if (p.combo) for (let i = p.combo.i + 1; i < p.combo.beats.length; i++) p.combo.beats[i].forEach((s, k) => { const m = /^c(\d+)(?:\+(\d))?/.exec(s.key), c = m && find(+m[1]), f = c && (m[2] != null ? c.fu[+m[2]] : c); if (f) L.push([f, k ? 'Y' : 'R']); });
     for (const x of p.pile || []) { put(find(x.u), null); for (const m of x.mu || []) put(find(m.u), m.col); }
     for (const c of D0) put(c, null);
