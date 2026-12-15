@@ -435,6 +435,16 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   ok('傳送：打仗中不行', !G.roomCalm(f) && !G.runOp(1, { k: 'warp', to: shop.id }));
 }
 
+// 16b. 怪血、王血照人數查表（1～4 人），怪血再照房間深度加
+{
+  const L = [1, 2, 3, 4].map(n => {
+    const { G, W, Run } = start(['blade', 'guard', 'alch', 'great'].slice(0, n)), C = G.CFG, r = Run.rooms.filter(x => x.kind === 'fight').sort((a, b) => b.depth - a.depth)[0];
+    G.enterRoom(W.players[0], r.id, null); step(G, 0.1); const m = G.vm('spawnEnemy')('mite', 0, 0), boss = k => { G.vm('spawnBoss')(k); return W.boss.maxhp; };
+    return { mob: m.maxhp === Math.round(G.ENEMIES.mite.hp * C.HP_N[n - 1] * (1 + C.WAVES.hpPerDepth * r.depth)), deep: r.depth > 0, mother: boss('mother') === G.BOSSES.mother.hp[n - 1], worm: boss('worm') === G.BOSSES.worm.hp[n - 1], up: n === 1 || C.HP_N[n - 1] > C.HP_N[n - 2] };
+  });
+  ok('1～4 人：怪血（含深度）、兩隻王的血都照表', L.every(x => Object.values(x).every(Boolean)), JSON.stringify(L));
+}
+
 // 17. 一個人先進去打：同時只能在一間打架；精英／王房把全隊拉進來；一個人倒地就躺著；怪只打同一間的人
 {
   const { G, W, Run } = start(['blade', 'guard']), [p, q] = W.players;
@@ -443,7 +453,7 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   step(G, 1.5);
   ok('1P 一個人打戰鬥房，2P 在商店（商店平靜、可以買東西）', W.room === f1.id && G.roomCalm(shop) && G.runOp(2, { k: 'order', u: Run.decks[2].map(c => c.u).reverse() }));
   ok('有人在打：別的還沒打完的戰鬥房進不去', !G.canEnter(f2) && G.canEnter(f1) && G.canEnter(Run.rooms[0]));
-  ok('怪的血照全隊人數算（不是房間裡的人數）', W.hpMul === 1 + G.CFG.HP_PER_PLAYER);
+  ok('怪的血照全隊人數算（不是房間裡的人數）', W.hpMul === G.CFG.HP_N[1]);
   const e = W.enemies[0]; e.spawnT = 0; Object.assign(q, { x: e.x, y: e.y }); const hp0 = q.hp;
   step(G, 1);
   ok('怪打不到在別間的人', q.hp === hp0);

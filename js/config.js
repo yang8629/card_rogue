@@ -39,9 +39,9 @@ const CFG = {
   HIT: { unit: 15, boss: { big: 2, rain: 1.6, spike: 1.5, shot: 1 } },   // 王打人分格：一格 unit，每招幾格（bossHit 取整數、捨去）
   CRIT: { mul: 1.5, perOpen: 1 },   // 爆擊：怪在破綻中（gapOf）被打到那一下的倍率，乘在最後；perOpen：一個破綻每人爆幾下
   REVIVE: { r: 70, time: 2.2, hp: 0.4, inv: 1.5 },
-  HP_PER_PLAYER: 0.4,                // 敵人血量：每多一個玩家 +40%
+  HP_N: [1, 1.5, 3, 4],              // 小怪、精英的血照全隊人數乘幾倍（1～4 人；王的在 BOSSES 的 hp）。三、四人會互相救，跳得比較多
   // 房間裡的蟲：點數 budget＋budgetPer×深度，人越多隻數越多（每多一人 ×perPlayer）；場上最多 perHead×人數 隻，少於就每 gap／人數 秒補一隻（每個人身邊一直有怪）
-  WAVES: { perPlayer: 1.5, budget: 6, budgetPer: 2.2, perHead: 3, gap: 0.4, hpPerDepth: 0.06 },
+  WAVES: { perPlayer: 1.5, budget: 6, budgetPer: 2.2, perHead: 3, gap: 0.4, hpPerDepth: 0.12 },
   // 王的招照人數（n＝隊伍人數，單人跟以前一樣）：蟲母連撲 n 次、撲之間收招 pounceGap 秒；橫掃、甩尾的半徑和出招距離每多一人 +rPer；
   //   生蟲隻數 ×(1＋broodPer×(n−1))、能生的上限每多一人 +capPer；連續衝撞至少 chargeMin 次；鑽地第 1 階段最多 burrowMax 次（第 2 階段再 +1）
   BOSS_N: { pounceGap: 0.3, rPer: 40, broodPer: 0.5, capPer: 4, chargeMin: 3, burrowMax: 3 },

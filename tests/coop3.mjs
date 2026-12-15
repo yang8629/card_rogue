@@ -87,7 +87,7 @@ if (await m2.evaluate(() => RoomUI.on)) await m2.keyboard.press('Escape');
 // 王的血量照人數；兩層打完三邊都看到結算
 await host.evaluate(() => { const r = Run.rooms.find(x => x.kind === 'boss'); for (const q of W.players) enterRoom(q, r.id, null); });
 await wait(2200);
-const bh = await m2.evaluate(() => ({ hp: W.boss && W.boss.maxhp, want: BOSSES.mother.hpBase + BOSSES.mother.hpPer * 3 }));
+const bh = await m2.evaluate(() => ({ hp: W.boss && W.boss.maxhp, want: BOSSES.mother.hp[2] }));
 check(bh.hp === bh.want, '3 人時蟲母的血量：' + JSON.stringify(bh));
 await host.evaluate(() => { W.boss.hp = 0; });
 await wait(800);

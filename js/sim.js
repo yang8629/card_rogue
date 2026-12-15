@@ -18,11 +18,12 @@ const W = {
 const emitFx = ev => { if (W.onFx) W.onFx(ev); };
 const emitLocal = ev => { if (W.onLocalFx) W.onLocalFx(ev); };
 const nid = () => W.nextId++;
+const byCount = (L, n) => L[clamp(n, 1, L.length) - 1];   // 照人數查的表（1 人在第一格）
 const A = CFG.ARENA, S = CFG.STATUS;
 
 function worldStart(roster) {
   const n = roster.length;
-  Object.assign(W, { mode: 'fight', t: 0, enemies: [], boss: null, eb: [], lobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], nextId: 1, result: null, hpMul: 1 + CFG.HP_PER_PLAYER * (n - 1), pending: [], room: null, stepOn: false, stepT: 0 });
+  Object.assign(W, { mode: 'fight', t: 0, enemies: [], boss: null, eb: [], lobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], nextId: 1, result: null, hpMul: byCount(CFG.HP_N, n), pending: [], room: null, stepOn: false, stepT: 0 });
   W.players = roster.map((r, i) => {
     const ch = CHARS[r.char] ? r.char : 'blade', C = CHARS[ch];
     return {

@@ -395,6 +395,10 @@ function makeBots(G, opt = {}) {
     }
     const P = b.plan;
     if (P.a != null) { inp.mx = Math.cos(P.a); inp.my = Math.sin(P.a); }
+    // 卡在牆角、柱子縫：預想每個方向都走不動就會一直站著（真的走會沿著牆滑出去）。打不到怪又停了 1 秒，就照路線硬走一下
+    if (!es.length || hitT || P.walk.r >= 3 || !b.still || Math.hypot(p.x - b.still.x, p.y - b.still.y) > 25) b.still = { t: W.t, x: p.x, y: p.y };
+    else if (t && W.t - b.still.t > 1) { b.push = W.t + 0.6; b.still = null; }
+    if (t && W.t < (b.push || 0) && P.walk.r < 3) { const a = F.pathAngle(p, G.fightRoom(), t.x, t.y); inp.mx = Math.cos(a); inp.my = Math.sin(a); }
     const charging = p.act && p.act.kind === 'hold';   // 蓄力中衝刺不會斷：左鍵繼續按著
     if (P.dash != null && p.dashCd <= 0) { inp.lmb = !!charging; inp.dash = true; inp.mx = Math.cos(P.dash); inp.my = Math.sin(P.dash); P.dash = null; return inp; }
 
