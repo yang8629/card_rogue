@@ -116,6 +116,8 @@ const Fx = {
     for (let i = 0; i < F.n; i++) { const a = rand(0, 7), v = rand(F.sp * 0.3, F.sp); this.chunks.push({ x: o.x + Math.cos(a) * r0 * 0.5, y: o.y + Math.sin(a) * r0 * 0.4, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7, z: 10, vz: F.g * F.up, t: 0, n: Math.round(rand(F.size[0], F.size[1])), color: i % 2 ? L.face : L.rim }); }
     this.ring(o.x, o.y, r0, r0 * 1.6, 0.35, '#cdbb9c', 5); this.shake = Math.max(this.shake, 5);
   },
+  // 被擋住的火花（子彈打到盾、直線招碰到石頭）
+  block(x, y) { this.burst(x, y, 6, '#f8f3ef', 180, 0.22, 3); this.ring(x, y, 4, 22, 0.2, '#f8f3ef', 3); },
   // 刀打中：沿著揮的方向噴白色刀屑＋一道斜的閃光
   hitSpark(v, a, heavy, blocked) {
     const c = blocked ? '#c5b7aa' : heavy ? '#ffd2a0' : '#ffffff';
@@ -165,7 +167,7 @@ const Fx = {
       case 'nock': if (ev.s === me) this.num({ x: ev.x, y: ev.y - 56, v: `搭箭 ${ev.n}`, c: TRAITS.nock.col, life: 0.5 }); break;
       case 'purge': if (ev.s === me) this.num({ x: ev.x, y: ev.y - 56, v: '連擊清空', c: TRAITS.purge.col, life: 0.7 }); break;
       case 'die': this.burst(ev.x, ev.y, ev.big ? 26 : 12, '#b6ff5c', ev.big ? 300 : 200, 0.5, ev.big ? 6 : 4); this.endT = Math.max(this.endT, 0.5); if (ev.big) this.shake = Math.max(this.shake, 4); break;
-      case 'block': this.burst(ev.x, ev.y, 6, '#f8f3ef', 180, 0.22, 3); this.ring(ev.x, ev.y, 4, 22, 0.2, '#f8f3ef', 3); break;
+      case 'block': this.block(ev.x, ev.y); break;
       case 'stone': this.burst(ev.x, ev.y, 14, '#b8a890', 200, 0.45, 4); this.ring(ev.x, ev.y, 10, 50, 0.3, '#cdbb9c', 4); this.shake = Math.max(this.shake, 3); break;
       case 'quake': this.ring(ev.x, ev.y, 16, ev.r, 0.45, '#ffb14a', 8); this.burst(ev.x, ev.y, 20, '#d8c8b0', 300, 0.5, 5); this.shake = Math.max(this.shake, 12); break;
       case 'wallslam': this.ring(ev.x, ev.y, 10, 80, 0.4, '#ffd84d', 7); this.burst(ev.x, ev.y, 14, '#d8c8b0', 260, 0.4, 4); this.num({ x: ev.x, y: ev.y - 62, v: '撞牆！', c: '#ffd84d', life: 0.9, big: 1 }); this.shake = Math.max(this.shake, 9); break;
@@ -1212,31 +1214,41 @@ function drawSlash(ctx, p, e0, anim) {
   const def = moveDef(p, anim.key), D = def && SHAPE_DRAW[def.shape];
   if (!D || !D.slash || def.dist || hasFx(def, 'nock')) return;
   const e = { x: e0.x, y: e0.y - SLASH_LIFT / CFG.VIEW.tilt };
-  const col = slashCol(p, def, anim.col);
+  const col = slashCol(p, def, anim.col), at = { x: e0.x, y: e0.y, room: p.room }, len = q => lenOf(at, def, q);
+  // 直線、刀光碰到石頭的那一刻冒火花（迴旋鏢的回程從那裡飛回來，不再冒）；每台電腦照同一張地圖自己算，長度一樣
+  if (D.stopT && !anim.stopped && anim.t >= D.stopT(def)) {
+    anim.stopped = 1;
+    if (!def.back) for (const off of def.dirs || [0]) { const q = anim.a + off, L = len(q); if (L < def.range) Fx.block(e.x + Math.cos(q) * L, e.y + Math.sin(q) * L); }
+  }
+  anim = Object.assign({}, anim, { len });
   ctx.globalCompositeOperation = 'lighter';
   if (anim.col === 'R' && p.slot === Net.mySlot) for (const [lag, al] of LINK_FX.red.trail) if (anim.t > lag) { ctx.globalAlpha = al; D.slash(ctx, e, e0, Object.assign({}, anim, { t: anim.t - lag }), def, col); }   // 紅：後面多兩道舊位置
   ctx.globalAlpha = 1;
   D.slash(ctx, e, e0, anim, def, col);
   ctx.globalCompositeOperation = 'source-over';
 }
+// 往 q 這一道畫多長：戰鬥中照判定（碰到石頭就停），融合台試演沒有 len
+const animLen = (anim, def, q) => (anim.len ? anim.len(q) : def.range);
+// stopT：幾秒後到盡頭（碰到石頭冒火花）
 // 每個形狀的刀光（e：畫在身體高度的出手點；e0：腳底）；thrust：武器往前刺、不跟著刀光掃（weaponPose）；丟的沒有刀光（瓶子另外畫）
 const sweep = (ctx, e, e0, anim, def, col) => { const sw = swingInfo(anim, def); if (sw.fade > 0) swingArc(ctx, e.x, e.y, sw, def, col); };
 const SHAPE_DRAW = {
   fan: { slash: sweep },
   ring: { slash: sweep },
-  line: { thrust: 1, slash(ctx, e, e0, anim, def, col) {
+  line: { thrust: 1, stopT: def => (def.hitAt || 0) + 0.03, slash(ctx, e, e0, anim, def, col) {
     const end = (def.hitAt || 0) + 0.03, k = clamp(anim.t / end, 0, 1), fade = anim.t < end ? 1 : clamp(1 - (anim.t - end) / 0.18, 0, 1);
     if (fade > 0) {
       for (const off of def.dirs || [0]) {
+        const len = animLen(anim, def, anim.a + off);
         ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(anim.a + off);
         if (def.shot) {
           // 箭：一道細的亮線往前飛，頭最亮
-          const head = 10 + def.range * k, tail = Math.max(10, head - 120);
+          const head = Math.max(Math.min(10, len), len * k), tail = Math.max(Math.min(10, len), head - 120);
           ctx.strokeStyle = `rgba(${col},${0.5 * fade})`; ctx.lineWidth = def.heavy ? 5 : 3; ctx.beginPath(); ctx.moveTo(tail, 0); ctx.lineTo(head, 0); ctx.stroke();
-          ctx.strokeStyle = `rgba(255,255,255,${fade})`; ctx.lineWidth = def.heavy ? 3 : 2; ctx.beginPath(); ctx.moveTo(head - 26, 0); ctx.lineTo(head, 0); ctx.stroke();
+          ctx.strokeStyle = `rgba(255,255,255,${fade})`; ctx.lineWidth = def.heavy ? 3 : 2; ctx.beginPath(); ctx.moveTo(Math.max(0, head - 26), 0); ctx.lineTo(head, 0); ctx.stroke();
         } else {
-          ctx.fillStyle = `rgba(${col},${0.35 * fade})`; ctx.fillRect(10, -def.width, def.range * k, def.width * 2);
-          ctx.strokeStyle = `rgba(${col},${fade})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(10 + def.range * k, 0); ctx.stroke();
+          ctx.fillStyle = `rgba(${col},${0.35 * fade})`; ctx.fillRect(Math.min(10, len), -def.width, Math.max(0, len * k - 10), def.width * 2);
+          ctx.strokeStyle = `rgba(${col},${fade})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(Math.min(10, len), 0); ctx.lineTo(Math.max(Math.min(10, len), len * k), 0); ctx.stroke();
         }
         ctx.restore();
       }
@@ -1256,10 +1268,10 @@ const SHAPE_DRAW = {
       }
     }
   } },
-  fly: { slash(ctx, e, e0, anim, def, col) {
+  fly: { stopT: def => def.dur, slash(ctx, e, e0, anim, def, col) {
     const life = def.dur + 0.08, k = clamp(anim.t / def.dur, 0, 1), fade = clamp(1 - (anim.t - def.dur) / 0.08, 0, 1);
     if (anim.t < life) for (const off of def.dirs || [0]) {
-      const q = anim.a + off, d = (def.back ? 1 - k : k) * def.range, x = e.x + Math.cos(q) * d, y = e.y + Math.sin(q) * d;
+      const q = anim.a + off, d = (def.back ? 1 - k : k) * animLen(anim, def, q), x = e.x + Math.cos(q) * d, y = e.y + Math.sin(q) * d;
       ctx.save(); ctx.translate(x, y); ctx.rotate(q);
       ctx.strokeStyle = `rgba(${col},${fade})`; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.arc(-8, 0, def.width, -1.1, 1.1); ctx.stroke();

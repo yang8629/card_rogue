@@ -19,8 +19,8 @@ const STYLE = {
 
 function makeBots(G) {
   const { W, CFG, CHARS, ENEMIES, BOSSES, dist, angTo, angDiff } = G;
-  const F = {}; for (const k of ['tileHit', 'floorAt', 'pillarsIn', 'pathAngle', 'roomOrg', 'peekCards', 'rmbDef', 'gemStats', 'nearOrbs', 'solids', 'deckOf', 'comboBlue', 'breathing', 'rooted']) F[k] = G.vm(k);
-  const A = CFG.ARENA, D = CFG.PLAYER.dash, K = CFG.CARD, rnd = (a, b) => a + Math.random() * (b - a);
+  const F = {}; for (const k of ['tileHit', 'floorAt', 'pillarsIn', 'pathAngle', 'roomOrg', 'peekCards', 'rmbDef', 'gemStats', 'nearOrbs', 'solids', 'deckOf', 'comboBlue', 'breathing', 'rooted', 'rayLen', 'roomOf']) F[k] = G.vm(k);
+  const SIM = G.vm('SHAPE_SIM'), A = CFG.ARENA, D = CFG.PLAYER.dash, K = CFG.CARD, rnd = (a, b) => a + Math.random() * (b - a);
   const mem = {}, vel = new WeakMap(), born = new WeakMap(), grids = {};
   let frameT = -1, FT = [];
 
@@ -43,6 +43,8 @@ function makeBots(G) {
     for (let k = 1; k < n; k++) { const x = x0 + (x1 - x0) * k / n, y = y0 + (y1 - y0) * k / n; if (!F.floorAt(x, y) || P.some(([px, py, r]) => Math.hypot(x - px, y - py) < r)) return false; }
     return true;
   }
+  // 這一下打不打得過去：直線招照遊戲的算法（自己隊伍的墓碑不擋），其他的中間要沒東西
+  const open = (p, e, n) => { if (!n.seg) return clear(p.x, p.y, e.x, e.y); const d = dist(p, e) - e.r; return d <= 0 || F.rayLen(F.roomOf(p), p.x, p.y, angTo(p, e), d) >= d; };
   // 從 (x, y) 往 a 走多遠會撞牆（最多 max）
   function wallDist(x, y, a, max) { for (let d = 20; d <= max; d += 20) if (!free(x + Math.cos(a) * d, y + Math.sin(a) * d)) return d; return Infinity; }
 
@@ -159,6 +161,7 @@ function makeBots(G) {
       if (d.back) o.back = 1;
       if (d.shape === 'lob') { o.lob = 1; o.fly = (d.fly || 0) + (d.fuse || 0); }
       if (d.shot) o.shot = 1;
+      if (SIM[d.shape].len) o.seg = 1;
       if (d.ignoreShield || d.breakShield || o.lob) o.pierce = 1;
     }
     if (o.reach === Infinity) { o.reach = 300; o.only = 1; }   // 只有搭箭：隨時可以出
@@ -192,7 +195,7 @@ function makeBots(G) {
     if (n.hold && d0 - e.r > n.reach + 40) return false;
     const q = ahead(e, n.hold ? Math.min(lead, 0.7) : lead), d1 = Math.hypot(q.x - p.x, q.y - p.y), d = d1 < d0 ? d0 - (d0 - d1) * 0.6 : d1;   // 靠過來的只算六成（牠可能停下來出招），跑掉的照算
     const own = n.lob || n.shot ? 0 : Math.max(0, p.vx * Math.cos(angTo(p, e)) + p.vy * Math.sin(angTo(p, e))) * CFG.PLAYER.actSlow * lead;
-    return d - own <= n.reach + e.r - 8 && d - own >= n.min - e.r + 4 && !shielded(p, e, n) && (!far || clear(p.x, p.y, e.x, e.y));
+    return d - own <= n.reach + e.r - 8 && d - own >= n.min - e.r + 4 && !shielded(p, e, n) && (!(far || n.seg) || open(p, e, n));
   }
 
   // ---------- 挑目標：近的、殘血的；盾兵正對著我先打別隻；唸咒的屍巫優先；遠程要中間沒牆 ----------
@@ -202,7 +205,7 @@ function makeBots(G) {
       if (e.held && e.held.by !== p.slot && !e.held.pin) continue;
       if (p.recast && p.recast.scoop === e.id && !e.held?.pin) continue;   // 自己鏟著的：一定打得到，看別隻
       let v = dist(e, p) - e.r + 70 * e.hp / e.maxhp;
-      if (far && !clear(p.x, p.y, e.x, e.y)) v += 200;
+      if ((far || n.seg) && !open(p, e, n)) v += 200;
       if (shielded(p, e, n)) v += 120;
       if (e.type === 'lich' && e.st === 'wind') v -= 300;
       if (e.id === b.tgt) v -= 40;
@@ -357,7 +360,7 @@ function makeBots(G) {
         if (d > 260 || !clear(p.x, p.y, t.x, t.y)) head = F.pathAngle(p, G.fightRoom(), t.x, t.y);
       } else if (orb) { at = null; head = F.pathAngle(p, G.fightRoom(), orb.x, orb.y); }
       const d0 = at ? dist(p, at) : 0;
-      if (at && (d0 > want + 130 || !clear(p.x, p.y, at.x, at.y))) { head = F.pathAngle(p, G.fightRoom(), at.x, at.y); at = null; }
+      if (at && (d0 > want + 130 || !(at === t ? open(p, at, n) : clear(p.x, p.y, at.x, at.y)))) { head = F.pathAngle(p, G.fightRoom(), at.x, at.y); at = null; }
       if (Math.random() < 0.02) b.side *= -1;
       // 這個方向好不好（分數跟扣血比：一點血 = 3 分）
       const good = a => {

@@ -275,7 +275,7 @@ const CARD_FX = {
   } },
   // 在地上留東西、動到房主的東西
   stone: {   // 墓碑：線的盡頭
-    cast(ev) { if (ev.local) report(ev.p, { k: 'fx', f: 'stone', key: ev.key, x: Math.round(ev.o.x + Math.cos(ev.a) * ev.def.range), y: Math.round(ev.o.y + Math.sin(ev.a) * ev.def.range) }); },
+    cast(ev) { if (ev.local) report(ev.p, { k: 'fx', f: 'stone', key: ev.key, x: Math.round(ev.o.x + Math.cos(ev.a) * lenOf(ev.o, ev.def, ev.a)), y: Math.round(ev.o.y + Math.sin(ev.a) * lenOf(ev.o, ev.def, ev.a)) }); },
     apply(p, m, def) {
       const K = CFG.CARD;
       if (!Number.isFinite(m.x) || !Number.isFinite(m.y) || Math.hypot(m.x - p.x, m.y - p.y) > def.range + 200) return;
@@ -289,8 +289,8 @@ const CARD_FX = {
   pit: {   // 挖坑：一個就在前面，好幾個就沿著直線平均排；每人最多 pitMax 個，多的把最舊的填掉
     hit(ev) {
       if (!ev.local) return;
-      const { o, def, a } = ev, n = def.pit;
-      report(ev.p, { k: 'fx', f: 'pit', key: ev.key, pts: Array.from({ length: n }, (_, i) => { const d = n > 1 ? def.range * (i + 1) / n : def.range * 0.75; return [Math.round(o.x + Math.cos(a) * d), Math.round(o.y + Math.sin(a) * d)]; }) });
+      const { o, def, a } = ev, n = def.pit, L = lenOf(o, def, a);
+      report(ev.p, { k: 'fx', f: 'pit', key: ev.key, pts: Array.from({ length: n }, (_, i) => { const d = n > 1 ? L * (i + 1) / n : Math.min(L, def.range * 0.75); return [Math.round(o.x + Math.cos(a) * d), Math.round(o.y + Math.sin(a) * d)]; }) });
     },
     apply(p, m, def) {
       const K = CFG.CARD;
@@ -1050,21 +1050,24 @@ function stepLater(p, dt) {
 
 // 照形狀找打中誰（hits）、一個點（子彈）在不在這一刀裡（inside：斬彈用，房主算）
 //   扇形、一圈 → 扇形範圍；直線、刀光 → 線段（好幾道就每道都算）；前方圓圈 → 砸在前面 reach 的圓
+//   len：往 a 這一道實際多長（直線、刀光碰到石頭牆、障礙物就停；畫面也照它畫）。融合台試演的人沒有房間（room），不擋
 const CONE = {
   hits: (p, def, a) => coneHits(p, a, def.range, def.arc),
   inside(p, def, a, o, r) { const d = Math.hypot(o.x - p.x, o.y - p.y); return d - r <= def.range && (d < p.r + r || Math.abs(angDiff(a, Math.atan2(o.y - p.y, o.x - p.x))) <= def.arc / 2); },
 };
 const SEGS = {
+  len: (p, def, a) => (p.room == null ? def.range : rayLen(roomOf(p), p.x, p.y, a, def.range)),
   hits(p, def, a) {
     const out = new Set();
-    for (const off of def.dirs || [0]) { const q = a + off; for (const id of segmentHits(foesOf(p), p.x, p.y, p.x + Math.cos(q) * def.range, p.y + Math.sin(q) * def.range, def.width)) out.add(id); }
+    for (const off of def.dirs || [0]) { const q = a + off, L = SEGS.len(p, def, q); for (const id of segmentHits(foesOf(p), p.x, p.y, p.x + Math.cos(q) * L, p.y + Math.sin(q) * L, def.width, L < def.range)) out.add(id); }
     return [...out];
   },
   inside: (p, def, a, o, r) => (def.dirs || [0]).some(off => {
-    const dx = Math.cos(a + off) * def.range, dy = Math.sin(a + off) * def.range, t = clamp(((o.x - p.x) * dx + (o.y - p.y) * dy) / (def.range * def.range || 1), 0, 1);
-    return Math.hypot(o.x - (p.x + dx * t), o.y - (p.y + dy * t)) < (def.width || 10) + r;
+    const L = SEGS.len(p, def, a + off), dx = Math.cos(a + off) * L, dy = Math.sin(a + off) * L, k = ((o.x - p.x) * dx + (o.y - p.y) * dy) / (L * L || 1), t = clamp(k, 0, 1);
+    return !(L < def.range && (k - 1) * L > r) && Math.hypot(o.x - (p.x + dx * t), o.y - (p.y + dy * t)) < (def.width || 10) + r;
   }),
 };
+const lenOf = (p, def, a) => (SHAPE_SIM[def.shape].len || (() => def.range))(p, def, a);
 const shapeCenter = (p, def, a) => (def.reach ? { x: p.x + Math.cos(a) * def.reach, y: p.y + Math.sin(a) * def.reach } : { x: p.x, y: p.y });
 const tip = (o, a, r) => ({ x: o.x + Math.cos(a) * r, y: o.y + Math.sin(a) * r, a });
 //   land：打到的地方（融合台的出招動畫擺木樁用）；cast：不照形狀找打中誰、改成自己出手（丟的交給房主飛）
@@ -1104,10 +1107,12 @@ function coneHits(p, a, range, arc) {
   return out;
 }
 // list：誰可能被打到（foesOf(p)：人不在打架那間就是空的）
-function segmentHits(list, x0, y0, x1, y1, w) {
+// stop：被石頭擋住停下的——停的地方後面不看粗細，粗的招才不會隔著柱子打到
+function segmentHits(list, x0, y0, x1, y1, w, stop) {
   const out = [], dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy || 1;
   for (const e of list) {
-    const v = W.viewPos(e), t = clamp(((v.x - x0) * dx + (v.y - y0) * dy) / L2, 0, 1);
+    const v = W.viewPos(e), k = ((v.x - x0) * dx + (v.y - y0) * dy) / L2, t = clamp(k, 0, 1);
+    if (stop && (k - 1) * Math.sqrt(L2) > e.r) continue;
     if (Math.hypot(v.x - (x0 + dx * t), v.y - (y0 + dy * t)) < w + e.r) out.push(e.id);
   }
   return out;

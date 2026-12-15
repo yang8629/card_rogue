@@ -164,6 +164,24 @@ function tileOpen(i, j) {
   return p < 0 || T.ps[p].gate == null || !!Run.rooms[T.ps[p].gate].revealed;
 }
 const floorAt = (x, y) => tileOpen(Math.floor(x / MT), Math.floor(y / MT));
+// 從 (x, y) 往 a 走多遠會碰到石頭牆或還沒碎的障礙物（最多 max）：只看中心線，擦邊算過得去；墓碑不算（玩家的直線招用，自己隊伍的墓碑不擋）
+function rayLen(room, x, y, a, max) {
+  const dx = Math.cos(a), dy = Math.sin(a);
+  let L = max;
+  for (const [px, py, r] of pillarsIn(room)) {
+    const b = (px - x) * dx + (py - y) * dy, c = (px - x) ** 2 + (py - y) ** 2 - r * r, q = b * b - c;
+    if (c > 0 && b > 0 && q > 0) L = Math.min(L, b - Math.sqrt(q));
+  }
+  // 一格一格走過去（腳下那一格不看：貼著牆站時中心會落在石頭格裡）
+  let i = Math.floor(x / MT), j = Math.floor(y / MT);
+  const si = dx > 0 ? 1 : -1, sj = dy > 0 ? 1 : -1, ti = Math.abs(MT / dx), tj = Math.abs(MT / dy);
+  let ni = dx ? ((i + (dx > 0)) * MT - x) / dx : Infinity, nj = dy ? ((j + (dy > 0)) * MT - y) / dy : Infinity;
+  for (let t = Math.min(ni, nj); t < L; t = Math.min(ni, nj)) {
+    if (ni < nj) { i += si; ni += ti; } else { j += sj; nj += tj; }
+    if (!tileOpen(i, j)) return t;
+  }
+  return L;
+}
 // 圓（x, y, r）碰到石頭格的最深那一格：回傳要往哪推多少（沒碰到回傳 null）
 function tilePush(x, y, r) {
   let best = null;

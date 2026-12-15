@@ -666,6 +666,31 @@ function eliteRoom(team = ['blade']) {
   ok('單人（一個人）拿牌、商店、寶石 300 次：給隊友的牌、幫隊友寶石一次都不出；多人照舊會出', one.every(r => !r.cards && !r.gems) && multi.cards > 0 && multi.gems > 0, JSON.stringify({ one, multi }));
 }
 
+// 20b. 石頭、柱子擋玩家的直線招（line、fly）：柱子後面打不到、前面打得到、粗的招也一樣；墓碑不擋；碎掉就打得到；牆外打不到；扇形照舊
+{
+  const { G, W } = start(['gunner']); goto(G, 'boss'); step(G, 1.5);
+  const p = W.players[0], r = G.fightRoom(), hits = G.vm('shapeHits'), lenOf = G.vm('lenOf'), i = 0, [px, py, pr] = G.vm('pillarsIn')(r).find(c => c[3] === i);
+  W.enemies = []; W.boss = null; W.pending = []; W.stones = [];
+  const base = { range: 400, width: 12 }, line = Object.assign({ shape: 'line' }, base), fly = Object.assign({ shape: 'fly' }, base), fat = Object.assign({}, line, { width: 60 }), fan = { shape: 'fan', range: 400, arc: 1 };
+  Object.assign(p, { x: px - pr - 120, y: py, inv: 99 });
+  const at = (x, y) => { const e = G.vm('spawnEnemy')('mite', x, y); Object.assign(e, { x, y, spawnT: 0 }); return e; };
+  const near = at(px - pr - 50, py), far = at(px + pr + 30, py), got = (d, a = 0) => { const L = hits(p, d, a); return [near, far].map(e => +L.includes(e.id)).join(''); };
+  ok('柱子前面的打得到、後面的打不到（直線、飛出去、很粗的）', [line, fly, fat].every(d => got(d) === '10'), [line, fly, fat].map(d => got(d)).join(','));
+  ok('直線停在柱子表面（畫面照同一個長度畫）', Math.abs(lenOf(p, line, 0) - 120) < 0.5, lenOf(p, line, 0).toFixed(1));
+  ok('斬彈也一樣：柱子後面的子彈斬不到', G.vm('inShape')(p, line, 0, { x: near.x, y: py, r: 6 }) && !G.vm('inShape')(p, line, 0, { x: far.x, y: py, r: 6 }));
+  ok('扇形照舊不看柱子', got(fan) === '11', got(fan));
+  const dy = pr + 1; p.y = py - dy; near.y = far.y = py - dy;
+  ok('擦邊算過得去', got(line) === '11', got(line));
+  p.y = near.y = far.y = py; r.broke = [i];
+  ok('柱子碎掉後打得到', got(line) === '11', got(line));
+  W.stones = [{ id: 1, slot: 1, rm: r.id, x: px, y: py, r: 30, t: 1, life: 9 }];
+  ok('自己隊伍的墓碑不擋', got(line) === '11', got(line));
+  W.stones = []; r.broke = [];
+  const m = G.vm('roomMid')(r); Object.assign(p, { x: m.x, y: m.y });   // 朝左一直射：停在石頭牆，不出牆外
+  const L = lenOf(p, { shape: 'line', range: 3000 }, Math.PI), wx = p.x - L;
+  ok('碰到石頭牆就停', L < 3000 && !G.vm('floorAt')(wx - 1, p.y) && G.vm('floorAt')(wx + 1, p.y), Math.round(L));
+}
+
 // 21. 練習木樁：每層起點一根；打中照常（扣血、上毒），不算進統計、不給經驗；每人的每秒傷害分開、5 秒沒打歸零；被推走彈回、打到 0 原地補滿
 {
   const { G, W, Run } = start(['blade', 'guard']), [p, q] = W.players, d = W.dummies[0], K = G.CFG.DUMMY, foes = G.vm('foesOf');
