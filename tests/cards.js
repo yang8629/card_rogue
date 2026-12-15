@@ -263,6 +263,15 @@ const MODE_TESTS = {
   ok('鏡像：照後面那張出，後面那張照常出', mir[0] === big && mir[1] === big && noMir[0] < big, `有 ${mir} 沒有 ${noMir}`);
   const behind = id => { const S = arena(), front = foe(S.G, 680, 500), back = foe(S.G, S.p.x - 45, 500); combo(S, [card(S.G, 'bigwrench'), card(S.G, id)], front); return Math.round(dmgOf(back)); };
   ok('倒影：照前面那張往背後出（背後的怪有倒影才挨打）', behind('backecho') > 0 && behind('dagger') === 0, `有 ${behind('backecho')} 沒有 ${behind('dagger')}`);
+  {   // 黃的一組每張照自己的方向：倒影接在第 2 張，背後的怪打得到、前面的只吃到其他張；倒影照抄融好的黃：兩段都打背後
+    const yel = (ids, tweak) => { const S = arena(), f = foe(S.G, S.p.x + 45, 500), b = foe(S.G, S.p.x - 45, 500), L = ids.map((id, i) => Object.assign(card(S.G, id), { e: [i ? 'Y' : '-', i < ids.length - 1 ? 'Y' : '-'] })); if (tweak) tweak(S.G, L);
+      S.Run.decks[1] = L; S.p.pile = []; S.p.act = null; const n0 = { f: dmgOf(f), b: dmgOf(b) }; let sw = 0;
+      for (let i = 0; i < 50; i++) { S.G.stepPlayer(S.p, { mx: 0, my: 0, lmb: i < 3, lmbP: i === 0, aim: 0, ax: S.p.x + 200, ay: 500 }, DT); S.G.worldUpdate(DT); if (S.p.act && S.p.act.segs) sw = Math.max(sw, S.p.act.segs.length); }
+      return { f: Math.round(dmgOf(f) - n0.f), b: Math.round(dmgOf(b) - n0.b), n: sw }; };
+    const mid = yel(['thrust', 'backecho']), alone = yel(['thrust']), fused = yel(['thrust', 'backecho'], (G, L) => { const x = G.makeCard('thrust', []); x.e = ['Y', 'Y']; L[0].fu = [{ id: 'thrust', tr: [], col: 'Y' }]; });
+    ok('倒影接在黃的一組第 2 張：背後的怪打得到、前面的只吃到其他張', mid.n === 2 && mid.b > 0 && mid.b === mid.f && mid.f === alone.f && alone.b === 0, JSON.stringify({ mid, alone }));
+    ok('倒影照抄融好的黃：兩段都打背後', fused.n === 4 && fused.b === fused.f && fused.f > mid.f, JSON.stringify(fused));
+  }
   { const S = arena(), e = foe(S.G, 680, 500), d = combo(S, [card(S.G, 'echo'), card(S.G, 'echo')], e);
     ok('整副都是照抄的：不出手、不出錯', d.every(x => x === 0), d); }
   { const S = arena(), c = card(S.G, 'dagger'); S.Run.decks[1] = [c];

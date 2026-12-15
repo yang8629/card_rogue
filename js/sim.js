@@ -425,13 +425,13 @@ const ACT_APPLY = {
     if (G && G.charge) giveNear(p, o, 'cd', G.charge);
     if (String(m.key).startsWith('rmb') && gemStats(p.slot).fx.rmbStr) giveStr(p, Math.min(CFG.GEM.combo.rmbStrMax, got.length), p.slot);   // 合成（傷害＋右鍵）
   },
-  // 黃的一組打完：每隻怪吃組裡擊退最大的那張（hits：[[怪, 代號]]）
+  // 黃的一組打完：每隻怪吃組裡擊退最大的那張（hits：[[怪, 代號, 方向]]）
   kb(p, m) {
     if (!Array.isArray(m.hits)) return;
-    for (const [id, key] of m.hits.slice(0, 30)) {
+    for (const [id, key, a] of m.hits.slice(0, 30)) {
       const def = moveDef(p, key), e = enemyById(id);
       if (!def || !def.kb || !e || e === W.boss || e.dead) continue;
-      knockBack(e, def.kb, p, def.push ? +m.a || 0 : null);
+      knockBack(e, def.kb, p, def.push ? +a || 0 : null);
     }
   },
   lob(p, m) {
@@ -837,6 +837,8 @@ function chaseCard(p) {
 }
 // 準備結束 → 打出去（代號照準備的結果改：CARD_FX 的 prep.key；黃的一組每張都改）
 function releaseCard(p) { const act = p.act, P = CARD_FX[act.pf].prep; strikeBeat(p, act.keys.map(key => P.key(Object.assign({}, act, { key })))); }
+// 這一張往哪打：一組裡每張照自己的方向，倒影打背後、其他打前面（act.a 是第一張的方向）
+const segA = (act, def) => act.a + (!def.back !== !act.def.back ? Math.PI : 0);
 // 開始這一下：時間照組裡的牌算（打中的時間取最慢的；喘＝每張的喘加起來）；紅：準備動作變短、朝前一下打中的怪，打不到就踏過去
 function strikeBeat(p, keys) {
   const cb = p.combo, col = cb ? cb.cols[cb.i] : null;
@@ -863,9 +865,10 @@ function strikeBeat(p, keys) {
     if (d > 0) { const T = Math.max(hitAt, 0.06), go = Math.min(d, CFG.LINK.redStep); Object.assign(p.act, { moveT: T, vx: Math.cos(a) * go / T, vy: Math.sin(a) * go / T }); }
   }
   for (const sg of segs) {
-    runFx(sg.def, 'play', { p, def: sg.def, key: sg.key, a, act: p.act, o: p });
+    const q = segA(p.act, sg.def);
+    runFx(sg.def, 'play', { p, def: sg.def, key: sg.key, a, act: p.act, o: p });   // 腳步只照第一張的方向走
     report(p, { k: 'play', key: sg.key });
-    emitLocal({ k: 'act', s: p.slot, key: sg.key, a: +a.toFixed(2), x: Math.round(p.x), y: Math.round(p.y), col: col || 0 });
+    emitLocal({ k: 'act', s: p.slot, key: sg.key, a: +q.toFixed(2), x: Math.round(p.x), y: Math.round(p.y), col: col || 0 });
   }
   if (p.guardNext) { p.guardNext = 0; p.dInv = Math.max(p.dInv, CFG.CARD.parry); }   // 反擊架式（遺物）：只管被打中後的下一張
 }
@@ -888,19 +891,19 @@ function fireBeat(p, act) {
   for (const sg of order) {
     const key = finalKey(p, sg.key), def = moveDef(p, key);
     if (!def) continue;
-    const ev = { p, def, key, a: act.a, act, o: p, cb: 0 };
+    const a = segA(act, def), ev = { p, def, key, a, act, o: p, cb: 0 };
     runFx(def, 'start', ev);
     if (sg.bonus && LINK_BONUS[sg.bonus]) LINK_BONUS[sg.bonus].start(ev);
-    const ids = cardHit(p, key, def, act.a, true, ev.cb, group || fin ? Object.assign(group ? { nk: 1, g, ly: ly || undefined } : {}, fin ? { fin: 1 } : null) : null);
+    const ids = cardHit(p, key, def, a, true, ev.cb, group || fin ? Object.assign(group ? { nk: 1, g, ly: ly || undefined } : {}, fin ? { fin: 1 } : null) : null);
     for (const id of ids) {
       dealt[id] = (dealt[id] || 0) + def.dmg;
-      if (group && Math.abs(def.kb || 0) > Math.abs((kbs[id] || {}).kb || 0)) kbs[id] = { kb: def.kb, key };
+      if (group && Math.abs(def.kb || 0) > Math.abs((kbs[id] || {}).kb || 0)) kbs[id] = { kb: def.kb, key, a };
     }
     // 打中後再出手的那幾段（轉一圈、飛出去、多打一次）：排進 p.later，接下一下或衝刺都不會吃掉
     const base = key.replace(/~\d|[!*^%&<]|#\d/g, '');
-    def.parts.forEach((pt, i) => p.later.push({ t: pt.at, key: base + '.p' + i, a: act.a }));
+    def.parts.forEach((pt, i) => p.later.push({ t: pt.at, key: base + '.p' + i, a }));
   }
-  if (group && Object.keys(kbs).length) report(p, { k: 'kb', a: +act.a.toFixed(3), hits: Object.entries(kbs).map(([id, v]) => [+id, v.key]) });
+  if (group && Object.keys(kbs).length) report(p, { k: 'kb', hits: Object.entries(kbs).map(([id, v]) => [+id, v.key, +v.a.toFixed(3)]) });
   if (p.combo) { const ids = Object.keys(dealt); p.combo.tgt = ids.length ? +ids.reduce((x, y) => (dealt[y] > dealt[x] ? y : x)) : null; }
 }
 // 出手那一刻才定的代號：翻滾完的箭（&）、齊射搭著幾支（#）、掄擊鏟子上那隻多大（#）

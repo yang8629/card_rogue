@@ -2,17 +2,21 @@
 //   平靜的房間：電腦把能做的都做掉（runAuto：拿牌、遺物、融合、休息、商店），然後選一個門走（autoDoor：先走沒去過的，都去過就去王房）
 //   一半的機會去打開密室的裂牆
 //   印出：通關幾局、打多久、走過的房間、升到幾級、每人最後的牌組和遺物、每種牌翻到幾次、一招的統計（幾張、紅藍黃、斷招、打完一輪）
-//   node smoke.js [--n=5] [--team=blade,alch,guard] [--elite=lich] [--probe] [--growth]（--elite：每層的精英都換成這一隻，看打不打得過；--growth：每次升級選完印整副牌每秒傷害表）
+//   node smoke.js [--n=5] [--team=blade,alch,guard] [--elite=lich] [--probe] [--growth] [--build=good|random] [--react=0.3,0.5] [--miss=0.25]（--build：有湊 build／隨便選，見 build.js；--react：幾秒後才反應；--miss：每個危險有多少機會沒注意到；--elite：每層的精英都換成這一隻，看打不打得過；--growth：每次升級選完印整副牌每秒傷害表）
 //   電腦玩家怎麼打在 bot.js、打得怎樣的數字在 bot_stats.js
 'use strict';
-const { loadGame } = require('./load'), { makeBots } = require('./bot'), STAT = require('./bot_stats');
+const { loadGame } = require('./load'), { makeBots } = require('./bot'), { makeBuild } = require('./build'), STAT = require('./bot_stats');
 const args = Object.fromEntries(process.argv.slice(2).map(a => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v === undefined ? true : v]; }));
 const GROWTH = !!args.growth, PROBE = !!args.probe, N = Number(args.n || 5), TEAM = String(args.team || 'blade,alch,guard').split(','), DT = 1 / 60;
+
+const BUILD = args.build || '', HANDS = { react: args.react && String(args.react).split(',').map(Number), miss: Number(args.miss || 0) };
+if (HANDS.react && !(HANDS.react.length === 2 && HANDS.react.every(v => v >= 0))) throw new Error('--react 要兩個數字，例 --react=0.3,0.5');
+const DPS = {}, dpsAdd = (ch, k, v) => { const R = DPS[ch] = DPS[ch] || { f2: [], end: [] }; R[k].push(v); };   // 整副牌每秒傷害：進第 2 層時、最後
 
 // 平靜的房間：整理完就走；電腦全隊跟著第一個人走同一個門（人在不同房間要真人才測得出來）；一半機會先打開密室
 function calm(G, crack, p) {
   const { W } = G, r = G.roomOf(p);
-  for (const q of W.players) G.runAuto(q.slot);
+  for (const q of W.players) G.__build(q.slot);
   if (r.hidden && !r.revealed && crack) { const dp = G.crackPos(r); Object.assign(p, G.vm('clampTo')(r, dp.x, dp.y, 60)); G.applyAct(p, { k: 'crack' }); }
   const d = G.autoDoor(p);
   if (d === 'down') { Object.assign(p, G.vm('roomMid')(r)); G.applyAct(p, { k: 'down' }); return; }
@@ -66,6 +70,7 @@ for (let g = 0; g < N; g++) {
     const sm = O.smash; O.smash = (slot, op) => { const ok = sm(slot, op); if (ok) GM.smash++; return ok; };
     O.rest = (slot, op) => { const ok = rs(slot, op); if (ok) { FZ.rest[op.v]++; if (op.v === 'fuse') { FZ.at.rest++; col(op); } } return ok; }; }
   if (args.elite) for (const F of G.CFG.FLOORS) F.elites = [args.elite];
+  G.__build = BUILD ? makeBuild(G, BUILD) : G.runAuto;
   G.worldStart(TEAM.map((c, i) => ({ slot: i + 1, name: c, char: c })));
   if (GROWTH) for (const p of W.players) { growAt[p.slot] = 0; growRec(G, p.slot, 0); }
   for (const k in TELE0) delete TELE0[k];
@@ -131,11 +136,11 @@ for (let g = 0; g < N; g++) {
       if (L.length < q.chain && giver) { L.push(giver.char); (RALLY[giver.char] = RALLY[giver.char] || { given: 0, used: 0 }).given++; } } };
     W.onLocalFx = ev => { if (ev.k === 'chainGo') { const L = pool[ev.s] || []; for (const x of L.splice(0, ev.n)) if (x !== 'self') (RALLY[x] = RALLY[x] || { given: 0, used: 0 }).used++; } };
     W.__chainSync = sync; }
-  const stat = STAT.attach(G), bot = makeBots(G), crack = g % 2 === 0;
+  const stat = STAT.attach(G), bot = makeBots(G, HANDS), crack = g % 2 === 0;
   let t = 0, route = '', lastRoom = -1, lastFloor = -1, eliteNow = null;
   while (W.mode === 'fight' && t < 1500) {
     const lead = W.players.find(q => !q.gone) || W.players[0];
-    if (lead.room !== lastRoom || Run.floor !== lastFloor) { lastRoom = lead.room; if (Run.floor !== lastFloor) { route += (route ? '｜' : ''); lastFloor = Run.floor; } route += G.ROOM_KINDS[G.roomOf(lead).kind].mark; }
+    if (lead.room !== lastRoom || Run.floor !== lastFloor) { lastRoom = lead.room; if (Run.floor !== lastFloor) { if (lastFloor === 0) for (const q of W.players) dpsAdd(q.char, 'f2', G.vm('deckLap')(q.slot).dps); route += (route ? '｜' : ''); lastFloor = Run.floor; } route += G.ROOM_KINDS[G.roomOf(lead).kind].mark; }
     if (G.roomCalm(G.roomOf(lead)) && !lead.go && W.players.every(q => q.gone || q.room === lead.room)) calm(G, crack, lead);
     W.players.forEach(p => G.stepPlayer(p, bot(p, DT), DT));
     W.__chainSync();
@@ -167,6 +172,7 @@ for (let g = 0; g < N; g++) {
   times.push(t); routes.push(route); levels.push(`Lv${Run.lv + 1}`); deckN.push(Run.decks[1].length);
   ends.push(W.result ? `${W.result.floor + 1}層` : '超時');
   for (const p of W.players) {
+    dpsAdd(p.char, 'end', G.vm('deckLap')(p.slot).dps);
     const st = W.stats[p.slot], C = p.cstat, gc = G.vm('gemCount')(p.slot);
     EC.gold.push(Run.gold[p.slot] || 0); EC.relics.push(Run.relics[p.slot].length);
     GM.got.push(gc.bag + gc.on); GM.on.push(gc.on); GM.lit.push(gc.lit); GM.bag.push(gc.bag);
@@ -186,6 +192,7 @@ for (let g = 0; g < N; g++) {
 }
 console.log(`隊伍：${TEAM.join('＋')}，${N} 局：通關 ${wins}；平均 ${(times.reduce((a, b) => a + b, 0) / N).toFixed(0)} 秒；結束在：${ends.join(',')}`);
 console.log('走過的房間：' + routes.join('  '));
+for (const [ch, R] of Object.entries(DPS)) { const av = L => (L.length ? (L.reduce((a, b) => a + b, 0) / L.length).toFixed(0) : '－'); console.log(`選牌 ${BUILD || '預設'}（${ch}）：整副牌每秒傷害 最後 ${av(R.end)}、剛進第 2 層 ${av(R.f2)}（${R.f2.length} 局）；每局被打 ${STAT.hurtOf(ch, N).toFixed(1)} 下`); }
 if (bossLeft.length) console.log('輸在王戰時王還剩：' + bossLeft.join(' '));
 console.log('王房／精英房（每局，打幾秒／全隊掉血）：' + Object.entries({ boss: '王房', elite: '精英房' }).map(([k, n]) => `${n} 平均 ${(HARD[k].reduce((a, b) => a + b[0], 0) / N).toFixed(0)} 秒／${(HARD[k].reduce((a, b) => a + b[1], 0) / N).toFixed(0)} 血（${HARD[k].map(x => x[0].toFixed(0) + '/' + x[1].toFixed(0)).join(' ')}）`).join('；'));
 console.log(`人數難度：一般戰鬥場上平均 ${(FIELD.n / Math.max(1, FIELD.frames)).toFixed(1)} 隻、每人身邊 250 內平均 ${(FIELD.near / Math.max(1, FIELD.pf)).toFixed(2)} 隻；王房每人掉血（每局）${(HARD.boss.reduce((a, b) => a + b[1], 0) / N / TEAM.length).toFixed(0)}`);
@@ -198,7 +205,7 @@ console.log(`最後升到：${levels.join(' ')}；1P 最後幾張牌：${deckN.j
 console.log('最後一局的牌組：');
 console.log(lastDecks);
 // 每一局最後的牌組存給 value.js 算「整副牌打一輪」：這次有的角色整個換掉，別的隊伍跑過的角色留著
-{ const fs = require('fs'), path = require('path'), F = path.join(__dirname, 'out', 'smoke_decks.json'); let o = {};
+if (!BUILD) { const fs = require('fs'), path = require('path'), F = path.join(__dirname, 'out', 'smoke_decks.json'); let o = {};
   try { o = JSON.parse(fs.readFileSync(F, 'utf8')); } catch (e) { }
   Object.assign(o, deckJson); fs.mkdirSync(path.dirname(F), { recursive: true }); fs.writeFileSync(F, JSON.stringify(o)); }
 console.log('翻到幾次（全部局加起來）：' + Object.entries(played).sort((a, b) => b[1] - a[1]).map(([id, n]) => `${G0.CARDS[id].name} ${n}`).join('、'));

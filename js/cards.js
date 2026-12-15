@@ -517,7 +517,8 @@ function peekCards(p, n) {
       if (!t.card) break;
       const back = t.via && CARDS[t.via.id].back ? '<' : '';
       seq.push({ base: 'c' + t.card.u, back, def: cardDef(t.card), col: t.col, bonus: t.bonus, top: t });
-      (t.card.fu || []).forEach((f, j) => seq.push({ base: `c${t.card.u}+${j}`, back: '', def: cardDef(f), col: f.col[0], top: null }));
+      let turn = back;   // 倒影照抄融好的牌：跟第一段同一下出（黃）的也打背後
+      (t.card.fu || []).forEach((f, j) => { if (f.col[0] !== 'Y') turn = ''; seq.push({ base: `c${t.card.u}+${j}`, back: turn, def: cardDef(f), col: f.col[0], top: null }); });
     }
     let beat = 0;
     for (const sg of seq) { if (sg.col && sg.col !== 'Y') beat++; sg.beat = beat; }
@@ -557,7 +558,7 @@ function deckLap(slot) {
       t += H * (b.col === 'R' ? CFG.LINK.redWind : 1) + D.reduce((s, d) => s + d.cancel, 0) - H + (hold ? K.holdT : 0);
       for (const d of D) if (hasFx(d, 'nock')) nock = Math.min(K.nockMax, nock + 1);   // 同一下先搭再射（FIRE_ORDER）
       for (const d of D) {
-        if (hasFx(d, 'nock')) continue;
+        if (hasFx(d, 'nock') || !d.back !== !D[0].back) continue;   // 一組裡朝另一邊打的（倒影）打不到同一隻
         let m = mul;
         if (hasFx(d, 'volley') && nock) { m *= 1 + K.volleyHit * nock; nock = 0; }
         for (const x of [d, ...(d.parts || [])]) dmg += (x.dmg > 0 ? x.dmg : 0) * m + (x.poison ? x.poison * 3 : 0);

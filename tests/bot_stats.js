@@ -90,4 +90,6 @@ function print(N, G0) {
       + (R.sp ? `；掄擊砸地鏟著怪打的 ${pc(R.spHeld, R.sp)}（${R.sp} 次）、鏟起小怪（沒被鏟死）後有用到它們 ${pc(R.scUse, R.sc)}（鏟 ${R.sc} 次）` : ''));
   }
 }
-module.exports = { attach, print };
+// 每局被打幾下（一般房＋王房）
+const hurtOf = (ch, N) => Object.values(REC[ch] || {}).reduce((s, R) => s + R.hurt, 0) / N;
+module.exports = { attach, print, hurtOf };

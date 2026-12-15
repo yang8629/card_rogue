@@ -17,11 +17,16 @@ const STYLE = {
   alch: { far: 1, want: () => 255 }, gunner: { far: 1, want: () => 235 },
 };
 
-function makeBots(G) {
+// opt：react [最快, 最慢] 幾秒反應；miss 每個危險有多少機會沒注意到（從準備到打完整個不躲）
+function makeBots(G, opt = {}) {
+  const react = opt.react || REACT, miss = opt.miss || 0;
   const { W, CFG, CHARS, ENEMIES, BOSSES, dist, angTo, angDiff } = G;
   const F = {}; for (const k of ['tileHit', 'floorAt', 'pillarsIn', 'pathAngle', 'roomOrg', 'peekCards', 'rmbDef', 'gemStats', 'nearOrbs', 'solids', 'deckOf', 'comboBlue', 'breathing', 'rooted', 'rayLen', 'roomOf']) F[k] = G.vm(k);
   const SIM = G.vm('SHAPE_SIM'), A = CFG.ARENA, D = CFG.PLAYER.dash, K = CFG.CARD, rnd = (a, b) => a + Math.random() * (b - a);
-  const mem = {}, vel = new WeakMap(), born = new WeakMap(), grids = {};
+  const mem = {}, vel = new WeakMap(), born = new WeakMap(), grids = {}, winds = new WeakMap();
+  // 同一招的編號：準備時發一個，衝出去、射出去還是同一個（沒注意到就整招沒注意到）
+  let windN = 0;
+  const windOf = (e, at) => { let v = winds.get(e); if (!v || (at != null && Math.abs(v.at - at) > 0.06)) winds.set(e, v = { at, k: 'w' + ++windN }); return v.k; };
   let frameT = -1, FT = [];
 
   // ---------- 地形 ----------
@@ -59,28 +64,28 @@ function makeBots(G) {
     for (const c of W.tele) if (!c.boom || W.enemies.some(e => e.id === c.boom && !e.dead)) add({ k: 'c', id: 'c' + c.id, x: c.x, y: c.y, R: c.r + R * 0.5 + 8, T: c.dur - c.t, dmg: c.dmg, at: now - c.t });
     for (const b of W.eb) {
       let v = born.get(b);
-      if (!v) { const sp = Math.hypot(b.vx, b.vy), a = Math.atan2(b.vy, b.vx); let d = 0; while (d < 700 && F.floorAt(b.x + Math.cos(a) * d, b.y + Math.sin(a) * d)) d += 20; born.set(b, v = { at: now, end: now + d / sp, id: 'b' + now.toFixed(2) }); }   // 同一批子彈算同一次反應
-      add({ k: 'm', id: v.id, x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: b.r + R * 0.8 + 5, t0: 0, t1: Math.min(b.life, v.end - now), dmg: b.dmg, at: v.at, bul: 1 });
+      if (!v) { const sp = Math.hypot(b.vx, b.vy), a = Math.atan2(b.vy, b.vx); let d = 0; while (d < 700 && F.floorAt(b.x + Math.cos(a) * d, b.y + Math.sin(a) * d)) d += 20; const from = b.from && W.enemies.find(e => e.id === b.from); born.set(b, v = { at: now, end: now + d / sp, id: 'b' + now.toFixed(2), mk: from && winds.has(from) ? windOf(from) : null }); }   // 同一批子彈算同一次反應
+      add({ k: 'm', id: v.id, mk: v.mk, x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: b.r + R * 0.8 + 5, t0: 0, t1: Math.min(b.life, v.end - now), dmg: b.dmg, at: v.at, bul: 1 });
     }
     for (const e of G.allEnemies()) {
       if (e === W.boss || e.stun > 0 || (e.held && !e.held.pin)) continue;
-      const T = ENEMIES[e.type], at = now - e.t, id = e.id + ':' + at.toFixed(1), body = e.r + R + 5;
+      const T = ENEMIES[e.type], at = now - e.t, id = e.id + ':' + at.toFixed(1), body = e.r + R + 5, mk = ['wind', 'aim', 'slash'].includes(e.st) ? windOf(e, at) : winds.has(e) ? windOf(e) : null;
       if (T.ai === 'charge') {
-        if (e.st === 'wind') fly(e, e.a, T.dashSpeed, body, T.wind - e.t, T.wind - e.t + T.dashTime, T.dmg, at, { id, w: e.t >= T.wind * 0.7 ? 1 : 0.35 });
-        else if (e.st === 'act') fly(e, e.a, T.dashSpeed, body, 0, T.dashTime - e.t, T.dmg, -9);
+        if (e.st === 'wind') fly(e, e.a, T.dashSpeed, body, T.wind - e.t, T.wind - e.t + T.dashTime, T.dmg, at, { id, mk, w: e.t >= T.wind * 0.7 ? 1 : 0.35 });
+        else if (e.st === 'act') fly(e, e.a, T.dashSpeed, body, 0, T.dashTime - e.t, T.dmg, -9, { mk });
       } else if (T.ai === 'ram') {
         const len = () => Math.min(T.ramMax, wallDist(e.x, e.y, e.a, 1300) / T.ramSpeed);
-        if (e.st === 'wind') fly(e, e.a, T.ramSpeed, body, T.aimT - e.t, T.aimT - e.t + len(), T.dmg, at, { id, w: e.t >= T.aimT * T.lock ? 1 : 0.35 });
-        else if (e.st === 'act') fly(e, e.a, T.ramSpeed, body, 0, len(), T.dmg, -9);
+        if (e.st === 'wind') fly(e, e.a, T.ramSpeed, body, T.aimT - e.t, T.aimT - e.t + len(), T.dmg, at, { id, mk, w: e.t >= T.aimT * T.lock ? 1 : 0.35 });
+        else if (e.st === 'act') fly(e, e.a, T.ramSpeed, body, 0, len(), T.dmg, -9, { mk });
       } else if (T.ai === 'spit') {
-        if (e.st === 'wind') for (const k of [0, 0.2]) fly(e, e.a, T.bulletSpeed, 6 + R * 0.8 + 5, T.wind - e.t + k, 9, T.dmg, at, { id, w: e.t >= T.wind * 0.75 ? 1 : 0.35, bul: 1 });
+        if (e.st === 'wind') for (const k of [0, 0.2]) fly(e, e.a, T.bulletSpeed, 6 + R * 0.8 + 5, T.wind - e.t + k, 9, T.dmg, at, { id, mk, w: e.t >= T.wind * 0.75 ? 1 : 0.35, bul: 1 });
       } else if (T.ai === 'shield') {
-        if (e.st === 'wind') add({ k: 'f', id, x: e.x, y: e.y, R: T.reach + R + 14, a: e.a, half: T.swing / 2 + 0.1, turn: T.atkTurn, T: T.wind - e.t, dmg: T.dmg, at });
+        if (e.st === 'wind') add({ k: 'f', id, mk, x: e.x, y: e.y, R: T.reach + R + 14, a: e.a, half: T.swing / 2 + 0.1, turn: T.atkTurn, T: T.wind - e.t, dmg: T.dmg, at });
       } else if (T.ai === 'hook') {
         const hook = (o, t0, more) => fly(o, e.a, T.hookSpeed, R + 15, t0, t0 + (T.hookLen - (e.st === 'hook' ? e.hd : 0)) / T.hookSpeed, T.slash, at, more);
-        if (e.st === 'aim') hook(e, T.aimT - e.t, { id, w: e.t >= T.aimT * 0.7 ? 1 : 0.35, los: 1 });
-        else if (e.st === 'hook' && e.tx) hook({ x: e.tx, y: e.ty }, 0, { at: -9, los: 1 });
-        else if (e.st === 'slash') add({ k: 'f', id, x: e.x, y: e.y, R: T.slashR + R + 8, a: e.a, half: T.swing / 2 + 0.1, turn: 0, T: T.slashWind - e.t, dmg: T.slash, at });
+        if (e.st === 'aim') hook(e, T.aimT - e.t, { id, mk, w: e.t >= T.aimT * 0.7 ? 1 : 0.35, los: 1 });
+        else if (e.st === 'hook' && e.tx) hook({ x: e.tx, y: e.ty }, 0, { mk, at: -9, los: 1 });
+        else if (e.st === 'slash') add({ k: 'f', id, mk, x: e.x, y: e.y, R: T.slashR + R + 8, a: e.a, half: T.swing / 2 + 0.1, turn: 0, T: T.slashWind - e.t, dmg: T.slash, at });
       }
       if ((T.ai === 'hook' || T.ai === 'brood') && e.st === 'move' && e.cd < 0.3) fly(e, 0, 0, body + 3, Math.max(0, e.cd), 1, T.dmg, -9, { w: 0.6 });   // 碰到就痛的精英
     }
@@ -88,11 +93,11 @@ function makeBots(G) {
     if (b && b.hp > 0 && !b.under) {
       const B = BOSSES[b.kind], m = b.m, big = G.vm('bossHit("big")');
       if (!(m && m.id === 'pounce' && m.st !== 'rec')) fly(b, b.a, m ? 0 : B.speed, b.r + R + 4, 0, 1, B.touch, -9);   // 身體碰到
-      if (m && m.id === 'sweep' && m.st === 'wind') add({ k: 'f', id: 'sweep' + (now - m.t).toFixed(1), x: b.x, y: b.y, R: m.r + R + 8, a: m.a, half: m.arc / 2 + 0.1, turn: 0, T: 0.8 - m.t, dmg: big, at: now - m.t });
+      if (m && m.id === 'sweep' && m.st === 'wind') add({ k: 'f', id: 'sweep' + (now - m.t).toFixed(1), mk: windOf(b, now - m.t), x: b.x, y: b.y, R: m.r + R + 8, a: m.a, half: m.arc / 2 + 0.1, turn: 0, T: 0.8 - m.t, dmg: big, at: now - m.t });
       if (m && m.id === 'charge') {
         const body = b.r + R + 12, len = Math.min(720, wallDist(b.x, b.y, m.a, 720)) / 950;
-        if (m.st === 'wind') fly(b, m.a, 950, body, 0.6 - m.t, 0.6 - m.t + len, big, now - m.t, { id: 'charge' + (now - m.t).toFixed(1), w: m.t >= 0.35 ? 1 : 0.35 });
-        else if (m.st === 'dash') fly(b, m.a, 950, body, 0, (720 - m.go) / 950, big, -9);
+        if (m.st === 'wind') fly(b, m.a, 950, body, 0.6 - m.t, 0.6 - m.t + len, big, now - m.t, { id: 'charge' + (now - m.t).toFixed(1), mk: windOf(b, now - m.t), w: m.t >= 0.35 ? 1 : 0.35 });
+        else if (m.st === 'dash') fly(b, m.a, 950, body, 0, (720 - m.go) / 950, big, -9, { mk: windOf(b) });
       }
     }
     return FT;
@@ -101,7 +106,9 @@ function makeBots(G) {
   function seen(p, b, face) {
     const arc = CHARS[p.char].shieldArc;
     return threats().filter(t => {
-      if (t.at >= 0) { const d = b.react.get(t.id) || (b.react.set(t.id, rnd(...REACT)), b.react.get(t.id)); if (W.t - t.at < d) return false; }
+      const mk = miss && (t.mk || t.id);
+      if (mk) { if (!b.miss.has(mk)) b.miss.set(mk, Math.random() < miss); if (b.miss.get(mk)) return false; }
+      if (t.at >= 0) { const d = b.react.get(t.id) || (b.react.set(t.id, rnd(...react)), b.react.get(t.id)); if (W.t - t.at < d) return false; }
       if (t.bul && arc && Math.abs(angDiff(face, Math.atan2(t.y - p.y, t.x - p.x))) < arc / 2 * 0.9) return false;
       return !(t.los && !clear(t.x, t.y, p.x, p.y));
     });
@@ -148,9 +155,10 @@ function makeBots(G) {
   // 一下（一張或黃的一組）：打得到多遠（加上怪的半徑才是離中心）、太近打不到的距離、幾秒後打中
   function beatInfo(defs) {
     if (!defs.length) return null;
-    const o = { reach: Infinity, min: 0, hitAt: Math.max(...defs.map(d => d.hitAt || 0)), dur: defs.reduce((s, d) => s + d.cancel, 0), defs };
+    const o = { reach: Infinity, min: 0, hitAt: Math.max(...defs.map(d => d.hitAt || 0)), dur: defs.reduce((s, d) => s + d.cancel, 0), defs, back: defs[0].back ? 1 : 0 };   // 面向哪邊照第一張：第一張是倒影才轉身
     const shoots = d => d.shape === 'lob' || d.shot, mixed = defs.some(shoots);   // 瓶子、箭跟近身的牌同一下出：照遠的那幾張算
     for (const d of defs) {
+      if (!d.back !== !o.back) continue;   // 朝另一邊打的，不管這隻
       if (G.hasFx(d, 'nock')) { o.nock = 1; continue; }
       if (mixed && !shoots(d)) continue;
       const full = d.hold ? 1 + K.holdRange : 1, r = d.shape === 'lob' ? d.range + d.r * 0.5 : d.shape === 'circle' ? (d.reach || 0) + d.range * full : d.range * full;
@@ -158,7 +166,6 @@ function makeBots(G) {
       if (d.shape === 'circle') o.min = Math.max(o.min, (d.reach || 0) - d.range);
       if (d.hold) o.hold = d.hold;
       if (d.stance) o.stance = d.stance;
-      if (d.back) o.back = 1;
       if (d.shape === 'lob') { o.lob = 1; o.fly = (d.fly || 0) + (d.fuse || 0); }
       if (d.shot) o.shot = 1;
       if (SIM[d.shape].len) o.seg = 1;
@@ -317,7 +324,7 @@ function makeBots(G) {
     for (const e of G.allEnemies()) { const v = vel.get(e); if (!v) { vel.set(e, { x: e.x, y: e.y, vx: 0, vy: 0 }); continue; } const dx = e.x - v.x, dy = e.y - v.y; if (Math.hypot(dx, dy) > 40) { v.vx = v.vy = 0; } else { v.vx += (dx / dt - v.vx) * 0.2; v.vy += (dy / dt - v.vy) * 0.2; } v.x = e.x; v.y = e.y; }
   }
   return function step(p, dt) {
-    const b = mem[p.slot] || (mem[p.slot] = { side: p.slot % 2 ? 1 : -1, react: new Map(), n: p.slot, wait: 0, plan: null });
+    const b = mem[p.slot] || (mem[p.slot] = { side: p.slot % 2 ? 1 : -1, react: new Map(), miss: new Map(), n: p.slot, wait: 0, plan: null });
     const inp = { mx: 0, my: 0, dash: false, lmb: false, rmb: false, aim: p.aim, ax: p.aimX, ay: p.aimY };
     track(dt);
     if (p.down || p.gone || p.room !== W.room || !G.fightRoom()) { b.plan = null; b.wait = 0; return inp; }
@@ -330,7 +337,7 @@ function makeBots(G) {
     const hitT = holding ? t || holding : t && canHit(p, t, n, far) ? t : es.filter(e => canHit(p, e, n, far)).sort((x, y) => dist(x, p) - dist(y, p))[0] || null;
     const face = hitT || t;
     if (face) {
-      const q = n.lob ? ahead(face, n.hitAt + n.fly) : ahead(face, n.hitAt * 0.8), k = n.back ? -1 : 1;
+      const q = n.lob ? ahead(face, n.hitAt + n.fly) : ahead(face, n.hitAt * 0.8), now = p.act && p.act.segs && !p.act.done ? p.act.segs[0].def : n, k = now.back ? -1 : 1;   // 瓶子打出去那一刻才看瞄哪裡：這一下還沒出手，先不要轉去瞄下一下
       inp.ax = p.x + (q.x - p.x) * k; inp.ay = p.y + (q.y - p.y) * k; inp.aim = Math.atan2(inp.ay - p.y, inp.ax - p.x);
     }
     const inv = Math.max(p.inv, p.dInv), v = CHARS[p.char].speed * (1 + F.gemStats(p.slot).speed), v0 = F.rooted(p) ? 0 : v * (CHARS[p.char].passive.noSlow ? 1 : CFG.PLAYER.actSlow);

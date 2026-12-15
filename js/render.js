@@ -1218,7 +1218,7 @@ function drawSlash(ctx, p, e0, anim) {
   // 直線、刀光碰到石頭的那一刻冒火花（迴旋鏢的回程從那裡飛回來，不再冒）；每台電腦照同一張地圖自己算，長度一樣
   if (D.stopT && !anim.stopped && anim.t >= D.stopT(def)) {
     anim.stopped = 1;
-    if (!def.back) for (const off of def.dirs || [0]) { const q = anim.a + off, L = len(q); if (L < def.range) Fx.block(e.x + Math.cos(q) * L, e.y + Math.sin(q) * L); }
+    if (!(D.ret && def.back)) for (const off of def.dirs || [0]) { const q = anim.a + off, L = len(q); if (L < def.range) Fx.block(e.x + Math.cos(q) * L, e.y + Math.sin(q) * L); }
   }
   anim = Object.assign({}, anim, { len });
   ctx.globalCompositeOperation = 'lighter';
@@ -1229,7 +1229,7 @@ function drawSlash(ctx, p, e0, anim) {
 }
 // 往 q 這一道畫多長：戰鬥中照判定（碰到石頭就停），融合台試演沒有 len
 const animLen = (anim, def, q) => (anim.len ? anim.len(q) : def.range);
-// stopT：幾秒後到盡頭（碰到石頭冒火花）
+// stopT：幾秒後到盡頭（碰到石頭冒火花）；ret：back 是飛回來的（其他形狀的 back 是倒影：打向背後）
 // 每個形狀的刀光（e：畫在身體高度的出手點；e0：腳底）；thrust：武器往前刺、不跟著刀光掃（weaponPose）；丟的沒有刀光（瓶子另外畫）
 const sweep = (ctx, e, e0, anim, def, col) => { const sw = swingInfo(anim, def); if (sw.fade > 0) swingArc(ctx, e.x, e.y, sw, def, col); };
 const SHAPE_DRAW = {
@@ -1268,7 +1268,7 @@ const SHAPE_DRAW = {
       }
     }
   } },
-  fly: { stopT: def => def.dur, slash(ctx, e, e0, anim, def, col) {
+  fly: { ret: 1, stopT: def => def.dur, slash(ctx, e, e0, anim, def, col) {
     const life = def.dur + 0.08, k = clamp(anim.t / def.dur, 0, 1), fade = clamp(1 - (anim.t - def.dur) / 0.08, 0, 1);
     if (anim.t < life) for (const off of def.dirs || [0]) {
       const q = anim.a + off, d = (def.back ? 1 - k : k) * animLen(anim, def, q), x = e.x + Math.cos(q) * d, y = e.y + Math.sin(q) * d;
