@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>試玩頁：前一張決定打在哪裡</title>
+<!-- 新接法的試玩頁（規格：docs/開發規劃.md「新接法」第 1 關）。單獨一頁，遊戲裡沒有連結；牌的數字和打不打得到直接用遊戲的 js/ -->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: grid; grid-template: "stage side" 1fr "deck deck" auto / 1fr 300px; background: #120d09; color: #e8dcc6; font: 14px/1.5 "PingFang TC", "Microsoft JhengHei", sans-serif; overflow: hidden; user-select: none; -webkit-user-select: none; }
+  #stage { grid-area: stage; position: relative; min-width: 0; min-height: 0; }
+  #cv { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+  #side { grid-area: side; padding: 12px 14px; background: #1b140e; border-left: 1px solid #3a2d20; overflow-y: auto; }
+  #deck { grid-area: deck; padding: 10px 14px 12px; background: #1b140e; border-top: 1px solid #3a2d20; }
+  h3 { margin: 12px 0 4px; font-size: 13px; color: #b9a88c; font-weight: 700; } h3:first-child { margin-top: 0; }
+  button { font: inherit; color: #e8dcc6; background: #2b231c; border: 1px solid #4a3e32; border-radius: 4px; padding: 3px 9px; cursor: pointer; }
+  button:hover { border-color: #b9a88c; } button.on { background: #e8dcc6; color: #1b140e; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  label.sl { display: grid; grid-template-columns: 92px 1fr 40px; gap: 6px; align-items: center; } input[type=range] { width: 100%; accent-color: #e8dcc6; }
+  table { width: 100%; border-collapse: collapse; } td, th { padding: 1px 2px; text-align: right; font-weight: 400; font-variant-numeric: tabular-nums; } td:first-child, th:first-child { text-align: left; } th { color: #8f8069; font-size: 12px; }
+  .big { font-size: 22px; font-weight: 800; }
+  #track { position: relative; overflow-x: auto; padding: 2px 0 4px; margin-top: 8px; }
+  #cards { display: flex; width: max-content; }
+  .c { position: relative; width: 126px; height: 92px; margin-right: 34px; flex: none; background: #2b231c; border: 1px solid #4a3e32; border-radius: 4px; padding: 6px 18px; text-align: center; cursor: grab; }
+  .c b { font-size: 16px; display: block; } .c small { color: #8f8069; display: block; }
+  .c .end { position: absolute; top: 0; bottom: 0; width: 14px; padding: 0; border: 0; border-radius: 3px; } .c .end.l { left: 0; } .c .end.r { right: 0; }
+  .c .x { position: absolute; top: 2px; right: 17px; padding: 0 4px; border: 0; background: none; color: #8f8069; }
+  .c .lv { display: flex; justify-content: center; align-items: center; gap: 5px; margin-top: 4px; white-space: nowrap; } .c .lv button { padding: 0 5px; line-height: 18px; }
+  .c.now { outline: 2px solid #e8dcc6; } .c.drag { opacity: .4; } .c.dropL::before, .c.dropR::before { content: ""; position: absolute; top: -2px; bottom: -2px; width: 4px; background: #e8dcc6; } .c.dropL::before { left: -20px; } .c.dropR::before { right: -20px; }
+  .j { position: absolute; left: calc(100% + 1px); top: 30px; width: 33px; text-align: center; font-size: 11px; line-height: 14px; font-weight: 700; } .j i { display: block; height: 4px; margin-bottom: 2px; }
+  .c.empty { background: none; border: 2px dashed #4a3e32; color: #6d604e; cursor: default; padding-top: 34px; }
+  #frames { position: relative; } .f { position: absolute; height: 20px; border: 2px solid; border-top: 0; border-radius: 0 0 5px 5px; font-size: 12px; line-height: 17px; text-align: center; white-space: nowrap; overflow: hidden; }
+  .tip { color: #8f8069; font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="cv"></canvas></div>
+<div id="side">
+  <h3>怪</h3><div class="row" id="lay"></div>
+  <h3>打中幾隻</h3><div id="stat"></div>
+  <h3>可以調的</h3><div id="tune"></div>
+  <h3>新的路從哪裡開始</h3><div class="row" id="from"></div>
+  <p><button id="reset">全部還原</button></p>
+  <p class="tip">WASD 走、空白鍵衝刺、按住左鍵一直出牌。放開 1.5 秒從第一張重來。</p>
+</div>
+<div id="deck">
+  <div class="row" id="add"></div>
+  <div id="track"><div id="cards"></div><div id="frames"></div></div>
+</div>
+<script src="../js/config.js"></script>
+<script src="../js/chars.js"></script>
+<script src="../js/sim.js"></script>
+<script src="../js/cards.js"></script>
+<script src="../js/gems.js"></script>
+<script src="../js/relics.js"></script>
+<script src="../js/floor.js"></script>
+<script src="../js/terrain.js"></script>
+<script src="../js/enemies.js"></script>
+<script src="../js/boss.js"></script>
+<script>
+'use strict';
+const Lab = (() => {
+  const IDS = ['dig', 'spade', 'dirt', 'stomp', 'trench', 'dspade', 'swing', 'smash'], FX = ['knock', 'pull', 'twice'];   // 特性只做推、拉、多打一次
+  const COL = { R: { n: '一路', c: '#E5484D' }, Y: { n: '集中', c: '#FFC93D' }, B: { n: '散開', c: '#4FA3FF' } };
+  const WORLD = { w: 1100, h: 560 }, HOME = { x: 250, y: 280 }, END_PAUSE = 0.3, RESET = 1.5, RED_GAP = 0.06, RESPAWN = 1, DEG = Math.PI / 180;
+  const TUNE = { small: { n: '紅藍 大小', v: 0.8, a: 0.3, b: 1.2 }, smallD: { n: '紅藍 傷害', v: 0.6, a: 0.1, b: 1 }, big: { n: '黃 大小', v: 0.9, a: 0.6, b: 2 }, bigD: { n: '黃 傷害', v: 1.3, a: 0.5, b: 2.5 }, out: { n: '藍 移多遠', v: 0.4, a: 0, b: 2 }, hp: { n: '小怪血量', v: 80, a: 20, b: 300, step: 10 } };
+  const OUT = { line: 80, round: 60 };   // 藍往外移：直線和砸地從盡頭移 80、揮砍和一圈在 3 個點再往外 60（拉桿是倍率，兩種一起變）
+  const LAYS = {
+    row: { n: '一排 8 隻', at: () => Array.from({ length: 8 }, (_, i) => [HOME.x + 90 + i * 44, HOME.y, 14]) },
+    pack: { n: '一群 12 隻', at: () => [[0, 0], ...Array.from({ length: 4 }, (_, i) => [Math.cos(i * 1.571 + 0.4) * 42, Math.sin(i * 1.571 + 0.4) * 42]), ...Array.from({ length: 7 }, (_, i) => [Math.cos(i * 0.898) * 88, Math.sin(i * 0.898) * 88])].map(([x, y]) => [HOME.x + 220 + x, HOME.y + y, 14]) },
+    boss: { n: '一隻大的', at: () => [[HOME.x + 180, HOME.y, 54]] },
+  };
+  const KEY = 'lab-path-2', mk = (id, l, r, lv) => { const e = (ENDS[id] || '--'); return { id, l: l || (COL[e[0]] ? e[0] : 'R'), r: r || (COL[e[1]] ? e[1] : 'R'), lv: lv || 1 }; };
+  const fresh = () => ({ deck: [mk('dirt'), mk('spade'), mk('stomp'), mk('dig', 'B', 'B')], tune: Object.fromEntries(Object.entries(TUNE).map(([k, t]) => [k, t.v])), from: 'me', lay: 'row' });
+  let D = fresh();
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY)), f = fresh();
+    if (s && Array.isArray(s.deck)) { const deck = s.deck.filter(c => IDS.includes(c.id) && COL[c.l] && COL[c.r]).map(c => ({ id: c.id, l: c.l, r: c.r, lv: clamp(Math.round(+c.lv) || 1, 1, 6) })); D = { deck: deck.length ? deck : f.deck, tune: Object.assign(f.tune, s.tune), from: s.from === 'hit' ? 'hit' : 'me', lay: LAYS[s.lay] ? s.lay : 'row' }; }
+  } catch (e) { /* 存檔壞了、瀏覽器不給存：用預設的 */ }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) { /* 不給存就算了 */ } };
+  const defOf = id => cardDef({ id, tr: CARDS[id].tr.filter(t => FX.includes(t)) });
+
+  // ---------- 規則 ----------
+  const go = (p, a, d) => ({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d });
+  // 一條路：3 個點（每個帶往哪個方向打）、盡頭；o 從哪裡、a 朝哪裡
+  function roadOf(i, o, a) {
+    const id = D.deck[i].id, d = defOf(id), L = { i, o: { x: o.x, y: o.y }, a, d, shape: d.shape, left: D.deck[i].lv };
+    if (d.shape === 'line' || d.shape === 'circle') { const len = d.shape === 'line' ? d.range : d.reach; L.pts = [1, 2, 3].map(k => Object.assign(go(o, a, len * k / 3), { a })); L.end = Object.assign(go(o, a, len), { a }); }
+    else { const off = d.shape === 'ring' ? [0, 120 * DEG, 240 * DEG] : [-d.arc / 3, 0, d.arc / 3]; L.pts = off.map(q => Object.assign(go(o, a + q, d.range * 0.7), { a: a + q })); L.end = Object.assign(d.shape === 'ring' ? { x: o.x, y: o.y } : go(o, a, d.range), { a }); }
+    return L;
+  }
+  // 鋪在路上：每一份打在哪、朝哪、幾秒後、大小和傷害倍率
+  function layOn(L, col) {
+    const T = D.tune, s = { s: T.small, m: T.smallD };
+    if (col === 'Y') return [Object.assign({ t: 0, s: T.big, m: T.bigD }, L.end)];
+    if (col === 'R') return L.pts.map((p, k) => Object.assign({ t: k * RED_GAP }, s, p));
+    if (L.shape === 'line' || L.shape === 'circle') return [-60, 0, 60].map(q => { const p = go(L.end, L.a + q * DEG, OUT.line * T.out); return Object.assign({ t: 0 }, s, p, { a: Math.atan2(p.y - L.o.y, p.x - L.o.x) }); });
+    return L.pts.map(p => Object.assign({ t: 0 }, s, go(p, p.a, OUT.round * T.out), { a: p.a }));
+  }
+  const colOf = i => (D.deck[i - 1].r === D.deck[i].l ? D.deck[i].l : 'R'), matched = i => D.deck[i - 1].r === D.deck[i].l;
+  // 整副牌怎麼鋪（排牌時畫框用，跟出牌走同一條規則）：每條路是哪張、鋪到第幾張、空幾格
+  function frames() { const n = D.deck.length, out = []; for (let i = 0; i < n; i += D.deck[i].lv) out.push({ i, to: Math.min(n - 1, i + D.deck[i].lv), empty: Math.max(0, i + D.deck[i].lv - (n - 1)) }); return out; }
+
+  const S = { t: 0, me: { x: HOME.x, y: HOME.y, dash: 0, cd: 0, da: 0 }, foes: [], act: null, next: 0, road: null, wait: 0, idle: 0, shots: [], fx: [], nums: [], now: null, prev: null };
+  const In = { x: 0, y: 0, hold: false, dash: false, mx: HOME.x + 300, my: HOME.y };
+  const restart = () => { S.act = null; S.next = 0; S.road = null; S.wait = 0; S.shots = []; S.now = null; S.used = null; };
+  function setLay(k) { D.lay = k; S.foes = LAYS[k].at().map(([x, y, r], id) => { const hp = r > 20 ? 5000 : D.tune.hp; return { id, x, y, r, x0: x, y0: y, kx: 0, ky: 0, hp, max: hp, dead: 0, hitT: 9 }; }); restart(); S.prev = null; Object.assign(S.me, { x: HOME.x, y: HOME.y }); }
+
+  function play(i) {   // 第 i 張出手
+    const c = D.deck[i], d = defOf(c.id), me = S.me, aim = Math.atan2(In.my - me.y, In.mx - me.x), first = !S.road, col = first ? null : colOf(i);
+    if (first) S.now = { t0: S.t - S.act.t, dmg: 0, rows: [], end: 0 };
+    const road = S.road, copies = first ? [{ x: me.x, y: me.y, a: aim, t: 0, s: 1, m: 1, own: 1 }] : layOn(road, col);
+    const row = { i, name: CARDS[c.id].name, col, on: first ? null : CARDS[D.deck[road.i].id].name, ids: new Set(), n: 0, dmg: 0, copies: copies.length };
+    S.now.rows.push(row);
+    for (const p of copies) for (const q of [Object.assign({ at: 0 }, d, { parts: [] }), ...d.parts]) S.shots.push({ at: S.t + p.t + (q.at || 0), p, d: sized(q, p), row, col, rd: S.now });
+    S.used = first ? null : { L: road, c: COL[col].c, t: 0 };   // 這張鋪在哪條路：亮一下（框用完時現在的路馬上換成下一條，不亮看不出來）
+    if (first) S.road = roadOf(i, me, aim);
+    else if (--road.left <= 0) { const z = copies[D.from === 'hit' && col === 'B' ? 1 : copies.length - 1]; S.road = roadOf(i, D.from === 'hit' ? tipOf(sized(d, z), z) : me, aim); }
+    return S.road;
+  }
+  // 一份的樣子：自己的點出去，大小、傷害乘倍率；砸地當份時圓心就在點上
+  const sized = (d, p) => Object.assign({}, d, { range: d.range * p.s, width: (d.width || 0) * p.s, dmg: Math.round(d.dmg * p.m), reach: p.own ? d.reach || 0 : 0 });
+  const tipOf = (d, p) => (d.shape === 'ring' || d.shape === 'circle' ? { x: p.x, y: p.y } : go(p, p.a, d.range));
+  function strike(s) {
+    const o = { x: s.p.x, y: s.p.y, r: s.p.own ? 16 : 4, room: null };
+    for (const e of S.foes) {
+      if (e.dead || !SHAPE_SIM[s.d.shape].inside(o, s.d, s.p.a, e, e.r)) continue;
+      const v = s.d.dmg; e.hp -= v; e.hitT = 0; s.row.ids.add(e.id); s.row.n++; s.row.dmg += v; s.rd.dmg += v;
+      if (s.d.kb && e.r < 20) { const c = s.d.shape === 'circle' ? go(o, s.p.a, s.d.reach) : o, a = Math.atan2(e.y - c.y, e.x - c.x); e.kx += Math.cos(a) * s.d.kb; e.ky += Math.sin(a) * s.d.kb; }
+      S.nums.push({ x: e.x + (Math.random() - 0.5) * 16, y: e.y - e.r - 6, v, t: 0, c: s.col ? COL[s.col].c : '#f4ead6' });
+      if (e.hp <= 0) e.dead = RESPAWN;
+    }
+    S.fx.push({ s, t: 0 });
+  }
+  function step(dt) {
+    S.t += dt; const me = S.me, P = CFG.PLAYER, v = Math.hypot(In.x, In.y);
+    me.cd = Math.max(0, me.cd - dt);
+    if (In.dash && me.cd <= 0) { me.dash = P.dash.time; me.cd = P.dash.cd; me.da = v ? Math.atan2(In.y, In.x) : Math.atan2(In.my - me.y, In.mx - me.x); }
+    In.dash = false;
+    const sp = me.dash > 0 ? P.dash.speed : v ? CHARS.digger.speed * (S.act ? P.actSlow : 1) : 0, a = me.dash > 0 ? me.da : Math.atan2(In.y, In.x); me.dash -= dt;
+    me.x = clamp(me.x + Math.cos(a) * sp * dt, 20, WORLD.w - 20); me.y = clamp(me.y + Math.sin(a) * sp * dt, 20, WORLD.h - 20);
+    // 出牌：一張收完接下一張；最後一張停一下從頭來
+    if (S.act) {
+      const A = S.act, d = defOf(D.deck[A.i].id); A.t += dt;
+      if (!A.done && A.t >= d.hitAt) { A.done = 1; play(A.i); }
+      if (A.t >= d.cancel) { S.act = null; S.next = A.i + 1; S.idle = 0; if (S.next >= D.deck.length) { S.next = 0; S.wait = END_PAUSE; } }
+    } else if (S.wait > 0) { S.wait -= dt; if (S.wait <= 0) endRound(); }
+    if (!S.act && S.wait <= 0) {
+      if (In.hold) S.act = { i: S.next, t: 0 };
+      else { S.idle += dt; if (S.idle > RESET && (S.next || S.road)) { S.next = 0; S.road = null; } }
+    }
+    for (const s of S.shots) if (s.at <= S.t + 1e-9) { strike(s); s.gone = 1; }
+    S.shots = S.shots.filter(s => !s.gone);
+    for (const e of S.foes) {
+      if (e.dead > 0) { e.dead -= dt; if (e.dead <= 0) Object.assign(e, { dead: 0, hp: e.max, x: e.x0, y: e.y0, kx: 0, ky: 0 }); continue; }
+      e.x += e.kx * dt; e.y += e.ky * dt; const k = Math.exp(-KB_DROP * dt); e.kx *= k; e.ky *= k; e.hitT += dt;
+      if (e.hitT > 1) { const b = Math.min(1, dt * 4); e.x += (e.x0 - e.x) * b; e.y += (e.y0 - e.y) * b; }   // 被推開的怪 1 秒沒挨打就回原位，隊形不會越打越散
+    }
+    for (const L of [S.fx, S.nums]) for (const f of L) f.t += dt;
+    if (S.used && (S.used.t += dt) > 0.45) S.used = null;
+    S.fx = S.fx.filter(f => f.t < 0.35); S.nums = S.nums.filter(f => f.t < 0.7);
+  }
+  const KB_DROP = 8;
+  function endRound() { if (S.now) { S.now.end = S.t; S.prev = S.now; S.now = null; } S.road = null; }
+
+  // ---------- 畫面 ----------
+  const cv = document.getElementById('cv'), g = cv.getContext('2d'); let view = { k: 1, x: 0, y: 0 };
+  function fit() { const r = cv.getBoundingClientRect(), q = devicePixelRatio || 1; cv.width = r.width * q; cv.height = r.height * q; const k = Math.min(r.width / WORLD.w, r.height / WORLD.h); view = { k: k * q, x: (r.width - WORLD.w * k) / 2 * q, y: (r.height - WORLD.h * k) / 2 * q, css: k }; }
+  function shapePath(d, p) {
+    g.beginPath();
+    if (d.shape === 'line') { const e = go(p, p.a, d.range), n = p.a + Math.PI / 2, w = d.width; g.arc(p.x, p.y, w, n, n + Math.PI); g.arc(e.x, e.y, w, n + Math.PI, n + 2 * Math.PI); g.closePath(); }
+    else if (d.shape === 'fan') { g.moveTo(p.x, p.y); g.arc(p.x, p.y, d.range, p.a - d.arc / 2, p.a + d.arc / 2); g.closePath(); }
+    else { const c = d.shape === 'circle' ? go(p, p.a, d.reach) : p; g.arc(c.x, c.y, d.range, 0, 7); }
+  }
+  // 一條路：虛線、3 個點、盡頭（大圈）
+  function drawRoad(L, c, al) {
+    g.globalAlpha = al; g.strokeStyle = g.fillStyle = c; g.lineWidth = 3; g.setLineDash([8, 6]); g.beginPath();
+    if (L.shape === 'ring') g.arc(L.o.x, L.o.y, L.d.range * 0.7, 0, 7); else if (L.shape === 'fan') g.arc(L.o.x, L.o.y, L.d.range * 0.7, L.a - L.d.arc / 2, L.a + L.d.arc / 2); else { g.moveTo(L.o.x, L.o.y); g.lineTo(L.end.x, L.end.y); }
+    g.stroke(); g.setLineDash([]); for (const p of L.pts) { g.beginPath(); g.arc(p.x, p.y, 5, 0, 7); g.fill(); } g.beginPath(); g.arc(L.end.x, L.end.y, 10, 0, 7); g.stroke(); g.globalAlpha = 1;
+  }
+  function draw() {
+    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#120d09'; g.fillRect(0, 0, cv.width, cv.height); g.setTransform(view.k, 0, 0, view.k, view.x, view.y);
+    g.fillStyle = '#2b231c'; g.fillRect(0, 0, WORLD.w, WORLD.h); g.strokeStyle = '#332a21'; g.lineWidth = 1; for (let x = 50; x < WORLD.w; x += 50) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, WORLD.h); g.stroke(); } for (let y = 50; y < WORLD.h; y += 50) { g.beginPath(); g.moveTo(0, y); g.lineTo(WORLD.w, y); g.stroke(); }
+    if (S.road && !S.used) drawRoad(S.road, '#e8dcc6', 0.55);
+    if (S.used) drawRoad(S.used.L, S.used.c, 1);
+    for (const e of S.foes) { if (e.dead) continue; g.fillStyle = e.hitT < 0.1 ? '#fff' : '#8c6b4a'; g.beginPath(); g.arc(e.x, e.y, e.r, 0, 7); g.fill(); g.fillStyle = '#120d09'; g.fillRect(e.x - e.r, e.y - e.r - 8, e.r * 2, 4); g.fillStyle = '#d8584a'; g.fillRect(e.x - e.r, e.y - e.r - 8, e.r * 2 * Math.max(0, e.hp / e.max), 4); }
+    for (const f of S.fx) { const c = f.s.col ? COL[f.s.col].c : '#f4ead6', k = 1 - f.t / 0.35; shapePath(f.s.d, f.s.p); g.fillStyle = c; g.globalAlpha = 0.4 * k; g.fill(); g.globalAlpha = k; g.lineWidth = 2.5; g.strokeStyle = c; g.stroke(); g.globalAlpha = 1; }
+    const me = S.me, a = Math.atan2(In.my - me.y, In.mx - me.x), q = go(me, a, 30); g.fillStyle = '#d09a64'; g.beginPath(); g.arc(me.x, me.y, 16, 0, 7); g.fill(); g.strokeStyle = '#f4ead6'; g.lineWidth = 4; g.beginPath(); g.moveTo(me.x, me.y); g.lineTo(q.x, q.y); g.stroke();
+    g.textAlign = 'center'; g.font = '800 16px sans-serif'; for (const n of S.nums) { g.globalAlpha = 1 - n.t / 0.7; g.fillStyle = n.c; g.strokeStyle = '#120d09'; g.lineWidth = 4; g.strokeText(n.v, n.x, n.y - n.t * 30); g.fillText(n.v, n.x, n.y - n.t * 30); } g.globalAlpha = 1;
+  }
+  const $ = id => document.getElementById(id);
+  function stat() {
+    const R = S.now || S.prev, P = S.prev, row = r => `<tr><td>${r.name}${r.col ? ` <span style="color:${COL[r.col].c}">${COL[r.col].n}</span>` : ''}</td><td>${r.ids.size} 隻</td><td>${r.dmg}</td></tr>`;
+    const h = `<table><tr><th>${S.now ? '這一輪' : '上一輪'}</th><th>打中</th><th>傷害</th></tr>${R ? R.rows.map(row).join('') : ''}<tr><td>總傷害</td><td></td><td class="big">${R ? R.dmg : 0}</td></tr></table><div>每秒傷害（上一輪）<span class="big"> ${P ? Math.round(P.dmg / (P.end - P.t0)) : '－'}</span></div>`;
+    if ($('stat')._h !== h) { $('stat').innerHTML = h; $('stat')._h = h; }
+    const at = S.act ? S.act.i : -1; document.querySelectorAll('#cards .c[data-i]').forEach(e => e.classList.toggle('now', +e.dataset.i === at));
+  }
+  const CW = 160, W0 = 126;   // 一張牌佔的寬、牌身寬（跟上面的 CSS 一樣）
+  function deckUI() {
+    const F = frames(), n = D.deck.length, empty = F[F.length - 1].empty;
+    $('cards').innerHTML = D.deck.map((c, i) => { const d = defOf(c.id), k = i + 1 < n ? colOf(i + 1) : null;
+      return `<div class="c" draggable="true" data-i="${i}"><button class="end l" data-e="l" style="background:${COL[c.l].c}" title="左頭：${COL[c.l].n}（點一下換）"></button><button class="end r" data-e="r" style="background:${COL[c.r].c}" title="右頭：${COL[c.r].n}（點一下換）"></button><button class="x" data-x title="拿掉這張">✕</button><b>${CARDS[c.id].name}</b><small>${({ fan: '揮砍', line: '直線', ring: '一圈', circle: '往前砸' })[d.shape]}・${d.dmg}</small><div class="lv"><button data-lv="-1">－</button>Lv ${c.lv}<button data-lv="1">＋</button></div>${k ? `<span class="j" style="color:${COL[k].c}" title="${matched(i + 1) ? '兩頭同色' : '兩頭不同色：照紅'}"><i style="background:${COL[k].c};opacity:${matched(i + 1) ? 1 : 0.35}"></i>${COL[k].n}</span>` : ''}</div>`; }).join('')
+      + Array.from({ length: empty }, () => '<div class="c empty">空格</div>').join('');
+    // 一條路一個框：從當路的那張框到它鋪得到的最後一張（沒牌的是空格）；一張可以在前一條路的最後、又是下一條路，所以輪流畫兩排
+    $('frames').style.height = '50px'; $('frames').style.width = (n + empty) * CW + 'px';
+    $('frames').innerHTML = F.map((f, k) => { const lv = D.deck[f.i].lv, c = k % 2 ? '#b9a88c' : '#e8dcc6'; return `<div class="f" style="left:${f.i * CW + 2}px;width:${lv * CW + W0 - 4}px;top:${4 + (k % 2) * 23}px;border-color:${c};color:${c}">${CARDS[D.deck[f.i].id].name}的路：後面 ${lv} 張打在這條路上${f.empty ? `（空 ${f.empty} 格）` : ''}</div>`; }).join('');
+  }
+  const change = () => { save(); restart(); S.prev = null; deckUI(); };
+  function ui() {
+    $('lay').innerHTML = Object.entries(LAYS).map(([k, l]) => `<button data-k="${k}" class="${D.lay === k ? 'on' : ''}">${l.n}</button>`).join('');
+    $('from').innerHTML = [['me', '人'], ['hit', '最後打到的地方']].map(([k, t]) => `<button data-k="${k}" class="${D.from === k ? 'on' : ''}">${t}</button>`).join('');
+    $('tune').innerHTML = Object.entries(TUNE).map(([k, t]) => `<label class="sl">${t.n}<input type="range" data-k="${k}" min="${t.a}" max="${t.b}" step="${t.step || 0.05}" value="${D.tune[k]}"><span>${show(k)}</span></label>`).join('');
+    $('add').innerHTML = '<span class="tip">加一張：</span>' + IDS.map(id => `<button data-id="${id}">${CARDS[id].name}</button>`).join('') + '<span class="tip">拖牌換順序、點牌兩邊的色條換顏色</span>';
+    deckUI();
+  }
+  const show = k => (k === 'hp' ? D.tune[k] : '×' + (+D.tune[k]).toFixed(2));
+  $('lay').onclick = e => { const k = e.target.dataset.k; if (k) { setLay(k); save(); ui(); } };
+  $('from').onclick = e => { const k = e.target.dataset.k; if (k) { D.from = k; change(); ui(); } };
+  $('tune').oninput = e => { const k = e.target.dataset.k; D.tune[k] = +e.target.value; e.target.nextElementSibling.textContent = show(k); save(); if (k === 'hp') setLay(D.lay); };
+  $('add').onclick = e => { const id = e.target.dataset.id; if (id) { D.deck.push(mk(id)); change(); } };
+  $('reset').onclick = () => { D = fresh(); setLay(D.lay); save(); ui(); };
+  $('cards').onclick = e => { const b = e.target.closest('button'), c = b && b.closest('.c'); if (!c) return; const x = D.deck[+c.dataset.i];
+    if (b.dataset.e) { const L = 'RBY'; x[b.dataset.e] = L[(L.indexOf(x[b.dataset.e]) + 1) % 3]; } else if (b.dataset.lv) x.lv = clamp(x.lv + +b.dataset.lv, 1, 6); else if (D.deck.length > 1) D.deck.splice(+c.dataset.i, 1);
+    change(); };
+  let drag = -1, drop = -1; const unmark = () => document.querySelectorAll('.dropL,.dropR').forEach(x => x.classList.remove('dropL', 'dropR'));
+  $('cards').ondragstart = e => { drag = +e.target.dataset.i; e.target.classList.add('drag'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(drag)); };
+  $('track').ondragover = e => { if (drag < 0) return; e.preventDefault(); unmark(); const x = e.clientX - $('cards').getBoundingClientRect().left, n = D.deck.length; drop = clamp(Math.floor((x + CW - W0 / 2) / CW), 0, n); const c = $('cards').children; if (drop < n) c[drop].classList.add('dropL'); else c[n - 1].classList.add('dropR'); };
+  $('track').ondrop = e => { e.preventDefault(); if (drag >= 0 && drop >= 0) { const [x] = D.deck.splice(drag, 1); D.deck.splice(drop > drag ? drop - 1 : drop, 0, x); change(); } };
+  $('cards').ondragend = () => { drag = drop = -1; unmark(); document.querySelectorAll('.drag').forEach(x => x.classList.remove('drag')); };
+
+  const keys = new Set(), MOVE = { KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] };
+  const axis = () => { let x = 0, y = 0; for (const k of keys) { x += MOVE[k][0]; y += MOVE[k][1]; } In.x = x; In.y = y; };
+  addEventListener('keydown', e => { if (MOVE[e.code]) { keys.add(e.code); axis(); } if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) In.dash = true; } });
+  addEventListener('keyup', e => { if (keys.delete(e.code)) axis(); if (e.code === 'Space') e.preventDefault(); });
+  addEventListener('blur', () => { keys.clear(); axis(); In.hold = false; });
+  addEventListener('mousemove', e => { const r = cv.getBoundingClientRect(), q = devicePixelRatio || 1; In.mx = ((e.clientX - r.left) * q - view.x) / view.k; In.my = ((e.clientY - r.top) * q - view.y) / view.k; });
+  cv.addEventListener('mousedown', e => { if (e.button === 0) { In.hold = true; if (document.activeElement) document.activeElement.blur(); } });
+  addEventListener('mouseup', e => { if (e.button === 0) In.hold = false; });
+  addEventListener('resize', fit);
+
+  // 固定步長：快的螢幕、慢的螢幕打起來一樣
+  let last = performance.now(), acc = 0; const DT = 1 / 60, api = { S, In, D: () => D, step, frames, setLay, change, ui, draw, stat, paused: false };
+  function loop(now) { acc = Math.min(0.1, acc + (now - last) / 1000); last = now; if (!api.paused) while (acc >= DT) { step(DT); acc -= DT; } else acc = 0; if (!api.paused) { draw(); stat(); } requestAnimationFrame(loop); }
+  setLay(D.lay); ui(); fit(); requestAnimationFrame(loop);
+  return api;
+})();
+</script>
+</body>
+</html>

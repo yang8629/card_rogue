@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>試玩頁：招式牌＋強化牌</title>
+<!-- 掘墓人的試玩頁（規格：docs/開發規劃.md「招式牌＋強化牌」）。單獨一頁，遊戲裡沒有連結；招式和右鍵的數字、打不打得到直接用遊戲的 js/ -->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: grid; grid-template: "stage side" 1fr "deck deck" auto / 1fr 300px; background: #120d09; color: #e8dcc6; font: 14px/1.5 "PingFang TC", "Microsoft JhengHei", sans-serif; overflow: hidden; user-select: none; -webkit-user-select: none; }
+  #stage { grid-area: stage; position: relative; min-width: 0; min-height: 0; }
+  #cv { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+  #side { grid-area: side; min-height: 0; padding: 12px 14px; background: #1b140e; border-left: 1px solid #3a2d20; overflow-y: auto; }
+  #deck { grid-area: deck; min-width: 0; padding: 8px 14px; background: #1b140e; border-top: 1px solid #3a2d20; }
+  h3 { margin: 12px 0 4px; font-size: 13px; color: #b9a88c; font-weight: 700; } h3:first-child { margin-top: 0; }
+  button { font: inherit; color: #e8dcc6; background: #2b231c; border: 1px solid #4a3e32; border-radius: 4px; padding: 3px 9px; cursor: pointer; }
+  button:hover { border-color: #b9a88c; } button.on { background: #e8dcc6; color: #1b140e; } button:disabled { opacity: .45; cursor: default; border-color: #4a3e32; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  table { width: 100%; border-collapse: collapse; } td, th { padding: 1px 2px; text-align: right; font-weight: 400; font-variant-numeric: tabular-nums; } td:first-child, th:first-child { text-align: left; } th { color: #8f8069; font-size: 12px; }
+  .big { font-size: 22px; font-weight: 800; } .tip { color: #8f8069; font-size: 12px; } .lf { color: #f4ead6; } .rt { color: #a8d67c; }
+  summary { cursor: pointer; color: #b9a88c; font-weight: 700; font-size: 13px; margin-top: 12px; }
+  #free .row { margin-top: 6px; gap: 4px; } #free button { padding: 1px 7px; }
+
+  .lane { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
+  .lab { flex: none; width: 74px; padding-top: 10px; font-weight: 700; } .lab small { display: block; font-weight: 400; color: #8f8069; font-size: 12px; line-height: 1.4; } .lab .full { color: #ffb14a; }
+  .track { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; } .cards { display: flex; width: max-content; min-width: 100%; padding: 4px 4px 28px; }
+  #low { display: grid; grid-template-columns: minmax(0, auto) minmax(330px, 1fr); gap: 18px; }
+  #bag .cards { flex-wrap: wrap; width: auto; gap: 6px; padding-bottom: 4px; align-content: flex-start; } #bag .track { height: 124px; overflow-y: auto; border: 1px dashed #3a2d20; border-radius: 4px; }
+  .c { position: relative; width: 104px; height: 86px; margin-right: 38px; flex: none; background: #2b231c; border: 1px solid #4a3e32; border-radius: 4px; padding: 5px 17px; text-align: center; cursor: grab; white-space: nowrap; touch-action: none; }
+  .c.m { width: 122px; background: #45382b; border-color: #6b5844; } .c.r { cursor: default; } #bag .c, .c:last-child { margin-right: 0; }
+  .c b { font-size: 15px; display: block; line-height: 22px; } .c small { color: #b9a88c; display: block; font-size: 12px; line-height: 17px; } .c .why { color: #ffb14a; }
+  .end { position: absolute; top: 0; bottom: 0; width: 16px; display: grid; place-items: center; font-size: 11px; font-weight: 800; color: #120d09; } .end.l { left: 0; border-radius: 3px 0 0 3px; } .end.r { right: 0; border-radius: 0 3px 3px 0; }
+  .c.off { background: #1d1712; } .c.off > * { opacity: .38; } .c.off .why { opacity: 1; } .c.off .j { opacity: 1; }
+  .c.now { outline: 2px solid #e8dcc6; } .c.lit { outline: 2px solid #f4ead6; box-shadow: 0 0 12px #f4ead6aa; } .c.up { outline: 3px solid #6fd26a; } .c.down { outline: 3px solid #e5484d; } .c.drag { opacity: .4; } .c.mg { outline: 3px dashed #e8dcc6; }
+  .j { position: absolute; left: calc(100% + 2px); top: 26px; width: 36px; text-align: center; font-size: 11px; line-height: 14px; color: #8f8069; } .j i { display: block; height: 3px; margin: 0 1px 2px; background: #3a2d20; } .j.ok { color: #f4ead6; font-weight: 700; } .j.ok i { height: 7px; border-radius: 2px; }
+  .eat { position: absolute; left: 0; top: calc(100% + 4px); display: flex; gap: 3px; align-items: center; font-size: 12px; line-height: 18px; color: #b9a88c; } .eat span { margin-right: 2px; font-variant-numeric: tabular-nums; } .eat em { font-style: normal; padding: 0 4px; background: #e8dcc6; color: #1b140e; border-radius: 3px; font-weight: 700; font-size: 11px; } .up .eat span { color: #6fd26a; } .down .eat span { color: #ff7a7a; }
+  #bar { position: fixed; width: 6px; border-radius: 3px; background: #f4ead6; pointer-events: none; z-index: 5; display: none; }
+  #ghost { position: fixed; z-index: 6; pointer-events: none; display: none; padding: 4px 10px; background: #120d09f2; border: 1px solid #b9a88c; border-radius: 4px; white-space: nowrap; } #ghost small { display: block; color: #b9a88c; } #ghost small.bad { color: #ff7a7a; }
+  #pop { position: absolute; inset: 0; display: none; place-items: center; background: #120d0999; } #pop.on { display: grid; }
+  .box { padding: 12px 16px 14px; background: #1b140e; border: 1px solid #6b5844; border-radius: 6px; text-align: center; } .box > p { margin: 0 0 10px; font-weight: 700; } .box .row { justify-content: center; } .box .foot { margin-top: 12px; }
+  .pick { position: relative; width: 190px; height: 132px; padding: 8px 24px; white-space: normal; background: #2b231c; } .pick b { display: block; font-size: 17px; } .pick small { display: block; color: #b9a88c; font-size: 12px; line-height: 17px; }
+  .sw { width: 34px; height: 30px; color: #120d09; font-weight: 800; opacity: .45; } .sw.on { opacity: 1; background: inherit; color: #120d09; outline: 2px solid #f4ead6; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="cv"></canvas><div id="pop"></div></div>
+<div id="side">
+  <h3>怪</h3><div class="row" id="lay"></div>
+  <h3>每秒傷害（最近 5 秒）</h3><div id="dps"></div>
+  <h3>每招的傷害</h3><div id="stat"></div>
+  <details id="free"><summary>自由拿（測試用）</summary><div id="freeIn"></div></details>
+  <p class="tip">WASD 走、空白鍵衝刺、按住左鍵照順序出招、右鍵鏟起，再按一次拋出。<br>拖牌換位置；兩張一樣的強化疊在一起就合成。</p>
+</div>
+<div id="deck">
+  <div class="row" id="head"></div>
+  <div class="lane"><div class="lab" id="labL"></div><div class="track" data-zone="left"><div class="cards" id="left"></div></div></div>
+  <div id="low">
+    <div class="lane"><div class="lab" id="labR"></div><div class="track" data-zone="right"><div class="cards" id="right"></div></div></div>
+    <div class="lane" id="bag"><div class="lab">備用<small>不會打出來</small></div><div class="track" data-zone="bag"><div class="cards" id="bagIn"></div></div></div>
+  </div>
+</div>
+<div id="bar"></div><div id="ghost"></div>
+<script src="../js/config.js"></script>
+<script src="../js/chars.js"></script>
+<script src="../js/sim.js"></script>
+<script src="../js/cards.js"></script>
+<script src="../js/gems.js"></script>
+<script src="../js/relics.js"></script>
+<script src="../js/floor.js"></script>
+<script src="../js/terrain.js"></script>
+<script src="../js/enemies.js"></script>
+<script src="../js/boss.js"></script>
+<script>
+'use strict';
+const Lab = (() => {
+  const $ = id => document.getElementById(id), KC = CFG.CARD, RM = CHARS.digger.rmb, VUL = CFG.STATUS.vuln.mul;
+  const COL = { R: { n: '紅', c: '#E5484D' }, Y: { n: '黃', c: '#FFC93D' }, B: { n: '藍', c: '#4FA3FF' } }, CK = Object.keys(COL);
+  const MOVES = CHARS.digger.pool, SHAPE_N = { fan: '揮砍', line: '直線', ring: '一圈', circle: '往前砸' };
+  const pc = v => Math.round(v * 100) + '%';
+  // 強化：v＝1～3 級的數字、rv＝右鍵的數字不一樣時；max＝疊加時取最大的（其他相加）、cap＝疊加上限；s 牌上那行、l／r 左鍵和右鍵的說明
+  const ENH = {
+    again: { n: '再一次', ch: '再', v: [1, 2, 3], s: v => `多 ${v} 下`, l: v => `原地再打 ${v} 下，每下 60% 傷害`, r: v => `拋出的怪彈起再砸 ${v} 下；王多撬 ${v} 下` },
+    big: { n: '變大', ch: '大', v: [0.3, 0.6, 1], s: v => `範圍 +${pc(v)}`, l: v => `範圍 +${pc(v)}`, r: v => `撞到時連旁邊一圈一起打，圈 +${pc(v)}` },
+    quake: { n: '裂地', ch: '裂', v: [0.5, 0.8, 1.2], s: v => `再炸 ${pc(v)}`, l: v => `打中的地方 0.4 秒後炸 ${pc(v)} 傷害`, r: v => `落地的地方 0.4 秒後炸 ${pc(v)} 傷害` },
+    pull: { n: '吸引', ch: '吸', v: [100, 150, 200], max: 1, s: v => `吸 ${v} 內`, l: v => `打之前先把 ${v} 內的怪吸過來`, r: v => `落地時把 ${v} 內的怪吸過去` },
+    fly: { n: '擊飛', ch: '飛', v: [0.5, 0.8, 1.2], s: v => `撞到 ${pc(v)}`, l: v => `打飛，撞牆撞怪兩邊都受 ${pc(v)} 傷害`, r: v => `拋更遠，撞完繼續飛，再撞到 ${pc(v)} 傷害` },
+    fast: { n: '快手', ch: '快', v: [0.2, 0.35, 0.5], rv: [0.25, 0.4, 0.5], cap: 0.6, s: (v, right) => (right ? `冷卻 −${pc(v)}` : `快 ${pc(v)}`), l: v => `出手快 ${pc(v)}`, r: v => `右鍵冷卻 −${pc(v)}` },
+    vuln: { n: '破甲', ch: '破', v: [2, 4, 6], max: 1, s: v => `易傷 ${v} 秒`, l: v => `打中上易傷 ${v} 秒`, r: v => `撞到的都上易傷 ${v} 秒` },
+    guard: { n: '護身', ch: '護', v: [3, 5, 8], s: v => `護甲 +${v}`, l: v => `每次出手打中 +${v} 護甲`, r: v => `鏟起時 +${v} 護甲` },
+  };
+  const UPS = { chain: { n: '連拋', t: '拋死怪，右鍵馬上好' }, push: { n: '撞飛', t: '被拋中的怪也一起飛出去' }, flip: { n: '撬翻', t: '撬王時王停住 1 秒，每 8 秒一次' } };
+  const PICKS = 12, MOVE_AT = [3, 6, 9, 12], UP_AT = [4, 7, 10], CELL_AT = [4, 8], EAT = 3;
+  const AGAIN = 0.6, QUAKE_T = 0.4, GAP = 0.25, END_PAUSE = 0.3, RESET = 1.5, RESPAWN = 1, FLY_V = 900, LAND_R = 60, HOP = 0.25, FLIP_CD = 8, WALK = 45;
+  const WORLD = { w: 1100, h: 560 }, HOME = { x: 250, y: 280 };
+  const LAYS = {
+    row: { n: '一排 8 隻', at: () => Array.from({ length: 8 }, (_, i) => [HOME.x + 90 + i * 44, HOME.y, 14]) },
+    pack: { n: '一群 12 隻', at: () => [[0, 0], ...Array.from({ length: 4 }, (_, i) => [Math.cos(i * 1.571 + 0.4) * 42, Math.sin(i * 1.571 + 0.4) * 42]), ...Array.from({ length: 7 }, (_, i) => [Math.cos(i * 0.898) * 88, Math.sin(i * 0.898) * 88])].map(([x, y]) => [HOME.x + 220 + x, HOME.y + y, 14]) },
+    boss: { n: '一隻王', at: () => [[HOME.x + 220, HOME.y, 54]] },
+  };
+
+  // ---------- 牌組：D.left（4 招＋強化）、D.right（只存強化，右鍵卡固定在最前面）、D.bag ----------
+  const KEY = 'lab-cards-1', clone = x => JSON.parse(JSON.stringify(x));
+  const RCARD = { u: 'rmb', k: 'r', l: null, r: 'R' };
+  const mk = (d, k, id, l, r, lv) => Object.assign({ u: ++d.uid, k, id, l: l || pick(CK), r: r || pick(CK) }, k === 'e' ? { lv: lv || 1 } : null);
+  function fresh() {
+    const d = { uid: 0, left: [], right: [], bag: [], ups: [], n: 0, cap: 3, offer: null, lay: D ? D.lay : 'row' };
+    d.left = [['m', 'dig', 'R', 'B'], ['e', 'big', 'B', 'Y'], ['m', 'spade', 'Y', 'R'], ['m', 'dig', 'R', 'B'], ['m', 'dig', 'B', 'R']].map(a => mk(d, ...a));
+    return d;
+  }
+  const okCard = c => c && c.u && COL[c.l] && COL[c.r] && (c.k === 'm' ? MOVES.includes(c.id) : c.k === 'e' && !!ENH[c.id] && [1, 2, 3].includes(c.lv));
+  const okSave = s => s && [s.left, s.right, s.bag].every(L => Array.isArray(L) && L.every(okCard)) && s.left.filter(c => c.k === 'm').length === 4 && s.right.every(c => c.k === 'e')
+    && Array.isArray(s.ups) && s.ups.every(u => UPS[u]) && [s.uid, s.n, s.cap].every(Number.isFinite) && LAYS[s.lay] && (!s.offer || Array.isArray(s.offer) && s.offer.every(o => (o.k === 'u' ? UPS[o.id] : okCard(Object.assign({ u: 1 }, o)))));
+  let D = null;
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (okSave(s)) D = s; } catch (e) { /* 存檔壞了、瀏覽器不給存：用開局的 */ }
+  if (!D) D = fresh();
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) { /* 不給存就算了 */ } };
+
+  const defOf = id => cardDef({ id, tr: CARDS[id].tr });
+  const rowOf = (d, z) => (z === 'right' ? [RCARD, ...d.right] : d[z]);
+  const linked = (a, b) => !!a && !!b && !!a.r && a.r === b.l;
+  const capOf = (d, c) => (c.k === 'r' ? EAT + d.ups.length : EAT);
+  const used = d => d.left.filter(c => c.k === 'e').length + Math.max(0, d.right.length - d.ups.length);   // 右鍵排先用專用格
+  // 誰吃到誰：eat[招式]＝吃到的強化（近的先、一樣近先左）；why[強化]＝沒被吃到的原因；to[強化]＝給了哪些招式
+  function feed(d) {
+    const eat = {}, why = {}, to = {};
+    for (const z of ['left', 'right']) {
+      const L = rowOf(d, z), seen = {};
+      L.forEach((m, i) => {
+        if (m.k === 'e') return;
+        const got = [];
+        for (let j = i - 1; j >= 0 && L[j].k === 'e' && linked(L[j], L[j + 1]); j--) got.push([i - j, 0, L[j]]);
+        for (let j = i + 1; j < L.length && L[j].k === 'e' && linked(L[j - 1], L[j]); j++) got.push([j - i, 1, L[j]]);
+        got.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+        eat[m.u] = got.slice(0, capOf(d, m)).map(g => g[2]);
+        for (const g of got) seen[g[2].u] = capOf(d, m);
+        for (const e of eat[m.u]) (to[e.u] = to[e.u] || []).push(m);
+      });
+      for (const e of L) if (e.k === 'e' && !to[e.u]) why[e.u] = seen[e.u] ? `已滿 ${seen[e.u]} 張` : '沒接上';
+    }
+    return { eat, why, to };
+  }
+  // 疊加後的數字
+  function fxOf(list, right) {
+    const o = {};
+    for (const [id, E] of Object.entries(ENH)) { const v = (list || []).filter(c => c.id === id).map(c => (right && E.rv || E.v)[c.lv - 1]), x = E.max ? Math.max(0, ...v) : v.reduce((a, b) => a + b, 0); o[id] = E.cap ? Math.min(E.cap, x) : x; }
+    return o;
+  }
+  let F = null, seq = [];   // F：現在的排法誰吃到誰；seq：左鍵照順序的招式（link＝直接接到下一招）
+  function refresh() {
+    F = feed(D); seq = [];
+    D.left.forEach((c, i) => { if (c.k !== 'm') return; let j = i + 1; while (j < D.left.length && D.left[j].k === 'e' && linked(D.left[j - 1], D.left[j])) j++; seq.push({ c, fx: fxOf(F.eat[c.u]), link: !!D.left[j] && D.left[j].k === 'm' && linked(D.left[j - 1], D.left[j]) }); });
+  }
+  const rfx = () => fxOf(F.eat.rmb, true), up = id => D.ups.includes(id);
+
+  // ---------- 場地 ----------
+  const go = (p, a, d) => ({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d }), gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const S = { t: 0, me: { x: HOME.x, y: HOME.y, r: CFG.PLAYER.r, a: 0, dash: 0, cd: 0, da: 0, rcd: 0, armor: 0, load: 0, hold: null }, foes: [], act: null, next: 0, wait: 0, owe: 0, idle: 0, jobs: [], pulls: [], pits: [], fx: [], nums: [], log: [], now: null, prev: null, rr: null, flip: 0, kill: 0, busy: 0, grp: 0 };
+  const In = { x: 0, y: 0, hold: false, dash: false, rmb: false, mx: HOME.x + 300, my: HOME.y };
+  const at = (t, fn) => S.jobs.push({ at: S.t + t, fn });
+  const alive = e => !!e && !e.dead, say = (x, y, v, c) => S.nums.push({ x, y, v, t: 0, c });
+  function restart() { S.act = null; S.next = 0; S.wait = 0; S.owe = 0; S.jobs = []; S.pulls = []; S.now = null; S.prev = null; }
+  function setLay(k) {
+    D.lay = k; S.foes = LAYS[k].at().map(([x, y, r], id) => { const hp = r > 20 ? 3000 : 80; return { id, x, y, r, x0: x, y0: y, kx: 0, ky: 0, hp, max: hp, dead: 0, stun: 0, vuln: 0, buried: 0, hitT: 9, hop: 0, slam: null, boss: r > 20, t1: null }; });
+    restart(); Object.assign(S.me, { x: HOME.x, y: HOME.y, hold: null, rcd: 0, armor: 0, load: 0 }); S.rr = null; S.log = []; S.fx = []; S.nums = []; S.pits = []; S.kill = 0; S.flip = 0;
+  }
+  const newRow = (name, u) => ({ name, u, n: 0, dmg: 0 });
+  // 扣血：src＝'l' 左鍵／'r' 右鍵；row＝記在哪一招名下
+  function hurt(e, v, src, row, c) {
+    if (!alive(e) || !(v > 0)) return false;
+    const vul = e.vuln > 0; v = Math.round(v * (vul ? VUL : 1));
+    if (e.t1 == null) e.t1 = S.t;
+    e.hp -= v; e.hitT = 0; row.dmg += v; S.log.push({ t: S.t, src, v });
+    say(e.x + (Math.random() - 0.5) * 18, e.y - e.r - 8, v, c || (src === 'r' ? '#a8d67c' : '#f4ead6'));
+    if (e.hp > 0) return false;
+    e.dead = RESPAWN; e.slam = null; if (S.me.hold && S.me.hold.e === e) S.me.hold = null;
+    if (e.boss) { S.kill = S.t - e.t1; say(e.x, e.y - 20, `打死了，${S.kill.toFixed(1)} 秒`, '#ffb14a'); }
+    return true;
+  }
+  const armor = n => { if (n) { S.me.armor += n; say(S.me.x, S.me.y - 34, `護甲 +${n}`, '#8fc7ff'); } };
+  const stun = (e, t) => { if (!e.boss) e.stun = Math.max(e.stun, t); };
+  function pullIn(P, r, t) { const ids = S.foes.filter(e => alive(e) && !e.boss && !e.slam && !e.buried && !(S.me.hold && S.me.hold.e === e) && gap(e, P()) < r + e.r); S.pulls.push({ foes: ids, P, r, t, dur: t }); }
+  // 飛出去：撞到牆、別隻怪兩邊都受 dmg；同一下打飛的（同一個 grp）不會互撞，不然一群貼著的怪一出去就全撞完；go＝撞完繼續飛
+  function launch(e, a, v, more) { e.kx = Math.cos(a) * v; e.ky = Math.sin(a) * v; e.slam = Object.assign({ t: KC.slamT, got: new Set() }, more); }
+  function bump(e, other, wall) {
+    const s = e.slam;
+    if (s.land) { e.slam = null; s.land(e, other, wall); return; }
+    if (s.go) { if (other) s.got.add(other.id); if (wall) { if (wall.x) e.kx *= -0.7; if (wall.y) e.ky *= -0.7; } } else { e.slam = null; e.kx = e.ky = 0; }
+    S.fx.push({ c: { x: e.x, y: e.y, r: e.r + 14 }, t: 0, col: s.src === 'r' ? '#a8d67c' : '#f4ead6' });
+    let k = 0; for (const q of other ? [e, other] : [e]) { if (hurt(q, s.dmg, s.src, s.row)) k++; stun(q, 0.6); }
+    if (k && s.src === 'r') thrownKill();
+  }
+
+  // ---------- 左鍵 ----------
+  // 打在哪裡的中心（吸引用）
+  const aimAt = (d, p, a) => (d.shape === 'ring' ? p : go(p, a, d.shape === 'circle' ? d.reach : d.range * 0.6));
+  const sized = (d, k) => Object.assign({}, d, { range: d.range * (1 + k), width: (d.width || 0) * (1 + k) });
+  function moveNow(m) {   // 這一招現在打出去的樣子（掄擊：鏟子上有怪就掄一圈）
+    const d = defOf(m.c.id), h = S.me.hold; return sized(hasFx(d, 'swing') && h && !h.pin ? swingDef(d, clamp(Math.round(h.e.r / KC.swingStep), 1, 9)) : d, m.fx.big);
+  }
+  const speed = m => 1 - m.fx.fast;
+  function begin(i) {
+    const m = seq[i], d = defOf(m.c.id); S.act = { i, t: 0, m };
+    if (m.fx.pull) pullIn(() => aimAt(moveNow(m), S.me, S.me.a), m.fx.pull, d.hitAt * speed(m));
+  }
+  function play(m, a, extra) {
+    const me = S.me, d = moveNow(m), p = { x: me.x, y: me.y, r: me.r, room: null }, fx = m.fx, sp = speed(m);
+    if (!S.now) S.now = { rows: seq.map(q => newRow(CARDS[q.c.id].name, q.c.u)) };
+    if (!extra && m === seq[0] && S.now.rows.some(r => r.n)) { S.prev = S.now; S.now = { rows: seq.map(q => newRow(CARDS[q.c.id].name, q.c.u)) }; }
+    const row = S.now.rows[seq.indexOf(m)], hitIds = new Set(), T = KC.twiceAt * sp; let armed = false;
+    if (hasFx(d, 'smash') && me.hold && !me.hold.pin) { const e = me.hold.e, c = go(p, a, d.reach); me.hold = null; e.x = clamp(c.x, e.r, WORLD.w - e.r); e.y = clamp(c.y, e.r, WORLD.h - e.r); stun(e, 0.6); }
+    if (d.pit) for (let i = 0; i < d.pit; i++) { const q = go(p, a, d.pit > 1 ? d.range * (i + 1) / d.pit : d.range * 0.75); S.pits.push({ x: clamp(q.x, 20, WORLD.w - 20), y: clamp(q.y, 20, WORLD.h - 20), t: KC.pitLife }); if (S.pits.length > KC.pitMax) S.pits.shift(); }
+    const inside = e => alive(e) && SHAPE_SIM[d.shape].inside(p, d, a, e, e.r);
+    const strike = k => {
+      row.n++; S.fx.push({ d, p, a, t: 0, col: '#f4ead6' });
+      const got = S.foes.filter(e => inside(e) || (me.hold && me.hold.e === e && alive(e)));   // 鏟子上那隻、插著的王一定打得到
+      if (!got.length) return;
+      for (const e of got) { hitIds.add(e); hurt(e, d.dmg * k, 'l', row); const v = Math.max(d.vuln || 0, fx.vuln); if (v && alive(e)) e.vuln = Math.max(e.vuln, v); if (d.stun) stun(e, d.stun); }
+      if (!armed) { armed = true; armor(fx.guard); if (hasFx(d, 'load')) me.load = Math.min(KC.loadMax, me.load + 1); }
+      if (fx.quake) { S.fx.push({ d, p, a, t: 0, crack: 1 }); at(QUAKE_T, () => { S.fx.push({ d, p, a, t: 0, col: '#ff9a4d' }); for (const e of S.foes) if (inside(e)) { hitIds.add(e); hurt(e, d.dmg * k * fx.quake, 'l', row, '#ff9a4d'); } }); }
+    };
+    const ks = [1, ...(hasFx(d, 'twice') ? [KC.twiceDmg] : []), ...Array(fx.again).fill(AGAIN)];
+    ks.forEach((k, i) => (i ? at(T * i, () => strike(k)) : strike(k)));
+    // 推、拉、擊飛都等這一招全部打完才動，不然後面幾下會打空
+    if (d.kb || fx.fly) at(T * (ks.length - 1) + (fx.quake ? QUAKE_T : 0) + 0.001, () => {
+      const grp = ++S.grp;
+      for (const e of hitIds) {
+        if (!alive(e) || (me.hold && me.hold.e === e && !e.boss)) continue;
+        if (e.boss) { if (fx.fly) hurt(e, d.dmg * fx.fly, 'l', row); continue; }   // 王推不動，撞擊的傷害直接打在牠身上（跟守墓騎士衝撞一樣）
+        const b = Math.atan2(e.y - p.y, e.x - p.x);
+        if (fx.fly) { launch(e, b, FLY_V, { grp, dmg: d.dmg * fx.fly, src: 'l', row }); stun(e, 0.4); } else { e.kx += Math.cos(b) * d.kb; e.ky += Math.sin(b) * d.kb; }
+      }
+    });
+  }
+
+  // ---------- 右鍵 ----------
+  const thrownKill = () => { if (up('chain') && S.me.rcd > 0) { S.me.rcd = 0; say(S.me.x, S.me.y - 50, '右鍵好了', '#a8d67c'); } };
+  function scoop() {
+    const me = S.me, k = 1 + KC.loadPer * me.load, fx = rfx(); let best = null, bd = Infinity;
+    for (const e of S.foes) { const q = gap(e, me) - e.r - me.r; if (alive(e) && q <= RM.reach * k && q < bd && Math.abs(angDiff(me.a, Math.atan2(e.y - me.y, e.x - me.x))) <= 1.1) { best = e; bd = q; } }
+    if (!best) { say(me.x, me.y - 34, '面前沒有怪', '#8f8069'); return; }
+    S.rr = newRow('右鍵'); me.rcd = RM.cd * (1 - fx.fast); me.load = 0; S.busy = 0.2;
+    me.hold = { e: best, pin: best.boss, t: RM.hold * k, row: S.rr }; best.kx = best.ky = 0; best.slam = null; best.buried = 0;
+    armor(fx.guard); if (!best.boss) hurt(best, RM.dmg, 'r', S.rr);
+  }
+  function fling() {
+    const me = S.me, h = me.hold, e = h.e, fx = rfx(); me.hold = null; S.busy = 0.22;
+    if (h.pin) { smash(e, e, RM.pryDmg, fx, h.row, {}); if (up('flip') && S.flip <= 0) { e.stun = 1; S.flip = FLIP_CD; say(e.x, e.y - 70, '停住', '#ffb14a'); } return; }
+    const a = me.a; e.stun = Math.max(e.stun, RM.wallStun);
+    launch(e, a, RM.kb * (fx.fly ? 1.4 : 1), { grp: ++S.grp, src: 'r', land: (q, other, wall) => { q.kx = q.ky = 0; smash(q, { x: q.x, y: q.y }, RM.wallDmg, fx, h.row, { other, wall, a }); } });
+  }
+  // 落地（撞到東西、或飛完停下來）／撬王：先吸 → 砸 → 再一次每下 → 裂地每下各炸 → 最後才飛走
+  function smash(e, P, dmg, fx, row, { other, wall, a }) {
+    const R = fx.big ? LAND_R * (1 + fx.big) : 0, RQ = LAND_R * (1 + fx.big), pin = e.boss, t0 = fx.pull && !pin ? 0.15 : 0, first = new Set(), grp = ++S.grp;
+    if (t0) pullIn(() => P, fx.pull, t0);
+    const near = () => S.foes.filter(o => o !== e && alive(o) && !(S.me.hold && S.me.hold.e === o) && gap(o, P) < (R || e.r + 6) + o.r);
+    const hit = (o, v, c) => { if (hurt(o, v, 'r', row, c) && !pin) thrownKill(); };
+    const beat = (k, i) => {
+      const vs = new Set(near()); if (!i && alive(other)) vs.add(other);
+      if (i || pin || other || wall || vs.size) {   // 第一下什麼都沒碰到就只是落地，跟遊戲一樣沒傷害
+        row.n++; vs.add(e); S.fx.push({ c: { x: P.x, y: P.y, r: R || e.r + 10 }, t: 0, col: '#a8d67c' });
+        for (const o of vs) { if (!alive(o)) continue; hit(o, dmg * k); stun(o, RM.wallStun); if (fx.vuln && alive(o)) o.vuln = Math.max(o.vuln, fx.vuln); if (!i && o !== e) first.add(o); }
+      }
+      if (fx.quake) { const c = { x: P.x, y: P.y, r: RQ }; S.fx.push({ c, t: 0, crack: 1 }); at(QUAKE_T, () => { S.fx.push({ c, t: 0, col: '#ff9a4d' }); for (const o of S.foes) if (alive(o) && gap(o, P) < RQ + o.r) hit(o, dmg * k * fx.quake, '#ff9a4d'); }); }
+    };
+    for (let i = 0; i <= fx.again; i++) { if (i && !pin) at(t0 + HOP * (i - 1), () => { e.hop = HOP; }); if (t0 + i) at(t0 + HOP * i, () => beat(i ? AGAIN : 1, i)); else beat(1, 0); }
+    at(t0 + HOP * fx.again + (fx.quake ? QUAKE_T : 0) + 0.001, () => {
+      if (pin) { if (fx.fly) hit(e, dmg * fx.fly); return; }
+      if (fx.fly && alive(e)) { let b = a; if (wall && wall.x) b = Math.PI - b; if (wall && wall.y) b = -b; launch(e, b, FLY_V, { grp, go: 1, dmg: dmg * fx.fly, src: 'r', row }); for (const o of first) e.slam.got.add(o.id); stun(e, 0.6); }
+      if (up('push')) for (const o of first) if (alive(o) && !o.boss) { launch(o, a, FLY_V, { grp, dmg, src: 'r', row }); stun(o, 0.6); }
+    });
+  }
+
+  // ---------- 一步 ----------
+  function step(dt) {
+    S.t += dt; const me = S.me, P = CFG.PLAYER, v = Math.hypot(In.x, In.y); me.a = Math.atan2(In.my - me.y, In.mx - me.x);
+    me.cd = Math.max(0, me.cd - dt); me.rcd = Math.max(0, me.rcd - dt); S.flip = Math.max(0, S.flip - dt); S.busy = Math.max(0, S.busy - dt);
+    if (In.dash && me.cd <= 0) { me.dash = P.dash.time; me.cd = P.dash.cd; me.da = v ? Math.atan2(In.y, In.x) : me.a; }
+    In.dash = false;
+    const dashing = me.dash > 0, sp = dashing ? P.dash.speed : v ? CHARS.digger.speed * (S.act ? P.actSlow : 1) : 0, a = dashing ? me.da : Math.atan2(In.y, In.x); me.dash -= dt;
+    me.x = clamp(me.x + Math.cos(a) * sp * dt, 20, WORLD.w - 20); me.y = clamp(me.y + Math.sin(a) * sp * dt, 20, WORLD.h - 20);
+    if (dashing && me.dash <= 0 && !S.act) { const m = seq.find(q => hasFx(defOf(q.c.id), 'chase')); if (m) play(m, me.da, true); }   // 追身鏟：衝完自動鏟一下，不佔順序
+    if (In.rmb) { In.rmb = false; if (me.hold) fling(); else if (me.rcd <= 0) scoop(); else say(me.x, me.y - 34, `還要 ${me.rcd.toFixed(1)} 秒`, '#8f8069'); }
+    if (me.hold) {
+      const h = me.hold, e = h.e; h.t -= dt;
+      if (!h.pin) { const q = go(me, me.a, me.r + e.r + 6); e.x = clamp(q.x, e.r, WORLD.w - e.r); e.y = clamp(q.y, e.r, WORLD.h - e.r); e.stun = Math.max(e.stun, 0.2); }
+      if (h.pin && gap(e, me) > RM.pinR + e.r) me.hold = null; else if (h.t <= 0) fling();
+    }
+    if (S.act) {
+      const A = S.act, m = A.m, d = defOf(m.c.id), k = speed(m); A.t += dt;
+      if (!A.done && A.t >= d.hitAt * k) { A.done = 1; play(m, me.a); }
+      if (A.t >= d.cancel * k) {
+        S.act = null; S.next = A.i + 1; S.idle = 0; S.owe += (d.cd || 0) * k;   // 重招「出完等」：接著的招不等，欠到斷開的地方一次等（跟遊戲一招打完才等一樣）
+        if (S.next >= seq.length) { S.next = 0; S.wait = END_PAUSE + S.owe; S.owe = 0; } else if (!m.link) { S.wait = GAP + S.owe; S.owe = 0; }
+      }
+    } else if (S.wait > 0) S.wait -= dt;
+    if (!S.act && S.wait <= 0 && S.busy <= 0) { if (In.hold) begin(S.next); else { S.idle += dt; if (S.idle > RESET && S.next) { S.next = 0; S.owe = 0; } } }
+    const due = S.jobs.filter(j => j.at <= S.t + 1e-9).sort((x, y) => x.at - y.at); S.jobs = S.jobs.filter(j => j.at > S.t + 1e-9); for (const j of due) j.fn();
+    const pulled = new Set();
+    for (const p of S.pulls) { const k = Math.min(1, dt / Math.max(dt, p.t)), c = p.P(); for (const e of p.foes) if (alive(e) && !e.slam) { pulled.add(e); e.x += (c.x - e.x) * k; e.y += (c.y - e.y) * k; } p.t -= dt; }
+    S.pulls = S.pulls.filter(p => p.t > 0);
+    for (const q of S.pits) q.t -= dt; S.pits = S.pits.filter(q => q.t > 0);
+    const held = me.hold && !me.hold.pin ? me.hold.e : null;
+    for (const e of S.foes) {
+      if (e.dead > 0) { e.dead -= dt; if (e.dead <= 0) Object.assign(e, { dead: 0, hp: e.max, x: e.x0, y: e.y0, kx: 0, ky: 0, stun: 0, vuln: 0, buried: 0, hop: 0, slam: null, t1: null }); continue; }
+      e.hitT += dt; e.stun = Math.max(0, e.stun - dt); e.vuln = Math.max(0, e.vuln - dt); e.buried = Math.max(0, e.buried - dt); e.hop = Math.max(0, e.hop - dt);
+      if (e === held) continue;
+      e.x += e.kx * dt; e.y += e.ky * dt; const k = Math.pow(0.01, dt); e.kx *= k; e.ky *= k;   // 跟遊戲的擊退一樣慢下來（sim.js 的 decay(0.01)）
+      const x = clamp(e.x, e.r, WORLD.w - e.r), y = clamp(e.y, e.r, WORLD.h - e.r), wall = x !== e.x || y !== e.y ? { x: x !== e.x, y: y !== e.y } : null; e.x = x; e.y = y;
+      const V = Math.hypot(e.kx, e.ky), pit = S.pits.find(q => gap(q, e) < KC.pitR + e.r * 0.3);
+      if (pit && !e.boss && V > KC.buryV) { const s = e.slam; S.pits = S.pits.filter(q => q !== pit); Object.assign(e, { x: pit.x, y: pit.y, kx: 0, ky: 0, slam: null, buried: KC.buryT }); if (s && s.land) s.land(e, null, null); continue; }
+      if (e.slam) {
+        const s = e.slam, o = V > KC.slamV ? S.foes.find(q => q !== e && alive(q) && q !== held && !(q.slam && q.slam.grp === s.grp) && !s.got.has(q.id) && gap(q, e) < q.r + e.r + 2) : null; s.t -= dt;
+        if (V > KC.slamV && (o || wall)) bump(e, o || null, wall); else if (s.t <= 0 || V <= KC.slamV) { e.slam = null; if (s.land) s.land(e, null, null); }
+      } else if (!e.stun && !e.buried && !pulled.has(e) && V < 30 && !(me.hold && me.hold.e === e) && gap(e, me) > e.r + me.r + 6) { const b = Math.atan2(me.y - e.y, me.x - e.x), w = WALK * (pit ? KC.pitSlow : 1) * dt; e.x += Math.cos(b) * w; e.y += Math.sin(b) * w; }
+    }
+    // 站著的怪互相擠開，不會疊成一隻
+    const L = S.foes.filter(e => alive(e) && e !== held && !e.slam && !e.boss && !pulled.has(e));
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const p = L[i], q = L[j], g0 = gap(p, q), o = p.r + q.r - g0; if (o <= 0) continue; const b = g0 > 0.01 ? Math.atan2(q.y - p.y, q.x - p.x) : i + j, m = Math.min(o / 2, 120 * dt); p.x -= Math.cos(b) * m; p.y -= Math.sin(b) * m; q.x += Math.cos(b) * m; q.y += Math.sin(b) * m; }
+    for (const L2 of [S.fx, S.nums]) for (const f of L2) f.t += dt;
+    S.fx = S.fx.filter(f => f.t < (f.crack ? QUAKE_T : 0.3)); S.nums = S.nums.filter(f => f.t < (typeof f.v === 'string' ? 1.1 : 0.7)); S.log = S.log.filter(l => S.t - l.t < 5);
+  }
+  function dps() { const t = S.log.length ? clamp(S.t - S.log[0].t, 1, 5) : 1, sum = k => S.log.reduce((n, l) => n + (l.src === k ? l.v : 0), 0), l = sum('l'), r = sum('r'); return { v: Math.round((l + r) / t), l: l + r ? l / (l + r) : 0, r: l + r ? r / (l + r) : 0 }; }
+
+  // ---------- 畫場地 ----------
+  const cv = $('cv'), g = cv.getContext('2d'); let view = { k: 1, x: 0, y: 0 };
+  function fit() { const r = cv.getBoundingClientRect(), q = devicePixelRatio || 1; cv.width = r.width * q; cv.height = r.height * q; const k = Math.min(r.width / WORLD.w, r.height / WORLD.h); view = { k: k * q, x: (r.width - WORLD.w * k) / 2 * q, y: (r.height - WORLD.h * k) / 2 * q }; }
+  function shapePath(f) {
+    g.beginPath(); const { d, p, a, c } = f;
+    if (c) g.arc(c.x, c.y, c.r, 0, 7);
+    else if (d.shape === 'line') { const e = go(p, a, d.range), n = a + Math.PI / 2; g.arc(p.x, p.y, d.width, n, n + Math.PI); g.arc(e.x, e.y, d.width, n + Math.PI, n + 2 * Math.PI); g.closePath(); }
+    else if (d.shape === 'fan') { g.moveTo(p.x, p.y); g.arc(p.x, p.y, d.range, a - d.arc / 2, a + d.arc / 2); g.closePath(); }
+    else { const q = d.shape === 'circle' ? go(p, a, d.reach) : p; g.arc(q.x, q.y, d.range, 0, 7); }
+  }
+  const disc = (x, y, r) => { g.beginPath(); g.arc(x, y, Math.max(0, r), 0, 7); };
+  function draw() {
+    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#120d09'; g.fillRect(0, 0, cv.width, cv.height); g.setTransform(view.k, 0, 0, view.k, view.x, view.y);
+    g.fillStyle = '#2b231c'; g.fillRect(0, 0, WORLD.w, WORLD.h); g.strokeStyle = '#332a21'; g.lineWidth = 1; for (let x = 50; x < WORLD.w; x += 50) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, WORLD.h); g.stroke(); } for (let y = 50; y < WORLD.h; y += 50) { g.beginPath(); g.moveTo(0, y); g.lineTo(WORLD.w, y); g.stroke(); }
+    for (const q of S.pits) { g.fillStyle = '#120d09'; disc(q.x, q.y, KC.pitR); g.fill(); }
+    for (const f of S.fx) if (f.crack) { shapePath(f); g.globalAlpha = 0.25; g.fillStyle = '#ff9a4d'; g.fill(); g.globalAlpha = 0.9; g.setLineDash([7, 6]); g.lineWidth = 2; g.strokeStyle = '#ff9a4d'; g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
+    const me = S.me, held = me.hold && me.hold.e;
+    for (const e of S.foes) {
+      if (e.dead) continue;
+      const y = e.y - (e === held && !e.boss ? 12 : 0) - Math.sin(Math.PI * e.hop / HOP) * 34, top = y - e.r;
+      if (e.hop || (e === held && !e.boss)) { g.fillStyle = '#120d0988'; disc(e.x, e.y + 4, e.r * 0.8); g.fill(); }
+      g.globalAlpha = e.buried ? 0.45 : 1; g.fillStyle = e.hitT < 0.1 ? '#fff' : '#8c6b4a'; disc(e.x, y, e.r); g.fill(); g.globalAlpha = 1;
+      if (e.vuln > 0) { g.strokeStyle = '#ffb14a'; g.lineWidth = 3; disc(e.x, y, e.r + 2); g.stroke(); }
+      g.fillStyle = '#120d09'; g.fillRect(e.x - e.r, top - 8, e.r * 2, 4); g.fillStyle = '#d8584a'; g.fillRect(e.x - e.r, top - 8, e.r * 2 * Math.max(0, e.hp / e.max), 4);
+    }
+    for (const p of S.pulls) { const c = p.P(); g.strokeStyle = '#c9a6ff'; g.lineWidth = 3; disc(c.x, c.y, p.r * p.t / p.dur); g.stroke(); g.lineWidth = 1; g.globalAlpha = 0.5; disc(c.x, c.y, p.r); g.stroke(); g.globalAlpha = 1; }
+    for (const f of S.fx) if (!f.crack) { const k = 1 - f.t / 0.3; shapePath(f); g.fillStyle = g.strokeStyle = f.col; g.globalAlpha = 0.35 * k; g.fill(); g.globalAlpha = k; g.lineWidth = 2.5; g.stroke(); g.globalAlpha = 1; }
+    const q = go(me, me.a, held && held.boss ? Math.min(gap(held, me) - held.r + 10, 120) : 30); g.fillStyle = CHARS.digger.sig; disc(me.x, me.y, me.r); g.fill(); g.strokeStyle = '#f4ead6'; g.lineWidth = 4; g.beginPath(); g.moveTo(me.x, me.y); g.lineTo(q.x, q.y); g.stroke();
+    g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#120d09';
+    for (const n of S.nums) { const w = typeof n.v === 'string'; g.font = `800 ${w ? 14 : 16}px sans-serif`; g.globalAlpha = 1 - n.t / (w ? 1.1 : 0.7); g.fillStyle = n.c; g.strokeText(n.v, n.x, n.y - n.t * 30); g.fillText(n.v, n.x, n.y - n.t * 30); } g.globalAlpha = 1;
+    g.textAlign = 'left'; g.font = '700 16px sans-serif';
+    [[`右鍵 ${me.hold ? '再按一次' + (me.hold.pin ? '撬' : '拋出') : me.rcd > 0 ? me.rcd.toFixed(1) + ' 秒' : '好了'}`, me.rcd > 0 && !me.hold ? '#8f8069' : '#a8d67c'], [`護甲 ${me.armor}`, '#8fc7ff'], ...(me.load ? [[`蓄勢 ${me.load}`, '#ffb05a']] : [])].forEach(([t, c], i) => { g.fillStyle = c; g.fillText(t, 14, 28 + i * 24); });
+  }
+  const html = (id, h) => { const e = $(id); if (e._h !== h) { e.innerHTML = h; e._h = h; } };
+  function stat() {
+    const p = dps(), R = S.now || S.prev, row = r => `<tr><td>${r.name}</td><td>${r.n ? r.n + ' 下' : ''}</td><td>${r.dmg}</td></tr>`;
+    html('dps', `<span class="big">${p.v}</span>　<span class="lf">左鍵 ${pc(p.l)}</span>　<span class="rt">右鍵 ${pc(p.r)}</span>${D.lay === 'boss' ? `<div>上一隻王：${S.kill ? S.kill.toFixed(1) + ' 秒打死' : '還沒打死'}</div>` : ''}`);
+    html('stat', `<table><tr><th>這一輪</th><th>打了</th><th>傷害</th></tr>${(R ? R.rows : seq.map(q => newRow(CARDS[q.c.id].name))).map(row).join('')}<tr class="rt"><td>右鍵（上一次）</td><td>${S.rr && S.rr.n ? S.rr.n + ' 下' : ''}</td><td>${S.rr ? S.rr.dmg : 0}</td></tr></table>`);
+    const u = S.act ? S.act.m.c.u : me0(); document.querySelectorAll('#deck .c.m').forEach(e => e.classList.toggle('now', e.dataset.u === String(u)));
+  }
+  const me0 = () => (S.me.hold ? 'rmb' : '');
+
+  // ---------- 畫牌組 ----------
+  const end = (c, s) => (c[s] ? `<span class="end ${s}" style="background:${COL[c[s]].c}">${COL[c[s]].n}</span>` : '');
+  const enhV = (c, right) => (right && ENH[c.id].rv || ENH[c.id].v)[c.lv - 1];
+  const nameOf = c => (c.k === 'r' ? RM.name : c.k === 'm' ? CARDS[c.id].name : ENH[c.id].n);
+  const tipOf = c => (c.k === 'e' ? `左鍵：${ENH[c.id].l(enhV(c))}&#10;右鍵：${ENH[c.id].r(enhV(c, true))}` : c.k === 'r' ? `鏟起面前一隻怪，再按一次拋出去&#10;撞到東西兩邊 ${RM.wallDmg} 傷害；王撬一下 ${RM.pryDmg}&#10;冷卻 ${RM.cd} 秒` : CARDS[c.id].feel);
+  function cardHTML(c, nx, z) {
+    const ok = linked(c, nx), j = nx ? `<span class="j ${ok ? 'ok' : ''}" title="${ok ? '接上了' : `${COL[c.r].n}和${COL[nx.l].n}不同色，沒接上`}"><i ${ok ? `style="background:${COL[c.r].c}"` : ''}></i>${ok ? '接上' : `${COL[c.r].n}≠${COL[nx.l].n}`}</span>` : '';
+    const body = c.k === 'e' ? `<small>${c.lv} 級</small><small>${ENH[c.id].s(enhV(c, z === 'right'), z === 'right')}</small><small class="why"></small>` : c.k === 'r' ? `<small>拋出・${RM.wallDmg}</small><small>撬王・${RM.pryDmg}</small>` : `<small>${SHAPE_N[CARDS[c.id].shape]}・${CARDS[c.id].dmg}</small>`;
+    return `<div class="c ${c.k === 'e' ? 'e' : 'm'} ${c.k === 'r' ? 'r' : ''}" data-u="${c.u}" title="${tipOf(c)}">${end(c, 'l')}${end(c, 'r')}<b>${nameOf(c)}</b>${body}${j}${c.k !== 'e' && z !== 'bag' ? '<div class="eat"></div>' : ''}</div>`;
+  }
+  const cardEl = u => document.querySelector(`#deck .c[data-u="${u}"]`), weigh = L => (L || []).reduce((n, c) => n + 2 ** (c.lv - 1), 0);   // 比多少：2 級算兩張、3 級算四張（合成不會被當成變少）
+  // 標出誰吃到什麼；d 是放下去之後的樣子時（拖牌中），跟現在比：多的綠、少的紅
+  function paint(d) {
+    const N = d === D ? F : feed(d);
+    for (const el of document.querySelectorAll('#deck .c')) {
+      const u = el.dataset.u, eat = el.querySelector('.eat');
+      if (el.classList.contains('m')) {
+        const was = weigh(F.eat[u]), now = weigh(N.eat[u]); el.classList.toggle('up', now > was); el.classList.toggle('down', now < was);
+        if (eat) eat.innerHTML = `<span>${(N.eat[u] || []).length}／${u === 'rmb' ? capOf(d, RCARD) : EAT}</span>` + (N.eat[u] || []).map(c => `<em>${ENH[c.id].ch}${c.lv}</em>`).join('');
+      } else { const w = N.why[u] || ''; el.classList.toggle('off', !!w); el.querySelector('.why').textContent = w; }
+    }
+  }
+  function deckUI() {
+    refresh();
+    for (const z of ['left', 'right']) { const L = rowOf(D, z); $(z).innerHTML = L.map((c, i) => cardHTML(c, L[i + 1], z)).join(''); }
+    $('bagIn').innerHTML = D.bag.map(c => cardHTML(c, null, 'bag')).join('') || '<span class="tip">拿到的牌先放這裡，拖到左邊或上面的排裡才有用。</span>';
+    const n = used(D); $('labL').innerHTML = `左鍵<small class="${n >= D.cap ? 'full' : ''}">強化 ${n}／${D.cap}</small><small>兩排共用</small>`;
+    $('labR').innerHTML = `右鍵${D.ups.length ? `<small>專用 ${Math.min(D.right.length, D.ups.length)}／${D.ups.length}</small>` + D.ups.map(u => `<small title="${UPS[u].t}">${UPS[u].n}</small>`).join('') : ''}`;
+    $('head').innerHTML = `<button id="take" ${D.n >= PICKS || D.offer ? 'disabled' : ''}>${D.n >= PICKS ? '拿完了' : '拿下一個'}</button><span class="tip">拿了 ${D.n}／${PICKS} 次</span><button id="again">重新開始</button>`;
+    paint(D); free();
+  }
+  const change = () => { save(); restart(); deckUI(); };
+  function side() { $('lay').innerHTML = Object.entries(LAYS).map(([k, l]) => `<button data-k="${k}" class="${D.lay === k ? 'on' : ''}">${l.n}</button>`).join(''); }
+
+  // ---------- 三選一、合成、自由拿 ----------
+  function makeOffer() {
+    const n = D.n + 1, some = (L, k) => shuffle(L.slice()).slice(0, 3).map(id => Object.assign({ k, id, l: pick(CK), r: pick(CK) }, k === 'e' ? { lv: 1 } : null));
+    const L = MOVE_AT.includes(n) ? some(MOVES, 'm') : some(Object.keys(ENH), 'e'), left = Object.keys(UPS).filter(u => !up(u));
+    if (UP_AT.includes(n) && left.length) L[2] = { k: 'u', id: pick(left) };
+    D.offer = L;
+  }
+  function takeOffer(i) {
+    const o = D.offer[i]; D.offer = null; D.n++;
+    if (o) { if (o.k === 'u') D.ups.push(o.id); else D.bag.push(Object.assign({ u: ++D.uid }, o)); }
+    if (CELL_AT.includes(D.n)) { D.cap++; say(S.me.x, S.me.y - 50, '強化格 +1', '#ffb14a'); }
+    change(); pop();
+  }
+  let merging = null;   // { a 拖的, b 疊上去的, l, r }
+  const merged = () => move(D, merging.a, { merge: merging.b, l: merging.l, r: merging.r }).d;
+  function pop() {
+    const P = $('pop'); P.classList.toggle('on', !!(D.offer || merging));
+    if (merging) {
+      const b = find(D, merging.b)[2], a = find(D, merging.a)[2], cs = CK.filter(k => [a.l, a.r, b.l, b.r].includes(k)), sw = s => `<div class="row"><span>${s === 'l' ? '左邊' : '右邊'}</span>${cs.map(k => `<button class="sw ${merging[s] === k ? 'on' : ''}" data-s="${s}" data-c="${k}" style="background:${COL[k].c}">${COL[k].n}</button>`).join('')}</div>`;
+      P.innerHTML = `<div class="box"><p>合成 ${ENH[b.id].n} ${b.lv + 1} 級（${ENH[b.id].s(ENH[b.id].v[b.lv])}）</p><div class="row" style="gap:24px">${sw('l')}${sw('r')}</div><div class="row foot"><button data-ok="1">合成</button><button data-ok="0">不要</button></div></div>`;
+      paint(merged());
+    } else if (D.offer) {
+      P.innerHTML = `<div class="box"><p>拿一個（第 ${D.n + 1} 次）</p><div class="row">${D.offer.map((o, i) => `<button class="pick" data-i="${i}">${o.k === 'u' ? `<b>${UPS[o.id].n}</b><small>右鍵升級</small><small>${UPS[o.id].t}</small><small>右鍵多吃一張強化、多一格專用</small>` : end(o, 'l') + end(o, 'r') + (o.k === 'm' ? `<b>${CARDS[o.id].name}</b><small>招式・${SHAPE_N[CARDS[o.id].shape]}・${CARDS[o.id].dmg}</small><small>${CARDS[o.id].feel}</small>` : `<b>${ENH[o.id].n}</b><small>左鍵：${ENH[o.id].l(ENH[o.id].v[0])}</small><small>右鍵：${ENH[o.id].r((ENH[o.id].rv || ENH[o.id].v)[0])}</small>`)}</button>`).join('')}</div><div class="foot"><button data-i="-1">都不要</button></div></div>`;
+    } else P.innerHTML = '';
+  }
+  $('pop').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.s) { merging[b.dataset.s] = b.dataset.c; pop(); }
+    else if (b.dataset.ok) { if (b.dataset.ok === '1') { D = merged(); merging = null; change(); } else { merging = null; paint(D); } pop(); }
+    else if (b.dataset.i) takeOffer(+b.dataset.i);
+  };
+  const fr = { l: 'R', r: 'R', lv: 1 };
+  function free() {
+    const seg = (s, L) => L.map(([k, t]) => `<button data-f="${s}" data-v="${k}" class="${String(fr[s]) === String(k) ? 'on' : ''}">${t}</button>`).join(''), cs = CK.map(k => [k, COL[k].n]);
+    html('freeIn', `<div class="row">左邊 ${seg('l', cs)}</div><div class="row">右邊 ${seg('r', cs)}</div><div class="row">強化 ${seg('lv', [[1, '1 級'], [2, '2 級'], [3, '3 級']])}</div>
+      <div class="row">${Object.keys(ENH).map(id => `<button data-e="${id}">${ENH[id].n}</button>`).join('')}</div><div class="row">${MOVES.map(id => `<button data-m="${id}">${CARDS[id].name}</button>`).join('')}</div>
+      <div class="row">${Object.keys(UPS).map(id => `<button data-u="${id}" title="${UPS[id].t}" ${up(id) ? 'disabled' : ''}>${UPS[id].n}</button>`).join('')}<button data-cell="1">強化格 +1</button></div>`);
+  }
+  $('freeIn').onclick = e => {
+    const b = e.target.closest('button'), q = b && b.dataset; if (!q) return;
+    if (q.f) { fr[q.f] = q.f === 'lv' ? +q.v : q.v; free(); return; }
+    if (q.e) D.bag.push(mk(D, 'e', q.e, fr.l, fr.r, fr.lv)); else if (q.m) D.bag.push(mk(D, 'm', q.m, fr.l, fr.r)); else if (q.u) D.ups.push(q.u); else D.cap++;
+    merging = null; change(); pop();
+  };
+  $('head').onclick = e => { if (e.target.id === 'take') { merging = null; makeOffer(); save(); deckUI(); pop(); } else if (e.target.id === 'again') { D = fresh(); merging = null; setLay(D.lay); change(); side(); pop(); } };
+  $('lay').onclick = e => { const k = e.target.dataset.k; if (k) { setLay(k); save(); side(); } };
+
+  // ---------- 拖牌 ----------
+  const find = (d, u) => { for (const z of ['left', 'right', 'bag']) { const i = d[z].findIndex(c => String(c.u) === String(u)); if (i >= 0) return [z, i, d[z][i]]; } return null; };
+  // 把 u 放到 T：{ merge 哪張, l, r }｜{ swap 哪張 }｜{ z 排, i 第幾個位置（拿走之前算） }；回傳 { d 新的牌組 } 或 { err }
+  function move(d, u, T) {
+    const N = clone(d), [z, i, c] = find(N, u);
+    if (T.merge) { N[z].splice(i, 1); const b = find(N, T.merge)[2]; b.lv++; if (T.l) b.l = T.l; if (T.r) b.r = T.r; }
+    else if (T.swap) { const [y, j, o] = find(N, T.swap); N[z][i] = o; N[y][j] = c; }
+    else { N[z].splice(i, 1); N[T.z].splice(T.z === z && T.i > i ? T.i - 1 : T.i, 0, c); }
+    return used(N) > N.cap && used(N) > used(d) ? { err: '強化格滿了' } : { d: N };
+  }
+  // 滑鼠在哪 → 放到哪
+  function target(x, y) {
+    const c = drag.c, el = document.elementFromPoint(x, y), zone = el && el.closest('[data-zone]'); if (!zone) return null;
+    const z = zone.dataset.zone, over = el.closest('.c'), o = over && find(D, over.dataset.u);
+    if (c.k === 'm') return o && o[2].k === 'm' && o[2].u !== c.u && (o[0] === 'left' || find(D, c.u)[0] === 'left') ? { swap: o[2].u } : { err: '招式只能跟招式換' };
+    if (o && o[2].k === 'e' && o[2].u !== c.u && o[2].id === c.id && o[2].lv === c.lv && c.lv < 3) { const r = over.getBoundingClientRect(), k = (x - r.left) / r.width; if (k > 0.22 && k < 0.78) return { merge: o[2].u }; }
+    if (z === 'bag') return { z, i: D.bag.length };
+    const L = [...zone.querySelectorAll('.c')], n = L.filter(q => { const r = q.getBoundingClientRect(); return r.left + r.width / 2 < x; }).length;
+    return z === 'right' ? { z, i: Math.max(0, n - 1) } : { z, i: n };
+  }
+  let drag = null;
+  const unmark = () => { document.querySelectorAll('.mg').forEach(e => e.classList.remove('mg')); $('bar').style.display = 'none'; };
+  function hover(x, y) {
+    unmark(); const c = drag.c, T = target(x, y), res = T && !T.err ? move(D, c.u, T) : T, G = $('ghost'); drag.T = res && res.d ? T : null;
+    paint(drag.T ? res.d : D);
+    let t = '', bad = false;
+    if (res && res.err) { t = res.err; bad = true; }
+    else if (T && T.merge) { cardEl(T.merge).classList.add('mg'); t = `合成 ${c.lv + 1} 級`; }
+    else if (T && T.swap) { cardEl(T.swap).classList.add('mg'); t = `跟${nameOf(find(D, T.swap)[2])}換`; }
+    else if (T && T.z === 'bag') t = '放回備用';
+    else if (T) {
+      const N = feed(res.d); t = N.why[c.u] || `給 ${N.to[c.u].map(nameOf).join('、')}`; bad = !!N.why[c.u];
+      const L = rowOf(D, T.z), k = T.i + (T.z === 'right' ? 1 : 0), at0 = L[k - 1], at1 = L[k], A = at0 && cardEl(at0.u).getBoundingClientRect(), B = at1 && cardEl(at1.u).getBoundingClientRect(), ref = A || B;
+      Object.assign($('bar').style, { display: 'block', left: (A ? (B ? (A.right + B.left) / 2 : A.right + 12) : B.left - 4) - 3 + 'px', top: ref.top - 2 + 'px', height: ref.height + 4 + 'px' });
+    }
+    G.innerHTML = `<b>${nameOf(c)}${c.k === 'e' ? ` ${c.lv} 級` : ''}</b>${t ? `<small class="${bad ? 'bad' : ''}">${t}</small>` : ''}`;
+    G.style.display = 'block'; const w = G.offsetWidth, h = G.offsetHeight; G.style.left = clamp(x + 14, 0, innerWidth - w - 4) + 'px'; G.style.top = clamp(y - h - 12, 0, innerHeight - h) + 'px';
+  }
+  function drop(ok) {
+    const { c, T, on } = drag; drag = null; unmark(); $('ghost').style.display = 'none'; document.querySelectorAll('.drag').forEach(e => e.classList.remove('drag')); paint(D);
+    if (!on || !ok || !T) return;
+    if (T.merge) { const b = find(D, T.merge)[2]; merging = { a: c.u, b: b.u, l: b.l, r: b.r }; pop(); return; }
+    const N = move(D, c.u, T).d; if (JSON.stringify(N) !== JSON.stringify(D)) { D = N; change(); }
+  }
+  $('deck').addEventListener('pointerdown', e => { const el = e.target.closest('.c'), o = el && e.button === 0 && !merging && find(D, el.dataset.u); if (o) { e.preventDefault(); drag = { c: o[2], el, x: e.clientX, y: e.clientY, on: false, T: null }; } });
+  addEventListener('pointermove', e => { if (!drag) return; if (!drag.on && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 4) { drag.on = true; drag.el.classList.add('drag'); light(null); } if (drag.on) hover(e.clientX, e.clientY); });
+  addEventListener('pointerup', () => { if (drag) drop(true); }); addEventListener('pointercancel', () => { if (drag) drop(false); });
+  // 滑鼠停在招式上：吃到的強化亮起來
+  const light = u => { document.querySelectorAll('.lit').forEach(e => e.classList.remove('lit')); for (const c of (u && F.eat[u]) || []) cardEl(c.u).classList.add('lit'); };
+  $('deck').addEventListener('pointerover', e => { if (drag && drag.on) return; const el = e.target.closest('.c.m'); light(el && el.dataset.u); }); $('deck').addEventListener('pointerleave', () => light(null));
+
+  // ---------- 操作 ----------
+  const keys = new Set(), MOVE = { KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] };
+  const axis = () => { let x = 0, y = 0; for (const k of keys) { x += MOVE[k][0]; y += MOVE[k][1]; } In.x = x; In.y = y; };
+  addEventListener('keydown', e => { if (MOVE[e.code]) { keys.add(e.code); axis(); } if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) In.dash = true; } });
+  addEventListener('keyup', e => { if (keys.delete(e.code)) axis(); if (e.code === 'Space') e.preventDefault(); });
+  addEventListener('blur', () => { keys.clear(); axis(); In.hold = false; if (drag) drop(false); });
+  addEventListener('mousemove', e => { const r = cv.getBoundingClientRect(), q = devicePixelRatio || 1; In.mx = ((e.clientX - r.left) * q - view.x) / view.k; In.my = ((e.clientY - r.top) * q - view.y) / view.k; });
+  cv.addEventListener('mousedown', e => { if (document.activeElement) document.activeElement.blur(); if (e.button === 0) In.hold = true; if (e.button === 2) In.rmb = true; });
+  addEventListener('mouseup', e => { if (e.button === 0) In.hold = false; });
+  addEventListener('contextmenu', e => e.preventDefault());
+  new ResizeObserver(fit).observe($('stage'));
+
+  // 固定步長：快的螢幕、慢的螢幕打起來一樣
+  let last = performance.now(), acc = 0; const DT = 1 / 60, api = { S, In, D: () => D, set: d => { D = d; change(); }, feed, step, dps, setLay, draw, stat, seq: () => seq, paused: false };
+  function loop(now) { acc = Math.min(0.1, acc + (now - last) / 1000); last = now; if (!api.paused) { while (acc >= DT) { step(DT); acc -= DT; } draw(); stat(); } else acc = 0; requestAnimationFrame(loop); }
+  setLay(D.lay); side(); deckUI(); pop(); fit(); requestAnimationFrame(loop);
+  return api;
+})();
+</script>
+</body>
+</html>
