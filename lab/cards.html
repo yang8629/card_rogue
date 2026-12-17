@@ -22,7 +22,7 @@
 
   .lane { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
   .lab { flex: none; width: 74px; padding-top: 10px; font-weight: 700; } .lab small { display: block; font-weight: 400; color: #8f8069; font-size: 12px; line-height: 1.4; } .lab .full { color: #ffb14a; }
-  .track { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; } .cards { display: flex; width: max-content; min-width: 100%; padding: 4px 4px 28px; }
+  .track { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; } .cards { display: flex; width: max-content; min-width: 100%; padding: 4px 40px 28px 4px; }
   #low { display: grid; grid-template-columns: minmax(0, auto) minmax(330px, 1fr); gap: 18px; }
   #bag .cards { flex-wrap: wrap; width: auto; gap: 6px; padding-bottom: 4px; align-content: flex-start; } #bag .track { height: 124px; overflow-y: auto; border: 1px dashed #3a2d20; border-radius: 4px; }
   .c { position: relative; width: 104px; height: 86px; margin-right: 38px; flex: none; background: #2b231c; border: 1px solid #4a3e32; border-radius: 4px; padding: 5px 17px; text-align: center; cursor: grab; white-space: nowrap; touch-action: none; }
@@ -31,8 +31,8 @@
   .end { position: absolute; top: 0; bottom: 0; width: 16px; display: grid; place-items: center; font-size: 11px; font-weight: 800; color: #120d09; } .end.l { left: 0; border-radius: 3px 0 0 3px; } .end.r { right: 0; border-radius: 0 3px 3px 0; }
   .c.off { background: #1d1712; } .c.off > * { opacity: .38; } .c.off .why { opacity: 1; } .c.off .j { opacity: 1; }
   .c.now { outline: 2px solid #e8dcc6; } .c.lit { outline: 2px solid #f4ead6; box-shadow: 0 0 12px #f4ead6aa; } .c.up { outline: 3px solid #6fd26a; } .c.down { outline: 3px solid #e5484d; } .c.drag { opacity: .4; } .c.mg { outline: 3px dashed #e8dcc6; }
-  .j { position: absolute; left: calc(100% + 2px); top: 26px; width: 36px; text-align: center; font-size: 11px; line-height: 14px; color: #8f8069; } .j i { display: block; height: 3px; margin: 0 1px 2px; background: #3a2d20; } .j.ok { color: #f4ead6; font-weight: 700; } .j.ok i { height: 7px; border-radius: 2px; }
-  .eat { position: absolute; left: 0; top: calc(100% + 4px); display: flex; gap: 3px; align-items: center; font-size: 12px; line-height: 18px; color: #b9a88c; } .eat span { margin-right: 2px; font-variant-numeric: tabular-nums; } .eat em { font-style: normal; padding: 0 4px; background: #e8dcc6; color: #1b140e; border-radius: 3px; font-weight: 700; font-size: 11px; } .up .eat span { color: #6fd26a; } .down .eat span { color: #ff7a7a; }
+  .j { position: absolute; left: calc(100% + 2px); top: 26px; width: 36px; text-align: center; font-size: 11px; line-height: 14px; color: #8f8069; } .j i { display: block; height: 3px; margin: 0 1px 2px; background: #3a2d20; } .j.ok { color: #f4ead6; font-weight: 700; } .j.ok i { height: 7px; border-radius: 2px; } .j.lit i { box-shadow: 0 0 0 2px #f4ead6, 0 0 12px 3px #f4ead6; }
+  .eat { position: absolute; left: 0; top: calc(100% + 4px); display: flex; gap: 3px; align-items: center; font-size: 12px; line-height: 18px; color: #b9a88c; } .eat span { margin-right: 2px; font-variant-numeric: tabular-nums; } .eat em { font-style: normal; padding: 0 4px; background: #e8dcc6; color: #1b140e; border-radius: 3px; font-weight: 700; font-size: 11px; } .eat em.sh { background: none; color: #f4ead6; box-shadow: inset 0 0 0 1px #e8dcc6; } .up .eat span { color: #6fd26a; } .down .eat span { color: #ff7a7a; }
   #bar { position: fixed; width: 6px; border-radius: 3px; background: #f4ead6; pointer-events: none; z-index: 5; display: none; }
   #ghost { position: fixed; z-index: 6; pointer-events: none; display: none; padding: 4px 10px; background: #120d09f2; border: 1px solid #b9a88c; border-radius: 4px; white-space: nowrap; } #ghost small { display: block; color: #b9a88c; } #ghost small.bad { color: #ff7a7a; }
   #pop { position: absolute; inset: 0; display: none; place-items: center; background: #120d0999; } #pop.on { display: grid; }
@@ -48,7 +48,7 @@
   <h3>每秒傷害（最近 5 秒）</h3><div id="dps"></div>
   <h3>每招的傷害</h3><div id="stat"></div>
   <details id="free"><summary>自由拿（測試用）</summary><div id="freeIn"></div></details>
-  <p class="tip">WASD 走、空白鍵衝刺、按住左鍵照順序出招、右鍵鏟起，再按一次拋出。<br>拖牌換位置；兩張一樣的強化疊在一起就合成。</p>
+  <p class="tip">WASD 走、空白鍵衝刺、按住左鍵照順序出招、右鍵鏟起，再按一次拋出。<br>拖牌換位置；兩張一樣的強化疊在一起就合成。<br>兩招直接同色接在一起，會共用旁邊的強化（標「共」）。</p>
 </div>
 <div id="deck">
   <div class="row" id="head"></div>
@@ -79,17 +79,17 @@ const Lab = (() => {
   // 強化：v＝1～3 級的數字、rv＝右鍵的數字不一樣時；max＝疊加時取最大的（其他相加）、cap＝疊加上限；s 牌上那行、l／r 左鍵和右鍵的說明
   const ENH = {
     again: { n: '再一次', ch: '再', v: [1, 2, 3], s: v => `多 ${v} 下`, l: v => `原地再打 ${v} 下，每下 60% 傷害`, r: v => `拋出的怪彈起再砸 ${v} 下；王多撬 ${v} 下` },
-    big: { n: '變大', ch: '大', v: [0.3, 0.6, 1], s: v => `範圍 +${pc(v)}`, l: v => `範圍 +${pc(v)}`, r: v => `撞到時連旁邊一圈一起打，圈 +${pc(v)}` },
+    big: { n: '變大', ch: '大', v: [0.4, 0.75, 1.1], s: v => `範圍 +${pc(v)}`, l: v => `範圍 +${pc(v)}`, r: v => `撞到時連旁邊一圈一起打，圈 +${pc(v)}` },
     quake: { n: '裂地', ch: '裂', v: [0.5, 0.8, 1.2], s: v => `再炸 ${pc(v)}`, l: v => `打中的地方 0.4 秒後炸 ${pc(v)} 傷害`, r: v => `落地的地方 0.4 秒後炸 ${pc(v)} 傷害` },
-    pull: { n: '吸引', ch: '吸', v: [100, 150, 200], max: 1, s: v => `吸 ${v} 內`, l: v => `打之前先把 ${v} 內的怪吸過來`, r: v => `落地時把 ${v} 內的怪吸過去` },
-    fly: { n: '擊飛', ch: '飛', v: [0.5, 0.8, 1.2], s: v => `撞到 ${pc(v)}`, l: v => `打飛，撞牆撞怪兩邊都受 ${pc(v)} 傷害`, r: v => `拋更遠，撞完繼續飛，再撞到 ${pc(v)} 傷害` },
-    fast: { n: '快手', ch: '快', v: [0.2, 0.35, 0.5], rv: [0.25, 0.4, 0.5], cap: 0.6, s: (v, right) => (right ? `冷卻 −${pc(v)}` : `快 ${pc(v)}`), l: v => `出手快 ${pc(v)}`, r: v => `右鍵冷卻 −${pc(v)}` },
+    pull: { n: '吸引', ch: '吸', v: [100, 150, 200], max: 1, s: v => `吸 ${v} 內`, l: v => `打之前先把 ${v} 內的怪吸過來`, r: v => `落地時把 ${v} 內的怪吸過去，吸來的這一下打不到，留給左鍵` },
+    fly: { n: '擊飛', ch: '飛', v: [0.5, 0.8, 1.2], rv: [0.2, 0.35, 0.5], s: v => `撞到 ${pc(v)}`, l: v => `打飛，撞牆撞怪兩邊都受 ${pc(v)} 傷害`, r: v => `拋更遠，撞完繼續飛，再撞到 ${pc(v)} 傷害` },
+    fast: { n: '快手', ch: '快', v: [0.3, 0.45, 0.6], rv: [0.25, 0.4, 0.5], cap: 0.6, s: (v, right) => (right ? `冷卻 −${pc(v)}` : `時間 −${pc(v)}`), l: v => `整招的時間 −${pc(v)}`, r: v => `右鍵冷卻 −${pc(v)}` },
     vuln: { n: '破甲', ch: '破', v: [2, 4, 6], max: 1, s: v => `易傷 ${v} 秒`, l: v => `打中上易傷 ${v} 秒`, r: v => `撞到的都上易傷 ${v} 秒` },
     guard: { n: '護身', ch: '護', v: [3, 5, 8], s: v => `護甲 +${v}`, l: v => `每次出手打中 +${v} 護甲`, r: v => `鏟起時 +${v} 護甲` },
   };
   const UPS = { chain: { n: '連拋', t: '拋死怪，右鍵馬上好' }, push: { n: '撞飛', t: '被拋中的怪也一起飛出去' }, flip: { n: '撬翻', t: '撬王時王停住 1 秒，每 8 秒一次' } };
-  const PICKS = 12, MOVE_AT = [3, 6, 9, 12], UP_AT = [4, 7, 10], CELL_AT = [4, 8], EAT = 3;
-  const AGAIN = 0.6, QUAKE_T = 0.4, GAP = 0.25, END_PAUSE = 0.3, RESET = 1.5, RESPAWN = 1, FLY_V = 900, LAND_R = 60, HOP = 0.25, FLIP_CD = 8, WALK = 45;
+  const PICKS = 12, MOVE_AT = [3, 6, 9, 12], UP_AT = [5, 10], CELL_AT = [4, 8], EAT = 3;
+  const AGAIN = 0.6, QUAKE_T = 0.4, GAP = 0.25, END_PAUSE = 0.3, RESET = 1.5, RESPAWN = 1, FLY_V = 900, LAND_R = 35, HOP = 0.25, FLIP_CD = 8, WALK = 45;
   const WORLD = { w: 1100, h: 560 }, HOME = { x: 250, y: 280 };
   const LAYS = {
     row: { n: '一排 8 隻', at: () => Array.from({ length: 8 }, (_, i) => [HOME.x + 90 + i * 44, HOME.y, 14]) },
@@ -119,24 +119,27 @@ const Lab = (() => {
   const linked = (a, b) => !!a && !!b && !!a.r && a.r === b.l;
   const capOf = (d, c) => (c.k === 'r' ? EAT + d.ups.length : EAT);
   const used = d => d.left.filter(c => c.k === 'e').length + Math.max(0, d.right.length - d.ups.length);   // 右鍵排先用專用格
-  // 誰吃到誰：eat[招式]＝吃到的強化（近的先、一樣近先左）；why[強化]＝沒被吃到的原因；to[強化]＝給了哪些招式
+  // 誰吃到誰：eat[招式]＝吃到的強化（近的先、一樣近先左；隔壁直接同色的那張招式可以穿過去一次＝共用）；via[招式][強化]＝穿過哪張招式；why[強化]＝沒被吃到的原因；to[強化]＝給了哪些招式
   function feed(d) {
-    const eat = {}, why = {}, to = {};
+    const eat = {}, why = {}, to = {}, via = {};
     for (const z of ['left', 'right']) {
       const L = rowOf(d, z), seen = {};
       L.forEach((m, i) => {
         if (m.k === 'e') return;
         const got = [];
-        for (let j = i - 1; j >= 0 && L[j].k === 'e' && linked(L[j], L[j + 1]); j--) got.push([i - j, 0, L[j]]);
-        for (let j = i + 1; j < L.length && L[j].k === 'e' && linked(L[j - 1], L[j]); j++) got.push([j - i, 1, L[j]]);
+        [-1, 1].forEach((s, side) => {
+          const joined = j => !!L[j] && (s < 0 ? linked(L[j], L[j + 1]) : linked(L[j - 1], L[j])), mid = joined(i + s) && L[i + s].k === 'm' ? L[i + s] : null;
+          for (let j = i + (mid ? 2 * s : s); joined(j) && L[j].k === 'e'; j += s) got.push([Math.abs(i - j), side, L[j], mid]);
+        });
         got.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
         eat[m.u] = got.slice(0, capOf(d, m)).map(g => g[2]);
+        via[m.u] = {}; for (const g of got) if (g[3]) via[m.u][g[2].u] = g[3];
         for (const g of got) seen[g[2].u] = capOf(d, m);
         for (const e of eat[m.u]) (to[e.u] = to[e.u] || []).push(m);
       });
       for (const e of L) if (e.k === 'e' && !to[e.u]) why[e.u] = seen[e.u] ? `已滿 ${seen[e.u]} 張` : '沒接上';
     }
-    return { eat, why, to };
+    return { eat, why, to, via };
   }
   // 疊加後的數字
   function fxOf(list, right) {
@@ -247,11 +250,12 @@ const Lab = (() => {
     const a = me.a; e.stun = Math.max(e.stun, RM.wallStun);
     launch(e, a, RM.kb * (fx.fly ? 1.4 : 1), { grp: ++S.grp, src: 'r', land: (q, other, wall) => { q.kx = q.ky = 0; smash(q, { x: q.x, y: q.y }, RM.wallDmg, fx, h.row, { other, wall, a }); } });
   }
-  // 落地（撞到東西、或飛完停下來）／撬王：先吸 → 砸 → 再一次每下 → 裂地每下各炸 → 最後才飛走
+  // 落地（撞到東西、或飛完停下來）／撬王：先吸（吸來的照原本的距離算，這一下打不到） → 砸 → 再一次每下 → 裂地每下各炸 → 最後才飛走
   function smash(e, P, dmg, fx, row, { other, wall, a }) {
-    const R = fx.big ? LAND_R * (1 + fx.big) : 0, RQ = LAND_R * (1 + fx.big), pin = e.boss, t0 = fx.pull && !pin ? 0.15 : 0, first = new Set(), grp = ++S.grp;
-    if (t0) pullIn(() => P, fx.pull, t0);
-    const near = () => S.foes.filter(o => o !== e && alive(o) && !(S.me.hold && S.me.hold.e === o) && gap(o, P) < (R || e.r + 6) + o.r);
+    const R = fx.big ? LAND_R * (1 + fx.big) : 0, RQ = LAND_R * (1 + fx.big), pin = e.boss, first = new Set(), grp = ++S.grp;
+    const from = new Map(); if (fx.pull && !pin) { for (const o of S.foes) if (o !== e) from.set(o, gap(o, P)); pullIn(() => P, fx.pull, 0.15); }
+    const within = (o, r) => alive(o) && Math.max(gap(o, P), from.get(o) || 0) < r + o.r;
+    const near = () => S.foes.filter(o => o !== e && !(S.me.hold && S.me.hold.e === o) && within(o, R || e.r + 6));
     const hit = (o, v, c) => { if (hurt(o, v, 'r', row, c) && !pin) thrownKill(); };
     const beat = (k, i) => {
       const vs = new Set(near()); if (!i && alive(other)) vs.add(other);
@@ -259,10 +263,10 @@ const Lab = (() => {
         row.n++; vs.add(e); S.fx.push({ c: { x: P.x, y: P.y, r: R || e.r + 10 }, t: 0, col: '#a8d67c' });
         for (const o of vs) { if (!alive(o)) continue; hit(o, dmg * k); stun(o, RM.wallStun); if (fx.vuln && alive(o)) o.vuln = Math.max(o.vuln, fx.vuln); if (!i && o !== e) first.add(o); }
       }
-      if (fx.quake) { const c = { x: P.x, y: P.y, r: RQ }; S.fx.push({ c, t: 0, crack: 1 }); at(QUAKE_T, () => { S.fx.push({ c, t: 0, col: '#ff9a4d' }); for (const o of S.foes) if (alive(o) && gap(o, P) < RQ + o.r) hit(o, dmg * k * fx.quake, '#ff9a4d'); }); }
+      if (fx.quake) { const c = { x: P.x, y: P.y, r: RQ }; S.fx.push({ c, t: 0, crack: 1 }); at(QUAKE_T, () => { S.fx.push({ c, t: 0, col: '#ff9a4d' }); for (const o of S.foes) if (within(o, RQ)) hit(o, dmg * k * fx.quake, '#ff9a4d'); }); }
     };
-    for (let i = 0; i <= fx.again; i++) { if (i && !pin) at(t0 + HOP * (i - 1), () => { e.hop = HOP; }); if (t0 + i) at(t0 + HOP * i, () => beat(i ? AGAIN : 1, i)); else beat(1, 0); }
-    at(t0 + HOP * fx.again + (fx.quake ? QUAKE_T : 0) + 0.001, () => {
+    for (let i = 0; i <= fx.again; i++) { if (i && !pin) at(HOP * (i - 1), () => { e.hop = HOP; }); if (i) at(HOP * i, () => beat(AGAIN, i)); else beat(1, 0); }
+    at(HOP * fx.again + (fx.quake ? QUAKE_T : 0) + 0.001, () => {
       if (pin) { if (fx.fly) hit(e, dmg * fx.fly); return; }
       if (fx.fly && alive(e)) { let b = a; if (wall && wall.x) b = Math.PI - b; if (wall && wall.y) b = -b; launch(e, b, FLY_V, { grp, go: 1, dmg: dmg * fx.fly, src: 'r', row }); for (const o of first) e.slam.got.add(o.id); stun(e, 0.6); }
       if (up('push')) for (const o of first) if (alive(o) && !o.boss) { launch(o, a, FLY_V, { grp, dmg, src: 'r', row }); stun(o, 0.6); }
@@ -380,7 +384,7 @@ const Lab = (() => {
       const u = el.dataset.u, eat = el.querySelector('.eat');
       if (el.classList.contains('m')) {
         const was = weigh(F.eat[u]), now = weigh(N.eat[u]); el.classList.toggle('up', now > was); el.classList.toggle('down', now < was);
-        if (eat) eat.innerHTML = `<span>${(N.eat[u] || []).length}／${u === 'rmb' ? capOf(d, RCARD) : EAT}</span>` + (N.eat[u] || []).map(c => `<em>${ENH[c.id].ch}${c.lv}</em>`).join('');
+        if (eat) eat.innerHTML = `<span>${(N.eat[u] || []).length}／${u === 'rmb' ? capOf(d, RCARD) : EAT}</span>` + (N.eat[u] || []).map(c => { const m = N.via[u][c.u]; return `<em ${m ? `class="sh" title="跟${nameOf(m)}共用"` : ''}>${m ? '共' : ''}${ENH[c.id].ch}${c.lv}</em>`; }).join('');
       } else { const w = N.why[u] || ''; el.classList.toggle('off', !!w); el.querySelector('.why').textContent = w; }
     }
   }
@@ -399,9 +403,8 @@ const Lab = (() => {
   // ---------- 三選一、合成、自由拿 ----------
   function makeOffer() {
     const n = D.n + 1, some = (L, k) => shuffle(L.slice()).slice(0, 3).map(id => Object.assign({ k, id, l: pick(CK), r: pick(CK) }, k === 'e' ? { lv: 1 } : null));
-    const L = MOVE_AT.includes(n) ? some(MOVES, 'm') : some(Object.keys(ENH), 'e'), left = Object.keys(UPS).filter(u => !up(u));
-    if (UP_AT.includes(n) && left.length) L[2] = { k: 'u', id: pick(left) };
-    D.offer = L;
+    const L = MOVE_AT.includes(n) ? some(MOVES, 'm') : some(Object.keys(ENH), 'e'), left = Object.keys(UPS).filter(u => !up(u)).map(id => ({ k: 'u', id }));
+    D.offer = UP_AT.includes(n) && left.length ? left : L;
   }
   function takeOffer(i) {
     const o = D.offer[i]; D.offer = null; D.n++;
@@ -418,7 +421,7 @@ const Lab = (() => {
       P.innerHTML = `<div class="box"><p>合成 ${ENH[b.id].n} ${b.lv + 1} 級（${ENH[b.id].s(ENH[b.id].v[b.lv])}）</p><div class="row" style="gap:24px">${sw('l')}${sw('r')}</div><div class="row foot"><button data-ok="1">合成</button><button data-ok="0">不要</button></div></div>`;
       paint(merged());
     } else if (D.offer) {
-      P.innerHTML = `<div class="box"><p>拿一個（第 ${D.n + 1} 次）</p><div class="row">${D.offer.map((o, i) => `<button class="pick" data-i="${i}">${o.k === 'u' ? `<b>${UPS[o.id].n}</b><small>右鍵升級</small><small>${UPS[o.id].t}</small><small>右鍵多吃一張強化、多一格專用</small>` : end(o, 'l') + end(o, 'r') + (o.k === 'm' ? `<b>${CARDS[o.id].name}</b><small>招式・${SHAPE_N[CARDS[o.id].shape]}・${CARDS[o.id].dmg}</small><small>${CARDS[o.id].feel}</small>` : `<b>${ENH[o.id].n}</b><small>左鍵：${ENH[o.id].l(ENH[o.id].v[0])}</small><small>右鍵：${ENH[o.id].r((ENH[o.id].rv || ENH[o.id].v)[0])}</small>`)}</button>`).join('')}</div><div class="foot"><button data-i="-1">都不要</button></div></div>`;
+      P.innerHTML = `<div class="box"><p>拿一個（第 ${D.n + 1} 次）</p><div class="row">${D.offer.map((o, i) => `<button class="pick" data-i="${i}">${o.k === 'u' ? `<b>${UPS[o.id].n}</b><small>右鍵升級</small><small>${UPS[o.id].t}</small><small>右鍵多吃一張強化、多一格專用</small>` : end(o, 'l') + end(o, 'r') + (o.k === 'm' ? `<b>${CARDS[o.id].name}</b><small>招式・${SHAPE_N[CARDS[o.id].shape]}・${CARDS[o.id].dmg}</small><small>${CARDS[o.id].feel}</small>` : `<b>${ENH[o.id].n}</b><small>左鍵：${ENH[o.id].l(ENH[o.id].v[0])}</small><small>右鍵：${ENH[o.id].r((ENH[o.id].rv || ENH[o.id].v)[0])}</small>`)}</button>`).join('')}</div>${D.offer[0].k === 'u' ? '' : '<div class="foot"><button data-i="-1">都不要</button></div>'}</div>`;
     } else P.innerHTML = '';
   }
   $('pop').onclick = e => {
@@ -449,7 +452,7 @@ const Lab = (() => {
   function move(d, u, T) {
     const N = clone(d), [z, i, c] = find(N, u);
     if (T.merge) { N[z].splice(i, 1); const b = find(N, T.merge)[2]; b.lv++; if (T.l) b.l = T.l; if (T.r) b.r = T.r; }
-    else if (T.swap) { const [y, j, o] = find(N, T.swap); N[z][i] = o; N[y][j] = c; }
+    else if (T.swap) { const [y, j, o] = find(N, T.swap); N[z][i] = o; N[y][j] = c; if (z !== y) { [c.l, o.l] = [o.l, c.l]; [c.r, o.r] = [o.r, c.r]; } }   // 跟備用區換：顏色留在格子上，接縫不會斷
     else { N[z].splice(i, 1); N[T.z].splice(T.z === z && T.i > i ? T.i - 1 : T.i, 0, c); }
     return used(N) > N.cap && used(N) > used(d) ? { err: '強化格滿了' } : { d: N };
   }
@@ -474,7 +477,7 @@ const Lab = (() => {
     else if (T && T.swap) { cardEl(T.swap).classList.add('mg'); t = `跟${nameOf(find(D, T.swap)[2])}換`; }
     else if (T && T.z === 'bag') t = '放回備用';
     else if (T) {
-      const N = feed(res.d); t = N.why[c.u] || `給 ${N.to[c.u].map(nameOf).join('、')}`; bad = !!N.why[c.u];
+      const N = feed(res.d); t = N.why[c.u] || `給 ${N.to[c.u].map(m => nameOf(m) + (N.via[m.u][c.u] ? '（共用）' : '')).join('、')}`; bad = !!N.why[c.u];
       const L = rowOf(D, T.z), k = T.i + (T.z === 'right' ? 1 : 0), at0 = L[k - 1], at1 = L[k], A = at0 && cardEl(at0.u).getBoundingClientRect(), B = at1 && cardEl(at1.u).getBoundingClientRect(), ref = A || B;
       Object.assign($('bar').style, { display: 'block', left: (A ? (B ? (A.right + B.left) / 2 : A.right + 12) : B.left - 4) - 3 + 'px', top: ref.top - 2 + 'px', height: ref.height + 4 + 'px' });
     }
@@ -490,8 +493,11 @@ const Lab = (() => {
   $('deck').addEventListener('pointerdown', e => { const el = e.target.closest('.c'), o = el && e.button === 0 && !merging && find(D, el.dataset.u); if (o) { e.preventDefault(); drag = { c: o[2], el, x: e.clientX, y: e.clientY, on: false, T: null }; } });
   addEventListener('pointermove', e => { if (!drag) return; if (!drag.on && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 4) { drag.on = true; drag.el.classList.add('drag'); light(null); } if (drag.on) hover(e.clientX, e.clientY); });
   addEventListener('pointerup', () => { if (drag) drop(true); }); addEventListener('pointercancel', () => { if (drag) drop(false); });
-  // 滑鼠停在招式上：吃到的強化亮起來
-  const light = u => { document.querySelectorAll('.lit').forEach(e => e.classList.remove('lit')); for (const c of (u && F.eat[u]) || []) cardEl(c.u).classList.add('lit'); };
+  // 滑鼠停在招式上：吃到的強化亮起來，共用的連接縫一起亮
+  const light = u => { document.querySelectorAll('.lit').forEach(e => e.classList.remove('lit')); for (const c of (u && F.eat[u]) || []) {
+    cardEl(c.u).classList.add('lit'); const m = F.via[u][c.u]; if (!m) continue;
+    const L = D.left.map(q => String(q.u)); cardEl(L[Math.min(L.indexOf(u), L.indexOf(String(m.u)))]).querySelector('.j').classList.add('lit');   // 共用是從哪條接縫過來的
+  } };
   $('deck').addEventListener('pointerover', e => { if (drag && drag.on) return; const el = e.target.closest('.c.m'); light(el && el.dataset.u); }); $('deck').addEventListener('pointerleave', () => light(null));
 
   // ---------- 操作 ----------
