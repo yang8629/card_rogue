@@ -4,7 +4,7 @@
 //     同時只能在一間打架（W.room）：有人在打，其他還沒打完的房間進不去（可以進去幫忙）；精英、王房一有人進去就把全隊拉進來。
 //   進房間之後照 ROOM_FLOW 一步一步走（出怪、清完、給獎勵、開門…），走完＝平靜。
 //   全隊一條經驗 Run.xp／等級 Run.lv（打怪拿，升級每人三選一拿牌）。
-//   每人自己的：牌組 Run.decks、遺物 Run.relics、右鍵升級 Run.ups、金幣 Run.gold、還沒選的獎勵 Run.offers（排著，換房間也不會不見）。
+//   每人自己的：牌組 Run.decks、遺物 Run.relics、右鍵升級 Run.ups、招式牌＋強化牌的排法 Run.rows（js/cards.js）、金幣 Run.gold、還沒選的獎勵 Run.offers（排著，換房間也不會不見）。
 //   房間中間的東西（寶箱、融合台、休息、商店、遺物台）每人各用各的（room.used[slot]）。
 //   房主（或單人）是正本：隊友的操作送 runOp 給房主，房主改完用 Run.onChange 廣播。
 'use strict';
@@ -42,19 +42,20 @@ const doorEnd = (room, d) => { const dp = doorPos(room, d); return { x: dp.x + D
 const clampTo = (room, x, y, pad = 0, back) => { const o = roomOrg(room), p = { x: clamp(x, o.x + pad, o.x + A.w - pad), y: clamp(y, o.y + pad, o.y + A.h - pad) }; return pad < 0 ? p : keepOnFloor(room, p, pad, back); };
 
 const Run = {
-  order: [], chars: {}, decks: {}, relics: {}, ups: {}, gold: {}, potions: {}, offers: {}, shops: {}, gems: {}, floor: 0, rooms: [], uid: 1, xp: 0, lv: 0,   // gems：每人的寶石欄（js/gems.js）
+  order: [], chars: {}, decks: {}, relics: {}, ups: {}, gold: {}, potions: {}, offers: {}, shops: {}, gems: {}, rows: {}, floor: 0, rooms: [], uid: 1, xp: 0, lv: 0,   // gems：每人的寶石欄（js/gems.js）
   onChange: null,
   changed() { if (this.onChange) this.onChange(); },
   init(roster) {
-    Object.assign(this, { order: roster.map(r => r.slot), chars: {}, decks: {}, relics: {}, gold: {}, potions: {}, offers: {}, shops: {}, gems: {}, floor: 0, rooms: [], uid: 1, xp: 0, lv: 0 });
+    Object.assign(this, { order: roster.map(r => r.slot), chars: {}, decks: {}, relics: {}, gold: {}, potions: {}, offers: {}, shops: {}, gems: {}, rows: {}, floor: 0, rooms: [], uid: 1, xp: 0, lv: 0 });
     for (const r of roster) {
       const ch = CHARS[r.char] ? r.char : 'blade';
       this.chars[r.slot] = ch; this.relics[r.slot] = []; this.ups[r.slot] = []; this.gold[r.slot] = 0; this.potions[r.slot] = RN.potion.start; this.offers[r.slot] = []; this.gems[r.slot] = [];
       this.decks[r.slot] = [];
       for (const [id, n] of CHARS[ch].start) for (let i = 0; i < n; i++) this.decks[r.slot].push(makeCard(soloRun() && teamCard(id) ? CHARS[ch].basic : id));   // 單人：給隊友的起始牌換成基本牌（神官的聖印 → 杖擊）
+      if (CFG.BOOST.chars.includes(ch)) { this.rows[r.slot] = startRows(ch); syncDeck(r.slot); }
     }
   },
-  pack() { const o = {}; for (const k of ['order', 'chars', 'decks', 'relics', 'ups', 'gold', 'potions', 'offers', 'shops', 'gems', 'floor', 'rooms', 'uid', 'xp', 'lv']) o[k] = this[k]; return o; },
+  pack() { const o = {}; for (const k of ['order', 'chars', 'decks', 'relics', 'ups', 'gold', 'potions', 'offers', 'shops', 'gems', 'rows', 'floor', 'rooms', 'uid', 'xp', 'lv']) o[k] = this[k]; return o; },
   unpack(f) { Object.assign(this, f); },
 };
 const makeCard = id => ({ u: Run.uid++, id, tr: CARDS[id].tr.slice() });
@@ -312,7 +313,7 @@ const BUY_GOT = {
   gem: (slot, it) => giveGems(slot, [it.id]),
   upg: (slot, it, op) => upgCard(findCard(slot, op.u)),
   dye: (slot, it, op) => dyeEnd(slot, op),
-  card: (slot, it) => Run.decks[slot].push(it.c),
+  card: (slot, it) => gainCard(slot, it.c),
   potion: slot => Run.potions[slot]++,
   relic: (slot, it) => Run.relics[slot].push(it.id),
 };
@@ -351,6 +352,10 @@ const RUN_OPS = {
     Run.decks[slot] = u.map(x => D.find(c => c.u === x));
     return true;
   },
+  // 招式牌＋強化牌的排牌（js/cards.js ROW_OPS）
+  place: (slot, op) => rowOp(slot, 'place', op),
+  swap: (slot, op) => rowOp(slot, 'swap', op),
+  merge: (slot, op) => rowOp(slot, 'merge', op),
   // 翻面：左右兩端對調（招式不變）；兩端一樣的翻了沒差，不收
   flip(slot, op) {
     const c = findCard(slot, op.u), e = c && cardEnds(c);
@@ -389,7 +394,7 @@ const RUN_OPS = {
       if (o.k === 'relic') { if (!hasRelic(slot, c)) Run.relics[slot].push(c); }
       else if (o.k === 'gem') giveGems(slot, [c]);
       else if (c.up) { if (!upsOf(slot).includes(c.up)) Run.ups[slot].push(c.up); }
-      else Run.decks[slot].push(c);
+      else gainCard(slot, c);
     }
     L.splice(op.n, 1);
     return true;
@@ -457,8 +462,10 @@ const RUN_OPS = {
     return true;
   },
 };
+// 招式牌＋強化牌的角色用不到的：牌組是從左鍵排抄出來的，直接改會跟 Run.rows 對不上；沒有融合、翻面、寶石
+const DECK_OPS = ['order', 'flip', 'gem', 'smash', 'fuse', 'remove', 'sell'];
 function runOp(slot, op) {
-  if (W.mode !== 'fight' || !op || !RUN_OPS[op.k] || !roomCalm(roomOfSlot(slot)) || !Run.decks[slot]) return false;
+  if (W.mode !== 'fight' || !op || !RUN_OPS[op.k] || !roomCalm(roomOfSlot(slot)) || !Run.decks[slot] || (boostOn(slot) && (DECK_OPS.includes(op.k) || (op.k === 'rest' && op.v !== 'heal')))) return false;
   const ok = RUN_OPS[op.k](slot, op);
   if (ok) Run.changed();
   return ok;

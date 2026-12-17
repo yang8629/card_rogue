@@ -15,7 +15,7 @@ const CHARS = {
   blade: {
     name: '竊影者', hp: 105, speed: 260, look: 'blade', group: 'melee', sig: '#b48cff', brief: '快刀、帶電',
     role: '近戰雙短刀，出手快。帶電連鎖',
-    start: [['dagger', 2], ['zap', 1]], basic: 'dagger',   // basic：基本牌，不當獎勵、不賣
+    start: [['dagger', 2], ['zap', 1]], basic: 'dagger', moves: 5,   // basic：基本牌，不當獎勵、不賣
     pool: ['dagger', 'zap', 'flurry', 'storm', 'thrust', 'whirl', 'toss', 'upper', 'stepcut', 'double', 'parry', 'arcslash', 'relay', 'pounce', 'swat', 'loadcut', 'chasecut'],
     rmb: { kind: 'dashslash', name: '突進斬', grow: ['dist', 'width'], cd: 5, dist: 250, dur: 0.16, dmg: 26, width: 46, shock: 2, back: 3 },
     rmbText: r => `突進 ${r.dist}・傷害 ${r.dmg}・帶電 ${r.shock} 秒・無敵；打中後 ${r.back} 秒內再按衝回原地・冷卻 ${r.cd} 秒`,
@@ -65,7 +65,7 @@ const CHARS = {
   great: {
     name: '葬劍士', hp: 130, speed: 228, look: 'great', group: 'melee', sig: '#ff8a3d', brief: '大劍、蓄力重擊',
     role: '近戰大劍，範圍大、出手慢。存連擊、蓄力重擊',
-    start: [['slash', 2], ['bigcharge', 1]], basic: 'slash',
+    start: [['slash', 2], ['bigcharge', 1]], basic: 'slash', moves: 3,
     pool: ['slash', 'heavy', 'tricut', 'bigcharge', 'allin', 'quake', 'gload', 'gchase'],
     rmb: { kind: 'leap', name: '跳劈', grow: ['dist', 'quakeR'], cd: 6, dist: 260, dur: 0.42, quakeR: 110, quakeDmg: 24, quakeStun: 1 },
     rmbText: r => `跳到準星，最遠 ${Math.round(r.dist)}・無敵；落地震一圈 ${Math.round(r.quakeR)}・傷害 ${r.quakeDmg}・暈 ${r.quakeStun} 秒・冷卻 ${r.cd} 秒`,
@@ -76,6 +76,7 @@ const CHARS = {
     name: '掘墓人', hp: 125, speed: 232, look: 'digger', group: 'melee', sig: '#d09a64', brief: '鏟起怪來打',
     role: '近戰鐵鏟。右鍵鏟起怪，左鍵必中，再按右鍵拋出',
     start: [['dig', 2], ['spade', 1]], basic: 'dig',
+    row: [['dig', 'RB'], ['big', 'BY'], ['spade', 'YR'], ['dig', 'RB'], ['dig', 'BR']],   // 招式牌＋強化牌的開局（CFG.BOOST）：[牌或強化, 左右顏色]
     pool: ['dig', 'spade', 'dirt', 'stomp', 'trench', 'dspade', 'swing', 'smash', 'pitdig', 'pitline', 'lspade', 'cspade'],
     // hold 卡幾秒、reach 鏟得到多遠；拋出去：kb 推多大力、wallDmg／wallStun 撞到牆或別隻（兩隻都痛）；pryDmg 插在王身上再按右鍵撬一下、pinR 離王多遠就拔出來
     rmb: { kind: 'scoop', name: '鏟起', grow: ['hold', 'reach'], cd: 6, reach: 60, hold: 3, dmg: 8, kb: 1300, wallDmg: 30, wallStun: 1.2, pryDmg: 50, pinR: 150 },

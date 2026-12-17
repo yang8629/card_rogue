@@ -1026,5 +1026,57 @@ const UP_TESTS = {
   ok('爆擊：破綻結束、下一個破綻重新算', again === 10 * M, String(again));
   const cs = W.stats[1].crit; ok('爆擊：統計分一般房／王戰、照來源', cs.room.crit > 0 && cs.room.src.stun > 0 && cs.room.src.rec > 0 && cs.boss.src.rest === 20 * M, JSON.stringify(cs)); }
 
+// ---------- 招式牌＋強化牌（CFG.BOOST.chars 名單；規則：docs/開發規劃.md 同名那節） ----------
+{ const duo = on => { const G = loadGame(); G.CFG.BOOST.chars = on; G.worldStart([{ slot: 1, name: 'a', char: 'blade' }, { slot: 2, name: 'b', char: 'digger' }]); return G; };
+  const G = duo(['digger']), { Run, CHARS } = G, B = G.CFG.BOOST, eatOf = G.vm('eatOf'), boostSum = G.vm('boostSum'), BOOSTS = G.vm('BOOSTS'), R = () => Run.rows[2], J = JSON.stringify;
+  // 一排寫成「招式:左右顏色」；小寫 b 開頭＝強化。回傳每張招式吃到的（照位置寫）
+  const row = s => s.split(' ').map((x, i) => { const [id, e] = x.split(':'); return id[0] === 'b' ? { u: id, k: 'b', id: 'again', lv: 1, e: [...e] } : { u: id, id: 'dig', tr: [], e: [...e] }; });
+  const eat = (s, ups = 0, right = '') => eatOf({ left: s ? row(s) : [], right: right ? row(right) : [], bag: [] }, ups);
+  const is = (name, f, want) => ok('強化：' + name, J(f.eat) === J(Object.assign({}, want, 'rmb' in want ? null : { rmb: [] })), J(f.eat));
+  ok('強化：名單預設是空的，沒有人用新玩法', loadGame().CFG.BOOST.chars.length === 0 && J(duo([]).Run.rows) === '{}');
+  ok('強化：同一隊只有名單裡的角色有', !Run.rows[1] && !!Run.rows[2] && Run.decks[1].length === 3);
+  ok('強化：開局 4 招、一張變大，牌組＝左鍵排的招式', Run.decks[2].map(c => c.id).join() === 'dig,spade,dig,dig' && R().left[1].id === 'big' && R().cap === 3);
+  { const [a, b, c, d, e] = R().left.map(x => x.u), f = eatOf(R()); ok('強化：開局鏟擊、重鏟吃到變大，第三張鏟擊隔著重鏟共用到', J(f.to[b]) === J([a, c, d]) && f.via[d][b] === c && !f.eat[e].length, J(f)); }
+  { const n = {}; for (const ch of G.CHAR_IDS) n[ch] = G.vm('startRows')(ch).left.filter(c => c.k !== 'b').length;
+    ok('強化：招式格照角色（葬劍士 3、竊影者 5、其他 4）', G.CHAR_IDS.every(c => n[c] === ({ great: 3, blade: 5 }[c] || 4)), J(n)); }
+
+  is('夾在中間、兩邊接上的都吃到；「甩土—再一次—裂地—重鏟—再一次—頓鏟」2／3／1', eat('A:RB b1:BB b2:BB C:BR b3:RR D:RB'), { A: ['b1', 'b2'], C: ['b2', 'b3', 'b1'], D: ['b3'] });
+  is('A—B1—B2—B3—A—B4：第二個 A 吃最近的 3 張（一樣近先左）', eat('A:RR b1:RR b2:RR b3:RR C:RR b4:RR'), { A: ['b1', 'b2', 'b3'], C: ['b3', 'b4', 'b2'] });
+  is('顏色不合就斷，後面的也吃不到', eat('A:RB b1:RB b2:BB C:YR'), { A: [], C: [] });
+  { const f = eat('A:RB b1:BB D:BR C:RB'); is('同色相鄰的招式共用', f, { A: ['b1'], D: ['b1'], C: ['b1'] }); ok('強化：共用記得穿過哪一張', f.via.C.b1 === 'D' && !f.via.D.b1); }
+  is('相鄰的兩招顏色不合就不共用', eat('A:RB b1:BB D:BR C:YB'), { A: ['b1'], D: ['b1'], C: [] });
+  is('共用只穿過一張', eat('A:RB b1:BB D:BR C:RB E:BB'), { A: ['b1'], D: ['b1'], C: ['b1'], E: [] });
+  is('共用來的也算進上限，遠的先不要', eat('b0:RR b1:RR D:RR C:RR b2:RR b3:RR'), { D: ['b1', 'b0', 'b2'], C: ['b2', 'b1', 'b3'] });
+  { const f = eat('A:RB b1:BB b2:BB b3:BB b4:BB b5:BY'); ok('強化：沒吃到的原因分已滿、沒接上', f.why.b4 === 'full' && f.why.b5 === 'full' && !f.why.b1 && eat('A:RB b1:RR').why.b1 === 'loose', J(f.why)); }
+  { const rr = 'b1:RR b2:RR b3:RR b4:RR b5:RR b6:RR b7:RR', n = u => eat('', u, rr).eat.rmb.length;
+    ok('強化：右鍵最多 3 張，每個右鍵升級 +1，最多 6', n(0) === 3 && n(1) === 4 && n(3) === 6 && n(5) === 6); is('右鍵卡右邊是紅的', eat('', 0, 'b1:BR'), { rmb: [] }); }
+  { const c = (id, lv) => ({ id, lv }), s = boostSum([c('again', 1), c('again', 2), c('fast', 3), c('fast', 1), c('pull', 1), c('pull', 2), c('vuln', 1), c('vuln', 1)]);
+    ok('強化：疊加（再一次相加、快手有上限、吸引和破甲取最大）', s.again === 3 && s.fast === BOOSTS.fast.cap && s.pull === 150 && s.vuln === 2 && s.big === 0, J(s));
+    ok('強化：右鍵用自己的數字', boostSum([c('fly', 1)], true).fly === 0.2 && boostSum([c('fly', 1)]).fly === 0.5); }
+
+  // 排牌走 runOp（隊友送過來的也是這條）
+  const op = o => G.runOp(2, o), mk = G.vm('makeBoost'), give = (id, lv, e) => { const c = mk(id, lv, [...e]); R().bag.push(c); return c.u; };
+  const x1 = give('again', 1, 'RR'), x2 = give('again', 1, 'RB'), x3 = give('quake', 1, 'YY');
+  ok('強化：從備用區放進左鍵排、右鍵排', op({ k: 'place', u: x1, z: 'left', i: 3 }) && op({ k: 'place', u: x2, z: 'right', i: 0 }) && R().left[3].u === x1 && R().right[0].u === x2 && Run.decks[2].length === 4);
+  ok('強化：兩排共用 3 格，滿了放不進去', !op({ k: 'place', u: x3, z: 'left', i: 0 }) && G.vm('rowsAfter')(R(), 'place', { u: x3, z: 'left', i: 0 }, 0).err === 'full' && R().bag.length === 1);
+  Run.ups[2].push('pry');
+  ok('強化：右鍵升級多一格，只有右鍵排能用', op({ k: 'place', u: x3, z: 'left', i: 0 }) && !op({ k: 'place', u: x2, z: 'left', i: 0 }) && op({ k: 'place', u: x3, z: 'right' }) && R().right.length === 2);
+  const keep = J(R());
+  ok('強化：合成的顏色只能從兩張裡挑；不同名、不同級、滿級不行', !op({ k: 'merge', u: x2, v: x1, e: ['Y', 'R'] }) && !op({ k: 'merge', u: x3, v: x1, e: ['Y', 'R'] }) && !op({ k: 'merge', u: x1, v: x1, e: ['R', 'R'] })
+    && !op({ k: 'merge', u: give('again', 2, 'RR'), v: x1, e: ['R', 'R'] }) && !op({ k: 'merge', u: give('big', 3, 'RR'), v: give('big', 3, 'RR'), e: ['R', 'R'] }) && J(R().left) === J(JSON.parse(keep).left));
+  ok('強化：兩張合成高一級，佔一格', op({ k: 'merge', u: x2, v: x1, e: ['B', 'R'] }) && R().left[3].lv === 2 && R().left[3].e.join('') === 'BR' && R().right.length === 1 && R().right[0].u === x3);
+  const spare = Object.assign(G.makeCard('stomp'), { e: ['Y', 'Y'] }); G.vm('gainCard')(2, spare);
+  const old = R().left[2].u, e0 = R().left[2].e.join('');
+  ok('強化：拿到的招式進備用區，左鍵排不變', R().bag.some(c => c.u === spare.u) && Run.decks[2].length === 4);
+  ok('強化：備用區的招式換上場，顏色留在格子上', op({ k: 'swap', u: spare.u, v: old }) && R().left[2].u === spare.u && R().left[2].e.join('') === e0 && R().bag.find(c => c.u === old).e.join('') === 'YY');
+  { const [a, , c] = R().left, ea = a.e.join(''), ec = c.e.join(''); ok('強化：同一排裡換位置帶著自己的顏色', op({ k: 'swap', u: a.u, v: c.u }) && R().left[0].u === c.u && R().left[0].e.join('') === ec && R().left[2].e.join('') === ea); }
+  ok('強化：招式不能插進去、不能拿走，強化不能跟招式換', !op({ k: 'place', u: old, z: 'left', i: 0 }) && !op({ k: 'place', u: spare.u, z: 'bag' }) && !op({ k: 'swap', u: x1, v: spare.u }) && !op({ k: 'place', u: x1, z: 'cap', i: 0 }));
+  ok('強化：不能翻轉、融合、直接改牌組；不在名單的不能排強化', !op({ k: 'flip', u: spare.u }) && !op({ k: 'order', u: Run.decks[2].map(c => c.u).reverse() }) && !G.runOp(1, { k: 'swap', u: Run.decks[1][0].u, v: Run.decks[1][1].u }) && G.runOp(1, { k: 'order', u: Run.decks[1].map(c => c.u).reverse() }));
+  // 隊友那台：照廣播的資料算，跟房主一樣
+  const M = duo(['digger']); M.Run.unpack(JSON.parse(J(Run.pack())));
+  const all = g => J(['rmb', ...g.Run.decks[2].map(c => c.u)].map(u => g.vm('boostsOf')(2, u))), key = `c${spare.u}`;
+  ok('強化：隊友的牌房主和隊友算出來一樣', all(G) === all(M) && /"again":[1-9]/.test(all(G)) && J(M.Run.rows) === J(Run.rows), all(G));
+  ok('強化：隊友換上場的招式，房主查得到', J(G.moveDef(G.playerBySlot(2), key)) === J(M.moveDef(M.playerBySlot(2), key)) && G.moveDef(G.playerBySlot(2), key).dmg === G.CARDS.stomp.dmg); }
+
 console.log(bad ? `沒過 ${bad} 項` : '全部通過');
 process.exit(bad ? 1 : 0);

@@ -571,3 +571,114 @@ function deckLap(slot) {
 }
 // 跳過下一張（閃身）
 function skipCard(p) { fillPile(p, 1); takeTop(p); }
+
+// ---------- 招式牌＋強化牌（CFG.BOOST.chars 名單裡的角色；規則：docs/開發規劃.md 同名那節） ----------
+//   Run.rows[slot] = { left 左鍵排, right 右鍵排（只存強化，右鍵卡固定在最前面）, bag 備用區, cap 強化格幾格 }；不在名單的角色沒有這份
+//   招式牌＝原本的牌；強化牌 { u, k: 'b', id, lv 1～3, e }。兩種都把左右顏色寫在 e，不能翻面
+//   Run.decks[slot] 是左鍵排的招式照順序抄出來的（syncDeck）：翻牌、moveDef 照舊讀它
+// 強化：v 1～3 級的數字、rv 右鍵的數字不一樣時；max 疊加時取最大的（其他相加）、cap 疊加上限；l／r 左鍵、右鍵的說明
+const pctN = v => Math.round(v * 100) + '%';
+const BOOSTS = {
+  again: { name: '再一次', v: [1, 2, 3], l: v => `原地再打 ${v} 下，每下 ${pctN(CFG.BOOST.again)} 傷害`, r: v => `拋出的怪彈起再砸 ${v} 下；王多撬 ${v} 下` },
+  big: { name: '變大', v: [0.4, 0.75, 1.1], l: v => `範圍 +${pctN(v)}`, r: v => `撞到時連旁邊一圈一起打，圈 +${pctN(v)}` },
+  quake: { name: '裂地', v: [0.5, 0.8, 1.2], l: v => `打中的地方 ${CFG.BOOST.quakeT} 秒後炸 ${pctN(v)} 傷害`, r: v => `落地的地方 ${CFG.BOOST.quakeT} 秒後炸 ${pctN(v)} 傷害` },
+  pull: { name: '吸引', v: [100, 150, 200], max: 1, l: v => `打之前先把 ${v} 內的怪吸過來`, r: v => `落地時把 ${v} 內的怪吸過去，吸來的這一下打不到` },
+  fly: { name: '擊飛', v: [0.5, 0.8, 1.2], rv: [0.2, 0.35, 0.5], l: v => `打飛，撞牆撞怪兩邊都受 ${pctN(v)} 傷害`, r: v => `拋更遠，撞完繼續飛，再撞到 ${pctN(v)} 傷害` },
+  fast: { name: '快手', v: [0.3, 0.45, 0.6], rv: [0.25, 0.4, 0.5], cap: 0.6, l: v => `整招的時間 −${pctN(v)}`, r: v => `右鍵冷卻 −${pctN(v)}` },
+  vuln: { name: '破甲', v: [2, 4, 6], max: 1, l: v => `打中上易傷 ${v} 秒`, r: v => `撞到的都上易傷 ${v} 秒` },
+  guard: { name: '護身', v: [3, 5, 8], l: v => `每次出手打中 +${v} 護甲`, r: v => `鏟起時 +${v} 護甲` },
+};
+const BOOST_LV = 3;
+const boostOn = slot => !!(Run.rows && Run.rows[slot]);
+const isBoost = c => c.k === 'b';
+const makeBoost = (id, lv, e) => ({ u: Run.uid++, k: 'b', id, lv: lv || 1, e: e ? e.slice() : [pick(END_COLS), pick(END_COLS)] });
+const joins = (a, b) => !!a && !!b && !!LINKS[a.e[1]] && a.e[1] === b.e[0];
+// 開局：有寫 row 的照它；沒寫的用起始牌組、基本牌補到招式格滿，顏色排成全部接上
+function startRows(ch) {
+  const C = CHARS[ch], n = C.moves || CFG.BOOST.moves, ids = C.start.flatMap(([id, k]) => Array(k).fill(id)).map(id => (soloRun() && teamCard(id) ? C.basic : id));
+  const row = C.row || Array.from({ length: n }, (_, i) => [ids[i] || C.basic, END_COLS[i % 3] + END_COLS[(i + 1) % 3]]);
+  return { left: row.map(([id, e]) => (BOOSTS[id] ? makeBoost(id, 1, [...e]) : Object.assign(makeCard(id), { e: [...e] }))), right: [], bag: [], cap: CFG.BOOST.cells };
+}
+const syncDeck = slot => { Run.decks[slot] = Run.rows[slot].left.filter(c => !isBoost(c)); };
+// 右鍵升級每個給右鍵排一格專用的：先用專用格，多的才佔共用的
+const cellsUsed = (rw, ups) => rw.left.filter(isBoost).length + Math.max(0, rw.right.length - ups);
+// 誰吃到誰（ups：右鍵升級幾個）。右鍵卡的編號是 'rmb'
+//   eat[招式]＝吃到的強化，近的先、一樣近先左；via[招式][強化]＝穿過隔壁哪張同色招式拿到的（共用，只穿一張）；to[強化]＝給了哪些招式；why[強化]＝沒被吃到：'full' 已滿、'loose' 沒接上
+function eatOf(rw, ups = 0) {
+  const B = CFG.BOOST, eat = {}, via = {}, to = {}, why = {};
+  for (const L of [rw.left, [{ u: 'rmb', k: 'r', e: ['-', B.rmbEnd] }, ...rw.right]]) {
+    const near = new Set();
+    L.forEach((m, i) => {
+      if (isBoost(m)) return;
+      const got = [], max = m.k === 'r' ? Math.min(B.eatRmb, B.eat + ups) : B.eat;
+      for (const s of [-1, 1]) {
+        const on = j => (s < 0 ? joins(L[j], L[j + 1]) : joins(L[j - 1], L[j])), mid = on(i + s) && !isBoost(L[i + s]) ? L[i + s] : null;
+        for (let j = i + (mid ? 2 * s : s); on(j) && isBoost(L[j]); j += s) got.push({ c: L[j], n: Math.abs(i - j), s, mid });
+      }
+      got.sort((a, b) => a.n - b.n || a.s - b.s);
+      for (const g of got) near.add(g.c.u);
+      const ate = got.slice(0, max);
+      eat[m.u] = ate.map(g => g.c.u); via[m.u] = {};
+      for (const g of ate) { (to[g.c.u] = to[g.c.u] || []).push(m.u); if (g.mid) via[m.u][g.c.u] = g.mid.u; }
+    });
+    for (const c of L) if (isBoost(c) && !to[c.u]) why[c.u] = near.has(c.u) ? 'full' : 'loose';
+  }
+  return { eat, via, to, why };
+}
+// 一串強化疊起來的數字：{ 強化: 數字 }（沒有的是 0）
+function boostSum(list, right) {
+  const o = {};
+  for (const [id, b] of Object.entries(BOOSTS)) {
+    const v = list.filter(c => c.id === id).map(c => (right && b.rv || b.v)[c.lv - 1]), x = b.max ? Math.max(0, ...v) : v.reduce((a, n) => a + n, 0);
+    o[id] = b.cap ? Math.min(b.cap, x) : x;
+  }
+  return o;
+}
+// 這個人的一招（招式編號，或 'rmb'）現在吃到的數字
+function boostsOf(slot, u) {
+  const rw = Run.rows[slot], ids = eatOf(rw, upsOf(slot).length).eat[u] || [], all = [...rw.left, ...rw.right];
+  return boostSum(ids.map(x => all.find(c => c.u === x)), u === 'rmb');
+}
+// 排牌：從現在的 rw 算出排完的樣子，不動原本的（房主照它改、畫面拿它預覽）；回傳 { rows } 或 { err: 'full' 強化格滿了｜'no' 不能這樣放 }
+//   place {u, z: 'left'|'right'|'bag', i 插在第幾張前面（拿起來之前算）}　swap {u, v}：招式跟招式換　merge {u, v, e}：u 併進 v、升一級，e 左右顏色從兩張的顏色挑
+const ROWS = ['left', 'right', 'bag'];
+const seatOf = (rw, u) => { for (const z of ROWS) { const i = rw[z].findIndex(c => c.u === u); if (i >= 0) return { z, i, c: rw[z][i] }; } return null; };
+const ROW_OPS = {
+  place(N, a, op) {
+    if (!isBoost(a.c) || !ROWS.includes(op.z)) return false;
+    const to = N[op.z], i = Number.isInteger(op.i) ? clamp(op.i, 0, to.length) : to.length;
+    N[a.z].splice(a.i, 1); to.splice(op.z === a.z && i > a.i ? i - 1 : i, 0, a.c);
+    return true;
+  },
+  // 跟備用區換：顏色留在格子上，接縫不會斷；同一排裡換位置帶著自己的顏色
+  swap(N, a, op) {
+    const b = seatOf(N, op.v);
+    if (!b || a.c === b.c || isBoost(a.c) || isBoost(b.c)) return false;
+    N[a.z][a.i] = b.c; N[b.z][b.i] = a.c;
+    if (a.z !== b.z) [a.c.e, b.c.e] = [b.c.e, a.c.e];
+    return true;
+  },
+  merge(N, a, op) {
+    const b = seatOf(N, op.v), e = op.e;
+    if (!b || a.c === b.c || !isBoost(a.c) || !isBoost(b.c) || a.c.id !== b.c.id || a.c.lv !== b.c.lv || b.c.lv >= BOOST_LV) return false;
+    if (!Array.isArray(e) || e.length !== 2 || !e.every(k => a.c.e.includes(k) || b.c.e.includes(k))) return false;
+    N[a.z].splice(a.i, 1); b.c.lv++; b.c.e = e.slice();
+    return true;
+  },
+};
+function rowsAfter(rw, k, op, ups) {
+  const N = Object.assign({}, rw); for (const z of ROWS) N[z] = rw[z].map(c => Object.assign({}, c));
+  const a = seatOf(N, op.u);
+  if (!a || !ROW_OPS[k](N, a, op)) return { err: 'no' };
+  const n = cellsUsed(N, ups);
+  return n > N.cap && n > cellsUsed(rw, ups) ? { err: 'full' } : { rows: N };
+}
+function rowOp(slot, k, op) {
+  if (!boostOn(slot)) return false;
+  const r = rowsAfter(Run.rows[slot], k, op, upsOf(slot).length);
+  if (!r.rows) return false;
+  Run.rows[slot] = r.rows; syncDeck(slot);
+  return true;
+}
+// 拿到一張牌：有招式格的進備用區，其他人直接進牌組
+const gainCard = (slot, c) => (boostOn(slot) ? Run.rows[slot].bag : Run.decks[slot]).push(c);
