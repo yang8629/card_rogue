@@ -105,20 +105,27 @@ const RMB_UPS = {
   farleap: { ch: 'great', name: '遠跳', text: () => `跳劈距離 ×${UPS_K.wide}`, mod(r) { r.dist = Math.round(r.dist * UPS_K.wide); } },
   heavyland: { ch: 'great', name: '重落', text: () => `跳劈傷害 ×${UPS_K.heavyMul}`, mod(r) { r.quakeDmg = Math.round(r.quakeDmg * UPS_K.heavyMul); } },
   shockwave: { ch: 'great', name: '震波', text: () => `跳劈範圍 ×${UPS_K.wide}`, mod(r) { r.quakeR = Math.round(r.quakeR * UPS_K.wide); } },
-  longhold: { ch: 'digger', name: '撐住', text: () => `鏟上的怪多卡 ${UPS_K.holdMore} 秒`, mod(r) { r.hold += UPS_K.holdMore; } },
-  hardthrow: { ch: 'digger', name: '重拋', text: () => `拋出撞擊傷害 ×${UPS_K.heavyMul}`, mod(r) { r.wallDmg = Math.round(r.wallDmg * UPS_K.heavyMul); } },
-  pry: { ch: 'digger', name: '狠撬', text: () => `撬王傷害 ×${UPS_K.heavyMul}`, mod(r) { r.pryDmg = Math.round(r.pryDmg * UPS_K.heavyMul); } },
+  // rule：'boost' 只給招式牌＋強化牌名單裡的角色、'old' 只給不在名單的（CFG.BOOST.chars）；沒寫的都給
+  flingchain: { ch: 'digger', rule: 'boost', name: '連拋', text: () => '拋出去的怪撞死了，右鍵馬上好', mod(r) { r.chainUp = 1; } },
+  knockon: { ch: 'digger', rule: 'boost', name: '撞飛', text: () => '被拋中的怪也一起飛出去', mod(r) { r.pushUp = 1; } },
+  flip: { ch: 'digger', rule: 'boost', name: '撬翻', text: () => `撬王時王停住 ${CFG.BOOST.flipT} 秒，每 ${CFG.BOOST.flipCd} 秒一次`, mod(r) { r.flipUp = 1; } },
+  longhold: { ch: 'digger', rule: 'old', name: '撐住', text: () => `鏟上的怪多卡 ${UPS_K.holdMore} 秒`, mod(r) { r.hold += UPS_K.holdMore; } },
+  hardthrow: { ch: 'digger', rule: 'old', name: '重拋', text: () => `拋出撞擊傷害 ×${UPS_K.heavyMul}`, mod(r) { r.wallDmg = Math.round(r.wallDmg * UPS_K.heavyMul); } },
+  pry: { ch: 'digger', rule: 'old', name: '狠撬', text: () => `撬王傷害 ×${UPS_K.heavyMul}`, mod(r) { r.pryDmg = Math.round(r.pryDmg * UPS_K.heavyMul); } },
   walkpray: { ch: 'medic', name: '邊走邊禱', text: () => '祈禱時可走', mod(r) { r.lock = 0; } },
 };
 const UPS_K = { holdMore: 1.5, wideShock: 2, roar: { r: 240, str: 2, armor: 8, taunt: 3 }, heavyMul: 2, heavyStun: 1, again: 1, splitA: 0.22, pinStun: 1.2, wide: 1.5, blastKb: 420, haloArmor: 4 };
 const upsOf = slot => (Run.ups && Run.ups[slot]) || [];
 // 這個人現在的右鍵（角色的右鍵＋拿到的升級）；房主和自己電腦都用這個算
 // n：蓄右鍵用掉幾層（grow 列的那幾個數字每層變大）
+// 招式牌＋強化牌：bst＝右鍵排吃到的強化（落地、撬王時照 sim.js 的 rmbSmash 做），快手直接減冷卻
 function rmbDef(p, n = 0) {
-  const base = CHARS[p.char].rmb, ups = upsOf(p.slot);
-  if (!ups.length && !n) return base;
+  const base = CHARS[p.char].rmb, ups = upsOf(p.slot), B = boostOn(p.slot) ? boostsOf(p.slot, 'rmb') : null;
+  if (!ups.length && !n && !B) return base;
   const r = Object.assign({}, base);
   for (const id of ups) if (RMB_UPS[id] && RMB_UPS[id].ch === p.char) RMB_UPS[id].mod(r);
   if (n) for (const f of base.grow || []) r[f] *= 1 + CFG.CARD.loadPer * n;
+  if (B) { r.bst = B; r.cd *= 1 - B.fast; }
   return r;
 }
+const upFits = (id, slot) => !RMB_UPS[id].rule || (RMB_UPS[id].rule === 'boost') === boostOn(slot);

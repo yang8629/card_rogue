@@ -218,7 +218,7 @@ function enterRoom(p, id, from, walked) {
 // 這間開始走流程：打架用的世界清乾淨
 function beginFlow(room) {
   W.room = room.id; room.step = room.step || 0;
-  Object.assign(W, { eb: [], lobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], pending: [], enemies: [], boss: null, stepOn: false, stepT: 0 });
+  Object.assign(W, { eb: [], lobs: [], jobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], pending: [], enemies: [], boss: null, stepOn: false, stepT: 0 });
 }
 // 每幀（房主）：每個人的走門倒數、正在打的那間的流程
 function updateRoom(dt) {
@@ -281,7 +281,7 @@ function addLevelOffer(slot) {
   Run.offers[slot].push({ k: 'lvl', list: ts.map(t => t === 'up' ? { t, up: pick(left) } : { t }) });
 }
 const addGemOffer = slot => Run.offers[slot].push({ k: 'gem', list: Array.from({ length: RN.offer }, randomGem) });
-const upsLeft = slot => Object.keys(RMB_UPS).filter(id => RMB_UPS[id].ch === Run.chars[slot] && !upsOf(slot).includes(id) && !Run.offers[slot].some(o => (o.list || []).some(c => c && c.up === id)));
+const upsLeft = slot => Object.keys(RMB_UPS).filter(id => RMB_UPS[id].ch === Run.chars[slot] && upFits(id, slot) && !upsOf(slot).includes(id) && !Run.offers[slot].some(o => (o.list || []).some(c => c && c.up === id)));
 function addRelicOffer(slot, n = RN.relicOffer) {
   const left = RELIC_IDS.filter(id => !hasRelic(slot, id) && !Run.offers[slot].some(o => o.k === 'relic' && o.list.includes(id)));
   if (left.length) Run.offers[slot].push({ k: 'relic', list: shuffle(left).slice(0, n) });

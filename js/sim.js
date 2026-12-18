@@ -6,7 +6,7 @@
 
 const W = {
   mode: 'idle',      // 'fight'（在房間裡，打仗或整理）| 'end'
-  t: 0, players: [], enemies: [], boss: null, eb: [], lobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [],
+  t: 0, players: [], enemies: [], boss: null, eb: [], lobs: [], jobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [],
   waveT: 0, started: false, pending: [], hpMul: 1, nextId: 1, stats: {}, result: null,
   dummies: [],       // 練習木樁（起點房間；不在 enemies：不鎖門、不給經驗、電腦玩家不理）
   room: null,        // 正在打架（走流程）的房間；同時只有一間。怪、子彈、預兆都屬於這間
@@ -23,7 +23,7 @@ const A = CFG.ARENA, S = CFG.STATUS;
 
 function worldStart(roster) {
   const n = roster.length;
-  Object.assign(W, { mode: 'fight', t: 0, enemies: [], boss: null, eb: [], lobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], nextId: 1, result: null, hpMul: byCount(CFG.HP_N, n), pending: [], room: null, stepOn: false, stepT: 0 });
+  Object.assign(W, { mode: 'fight', t: 0, enemies: [], boss: null, eb: [], lobs: [], jobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], nextId: 1, result: null, hpMul: byCount(CFG.HP_N, n), pending: [], room: null, stepOn: false, stepT: 0 });
   W.players = roster.map((r, i) => {
     const ch = CHARS[r.char] ? r.char : 'blade', C = CHARS[ch];
     return {
@@ -170,17 +170,81 @@ const RELEASE = {
 // 撞牆：被衝撞推出去的怪撞到牆、柱子（連環撞：別的怪）；王推不動，直接當撞上去
 function slamHit(e, dmg, stun, by) {
   emitFx({ k: 'wallslam', x: Math.round(e.x), y: Math.round(e.y) });
-  hitEnemy(e, dmg, by, { stun, heavy: 1, ignoreShield: 1 });
+  return hitEnemy(e, dmg, by, { stun, heavy: 1, ignoreShield: 1 });
 }
+// hitWall：{ x, y } 哪個方向撞到牆。s.land：右鍵拋出去的，撞到或停下來就落地（rmbSmash）；s.go：撞完繼續飛（got 撞過的不再撞）；s.chain：撞死了右鍵馬上好
 function slamCheck(e, hitWall, dt) {
   const s = e.slam;
   if (!s) return;
   s.t -= dt;
-  const fast = Math.hypot(e.kx, e.ky) > CFG.CARD.slamV, other = s.pile && fast ? W.enemies.find(o => o !== e && !o.dead && !(o.spawnT > 0) && !(s.grp && o.slam && o.slam.grp === s.grp) && dist(o, e) < o.r + e.r + 2) : null;
+  const fast = Math.hypot(e.kx, e.ky) > CFG.CARD.slamV, list = e.dummy ? dummiesIn(e.room) : W.enemies;
+  const other = s.pile && fast ? list.find(o => o !== e && !o.dead && !(o.spawnT > 0) && !(s.grp && o.slam && o.slam.grp === s.grp) && !(s.got && s.got.includes(o.id)) && dist(o, e) < o.r + e.r + 2) : null;
   if (fast && (hitWall || e.bumped || other)) {
+    if (s.go) { slamGo(e, s, other, hitWall); return; }
     e.slam = null; e.kx = e.ky = 0;
+    if (s.land) { rmbLand(e, s, other, hitWall); return; }
     for (const q of other ? [e, other] : [e]) slamHit(q, s.dmg, s.stun, s.by);
-  } else if (s.t <= 0) e.slam = null;
+  } else if (s.t <= 0 || (s.land && !fast)) { e.slam = null; if (s.land) rmbLand(e, s, null, null); }
+}
+function slamGo(e, s, other, wall) {
+  if (other) s.got.push(other.id);
+  if (wall) { if (wall.x) e.kx *= -0.7; if (wall.y) e.ky *= -0.7; } else if (!other) { e.kx *= -0.7; e.ky *= -0.7; }
+  for (const q of other ? [e, other] : [e]) { const h = q.hp; if (slamHit(q, s.dmg, s.stun, s.by) >= h && s.chain) rmbReady(s.by, q); }
+}
+// 飛出去：撞到牆、別隻怪兩邊都受傷（擊飛強化、右鍵落地後）；slam 照 slamCheck
+function launchFoe(e, a, slam) {
+  const B = CFG.BOOST;
+  e.kx = Math.cos(a) * B.flyV; e.ky = Math.sin(a) * B.flyV; e.pull = null;
+  e.stun = Math.max(e.stun, B.flyStun); e.st = 'move'; e.t = 0;
+  e.slam = Object.assign({ t: CFG.CARD.slamT, stun: B.slamStun, pile: 1 }, slam);
+}
+// 房主過幾秒再做的事（右鍵落地的再一次、裂地）：只在房主跑，換房間清掉
+const job = (t, go) => W.jobs.push({ t, go });
+function runJobs(dt) {
+  if (!W.jobs.length) return;
+  const due = W.jobs.filter(j => (j.t -= dt) <= 0);
+  if (!due.length) return;
+  W.jobs = W.jobs.filter(j => j.t > 0);
+  for (const j of due) j.go();
+}
+// 連拋（右鍵升級）：拋出去的撞死了，右鍵冷卻在那個人自己電腦，叫它歸零（OWN_FX.reap）
+function rmbReady(slot, e) { const p = playerBySlot(slot); if (p) p.cd = 0; emitFx({ k: 'reap', s: slot, x: Math.round(e.x), y: Math.round(e.y) }); }
+function rmbLand(e, s, other, wall) {
+  const p = playerBySlot(s.by), R0 = p && moveDef(p, s.land.key);
+  if (R0) rmbSmash(p, R0, e, { x: e.x, y: e.y }, other, wall, s.land.a, 0);
+}
+// 右鍵吃到的強化（招式牌＋強化牌，R0.bst）：落地（或撬王 pin）時 先吸 → 砸 → 再一次每下 → 裂地每下各炸 → 最後才飛走；吸來的照原本的距離算，這一下打不到
+function rmbSmash(p, R0, e, P, other, wall, a, pin) {
+  const K = CFG.BOOST, B = R0.bst, big = B.big, R = big ? K.landR * (1 + big) : 0, RQ = K.landR * (1 + big), dmg = pin ? R0.pryDmg : R0.wallDmg, slot = p.slot;
+  const first = [], from = new Map(), grp = W.gseq = (W.gseq || 0) + 1, at = { x: Math.round(P.x), y: Math.round(P.y) };
+  const live = o => !!o && !o.dead && o.hp > 0;
+  if (B.pull && !pin) {
+    for (const o of roomFoes(e)) if (o !== e && o !== W.boss && !o.held && !(o.buried > 0) && dist(o, P) < B.pull + o.r) { from.set(o, dist(o, P)); o.pull = { x: P.x, y: P.y, t: K.landPullT }; }
+    emitFx(Object.assign({ k: 'pull', s: slot, r: B.pull, t: K.landPullT }, at));
+  }
+  const within = (o, r) => live(o) && Math.max(dist(o, P), from.get(o) || 0) < r + o.r;
+  const hit = (o, v, stun) => { const h = o.hp; if (hitEnemy(o, v, slot, { stun, vuln: B.vuln, heavy: 1, ignoreShield: 1 }) >= h && R0.chainUp && !pin) rmbReady(slot, o); };
+  const beat = (k, i) => {
+    const vs = new Set(roomFoes(e).filter(o => o !== e && !o.held && within(o, R || e.r + 6)));
+    if (!i && live(other)) vs.add(other);
+    if (i || pin || other || wall || vs.size) {   // 第一下什麼都沒碰到就只是落地，沒傷害
+      vs.add(e);
+      emitFx(Object.assign({ k: i ? 'land' : 'wallslam', r: R || e.r + 10 }, at));
+      for (const o of vs) { if (!live(o)) continue; hit(o, dmg * k, pin ? 0 : R0.wallStun); if (!i && o !== e) first.push(o); }
+    }
+    if (B.quake) {
+      emitFx(Object.assign({ k: 'crack', r: Math.round(RQ), t: K.quakeT }, at));
+      job(K.quakeT, () => { emitFx(Object.assign({ k: 'land', r: Math.round(RQ), c: 1 }, at)); for (const o of roomFoes(e)) if (within(o, RQ)) hit(o, dmg * k * B.quake, 0); });
+    }
+  };
+  beat(1, 0);
+  for (let i = 1; i <= B.again; i++) job(K.hop * i, () => beat(K.again, i));
+  if (B.again && !pin) e.stun = Math.max(e.stun, K.hop * B.again + 0.3);
+  job(K.hop * B.again + (B.quake ? K.quakeT : 0) + 0.001, () => {
+    if (pin) { if (B.fly) hit(e, dmg * B.fly, 0); return; }
+    if (B.fly && live(e)) { let b = a; if (wall && wall.x) b = Math.PI - b; if (wall && wall.y) b = -b; launchFoe(e, b, { by: slot, dmg: Math.round(dmg * B.fly), go: 1, got: first.map(o => o.id), grp, chain: R0.chainUp }); }
+    if (R0.pushUp) for (const o of first) if (live(o) && o !== W.boss && !o.held) launchFoe(o, a, { by: slot, dmg, grp, chain: R0.chainUp });
+  });
 }
 function checkDeath(e) {
   if (e.hp > 0 || e.dead || e === W.boss) return;
@@ -366,10 +430,7 @@ const BOOST_FX = {
         const e = enemyById(id);
         if (!e || e.dead || e.hp <= 0 || e.held || dist(e, o) > (def.range || 100) + e.r + 160) continue;
         if (e === W.boss) { hitEnemy(e, dmg, p.slot, { heavy: 1, ignoreShield: 1 }); continue; }
-        const a = angTo(o, e);
-        e.kx = Math.cos(a) * B.flyV; e.ky = Math.sin(a) * B.flyV; e.pull = null;
-        e.stun = Math.max(e.stun, B.flyStun); e.st = 'move'; e.t = 0;
-        e.slam = { t: CFG.CARD.slamT, by: p.slot, dmg, stun: B.slamStun, pile: 1, grp };
+        launchFoe(e, angTo(o, e), { by: p.slot, dmg, grp });
       }
     },
   },
@@ -516,6 +577,7 @@ const ACT_APPLY = {
     const R0 = moveDef(p, m.key), e = enemyById(m.id);
     if (!R0 || R0.kind !== 'scoop' || !e || e.dead || e.held || dist(e, p) > R0.reach + e.r + p.r + 60) return;
     p.hold = e.id;
+    if (R0.bst && R0.bst.guard) p.armor = Math.min(S.armor.max, p.armor + R0.bst.guard);   // 護身（強化）
     e.held = { by: p.slot, t: 0, life: R0.hold + 0.5, pin: e === W.boss || ENEMIES[e.type].elite ? 1 : 0 };   // 王、精英拿不起來：插進去撬
     if (e.held.pin) return;
     e.kx = e.ky = 0; e.slam = null;
@@ -527,10 +589,21 @@ const ACT_APPLY = {
     if (!R0 || !e || !e.held || e.held.by !== p.slot) return;
     const pin = e.held.pin;
     e.held = null;
-    if (pin) { if (!m.soft) { hitEnemy(e, R0.pryDmg, p.slot, { heavy: 1, ignoreShield: 1 }); emitFx({ k: 'wallslam', x: Math.round(e.x), y: Math.round(e.y) }); } return; }
-    const a = Math.atan2((+m.ty || e.y) - p.y, (+m.tx || e.x) - p.x);
+    const a = Math.atan2((+m.ty || e.y) - p.y, (+m.tx || e.x) - p.x), B = R0.bst;
+    if (pin) {
+      if (m.soft) return;
+      if (!B) { hitEnemy(e, R0.pryDmg, p.slot, { heavy: 1, ignoreShield: 1 }); emitFx({ k: 'wallslam', x: Math.round(e.x), y: Math.round(e.y) }); return; }
+      rmbSmash(p, R0, e, { x: e.x, y: e.y }, null, null, a, 1);
+      if (R0.flipUp && !(p.flipAt > W.t)) {   // 撬翻（右鍵升級）：王停住
+        const K = CFG.BOOST; p.flipAt = W.t + K.flipCd;
+        if (e === W.boss) e.stopT = K.flipT; else e.stun = Math.max(e.stun, K.flipT);
+        emitFx({ k: 'stop', x: Math.round(e.x), y: Math.round(e.y) });
+      }
+      return;
+    }
     e.stun = Math.max(0.4, R0.wallStun * 0.5);
-    hitEnemy(e, 0, p.slot, { from: p, kb: R0.kb, kbA: a, wallDmg: R0.wallDmg, wallStun: R0.wallStun, pile: 1, ignoreShield: 1 });
+    hitEnemy(e, 0, p.slot, { from: p, kb: R0.kb * (B && B.fly ? CFG.BOOST.rmbFly : 1), kbA: a, wallDmg: R0.wallDmg, wallStun: R0.wallStun, pile: 1, ignoreShield: 1 });
+    if (B && e.slam) e.slam.land = { key: m.key, a };
   },
   // 結束這局（Esc 選單）：只有房主能按（slot 1 是房主）
   quit(p) { if (p.slot === 1) endFight(false); },
@@ -1248,7 +1321,7 @@ function worldUpdate(dt) {
     e.x += e.kx * dt; e.y += e.ky * dt; const k = decay(0.01, dt); e.kx *= k; e.ky *= k;
     if (e.pull) pullStep(e, dt);
     if (!e.air) {   // 在空中（跳躍）飛過石頭、柱子不算撞到：落點出招前就夾在地板上了
-      const c = clampTo(fightRoom(), e.x, e.y, e.r, back), wall = c.x !== e.x || c.y !== e.y;
+      const c = clampTo(fightRoom(), e.x, e.y, e.r, back), wall = (c.x !== e.x || c.y !== e.y) && { x: c.x !== e.x, y: c.y !== e.y };
       e.x = c.x; e.y = c.y;
       pushOutOfPillars(e);
       slamCheck(e, wall, dt);
@@ -1257,7 +1330,8 @@ function worldUpdate(dt) {
   }
   separate();
   updateDummies(dt);
-  if (W.boss && W.boss.hp > 0) { if (W.boss.held) holdStep(W.boss, dt); updateBoss(dt); }
+  runJobs(dt);
+  if (W.boss && W.boss.hp > 0) { if (W.boss.held) holdStep(W.boss, dt); if (W.boss.stopT > 0) W.boss.stopT -= dt; else updateBoss(dt); }
   W.enemies = W.enemies.filter(e => !e.dead);
   updateLobs(dt);
   updateZones(dt);
@@ -1297,7 +1371,7 @@ function updateDummies(dt) {
     if (e.held) holdStep(e, dt); else if (e.buried > 0) { e.buried -= dt; e.kx = e.ky = 0; } else if (e.stun > 0) e.stun -= dt;
     e.x += e.kx * dt; e.y += e.ky * dt; const k = decay(0.01, dt); e.kx *= k; e.ky *= k;
     if (e.pull) pullStep(e, dt);
-    const c = clampTo(Run.rooms[e.room], e.x, e.y, e.r, back), wall = c.x !== e.x || c.y !== e.y;
+    const c = clampTo(Run.rooms[e.room], e.x, e.y, e.r, back), wall = (c.x !== e.x || c.y !== e.y) && { x: c.x !== e.x, y: c.y !== e.y };
     e.x = c.x; e.y = c.y;
     pushOutOfPillars(e);
     slamCheck(e, wall, dt);
