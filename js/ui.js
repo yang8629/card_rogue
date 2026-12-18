@@ -76,7 +76,7 @@ const codexChar = ch => {
   return `<div class="cx-char"><div class="cx-side"><div class="cx-scroll"><canvas class="cx-hero" data-portrait="${ch}"></canvas>
     <div class="sec">右鍵、被動</div><div class="relics">${chip(UP_COL, relicArtURL('_up'), '右鍵 ' + c.rmb.name, c.rmbText(c.rmb))}${chip('#cfe4ff', relicArtURL('_up'), '被動', c.passive.text())}</div>
     ${ups.length ? `<div class="sec">右鍵升級</div><div class="relics">${ups.map(u => chip(UP_COL, relicArtURL('_up'), u.name, u.text(c.rmb))).join('')}</div>` : ''}
-    ${nu ? `<div class="sec">強化（1 級的數字）</div><div class="relics">${Object.keys(BOOSTS).map(id => chip('#e6b450', relicArtURL('_up'), BOOSTS[id].name, `左鍵：${BOOSTS[id].l(BOOSTS[id].v[0])}；右鍵：${BOOSTS[id].r((BOOSTS[id].rv || BOOSTS[id].v)[0])}`)).join('')}</div>` : ''}
+    ${nu ? `<div class="sec">強化（1 級的數字）</div><div class="relics">${Object.keys(BOOSTS).map(id => chip('#e6b450', relicArtURL('_up'), BOOSTS[id].name, `左鍵：${BOOSTS[id].l(BOOSTS[id].v[0])}；右鍵：${BOOSTS[id].r((BOOSTS[id].rv || BOOSTS[id].v)[0])}（掘墓人）、${BOOSTS[id].rb((BOOSTS[id].rv || BOOSTS[id].v)[0])}（其他）`)).join('')}</div>` : ''}
     </div><div class="hand-info">${INFO_EMPTY}</div></div>
     <div class="cx-cards"><div class="sec">招式 ${ids.length} 張</div><div class="hand-row">${ids.map(id => cardHTML(baseCard(id), 'h', '', '', '', { pool: 1 })).join('')}</div></div></div>`;
 };

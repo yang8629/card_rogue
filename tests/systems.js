@@ -2,7 +2,7 @@
 //   休息、商店、密室、王房開洞往下一層、最後的王打倒就贏、鑽地、爆屍、墓穴蜘蛛
 //   node systems.js（牌、特性、遺物本身在 cards.js）
 'use strict';
-const { loadGame } = require('./load');
+const loadReal = require('./load').loadGame, loadGame = () => { const G = loadReal(); G.CFG.BOOST.chars = ['digger']; return G; };   // 第 8 步拿掉：舊玩法的測試還在，預設照舊只有掘墓人
 let bad = 0;
 const ok = (name, cond, info = '') => { if (!cond) bad++; console.log(`${cond ? '✓' : '✗'} ${name}${info ? '　' + info : ''}`); };
 const step = (G, sec) => { for (let i = 0; i < sec * 60; i++) G.worldUpdate(1 / 60); };

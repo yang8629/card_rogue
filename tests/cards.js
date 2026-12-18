@@ -1,7 +1,7 @@
 // 牌的檢查：每個特性、每個遺物「有」和「沒有」各跑一次，結果要不一樣（新增的沒寫檢查會失敗）；融合、特別配方；多人（隊友的牌房主查得到）
 //   node cards.js
 'use strict';
-const { loadGame } = require('./load');
+const loadReal = require('./load').loadGame, loadGame = () => { const G = loadReal(); G.CFG.BOOST.chars = ['digger']; return G; };   // 第 8 步拿掉：舊玩法的測試還在，預設照舊只有掘墓人
 let bad = 0;
 const ok = (name, cond, info = '') => { if (!cond) bad++; console.log(`${cond ? '✓' : '✗'} ${name}${info ? '　' + info : ''}`); };
 const DT = 1 / 60;
@@ -746,7 +746,7 @@ const RELIC_TESTS = {
   ok('衝撞：自己撞到牆震一圈，旁邊的怪受傷；沒撞到牆不會', quake(1400) === R1.quakeDmg && quake(1000) === 0, `撞牆 ${quake(1400)}　沒撞 ${quake(1000)}`);
   const deck1 = S => { S.Run.decks[1] = [card(S.G, 'rift')]; S.p.pile = []; };
   const stoneOf = id => { const S = arena(['guard']); S.Run.decks[1] = [card(S.G, id)]; S.p.pile = []; tick(S, 40, i => ({ lmb: i === 0, lmbP: i === 0 })); const st = S.W.stones[0]; return st ? Math.round(st.x - S.p.x) : null; };
-  ok('裂地：線的盡頭冒出墓碑；盾擊不會', stoneOf('rift') === loadGame().CARDS.rift.range && stoneOf('bash') === null, `裂地 ${stoneOf('rift')}　盾擊 ${stoneOf('bash')}`);
+  ok('裂碑：線的盡頭冒出墓碑；盾擊不會', stoneOf('rift') === loadGame().CARDS.rift.range && stoneOf('bash') === null, `裂碑 ${stoneOf('rift')}　盾擊 ${stoneOf('bash')}`);
   const shotAt = withStone => { const S = arena(['blade']), { G, W, p } = S; p.inv = 0; p.dInv = 0; const hp0 = p.hp;
     if (withStone) W.stones.push({ id: 5001, slot: 1, rm: p.room, x: 700, y: 500, r: K.stoneR, t: 0, life: 9 });
     W.eb.push({ x: 800, y: 500, vx: -400, vy: 0, r: 6, dmg: 10, life: 2 }); tick(S, 40); return Math.round(hp0 - p.hp); };
@@ -1044,7 +1044,7 @@ const UP_TESTS = {
   const row = s => s.split(' ').map((x, i) => { const [id, e] = x.split(':'); return id[0] === 'b' ? { u: id, k: 'b', id: 'again', lv: 1, e: [...e] } : { u: id, id: 'dig', tr: [], e: [...e] }; });
   const eat = (s, ups = 0, right = '') => eatOf({ left: s ? row(s) : [], right: right ? row(right) : [], bag: [] }, ups);
   const is = (name, f, want) => ok('強化：' + name, J(f.eat) === J(Object.assign({}, want, 'rmb' in want ? null : { rmb: [] })), J(f.eat));
-  ok('強化：名單預設只有掘墓人；名單空的就沒有人用新玩法', J(loadGame().CFG.BOOST.chars) === '["digger"]' && J(duo([]).Run.rows) === '{}');
+  ok('強化：名單預設是全部角色；名單空的就沒有人用新玩法', J([...loadReal().CFG.BOOST.chars].sort()) === J([...loadReal().CHAR_IDS].sort()) && J(duo([]).Run.rows) === '{}');
   ok('強化：同一隊只有名單裡的角色有', !Run.rows[1] && !!Run.rows[2] && Run.decks[1].length === 3);
   ok('強化：開局 4 招、一張變大，牌組＝左鍵排的招式', Run.decks[2].map(c => c.id).join() === 'dig,spade,dig,dig' && R().left[1].id === 'big' && R().cap === 3);
   { const [a, b, c, d, e] = R().left.map(x => x.u), f = eatOf(R()); ok('強化：開局鏟擊、重鏟吃到變大，第三張鏟擊隔著重鏟共用到', J(f.to[b]) === J([a, c, d]) && f.via[d][b] === c && !f.eat[e].length, J(f)); }
@@ -1158,7 +1158,7 @@ const UP_TESTS = {
 
 // ---------- 招式牌＋強化牌：右鍵效果（第 3 步） ----------
 // 掘墓人站 (600,500) 朝右：鏟起 650 那隻、第 10 幀拋出去，撞到 830 那隻（落地約在 809）
-{ const J = JSON.stringify, K = loadGame().CFG.BOOST, RW = 30 * K.rmbMul, P = 50 * K.rmbMul, RV = id => { const b = loadGame().vm('BOOSTS')[id]; return b.rv || b.v; };
+{ const J = JSON.stringify, K = loadGame().CFG.BOOST, RW = 30 * K.rmbMul.digger, P = 50 * K.rmbMul.digger, RV = id => { const b = loadGame().vm('BOOSTS')[id]; return b.rv || b.v; };
   const make = (G, s) => s.split(' ').map(x => { const [id, e] = x.split(':'), [b, lv] = id.split('@'); return G.vm('makeBoost')(b, +lv, [...e]); });
   const LX = 809;
   const rrun = (right, at, o = {}) => {
@@ -1175,7 +1175,7 @@ const UP_TESTS = {
   const diff = L => new Set(L.map(J)).size === L.length, show = L => L.map(J).join(' → ');
   const T = [[650, 500], [830, 500]];
   { const L = lv3('again', s => rrun(s, T).dmg[1]);
-    ok(`強化右鍵：再一次 落地彈起再砸，每下 ${K.again * 100}%（名單角色右鍵傷害 ×${K.rmbMul}）`, diff(L) && J(L) === J([0, 1, 2, 3].map(n => RW + RW * K.again * n)), show(L)); }
+    ok(`強化右鍵：再一次 落地彈起再砸，每下 ${K.again * 100}%（掘墓人右鍵傷害 ×${K.rmbMul.digger}）`, diff(L) && J(L) === J([0, 1, 2, 3].map(n => RW + RW * K.again * n)), show(L)); }
   { const ys = [0.2, 0.6, 0.95].map(k => Math.round(K.landR * (1 + k) + 10 - 3)), L = lv3('big', s => rrun(s, [...T, ...ys.map(d => [LX, 500 + d])]).dmg.slice(2).filter(v => v > 0).length);
     ok('強化右鍵：變大 落地連旁邊一圈一起打，圈越來越大', diff(L) && J(L) === '[0,1,2,3]', show(L)); }
   { const L = lv3('quake', s => rrun(s, T).dmg[1]), early = rrun('quake@1:RR', T, { sec: 0.5 }).dmg[1];
@@ -1220,6 +1220,27 @@ const UP_TESTS = {
     for (let i = 0; i < 120; i++) { G.stepPlayer(q, { mx: 0, my: 0, rmb: i === 0 || i === 10, aim: 0, ax: 800, ay: 500 }, DT); G.worldUpdate(DT); }
     ok('強化右鍵：隊友的右鍵強化，房主照樣做', Math.round(dmgOf(es[1])) === RW + RW * K.again, String(Math.round(dmgOf(es[1])))); }
 }
+
+// ---------- 招式牌＋強化牌：掘墓人以外的右鍵（第 7 步，右鍵結束的地方炸：sim.js rmbBurst） ----------
+// 葬劍士跳劈跳到 (800,500)，那裡站一隻
+{ const K = loadGame().CFG.BOOST, BD = K.burst.dmg.leap * (K.rmbMul.great || 1);
+  const jump = (right, o = {}) => {
+    const S = arena([o.ch || 'great'], G => { G.CFG.BOOST.chars = [o.ch || 'great']; }), { G, Run, p } = S;
+    Run.rows[1].right = right ? right.split(' ').map(x => { const [id, e] = x.split(':'), [b, lv] = id.split('@'); return G.vm('makeBoost')(b, +lv, [...e]); }) : [];
+    const es = (o.at || [[800, 500]]).map(([x, y]) => foe(G, x, y));
+    tick(S, (o.sec || 1.5) * 60, i => ({ rmb: i === 0 }));
+    return { p, es, dmg: es.map(e => Math.round(dmgOf(e))) };
+  };
+  const base = jump('').dmg[0];
+  ok('右鍵炸：沒有強化就只有跳劈本身', base > 0 && base === Math.round(24 * (K.rmbMul.great || 1)), String(base));
+  const ag = jump('again@2:RR').dmg[0], qk = jump('quake@1:RR').dmg[0], qe = jump('quake@1:RR', { sec: 0.5 }).dmg[0];
+  ok('右鍵炸：再一次 落地的地方再砸幾下', ag - base === Math.round(2 * BD * K.again), `${base} → ${ag}`);
+  ok('右鍵炸：裂地 過一下再炸', qk - base === Math.round(BD * 0.5) && qe === base, `${base} → ${qk}（炸之前 ${qe}）`);
+  const fl = jump('fly@1:RR', { sec: 0.8 }); ok('右鍵炸：擊飛 旁邊的怪被炸飛', Math.hypot(fl.es[0].x - 800, fl.es[0].y - 500) > 60, `${Math.round(fl.es[0].x)},${Math.round(fl.es[0].y)}`);
+  const pl = jump('pull@1:RR', { at: [[800, 500], [800, 585]], sec: 0.6 }); ok('右鍵炸：吸引 把旁邊的怪吸過來', Math.hypot(pl.es[1].x - 800, pl.es[1].y - 500) < 40, `${Math.round(pl.es[1].x)},${Math.round(pl.es[1].y)}`);
+  ok('右鍵炸：護身 右鍵時拿護甲', jump('guard@1:RR').p.armor === 3, String(jump('guard@1:RR').p.armor));
+  const al = jump('guard@1:RR', { ch: 'alch' }); ok('右鍵炸：引爆（施法的右鍵）也會炸', al.p.armor === 3, String(al.p.armor));
+  const dg = jump('guard@1:RR', { ch: 'digger' }); ok('右鍵炸：掘墓人的鏟起不走這個（照落地）', dg.p.armor !== 3 || !!dg.es[0].held, String(dg.p.armor)); }
 
 console.log(bad ? `沒過 ${bad} 項` : '全部通過');
 process.exit(bad ? 1 : 0);

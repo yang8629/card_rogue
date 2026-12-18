@@ -177,7 +177,7 @@ const CARDS = {
   maul: { name: '重錘', mode: 'hold', shape: 'ring', dmg: 20, range: 110, dur: 0.4, hitAt: 0.12, cancel: 0.36, cd: 0.4, kb: 200, hitStop: 0.08, heavy: 1, tr: ['stiff'], feel: '蓄滿砸一圈，砸完站著' },
   wrath: { name: '怒擊', shape: 'fan', dmg: 16, range: 80, arc: 2.0, dur: 0.34, hitAt: 0.11, cancel: 0.55, kb: 120, hitStop: 0.08, heavy: 1, tr: ['expose'], feel: '很痛，但出手後被打多扣' },
   // 墓碑是這張牌本身的（不是特性，融合給不了別張）
-  rift: { name: '裂地', shape: 'line', fx: ['stone'], dmg: 18, range: 260, width: 20, dur: 0.46, hitAt: 0.14, cancel: 0.5, cd: 0.2, hitStop: 0.05, tr: [], feel: '地上裂一條線，盡頭冒出墓碑' },
+  rift: { name: '裂碑', shape: 'line', fx: ['stone'], dmg: 18, range: 260, width: 20, dur: 0.46, hitAt: 0.14, cancel: 0.5, cd: 0.2, hitStop: 0.05, tr: [], feel: '地上裂一條線，盡頭冒出墓碑' },
   bash: { name: '盾擊', shape: 'fan', dmg: 16, range: 72, arc: 1.9, dur: 0.34, hitAt: 0.1, cancel: 0.5, stun: 0.45, kb: 260, breakShield: 1, hitStop: 0.06, tr: [], feel: '破盾、打暈' },
   shove: { name: '盾推', shape: 'fan', dmg: 14, range: 92, arc: 2.4, dur: 0.4, hitAt: 0.14, cancel: 0.55, breakShield: 1, hitStop: 0.06, heavy: 1, tr: ['knock'], feel: '把一排推開' },
   charge: { name: '盾衝', mode: 'lunge', shape: 'fan', dmg: 14, range: 76, arc: 1.9, dur: 0.36, hitAt: 0.16, cancel: 0.5, stun: 0.3, kb: 120, breakShield: 1, hitStop: 0.06, tr: [], feel: '衝上去頂人・無敵' },
@@ -584,16 +584,18 @@ function skipCard(p) { fillPile(p, 1); takeTop(p); }
 // 強化：v 1～3 級的數字、rv 右鍵的數字不一樣時；max 疊加時取最大的（其他相加）、cap 疊加上限；l／r 左鍵、右鍵的說明
 const pctN = v => Math.round(v * 100) + '%';
 const BOOSTS = {
-  again: { name: '再一次', v: [1, 2, 3], l: v => `原地再打 ${v} 下，每下 ${pctN(CFG.BOOST.again)} 傷害`, r: v => `拋出的怪彈起再砸 ${v} 下；王多撬 ${v} 下` },
-  big: { name: '變大', v: [0.4, 0.75, 1.1], l: v => `範圍 +${pctN(v)}`, r: v => `撞到時連旁邊一圈一起打，圈 +${pctN(v)}` },
-  quake: { name: '裂地', v: [0.5, 0.8, 1.2], l: v => `打中的地方 ${CFG.BOOST.quakeT} 秒後炸 ${pctN(v)} 傷害`, r: v => `落地的地方 ${CFG.BOOST.quakeT} 秒後炸 ${pctN(v)} 傷害` },
-  pull: { name: '吸引', v: [100, 150, 200], max: 1, l: v => `打之前先把 ${v} 內的怪吸過來`, r: v => `落地時把 ${v} 內的怪吸過去，吸來的這一下打不到` },
-  fly: { name: '擊飛', v: [0.5, 0.8, 1.2], rv: [0.2, 0.35, 0.5], l: v => `打飛，撞牆撞怪兩邊都受 ${pctN(v)} 傷害`, r: v => `拋更遠，撞完繼續飛，再撞到 ${pctN(v)} 傷害` },
-  fast: { name: '快手', v: [0.3, 0.45, 0.6], rv: [0.25, 0.4, 0.5], cap: 0.6, l: v => `整招的時間 −${pctN(v)}`, r: v => `右鍵冷卻 −${pctN(v)}` },
-  vuln: { name: '破甲', v: [2, 4, 6], max: 1, l: v => `打中上易傷 ${v} 秒`, r: v => `撞到的都上易傷 ${v} 秒` },
-  guard: { name: '護身', v: [3, 5, 8], l: v => `每次出手打中 +${v} 護甲`, r: v => `鏟起時 +${v} 護甲` },
+  again: { name: '再一次', v: [1, 2, 3], l: v => `原地再打 ${v} 下，每下 ${pctN(CFG.BOOST.again)} 傷害`, r: v => `拋出的怪彈起再砸 ${v} 下；王多撬 ${v} 下`, rb: v => `右鍵結束的地方再砸 ${v} 下，每下 ${pctN(CFG.BOOST.again)}` },
+  big: { name: '變大', v: [0.4, 0.75, 1.1], l: v => `範圍 +${pctN(v)}`, r: v => `撞到時連旁邊一圈一起打，圈 +${pctN(v)}`, rb: v => `右鍵的範圍、結束那一圈 +${pctN(v)}` },
+  quake: { name: '裂地', v: [0.5, 0.8, 1.2], l: v => `打中的地方 ${CFG.BOOST.quakeT} 秒後炸 ${pctN(v)} 傷害`, r: v => `落地的地方 ${CFG.BOOST.quakeT} 秒後炸 ${pctN(v)} 傷害`, rb: v => `右鍵結束的地方 ${CFG.BOOST.quakeT} 秒後炸 ${pctN(v)}` },
+  pull: { name: '吸引', v: [100, 150, 200], max: 1, l: v => `打之前先把 ${v} 內的怪吸過來`, r: v => `落地時把 ${v} 內的怪吸過去，吸來的這一下打不到`, rb: v => `右鍵結束時把 ${v} 內的怪吸過去` },
+  fly: { name: '擊飛', v: [0.5, 0.8, 1.2], rv: [0.2, 0.35, 0.5], l: v => `打飛，撞牆撞怪兩邊都受 ${pctN(v)} 傷害`, r: v => `拋更遠，撞完繼續飛，再撞到 ${pctN(v)} 傷害`, rb: v => `右鍵結束時把旁邊的怪炸飛，撞到受 ${pctN(v)}` },
+  fast: { name: '快手', v: [0.3, 0.45, 0.6], rv: [0.25, 0.4, 0.5], cap: 0.6, l: v => `整招的時間 −${pctN(v)}`, r: v => `右鍵冷卻 −${pctN(v)}`, rb: v => `右鍵冷卻 −${pctN(v)}` },
+  vuln: { name: '破甲', v: [2, 4, 6], max: 1, l: v => `打中上易傷 ${v} 秒`, r: v => `撞到的都上易傷 ${v} 秒`, rb: v => `右鍵打中的上易傷 ${v} 秒` },
+  guard: { name: '護身', v: [3, 5, 8], l: v => `每次出手打中 +${v} 護甲`, r: v => `鏟起時 +${v} 護甲`, rb: v => `右鍵時 +${v} 護甲` },
 };
 const BOOST_LV = 3;
+// 右鍵的說明：鏟起照落地寫（r），其他右鍵照右鍵結束的地方寫（rb，CFG.BOOST.burst）
+const boostRText = (id, v, ch) => (CFG.BOOST.burst.dmg[CHARS[ch] && CHARS[ch].rmb.kind] ? BOOSTS[id].rb : BOOSTS[id].r)(v);
 const boostOn = slot => !!(Run.rows && Run.rows[slot]);
 const isBoost = c => c.k === 'b';
 const makeBoost = (id, lv, e) => ({ u: Run.uid++, k: 'b', id, lv: lv || 1, e: e ? e.slice() : [pick(END_COLS), pick(END_COLS)] });

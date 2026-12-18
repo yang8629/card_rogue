@@ -125,7 +125,11 @@ function rmbDef(p, n = 0) {
   const r = Object.assign({}, base);
   for (const id of ups) if (RMB_UPS[id] && RMB_UPS[id].ch === p.char) RMB_UPS[id].mod(r);
   if (n) for (const f of base.grow || []) r[f] *= 1 + CFG.CARD.loadPer * n;
-  if (B) { r.bst = B; r.cd *= 1 - B.fast; for (const f of ['dmg', 'wallDmg', 'pryDmg']) if (r[f]) r[f] *= CFG.BOOST.rmbMul; }
+  if (B) {
+    r.bst = B; r.cd *= 1 - B.fast;
+    for (const f of ['dmg', 'wallDmg', 'pryDmg', 'quakeDmg']) if (r[f]) r[f] *= CFG.BOOST.rmbMul[p.char] || 1;
+    if (CFG.BOOST.burst.dmg[r.kind]) { for (const f of ['width', 'quakeR', 'r']) if (r[f]) r[f] = Math.round(r[f] * (1 + B.big)); if (B.vuln) r.vuln = B.vuln; }   // 鏟起的變大、破甲在落地時做（sim.js rmbSmash）
+  }
   return r;
 }
 const upFits = (id, slot) => !RMB_UPS[id].rule || (RMB_UPS[id].rule === 'boost') === boostOn(slot);

@@ -209,6 +209,23 @@ function runJobs(dt) {
 }
 // 連拋（右鍵升級）：拋出去的撞死了，右鍵冷卻在那個人自己電腦，叫它歸零（OWN_FX.reap）
 function rmbReady(slot, e) { const p = playerBySlot(slot); if (p) p.cd = 0; emitFx({ k: 'reap', s: slot, x: Math.round(e.x), y: Math.round(e.y) }); }
+// 掘墓人以外的右鍵（CFG.BOOST.burst）：先吸 → 再一次每下 → 裂地 → 炸飛；護身給自己護甲。吸來的這一下打不到（跟鏟起一樣）
+function rmbBurst(p, R0, P, a) {
+  const K = CFG.BOOST, B = R0.bst, R = K.burst.r * (1 + B.big), dmg = K.burst.dmg[R0.kind] * (K.rmbMul[p.char] || 1), slot = p.slot, at = { x: Math.round(P.x), y: Math.round(P.y) };
+  const grp = W.gseq = (W.gseq || 0) + 1, from = new Map(), live = o => !!o && !o.dead && o.hp > 0, foes = () => foesOf(p);
+  if (B.guard) p.armor = Math.min(S.armor.max, p.armor + B.guard);
+  if (!(B.pull || B.again || B.quake || B.fly)) return;
+  if (B.pull) {
+    for (const o of foes()) if (o !== W.boss && !o.held && !(o.buried > 0) && dist(o, P) < B.pull + o.r) { from.set(o, dist(o, P)); o.pull = { x: P.x, y: P.y, t: K.landPullT }; }
+    emitFx(Object.assign({ k: 'pull', s: slot, r: B.pull, t: K.landPullT }, at));
+  }
+  const within = o => live(o) && Math.max(dist(o, P), from.get(o) || 0) < R + o.r, t0 = B.pull ? K.landPullT : 0;
+  const hit = v => { for (const o of foes()) if (within(o)) hitEnemy(o, v, slot, { vuln: B.vuln, heavy: 1, ignoreShield: 1, grp }); };
+  for (let i = 1; i <= B.again; i++) job(t0 + K.hop * i, () => { emitFx(Object.assign({ k: 'land', r: Math.round(R) }, at)); hit(dmg * K.again); });
+  if (B.quake) { emitFx(Object.assign({ k: 'crack', r: Math.round(R), t: K.quakeT }, at)); job(t0 + K.quakeT, () => { emitFx(Object.assign({ k: 'land', r: Math.round(R), c: 1 }, at)); hit(dmg * B.quake); }); }
+  if (B.fly) job(t0 + K.hop * B.again + 0.001, () => { emitFx(Object.assign({ k: 'land', r: Math.round(R) }, at));
+    for (const o of foes()) if (within(o)) { if (o === W.boss) hitEnemy(o, dmg * B.fly, slot, { heavy: 1, ignoreShield: 1 }); else if (!o.held) launchFoe(o, Math.hypot(o.x - P.x, o.y - P.y) > 1 ? angTo(P, o) : a, { by: slot, dmg: Math.round(dmg * B.fly), grp }); } });
+}
 function rmbLand(e, s, other, wall) {
   const p = playerBySlot(s.by), R0 = p && moveDef(p, s.land.key);
   if (R0) rmbSmash(p, R0, e, { x: e.x, y: e.y }, other, wall, s.land.a, 0);
@@ -646,6 +663,12 @@ const ACT_APPLY = {
     }
     if (D.blast) for (const e of foesOf(p)) if (dist(e, p) <= r) hitEnemy(e, 0, p.slot, { kb: D.blast, from: p, ignoreShield: 1 });
   },
+  // 右鍵結束的地方照右鍵排的強化炸（掘墓人以外；rmbBurst）
+  burst(p, m) {
+    const R0 = moveDef(p, m.key), at = posOf(p, m);
+    if (!R0 || !R0.bst || !CFG.BOOST.burst.dmg[R0.kind] || Math.hypot(at.x - p.x, at.y - p.y) > 200) return;
+    rmbBurst(p, R0, at, +m.a || 0);
+  },
   dash() {},
   // 合成（移動＋幫隊友）：衝刺穿過隊友 → 兩人各 +護甲；同一個隊友隔一段時間才再給（房主記 p.passT）
   pass(p, m) {
@@ -715,7 +738,7 @@ const ACT_APPLY = {
 };
 // 只有人在打架那間才算的招（打中、引爆）：剛走出去的那台電腦可能還送過來
 //   丟出去的（lob）不在這裡：哪間都丟得出去，飛到牆就停（lobLand），落在打架那間裡面才打得到怪
-const FIGHT_ACTS = new Set(['hit', 'kb', 'detonate', 'fx', 'quake', 'scoop', 'drop', 'pass']);
+const FIGHT_ACTS = new Set(['hit', 'kb', 'detonate', 'fx', 'quake', 'scoop', 'drop', 'pass', 'burst']);
 function applyAct(p, m) {
   if (!p || p.down || p.gone || W.mode !== 'fight' || !m || !ACT_APPLY[m.k]) return;
   if (FIGHT_ACTS.has(m.k) && p.room !== W.room && !dummiesIn(p.room).length) return;   // 起點房間打木樁也算
@@ -1112,7 +1135,7 @@ const RMB_START = {
   dashslash: { go(p, R0, a, mx, my, key) { rushAct(p, 'dashslash', R0, a, R0.dist, R0.dur, null, key); } },
   ram: { go(p, R0, a, mx, my, key) { rushAct(p, 'ram', R0, a, R0.dist, R0.dur, { got: [], quake: 1 }, key); } },
   roll: { go(p, R0, a, mx, my, key) { rollAct(p, R0, mx, my, key); if (R0.again) p.recast = { t: R0.again, rm: p.room }; } },
-  detonate: { go(p, R0, a) { p.act = { kind: 'cast', key: 'rmb', t: 0, dur: 0.25, a }; report(p, { k: 'detonate' }); } },
+  detonate: { go(p, R0, a) { p.act = { kind: 'cast', key: 'rmb', t: 0, dur: 0.25, a, rd: R0 }; report(p, { k: 'detonate' }); } },
   // 跳劈：跳到準星（不超過 dist），落地震一圈（房主的 quake）
   leap: { go(p, R0, a, mx, my, key) { const d = clamp(Math.hypot(p.aimX - p.x, p.aimY - p.y), 40, R0.dist); rushAct(p, 'leap', R0, a, d, R0.dur, {}, key); } },
   // 鏟起：面前最近的一隻（王也行：插進去）；房主收到 scoop 才真的卡住。p.recast 記著鏟到誰，再按右鍵／時間到就拋出去
@@ -1127,7 +1150,7 @@ const RMB_START = {
   },
   repair: {
     ok: (p, R0) => nearOrbs(p, R0.pull).length > 0, no: 'noorb',
-    go(p, R0, a, mx, my, key) { p.act = { kind: 'cast', key, t: 0, dur: R0.lock || 0.15, a, root: R0.lock > 0 }; report(p, { k: 'repair', key }); },
+    go(p, R0, a, mx, my, key) { p.act = { kind: 'cast', key, t: 0, dur: R0.lock || 0.15, a, root: R0.lock > 0, rd: R0 }; report(p, { k: 'repair', key }); },
   },
 };
 function startRmb(p, mx, my) {
@@ -1197,6 +1220,8 @@ function stepAct(p, dt) {
     if (act.kind === 'ram' && act.def.roar) report(p, { k: 'roar' });
     if (act.kind === 'leap') report(p, { k: 'quake', key: act.key, x: Math.round(p.x), y: Math.round(p.y) });
     if (act.kind === 'roll') { p.rollT = act.def.keep; p.rollN = +((/#(\d)/.exec(act.key) || [])[1] || 0); }
+    const rd = act.def || act.rd;   // rd：引爆、祈禱的右鍵（施法的 act 沒有 def）
+    if (/^rmb/.test(act.key || '') && rd && rd.bst && CFG.BOOST.burst.dmg[rd.kind]) report(p, { k: 'burst', key: act.key, a: +act.a.toFixed(3), x: Math.round(p.x), y: Math.round(p.y) });
   }
 }
 function stepLater(p, dt) {

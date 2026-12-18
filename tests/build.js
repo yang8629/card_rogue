@@ -176,7 +176,13 @@ function makeBuild(G, mode) {
   //   分數＝左鍵排打一輪的每秒（deckLap，強化照 CFG.BOOST.est 估）＋右鍵每秒（下面 RE 估）× 權重（右鍵流 8 倍）
   const V = k => G.vm(k), BRE = { again: 0.6, big: 1, quake: 1, pull: 1 / 150, fly: 2, vuln: 0.05, guard: 0.02 };
   const isB = c => c.k === 'b', ROWZ = ['left', 'right', 'bag'];
-  function rmbEst(slot) { const R = V('rmbDef')(G.playerBySlot(slot)), B = R.bst || {}; let k = 1; for (const f in BRE) k += (B[f] || 0) * BRE[f]; return R.wallDmg * k / R.cd; }
+  // 右鍵每秒估值：鏟起照落地（BRE 倍率），其他右鍵＝本身的傷害＋結束那裡炸的（CFG.BOOST.burst）
+  function rmbEst(slot) {
+    const R = V('rmbDef')(G.playerBySlot(slot)), B = R.bst || {}, K = G.CFG.BOOST, bd = (K.burst.dmg[R.kind] || 0) * (K.rmbMul[Run.chars[slot]] || 1);
+    if (!bd) { let k = 1; for (const f in BRE) k += (B[f] || 0) * BRE[f]; return (R.wallDmg || 0) * k / R.cd; }
+    const own = R.dmg || R.quakeDmg || R.wallDmg || bd / 2;
+    return (own * (1 + (B.big || 0) * 0.3) + bd * ((B.again || 0) * K.again + (B.quake || 0) + (B.fly || 0) * 0.5) * (1 + (B.big || 0) * 0.6)) / R.cd;
+  }
   function bscore(slot, rows, style) {
     const real = Run.rows[slot]; Run.rows[slot] = rows; V('syncDeck')(slot);
     try { return F.deckLap(slot).dps + (style === 'rmb' ? 8 : 1) * rmbEst(slot); } finally { Run.rows[slot] = real; V('syncDeck')(slot); }

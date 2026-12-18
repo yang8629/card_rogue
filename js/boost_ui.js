@@ -22,7 +22,7 @@ const weighB = L => (L || []).reduce((n, u) => n + 2 ** (((BoostUI.byU[u] || {})
 const BOOST_TIP = 'ds_boostTip';   // 第一次拿到強化的提示：放好一次就不再出現（存在瀏覽器）
 
 // 一個強化的說明框
-const boostInfo = (c, where) => infoHTML(`${BOOSTS[c.id].name} ${c.lv} 級`, where || '強化', `<li>左鍵：${esc(BOOSTS[c.id].l(bVal(c)))}</li><li>右鍵：${esc(BOOSTS[c.id].r(bVal(c, true)))}</li>`);
+const boostInfo = (c, where) => infoHTML(`${BOOSTS[c.id].name} ${c.lv} 級`, where || '強化', `<li>左鍵：${esc(BOOSTS[c.id].l(bVal(c)))}</li><li>右鍵：${esc(boostRText(c.id, bVal(c, true), Run.chars[Net.mySlot]))}</li>`);
 // 三選一、商店的大張強化：圖示字＋左右顏色
 function boostTile(c, attr) {
   const ends = c.e.map((k, s) => `<i class="bt-end ${'lr'[s]}" style="--ec:${LINKS[k].col}"></i>`).join('');
