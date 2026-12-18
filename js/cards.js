@@ -560,16 +560,20 @@ function deckLap(slot) {
         if (hasFx(d, 'nock') || !d.back !== !D[0].back) continue;   // 一組裡朝另一邊打的（倒影）打不到同一隻
         let m = mul;
         if (hasFx(d, 'volley') && nock) { m *= 1 + K.volleyHit * nock; nock = 0; }
-        for (const x of [d, ...(d.parts || [])]) dmg += (x.dmg > 0 ? x.dmg : 0) * m + (x.poison ? x.poison * 3 : 0);
+        for (const x of [d, ...(d.parts || [])]) dmg += (x.dmg > 0 ? x.dmg : 0) * m * (d.bst ? boostEst(d.bst) : 1) + (x.poison ? x.poison * 3 : 0);
+        if (d.bst && d.bst.fly) dmg += d.dmg * d.bst.fly * CFG.BOOST.est.fly;
       }
     }
     t += nx.seq.reduce((s, sg) => s + ((moveDef(q, sg.key) || {}).cd || 0), 0);
+    if (nx.link != null) t += nx.last ? CFG.BOOST.lapEnd : nx.link ? 0 : CFG.BOOST.gap;   // 招式牌＋強化牌：沒接上多停
     if (lap === 1) { out.dmg += dmg; out.t += t; out.n++; out.cards += nx.seq.length; out.combos.push(nx.seq.map(sg => ({ key: sg.key, col: sg.col }))); }
     if (nx.last) lap++;
   }
   out.dps = out.t > 0 ? out.dmg / out.t : 0;
   return out;
 }
+// 招式牌＋強化牌：一下的傷害照強化估幾倍（裂地多炸一次；變大、吸引當多打到幾隻，數字是估的，只拿來比排法）
+const boostEst = B => (1 + B.quake) * (1 + CFG.BOOST.est.big * B.big) * (1 + B.pull * CFG.BOOST.est.pull);
 // 跳過下一張（閃身）
 function skipCard(p) { fillPile(p, 1); takeTop(p); }
 

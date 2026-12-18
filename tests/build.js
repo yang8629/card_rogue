@@ -1,4 +1,5 @@
-// 電腦在平靜的房間怎麼選（smoke.js --build=good|random；不寫就用遊戲裡的 runAuto）
+// 電腦在平靜的房間怎麼選（smoke.js --build=good|random|rmb；不寫就用遊戲裡的 runAuto）
+//   招式牌＋強化牌名單裡的角色另外一套（下面 boost）：good＝左鍵排的每秒傷害最高（重攻擊流）、rmb＝強化先給右鍵（右鍵流）、random＝隨便放
 //   good：每個選擇都試算「選了、再排好順序和翻面之後」整副牌打一輪的每秒傷害（遊戲的 deckLap），挑最高的；都變差就不拿
 //   random：每個選擇隨便挑一個，不排順序、不翻面
 //   兩種都是：右鍵升級有就拿（good）、血少於一半休息選回血
@@ -171,8 +172,85 @@ function makeBuild(G, mode) {
       if (!H.length || !O.gem(slot, { from: { b: 0 }, to: any(H) })) break;
     }
   }
-  const play = { good, random }[mode];
-  if (!play) throw new Error(`--build 只有 good、random（給的是 ${mode}）`);
-  return slot => { const p = G.playerBySlot(slot), r = p && G.roomOf(p); if (!r || !G.roomCalm(r)) return; play(slot, p, r); Run.changed(); };
+  // ---------- 招式牌＋強化牌（名單裡的角色） ----------
+  //   分數＝左鍵排打一輪的每秒（deckLap，強化照 CFG.BOOST.est 估）＋右鍵每秒（下面 RE 估）× 權重（右鍵流 8 倍）
+  const V = k => G.vm(k), BRE = { again: 0.6, big: 1, quake: 1, pull: 1 / 150, fly: 2, vuln: 0.05, guard: 0.02 };
+  const isB = c => c.k === 'b', ROWZ = ['left', 'right', 'bag'];
+  function rmbEst(slot) { const R = V('rmbDef')(G.playerBySlot(slot)), B = R.bst || {}; let k = 1; for (const f in BRE) k += (B[f] || 0) * BRE[f]; return R.wallDmg * k / R.cd; }
+  function bscore(slot, rows, style) {
+    const real = Run.rows[slot]; Run.rows[slot] = rows; V('syncDeck')(slot);
+    try { return F.deckLap(slot).dps + (style === 'rmb' ? 8 : 1) * rmbEst(slot); } finally { Run.rows[slot] = real; V('syncDeck')(slot); }
+  }
+  function bops(rw) {
+    const ops = [], all = ROWZ.flatMap(z => rw[z]);
+    for (const c of all) {
+      if (isB(c)) {
+        for (const z of ['left', 'right']) for (let i = 0; i <= rw[z].length; i++) ops.push(['place', { u: c.u, z, i }]);
+        ops.push(['place', { u: c.u, z: 'bag', i: rw.bag.length }]);
+        for (const o of all) if (o !== c && isB(o) && o.id === c.id && o.lv === c.lv && c.lv < 3) for (const e of [o.e, c.e, [c.e[0], o.e[1]], [o.e[0], c.e[1]]]) ops.push(['merge', { u: c.u, v: o.u, e: e.slice() }]);
+      } else for (const o of all) if (o !== c && !isB(o)) ops.push(['swap', { u: c.u, v: o.u }]);
+    }
+    return ops;
+  }
+  // 排：每次試全部的放法，有變強就照做再重試（最多 12 次）
+  function barrange(slot, style, rw = Run.rows[slot]) {
+    const ups = G.vm('upsOf')(slot).length, after = V('rowsAfter');
+    let v = bscore(slot, rw, style);
+    for (let pass = 0; pass < 12; pass++) {
+      let best = null;
+      for (const [k, op] of bops(rw)) { const r = after(rw, k, op, ups); if (!r.rows) continue; const x = bscore(slot, r.rows, style); if (x > v + 1e-9 && (!best || x > best.v)) best = { v: x, rw: r.rows }; }
+      if (!best) break;
+      v = best.v; rw = best.rw;
+    }
+    return { v, rw };
+  }
+  const withBag = (rw, c) => Object.assign({}, rw, { bag: rw.bag.concat(c) });
+  const bset = (slot, rw) => { Run.rows[slot] = rw; V('syncDeck')(slot); };
+  function boostGood(slot, p, r, style) {
+    O.open(slot);
+    for (let k = 0; k < 40 && Run.offers[slot].length; k++) {
+      const o = Run.offers[slot][0], L = o.list || [];
+      let c = 0;
+      if (o.k === 'boost' || o.k === 'card') { const vs = L.map(x => barrange(slot, style, withBag(Run.rows[slot], x)).v); c = vs.indexOf(Math.max(...vs)); }
+      else if (o.k === 'relic') c = Math.floor(Math.random() * L.length);
+      if (!O.pick(slot, { n: 0, c })) O.pick(slot, { n: 0, c: -1 });
+    }
+    O.cell(slot);
+    const dyeBest = () => { let b = null; const rw = Run.rows[slot]; for (const z of ROWZ) for (const c of rw[z]) for (const s of [0, 1]) for (const col of COLS) { if (c.e[s] === col) continue;
+      const N = Object.assign({}, rw); for (const y of ROWZ) N[y] = rw[y].map(x => (x === c ? Object.assign({}, x, { e: s ? [x.e[0], col] : [col, x.e[1]] }) : x));
+      const v = bscore(slot, N, style); if (!b || v > b.v) b = { v, u: c.u, s, col }; } return b; };
+    if (F.myObj(slot, 'rest')) { const d = p.hp >= p.maxhp * 0.5 && dyeBest(); if (d && d.v > bscore(slot, Run.rows[slot], style) * 1.01) O.rest(slot, { v: 'dye', u: d.u, s: d.s, col: d.col }); else O.rest(slot, { v: 'heal' }); }
+    if (r.kind === 'shop') {
+      const S = Run.shops[r.id];
+      S.wares.forEach((it, w) => { if (it && it.k === 'potion' && p.hp < p.maxhp * 0.7 && F.canBuy(slot, it)) O.buy(slot, { w }); });
+      for (let k = 0; k < 8; k++) {
+        const v0 = barrange(slot, style).v, can = [], put = (v, cost, run) => { if (v > v0 * 1.005) can.push({ v: (v - v0) / cost, run }); };
+        S.goods[slot].forEach((it, g) => { if (!it || !F.canBuy(slot, it)) return; if (it.k === 'boost') put(barrange(slot, style, withBag(Run.rows[slot], it.c)).v, it.cost, () => O.buy(slot, { g })); else if (it.k === 'dye') { const d = dyeBest(); if (d) put(d.v, it.cost, () => O.buy(slot, { g, u: d.u, s: d.s, col: d.col })); } });
+        S.cards[slot].forEach((it, n) => { if (it && F.canBuy(slot, it)) put(barrange(slot, style, withBag(Run.rows[slot], it.c)).v, it.cost, () => O.buy(slot, { n })); });
+        S.wares.forEach((it, w) => { if (it && it.k === 'relic' && F.canBuy(slot, it)) put(v0 * 1.06, it.cost, () => O.buy(slot, { w })); });
+        const b = top(can); if (!b || !b.run()) break;
+      }
+    }
+    bset(slot, barrange(slot, style).rw);
+  }
+  function boostRandom(slot, p, r) {
+    O.open(slot);
+    for (let k = 0; k < 40 && Run.offers[slot].length; k++) { const L = Run.offers[slot][0].list || [0]; if (!O.pick(slot, { n: 0, c: Math.floor(Math.random() * L.length) })) O.pick(slot, { n: 0, c: -1 }); }
+    O.cell(slot);
+    const dye = () => { const rw = Run.rows[slot], c = any([...rw.left, ...rw.right, ...rw.bag]); return c ? { u: c.u, s: any([0, 1]), col: any(COLS) } : null; };
+    if (F.myObj(slot, 'rest')) { if (p.hp < p.maxhp * 0.5 || Math.random() < 0.5 || !O.rest(slot, Object.assign({ v: 'dye' }, dye()))) O.rest(slot, { v: 'heal' }); }
+    if (r.kind === 'shop') { const S = Run.shops[r.id]; for (let k = 0; k < 8; k++) { const L = [...S.wares.map((it, w) => [it, { w }]), ...S.cards[slot].map((it, n) => [it, { n }]), ...S.goods[slot].map((it, g) => [it, { g }])].filter(([it]) => it && F.canBuy(slot, it)); if (!L.length) break; const [it, op] = any(L); O.buy(slot, Object.assign(op, it.k === 'dye' ? dye() : null)); } }
+    // 備用區的牌隨便放：強化插到左右鍵排隨便一個位置，招式隨便跟左鍵排的換（一半機會）；同名同級隨便合
+    const rw = () => Run.rows[slot];
+    for (const c of rw().bag.slice()) {
+      if (isB(c)) { const z = Math.random() < 0.75 ? 'left' : 'right'; O.place(slot, { u: c.u, z, i: Math.floor(Math.random() * (rw()[z].length + 1)) }); }
+      else if (Math.random() < 0.5) { const m = any(rw().left.filter(x => !isB(x))); if (m) O.swap(slot, { u: c.u, v: m.u }); }
+    }
+    for (const a of [...rw().left, ...rw().right].filter(isB)) { const b = [...rw().left, ...rw().right, ...rw().bag].find(x => x !== a && isB(x) && x.id === a.id && x.lv === a.lv && a.lv < 3); if (b && Math.random() < 0.5) O.merge(slot, { u: b.u, v: a.u, e: a.e.slice() }); }
+  }
+  const boostPlay = { good: (s, p, r) => boostGood(s, p, r, 'good'), rmb: (s, p, r) => boostGood(s, p, r, 'rmb'), random: boostRandom }[mode];
+  const play = { good, random, rmb: good }[mode];
+  if (!play) throw new Error(`--build 只有 good、random、rmb（給的是 ${mode}）`);
+  return slot => { const p = G.playerBySlot(slot), r = p && G.roomOf(p); if (!r || !G.roomCalm(r)) return; (G.vm('boostOn')(slot) ? boostPlay : play)(slot, p, r); Run.changed(); };
 }
 module.exports = { makeBuild };

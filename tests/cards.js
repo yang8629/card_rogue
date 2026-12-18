@@ -1044,7 +1044,7 @@ const UP_TESTS = {
   const row = s => s.split(' ').map((x, i) => { const [id, e] = x.split(':'); return id[0] === 'b' ? { u: id, k: 'b', id: 'again', lv: 1, e: [...e] } : { u: id, id: 'dig', tr: [], e: [...e] }; });
   const eat = (s, ups = 0, right = '') => eatOf({ left: s ? row(s) : [], right: right ? row(right) : [], bag: [] }, ups);
   const is = (name, f, want) => ok('強化：' + name, J(f.eat) === J(Object.assign({}, want, 'rmb' in want ? null : { rmb: [] })), J(f.eat));
-  ok('強化：名單預設是空的，沒有人用新玩法', loadGame().CFG.BOOST.chars.length === 0 && J(duo([]).Run.rows) === '{}');
+  ok('強化：名單預設只有掘墓人；名單空的就沒有人用新玩法', J(loadGame().CFG.BOOST.chars) === '["digger"]' && J(duo([]).Run.rows) === '{}');
   ok('強化：同一隊只有名單裡的角色有', !Run.rows[1] && !!Run.rows[2] && Run.decks[1].length === 3);
   ok('強化：開局 4 招、一張變大，牌組＝左鍵排的招式', Run.decks[2].map(c => c.id).join() === 'dig,spade,dig,dig' && R().left[1].id === 'big' && R().cap === 3);
   { const [a, b, c, d, e] = R().left.map(x => x.u), f = eatOf(R()); ok('強化：開局鏟擊、重鏟吃到變大，第三張鏟擊隔著重鏟共用到', J(f.to[b]) === J([a, c, d]) && f.via[d][b] === c && !f.eat[e].length, J(f)); }
@@ -1158,7 +1158,7 @@ const UP_TESTS = {
 
 // ---------- 招式牌＋強化牌：右鍵效果（第 3 步） ----------
 // 掘墓人站 (600,500) 朝右：鏟起 650 那隻、第 10 幀拋出去，撞到 830 那隻（落地約在 809）
-{ const J = JSON.stringify, K = loadGame().CFG.BOOST, RV = id => { const b = loadGame().vm('BOOSTS')[id]; return b.rv || b.v; };
+{ const J = JSON.stringify, K = loadGame().CFG.BOOST, RW = 30 * K.rmbMul, P = 50 * K.rmbMul, RV = id => { const b = loadGame().vm('BOOSTS')[id]; return b.rv || b.v; };
   const make = (G, s) => s.split(' ').map(x => { const [id, e] = x.split(':'), [b, lv] = id.split('@'); return G.vm('makeBoost')(b, +lv, [...e]); });
   const LX = 809;
   const rrun = (right, at, o = {}) => {
@@ -1175,15 +1175,15 @@ const UP_TESTS = {
   const diff = L => new Set(L.map(J)).size === L.length, show = L => L.map(J).join(' → ');
   const T = [[650, 500], [830, 500]];
   { const L = lv3('again', s => rrun(s, T).dmg[1]);
-    ok('強化右鍵：再一次 落地彈起再砸，每下 60%', diff(L) && J(L) === J([0, 1, 2, 3].map(n => 30 + 30 * K.again * n)), show(L)); }
+    ok(`強化右鍵：再一次 落地彈起再砸，每下 ${K.again * 100}%（名單角色右鍵傷害 ×${K.rmbMul}）`, diff(L) && J(L) === J([0, 1, 2, 3].map(n => RW + RW * K.again * n)), show(L)); }
   { const ys = [0.2, 0.6, 0.95].map(k => Math.round(K.landR * (1 + k) + 10 - 3)), L = lv3('big', s => rrun(s, [...T, ...ys.map(d => [LX, 500 + d])]).dmg.slice(2).filter(v => v > 0).length);
     ok('強化右鍵：變大 落地連旁邊一圈一起打，圈越來越大', diff(L) && J(L) === '[0,1,2,3]', show(L)); }
   { const L = lv3('quake', s => rrun(s, T).dmg[1]), early = rrun('quake@1:RR', T, { sec: 0.5 }).dmg[1];
-    ok('強化右鍵：裂地 落地的地方過一下再炸', diff(L) && J(L) === J([0, 0.5, 0.8, 1.2].map(v => Math.round(30 + 30 * v))) && early === 30, `${show(L)}；炸之前 ${early}`); }
+    ok('強化右鍵：裂地 落地的地方過一下再炸', diff(L) && J(L) === J([0, 0.5, 0.8, 1.2].map(v => Math.round(RW + RW * v))) && early === RW, `${show(L)}；炸之前 ${early}`); }
   { const ds = RV('pull').map(v => Math.round(v * 0.85)), L = lv3('pull', s => { const r = rrun(s, [...T, ...ds.map(d => [LX, 500 + d])], { sec: 0.6 }); return r.es.slice(2).map((e, i) => (Math.hypot(e.x - r.x0[i + 2][0], e.y - r.x0[i + 2][1]) > 30 ? (r.dmg[i + 2] ? 'x' : 1) : 0)); });
     ok('強化右鍵：吸引 落地把旁邊的怪吸過去，吸來的這一下打不到', diff(L) && J(L.map(a => a.filter(v => v === 1).length)) === '[0,1,2,3]', show(L)); }
   { const L = lv3('fly', s => rrun(s, [...T, [1000, 500]]).dmg[2]);
-    ok('強化右鍵：擊飛 撞完繼續飛，再撞到的照等級', diff(L) && J(L) === J([0, ...RV('fly').map(v => Math.round(30 * v))]), show(L)); }
+    ok('強化右鍵：擊飛 撞完繼續飛，再撞到的照等級', diff(L) && J(L) === J([0, ...RV('fly').map(v => Math.round(RW * v))]), show(L)); }
   { const L = lv3('fast', s => +rrun(s, T, { sec: 0.1 }).cd.toFixed(2));
     ok('強化右鍵：快手 右鍵冷卻變短', diff(L) && J(L) === J([0, ...RV('fast')].map(v => +(6 * (1 - v)).toFixed(2))), show(L)); }
   { const L = lv3('vuln', s => Math.round(rrun(s, T, { sec: 0.5 }).es[1].vuln));
@@ -1199,7 +1199,7 @@ const UP_TESTS = {
   { // 王：鏟子插上，再按撬；撬翻讓王停住，8 秒一次
     const pry = (right, ups) => { let B, stops = []; rrun(right, [], { ups, sec: 4, pre: S => { S.G.vm('spawnBoss')('mother'); B = S.W.boss; }, each: (S, i) => { Object.assign(B, { x: 690, y: 500, hp: Math.max(B.hp, 3000), cd: 99 }); if (i === 30) { S.p.cd = 0; B.stopT = 0; } if (i === 30 || i === 40) S.p.bufR = 0; stops.push(B.stopT > 0 ? 1 : 0); }, }); return { taken: Math.round(B.taken || 0), stops }; };
     const L = [0, 1, 2, 3].map(lv => pry(lv ? `again@${lv}:RR` : '').taken);
-    ok('強化右鍵：再一次 王多撬幾下', diff(L) && J(L) === J([0, 1, 2, 3].map(n => 50 + 50 * K.again * n)), show(L));
+    ok('強化右鍵：再一次 王多撬幾下', diff(L) && J(L) === J([0, 1, 2, 3].map(n => P + P * K.again * n)), show(L));
     const f0 = pry('', []).stops, f1 = pry('', ['flip']).stops;
     ok('右鍵升級：撬翻 撬王時王停住', f0.every(v => !v) && f1.slice(10, 20).some(v => v), J([f0.slice(10, 20).join(''), f1.slice(10, 20).join('')])); }
   { // 撬翻 8 秒一次：連撬兩次，第二次不停
@@ -1208,7 +1208,7 @@ const UP_TESTS = {
     for (let k = 0; k < 2; k++) { p.cd = 0; p.recast = null; B.stopT = 0; for (let i = 0; i < 30; i++) { Object.assign(B, { x: 690, y: 500, hp: 3000, cd: 99 }); tick(S, 1, () => ({ rmb: i === 0 || i === 10 })); if (i === 20) n.push(B.stopT > 0 ? 1 : 0); } }
     ok('右鍵升級：撬翻 每 8 秒一次（連撬第二次不停）', J(n) === '[1,0]', J(n)); }
   // 不在名單照舊；升級照名單分新舊
-  { const a = rrun('', T, { off: 1 }).dmg[1], S = arena(['digger'], G => { G.CFG.BOOST.chars = ['digger']; }), S2 = arena(['digger']);
+  { const a = rrun('', T, { off: 1 }).dmg[1], S = arena(['digger'], G => { G.CFG.BOOST.chars = ['digger']; }), S2 = arena(['digger'], G => { G.CFG.BOOST.chars = []; });
     const up = (X, slot) => X.G.vm('upsLeft')(slot).sort().join(',');
     ok('強化右鍵：不在名單的角色照舊', a === 30 && !S2.G.vm('rmbDef')(S2.p).bst, String(a));
     ok('右鍵升級：名單裡的掘墓人拿新的三個、不在名單的拿舊的', up(S, 1) === 'flingchain,flip,knockon' && up(S2, 1) === 'hardthrow,longhold,pry', `${up(S, 1)}／${up(S2, 1)}`); }
@@ -1218,7 +1218,7 @@ const UP_TESTS = {
     Object.assign(q, { x: 600, y: 500, aim: 0 }); W.players[0].x = 300;
     const es = T.map(([x, y]) => foe(G, x, y));
     for (let i = 0; i < 120; i++) { G.stepPlayer(q, { mx: 0, my: 0, rmb: i === 0 || i === 10, aim: 0, ax: 800, ay: 500 }, DT); G.worldUpdate(DT); }
-    ok('強化右鍵：隊友的右鍵強化，房主照樣做', Math.round(dmgOf(es[1])) === 30 + 30 * K.again, String(Math.round(dmgOf(es[1])))); }
+    ok('強化右鍵：隊友的右鍵強化，房主照樣做', Math.round(dmgOf(es[1])) === RW + RW * K.again, String(Math.round(dmgOf(es[1])))); }
 }
 
 console.log(bad ? `沒過 ${bad} 項` : '全部通過');

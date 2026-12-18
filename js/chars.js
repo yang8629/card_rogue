@@ -125,7 +125,7 @@ function rmbDef(p, n = 0) {
   const r = Object.assign({}, base);
   for (const id of ups) if (RMB_UPS[id] && RMB_UPS[id].ch === p.char) RMB_UPS[id].mod(r);
   if (n) for (const f of base.grow || []) r[f] *= 1 + CFG.CARD.loadPer * n;
-  if (B) { r.bst = B; r.cd *= 1 - B.fast; }
+  if (B) { r.bst = B; r.cd *= 1 - B.fast; for (const f of ['dmg', 'wallDmg', 'pryDmg']) if (r[f]) r[f] *= CFG.BOOST.rmbMul; }
   return r;
 }
 const upFits = (id, slot) => !RMB_UPS[id].rule || (RMB_UPS[id].rule === 'boost') === boostOn(slot);

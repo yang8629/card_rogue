@@ -260,7 +260,7 @@ function startTravel(p, to, d, t = RN.soloWait) {
 //     | { k: 'upg' }（選一張牌強化） | { k: 'lvl', list: [{ t: 'card'|'gem'|'upg'|'up', up }] }（升級：先選長哪裡，選了牌／寶石再三選一）
 function cardChoices(slot, n) {
   // 基本牌（起始牌組裡那 4 張）不拿來當獎勵、不賣：開局就有好幾張了，拿到等於沒拿；共用牌每個角色都混在裡面
-  const C = CHARS[Run.chars[slot]], pool = C.pool.filter(id => id !== C.basic).concat(SHARED_CARDS).filter(id => !(soloRun() && teamCard(id)));   // 單人不出給隊友的牌
+  const C = CHARS[Run.chars[slot]], pool = C.pool.filter(id => id !== C.basic).concat(boostOn(slot) ? [] : SHARED_CARDS).filter(id => !(soloRun() && teamCard(id)));   // 單人不出給隊友的牌；招式牌＋強化牌只出角色自己的招式（照抄的共用牌會連強化一起抄）
   return shuffle(pool.slice()).slice(0, n).map(id => (boostOn(slot) ? Object.assign(makeCard(id), { e: [pick(END_COLS), pick(END_COLS)] }) : rollEnds(makeCard(id))));   // 招式牌兩邊都有顏色
 }
 // 強化三選一：名稱不重複、1 級、顏色隨機
@@ -608,10 +608,22 @@ function gemSeam(slot, b) {
   if (hasSocket(a, 1) && !gemsOf(a)[1] && bagOf(slot).length) RUN_OPS.gem(slot, { from: { b: 0 }, to: { u: ua, s: 1 } });
   if (hasSocket(c, 0) && !gemsOf(c)[0] && bagOf(slot).length) RUN_OPS.gem(slot, { from: { b: 0 }, to: { u: ub, s: 0 } });
 }
+// 招式牌＋強化牌的角色：拿第一個、加格台用掉、休息回血、備用區的強化放到左鍵排第一個會被吃到的位置（有湊 build 的在 tests/build.js）
+function boostAuto(slot) {
+  for (let k = 0; k < 40 && Run.offers[slot].length; k++) if (!RUN_OPS.pick(slot, { n: 0, c: 0 })) RUN_OPS.pick(slot, { n: 0, c: -1 });
+  RUN_OPS.cell(slot);
+  if (myObj(slot, 'rest')) RUN_OPS.rest(slot, { v: 'heal' });
+  const ups = upsOf(slot).length;
+  for (const b of Run.rows[slot].bag.filter(isBoost)) for (let i = 0; i <= Run.rows[slot].left.length; i++) {
+    const nx = rowsAfter(Run.rows[slot], 'place', { u: b.u, z: 'left', i }, ups);
+    if (nx.rows && (eatOf(nx.rows, ups).to[b.u] || []).length) { rowOp(slot, 'place', { u: b.u, z: 'left', i }); break; }
+  }
+}
 function runAuto(slot) {
   const p = playerBySlot(slot), r = roomOf(p);
   if (!r || !roomCalm(r) || !p) return;
   RUN_OPS.open(slot);
+  if (boostOn(slot)) { boostAuto(slot); Run.changed(); return; }
   for (let k = 0; k < 40 && Run.offers[slot].length; k++) {
     const o = Run.offers[slot][0], up = autoUpg(slot);
     if (o.k === 'gems') { RUN_OPS.pick(slot, { n: 0, c: 0 }); continue; }
