@@ -57,7 +57,7 @@ const BoostUI = {
     const me = Net.mySlot, p = playerBySlot(me), boost = isBoost(c), rmb = c.k === 'r';
     const ends = c.e.map((k, s) => (LINKS[k] ? `<i class="be ${'lr'[s]}" style="--ec:${LINKS[k].col}"${mode === 'dye' && !rmb ? ` data-bend="${c.u},${s}"` : ''}>${COL_NAME[k]}</i>` : '')).join('');
     const ok = next && joins(c, next), seam = next ? `<span class="bj${ok ? ' ok' : ''}" ${ok ? `style="--ec:${LINKS[c.e[1]].col}"` : ''}><i></i>${ok ? '' : '≠'}</span>` : '';
-    const line = boost ? BOOST_UI[c.id].s(bVal(c, z === 'right'), z === 'right') : rmb ? rmbLine(rmbDef(p), p.char) : `${cardDef(c).dmg} 傷害`;
+    const line = boost ? BOOST_UI[c.id].s(bVal(c, z === 'right'), z === 'right') : rmb ? rmbLine(rmbDef(p), p.char) : `${cardDef(c, p.char).dmg} 傷害`;
     const info = boost ? boostInfo(c, z === 'bag' ? '備用區' : '') : rmb ? infoHTML(bName(c), '右鍵', `<li>${esc(CHARS[p.char].rmbText(rmbDef(p)))}</li>`) : infoHTML(CARDS[c.id].name, '招式', `<li>${esc(CARDS[c.id].feel || '')}</li>`);
     const eat = !boost && z !== 'bag' ? `<div class="beat" data-eat="${c.u}"></div>` : '';
     const sel = mode === 'sell' && boost ? (this.sellU === c.u ? ' sel' : ' pickable') : '';
@@ -221,8 +221,8 @@ const BoostUI = {
   shopCard(it, n, gold) {
     if (!it) return '<div class="ware"><div class="good sold">賣掉了</div></div>';
     const c = it.c, no = gold < it.cost, ends = c.e.map((k, s) => (LINKS[k] ? `<i class="be ${'lr'[s]}" style="--ec:${LINKS[k].col}">${COL_NAME[k]}</i>` : '')).join('');
-    const info = infoHTML(CARDS[c.id].name, '商店', `<li>${esc(cardText(c))}</li>`);
-    return `<div class="ware"><div class="bc m shopc${no ? ' dis' : ''}"${no ? '' : ` data-buy="${n}"`} data-info="${esc(info)}">${ends}<b>${esc(CARDS[c.id].name)}</b><small>${cardDef(c).dmg} 傷害</small></div><div class="price${no ? ' no' : ''}">◆ ${it.cost}</div></div>`;
+    const ch = Run.chars[Net.mySlot], info = infoHTML(CARDS[c.id].name, '商店', `<li>${esc(cardText(c, ch))}</li>`);
+    return `<div class="ware"><div class="bc m shopc${no ? ' dis' : ''}"${no ? '' : ` data-buy="${n}"`} data-info="${esc(info)}">${ends}<b>${esc(CARDS[c.id].name)}</b><small>${cardDef(c, ch).dmg} 傷害</small></div><div class="price${no ? ' no' : ''}">◆ ${it.cost}</div></div>`;
   },
   shopOps() {
     const S = CFG.RUN.boost.sell;

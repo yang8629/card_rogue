@@ -85,6 +85,10 @@ const CHARS = {
   },
 };
 const CHAR_IDS = Object.keys(CHARS);
+const charDmg = ch => (CFG.CHAR[ch] && CFG.CHAR[ch].dmg) || 1;
+const charHp = ch => CHARS[ch].hp + ((CFG.CHAR[ch] && CFG.CHAR[ch].hp) || 0);
+// 右鍵裡算毒的傷害的數字：照 charDmg 乘（跟毒的層數一起變）
+const RMB_POISON = { detonate: ['per'] };
 
 // 右鍵升級：升級的三選一偶爾出現；拿了就一直有、會疊上去（不會換掉舊的）。mod 改那個人的右鍵資料
 const RMB_UPS = {
@@ -117,8 +121,10 @@ const upsOf = slot => (Run.ups && Run.ups[slot]) || [];
 // 招式牌＋強化牌：bst＝右鍵排吃到的強化（落地、撬王時照 sim.js 的 rmbSmash 做），快手直接減冷卻
 function rmbDef(p, n = 0) {
   const base = CHARS[p.char].rmb, ups = upsOf(p.slot), B = Run.rows && Run.rows[p.slot] ? boostsOf(p.slot, 'rmb') : null;   // 選角畫面還沒有右鍵排
-  if (!ups.length && !n && !B) return base;
+  const mul = charDmg(p.char), pf = mul !== 1 && RMB_POISON[base.kind];
+  if (!ups.length && !n && !B && !pf) return base;
   const r = Object.assign({}, base);
+  if (pf) for (const f of pf) r[f] = Math.round(r[f] * mul * 10) / 10;
   for (const id of ups) if (RMB_UPS[id] && RMB_UPS[id].ch === p.char) RMB_UPS[id].mod(r);
   if (n) for (const f of base.grow || []) r[f] *= 1 + CFG.CARD.loadPer * n;
   if (B) {

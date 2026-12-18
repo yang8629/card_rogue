@@ -155,10 +155,9 @@ function makeBots(G, opt = {}) {
   // 一下（一張或黃的一組）：打得到多遠（加上怪的半徑才是離中心）、太近打不到的距離、幾秒後打中
   function beatInfo(defs) {
     if (!defs.length) return null;
-    const o = { reach: Infinity, min: 0, hitAt: Math.max(...defs.map(d => d.hitAt || 0)), dur: defs.reduce((s, d) => s + d.cancel, 0), defs, back: defs[0].back ? 1 : 0 };   // 面向哪邊照第一張：第一張是倒影才轉身
+    const o = { reach: Infinity, min: 0, hitAt: Math.max(...defs.map(d => d.hitAt || 0)), dur: defs.reduce((s, d) => s + d.cancel, 0), defs };
     const shoots = d => d.shape === 'lob' || d.shot, mixed = defs.some(shoots);   // 瓶子、箭跟近身的牌同一下出：照遠的那幾張算
     for (const d of defs) {
-      if (!d.back !== !o.back) continue;   // 朝另一邊打的，不管這隻
       if (G.hasFx(d, 'nock')) { o.nock = 1; continue; }
       if (mixed && !shoots(d)) continue;
       const full = d.hold ? 1 + K.holdRange : 1, r = d.shape === 'lob' ? d.range + d.r * 0.5 : d.shape === 'circle' ? (d.reach || 0) + d.range * full : d.range * full;
@@ -328,8 +327,8 @@ function makeBots(G, opt = {}) {
     const hitT = holding ? t || holding : t && canHit(p, t, n, far) ? t : es.filter(e => canHit(p, e, n, far)).sort((x, y) => dist(x, p) - dist(y, p))[0] || null;
     const face = hitT || t;
     if (face) {
-      const q = n.lob ? ahead(face, n.hitAt + n.fly) : ahead(face, n.hitAt * 0.8), now = p.act && p.act.segs && !p.act.done ? p.act.segs[0].def : n, k = now.back ? -1 : 1;   // 瓶子打出去那一刻才看瞄哪裡：這一下還沒出手，先不要轉去瞄下一下
-      inp.ax = p.x + (q.x - p.x) * k; inp.ay = p.y + (q.y - p.y) * k; inp.aim = Math.atan2(inp.ay - p.y, inp.ax - p.x);
+      const q = n.lob ? ahead(face, n.hitAt + n.fly) : ahead(face, n.hitAt * 0.8);
+      inp.ax = q.x; inp.ay = q.y; inp.aim = Math.atan2(inp.ay - p.y, inp.ax - p.x);
     }
     const inv = Math.max(p.inv, p.dInv), v = CHARS[p.char].speed * (1 + F.relicStats(p.slot).speed), v0 = F.rooted(p) ? 0 : v * (CHARS[p.char].passive.noSlow ? 1 : CFG.PLAYER.actSlow);
     const busy = p.act ? Math.max(0, (p.act.dur || 0) - p.act.t) : 0;   // 現在這一下還要慢多久

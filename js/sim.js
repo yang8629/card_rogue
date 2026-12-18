@@ -29,7 +29,7 @@ function worldStart(roster) {
     return {
       slot: r.slot, name: r.name, char: ch, color: CFG.COLORS[(r.slot - 1) % CFG.COLORS.length],
       x: A.w / 2 + (i - (n - 1) / 2) * 70, y: A.h / 2 + 120, r: CFG.PLAYER.r, aim: -Math.PI / 2, aimX: A.w / 2, aimY: 0,
-      vx: 0, vy: 0, kx: 0, ky: 0, dashT: 0, dashCd: 0, dInv: 0, inv: 1, hp: C.hp, maxhp: C.hp, down: false, rev: 0, gone: false,
+      vx: 0, vy: 0, kx: 0, ky: 0, dashT: 0, dashCd: 0, dInv: 0, inv: 1, hp: charHp(ch), maxhp: charHp(ch), down: false, rev: 0, gone: false,
       str: 0, strT: 0, strBy: 0, strL: [], armor: 0, cd: 0, act: null,
       // 牌（自己電腦）：牌堆、被打中換來的下一張（反擊架式）、打中後再出手的那幾段、問門的冷卻
       pile: [], owe: 0, guardNext: 0, later: [], nock: 0, load: 0, askT: 0, idle: 0, lcd: 0, lcdMax: 0,   // idle：多久沒翻牌（停手回到第一張）；lcd：左鍵還要等幾秒
@@ -494,8 +494,8 @@ const chainDmg = cb => Math.min(CFG.CARD.chainMax, Math.max(0, +cb || 0)) * CFG.
 // 牌上顯示的傷害，要跟 hitEnemy 實際扣的一樣（易傷看目標，不算）
 //   last 一輪最後一張；p 持有者；next 下一張（才算連擊、甲擊）
 //   why：給的話把多出來的部分一條條放進去（牌上寫原因，不然數字跟說明對不起來）
-function realDmg(c, last, p, next, why) {
-  let d = cardDef(c);
+function realDmg(c, last, p, next, why, ch) {
+  let d = cardDef(c, p ? p.char : ch);
   if (last && hasFx(d, 'heavyshot')) { d = heavyDef(d); if (why) why.push(`最後一張 ×${CFG.CARD.heavyMul}`); }
   if (!p) return d.dmg;
   const ev = { p, def: d, add: 0, why };
@@ -628,7 +628,7 @@ const ACT_APPLY = {
   },
   detonate(p) {
     // 蓄爆（特性）：存的層數讓這次每層毒多打，用完歸零
-    const D = moveDef(p, 'rmb'), r = D.r, got = foesOf(p).filter(e => e.poison > 0 && dist(e, p) <= r), per = D.per + (p.prime || 0) * CFG.CARD.primePer;
+    const D = moveDef(p, 'rmb'), r = D.r, got = foesOf(p).filter(e => e.poison > 0 && dist(e, p) <= r), per = D.per + (p.prime || 0) * CFG.CARD.primePer * charDmg(p.char);
     p.prime = 0;
     emitFx({ k: 'detonate', x: Math.round(p.x), y: Math.round(p.y), r: Math.round(r), rm: p.room });
     for (const e of got) {
@@ -914,12 +914,12 @@ function chaseCard(p) {
 }
 // 準備結束 → 打出去（代號照準備的結果改：CARD_FX 的 prep.key）
 function releaseCard(p) { const act = p.act, P = CARD_FX[act.pf].prep; strikeBeat(p, P.key(act)); }
-// 開始這一下；倒影打背後
+// 開始這一下
 function strikeBeat(p, key) {
   const def = moveDef(p, key);
   p.act = null;
   if (!def) return;
-  const a = p.aim + (def.back ? Math.PI : 0), hitAt = def.hitAt;
+  const a = p.aim, hitAt = def.hitAt;
   p.act = { kind: 'card', key, def, segs: [{ key, def }], t: 0, hitAt, cancel: hitAt + def.cancel - def.hitAt, dur: hitAt + def.dur - def.hitAt, a, done: false };
   runFx(def, 'play', { p, def, key, a, act: p.act, o: p });
   report(p, { k: 'play', key });
@@ -1137,9 +1137,9 @@ const SHAPE_SIM = {
   lob: {
     thrown: 1,
     // 丟到準星，落地在房主算
-    cast({ p, key, def, cb }) { const bx = def.back ? -1 : 1, t = { x: p.x + (p.aimX - p.x) * bx, y: p.y + (p.aimY - p.y) * bx }; report(p, Object.assign({ k: 'lob', key, tx: Math.round(t.x), ty: Math.round(t.y) }, cb ? { cb } : null)); },
+    cast({ p, key, def, cb }) { const t = { x: p.aimX, y: p.aimY }; report(p, Object.assign({ k: 'lob', key, tx: Math.round(t.x), ty: Math.round(t.y) }, cb ? { cb } : null)); },
     land(o, def, a, p) {   // 瓶子落地的地方（照房主算落點的方法）
-      const bx = def.back ? -1 : 1, tx = p.x + (p.aimX - p.x) * bx, ty = p.y + (p.aimY - p.y) * bx, d = Math.hypot(tx - p.x, ty - p.y), k = d > def.range ? def.range / d : 1;
+      const tx = p.aimX, ty = p.aimY, d = Math.hypot(tx - p.x, ty - p.y), k = d > def.range ? def.range / d : 1;
       return [Object.assign(lobLand(p, p.x + (tx - p.x) * k, p.y + (ty - p.y) * k), { a })];
     },
   },

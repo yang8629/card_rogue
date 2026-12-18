@@ -17,7 +17,6 @@ const SHAPES = {
   lob: { name: '丟', col: '#8cff5a', thrown: 1, text: d => `丟到準星，最遠 ${d.range}，炸開 ${d.r}` },
   fly: { name: '刀光', col: '#e8f4ff', text: d => `刀光飛 ${d.range}` },   // 只出現在「飛出去」那段
   circle: { name: '前方圓圈', col: '#ffe9a0', text: d => `前方 ${d.reach} 砸一圈 ${d.range}` },
-  copy: { name: '照抄', col: '#e8dcc8', text: d => d.copy < 0 ? `照抄前一張${d.back ? '，打向背後' : ''}` : '照抄後一張，後一張照出' },
 };
 const MELEE = ['fan', 'line', 'ring', 'circle'], ALL = MELEE.concat(['lob']);
 
@@ -40,7 +39,7 @@ const TRAITS = {
   // 給隊友：打中時給旁邊的隊友一樣東西（給什麼查 sim.js 的 GIFTS）
   rally: { name: '接力', team: 1, col: '#ffb347', on: ALL, text: () => `打中時 ${K.giftR} 內隊友 +1 層連擊` },
   orb: { name: '光球', col: '#fff0a0', on: ALL, text: () => `每隻怪掉光球，撿到回 ${K.orbHeal} 血；最多 ${K.orbMax} 顆、留 ${K.orbLife} 秒`, needs: C => C.rmb.kind === 'repair' },
-  prime: { name: '蓄爆', col: '#b6ff3d', on: ALL, text: () => `打中 +1 層，最多 ${K.primeMax}；下次引爆每層毒 +層數×${K.primePer} 傷害`, needs: C => C.rmb.kind === 'detonate' && C.pool.some(id => CARDS[id].poison) },
+  prime: { name: '蓄爆', col: '#b6ff3d', on: ALL, text: d => `打中 +1 層，最多 ${K.primeMax}；下次引爆每層毒 +層數×${+(K.primePer * (d.cm || 1)).toFixed(1)} 傷害`, needs: C => C.rmb.kind === 'detonate' && C.pool.some(id => CARDS[id].poison) },
   plate: { name: '上甲', col: '#9ec3ff', on: ALL, text: () => `打中 +${K.plateArm} 護甲` },
   slam: { name: '甲擊', col: '#7fa8ff', on: ALL, text: () => `打中時護甲全轉傷害，每點 +${K.slamMul}`, needs: C => C.pool.some(id => CARDS[id].tr.includes('plate')) },
   knock: { name: '擊退', col: '#ff9a4d', on: ALL, text: () => `擊退，小怪暈 ${K.kbStun} 秒`, mod(d) { d.kb = Math.max(d.kb || 0, K.kb); d.stun = Math.max(d.stun || 0, K.kbStun); } },
@@ -197,10 +196,6 @@ const CARDS = {
   smash: { name: '砸地', shape: 'circle', fx: ['smash'], dmg: 38, vuln: 2, reach: 80, range: 64, dur: 0.64, hitAt: 0.25, cancel: 0.53, cd: 0.42, hitStop: 0.09, heavy: 1, tr: ['stun'], feel: '鏟子上有怪：把牠往前砸下去' },
   pitdig: { name: '掘坑', shape: 'fan', fx: ['pit'], pit: 1, dmg: 22, range: 84, arc: 1.9, dur: 0.5, hitAt: 0.17, cancel: 0.36, hitStop: 0.03, tr: [], feel: '前面挖一個坑：把怪推進去就埋住' },
   pitline: { name: '陷坑', shape: 'line', fx: ['pit'], pit: 3, dmg: 16, range: 220, width: 22, dur: 0.62, hitAt: 0.2, cancel: 0.5, cd: 0, hitStop: 0.03, tr: [], feel: '沿路挖三個坑' },
-  // 共用牌（share）：每個角色都拿得到；copy -1 抄前面那張、1 抄後面那張；back 打向背後
-  echo: { name: '回音', share: 1, shape: 'copy', copy: -1, dur: 0.42, tr: [], feel: '放在最強的那張後面' },
-  mirror: { name: '鏡像', share: 1, shape: 'copy', copy: 1, dur: 0.42, tr: [], feel: '放在最強的那張前面' },
-  backecho: { name: '倒影', share: 1, shape: 'copy', copy: -1, back: 1, dur: 0.42, tr: [], feel: '前面那張往背後再出一次' },
 };
 
 // ---------- 兩邊的顏色：招式牌、強化牌都把左右顏色寫在 c.e，相鄰兩張前一張右邊和後一張左邊同色＝接上（joins）----------
@@ -226,8 +221,10 @@ const CARD_OWN = {
 //   牌 c = { u 編號, id 種類, tr 特性, rc 特別配方, fu 融進來的副牌 [{ id, tr }]（招式代號 c編號+第幾段） }
 const defCache = new Map();
 const hasFx = (d, f) => !!d && !!d.fx && d.fx.includes(f);
-function cardDef(c) {
-  const ck = c.id + '|' + c.tr.join(',');
+//   ch：誰的牌（角色倍率 CFG.CHAR 的 dmg 乘傷害和毒，cm 記倍率）；沒給＝×1（圖鑑、還沒選角）
+const CHAR_DMG_KEYS = ['dmg', 'poison'];
+function cardDef(c, ch) {
+  const mul = charDmg(ch), ck = c.id + '|' + c.tr.join(',') + '|' + mul;
   if (defCache.has(ck)) return defCache.get(ck);
   const d = JSON.parse(JSON.stringify(CARDS[c.id]));
   delete d.feel; delete d.name;
@@ -238,6 +235,7 @@ function cardDef(c) {
   for (const t of c.tr) if (TRAITS[t] && TRAITS[t].mod) TRAITS[t].mod(d);
   // 打中後的那幾段一打中就排進 p.later（stepPlayer），接下一張、衝刺都不會吃掉
   for (const t of c.tr) if (TRAITS[t] && TRAITS[t].part) TRAITS[t].part(d);
+  if (mul !== 1) { d.cm = mul; for (const x of [d, ...d.parts]) for (const f of CHAR_DMG_KEYS) if (x[f]) x[f] = Math.round(x[f] * mul); }
   defCache.set(ck, d);
   return d;
 }
@@ -261,11 +259,12 @@ const heavyDef = d => Object.assign({}, d, { dmg: Math.round(d.dmg * K.heavyMul)
 
 // 這個人牌組裡的某一張
 const deckOf = slot => (Array.isArray(slot) ? slot : (Run.decks && Run.decks[slot]) || []);   // slot 也可以直接給一副牌（還沒開局：選角畫面的起始牌組）
+const cardOwner = p => p.char || (Run.chars && Run.chars[p.slot]);   // 牌是哪個角色的（電腦估牌組的 { slot } 沒有 char）
 const findCard = (slot, u) => deckOf(slot).find(c => c.u === u) || null;
 const baseCard = id => ({ u: 0, id, tr: CARDS[id].tr.slice() });
 
 // 招式代號 → 招式資料（自己電腦和房主用同一個算法）
-const KEY_RE = /^c(\d+)(?:\.p(\d+))?(?:~([0-4]))?([!*^%&<]*)(?:#(\d))?(\.q)?$/;   // ~ 蓄力幾格；! 收尾、* 重箭、^ 先手、% 架勢反擊、& 翻滾完的箭、< 打向背後（倒影）；#n 齊射時搭著幾支、掄擊時鏟子上那隻多大；.q 裂地（強化）炸的那一下
+const KEY_RE = /^c(\d+)(?:\.p(\d+))?(?:~([0-4]))?([!*^%&]*)(?:#(\d))?(\.q)?$/;   // ~ 蓄力幾格；! 收尾、* 重箭、^ 先手、% 架勢反擊、& 翻滾完的箭；#n 齊射時搭著幾支、掄擊時鏟子上那隻多大；.q 裂地（強化）炸的那一下
 function moveDef(p, key) {
   if (!p || typeof key !== 'string') return null;
   const rk = /^rmb(?:#(\d))?$/.exec(key);
@@ -274,7 +273,7 @@ function moveDef(p, key) {
   if (!m) return null;
   const c = findCard(p.slot, +m[1]);
   if (!c) return null;
-  const d = boostDef(cardDef(c), boostsOf(p.slot, c.u));
+  const d = boostDef(cardDef(c, cardOwner(p)), boostsOf(p.slot, c.u));
   const Q = x => (m[6] == null ? x : x && x.bst && x.bst.quake ? quakeDef(x) : null);
   if (m[2] != null) return Q(d.parts[+m[2]] || null);
   let out = d;
@@ -283,7 +282,6 @@ function moveDef(p, key) {
   if (m[4].includes('%')) out = counterDef(out);
   if (m[4].includes('*')) out = heavyDef(out);
   if (m[4].includes('!')) out = bigDef(out);
-  if (m[4].includes('<')) { if (!deckOf(p.slot).some(x => CARDS[x.id].back)) return null; out = Object.assign({}, out, { back: 1 }); }
   const amp = (m[4].match(/&/g) || []).length;   // 翻滾完的箭：& 的個數－1＝那次翻滾用掉幾層蓄右鍵
   if (amp) { const rb = rmbDef(p, Math.min(K.loadMax, amp - 1)); if (!rb.keep || !d.shot) return null; out = rolledDef(out, rb); }
   if (m[5] != null) {
@@ -296,15 +294,14 @@ function moveDef(p, key) {
 }
 
 // ---------- 說明（從數字產生） ----------
-const SHARED_CARDS = Object.keys(CARDS).filter(id => CARDS[id].share);
 // 只有多人才有用的牌（team：給隊友的；帶 team 特性＝接力）：單人（一局只有一個人）不出現在拿牌、商店、獎勵
 const soloRun = () => Run.order.length === 1;
 const teamCard = id => !!(CARDS[id].team || CARDS[id].tr.some(t => TRAITS[t] && TRAITS[t].team));
 const cardName = c => CARDS[c.id].name;
 const traitNames = c => c.tr.map(t => TRAITS[t].name);
 // 照順序讀就是這一刀：打哪裡、多痛 → 上什麼狀態 → 這張自己的效果 → 怎麼出 → 特性 → 出完要多等
-function cardText(c) {
-  const d = cardDef(c), S = CFG.STATUS, out = d.copy ? [SHAPES.copy.text(d)] : hasFx(d, 'nock') ? [] : [`${SHAPES[d.shape].text(d)}・傷害 ${d.dmg}`];
+function cardText(c, ch) {
+  const d = cardDef(c, ch), S = CFG.STATUS, out = hasFx(d, 'nock') ? [] : [`${SHAPES[d.shape].text(d)}・傷害 ${d.dmg}`];
   if (d.vuln && !c.tr.includes('vuln')) out.push(`易傷 ${d.vuln} 秒`);   // 特性給的易傷，特性那條會寫
   if (d.poison) out.push(`中毒 +${d.poison}`);
   if (d.shock) out.push(`帶電 ${d.shock} 秒，受傷分 ${Math.round(S.shock.share * 100)}% 給身邊帶電的`);
@@ -336,24 +333,17 @@ function fillPile(p, n) {
 // 從第一張重新開始（停手、歸位）
 function resetPile(p) { p.pile = []; p.owe = 0; }
 const takeTop = p => p.pile.shift();
-// 照抄的牌抄誰：照牌組排的位置往前（-1）或往後（1）找第一張不是照抄的；整副都是照抄的就沒有
-function copyTarget(slot, c) {
-  const deck = deckOf(slot), dir = CARDS[c.id].copy, n = deck.length;
-  let i = deck.indexOf(c);
-  for (let k = 1; k < n; k++) { const o = deck[((i + dir * k) % n + n) % n]; if (!CARDS[o.id].copy) return o; }
-  return null;
-}
-// 接下來的幾招（預覽用、出招用）：[{ card 打出去的那張, via 照抄的那張, key, big 收尾, hv 重箭, ld 先手, last 一輪的最後一張, link 跟下一招接上（打完馬上出） }]
+// 接下來的幾招（預覽用、出招用）：[{ card 打出去的那張, key, big 收尾, hv 重箭, ld 先手, last 一輪的最後一張, link 跟下一招接上（打完馬上出） }]
 function peekCards(p, n) {
   fillPile(p, n);
   const out = [], LK = moveLinks(p.slot);
   for (const x of p.pile) {
     if (out.length >= n) break;
-    const own = findCard(p.slot, x.u), via = own && CARDS[own.id].copy ? own : null, c = via ? copyTarget(p.slot, via) : own;
-    if (!c) { out.push({ card: null, via, key: null, last: x.last }); continue; }
+    const c = findCard(p.slot, x.u);
+    if (!c) { out.push({ card: null, key: null, last: x.last }); continue; }
     const def = cardDef(c), ld = hasFx(def, 'lead'), hv = hasFx(def, 'heavyshot'), big = x.last && hasRelic(p.slot, 'finale');
-    const key = 'c' + c.u + (ld ? '^' : '') + (hv ? '*' : '') + (big ? '!' : '') + (via && CARDS[via.id].back ? '<' : '');
-    out.push({ card: c, via, key, big, hv, ld, last: x.last, link: !x.last && !!LK[x.u] });
+    const key = 'c' + c.u + (ld ? '^' : '') + (hv ? '*' : '') + (big ? '!' : '');
+    out.push({ card: c, key, big, hv, ld, last: x.last, link: !x.last && !!LK[x.u] });
   }
   return out;
 }

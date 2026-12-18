@@ -1187,7 +1187,7 @@ function drawSlash(ctx, p, e0, anim) {
   // 直線、刀光碰到石頭的那一刻冒火花（迴旋鏢的回程從那裡飛回來，不再冒）；每台電腦照同一張地圖自己算，長度一樣
   if (D.stopT && !anim.stopped && anim.t >= D.stopT(def)) {
     anim.stopped = 1;
-    if (!(D.ret && def.back)) for (const off of def.dirs || [0]) { const q = anim.a + off, L = len(q); if (L < def.range) Fx.block(e.x + Math.cos(q) * L, e.y + Math.sin(q) * L); }
+    for (const off of def.dirs || [0]) { const q = anim.a + off, L = len(q); if (L < def.range) Fx.block(e.x + Math.cos(q) * L, e.y + Math.sin(q) * L); }
   }
   anim = Object.assign({}, anim, { len });
   ctx.globalCompositeOperation = 'lighter';
@@ -1217,7 +1217,7 @@ const markSegs = (ctx, o, a, def, len) => { for (const off of def.dirs || [0]) {
 const markCircle = (ctx, o, a, def) => { const c = shapeCenter(o, def, a); ctx.moveTo(c.x + def.range, c.y); ctx.arc(c.x, c.y, def.range, 0, 7); };
 // 往 q 這一道畫多長：戰鬥中照判定（碰到石頭就停），沒有 len 就照 range
 const animLen = (anim, def, q) => (anim.len ? anim.len(q) : def.range);
-// stopT：幾秒後到盡頭（碰到石頭冒火花）；ret：back 是飛回來的（其他形狀的 back 是倒影：打向背後）
+// stopT：幾秒後到盡頭（碰到石頭冒火花）
 // 每個形狀的刀光（e：畫在身體高度的出手點；e0：腳底）；thrust：武器往前刺、不跟著刀光掃（weaponPose）；丟的沒有刀光（瓶子另外畫）
 const sweep = (ctx, e, e0, anim, def, col) => { const sw = swingInfo(anim, def); if (sw.fade > 0) swingArc(ctx, e.x, e.y, sw, def, col); };
 const SHAPE_DRAW = {
@@ -1256,10 +1256,10 @@ const SHAPE_DRAW = {
       }
     }
   } },
-  fly: { mark: markSegs, ret: 1, stopT: def => def.dur, slash(ctx, e, e0, anim, def, col) {
+  fly: { mark: markSegs, stopT: def => def.dur, slash(ctx, e, e0, anim, def, col) {
     const life = def.dur + 0.08, k = clamp(anim.t / def.dur, 0, 1), fade = clamp(1 - (anim.t - def.dur) / 0.08, 0, 1);
     if (anim.t < life) for (const off of def.dirs || [0]) {
-      const q = anim.a + off, d = (def.back ? 1 - k : k) * animLen(anim, def, q), x = e.x + Math.cos(q) * d, y = e.y + Math.sin(q) * d;
+      const q = anim.a + off, d = k * animLen(anim, def, q), x = e.x + Math.cos(q) * d, y = e.y + Math.sin(q) * d;
       ctx.save(); ctx.translate(x, y); ctx.rotate(q);
       ctx.strokeStyle = `rgba(${col},${fade})`; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.arc(-8, 0, def.width, -1.1, 1.1); ctx.stroke();
@@ -2035,7 +2035,7 @@ function drawNextCards(ctx, me) {
     // 下一張會用掉連擊：牌名後面寫多打幾點
     // 甲擊：寫護甲會變成多少
     const plus = !i ? realDmg(c, n.hv, me, true) - realDmg(c, n.hv, me, false) : 0;
-    const md = CARDS[c.id].mode, name = (n.via ? CARDS[n.via.id].name + '・' : '') + (md ? MODES[md].name + '・' : '') + cardName(c) + (plus ? ` +${plus}` : '') + (n.ld ? ' 快' : n.hv ? ' 重' : ''), w = aw + ctx.measureText(name).width + 12;
+    const md = CARDS[c.id].mode, name = (md ? MODES[md].name + '・' : '') + cardName(c) + (plus ? ` +${plus}` : '') + (n.ld ? ' 快' : n.hv ? ' 重' : ''), w = aw + ctx.measureText(name).width + 12;
     const over = W.enemies.some(e => { const v = viewPos(e); return v.x > x - e.r && v.x < x + w + e.r && v.y > y - e.r * 2 && v.y < y + ah + 6 + e.r; });
     ctx.globalAlpha = (i ? 0.6 : 1) * (over ? 0.35 : 1);   // 蓋到怪就變淡，看得到底下的怪
     ctx.fillStyle = 'rgba(43,35,28,0.92)'; chamferRect(ctx, x, y, w, ah + 6, 5); ctx.fill();
@@ -2438,8 +2438,8 @@ function drawActionBar(ctx, me, w, h) {
     const im = cardArtImage(c), aw = kw - 20, ah = aw * ART_H / ART_W, ay = y + 27;
     ctx.fillStyle = '#16100c'; ctx.fillRect(kx + 8, ay - 2, aw + 4, ah + 4);
     if (im.complete) { ctx.imageSmoothingEnabled = false; ctx.drawImage(im, kx + 10, ay, aw, ah); ctx.imageSmoothingEnabled = true; }
-    ctx.textAlign = 'center'; ctx.font = `900 ${nx.via ? 12 : 15}px ${SERIF_FONT}`; ctx.fillStyle = nx.big ? '#ffd84d' : '#f3e6cc';
-    ctx.fillText((nx.via ? cardName(nx.via) + '・' : '') + cardName(c) + (nx.big ? '！' : ''), kx + kw / 2, ay + ah + 13);
+    ctx.textAlign = 'center'; ctx.font = `900 15px ${SERIF_FONT}`; ctx.fillStyle = nx.big ? '#ffd84d' : '#f3e6cc';
+    ctx.fillText(cardName(c) + (nx.big ? '！' : ''), kx + kw / 2, ay + ah + 13);
     ctx.font = '900 10px ' + GAME_FONT; let tx = kx + kw / 2 - (Math.min(3, c.tr.length) - 1) * 19;
     for (const t of c.tr.slice(0, 3)) { ctx.fillStyle = TRAITS[t].col; ctx.fillText(TRAITS[t].name.slice(0, 2), tx, ay + ah + 28); tx += 38; }
     if (me.guardNext) { ctx.font = '900 13px ' + GAME_FONT; ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.strokeText('＋格擋', kx + kw / 2, y - 10); ctx.fillStyle = TRAITS.parry.col; ctx.fillText('＋格擋', kx + kw / 2, y - 10); }   // 反擊架式

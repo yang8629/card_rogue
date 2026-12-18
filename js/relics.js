@@ -37,7 +37,7 @@ function relicStats(slot) {
 const haste = h => 100 / (100 + (h || 0));   // 急速、防禦：×100/(100+數字)（疊多少都不會到 0）
 // 血量上限照遺物改（多了血也跟著多，少了不超過上限）；房主每一步跑
 function syncMaxHp(p) {
-  const want = CHARS[p.char].hp + relicStats(p.slot).hp;
+  const want = charHp(p.char) + relicStats(p.slot).hp;
   if (p.maxhp === want) return;
   if (want > p.maxhp && !p.down) p.hp += want - p.maxhp;
   p.maxhp = want; p.hp = Math.min(p.hp, want);

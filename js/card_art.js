@@ -160,8 +160,8 @@ const ART_TRAIT = {
   chase(set, c, O) { for (let i = 0; i < 3; i++) { set(O[0] + 6 + i * 2, O[1] + 1, c); set(O[0] + 6 + i * 2, O[1], c); } },
   parry(set, c, O) { for (let i = -3; i <= 3; i++) set(O[0] + i, O[1] - 8, c); set(O[0] - 3, O[1] - 7, c); set(O[0] + 3, O[1] - 7, c); },
 };
-// 每種形狀在牌圖裡的擺法：角色站哪（o）、範圍多大（r）、元素點離角色多遠（el）；照抄畫兩個框、不畫角色（copy）
-const ART_LAYOUT = { ring: { o: [27, 19], r: 14, el: 13 }, fan: { r: 22 }, copy: { copy: 1 } }, ART_LAYOUT_BASE = { o: [27, 30], r: 27, el: 21 };
+// 每種形狀在牌圖裡的擺法：角色站哪（o）、範圍多大（r）、元素點離角色多遠（el）
+const ART_LAYOUT = { ring: { o: [27, 19], r: 14, el: 13 }, fan: { r: 22 } }, ART_LAYOUT_BASE = { o: [27, 30], r: 27, el: 21 };
 // 每種形狀的範圍怎麼塗（回傳那一格的顏色，不塗回 0）；沒列的形狀照扇形畫（範圍＋白刀光），新牌只改 CARDS 也不會空白
 const ART_AREA = {
   fan(u, v, dd, R, C) { const a = Math.atan2(u, -v), th = 1.2 + 2.6 * (1 - Math.abs(a) / 0.9); return dd <= R && Math.abs(a) <= 0.9 && v < 0 ? (dd > R - th ? C.rim : dd > R - th - 1.2 ? C.rim2 : C.lit) : 0; },
@@ -183,7 +183,6 @@ function drawCardArt(c) {
   function area(shape, ox, oy, R, rot = 0) {
     const cs = Math.cos(rot), sn = Math.sin(rot);
     let tip = [ox + sn * R, oy - cs * R];
-    if ((ART_LAYOUT[shape] || {}).copy) return { tip, ox, oy, R, rot };
     const paint = ART_AREA[shape] || ART_AREA.fan;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const dx = x + 0.5 - ox, dy = y + 0.5 - oy, u = dx * cs + dy * sn, v = -dx * sn + dy * cs, col = paint(u, v, Math.hypot(u, v), R, C, tint);
@@ -198,21 +197,14 @@ function drawCardArt(c) {
     return { tip, ox, oy, R, rot };
   }
   const lay = { ...ART_LAYOUT_BASE, ...ART_LAYOUT[d.shape] }, O = lay.o, R0 = lay.r;
-  if (lay.copy) {   // 照抄：前面那張（實線）再出一次（虛線）
-    const box = (x0, y0, col, dash) => { for (let x = 0; x < 12; x++) for (let y = 0; y < 16; y++) { const e = x === 0 || y === 0 || x === 11 || y === 15; if (e && (!dash || (x + y) % 3)) top(x0 + x, y0 + y, col); else if (!e && !dash) put(px, x0 + x, y0 + y, C.lit); } };
-    box(12, 10, C.rim, false); box(31, 10, C.rim2, true);
-    for (let x = 25; x < 30; x++) top(x, 18, C.rim); for (const [x, y] of [[28, 17], [28, 19], [27, 16], [27, 20]]) top(x, y, C.rim);
-  }
   let g = { tip: [27, 10], ox: 27, oy: 30, R: 20, rot: 0 };
-  if (!lay.copy) for (const r of d.dirs || [0]) g = area(d.shape, O[0], O[1], R0, r);
+  for (const r of d.dirs || [0]) g = area(d.shape, O[0], O[1], R0, r);
   const trs = c.tr.slice();
   if (elem) for (const a of [-0.7, -0.2, 0.35, 0.8]) { const x = O[0] + Math.sin(a) * lay.el, y = O[1] - Math.cos(a) * lay.el; top(x, y, ART_ELEM[elem]); top(x + 1, y - 1, ART_ELEM[elem]); }
   // 角色：朝上，看到頭頂（帽兜＋身上一塊職業色）＋腳下平的影子
-  if (!lay.copy) {
-    for (let i = -3; i <= 3; i++) for (const j of [3, 4]) if (Math.abs(i) < (j === 4 ? 3 : 4)) put(px, O[0] + i, O[1] + j - 1, C.shade);
-    const body = artBodyCol(c.id), SPR = ['..KKK..', '.KHHHK.', 'KHHHHHK', 'KHHHHHK', 'KBBBBBK', 'KBBBBBK', '.KBBBK.', '..K.K..'];
-    SPR.forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') top(O[0] - 3 + i, O[1] - 5 + j, ch === 'K' ? C.ink : ch === 'H' ? C.hood : body); }));
-  }
+  for (let i = -3; i <= 3; i++) for (const j of [3, 4]) if (Math.abs(i) < (j === 4 ? 3 : 4)) put(px, O[0] + i, O[1] + j - 1, C.shade);
+  const body = artBodyCol(c.id), SPR = ['..KKK..', '.KHHHK.', 'KHHHHHK', 'KHHHHHK', 'KBBBBBK', 'KBBBBBK', '.KBBBK.', '..K.K..'];
+  SPR.forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') top(O[0] - 3 + i, O[1] - 5 + j, ch === 'K' ? C.ink : ch === 'H' ? C.hood : body); }));
   for (const t of trs) if (ART_TRAIT[t]) ART_TRAIT[t](top, TRAITS[t].col, O, R0, g.tip);
   // 疊上去的東西加 1 格黑邊（地上的範圍不加）
   const out = ov.slice();

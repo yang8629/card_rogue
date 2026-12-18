@@ -9,6 +9,7 @@ const DT = 1 / 60;
 // 開一局、進一間戰鬥房（不放蟲、不會清完），玩家站在中間朝右
 function arena(team = ['blade'], pre) {
   const G = loadGame(), { W, Run } = G;
+  G.CFG.CHAR = {};   // 牌的數字照沒有角色倍率比，倍率另外在「角色倍率」那段測
   if (pre) pre(G);   // 開局前改設定
   G.worldStart(team.map((c, i) => ({ slot: i + 1, name: c, char: c })));
   const r = Run.rooms.find(x => x.kind === 'fight');
@@ -66,7 +67,7 @@ const dmgOf = e => e.maxhp - e.hp;
 {
   const G = loadGame();
   let n = 0;
-  for (const id of Object.keys(G.CARDS)) { const d = G.cardDef({ id, tr: G.CARDS[id].tr }); if (d && (d.copy || (d.dmg > 0 || G.hasFx(d, 'nock')) && d.range > 0) && d.dur > 0 && G.cardText({ id, tr: G.CARDS[id].tr })) n++; }
+  for (const id of Object.keys(G.CARDS)) { const d = G.cardDef({ id, tr: G.CARDS[id].tr }); if (d && (d.dmg > 0 || G.hasFx(d, 'nock')) && d.range > 0 && d.dur > 0 && G.cardText({ id, tr: G.CARDS[id].tr })) n++; }
   ok('每張牌都有招式資料和說明', n === Object.keys(G.CARDS).length, `${n} 張`);
   let poolOk = true;
   for (const ch of G.CHAR_IDS) for (const id of G.CHARS[ch].pool.concat(G.CHARS[ch].start.map(x => x[0]))) if (!G.CARDS[id]) poolOk = false;
@@ -238,22 +239,6 @@ const MODE_TESTS = {
     for (let i = 0; i < (S.G.CFG.DECK.reset + 0.1) * 60; i++) { S.G.stepPlayer(S.p, { mx: 0, my: 0, aim: 0, ax: 800, ay: 500 }, DT); S.G.worldUpdate(DT); }
     combo(S, S.Run.decks[1], e, 2);
     ok('連擊＋停手：回到第一張、連擊留著，可以一直存', S.p.chain === 4, S.p.chain); }
-}
-
-// ---------- 2b2. 共用牌（照抄別張）：抄誰看它在牌組裡排在哪 ----------
-{
-  const two = ids => { const S = arena(), e = foe(S.G, 680, 500); return combo(S, ids.map(id => card(S.G, id)), e); };
-  const big = two(['bigwrench', 'dagger'])[0];
-  const echo = two(['bigwrench', 'echo']), noEcho = two(['bigwrench', 'dagger']);
-  ok('回音：照前面那張出（有回音第二下跟重杖一樣痛，換成短刀就打不到這麼遠）', echo[1] === big && noEcho[1] < big, `有 ${echo} 沒有 ${noEcho}`);
-  const mir = two(['mirror', 'bigwrench']), noMir = two(['dagger', 'bigwrench']);
-  ok('鏡像：照後面那張出，後面那張照常出', mir[0] === big && mir[1] === big && noMir[0] < big, `有 ${mir} 沒有 ${noMir}`);
-  const behind = id => { const S = arena(), front = foe(S.G, 680, 500), back = foe(S.G, S.p.x - 45, 500); combo(S, [card(S.G, 'bigwrench'), card(S.G, id)], front); return Math.round(dmgOf(back)); };
-  ok('倒影：照前面那張往背後出（背後的怪有倒影才挨打）', behind('backecho') > 0 && behind('dagger') === 0, `有 ${behind('backecho')} 沒有 ${behind('dagger')}`);
-  { const S = arena(), e = foe(S.G, 680, 500), d = combo(S, [card(S.G, 'echo'), card(S.G, 'echo')], e);
-    ok('整副都是照抄的：不出手、不出錯', d.every(x => x === 0), d); }
-  { const S = arena(), c = card(S.G, 'dagger'); S.Run.decks[1] = [c];
-    ok('倒影的代號：牌組裡沒有倒影就不認（房主不照隊友亂送的打）', S.G.moveDef(S.p, 'c' + c.u + '<') === null && S.G.moveDef(S.p, 'c' + c.u) !== null); }
 }
 
 // ---------- 丟出去的牌：沒在打架也丟得出去；碰到牆就停（不能丟穿牆、隔著關著的門丟到門後的怪） ----------
@@ -885,6 +870,19 @@ const UP_TESTS = {
   ok('右鍵炸：護身 右鍵時拿護甲', jump('guard@1:RR').p.armor === 3, String(jump('guard@1:RR').p.armor));
   const al = jump('guard@1:RR', { ch: 'alch' }); ok('右鍵炸：引爆（施法的右鍵）也會炸', al.p.armor === 3, String(al.p.armor));
   const dg = jump('guard@1:RR', { ch: 'digger' }); ok('右鍵炸：掘墓人的鏟起不走這個（照落地）', dg.p.armor !== 3 || !!dg.es[0].held, String(dg.p.armor)); }
+
+// ---------- 角色倍率（CFG.CHAR）：左鍵牌的傷害、毒、引爆每層、血量照表；沒寫的角色不變；房主查隊友的牌也一樣 ----------
+{ const S = arena(['alch', 'guard'], G => { G.CFG.CHAR = { alch: { dmg: 1.5, hp: 30 } }; }), { G, W, Run } = S, [pa, pg] = W.players;
+  const va = card(G, 'vial'), vg = card(G, 'vial'); va.u = 901; vg.u = 902; Run.decks[1] = [va]; Run.decks[2] = [vg];
+  const B = G.CARDS.vial, A = G.moveDef(pa, 'c901'), N = G.moveDef(pg, 'c902'), J = JSON.stringify;
+  ok('角色倍率：表裡的角色牌的傷害、毒照倍率', A.dmg === Math.round(B.dmg * 1.5) && A.poison === Math.round(B.poison * 1.5), `${A.dmg}／${A.poison}`);
+  ok('角色倍率：沒寫的角色不變', N.dmg === B.dmg && N.poison === B.poison, `${N.dmg}／${N.poison}`);
+  ok('角色倍率：牌上寫的跟出招一樣', G.cardText(va, 'alch').includes(`傷害 ${A.dmg}`) && G.cardText(va, 'alch').includes(`中毒 +${A.poison}`), G.cardText(va, 'alch'));
+  ok('角色倍率：房主用隊友的 slot 查出來跟隊友自己算的一樣', J(G.moveDef({ slot: 1 }, 'c901')) === J(A));
+  ok('角色倍率：引爆每層照倍率', G.vm('rmbDef')(pa).per === G.CHARS.alch.rmb.per * 1.5, String(G.vm('rmbDef')(pa).per));
+  ok('角色倍率：血量上限照表，沒寫的不變', pa.maxhp === G.CHARS.alch.hp + 30 && pa.hp === pa.maxhp && pg.maxhp === G.CHARS.guard.hp, `${pa.maxhp} ${pg.maxhp}`);
+  G.CFG.CHAR = {}; const Z = G.moveDef(pa, 'c901'); G.vm('syncMaxHp')(pa);
+  ok('角色倍率：表拿掉就回到原本的', Z.dmg === B.dmg && Z.poison === B.poison && pa.maxhp === G.CHARS.alch.hp && G.vm('rmbDef')(pa).per === G.CHARS.alch.rmb.per, `${Z.dmg} ${pa.maxhp}`); }
 
 console.log(bad ? `沒過 ${bad} 項` : '全部通過');
 process.exit(bad ? 1 : 0);

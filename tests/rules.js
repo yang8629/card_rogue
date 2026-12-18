@@ -138,8 +138,8 @@ function scenario(frames, rawDt = false) {
   const SIM = G.vm('SHAPE_SIM'), need = ['shape', 'dmg', 'dur', 'hitAt', 'cancel', 'tr'];
   const miss = [];
   for (const [id, c] of Object.entries(CARDS)) {
-    if (!c.copy) for (const k of need) if (c[k] == null) miss.push(`${id}.${k}`);   // 抄的牌（回音、鏡像）出的是別張
-    if (!SHAPES[c.shape] || !c.copy && !SIM[c.shape]) miss.push(`${id} 形狀 ${c.shape}`);
+    for (const k of need) if (c[k] == null) miss.push(`${id}.${k}`);
+    if (!SHAPES[c.shape] || !SIM[c.shape]) miss.push(`${id} 形狀 ${c.shape}`);
     for (const f of c.fx || []) if (!OWN[f]) miss.push(`${id} 效果 ${f}`);
     for (const t of c.tr) if (!TRAITS[t]) miss.push(`${id} 特性 ${t}`);
     if (c.mode && !MODES[c.mode]) miss.push(`${id} 出招方式 ${c.mode}`);

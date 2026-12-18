@@ -249,7 +249,7 @@ function startTravel(p, to, d, t = RN.soloWait) {
 // ---------- 獎勵（每人自己的，排著等選） ----------
 //   offer = { k: 'card', list: [招式] } | { k: 'boost', list: [強化] } | { k: 'relic', list: [遺物] } | { k: 'up', list: [{ up }] }（右鍵升級）：都是選一個
 function cardChoices(slot, n) {
-  // 基本牌不拿來當獎勵、不賣（開局就有了）；只出角色自己的招式（照抄的共用牌會連強化一起抄）；單人不出給隊友的牌
+  // 基本牌不拿來當獎勵、不賣（開局就有了）；只出角色自己的招式；單人不出給隊友的牌
   const C = CHARS[Run.chars[slot]], pool = C.pool.filter(id => id !== C.basic).filter(id => !(soloRun() && teamCard(id)));
   return shuffle(pool.slice()).slice(0, n).map(id => Object.assign(makeCard(id), { e: [pick(END_COLS), pick(END_COLS)] }));   // 招式牌兩邊都有顏色
 }
