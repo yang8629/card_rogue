@@ -71,11 +71,12 @@ const Settings = {
 const chip = (col, art, name, text) => `<div class="relic chip" style="--rc:${col}"><img class="r-art" src="${art}" alt=""><div><b>${name}</b><span>${esc(text)}</span></div></div>`;
 const codexChar = ch => {
   const c = CHARS[ch], ids = [...new Set(c.start.map(x => x[0]).concat(c.pool))];
-  const ups = Object.values(RMB_UPS).filter(u => u.ch === ch);
+  const nu = CFG.BOOST.chars.includes(ch), ups = Object.values(RMB_UPS).filter(u => u.ch === ch && (!u.rule || (u.rule === 'boost') === nu));   // 招式牌＋強化牌名單裡的角色：新的右鍵升級、多一節強化
   // 左：角色像素圖、右鍵、被動、右鍵升級、滑鼠停著那張的說明；右：招式用牌組小牌排開（張數不限，往下捲）
   return `<div class="cx-char"><div class="cx-side"><div class="cx-scroll"><canvas class="cx-hero" data-portrait="${ch}"></canvas>
     <div class="sec">右鍵、被動</div><div class="relics">${chip(UP_COL, relicArtURL('_up'), '右鍵 ' + c.rmb.name, c.rmbText(c.rmb))}${chip('#cfe4ff', relicArtURL('_up'), '被動', c.passive.text())}</div>
     ${ups.length ? `<div class="sec">右鍵升級</div><div class="relics">${ups.map(u => chip(UP_COL, relicArtURL('_up'), u.name, u.text(c.rmb))).join('')}</div>` : ''}
+    ${nu ? `<div class="sec">強化（1 級的數字）</div><div class="relics">${Object.keys(BOOSTS).map(id => chip('#e6b450', relicArtURL('_up'), BOOSTS[id].name, `左鍵：${BOOSTS[id].l(BOOSTS[id].v[0])}；右鍵：${BOOSTS[id].r((BOOSTS[id].rv || BOOSTS[id].v)[0])}`)).join('')}</div>` : ''}
     </div><div class="hand-info">${INFO_EMPTY}</div></div>
     <div class="cx-cards"><div class="sec">招式 ${ids.length} 張</div><div class="hand-row">${ids.map(id => cardHTML(baseCard(id), 'h', '', '', '', { pool: 1 })).join('')}</div></div></div>`;
 };

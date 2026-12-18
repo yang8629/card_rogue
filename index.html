@@ -329,6 +329,24 @@
   .slotw.d-dim > .card { opacity: 0.45; } .slotw.d-on > .card { box-shadow: inset 0 0 0 3px var(--gold); }   /* 選遺物的牌組示範 */
   .d-tag { position: absolute; left: 50%; top: -1px; z-index: 4; transform: translateX(-50%); padding: 0 8px; font-style: normal; font-size: 12px; font-weight: 900; line-height: 20px; white-space: nowrap; color: #0d0a07; background: #f3e6cc; } .d-tag.foot { top: auto; bottom: -8px; background: var(--gold); }
   .hand-row.d-top { padding-top: 34px; }
+  /* 招式牌＋強化牌的牌組（boost_ui.js）：左鍵排、右鍵排、備用區；一張牌 104×92，左右色條、右邊接縫、招式下面列吃到的強化 */
+  .ov-bag.bmode .hand-title { text-align: left; margin: 6px 0 4px; } .ov-bag.bmode .hand-title.sm { font-size: 12px; } .ov-bag.bmode .hand-title small { margin-left: 10px; font-weight: 400; color: #9e9287; } .ov-bag.bmode .hand-title b.full { color: #ffb14a; }
+  .brow { min-height: 0; } .bcards { display: flex; flex-wrap: wrap; gap: 30px 0; padding: 4px 4px 30px; align-content: flex-start; } .brow.bbag .bcards { gap: 8px; padding-bottom: 6px; max-height: 214px; overflow-y: auto; box-shadow: inset 0 0 0 1px #3a2e24; } .brow.bbag .bc { margin-right: 0; }
+  .brow { align-self: stretch; }
+  .bc { position: relative; flex: none; width: 104px; height: 92px; margin-right: 22px; padding: 8px 15px 0; text-align: center; background: linear-gradient(160deg, #3a2e23, #241b13); box-shadow: inset 0 0 0 1px #5a4939; cursor: grab; touch-action: none; }
+  .bc.b { background: linear-gradient(160deg, #2a221a, #17110c); box-shadow: inset 0 0 0 1px #473b30; } .bc.r { cursor: default; background: linear-gradient(160deg, #3d3022, #2a2016); box-shadow: inset 0 0 0 1px #8a6d48; }
+  .bc b { display: block; font-size: 14px; line-height: 20px; color: #f3e6cc; white-space: nowrap; overflow: hidden; } .bc small { display: block; font-size: 11px; line-height: 16px; color: #b9a88c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .bc .why { color: #8f8069; } .bc .why.bad { color: #ffb14a; }
+  .bc .be { position: absolute; top: 0; bottom: 0; width: 12px; display: grid; place-items: center; font-size: 10px; font-weight: 900; color: #120d09; background: var(--ec); writing-mode: vertical-rl; } .bc .be.l { left: 0; } .bc .be.r { right: 0; } .bc .be[data-bend] { cursor: pointer; box-shadow: inset 0 0 0 2px #ffd84d; }
+  .bc .bj { position: absolute; left: 100%; top: 34px; width: 22px; text-align: center; font-size: 11px; line-height: 14px; color: #8f8069; } .bc .bj i { display: block; height: 3px; margin: 0 2px 2px; background: #3a2d20; } .bc .bj.ok i { height: 8px; background: var(--ec); box-shadow: 0 0 6px var(--ec); } .bc .bj.spot i { height: 8px; background: #ffd84d; box-shadow: 0 0 0 2px #ffd84d, 0 0 12px 3px #ffd84d; }
+  .bc .beat { position: absolute; left: 0; top: calc(100% + 4px); display: flex; gap: 2px; align-items: center; font-size: 11px; line-height: 16px; color: #b9a88c; white-space: nowrap; } .bc .beat span { margin-right: 2px; } .bc .beat em { font-style: normal; padding: 0 3px; background: #e8dcc6; color: #1b140e; font-weight: 700; } .bc .beat em.sh { background: none; color: #f4ead6; box-shadow: inset 0 0 0 1px #e8dcc6; }
+  .bc.off { background: #18120d; } .bc.off > b, .bc.off > small:not(.why), .bc.off > .be { opacity: .38; }
+  .bc.lit { box-shadow: inset 0 0 0 2px #f4ead6, 0 0 12px #f4ead6aa; } .bc.up { box-shadow: inset 0 0 0 3px #6fd26a; } .bc.up .beat span { color: #6fd26a; } .bc.down { box-shadow: inset 0 0 0 3px #e5484d; } .bc.down .beat span { color: #ff7a7a; } .bc.mg { box-shadow: inset 0 0 0 3px #e8dcc6; } .bc.lift { opacity: .4; }
+  .bc.pickable { cursor: pointer; box-shadow: inset 0 0 0 2px #ffd84d; } .bc.sel { box-shadow: inset 0 0 0 3px #e5484d; } .bc .dye-menu { top: -44px; }
+  #bghost { position: fixed; z-index: 60; pointer-events: none; display: none; padding: 4px 10px; background: #120d09f2; box-shadow: inset 0 0 0 1px #b9a88c; white-space: nowrap; color: #f3e6cc; font-size: 13px; } #bghost small { display: block; color: #b9a88c; } #bghost small.bad { color: #ff7a7a; }
+  .mg-pop { position: absolute; inset: 0; z-index: 50; display: grid; place-items: center; background: #0a070599; } .mg-box { display: flex; flex-direction: column; gap: 10px; align-items: center; padding: 18px 26px; } .mg-box > b { font-size: 18px; color: #f3e6cc; } .mg-box > span { color: #b9a88c; } .mg-row { display: flex; gap: 8px; align-items: center; } .mg-row > span { width: 40px; color: #cbbeb3; } .mg-row .dyec.on { outline: 2px solid #f4ead6; }
+  .bt-glyph { position: relative; display: grid; place-items: center; width: 76px; height: 76px; background: #16100c; box-shadow: inset 2px 2px 0 #0a0705, inset -2px -2px 0 #4a3e32; } .bt-glyph b { font-family: "Noto Serif TC", serif; font-size: 40px; font-weight: 900; color: #e6b450; } .bt-glyph.sm { width: 56px; height: 56px; flex: none; } .bt-glyph.sm b { font-size: 28px; }
+  .mg-row .dyec { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0; border: 0; background: none; cursor: pointer; clip-path: none; } .mg-row .dyec i { width: 36px; height: 24px; background: var(--lc); box-shadow: inset 0 0 0 1px #0a0705; } .mg-row .dyec small { font-size: 11px; color: #ece0d6; }
+  .bt-glyph .bt-end { position: absolute; top: 0; bottom: 0; width: 8px; background: var(--ec); } .bt-glyph .bt-end.l { left: 0; } .bt-glyph .bt-end.r { right: 0; }
   .d-svg { position: absolute; left: 0; top: 0; z-index: 5; pointer-events: none; } .d-svg .ln { fill: none; stroke: var(--gold); stroke-width: 3; stroke-dasharray: 8 6; } .d-svg .hd { fill: var(--gold); }
   .d-svg text { font-size: 13px; font-weight: 900; fill: var(--gold); paint-order: stroke; stroke: #0d0a07; stroke-width: 5px; }
   .slotw.new .new-card { width: 136px; height: 196px; display: flex; align-items: center; justify-content: center; font-size: 13px; color: #9e9287; border: 2px dashed #6e5b4a; }
@@ -495,6 +513,7 @@
 <script src="js/card_art.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/room_ui.js"></script>
+<script src="js/boost_ui.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

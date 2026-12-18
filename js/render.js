@@ -1855,6 +1855,8 @@ const OBJ_LOOK = {
 };
 // 密室照獎勵換字（台座上浮的東西也跟著換：OBJ_ART.relic）
 const SECRET_LOOK = { relic: OBJ_LOOK.relic, gem: { col: '#ff8ad8', text: '寶石', act: '按 E 拿寶石' }, upg: { col: '#ff8ad8', text: '強化', act: '按 E 強化一張牌' }, card: { col: '#ff8ad8', text: '牌', act: '按 E 拿牌' } };
+// 招式牌＋強化牌的角色看到的（融合台當加格台、密室的寶石和強化那間給強化）
+const BOOST_LOOK = { fusion: { col: '#d090ff', text: '加格台', act: '按 E 加強化格' }, gem: { col: '#ff8ad8', text: '強化', act: '按 E 拿強化' }, upg: { col: '#ff8ad8', text: '強化', act: '按 E 拿強化' } };
 // 房間中間的東西長什麼樣：原點在物件底部中間，往上是負 y；used 用過了（寶箱打開、營火熄了…）
 const OBJ_ART = {
   chest(ctx, col, used) {
@@ -2031,7 +2033,7 @@ function drawRoom(ctx, room, me) {
   // 房間中間的東西：畫成看得出是什麼的物件（寶箱、攤子、營火…），從走道看過去就知道隔壁是什麼；用過的變暗
   const obj = ROOM_KINDS[room.kind].obj;
   if (obj && calm) {
-    const L = obj === 'relic' ? SECRET_LOOK[room.prize || 'relic'] : OBJ_LOOK[obj], used = objLeft(room, Net.mySlot) <= 0 && obj !== 'shop', cx = A.w / 2, cy = A.h / 2, k = 0.5 + 0.5 * Math.sin(W.t * 2.5);
+    const L = (boostOn(Net.mySlot) && BOOST_LOOK[obj === 'relic' ? room.prize : obj]) || (obj === 'relic' ? SECRET_LOOK[room.prize || 'relic'] : OBJ_LOOK[obj]), used = objLeft(room, Net.mySlot) <= 0 && obj !== 'shop', cx = A.w / 2, cy = A.h / 2, k = 0.5 + 0.5 * Math.sin(W.t * 2.5);
     bigGlow(ctx, 'r' + room.id, 'loot', roomMid(room), cx, cy, L.col, 80, used ? 0.12 : 0.3 + 0.12 * k);
     ctx.globalAlpha = used ? 0.3 : 0.8; ctx.strokeStyle = L.col; ctx.lineWidth = 3; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -W.t * 20; ctx.beginPath(); ctx.arc(cx, cy, 70, 0, 7); ctx.stroke(); ctx.setLineDash([]);
     ctx.globalAlpha = used ? 0.55 : 1;
