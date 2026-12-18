@@ -32,7 +32,7 @@ function worldStart(roster) {
       vx: 0, vy: 0, kx: 0, ky: 0, dashT: 0, dashCd: 0, dInv: 0, inv: 1, hp: C.hp, maxhp: C.hp, down: false, rev: 0, gone: false,
       str: 0, strT: 0, strBy: 0, strL: [], armor: 0, cd: 0, act: null,
       // 牌（自己電腦）：牌堆、被打中換來的下一張（反擊架式）、打中後再出手的那幾段、問門的冷卻
-      pile: [], guardNext: 0, later: [], nock: 0, load: 0, askT: 0, idle: 0, lcd: 0, lcdMax: 0,   // idle：多久沒翻牌（停手回到第一張）；lcd：左鍵還要等幾秒
+      pile: [], owe: 0, guardNext: 0, later: [], nock: 0, load: 0, askT: 0, idle: 0, lcd: 0, lcdMax: 0,   // idle：多久沒翻牌（停手回到第一張）；lcd：左鍵還要等幾秒
       combo: null, lapR: 0, lapY: 0,   // 正在出的一招（startCard）；打完一輪存的層數（紅：喘的時間變短、黃：下一組加傷害），換房間歸零
       cstat: { combos: 0, cards: 0, seams: { R: 0, B: 0, Y: 0 }, brk: { dash: 0, rmb: 0 }, blueDash: 0, laps: 0, endCol: {} },   // 一招的統計（自己電腦，只給 smoke.js 看）
       prime: 0,   // 蓄爆存了幾層（房主算，快照送）
@@ -135,6 +135,14 @@ function critStat(st, dmg, gap) {
 const SPLASH = { shared: 1, noStr: 1, ignoreShield: 1 };
 // 擊退：從 from 往外推（kbA：照這個方向推）
 function knockBack(e, kb, from, kbA) { const a = kbA != null ? kbA : angTo(from, e); e.kx += Math.cos(a) * kb; e.ky += Math.sin(a) * kb; }
+// 吸引（強化）吸到哪：形狀表的 mid（一圈在自己身上、砸前面的在圓心），沒寫的在範圍前段（碰到牆就近一點）
+const pullAt = (o, def, a) => { if (SHAPE_SIM[def.shape].mid) return SHAPE_SIM[def.shape].mid(o, def, a); const r = Math.min(def.range * 0.6, lenOf(o, def, a)); return { x: o.x + Math.cos(a) * r, y: o.y + Math.sin(a) * r }; };
+// 照剩下的時間往點上拉，時間到剛好拉到（疊在一起的由 separate 推開）
+function pullStep(e, dt) {
+  const q = e.pull, k = Math.min(1, dt / Math.max(dt, q.t));
+  e.x += (q.x - e.x) * k; e.y += (q.y - e.y) * k; q.t -= dt;
+  if (q.t <= 0) e.pull = null;
+}
 // 黃的一組打到同一隻怪加起來（畫面合成一個數字；smoke.js 看最大的一個）
 function groupDmg(p, g, e, v) {
   const st = W.stats[p.slot]; if (!st || !(v > 0)) return;
@@ -168,7 +176,7 @@ function slamCheck(e, hitWall, dt) {
   const s = e.slam;
   if (!s) return;
   s.t -= dt;
-  const fast = Math.hypot(e.kx, e.ky) > CFG.CARD.slamV, other = s.pile && fast ? W.enemies.find(o => o !== e && !o.dead && !(o.spawnT > 0) && dist(o, e) < o.r + e.r + 2) : null;
+  const fast = Math.hypot(e.kx, e.ky) > CFG.CARD.slamV, other = s.pile && fast ? W.enemies.find(o => o !== e && !o.dead && !(o.spawnT > 0) && !(s.grp && o.slam && o.slam.grp === s.grp) && dist(o, e) < o.r + e.r + 2) : null;
   if (fast && (hitWall || e.bumped || other)) {
     e.slam = null; e.kx = e.ky = 0;
     for (const q of other ? [e, other] : [e]) slamHit(q, s.dmg, s.stun, s.by);
@@ -325,6 +333,59 @@ function runFx(def, t, ev) {
   for (const F of EVERY_FX) if (F[t]) F[t](ev);
 }
 // 給 at 旁邊的隊友一樣東西（GIFTS）：房主自己的角色、node 測試直接改；own 的別台電腦照 OWN_FX.gift 改
+// 強化（招式牌＋強化牌）出招時要做的，跟 CARD_FX 一樣照時間點跑；v＝這招吃到的數字（def.bst，cards.js boostDef）。變大、快手、破甲、再一次直接改在招式的數字裡，不在這張表
+//   自己電腦：play 開始出這一招、hit 這一刀（主刀、後面那幾段、裂地）打完（ev.ids 打中誰）、end 整招打完（回傳 true：自己推過了，不照擊退推）；tail 整招要多等幾秒才算打完
+//   房主：apply 收到 report({ k: 'boost', f })、played 開始出、host 打中扣完血
+const BOOST_FX = {
+  // 吸引：準備動作的時候把附近的小怪吸到這一招要打的地方，準備動作還沒結束就吸完（pullStep）；王不動
+  pull: {
+    play(ev) { report(ev.p, { k: 'boost', f: 'pull', key: ev.key, a: +ev.a.toFixed(3), x: Math.round(ev.p.x), y: Math.round(ev.p.y) }); },
+    apply(p, m, def, v) {
+      const o = Object.assign({ room: p.room }, posOf(p, m)), c = pullAt(o, def, +m.a || 0), t = Math.max(1 / 60, def.hitAt * CFG.BOOST.pullT);
+      for (const e of foesOf(p)) if (e !== W.boss && !e.held && !(e.buried > 0) && dist(e, c) < v + e.r) e.pull = { x: c.x, y: c.y, t };
+      emitFx({ k: 'pull', s: p.slot, x: Math.round(c.x), y: Math.round(c.y), r: v, t: +t.toFixed(2) });
+    },
+  },
+  // 裂地：打中的地方過一下再炸一次（判定在自己電腦，範圍定在現在這裡；代號加 .q，cards.js quakeDef）
+  quake: {
+    tail: () => CFG.BOOST.quakeT,
+    hit({ p, key, a, ids, mv }) {
+      if (!ids.length) return;
+      const o = { x: p.x, y: p.y, r: p.r, room: p.room, slot: p.slot }, qk = key + '.q';
+      p.later.push({ t: CFG.BOOST.quakeT, key: qk, a, o, mv, q: 1 });
+      emitLocal({ k: 'act', s: p.slot, key: qk, a: +a.toFixed(2), x: Math.round(o.x), y: Math.round(o.y), at: 1 });   // 畫面：先畫裂痕，時間到畫爆開（render.js drawQuake）
+    },
+  },
+  // 擊飛：整招打完，打中的往外飛，撞到牆、別隻怪兩邊都受傷（同一下飛出去的不互撞）；王推不動，直接受撞的傷害
+  fly: {
+    end({ p, key, ids, mv }) { report(p, { k: 'boost', f: 'fly', key, ids, x: mv.x, y: mv.y }); return true; },
+    apply(p, m, def, v) {
+      if (!Array.isArray(m.ids)) return;
+      const B = CFG.BOOST, o = posOf(p, m), dmg = Math.round(def.dmg * v), grp = W.gseq = (W.gseq || 0) + 1;
+      for (const id of m.ids.slice(0, 30)) {
+        const e = enemyById(id);
+        if (!e || e.dead || e.hp <= 0 || e.held || dist(e, o) > (def.range || 100) + e.r + 160) continue;
+        if (e === W.boss) { hitEnemy(e, dmg, p.slot, { heavy: 1, ignoreShield: 1 }); continue; }
+        const a = angTo(o, e);
+        e.kx = Math.cos(a) * B.flyV; e.ky = Math.sin(a) * B.flyV; e.pull = null;
+        e.stun = Math.max(e.stun, B.flyStun); e.st = 'move'; e.t = 0;
+        e.slam = { t: CFG.CARD.slamT, by: p.slot, dmg, stun: B.slamStun, pile: 1, grp };
+      }
+    },
+  },
+  // 護身：一招第一次打中給護甲（再一次的那幾下也算；裂地的代號沒有強化，不算）；played 記著這張牌還沒給
+  guard: {
+    played(ev) { ev.p.gdArm = ev.c; },
+    host({ p, key }, v) { const x = KEY_RE.exec(key); if (x && x[1] === p.gdArm) { p.gdArm = null; p.armor = Math.min(S.armor.max, p.armor + v); } },
+  },
+};
+function runBoost(def, t, ev) {
+  const B = def && def.bst;
+  let out = false;
+  if (B) for (const f in BOOST_FX) if (B[f] && BOOST_FX[f][t]) out = BOOST_FX[f][t](ev, B[f]) || out;
+  return out;
+}
+const boostTail = def => Math.max(0, ...Object.keys(BOOST_FX).map(f => (def.bst && def.bst[f] && BOOST_FX[f].tail ? BOOST_FX[f].tail() : 0)));
 function giveNear(p, at, g, v) {
   for (const q of alivePlayers()) {
     if (q === p || q.room !== p.room || Math.hypot(q.x - at.x, q.y - at.y) > CFG.CARD.giftR) continue;
@@ -397,7 +458,7 @@ function syncStr(p) {
 }
 
 // ---------- 套用玩家的招（房主） ----------
-// m = { k: 'hit', key, ids, a, cb? } | { k: 'lob', key, tx, ty, cb? }（cb：這一刀用掉幾層連擊） | { k: 'play', key } | { k: 'detonate' } | { k: 'roar' }（衝撞停下的戰吼） | { k: 'repair' } | { k: 'dash' }
+// m = { k: 'hit', key, ids, a, cb? } | { k: 'lob', key, tx, ty, cb? }（cb：這一刀用掉幾層連擊） | { k: 'play', key } | { k: 'boost', f, key, … }（強化：BOOST_FX） | { k: 'detonate' } | { k: 'roar' }（衝撞停下的戰吼） | { k: 'repair' } | { k: 'dash' }
 //   | { k: 'door', d, x, y } | { k: 'crack', x, y } | { k: 'down', x, y }（走進門、打開裂牆、跳進往下一層的洞；帶著自己電腦上的位置）
 const posOf = (p, m) => (m && Number.isFinite(m.x) && Number.isFinite(m.y) ? { x: m.x, y: m.y } : p);
 const ACT_APPLY = {
@@ -407,7 +468,7 @@ const ACT_APPLY = {
     const a = +m.a || 0, o = p;
     // 突進斬從背後看是從起點砍過來的：骷髏盾兵照起點判斷擋不擋
     const from = def.dist && !def.push ? { x: p.x - Math.cos(a) * def.dist, y: p.y - Math.sin(a) * def.dist } : o;
-    const main = !/\.p/.test(m.key), got = m.ids.slice(0, 30).map(enemyById).filter(e => e && dist(e, o) <= (def.range || def.dist || 100) + e.r + 160);   // 太遠的不算（隊友畫面和房主差太多）
+    const main = !/\.[pq]/.test(m.key), got = m.ids.slice(0, 30).map(enemyById).filter(e => e && dist(e, o) <= (def.range || def.dist || 100) + e.r + 160);   // 太遠的不算（隊友畫面和房主差太多）
     if (!got.length) return;
     const ev = { p, def, at: o, got, bonus: 0 };
     if (main) runFx(def, 'bonus', ev);   // 扣血前加的傷害（甲擊）
@@ -420,6 +481,7 @@ const ACT_APPLY = {
     }
     if (String(m.key).startsWith('rmb') && def.reap && got.some(e => e.dead)) { p.cd = 0; emitFx({ k: 'reap', s: p.slot, x: Math.round(p.x), y: Math.round(p.y) }); }
     if (main) runFx(def, 'host', ev);
+    runBoost(def, 'host', { p, def, key: String(m.key), got });
     // 寶石（打中時）：回氣＝自己右鍵冷卻少、充能＝附近隊友右鍵冷卻少（每一刀算一次，後面那幾段不算）
     const G = main && !String(m.key).startsWith('rmb') ? gemStats(p.slot) : null;
     if (G && G.regen) giveTo(p, p, 'cd', G.regen);
@@ -486,6 +548,12 @@ const ACT_APPLY = {
     if (c && CARDS[c.id]) { const P = W.stats[p.slot].played; P[c.id] = (P[c.id] || 0) + 1; }
     const d = moveDef(p, String(m.key));
     if (d) runFx(d, 'played', { p, def: d });
+    runBoost(d, 'played', { p, def: d, c: x && x[1] });
+  },
+  // 強化要房主做的（吸引、擊飛）：照 BOOST_FX[f].apply；這招沒吃到這個強化就不收
+  boost(p, m) {
+    const def = moveDef(p, String(m.key)), F = Object.prototype.hasOwnProperty.call(BOOST_FX, m.f) && BOOST_FX[m.f], v = def && def.bst && def.bst[m.f];
+    if (F && F.apply && v) F.apply(p, m, def, v);
   },
   // 牌的效果要房主做的（墓碑、挖坑、聖域、斬彈）：照 CARD_FX[f].apply；這張牌沒有這個效果就不收
   fx(p, m) {
@@ -765,6 +833,10 @@ function startCard(p) {
   for (const sg of nx.seq) { if (!beats.length || sg.col !== 'Y') { if (beats.length) cols.push(sg.col); beats.push([]); } beats[beats.length - 1].push(sg); }
   // 這招的牌自己的冷卻（大招）：加起來，從這招出完才開始算（取最長的話大招塞在一招中間等於不用等）
   p.lcd = p.lcdMax = nx.seq.reduce((s, sg) => s + ((moveDef(p, sg.key) || {}).cd || 0), 0);
+  if (nx.link != null) {   // 招式牌＋強化牌：接上的馬上出下一招（重招的「出完等」先欠著），沒接上、一輪打完才停，欠的一起等
+    const cd = p.lcd + (p.owe || 0), stop = nx.last ? CFG.BOOST.lapEnd : nx.link ? 0 : CFG.BOOST.gap;
+    p.owe = stop ? 0 : cd; p.lcd = p.lcdMax = stop ? stop + cd : 0;
+  }
   p.combo = { beats, cols, i: 0, last: nx.last, end: nx.end, tgt: null, go: 0, skip: 0 };
   const C = p.cstat; C.combos++; C.cards += nx.seq.length; for (const sg of nx.seq) if (sg.col) C.seams[sg.col]++;
   startBeat(p);
@@ -869,6 +941,7 @@ function strikeBeat(p, keys) {
     const q = segA(p.act, sg.def);
     runFx(sg.def, 'play', { p, def: sg.def, key: sg.key, a, act: p.act, o: p });   // 腳步只照第一張的方向走
     report(p, { k: 'play', key: sg.key });
+    runBoost(sg.def, 'play', { p, def: sg.def, key: sg.key, a: q });
     emitLocal({ k: 'act', s: p.slot, key: sg.key, a: +q.toFixed(2), x: Math.round(p.x), y: Math.round(p.y), col: col || 0 });
   }
   if (p.guardNext) { p.guardNext = 0; p.dInv = Math.max(p.dInv, CFG.CARD.parry); }   // 反擊架式（遺物）：只管被打中後的下一張
@@ -895,17 +968,31 @@ function fireBeat(p, act) {
     const a = segA(act, def), ev = { p, def, key, a, act, o: p, cb: 0 };
     runFx(def, 'start', ev);
     if (sg.bonus && LINK_BONUS[sg.bonus]) LINK_BONUS[sg.bonus].start(ev);
-    const ids = cardHit(p, key, def, a, true, ev.cb, group || fin ? Object.assign(group ? { nk: 1, g, ly: ly || undefined } : {}, fin ? { fin: 1 } : null) : null);
+    const ids = cardHit(p, key, def, a, true, ev.cb, group || fin || def.bk ? Object.assign(group || def.bk ? { nk: 1 } : {}, group ? { g, ly: ly || undefined } : null, fin ? { fin: 1 } : null) : null);
+    const mv = def.bk ? { key, a, x: Math.round(p.x), y: Math.round(p.y), ids: new Set() } : null;   // 整招打中誰（boostEnd）
+    boostHit(p, key, def, a, ids, mv);
     for (const id of ids) {
       dealt[id] = (dealt[id] || 0) + def.dmg;
       if (group && Math.abs(def.kb || 0) > Math.abs((kbs[id] || {}).kb || 0)) kbs[id] = { kb: def.kb, key, a };
     }
     // 打中後再出手的那幾段（轉一圈、飛出去、多打一次）：排進 p.later，接下一下或衝刺都不會吃掉
     const base = key.replace(/~\d|[!*^%&<]|#\d/g, '');
-    def.parts.forEach((pt, i) => p.later.push({ t: pt.at, key: base + '.p' + i, a }));
+    def.parts.forEach((pt, i) => p.later.push({ t: pt.at, key: base + '.p' + i, a, mv }));
+    if (mv) p.later.push({ t: Math.max(0, ...def.parts.map(pt => pt.at)) + boostTail(def) + 0.02, end: mv });
   }
   if (group && Object.keys(kbs).length) report(p, { k: 'kb', hits: Object.entries(kbs).map(([id, v]) => [+id, v.key, +v.a.toFixed(3)]) });
   if (p.combo) { const ids = Object.keys(dealt); p.combo.tgt = ids.length ? +ids.reduce((x, y) => (dealt[y] > dealt[x] ? y : x)) : null; }
+}
+// 一刀（主刀、後面那幾段、裂地）打完：記下整招打中誰，跑強化的 hit
+function boostHit(p, key, def, a, ids, mv) {
+  if (mv) for (const id of ids) mv.ids.add(id);
+  runBoost(def, 'hit', { p, key, def, a, ids, mv });
+}
+// 整招（再一次、裂地）打完：強化自己推（擊飛）的就不照這招的擊退推
+function boostEnd(p, mv) {
+  const ids = [...mv.ids], def = moveDef(p, mv.key);
+  if (!ids.length || !def) return;
+  if (!runBoost(def, 'end', { p, def, key: mv.key, ids, mv }) && def.kb) report(p, { k: 'kb', hits: ids.map(id => [id, mv.key, +mv.a.toFixed(3)]) });
 }
 // 出手那一刻才定的代號：翻滾完的箭（&）、齊射搭著幾支（#）、掄擊鏟子上那隻多大（#）
 function finalKey(p, key) {
@@ -987,14 +1074,15 @@ function startRmb(p, mx, my) {
 const reportHit = (p, key, ids, a, cb, more) => report(p, Object.assign({ k: 'hit', key, ids, a: +a.toFixed(3) }, cb ? { cb } : null, more));
 // 一刀打出去（主刀、後面那幾段都走這裡）：時間點 cast（算打中前，ev.stop 不打）→ 形狀找打中誰 → hit；回傳打中的怪
 //   local：主刀（不是後面那幾段）；cb：這一刀用掉的連擊層數；more：跟著回報送的（黃的一組：nk 擊退等整組、g 第幾組、ly 打完一輪存的黃）
-function cardHit(p, key, def, a, local, cb, more) {
-  const o = p, ev = { p, key, def, a, local, cb, o, more };
+//   at：從別的地方打（裂地炸在當初打中的地方）
+function cardHit(p, key, def, a, local, cb, more, at) {
+  const o = at || p, ev = { p, key, def, a, local, cb, o, more };
   runFx(def, 'cast', ev);
   if (ev.stop) return [];
   const S = SHAPE_SIM[def.shape];
   if (S.cast) { S.cast(ev); return []; }
   const ids = ev.ids = S.hits(o, def, a);
-  const held = ev.held = p.recast && p.recast.scoop;
+  const held = ev.held = !at && p.recast && p.recast.scoop;
   if (held && !ids.includes(held) && enemyById(held)) ids.push(held);   // 鏟子上那隻（或插著的王）一定吃到
   runFx(def, 'hit', ev);
   if (ids.length) {
@@ -1044,10 +1132,11 @@ function stepLater(p, dt) {
     L.t -= dt;
     if (L.t > 0) continue;
     L.done = true;
+    if (L.end) { boostEnd(p, L.end); continue; }
     const def = moveDef(p, L.key);
     if (!def) continue;
-    cardHit(p, L.key, def, L.a, false, 0);
-    emitLocal({ k: 'act', s: p.slot, key: L.key, a: +L.a.toFixed(2), x: Math.round(p.x), y: Math.round(p.y), col: 0 });
+    boostHit(p, L.key, def, L.a, cardHit(p, L.key, def, L.a, false, 0, def.bk ? { nk: 1 } : null, L.o), L.mv);
+    if (!L.q) emitLocal({ k: 'act', s: p.slot, key: L.key, a: +L.a.toFixed(2), x: Math.round(p.x), y: Math.round(p.y), col: 0 });
   }
   p.later = p.later.filter(L => !L.done);
 }
@@ -1074,16 +1163,17 @@ const SEGS = {
 const lenOf = (p, def, a) => (SHAPE_SIM[def.shape].len || (() => def.range))(p, def, a);
 const shapeCenter = (p, def, a) => (def.reach ? { x: p.x + Math.cos(a) * def.reach, y: p.y + Math.sin(a) * def.reach } : { x: p.x, y: p.y });
 const tip = (o, a, r) => ({ x: o.x + Math.cos(a) * r, y: o.y + Math.sin(a) * r, a });
-//   land：打到的地方（融合台的出招動畫擺木樁用）；cast：不照形狀找打中誰、改成自己出手（丟的交給房主飛）
+//   land：打到的地方（融合台的出招動畫擺木樁用）；mid：吸引（強化）吸到哪，沒寫照範圍前段；cast：不照形狀找打中誰、改成自己出手（丟的交給房主飛）
 const SHAPE_SIM = {
   fan: Object.assign({ land: (o, def, a) => [tip(o, a, def.range)] }, CONE),                                       // 扇形最遠的正中間
-  ring: Object.assign({ land: (o, def, a) => [0, 1, 2, 3].map(i => tip(o, a + i * Math.PI / 2, def.range)) }, CONE), // 身邊四個方向，朝外
+  ring: Object.assign({ land: (o, def, a) => [0, 1, 2, 3].map(i => tip(o, a + i * Math.PI / 2, def.range)), mid: o => ({ x: o.x, y: o.y }) }, CONE), // 身邊四個方向，朝外
   line: Object.assign({ land: (o, def, a) => (def.dirs || [0]).map(off => tip(o, a + off, def.range)) }, SEGS),    // 每一道的尖端
   fly: SEGS,
   circle: {
     hits(p, def, a) { const c = shapeCenter(p, def, a); return foesOf(p).filter(e => { const v = W.viewPos(e); return Math.hypot(v.x - c.x, v.y - c.y) < def.range + e.r; }).map(e => e.id); },
     inside(p, def, a, o, r) { const c = shapeCenter(p, def, a); return Math.hypot(o.x - c.x, o.y - c.y) < def.range + r; },
     land: (o, def, a) => [Object.assign(shapeCenter(o, def, a), { a })],                                           // 砸下去的圓心
+    mid: shapeCenter,
   },
   lob: {
     thrown: 1,
@@ -1156,6 +1246,7 @@ function worldUpdate(dt) {
     e.bumped = false; e.air = false; const back = { x: e.x, y: e.y };
     if (e.held) holdStep(e, dt); else if (e.buried > 0) { e.buried -= dt; e.kx = e.ky = 0; } else updateEnemy(e, dt);
     e.x += e.kx * dt; e.y += e.ky * dt; const k = decay(0.01, dt); e.kx *= k; e.ky *= k;
+    if (e.pull) pullStep(e, dt);
     if (!e.air) {   // 在空中（跳躍）飛過石頭、柱子不算撞到：落點出招前就夾在地板上了
       const c = clampTo(fightRoom(), e.x, e.y, e.r, back), wall = c.x !== e.x || c.y !== e.y;
       e.x = c.x; e.y = c.y;
@@ -1205,13 +1296,14 @@ function updateDummies(dt) {
     e.bumped = false; const back = { x: e.x, y: e.y };
     if (e.held) holdStep(e, dt); else if (e.buried > 0) { e.buried -= dt; e.kx = e.ky = 0; } else if (e.stun > 0) e.stun -= dt;
     e.x += e.kx * dt; e.y += e.ky * dt; const k = decay(0.01, dt); e.kx *= k; e.ky *= k;
+    if (e.pull) pullStep(e, dt);
     const c = clampTo(Run.rooms[e.room], e.x, e.y, e.r, back), wall = c.x !== e.x || c.y !== e.y;
     e.x = c.x; e.y = c.y;
     pushOutOfPillars(e);
     slamCheck(e, wall, dt);
     buryCheck(e);
     // 沒被控制（暈、凍、鏟子上、埋著、還在飛）：彈回原位
-    if (!e.held && !(e.buried > 0) && !(e.stun > 0) && !e.slam && Math.hypot(e.kx, e.ky) < 30) {
+    if (!e.held && !(e.buried > 0) && !(e.stun > 0) && !e.slam && !e.pull && Math.hypot(e.kx, e.ky) < 30) {
       const d = Math.hypot(e.hx - e.x, e.hy - e.y), s = K.back * dt;
       if (d <= s) { e.x = e.hx; e.y = e.hy; } else { e.x += (e.hx - e.x) / d * s; e.y += (e.hy - e.y) / d * s; }
     }

@@ -336,7 +336,7 @@ const findCard = (slot, u) => deckOf(slot).find(c => c.u === u) || null;
 const baseCard = id => ({ u: 0, id, tr: CARDS[id].tr.slice() });
 
 // 招式代號 → 招式資料（自己電腦和房主用同一個算法）
-const KEY_RE = /^c(\d+)(?:\+(\d))?(?:\.p(\d+))?(?:~([0-4]))?([!*^%&<]*)(?:#(\d))?$/;   // +n 融進來的第幾段；~ 蓄力幾格；! 收尾、* 重箭、^ 先手、% 架勢反擊、& 翻滾完的箭、< 打向背後（倒影）；#n 齊射時搭著幾支、掄擊時鏟子上那隻多大
+const KEY_RE = /^c(\d+)(?:\+(\d))?(?:\.p(\d+))?(?:~([0-4]))?([!*^%&<]*)(?:#(\d))?(\.q)?$/;   // +n 融進來的第幾段；~ 蓄力幾格；! 收尾、* 重箭、^ 先手、% 架勢反擊、& 翻滾完的箭、< 打向背後（倒影）；#n 齊射時搭著幾支、掄擊時鏟子上那隻多大；.q 裂地（強化）炸的那一下
 function moveDef(p, key) {
   if (!p || typeof key !== 'string') return null;
   const rk = /^rmb(?:#(\d))?$/.exec(key);
@@ -347,8 +347,9 @@ function moveDef(p, key) {
   if (!c) return null;
   const f = m[2] != null ? (c.fu || [])[+m[2]] : c;
   if (!f) return null;
-  const d = cardDef(f);
-  if (m[3] != null) return d.parts[+m[3]] || null;
+  const B = boostOn(p.slot) && m[2] == null ? boostsOf(p.slot, c.u) : null, d = B ? boostDef(cardDef(f), B) : cardDef(f);
+  const Q = x => (m[7] == null ? x : x && x.bst && x.bst.quake ? quakeDef(x) : null);
+  if (m[3] != null) return Q(d.parts[+m[3]] || null);
   let out = d;
   if (m[4] != null) out = holdDef(out, +m[4]);   // 蓄力、架勢反擊：黃的一組整組共用，組裡每張都可以帶
   if (m[5].includes('^')) { if (!hasFx(d, 'lead')) return null; out = leadDef(out); }
@@ -364,7 +365,7 @@ function moveDef(p, key) {
     else if (hasFx(d, 'swing') && n >= 1) out = swingDef(out, n);
     else return null;
   }
-  return out;
+  return Q(out);
 }
 
 // ---------- 說明（從數字產生） ----------
@@ -447,7 +448,7 @@ function fillPile(p, n) {
     if (hasRelic(p.slot, 'reverse')) { if (p.pileRev) { L.reverse(); rev = true; } p.pileRev = !p.pileRev; }
     const extra = (hasRelic(p.slot, 'twin') ? 1 : 0) + (hasRelic(p.slot, 'grow') ? Math.min(CFG.DECK.growMax, p.laps || 0) : 0);
     for (let i = 0; i < extra; i++) L.splice(1, 0, { u: L[0].u, last: false, first: false });
-    const M = chainUp(p.slot, L, rev);
+    const M = boostOn(p.slot) ? L : chainUp(p.slot, L, rev);   // 招式牌＋強化牌：一張一招，接不接只管停不停（peekCards 的 link）
     M[M.length - 1].last = true; M[0].first = true;
     for (const x of M) x.rev = rev;
     M.forEach((x, i) => { x.i = i; x.n = M.length; });   // 這一輪的第幾張、一輪幾張（畫面用；雙起手、增生會比牌組長，接成一串會比較短）
@@ -455,7 +456,7 @@ function fillPile(p, n) {
   }
 }
 // 從第一張重新開始（停手、歸位）：倒轉也回到正著翻
-function resetPile(p) { p.pile = []; p.pileRev = false; }
+function resetPile(p) { p.pile = []; p.pileRev = false; p.owe = 0; }
 // 拿掉最上面一張；翻完一輪記一圈（增生用，換房間歸零）
 function takeTop(p) {
   const x = p.pile.shift();
@@ -504,7 +505,7 @@ function copyTarget(slot, c) {
 //   一下＝一段，或黃接起來的一組；先手看第一下、重箭看最後一下、收尾看一輪的最後一段
 function peekCards(p, n) {
   fillPile(p, n);
-  const out = [];
+  const out = [], LK = boostOn(p.slot) ? moveLinks(p.slot) : null;   // 招式牌＋強化牌：link＝這招跟下一招接上（打完馬上出），不給打完一輪的獎勵
   for (const x of p.pile) {
     if (out.length >= n) break;
     const top = [x, ...(x.mu || [])].map((m, i) => { const own = findCard(p.slot, m.u), via = own && CARDS[own.id].copy ? own : null, c = via ? copyTarget(p.slot, via) : own;
@@ -529,7 +530,7 @@ function peekCards(p, n) {
     const tops = seq.filter(sg => sg.top);
     out.push({ card: top[0].card, via: top[0].via, key: tops[0].key, big: tops[0].big, hv: tops[0].hv, ld: tops[0].ld, last: x.last,
       links: tops.slice(1).map(sg => ({ card: sg.top.card, via: sg.top.via, col: sg.col, bonus: sg.bonus, key: sg.key })),
-      seq: seq.map(sg => ({ key: sg.key, col: sg.col, bonus: sg.bonus })), end: e === '-' || e === 'W' ? null : e[0] });
+      seq: seq.map(sg => ({ key: sg.key, col: sg.col, bonus: sg.bonus })), end: LK || e === '-' || e === 'W' ? null : e[0], link: LK ? !x.last && !!LK[x.u] : undefined });
   }
   return out;
 }
@@ -639,6 +640,36 @@ function boostsOf(slot, u) {
   const rw = Run.rows[slot], ids = eatOf(rw, upsOf(slot).length).eat[u] || [], all = [...rw.left, ...rw.right];
   return boostSum(ids.map(x => all.find(c => c.u === x)), u === 'rmb');
 }
+// 左鍵排每一招跟下一招有沒有接上（中間夾的強化，每個接縫都同色才算）：{ 招式編號: true }
+function moveLinks(slot) {
+  const L = Run.rows[slot].left, out = {};
+  L.forEach((c, i) => {
+    if (isBoost(c)) return;
+    let j = i + 1;
+    while (j < L.length && isBoost(L[j]) && joins(L[j - 1], L[j])) j++;
+    out[c.u] = j < L.length && joins(L[j - 1], L[j]);
+  });
+  return out;
+}
+// 招式吃到強化的樣子（自己電腦和房主都經過 moveDef 拿到同一份）：變大、快手、破甲直接改數字，後面那幾段一起改；
+//   再一次＝接在後面原地再打的幾段（跟多打一次一樣放 parts）；bst＝吃到的數字，裂地、吸引、擊飛、護身出手時照 sim.js 的 BOOST_FX 做
+//   bk：打中先不擊退，整招打完（再一次、裂地都打完）才擊飛或擊退，不然後面幾下打空
+const BOOST_TIME = ['hitAt', 'cancel', 'dur', 'cd', 'stiff', 'at'];
+function boostShape(d, fx) {
+  const o = Object.assign({}, d, { bst: fx, bk: fx.again || fx.quake || fx.fly ? 1 : 0 });
+  if (fx.big) for (const f of ['range', 'width', 'r']) if (d[f]) o[f] = Math.round(d[f] * (1 + fx.big));
+  if (fx.fast) for (const f of BOOST_TIME) if (d[f]) o[f] = d[f] * (1 - fx.fast);
+  if (fx.vuln) o.vuln = Math.max(d.vuln || 0, fx.vuln);
+  return o;
+}
+function boostDef(d, fx) {
+  const o = boostShape(d, fx), T = K.twiceAt * (1 - fx.fast), tw = d.tr && d.tr.includes('twice') ? 1 : 0;
+  o.parts = (d.parts || []).map(x => boostShape(x, fx));
+  for (let i = 1; i <= fx.again; i++) { const c = Object.assign({}, o, { dmg: Math.round(o.dmg * CFG.BOOST.again), at: T * (i + tw), hitAt: 0, parts: [], step: 0, parry: 0 }); delete c.tr; o.parts.push(c); }
+  return o;
+}
+// 裂地炸的那一下：同一個範圍、只有傷害（不推、不暈、不上狀態、不再裂）
+const quakeDef = d => Object.assign({}, d, { dmg: Math.round(d.dmg * d.bst.quake), hitAt: 0, parts: [], fx: [], kb: 0, stun: 0, push: 0, wallDmg: 0, breakShield: 0, release: null, vuln: 0, weak: 0, poison: 0, shock: 0, chill: 0, hitStop: 0, quake: 1, bst: null, bk: 0 });
 // 排牌：從現在的 rw 算出排完的樣子，不動原本的（房主照它改、畫面拿它預覽）；回傳 { rows } 或 { err: 'full' 強化格滿了｜'no' 不能這樣放 }
 //   place {u, z: 'left'|'right'|'bag', i 插在第幾張前面（拿起來之前算）}　swap {u, v}：招式跟招式換　merge {u, v, e}：u 併進 v、升一級，e 左右顏色從兩張的顏色挑
 const ROWS = ['left', 'right', 'bag'];

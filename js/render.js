@@ -145,6 +145,7 @@ const Fx = {
         if (this.anims.length > 80) this.anims.shift();
       } break;
       case 'prep': this.prep[ev.s] = { m: ev.m, t: 0 }; break;
+      case 'pull': this.ring(ev.x, ev.y, ev.r, 12, ev.t + 0.1, '#c9a6ff', 3); break;   // 吸引（強化）：一圈往要打的地方縮
       // 架勢接住了、空門、清空：角色頭上跳字
       case 'counter': this.ring(ev.x, ev.y, 10, 70, 0.3, '#cfe4ff', 5); this.num({ x: ev.x, y: ev.y - 56, v: '反擊！', c: MODES.stance.col, life: 0.8, big: 1 }); this.shake = Math.max(this.shake, 5); break;
       // 一招的提示只畫自己：斷招＝腳下的喘弧碎成方塊、下一張預覽裂開；打完一輪＝牌堆閃右頭的顏色（紅黃：狀態列圖示放大；藍：衝刺鈕往外一圈）
@@ -1212,6 +1213,7 @@ function slashCol(p, def, col) {
 const SLASH_LIFT = 17;
 function drawSlash(ctx, p, e0, anim) {
   const def = moveDef(p, anim.key), D = def && SHAPE_DRAW[def.shape];
+  if (D && def.quake) { drawQuake(ctx, p, e0, anim, def, D); return; }
   if (!D || !D.slash || def.dist || hasFx(def, 'nock')) return;
   const e = { x: e0.x, y: e0.y - SLASH_LIFT / CFG.VIEW.tilt };
   const col = slashCol(p, def, anim.col), at = { x: e0.x, y: e0.y, room: p.room }, len = q => lenOf(at, def, q);
@@ -1227,15 +1229,35 @@ function drawSlash(ctx, p, e0, anim) {
   D.slash(ctx, e, e0, anim, def, col);
   ctx.globalCompositeOperation = 'source-over';
 }
+// 裂地（強化）：炸之前地上照這一招的範圍畫虛線裂痕（越來越亮），時間到在同一個地方用橘色再揮一次
+const QUAKE_C = '255,154,77';
+function drawQuake(ctx, p, e0, anim, def, D) {
+  const T = CFG.BOOST.quakeT, at = { x: e0.x, y: e0.y, room: p.room }, len = q => lenOf(at, def, q);
+  if (anim.t < T) {
+    if (!D.mark) return;
+    ctx.beginPath(); D.mark(ctx, e0, anim.a, def, len);
+    ctx.fillStyle = `rgba(${QUAKE_C},${0.12 + 0.18 * anim.t / T})`; ctx.fill();
+    ctx.setLineDash([7, 6]); ctx.lineWidth = 2; ctx.strokeStyle = `rgba(${QUAKE_C},0.9)`; ctx.stroke(); ctx.setLineDash([]);
+    return;
+  }
+  if (!D.slash) return;
+  ctx.globalCompositeOperation = 'lighter';
+  D.slash(ctx, { x: e0.x, y: e0.y - SLASH_LIFT / CFG.VIEW.tilt }, e0, Object.assign({}, anim, { t: anim.t - T, len }), def, QUAKE_C);
+  ctx.globalCompositeOperation = 'source-over';
+}
+// 裂痕的外框（地上，從腳底算）：扇形、一圈照半徑和角度；直線照每一道的長度和粗細；砸前面的照圓
+const markCone = (ctx, o, a, def) => { if (def.arc >= 6) { ctx.moveTo(o.x + def.range, o.y); ctx.arc(o.x, o.y, def.range, 0, 7); } else { ctx.moveTo(o.x, o.y); ctx.arc(o.x, o.y, def.range, a - def.arc / 2, a + def.arc / 2); ctx.closePath(); } };
+const markSegs = (ctx, o, a, def, len) => { for (const off of def.dirs || [0]) { const q = a + off, L = len(q), w = def.width || 10, nx = -Math.sin(q) * w, ny = Math.cos(q) * w, x1 = o.x + Math.cos(q) * L, y1 = o.y + Math.sin(q) * L; ctx.moveTo(o.x + nx, o.y + ny); ctx.lineTo(x1 + nx, y1 + ny); ctx.lineTo(x1 - nx, y1 - ny); ctx.lineTo(o.x - nx, o.y - ny); ctx.closePath(); } };
+const markCircle = (ctx, o, a, def) => { const c = shapeCenter(o, def, a); ctx.moveTo(c.x + def.range, c.y); ctx.arc(c.x, c.y, def.range, 0, 7); };
 // 往 q 這一道畫多長：戰鬥中照判定（碰到石頭就停），融合台試演沒有 len
 const animLen = (anim, def, q) => (anim.len ? anim.len(q) : def.range);
 // stopT：幾秒後到盡頭（碰到石頭冒火花）；ret：back 是飛回來的（其他形狀的 back 是倒影：打向背後）
 // 每個形狀的刀光（e：畫在身體高度的出手點；e0：腳底）；thrust：武器往前刺、不跟著刀光掃（weaponPose）；丟的沒有刀光（瓶子另外畫）
 const sweep = (ctx, e, e0, anim, def, col) => { const sw = swingInfo(anim, def); if (sw.fade > 0) swingArc(ctx, e.x, e.y, sw, def, col); };
 const SHAPE_DRAW = {
-  fan: { slash: sweep },
-  ring: { slash: sweep },
-  line: { thrust: 1, stopT: def => (def.hitAt || 0) + 0.03, slash(ctx, e, e0, anim, def, col) {
+  fan: { slash: sweep, mark: markCone },
+  ring: { slash: sweep, mark: markCone },
+  line: { mark: markSegs, thrust: 1, stopT: def => (def.hitAt || 0) + 0.03, slash(ctx, e, e0, anim, def, col) {
     const end = (def.hitAt || 0) + 0.03, k = clamp(anim.t / end, 0, 1), fade = anim.t < end ? 1 : clamp(1 - (anim.t - end) / 0.18, 0, 1);
     if (fade > 0) {
       for (const off of def.dirs || [0]) {
@@ -1254,7 +1276,7 @@ const SHAPE_DRAW = {
       }
     }
   } },
-  circle: { slash(ctx, e, e0, anim, def, col) {
+  circle: { mark: markCircle, slash(ctx, e, e0, anim, def, col) {
     // 前方圓圈：先在落點縮一圈（瞄準），打中那一下整個亮起來再散掉（畫在地上，不拉高）
     const c = { x: e0.x + Math.cos(anim.a) * def.reach, y: e0.y + Math.sin(anim.a) * def.reach }, hit = def.hitAt || 0;
     if (anim.t < hit) {
@@ -1268,7 +1290,7 @@ const SHAPE_DRAW = {
       }
     }
   } },
-  fly: { ret: 1, stopT: def => def.dur, slash(ctx, e, e0, anim, def, col) {
+  fly: { mark: markSegs, ret: 1, stopT: def => def.dur, slash(ctx, e, e0, anim, def, col) {
     const life = def.dur + 0.08, k = clamp(anim.t / def.dur, 0, 1), fade = clamp(1 - (anim.t - def.dur) / 0.08, 0, 1);
     if (anim.t < life) for (const off of def.dirs || [0]) {
       const q = anim.a + off, d = (def.back ? 1 - k : k) * animLen(anim, def, q), x = e.x + Math.cos(q) * d, y = e.y + Math.sin(q) * d;

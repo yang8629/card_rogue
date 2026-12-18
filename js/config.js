@@ -48,8 +48,9 @@ const CFG = {
   // 牌（cards.js）：牌組最少幾張（刪牌不能低於這個）、看得到後面幾張、停手幾秒回到第一張
   DECK: { min: 2, preview: 1, reset: 1.5, growMax: 3, variant: 0.075 },   // growMax：增生（遺物）一間房最多多幾張；variant：獎勵、商店的牌抽完兩端顏色後，再出少見變化（白端：END_VARIANTS）的機會
   // 招式牌＋強化牌（js/cards.js BOOSTS、eatOf）：chars 哪些角色用這個玩法（空＝全部照舊）；moves 左鍵排幾張招式（CHARS.moves 可以另外寫）；cells 強化格幾格（左右鍵排共用）；eat 一招最多吃幾張、eatRmb 右鍵加上右鍵升級最多幾張；rmbEnd 右鍵卡右邊的顏色
-  //   again 再一次的每一下是幾成傷害、quakeT 裂地幾秒後炸
-  BOOST: { chars: [], moves: 4, cells: 3, eat: 3, eatRmb: 6, rmbEnd: 'R', again: 0.6, quakeT: 0.4 },
+  //   again 再一次的每一下是幾成傷害、quakeT 裂地幾秒後炸；gap 沒接上的下一招前多停、lapEnd 一輪打完停多久；pullT 吸引在準備動作的幾成時間內吸完
+  //   flyV 擊飛的速度、flyStun 飛出去時暈多久、slamStun 撞到時兩邊暈多久
+  BOOST: { chars: [], moves: 4, cells: 3, eat: 3, eatRmb: 6, rmbEnd: 'R', again: 0.6, quakeT: 0.4, gap: 0.25, lapEnd: 0.3, pullT: 0.8, flyV: 900, flyStun: 0.4, slamStun: 0.6 },
   // 一招裡的接縫（sim.js 的 combo）：紅＝下一下準備動作 ×redWind、打不到前一下打中的怪就往牠踏，最多 redStep
   LINK: { redWind: 0.5, redStep: 80 },
   // 打完一輪（真的打到最後一張）照最後一張右頭給：紅＝這間房喘的時間 −red（最多 redMax 層）；藍＝衝刺冷卻立刻 −blue 秒；黃＝下一次黃的一組每張 +yellow 傷害（最多 yellowMax 層，用掉歸零）
