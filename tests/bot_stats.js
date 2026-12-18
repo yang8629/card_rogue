@@ -58,7 +58,7 @@ function attach(G) {
   // 右鍵：冷卻好了到按下去等了多久（打架中才算）；再按一次的（衝回去、連滾、拋）不算
   wrap('startRmb', o => function (p, mx, my) { const again = !!p.recast, cd0 = p.cd; o(p, mx, my); if (!again && p.cd > cd0 && inFight(p)) { const R = rec(p); R.rmb++; R.wait += p.__rdy || 0; p.__rdy = 0;
     const held = p.recast && p.recast.scoop && G.allEnemies().find(e => e.id === p.recast.scoop);
-    if (held && held.held && !held.held.pin) { p.__sc = fns.deckOf(p.slot).some(c => [c, ...(c.fu || [])].some(f => f.id === 'swing' || f.id === 'smash')) ? 1 : 0; R.sc += p.__sc; } } });
+    if (held && held.held && !held.held.pin) { p.__sc = fns.deckOf(p.slot).some(c => c.id === 'swing' || c.id === 'smash') ? 1 : 0; R.sc += p.__sc; } } });
 
   // 每一步：時間、倒地、有沒有怪在下一刀打得到的距離、衝刺
   const reachOf = p => { const q = fns.peekCards(p, 1)[0], d = q && q.key && fns.moveDef(p, q.key); return !d ? 80 : G.hasFx(d, 'nock') ? 330 : (d.reach || 0) + d.range + (d.step || 0); };

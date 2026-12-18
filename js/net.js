@@ -83,7 +83,7 @@ const Net = {
       p.aim = +m.a || 0; p.dInv = +m.di || 0; p.stance = m.st ? 1 : 0; p.charging = m.ch ? 1 : 0;
     } else if (m.t === 'act') applyAct(p, m.m);           // 隊友的招打中誰
     else if (m.t === 'prep') emitFx({ k: 'prep', s: p.slot, m: m.m === 'stance' ? 'stance' : 'hold', x: +m.x || p.x, y: +m.y || p.y });   // 隊友開始蓄力／擺架勢：轉給其他人畫
-    else if (m.t === 'anim') emitFx({ k: 'act', s: p.slot, key: String(m.key), a: +m.a || 0, x: +m.x || p.x, y: +m.y || p.y, at: m.at ? 1 : 0, col: LINKS[m.col] ? m.col : 0 });   // 隊友出招的動作：轉給其他人畫（at：接在串裡的，畫在它出手的地方）
+    else if (m.t === 'anim') emitFx({ k: 'act', s: p.slot, key: String(m.key), a: +m.a || 0, x: +m.x || p.x, y: +m.y || p.y, at: m.at ? 1 : 0 });   // 隊友出招的動作：轉給其他人畫（at：接在串裡的，畫在它出手的地方）
   },
   broadcastLobby() { if (this.role === 'host') this.broadcast({ t: 'lobby', list: Lobby.list }); if (this.onLobby) this.onLobby(); },
   startFight(roster) { this.broadcast({ t: 'start', roster }); },

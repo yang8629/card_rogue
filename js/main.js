@@ -89,7 +89,7 @@ addEventListener('load', () => {
   // 自己出招的動作 → 自己馬上畫；房主轉給隊友、隊友送給房主轉發
   W.onLocalFx = ev => {
     Fx.add(Object.assign({ local: true }, ev));
-    if (Net.isClient()) { if (ev.k === 'act') Net.send({ t: 'anim', key: ev.key, a: ev.a, x: ev.x, y: ev.y, at: ev.at ? 1 : 0, col: ev.col || 0 }); else if (ev.k === 'prep') Net.send({ t: 'prep', m: ev.m, x: ev.x, y: ev.y }); } else Net.queueFx(ev);
+    if (Net.isClient()) { if (ev.k === 'act') Net.send({ t: 'anim', key: ev.key, a: ev.a, x: ev.x, y: ev.y, at: ev.at ? 1 : 0 }); else if (ev.k === 'prep') Net.send({ t: 'prep', m: ev.m, x: ev.x, y: ev.y }); } else Net.queueFx(ev);
   };
   // 自己的招打中誰：隊友送給房主，單人／房主直接套用
   W.report = (p, m) => { if (Net.isClient()) Net.send({ t: 'act', m }); else applyAct(p, m); };

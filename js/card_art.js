@@ -71,9 +71,6 @@ const TRAIT_ART = {
   vuln: {
     icon(ctx, s, col) { ctx.strokeStyle = col; ctx.lineWidth = s * 0.12; ctx.beginPath(); ctx.moveTo(s * 0.2, s * 0.1); ctx.lineTo(s * 0.45, s * 0.45); ctx.lineTo(s * 0.25, s * 0.6); ctx.lineTo(s * 0.55, s * 0.92); ctx.moveTo(s * 0.45, s * 0.45); ctx.lineTo(s * 0.85, s * 0.3); ctx.stroke(); },
   },
-  boomerang: {
-    icon(ctx, s, col) { crescent(ctx, s * 0.5, s * 0.3, -Math.PI / 2, s * 0.26, col); ctx.strokeStyle = col; ctx.lineWidth = s * 0.09; ctx.beginPath(); ctx.arc(s * 0.5, s * 0.55, s * 0.32, -0.2, 2.2); ctx.stroke(); },
-  },
   // 重箭：一支粗箭（一輪的最後一張）
   heavyshot: {
     icon(ctx, s, col) { arrow(ctx, s * 0.1, s * 0.9, s * 0.9, s * 0.1, col, s * 0.16); },
@@ -129,9 +126,6 @@ const TRAIT_ART = {
   pull: {
     icon(ctx, s, col) { arrow(ctx, s * 0.05, s * 0.5, s * 0.42, s * 0.5, col, s * 0.1); arrow(ctx, s * 0.95, s * 0.5, s * 0.58, s * 0.5, col, s * 0.1); },
   },
-  fan3: {
-    icon(ctx, s, col) { for (const [x, y, a] of [[0.25, 0.55, -2.2], [0.5, 0.3, -1.57], [0.75, 0.55, -0.9]]) crescent(ctx, s * x, s * y, a, s * 0.2, col); },
-  },
 };
 
 // 畫一張牌的圖到 ctx 的 (0,0)～(w,h)
@@ -168,7 +162,6 @@ const ART_TRAIT = {
 };
 // 每種形狀在牌圖裡的擺法：角色站哪（o）、範圍多大（r）、元素點離角色多遠（el）；照抄畫兩個框、不畫角色（copy）
 const ART_LAYOUT = { ring: { o: [27, 19], r: 14, el: 13 }, fan: { r: 22 }, copy: { copy: 1 } }, ART_LAYOUT_BASE = { o: [27, 30], r: 27, el: 21 };
-const ART_FUSE = { R: 0.62, B: 0.5, Y: 1, main: 0.68 };
 // 每種形狀的範圍怎麼塗（回傳那一格的顏色，不塗回 0）；沒列的形狀照扇形畫（範圍＋白刀光），新牌只改 CARDS 也不會空白
 const ART_AREA = {
   fan(u, v, dd, R, C) { const a = Math.atan2(u, -v), th = 1.2 + 2.6 * (1 - Math.abs(a) / 0.9); return dd <= R && Math.abs(a) <= 0.9 && v < 0 ? (dd > R - th ? C.rim : dd > R - th - 1.2 ? C.rim2 : C.lit) : 0; },
@@ -204,7 +197,7 @@ function drawCardArt(c) {
     }
     return { tip, ox, oy, R, rot };
   }
-  const lay = { ...ART_LAYOUT_BASE, ...ART_LAYOUT[d.shape] }, O = lay.o, R0 = lay.r * (c.fu && c.fu.length ? ART_FUSE.main : 1);
+  const lay = { ...ART_LAYOUT_BASE, ...ART_LAYOUT[d.shape] }, O = lay.o, R0 = lay.r;
   if (lay.copy) {   // 照抄：前面那張（實線）再出一次（虛線）
     const box = (x0, y0, col, dash) => { for (let x = 0; x < 12; x++) for (let y = 0; y < 16; y++) { const e = x === 0 || y === 0 || x === 11 || y === 15; if (e && (!dash || (x + y) % 3)) top(x0 + x, y0 + y, col); else if (!e && !dash) put(px, x0 + x, y0 + y, C.lit); } };
     box(12, 10, C.rim, false); box(31, 10, C.rim2, true);
@@ -212,15 +205,7 @@ function drawCardArt(c) {
   }
   let g = { tip: [27, 10], ox: 27, oy: 30, R: 20, rot: 0 };
   if (!lay.copy) for (const r of d.dirs || [0]) g = area(d.shape, O[0], O[1], R0, r);
-  // 融進來的每一段照接法接下去；接上的那一點用接口顏色
   const trs = c.tr.slice();
-  for (const f of c.fu || []) {
-    const fd = cardDef({ id: f.id, tr: f.tr }), k = f.col, red = k === 'R';
-    const ox = red ? g.tip[0] : g.ox, oy = red ? g.tip[1] : g.oy, r = g.R * ART_FUSE[k];
-    let last; for (const i of k === 'B' ? [0, 1, 2, 3] : [0]) last = area(fd.shape, ox, oy, r, i * Math.PI / 2);
-    for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) top(ox - 0.5 + dx, oy - 0.5 + dy, LINKS[k].fx);
-    g = last; trs.push(...f.tr);
-  }
   if (elem) for (const a of [-0.7, -0.2, 0.35, 0.8]) { const x = O[0] + Math.sin(a) * lay.el, y = O[1] - Math.cos(a) * lay.el; top(x, y, ART_ELEM[elem]); top(x + 1, y - 1, ART_ELEM[elem]); }
   // 角色：朝上，看到頭頂（帽兜＋身上一塊職業色）＋腳下平的影子
   if (!lay.copy) {
@@ -240,7 +225,7 @@ function drawCardArt(c) {
 // 做成圖片網址（卡片用）：同一張牌只畫一次
 const artCache = new Map();
 function cardArtURL(c) {
-  const k = `${c.id}|${c.tr.join(',')}|${(c.fu || []).map(f => f.id + ':' + f.tr.join('.') + ':' + f.col).join('+')}`;
+  const k = `${c.id}|${c.tr.join(',')}`;
   if (artCache.has(k)) return artCache.get(k);
   const url = drawCardArt(c).toDataURL();
   artCache.set(k, url);
@@ -367,75 +352,13 @@ function relicArt(ctx, id, col, c) {
   ctx.strokeStyle = '#4a3e32'; ctx.beginPath(); ctx.moveTo(99, 1); ctx.lineTo(99, 100 - c); ctx.lineTo(100 - c, 99); ctx.lineTo(1, 99); ctx.stroke();
 }
 
-// ---------- 寶石、孔（步驟 3；照 tests/out/設計參考/寶石/gems.js，docs/畫面規範.md 第十二節）----------
-//   畫成 canvas 存成圖（照參數快取）：寶石欄 32×32、牌上的孔小牌 20 / 大牌 32
-const GEM_INK = '#0a0705', GEM_PIT = '#16100c', GEM_BONE = '#f3e6cc';
-const gemMix = (a, b, t) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); const A = p(a), B = p(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+// ---------- 介面的小像素圖（畫成 canvas 存成圖，照參數快取）----------
 function gemPix(g, rows, x, y, s, col) { rows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch === 'X') { g.fillStyle = col; g.fillRect(x + i * s, y + j * s, s, s); } })); }
-// 切角方塊：一階一階切，c＝切掉幾點
-function gemOct(g, x, y, s, c, col) {
-  g.fillStyle = col;
-  for (let k = 0; k < c; k++) g.fillRect(x + c - k, y + k, s - 2 * (c - k), 1), g.fillRect(x + c - k, y + s - 1 - k, s - 2 * (c - k), 1);
-  g.fillRect(x, y + c, s, s - 2 * c);
-}
-// 一顆寶石：s＝外框（含 1 點黑邊）；off＝沒接上（暗：跟墓底混 62%、沒有反光點）
-function drawGem(g, x, y, s, id, off) {
-  const base = GEM_CATS[GEMS[id].cat].col, c = Math.round(s / 5), body = off ? gemMix(base, GEM_PIT, 0.62) : base;
-  gemOct(g, x, y, s, c, GEM_INK);
-  gemOct(g, x + 1, y + 1, s - 2, c - 1, gemMix(body, GEM_INK, 0.35));
-  gemOct(g, x + 1, y + 1, s - 3, c - 1, gemMix(body, '#ffffff', off ? 0.05 : 0.35));
-  gemOct(g, x + 2, y + 2, s - 4, c - 1, body);
-  const sc = s >= 56 ? 4 : s >= 28 ? 2 : 1, o = Math.floor((s - 12 * sc) / 2);
-  gemPix(g, GEMS[id].px, x + o, y + o, sc, off ? gemMix(GEM_INK, body, 0.25) : GEM_INK);
-  if (!off) { g.fillStyle = '#ffffff'; g.fillRect(x + c + 1, y + 2, 2, 1); g.fillRect(x + 2, y + c + 1, 1, 2); }
-}
-// 孔：黑邊＋接口色框，裡面暗槽或寶石
-function drawSocket(g, x, y, s, rim, id, off) {
-  const c = Math.round(s / 5);
-  gemOct(g, x, y, s, c, GEM_INK);
-  gemOct(g, x + 1, y + 1, s - 2, c - 1, rim);
-  if (id) drawGem(g, x + 2, y + 2, s - 4, id, off);
-  else gemOct(g, x + 3, y + 3, s - 6, Math.max(0, c - 2), GEM_PIT);
-}
 const GEM_URL = {};
 const gemCv = (s, f) => { const cv = document.createElement('canvas'); cv.width = cv.height = s; const g = cv.getContext('2d'); f(g); return cv.toDataURL(); };
-const gemURL = (id, s = 32, off = false) => GEM_URL[`g${id}${s}${off}`] ||= gemCv(s, g => drawGem(g, 0, 0, s, id, off));
-const socketURL = (rim, id, s, off) => GEM_URL[`s${rim}${id}${s}${off}`] ||= gemCv(s, g => drawSocket(g, 0, 0, s, rim, id, off));
-// 敲碎台的圖示（裂開的寶石）
-const PX_HAMMER = ['.....XX.....', '....X..X....', '...X..X.X...', '..X...X..X..', '.X...X....X.', 'X....XX....X', 'X.....X....X', '.X....X...X.', '..X..X...X..', '...X.X..X...', '....X..X....', '.....XX.....'];
-// 鎖住的寶石（融好的牌裡面）：骨白框＋原本的寶石（永遠亮）
-const lockedURL = (id, s = 16) => GEM_URL[`L${id}${s}`] ||= gemCv(s, g => drawSocket(g, 0, 0, s, GEM_BONE, id, false));
-// 準備敲碎的寶石：整顆壓暗 30%、兩道從左上往右下的裂痕（1 點骨白線＋右下 1 點黑）
-const crackedURL = (id, s = 32) => GEM_URL[`c${id}${s}`] ||= gemCv(s, g => {
-  drawGem(g, 0, 0, s, id, false);
-  g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(0, 0, s, s); g.globalCompositeOperation = 'source-over';
-  for (const [x0, y0, n] of [[7, 4, 13], [15, 13, 12]]) for (let k = 0; k < n; k++) {
-    const x = x0 + Math.round(k * 0.6), y = y0 + k;
-    g.fillStyle = GEM_INK; g.fillRect(x + 1, y + 1, 1, 1); g.fillStyle = GEM_BONE; g.fillRect(x, y, 1, 1);
-  }
-});
-// 兩顆合成（規範第十二節）：骨白框；同一類整顆那類的顏色、不同類左上主牌那顆／右下副牌那顆的類別色斜切；中間骨白四角星（1 點黑邊）
-function drawLocked(g, x, y, s, a, b) {
-  const c = Math.round(s / 5);
-  gemOct(g, x, y, s, c, GEM_INK); gemOct(g, x + 1, y + 1, s - 2, c - 1, GEM_BONE);
-  const A = GEM_CATS[GEMS[a].cat].col, B = GEM_CATS[GEMS[b].cat].col, n = s - 4, x0 = x + 2, y0 = y + 2;
-  gemOct(g, x0, y0, n, Math.max(0, c - 1), GEM_INK); gemOct(g, x0 + 1, y0 + 1, n - 2, Math.max(0, c - 2), B);
-  g.fillStyle = A;
-  for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) {
-    const inside = Math.min(i - 1, n - 2 - i) + Math.min(j - 1, n - 2 - j) >= c - 2;
-    if (inside && i + j < n - 1) g.fillRect(x0 + i, y0 + j, 1, 1);
-  }
-  const STAR = ['...X...', '...X...', '..XXX..', 'XXXXXXX', '..XXX..', '...X...', '...X...'];
-  const sx = Math.floor(x + s / 2) - 3, sy = Math.floor(y + s / 2) - 3;
-  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) gemPix(g, STAR, sx + dx, sy + dy, 1, GEM_INK);
-  gemPix(g, STAR, sx, sy, 1, GEM_BONE);
-}
-const pairURL = (a, b, s = 16) => GEM_URL[`P${a}${b}${s}`] ||= gemCv(s, g => drawLocked(g, 0, 0, s, a, b));
-// 強化圖示（火光橘、往上的箭頭，強化 1 次一層、2 次兩層）
-const PX_UP1 = ['............', '............', '............', '............', '.....XX.....', '....XXXX....', '...XXXXXX...', '..XXX..XXX..', '.XXX....XXX.', '.XX......XX.', '............', '............'];
+// 強化圖示（火光橘、往上的箭頭；密室的強化台座上浮的那個）
 const PX_UP2 = ['.....XX.....', '....XXXX....', '...XXXXXX...', '..XXX..XXX..', '.XXX....XXX.', '.XX..XX..XX.', '....XXXX....', '...XXXXXX...', '..XXX..XXX..', '.XXX....XXX.', '.XX......XX.', '............'];
 const UPG_COL = '#FF8A3D';
-const upgURL = (n, sc = 1) => GEM_URL[`u${n}${sc}`] ||= gemCv(12 * sc, g => gemPix(g, n > 1 ? PX_UP2 : PX_UP1, 0, 0, sc, UPG_COL));
 // 牌背（畫面規範第五節，跟標題畫面那張一樣）：45° 斜格紋 #3B2C1F／#2C2016、墓底黑外框、銅框 #9F7F63、裡面一圈暗邊
 function drawCardBack(g, x, y, w, h) {
   const st = Math.max(2, Math.round(w / 13)), fr = Math.max(1, Math.round(w / 32));
@@ -446,11 +369,8 @@ function drawCardBack(g, x, y, w, h) {
   g.fillStyle = '#9F7F63'; g.fillRect(x + 1, y + 1, w - 2, fr); g.fillRect(x + 1, y + h - 1 - fr, w - 2, fr); g.fillRect(x + 1, y + 1, fr, h - 2); g.fillRect(x + w - 1 - fr, y + 1, fr, h - 2);
   g.fillStyle = '#2a1f16'; const i = 1 + fr; g.fillRect(x + i, y + i, w - 2 * i, fr); g.fillRect(x + i, y + h - i - fr, w - 2 * i, fr); g.fillRect(x + i, y + i, fr, h - 2 * i); g.fillRect(x + w - i - fr, y + i, fr, h - 2 * i);
 }
-const cardBackURL = (w = 64, h = 92) => GEM_URL[`back${w}`] ||= (() => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; drawCardBack(cv.getContext('2d'), 0, 0, w, h); return cv.toDataURL(); })();
 // 卡、格子上只寫一句短的（遊戲視覺 12-11）：拿掉括號裡的算法；還是太長就只留第一句。完整的在說明框
 const shortLine = s => { s = String(s).replace(/（[^）]*）/g, '').replace(/\([^)]*\)/g, '').trim(); return s.length > 16 ? s.split(/[，；。]/)[0] : s; };
 // 三塊接口色色條（商店的染色）
 const dyeURL = () => GEM_URL.dye ||= gemCv(56, g => { ['#E5484D', '#4FA3FF', '#FFC93D'].forEach((c, i) => { g.fillStyle = '#0a0705'; g.fillRect(6 + i * 16, 6, 14, 44); g.fillStyle = c; g.fillRect(7 + i * 16, 7, 12, 42); }); });
-// 金幣菱形（賣寶石）
-const coinURL = () => GEM_URL.coin ||= gemCv(24, g => gemPix(g, ['.....XX.....', '....XXXX....', '...XXXXXX...', '..XXXXXXXX..', '.XXXXXXXXXX.', 'XXXXXXXXXXXX', 'XXXXXXXXXXXX', '.XXXXXXXXXX.', '..XXXXXXXX..', '...XXXXXX...', '....XXXX....', '.....XX.....'], 0, 0, 2, '#ffd84d'));
-const hammerURL = () => GEM_URL.hammer ||= gemCv(24, g => gemPix(g, PX_HAMMER, 0, 0, 2, '#f3e6cc'));
+

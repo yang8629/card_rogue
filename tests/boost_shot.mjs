@@ -1,4 +1,4 @@
-// 招式牌＋強化牌的牌組畫面截圖（tests/out/b5_*.png）：掘墓人放進名單，牌組（滑過、拖牌預覽、放下）、合成、強化和右鍵升級三選一、商店（賣強化、染一邊）、休息、加格台
+// 牌組畫面截圖（tests/out/b5_*.png）：掘墓人，牌組（滑過、拖牌預覽、放下）、合成、強化和右鍵升級三選一、商店（賣強化、染一邊）、休息、加格台
 //   node boost_shot.mjs　印放下、合成後的排法和頁面錯誤
 import puppeteer from 'puppeteer-core';
 import path from 'path'; import fs from 'fs'; import { fileURLToPath, pathToFileURL } from 'url';
@@ -11,7 +11,7 @@ const page = await browser.newPage(); const errors = [];
 page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
 const shot = (n, clip) => page.screenshot({ path: path.join(OUT, 'b5_' + n + '.png'), clip });
 await page.goto(GAME); await wait(500);
-await page.evaluate(() => { CFG.BOOST.chars = ['digger']; localStorage.removeItem('ds_boostTip'); });
+await page.evaluate(() => { localStorage.removeItem('ds_boostTip'); });
 await page.click('#title'); await wait(150); await page.click('#solo'); await page.click('[data-char="digger"]'); await wait(200); await page.click('#go'); await wait(1200);
 await page.evaluate(() => { const rw = Run.rows[1]; rw.bag.push(makeBoost('again', 1, ['R', 'B']), makeBoost('again', 1, ['B', 'B']), makeBoost('quake', 2, ['Y', 'R']), Object.assign(makeCard('stomp'), { e: ['B', 'Y'] })); rw.right.push(makeBoost('fly', 1, ['R', 'Y'])); Run.changed(); RoomUI.open(null); });
 await wait(300);
@@ -47,6 +47,6 @@ await page.evaluate(() => document.querySelector('.brow[data-zone="left"] .bc.b'
 await page.evaluate(() => { const g = [...document.querySelectorAll('[data-good]')].find(e => e.textContent.includes('染一邊')); g.click(); }); await wait(150);
 await page.evaluate(() => document.querySelector('[data-bend]').click()); await wait(150); await shot('shop_dye');
 await room('rest', 'rest');
-await room('fusion', 'fusion');
+await room('cell', 'cell');
 console.log('errors', JSON.stringify(errors));
 await browser.close();

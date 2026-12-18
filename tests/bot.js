@@ -21,7 +21,7 @@ const STYLE = {
 function makeBots(G, opt = {}) {
   const react = opt.react || REACT, miss = opt.miss || 0;
   const { W, CFG, CHARS, ENEMIES, BOSSES, dist, angTo, angDiff } = G;
-  const F = {}; for (const k of ['tileHit', 'floorAt', 'pillarsIn', 'pathAngle', 'roomOrg', 'peekCards', 'rmbDef', 'gemStats', 'nearOrbs', 'solids', 'deckOf', 'comboBlue', 'breathing', 'rooted', 'rayLen', 'roomOf']) F[k] = G.vm(k);
+  const F = {}; for (const k of ['tileHit', 'floorAt', 'pillarsIn', 'pathAngle', 'roomOrg', 'peekCards', 'rmbDef', 'relicStats', 'nearOrbs', 'solids', 'deckOf', 'breathing', 'rooted', 'rayLen', 'roomOf']) F[k] = G.vm(k);
   const SIM = G.vm('SHAPE_SIM'), A = CFG.ARENA, D = CFG.PLAYER.dash, K = CFG.CARD, rnd = (a, b) => a + Math.random() * (b - a);
   const mem = {}, vel = new WeakMap(), born = new WeakMap(), grids = {}, winds = new WeakMap();
   // 同一招的編號：準備時發一個，衝出去、射出去還是同一個（沒注意到就整招沒注意到）
@@ -174,19 +174,13 @@ function makeBots(G, opt = {}) {
     if (o.reach === Infinity) { o.reach = 300; o.only = 1; }   // 只有搭箭：隨時可以出
     return o;
   }
-  // 現在要瞄的那一下：一招還在出就看招裡的下一下，不然看牌堆最上面那張；total＝按下去之後整招要多久
+  // 現在要瞄的那一下：牌堆最上面那張；total＝按下去之後整招要多久
   function nextBeat(p, b) {
-    const cb = p.combo;
-    if (cb) {
-      const i = cb.i + (p.act && p.act.segs ? 1 : 0), seg = cb.beats[i];
-      if (seg) { const o = beatInfo(seg.map(s => G.moveDef(p, s.key)).filter(Boolean)); if (o) { o.total = o.dur; return o; } }
-    }
     const top = p.pile && p.pile[0];
     if (top && b.nx && b.nxTop === top && b.nxSig === p.pileSig) return b.nx;
-    const q = F.peekCards(p, 1)[0], beats = [];
-    for (const s of (q && q.seq) || []) { if (!beats.length || s.col !== 'Y') beats.push([]); const d = G.moveDef(p, s.key); if (d) beats[beats.length - 1].push(d); }
-    const o = beatInfo(beats[0] || []) || { reach: 80, min: 0, hitAt: 0.15, dur: 0.4, defs: [] };
-    o.total = beats.reduce((s, L) => s + L.reduce((v, d) => v + d.cancel, 0), 0) + (o.hold || 0) + (o.stance || 0);
+    const q = F.peekCards(p, 1)[0], d = q && q.key && G.moveDef(p, q.key);
+    const o = (d && beatInfo([d])) || { reach: 80, min: 0, hitAt: 0.15, dur: 0.4, defs: [] };
+    o.total = (d ? d.cancel : 0) + (o.hold || 0) + (o.stance || 0);
     b.nx = o; b.nxTop = p.pile[0]; b.nxSig = p.pileSig;
     return o;
   }
@@ -294,19 +288,16 @@ function makeBots(G, opt = {}) {
       return m ? { a: c.aim, d: 200, go: m.x } : null;
     },
   };
-  // 掄擊、砸地還要幾秒輪到（t）、之前會先打出多少傷害（dmg）；沒有這兩張回傳 null。黃的一組算同一下
+  // 掄擊、砸地還要幾秒輪到（t）、之前會先打出多少傷害（dmg）；沒有這兩張回傳 null
   function special(p) {
-    const D0 = F.deckOf(p.slot), hot = f => f.id === 'swing' || f.id === 'smash', segs = c => [c, ...(c.fu || [])];
-    if (!D0.some(c => segs(c).some(hot))) return null;
+    const D0 = F.deckOf(p.slot), hot = f => f.id === 'swing' || f.id === 'smash';
+    if (!D0.some(hot)) return null;
     let t = 0, dmg = 0, bt = 0, bd = 0;   // bt、bd：現在這一下的
-    const L = [], put = (c, col) => { if (c) segs(c).forEach((f, i) => L.push([f, i ? f.col : col])); }, find = u => D0.find(x => x.u === u);
-    if (p.combo) for (let i = p.combo.i + 1; i < p.combo.beats.length; i++) p.combo.beats[i].forEach((s, k) => { const m = /^c(\d+)(?:\+(\d))?/.exec(s.key), c = m && find(+m[1]), f = c && (m[2] != null ? c.fu[+m[2]] : c); if (f) L.push([f, k ? 'Y' : 'R']); });
-    for (const x of p.pile || []) { put(find(x.u), null); for (const m of x.mu || []) put(find(m.u), m.col); }
-    for (const c of D0) put(c, null);
-    for (const [f, col] of L) {
-      if (col !== 'Y') { t += bt; dmg += bd; bt = bd = 0; }
+    const find = u => D0.find(x => x.u === u), L = [...(p.pile || []).map(x => find(x.u)).filter(Boolean), ...D0];
+    for (const f of L) {
+      t += bt; dmg += bd; bt = bd = 0;
       if (hot(f)) return { t, dmg };
-      const d = G.cardDef({ id: f.id, tr: f.tr, pw: f.pw }); bt += (d.cancel || 0.4) + (d.cd || 0); bd += d.dmg || 0;
+      const d = G.cardDef(f); bt += (d.cancel || 0.4) + (d.cd || 0); bd += d.dmg || 0;
     }
     return { t, dmg };
   }
@@ -340,7 +331,7 @@ function makeBots(G, opt = {}) {
       const q = n.lob ? ahead(face, n.hitAt + n.fly) : ahead(face, n.hitAt * 0.8), now = p.act && p.act.segs && !p.act.done ? p.act.segs[0].def : n, k = now.back ? -1 : 1;   // 瓶子打出去那一刻才看瞄哪裡：這一下還沒出手，先不要轉去瞄下一下
       inp.ax = p.x + (q.x - p.x) * k; inp.ay = p.y + (q.y - p.y) * k; inp.aim = Math.atan2(inp.ay - p.y, inp.ax - p.x);
     }
-    const inv = Math.max(p.inv, p.dInv), v = CHARS[p.char].speed * (1 + F.gemStats(p.slot).speed), v0 = F.rooted(p) ? 0 : v * (CHARS[p.char].passive.noSlow ? 1 : CFG.PLAYER.actSlow);
+    const inv = Math.max(p.inv, p.dInv), v = CHARS[p.char].speed * (1 + F.relicStats(p.slot).speed), v0 = F.rooted(p) ? 0 : v * (CHARS[p.char].passive.noSlow ? 1 : CFG.PLAYER.actSlow);
     const busy = p.act ? Math.max(0, (p.act.dur || 0) - p.act.t) : 0;   // 現在這一下還要慢多久
 
     // 走位（每 THINK 步想一次）
@@ -382,7 +373,7 @@ function makeBots(G, opt = {}) {
         return s;
       };
       const tryAll = (sp, slowT) => { let m = null; for (const a of [null, ...DIRS]) { trace(p, a, v, sp, slowT); const k = risk(L, inv), s = good(a) - k.r * 3; if (!m || s > m.s) m = { a, s, r: k.r, t: k.t }; } return m; };
-      const walk = tryAll(v0, busy), slow = !p.combo || F.comboBlue(p) ? Math.min(busy + (p.dashCd <= 0 ? Math.min(n.total, 0.45) : n.total), 1) : busy;
+      const walk = tryAll(v0, busy), slow = !p.act ? Math.min(busy + (p.dashCd <= 0 ? Math.min(n.total, 0.45) : n.total), 1) : busy;
       const atk = L.length ? tryAll(v0, slow) : walk;   // 繼續出手的話
       const ok = atk.r <= walk.r + 2, use = ok ? atk : walk;
       b.plan = { a: use.a, ok, walk, L, dash: null };
@@ -403,7 +394,7 @@ function makeBots(G, opt = {}) {
     if (P.dash != null && p.dashCd <= 0) { inp.lmb = !!charging; inp.dash = true; inp.mx = Math.cos(P.dash); inp.my = Math.sin(P.dash); P.dash = null; return inp; }
 
     // 右鍵：現在放得出來才想（一招還在出就等藍的喘；冷卻好超過 1 秒、或要躲，喘的時候直接打斷）
-    const openR = p.dashT <= 0 && (p.cd <= 0 || p.recast) && ((!p.combo && (!p.act || (p.act.kind === 'card' && p.act.t >= (p.act.cancel || 0) && !p.hitStop))) || (F.breathing(p) && (F.comboBlue(p) || b.wait > 1 || P.walk.r >= 3 || p.recast)));
+    const openR = p.dashT <= 0 && (p.cd <= 0 || p.recast) && ((!p.act || (p.act.kind === 'card' && p.act.t >= (p.act.cancel || 0) && !p.hitStop)) || (F.breathing(p) && (b.wait > 1 || P.walk.r >= 3 || p.recast)));
     if (b.hold && W.t < b.hold.t) { inp.aim = b.hold.a; inp.ax = b.hold.x; inp.ay = b.hold.y; }
     if (openR && es.length) {
       const c = { p, b, es, L: P.L, inv, R0, wait: b.wait, walk: P.walk, aim: inp.aim,
@@ -427,7 +418,7 @@ function makeBots(G, opt = {}) {
       inp.lmb = P.ok && !!es.length && (!!hitT || (far && b.late > 1.5));   // 遠程走不近（牌的順序是固定的）：空揮過牌，不要卡在那張
     }
     // 掘墓人：下一下就是掄擊、砸地而且鏟得了，先貼上去鏟起來再打
-    if (inp.lmb && !p.combo && p.char === 'digger' && p.cd <= 0 && !p.recast && b.wait < 2.5 && t && dist(t, p) < 200 && (special(p) || { t: 1 }).t === 0) inp.lmb = false;
+    if (inp.lmb && !p.act && p.char === 'digger' && p.cd <= 0 && !p.recast && b.wait < 2.5 && t && dist(t, p) < 200 && (special(p) || { t: 1 }).t === 0) inp.lmb = false;
     return inp;
   };
 }

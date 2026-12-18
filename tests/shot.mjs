@@ -1,6 +1,6 @@
 // 用真的 Chrome 開遊戲、跑一段單人並截圖（存到 tests/out/）：
 //   起點（小地圖、門）→ 走進門 → 戰鬥房（下一刀的小圖示、翻牌出招）→ 清完拿獎勵（Tab 面板）→ 各種形狀和特性的刀光
-//   → 融合台（選主牌副牌、預覽、融合）→ 休息 → 商店 → 裂牆打開密室 → 王 → 往下一層 → 第 2 層的王 → 結算
+//   → 加格台 → 休息 → 商店 → 裂牆打開密室 → 王 → 往下一層 → 第 2 層的王 → 結算
 //   node shot.mjs [角色 blade|alch|guard]
 import puppeteer from 'puppeteer-core';
 import path from 'path';
@@ -163,91 +163,14 @@ await page.mouse.move(400, 500);
 await page.waitForFunction(() => RoomUI.on, { timeout: 5000 }).catch(() => {});   // 有獎勵：房間收尾演完，選牌畫面自己跳出來
 note('打完自己跳出選牌', await page.evaluate(() => RoomUI.on));
 await shot('5_清完_自己跳出選牌');
-{ const b = await page.evaluate(() => { const r = document.querySelector('#panel .hand-row .card').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+{ const b = await page.evaluate(() => { const r = document.querySelector('#panel .brow .bc').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
   await page.mouse.move(b[0], b[1]); await new Promise(r => setTimeout(r, 200)); await shot('5b_牌組說明框'); await page.mouse.move(5, 5); }
-note('獎勵', await page.evaluate(() => Run.offers[1].map(o => o.k + ':' + (o.list || []).map(c => o.k === 'relic' ? RELICS[c].name : o.k === 'lvl' ? c.t : c.up ? RMB_UPS[c.up].name : c.id ? cardName(c) : c).join('／'))));
-// 升級先選長哪裡：這裡選「牌」（沒有就把牌補進去），再從三張牌選第一張
-await page.evaluate(() => { const o = Run.offers[1][0]; if (o && o.k === 'lvl') { if (!o.list.some(c => c.t === 'card')) o.list[0] = { t: 'card' }; RoomUI.refresh(); document.querySelector(`[data-pick="0,${o.list.findIndex(c => c.t === 'card')}"]`).click(); } }); await wait(300);
-await shot('5c_升級選牌_再三選一');
+note('獎勵', await page.evaluate(() => Run.offers[1].map(o => o.k + ':' + (o.list || []).map(c => o.k === 'relic' ? RELICS[c].name : o.k === 'boost' ? BOOSTS[c.id].name + c.lv : c.up ? RMB_UPS[c.up].name : c.id ? cardName(c) : c).join('／'))));
 await page.evaluate(() => document.querySelector('[data-pick="0,0"]').click()); await wait(300);
-// 拖曳排順序：用滑鼠把剛拿到的（最後一張）拖到第一張前面；拖到一半截一張（牌浮起來、原位留空位）
-{
-  const before = await page.evaluate(() => deckOf(1).map(c => cardName(c)).join('→'));
-  const [from, to] = await page.evaluate(() => { const S = [...document.querySelectorAll('.slotw.drag')], c = x => { const r = x.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.left]; }; return [c(S[S.length - 1]), c(S[0])]; });
-  await page.mouse.move(from[0], from[1]); await page.mouse.down();
-  for (let i = 1; i <= 12; i++) { await page.mouse.move(from[0] + (to[2] + 8 - from[0]) * i / 12, from[1] - 30 * Math.sin(Math.PI * i / 12)); await wait(16); }
-  await wait(250);
-  await shot('5c_拖曳中');
-  await page.mouse.up(); await wait(300);
-  await shot('5b_拖曳排順序');
-  const after = await page.evaluate(() => deckOf(1).map(c => cardName(c)).join('→'));
-  note('排順序', { before, after, next: await page.evaluate(() => cardName(peekCards(playerBySlot(1), 1)[0].card)) });
-  if (after === before) note('錯誤', '拖曳之後順序沒變');
-}
-// 共用牌（照抄別張）：插進牌組看牌面；關掉面板後看腳下「下一張」寫抄的是誰；最前面的突刺→迴旋→連刺顏色接上（紅、藍色塊）
-await page.evaluate(() => { const D = Run.decks[1]; D.unshift(makeCard('mirror')); D.unshift(makeCard('thrust'), makeCard('whirl'), makeCard('double')); D.splice(3, 0, makeCard('echo')); D.push(makeCard('backecho')); Run.changed(); });
-await wait(400);
-await shot('5d_共用牌_照抄');
-note('共用牌', await page.evaluate(() => deckOf(1).map(c => cardName(c)).join('→') + '｜下一張：' + (p => { const n = peekCards(p, 1)[0]; return (n.via ? cardName(n.via) + '・' : '') + cardName(n.card); })(playerBySlot(1))));
-{ // 翻面：點迴旋上面的 ⇄，突刺接不上迴旋（迴旋接連刺變成開頭）；再點一次翻回來。前三條接縫：突刺紅迴旋、迴旋藍連刺、連刺紅回音（RBR）
-  const lk = () => page.evaluate(() => deckLinks(1).slice(0, 3).map(x => x || '-').join(''));
-  const before = await lk(), u = await page.evaluate(() => deckOf(1)[1].u);
-  await page.evaluate(u => document.querySelector(`[data-flip="${u}"]`).click(), u); await wait(300);
-  const flipped = await lk(); await shot('5d2_翻面');
-  await page.evaluate(u => document.querySelector(`[data-flip="${u}"]`).click(), u); await wait(300);
-  note('翻面', { before, flipped, back: await lk() });
-  if (before !== 'RBR' || flipped === before || await lk() !== before) note('錯誤', '翻面之後接法沒變');
-}
-{ // 拖曳預告：把連刺拖到突刺前面還沒放下（連刺接不上突刺、突刺還接迴旋），接縫照新位置先亮；拖回原位放下，順序不變
-  const lk = () => page.evaluate(() => deckLinks(1).slice(0, 3).map(x => x || '-').join(''));
-  const pos = i => page.evaluate(i => { const r = document.querySelectorAll('.slotw.drag')[i].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.left]; }, i);
-  const [from, to] = [await pos(2), await pos(0)];
-  await page.mouse.move(from[0], from[1]); await page.mouse.down();
-  for (let i = 1; i <= 10; i++) { await page.mouse.move(from[0] + (to[2] + 8 - from[0]) * i / 10, from[1] - 20 * Math.sin(Math.PI * i / 10)); await wait(16); }
-  await wait(300);
-  const pre = await page.evaluate(() => [...document.querySelectorAll('#panel .slotw')].slice(0, 3).map(x => { const j = x.querySelector('.cj.pre'); return j && getComputedStyle(j).display !== 'none' ? 'x' : '-'; }).join(''));
-  await shot('5d3_拖曳預告');
-  for (let i = 1; i <= 10; i++) { await page.mouse.move(to[2] + 8 + (from[0] + 12 - to[2] - 8) * i / 10, from[1]); await wait(16); }   // 停在原位置中間偏右（正中間會碰到欄寬的小數點，左右半邊判斷不穩）
-  await wait(250); await page.mouse.up(); await wait(300);
-  note('拖曳預告', { pre, after: await lk(), order: await page.evaluate(() => deckOf(1).slice(0, 4).map(c => cardName(c)).join('→')) });
-  if (pre !== '-x-' || await lk() !== 'RBR') note('錯誤', '拖曳中的接縫沒有照新位置預告');
-}
-{ // 兩端的變化：踏步斬接左端白的迴旋（黃）；連刺右端白，接連閃左黃（黃）；後面的突刺右端白，接融好的突刺左藍（藍）。暫時換一副牌看，看完換回來
-  const got = await page.evaluate(() => {
-    const D = Run.decks[1], mk = (id, e, v) => Object.assign(makeCard(id), e ? { e, v } : {});
-    window._keep = D.slice(); D.length = 0; D.push(mk('stepcut'), mk('whirl', ['W', 'B'], 'white'), mk('upper', ['R', 'R']), mk('double', ['B', 'W'], 'white'), mk('flurry'), mk('thrust', ['B', 'W'], 'white'), (c => Object.assign(c, (r => ({ fu: r.fu, e: r.e }))(fuseResult(c, [makeCard('whirl')], 'R'))))(mk('thrust')));
-    Run.changed(); RoomUI.refresh();
-    return { lk: deckLinks(1).map(x => x || '-').join('') };
-  });
-  await wait(300); await shot('5d4_兩端變化');
-  await page.evaluate(() => { const D = Run.decks[1]; D.length = 0; D.push(...window._keep); Run.changed(); RoomUI.refresh(); }); await wait(300);
-  note('兩端變化', got.lk);
-  if (got.lk !== 'Y--Y-B-') note('錯誤', '變化的兩端沒照規則接');
-}
-// 嵌寶石：正常拖進孔、放開後手還在動，畫面上不能留下拿著的寶石圖（關掉面板也是）
-{
-  const keep = await page.evaluate(() => { const k = JSON.stringify({ g: Run.decks[1].map(c => c.g || null), b: Run.gems[1] }); Run.gems[1] = ['hp', 'dash', 'regen']; Run.changed(); RoomUI.refresh(); return k; });
-  await wait(200);
-  let n = 0;
-  for (let k = 0; k < 3; k++) {
-    const a = await (await page.$('#panel .gem32[data-bag]'))?.boundingBox(), b = await (await page.$('#panel .sock[data-sock]:not(.has)'))?.boundingBox();
-    if (!a || !b) break;
-    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await page.mouse.down();
-    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 6 });
-    await page.mouse.up(); await page.mouse.move(b.x + b.width / 2 + 30, b.y + b.height / 2 + 30, { steps: 3 }); await wait(300); n++;
-  }
-  const left = await page.evaluate(() => document.querySelectorAll('.gem-ghost, .gem-fly').length);
-  note('嵌寶石', `嵌 ${n} 次，畫面上留下 ${left} 顆`);
-  if (!n || left) note('錯誤', '嵌寶石後畫面上留下拿著的寶石圖（或孔找不到）');
-  await page.evaluate(k => { const K = JSON.parse(k); Run.decks[1].forEach((c, i) => { c.g = K.g[i]; }); Run.gems[1] = K.b; Run.changed(); RoomUI.refresh(); }, keep); await wait(200);
-}
-await page.keyboard.press('Tab'); await wait(300);
-if (await page.evaluate(() => document.querySelectorAll('.gem-ghost').length)) note('錯誤', '關掉面板後還留著拿著的寶石圖');
-await shot('5e_下一張_照抄');
 
 // 各種形狀和特性的刀光：換成一副特別的牌，放一排很硬的怪來砍（null＝照牌本來的特性）
 const SLASH_DECKS = {
-  blade: [['whirl', ['boomerang', 'spin']], ['thrust', ['pierce', 'twice']], ['storm', null], ['zap', null], ['arcslash', null]],   // 雷舞讓一排帶電，雷刃打一隻、旁邊的分到，放電斬把電放掉
+  blade: [['whirl', null], ['thrust', ['pierce', 'twice']], ['storm', null], ['zap', null], ['arcslash', null]],   // 雷舞讓一排帶電，雷刃打一隻、旁邊的分到，放電斬把電放掉
   great: [['slash', null], ['heavy', null], ['quake', null]],   // 大劍：範圍大；重斬、震地破甲上易傷
   gunner: [['nockcard', null], ['nockcard', null], ['volley', null], ['frost', null], ['icebreak', null]],   // 搭兩支再齊射；寒霜箭上冰、碎冰箭打碎
   medic: [['scan', null], ['bind', null], ['sanct', null]],   // 聖光波、束縛上虛弱，聖域留在地上
@@ -255,13 +178,11 @@ const SLASH_DECKS = {
   guard: [['bash', null], ['spinshield', null], ['crush', null]],   // 盾：推、轉一圈、砸
   digger: [['swing', null], ['pitline', null], ['smash', null]],   // 先鏟起一隻：掄一圈、挖坑、砸下去
 };
-// 每個角色一對兩端顏色對得上的牌（接成一串、融合都用）
-const MERGE_SHOT = { blade: ['thrust', 'whirl'], great: ['allin', 'heavy'], alch: ['pullvial', 'knife'], guard: ['rift', 'spinshield'], gunner: ['frost', 'frostring'], medic: ['smite', 'scan'], digger: ['spade', 'smash'] };
 if (SLASH_DECKS[CH]) {
   await page.evaluate(list => {
     const D = Run.decks[1];
     D.length = 0;
-    for (const [id, tr] of list) { const c = makeCard(id); if (tr) c.tr = tr; if (c.tr.includes('boomerang')) c.rc = 'boomerang'; if (c.tr.includes('fan3')) c.rc = 'fan3'; D.push(c); }
+    for (const [id, tr] of list) { const c = makeCard(id); if (tr) c.tr = tr; D.push(c); }
     const me = playerBySlot(1); me.pile = []; me.inv = 9;
     // 地圖每次隨機，走到這裡時可能站在沒有戰鬥流程的房間（起點、休息…）：（或走道上）：先移到一間戰鬥房
     const r0 = myRoom() || {}, r = ROOM_FLOW[r0.kind] ? r0 : Run.rooms.find(x => x.kind === 'fight');
@@ -283,54 +204,6 @@ if (SLASH_DECKS[CH]) {
   }
   const frames = SLASH_DECKS[CH].map((_, i) => `6${'abcde'[i]}_刀光_${i + 1}`);
   for (const f of frames) { await page.mouse.down(); await wait(140); await page.mouse.up(); await wait(120); await shot(f); await wait(350); }
-  {   // 骨牌接法：兩端顏色對上的兩張接成一招；拍後一張出手的那一下（面板的色塊在 5d）
-    await page.evaluate(ids => { Run.decks[1] = ids.map(id => makeCard(id)).concat([makeCard(CHARS[playerBySlot(1).char].basic)]); const me = playerBySlot(1); me.pile = []; me.act = null; me.later = []; Run.changed(); }, MERGE_SHOT[CH]);
-    await wait(300);
-    note('接成一串', await page.evaluate(() => { const n = peekCards(playerBySlot(1), 1)[0]; return n.links.length ? cardName(n.card) + n.links.map(l => '→' + LINKS[l.col].name + cardName(l.card)).join('') : '沒接上'; }));
-    await page.mouse.down(); await wait(50); await page.mouse.up(); await wait(CH === 'alch' ? 560 : 300);
-    await shot('6n_接成一串_後一張出手');
-    await page.waitForFunction(() => Fx.anims.some(a => a.col), { timeout: 2000 }).catch(() => {});   // 慢的牌（捨身斬、裂地）後一張比拍照晚出
-    await wait(60); await shot('6n2_接上的刀光帶色');
-    const tint = await page.evaluate(() => [...new Set(Fx.anims.filter(a => a.col).map(a => a.col))].join(''));   // 接在串裡的刀光帶接上的顏色
-    note('接上的刀光顏色', tint || '沒有');
-    if (!tint && CH !== 'alch') note('錯誤', '接在串裡的刀光沒有帶接上的顏色');
-    await wait(400);
-    // 接上的那一下（第十節）：紅三張（環、2 連、追線、最後一下）、黃一組、藍的喘裡衝刺（殘影）、紅的喘裡衝刺（斷招變灰）；只截人身邊
-    const clip = { x: 520, y: 250, width: 400, height: 300 }, snapC = n => page.screenshot({ path: path.join(OUT, n + '.png'), clip });
-    const deckOfEnds = ends => page.evaluate(ends => { const me = playerBySlot(1), b = CHARS[me.char].basic; Run.decks[1] = ends.map(k => Object.assign(makeCard(b), { e: k.split('') })); Object.assign(me, { pile: [], act: null, later: [], combo: null, inv: 9, dashCd: 0 }); Fx.chainN = null; W.enemies.forEach((e, i) => { e.x = i ? me.x - 900 : me.x + 40; e.y = i ? me.y : me.y + 40; e.stun = 9; e.hp = e.maxhp = 9999; }); Run.changed(); }, ends);
-    const press = async () => { await page.mouse.down(); await wait(30); await page.mouse.up(); };
-    const until = (f, arg) => page.waitForFunction(f, { timeout: 3000 }, arg).catch(() => null);
-    const seen = {};
-    await deckOfEnds(['-R', 'RR', 'R-']); await wait(150); await press();
-    seen.r2 = !!await until(() => Fx.chainN && Fx.chainN.n === 2); await snapC('6p_紅_2連');
-    seen.fin = !!await until(() => Fx.chainN && Fx.chainN.fin); await wait(30); await snapC('6q_紅_最後一下');
-    await wait(700);
-    await deckOfEnds(['-Y', 'YY', 'Y-']); await wait(150); await press();
-    seen.y = !!await until(() => Fx.chainN && Fx.chainN.n === 3 && Fx.chainN.fin); await wait(30); await snapC('6r_黃_一組');
-    await wait(700);
-    await deckOfEnds(['-B', 'BB', 'B-']); await wait(150); await press();
-    await until(() => Fx.chainN && Fx.chainN.n === 2 && breathing(playerBySlot(1)) && comboBlue(playerBySlot(1)));
-    await page.keyboard.press(' '); seen.b = !!await until(() => Fx.ghosts.length >= 2 && Fx.chainN && !Fx.chainN.cut); await snapC('6s_藍_衝刺殘影');
-    await wait(900);
-    await deckOfEnds(['-R', 'RR', 'R-']); await wait(150); await press();
-    await until(() => Fx.chainN && Fx.chainN.n === 2 && breathing(playerBySlot(1)));
-    await page.keyboard.press(' '); seen.cut = !!await until(() => Fx.chainN && Fx.chainN.cut); await wait(120); await snapC('6t_斷招_連段變灰');
-    note('接上的那一下', seen);
-    if (Object.values(seen).some(v => !v)) note('錯誤', '接上的那一下有幾種沒出現：' + Object.keys(seen).filter(k => !seen[k]).join(','));
-    await wait(600);
-    // 融合：同一對牌融成一張，第二段接在第一段打到的地方、同一下打；同一隻挨好幾段合成一個大數字
-    await page.evaluate(ids => { const c = makeCard(ids[0]), r = fuseResult(c, [makeCard(ids[1])], 'Y'); Object.assign(c, { fu: r.fu, e: r.e }); Run.decks[1] = [c]; const me = playerBySlot(1); me.pile = []; me.act = null; me.later = []; me.cd = 0; Fx.nums = [];
-      const L = moveDef(me, 'c' + c.u), t = SHAPE_SIM[L.shape].land(me, L, me.aim, me)[0];   // 擺在第一段打到的地方（瓶子是落點）
-      W.enemies.filter(e => !e.dead).forEach((e, i) => { e.x = t.x + (i % 3 - 1) * 40; e.y = t.y + (Math.floor(i / 3) - 0.5) * 60; e.a = me.aim; }); Run.changed(); }, MERGE_SHOT[CH]);
-    await wait(200);
-    await page.mouse.down(); await wait(50); await page.mouse.up();
-    await page.waitForFunction(() => Fx.nums.some(n => n.n > 1), { timeout: 2500 }).catch(() => {});
-    await wait(40); await shot('6o_融合的一刀');
-    const merged = await page.evaluate(() => Fx.nums.filter(n => n.n > 1).map(n => `${n.v}（${n.n} 段）`).join('、'));
-    note('融合的一刀', merged || '沒有合成的數字');
-    if (!merged) note('錯誤', '融合的兩段沒有同一下打中同一隻');
-    await wait(500);
-  }
   {   // 蓄力動畫（姿勢照武器）：蓄一半、快滿、放開（數字跳出）；不是葬劍士的拿基本牌加蓄力
     await page.evaluate(ch => { if (ch !== 'great') CARDS.shotHold = Object.assign({}, CARDS[CHARS[ch].basic], { mode: 'hold' }); Run.decks[1] = [makeCard(ch === 'great' ? 'bigcharge' : 'shotHold')]; const me = playerBySlot(1); me.pile = []; drawCard(me); me.cd = 0; me.y += 130; const e = W.enemies.find(x => !x.dead); if (e) { e.x = me.x + Math.cos(me.aim) * 90; e.y = me.y + Math.sin(me.aim) * 90; e.a = Math.PI + me.aim; e.hp = e.maxhp = 9999; } }, CH);   // 走出柱子後面、面前擺一隻（盾朝這邊也會被蓄力斬打穿）
     await wait(500);
@@ -353,55 +226,21 @@ async function visit(kind, name, act) {
   if (act) await act();
   if (await page.evaluate(() => RoomUI.on)) await page.keyboard.press('Escape'); await wait(200);
 }
-await visit('fusion', '7_融合台', async () => {
-  // 放一對牌，挑第一對融得了、不是特別配方的（接法自己選：選了兩張先幫忙選兩頭對上的顏色，沒對上再點黃）
-  const pickU = await page.evaluate(ids => { Run.decks[1].push(...ids.map(id => makeCard(id))); Run.changed(); const D = deckOf(1); for (const a of D) for (const b of D) if (canFuse(a, [b], 'Y') && !fuseRecipe(a, [b])) return [a.u, b.u]; return [D[0].u, D[1].u]; }, MERGE_SHOT[CH]);
-  await wait(300);
-  // 融合台：一打開就是選牌融合（不用再點「融合」）
-  for (const u of pickU) { await page.evaluate(u => document.querySelector(`[data-card="${u}"]`).click(), u); await wait(100); }
-  if (await page.evaluate(() => !RoomUI.fuseCol)) { await page.evaluate(() => document.querySelector('[data-fcol="Y"]').click()); await wait(100); }
-  await shot('7b_融合預覽');
-  { // 融合台拖曳：主牌拖到副牌那格＝互換（拖到一半截一張）
-    const pt = await page.evaluate(() => { const c = q => { const r = document.querySelector(q).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }; return { a: c('[data-aslot="0"] .card'), b: c('[data-aslot="1"] .card'), sel: RoomUI.sel.slice() }; });
-    await page.mouse.move(pt.a.x, pt.a.y); await page.mouse.down(); await page.mouse.move(pt.a.x + 30, pt.a.y, { steps: 3 }); await page.mouse.move(pt.b.x, pt.b.y, { steps: 6 }); await wait(80);
-    await shot('7c_融合台_拖曳中');
-    await page.mouse.up(); await wait(150);
-    const after = await page.evaluate(() => RoomUI.sel.slice());
-    note('融合台拖曳互換', { before: pt.sel, after });
-    if (after.join() !== pt.sel.slice().reverse().join()) note('錯誤', '融合台主牌拖到副牌沒有互換');
-    await page.evaluate(() => { RoomUI.sel.reverse(); const [a, b] = RoomUI.sel.map(u => findCard(1, u)); RoomUI.fuseCol = fuseSuggest(a, b) || (canFuse(a, [b], 'Y') ? 'Y' : null); RoomUI.refresh(); }); await wait(100);   // 換回去，照原本的流程融
-  }
-  const can = await page.evaluate(() => !!document.querySelector('[data-fuse]:not(.dis)'));
-  if (can) await page.evaluate(() => document.querySelector('[data-fuse]').click());
-  await wait(200);
-  note('融合', await page.evaluate(() => ({ deck: deckOf(1).map(c => cardName(c) + (c.tr.length ? '[' + traitNames(c).join('・') + ']' : '')).join('、'), used: !!myRoom().used[1] })));
-  if (!can) note('錯誤', '融合台挑不到融得了的兩張');
+await visit('cell', '7_加格台', async () => {
+  const c0 = await page.evaluate(() => Run.rows[1].cap);
+  await page.evaluate(() => document.querySelector('[data-cell]').click()); await wait(200);
+  note('加格台', await page.evaluate(c0 => `${c0} → ${Run.rows[1].cap} 格`, c0));
 });
-{ // 精英的寶石：一整塊石板、全部拿走；有會亮的空孔就飛進去、那張牌上「嵌進來了」
-  const st = await page.evaluate(() => { const D = deckOf(1); D[0].e = ['-', 'R']; D[0].fl = 0; D[1].e = ['R', '-']; D[1].fl = 0; for (const c of D.slice(2)) c.e = ['-', '-']; for (const c of D) delete c.g; Run.gems[1] = []; Run.offers[1] = [{ k: 'gems', list: ['str', 'hp', 'speed'] }]; Run.changed(); RoomUI.open(); return gemPlan(1, ['str', 'hp', 'speed']).map(g => g.u != null); });
-  await wait(300);
-  const sl = await page.evaluate(() => { const r = document.querySelector('#panel .gemslab .gs').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
-  await page.mouse.move(sl.x, sl.y); await wait(150); await shot('9g_精英寶石');
-  await page.evaluate(() => [...document.querySelectorAll('#panel [data-pick="0,0"]')].pop().click());
-  await wait(120); await shot('9h_寶石飛進孔'); await wait(330); await shot('9i_嵌進來了');
-  const got = await page.evaluate(() => ({ on: deckOf(1).slice(0, 2).map(c => gemsOf(c).join('|')), bag: Run.gems[1].slice(), left: Run.offers[1].length, btn: document.querySelector('#panel .btn') && document.querySelector('#panel .btn').textContent }));
-  note('精英寶石全部拿', { plan: st, got });
-  if (got.on.join(' ') !== '|str hp|' || got.bag.join() !== 'speed') note('錯誤', '精英寶石沒有照順序嵌進會亮的空孔');
-  await wait(900); await page.keyboard.press('Escape'); await wait(200);
-}
 await visit('rest', '8_休息', async () => {
-  const n0 = await page.evaluate(() => deckOf(1).length);
-  await page.evaluate(() => document.querySelector('[data-mode="rest"]').click()); await wait(100);
-  await page.evaluate(() => document.querySelector('[data-card]').click()); await wait(100);
-  await shot('8b_刪牌確認');
-  await page.evaluate(() => document.querySelector('[data-card]').click()); await wait(200);   // 刪牌要點兩下
-  note('休息刪牌', await page.evaluate(n0 => `${n0} → ${deckOf(1).length} 張`, n0));
+  const h0 = await page.evaluate(() => { const p = playerBySlot(1); p.hp = Math.round(p.maxhp / 2); RoomUI.refresh(); return p.hp; }); await wait(100);
+  await shot('8b_休息回血前');
+  await page.evaluate(() => document.querySelector('[data-rest="heal"]').click()); await wait(200);
+  note('休息回血', await page.evaluate(h0 => `${h0} → ${playerBySlot(1).hp}`, h0));
 });
 await page.evaluate(() => { Run.gold[1] = 100; Run.changed(); });
 await visit('shop', '9_商店', async () => {
   await page.evaluate(() => document.querySelector('[data-buy="0"]').click()); await wait(200);
-  note('商店買牌', await page.evaluate(() => ({ gold: Run.gold[1], deck: deckOf(1).length })));
-  note('商店沒有融合', await page.evaluate(() => !document.querySelector('[data-mode="fuse"]')));
+  note('商店買招式', await page.evaluate(() => ({ gold: Run.gold[1], bag: Run.rows[1].bag.length })));
   // 錢不夠：按不了的寫還差多少
   await page.evaluate(() => { Run.gold[1] = 5; Run.changed(); RoomUI.refresh(); }); await wait(150);
   note('商店錢不夠', await page.evaluate(() => [...document.querySelectorAll('.shop-ops .why, .ware .why')].map(x => x.textContent).join('／')));
@@ -430,16 +269,11 @@ if (cracked) {
   await shot('11b_牆打開');
   note('密室', await page.evaluate(() => { const r = Run.rooms.find(x => x.hidden); return { revealed: !!r.revealed, doors: openDoors(r) }; }));
   await page.evaluate(() => { for (const x of Run.rooms) if (x.kind === 'secret') x.prize = 'relic'; });   // 密室獎勵是抽的：這裡要截遺物示範，固定遺物（另外三種在 s1 截圖腳本）
-  await visit('secret', '11c_密室遺物', async () => {
+  await visit('secret', '11c_密室遺物', async () => {   // 滑過遺物：說明框寫名字和效果
     for (const [id, x, y] of await page.evaluate(() => [...document.querySelectorAll('[data-relic]')].map(e => { const r = e.getBoundingClientRect(); return [e.dataset.relic, r.x + r.width / 2, r.y + r.height / 2]; }))) {
       await page.mouse.move(x, y); await wait(150); await shot(`11d_遺物示範_${id}`);
     }
     await page.mouse.move(5, 5); await wait(300);
-    for (const id of ['sidestep', 'recall', 'reverse', 'finale']) for (let k = 0; k < 5; k++) {   // 沒抽到的也看一次；面板重畫會洗掉，截完還在才算
-      await page.evaluate(id => RoomUI.relicDemo(id), id); await shot(`11d_遺物示範_${id}`);
-      if (await page.evaluate(() => !!document.querySelector('#panel .d-svg, #panel .d-tag'))) break;
-    }
-    await page.evaluate(() => RoomUI.relicDemo(null));
     await page.evaluate(() => document.querySelector('[data-pick="0,0"]').click()); await wait(200); note('遺物', await page.evaluate(() => relicsOf(1).map(id => RELICS[id].name))); });
 }
 // 小地圖（全部打開來看）
@@ -520,9 +354,8 @@ await page.evaluate(() => { Object.assign(playerBySlot(1), roomMid(myRoom())); }
 await wait(700);
 note('沒選遺物踩洞', await page.evaluate(() => ({ floor: Run.floor, panel: RoomUI.on, offers: Run.offers[1].length })));
 await shot('15b_沒選遺物踩洞');
-for (let k = 0; k < 8 && await page.evaluate(() => Run.offers[1].length); k++) {   // 王：遺物三選一，接著強化（點一張牌）
-  if (await page.evaluate(() => RoomUI.pickMode === 'upg')) { await shot('15c_王_強化選牌'); await page.evaluate(() => document.querySelector('#panel .hand-row .card.pickable').click()); }
-  else await page.evaluate(() => document.querySelector('[data-pick="0,0"]').click());
+for (let k = 0; k < 8 && await page.evaluate(() => Run.offers[1].length); k++) {   // 王：遺物三選一，接著強化三選一
+  await page.evaluate(() => document.querySelector('[data-pick="0,0"]').click());
   await wait(250);
 }
 if (await page.evaluate(() => RoomUI.on)) await page.keyboard.press('Escape'); await wait(300);

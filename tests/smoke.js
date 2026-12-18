@@ -2,14 +2,13 @@
 //   平靜的房間：電腦把能做的都做掉（runAuto：拿牌、遺物、融合、休息、商店），然後選一個門走（autoDoor：先走沒去過的，都去過就去王房）
 //   一半的機會去打開密室的裂牆
 //   印出：通關幾局、打多久、走過的房間、升到幾級、每人最後的牌組和遺物、每種牌翻到幾次、一招的統計（幾張、紅藍黃、斷招、打完一輪）
-//   node smoke.js [--n=5] [--team=blade,alch,guard] [--elite=lich] [--probe] [--growth] [--build=good|random|rmb] [--boost=digger] [--react=0.3,0.5] [--miss=0.25]（--build：有湊 build／隨便選，見 build.js；--react：幾秒後才反應；--miss：每個危險有多少機會沒注意到；--elite：每層的精英都換成這一隻，看打不打得過；--growth：每次升級選完印整副牌每秒傷害表）
+//   node smoke.js [--n=5] [--team=blade,alch,guard] [--elite=lich] [--probe] [--growth] [--build=good|random|rmb] [--react=0.3,0.5] [--miss=0.25]（--build：有湊 build／隨便選，見 build.js；--react：幾秒後才反應；--miss：每個危險有多少機會沒注意到；--elite：每層的精英都換成這一隻，看打不打得過；--growth：每次升級選完印整副牌每秒傷害表）
 //   電腦玩家怎麼打在 bot.js、打得怎樣的數字在 bot_stats.js
 'use strict';
 const { loadGame } = require('./load'), { makeBots } = require('./bot'), { makeBuild } = require('./build'), STAT = require('./bot_stats');
 const args = Object.fromEntries(process.argv.slice(2).map(a => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v === undefined ? true : v]; }));
 const GROWTH = !!args.growth, PROBE = !!args.probe, N = Number(args.n || 5), TEAM = String(args.team || 'blade,alch,guard').split(','), DT = 1 / 60;
 
-const BOOST = args.boost ? String(args.boost).split(',') : null;   // --boost=digger：這幾個角色用招式牌＋強化牌（CFG.BOOST.chars）
 const BUILD = args.build || '', HANDS = { react: args.react && String(args.react).split(',').map(Number), miss: Number(args.miss || 0) };
 if (HANDS.react && !(HANDS.react.length === 2 && HANDS.react.every(v => v >= 0))) throw new Error('--react 要兩個數字，例 --react=0.3,0.5');
 const DPS = {}, dpsAdd = (ch, k, v) => { const R = DPS[ch] = DPS[ch] || { f2: [], end: [] }; R[k].push(v); };   // 整副牌每秒傷害：進第 2 層時、最後
@@ -30,15 +29,13 @@ const growRec = (G, slot, i) => { const p = G.W.players.find(q => q.slot === slo
 const G0 = loadGame();
 for (const c of TEAM) if (!G0.CHARS[c]) throw new Error(`--team 沒有這個角色：${c}（有 ${Object.keys(G0.CHARS).join(',')}）`);
 // 一招的統計：每間打架的房打完幾輪、紅的層數進房後幾秒疊滿、黃一組打出最大的數字
-const CS = { combos: 0, cards: 0, seams: { R: 0, B: 0, Y: 0 }, brk: { dash: 0, rmb: 0 }, blueDash: 0, endCol: {} }, roomLaps = [], redFull = [];
-let ymax = 0;
+const CS = { combos: 0, cards: 0 }, roomLaps = [];
 const FIGHT_KINDS = ['fight', 'elite', 'boss'];
 // 融合、休息：休息三選一各幾次、融合選了哪種接法（配方另算）、在哪融（融合台／休息）
 // 寶石：每人拿到（寶石欄＋孔裡）／嵌上／亮的顆數、寶石欄剩幾顆、敲碎幾顆（每局最後算）
-const GM = { got: [], on: [], lit: [], bag: [], smash: 0, same: 0, combo: {} };   // same／combo：每局最後牌組裡合成的寶石（同一類幾顆、新效果各幾顆）
 // 經濟（步驟 5）：升級幾次、升級出了／選了哪種、強化幾次、買了什麼、賣幾顆、花了多少、最後剩多少金幣、遺物幾個
-const EC = { lv: [], shown: {}, chose: {}, upg: 0, buy: {}, sell: 0, spent: 0, gold: [], relics: [], prize: {} };
-const FZ = { rest: { heal: 0, remove: 0, fuse: 0 }, col: { R: 0, B: 0, Y: 0, rc: 0 }, at: { fusion: 0, rest: 0 } };
+const EC = { lv: [], buy: {}, sell: 0, spent: 0, gold: [], relics: [], prize: {} };
+const FZ = { heal: 0, dye: 0 };
 let wins = 0; const times = [], ends = [], dmg = {}, assist = {}, taken = {}, heal = {}, downs = {}, played = {}, routes = [], bossLeft = [], levels = [], deckN = [], crit = {};
 let lastDecks = '', deckJson = {};
 const fightT = {}, HARD = { boss: [], elite: [] }, hardNow = { boss: [0, 0], elite: [0, 0] };   // 王房／精英房：每局打幾秒、全隊掉多少血   // 每間戰鬥房開打到清完幾秒（層:房）；每局清空前併進 fightAll
@@ -48,33 +45,28 @@ const FIELD = { n: 0, frames: 0, near: 0, pf: 0 }, MV = { cur: null, list: [] };
 const TELE0 = {};
 // --probe（企劃 12-11：有守墓騎士那隊王打不到人，查原因）：王每招扣血／護甲吃掉、護甲從哪來、王的攻擊被無敵擋掉、每人傷害照來源拆
 const PB = { bossArm: {}, bossRaw: {}, armSrc: {}, block: {}, dmgSrc: {}, roarGame: [], strMax: {}, strSrc: {}, cdCut: {}, rmbN: {}, rmbFast: {} }, PB_LAST = {};
-const stackAt = () => { const m = (new Error().stack || '').split('\n').map(l => l.match(/\b(sim|floor|cards|gems|relics|enemies|boss)\.js:(\d+)/)).find(Boolean); return m ? `${m[1]}.js:${m[2]}` : '?'; };
+const stackAt = () => { const m = (new Error().stack || '').split('\n').map(l => l.match(/\b(sim|floor|cards|relics|enemies|boss)\.js:(\d+)/)).find(Boolean); return m ? `${m[1]}.js:${m[2]}` : '?'; };
 const ARM_LINE = {}, INV_LINE = {}, HIT_LINE = {};   // 開局時照原始碼找：哪一行是哪種護甲／閃身無敵／傷害（行號會變，用內容認）
 const KEY_MOD = { '!': '收尾', '%': '架勢反擊', '^': '先手', '*': '重箭', '<': '倒影' };
 const LOSS = {}, HURT = {}, ARMOR = {}, RALLY = {}, BOSSMV = {}, BUR = [];   // BUR：巨蟲鑽地打中的每一次 [圈出現時離圈心, 打中時離圈心, 那時衝刺還在冷卻嗎]   // BOSSMV[王][招] 全隊被打掉的血   // HURT[角色][怪] 扣的血；ARMOR[角色] 護甲吃掉的；RALLY[給的人角色] = { given, used }
 const GROW = {}, growAt = {};   // --growth：GROW[角色][第幾次升級] = [整副牌每秒傷害…]（0＝開局）；growAt[slot]＝這局升級幾次了
 const SMASH = { boss: [], elite: [] }, smashNow = { boss: {}, elite: {} };   // 每間王房／精英房碎掉幾個障礙物（層 → 個數）
 const eliteRec = {};
-// 招式牌＋強化牌（--boost）：每種來源拿了幾次、拿到的最後有沒有放上場；每局最後強化格用幾格、備用區剩幾張、強化幾張
+// 招式牌＋強化牌：每種來源拿了幾次、拿到的最後有沒有放上場；每局最後強化格用幾格、備用區剩幾張、強化幾張
 const BST = { got: {}, used: {}, cells: [], cap: [], bag: [], n: [] }, bstGot = {};   // 精英：[打贏, 死在牠手上]
 for (let g = 0; g < N; g++) {
   const G = loadGame(), { W, Run } = G; PB.gi = g;
-  { const O = G.vm('RUN_OPS'), fz = O.fuse, rs = O.rest, col = op => { const D = G.vm('deckOf')(0); FZ.col[op.col && 'RBY'.includes(op.col) ? op.col : 'rc']++; };
-    O.fuse = (slot, op) => { const ok = fz(slot, op); if (ok) { FZ.at.fusion++; col(op); } return ok; };
-    const pk = O.pick, by = O.buy, sl = O.sell, rm = O.remove;
+  { const O = G.vm('RUN_OPS'), rs = O.rest;
+    const pk = O.pick, by = O.buy, sl = O.sellBoost;
     O.pick = (slot, op) => { const o = (Run.offers[slot] || [])[op.n], c = o && o.list && o.list[op.c], ok = pk(slot, op);
-      if (ok && c && Run.rows && Run.rows[slot]) { const k = o.k + (o.k === 'card' ? '' : ''); BST.got[k] = (BST.got[k] || 0) + 1; if (c.u != null) bstGot[c.u] = k; }
-      if (ok && o && (o.k === 'lvl' || (Run.rows && Run.rows[slot] && (o.k === 'boost' || o.k === 'card'))) && GROWTH) growRec(G, slot, ++growAt[slot]);   // 招式牌＋強化牌：每拿一張算一欄
-      if (ok && o && o.k === 'lvl') { for (const x of o.list) EC.shown[x.t] = (EC.shown[x.t] || 0) + 1; if (c) EC.chose[c.t] = (EC.chose[c.t] || 0) + 1; }
-      if (ok && ((o && o.k === 'upg' && op.c !== -1) || (c && c.t === 'upg'))) EC.upg++; return ok; };
+      if (ok && c) { BST.got[o.k] = (BST.got[o.k] || 0) + 1; if (c.u != null) bstGot[c.u] = o.k; }
+      if (ok && o && (o.k === 'boost' || o.k === 'card') && GROWTH) growRec(G, slot, ++growAt[slot]);   // 每拿一張算一欄
+      return ok; };
     O.buy = (slot, op) => { const r = G.vm('roomOfSlot')(slot), S = r && Run.shops[r.id], it = S && (op.w != null ? S.wares[op.w] : op.g != null ? S.goods[slot][op.g] : S.cards[slot][op.n]), ok = by(slot, op);
-      if (ok) { const k = it.k + (it.by ? '(別人賣的)' : ''); EC.buy[k] = (EC.buy[k] || 0) + 1; EC.spent += it.cost; if (it.k === 'upg') EC.upg++; } return ok; };
-    O.sell = (slot, op) => { const ok = sl(slot, op); if (ok) EC.sell++; return ok; };
-    O.remove = (slot, op) => { const ok = rm(slot, op); if (ok) { EC.buy.remove = (EC.buy.remove || 0) + 1; EC.spent += G.CFG.RUN.price.remove; } return ok; };
-    const sm = O.smash; O.smash = (slot, op) => { const ok = sm(slot, op); if (ok) GM.smash++; return ok; };
-    O.rest = (slot, op) => { const ok = rs(slot, op); if (ok) { FZ.rest[op.v]++; if (op.v === 'fuse') { FZ.at.rest++; col(op); } } return ok; }; }
+      if (ok) { const k = it.k + (it.by ? '(別人賣的)' : ''); EC.buy[k] = (EC.buy[k] || 0) + 1; EC.spent += it.cost; } return ok; };
+    O.sellBoost = (slot, op) => { const ok = sl(slot, op); if (ok) EC.sell++; return ok; };
+    O.rest = (slot, op) => { const ok = rs(slot, op); if (ok) FZ[op.v]++; return ok; }; }
   if (args.elite) for (const F of G.CFG.FLOORS) F.elites = [args.elite];
-  if (BOOST) G.CFG.BOOST.chars = BOOST;
   G.__build = BUILD ? makeBuild(G, BUILD) : G.runAuto;
   G.worldStart(TEAM.map((c, i) => ({ slot: i + 1, name: c, char: c })));
   if (GROWTH) for (const p of W.players) { growAt[p.slot] = 0; growRec(G, p.slot, 0); }
@@ -104,7 +96,7 @@ for (let g = 0; g < N; g++) {
     if (!Object.keys(ARM_LINE).length) for (const f of ['sim.js', 'floor.js']) require('fs').readFileSync(require('path').join(__dirname, '..', 'js', f), 'utf8').split('\n').forEach((l, i) => {
       const k = `${f}:${i + 1}`;
       if (/downArmor/.test(l) && /armor =/.test(l)) ARM_LINE[k] = '倒地加甲（合成 防禦＋幫隊友）'; else if (/plate:/.test(l)) ARM_LINE[k] = '上甲（特性）'; else if (/passArmor/.test(l) && /armor =/.test(l)) ARM_LINE[k] = '穿過隊友（合成）';
-      else if (/armorPer/.test(l)) ARM_LINE[k] = '神官光盾'; else if (/R0\.armor/.test(l)) ARM_LINE[k] = '戰吼（右鍵升級）'; else if (/function gemArmor/.test(l)) ARM_LINE[k] = '開打護甲寶石';
+      else if (/armorPer/.test(l)) ARM_LINE[k] = '神官光盾'; else if (/R0\.armor/.test(l)) ARM_LINE[k] = '戰吼（右鍵升級）'; 
       if (/p\.dashT = D\.time/.test(l)) INV_LINE[k] = '衝刺'; else if (/p\.dInv = Math\.max\(p\.dInv, dur \+ 0\.1\)/.test(l)) INV_LINE[k] = '右鍵衝過去'; else if (/^\s*lunge:/.test(l)) INV_LINE[k] = '突進（特性）';
       else if (/^\s*parry:/.test(l)) INV_LINE[k] = '撥刀（特性）'; else if (/begin: \(p, d\) => \{ p\.dInv/.test(l)) INV_LINE[k] = '架勢起手'; else if (/guardNext = 0/.test(l)) INV_LINE[k] = '反擊架式（遺物）';
       if (/hitEnemy\(e, dmg, by, \{ stun, heavy/.test(l)) HIT_LINE[k] = '把怪撞到牆'; else if (/hitEnemy\(e, n \* per/.test(l)) HIT_LINE[k] = '右鍵引爆毒'; else if (/L\.dmg \+ extra/.test(l)) HIT_LINE[k] = '丟的瓶子落地';
@@ -151,9 +143,8 @@ for (let g = 0; g < N; g++) {
     W.__chainSync();
     for (const c of W.tele) if (c.r === 115 && !TELE0[c.id]) { TELE0[c.id] = {}; for (const q of W.players) TELE0[c.id][q.slot] = Math.round(Math.hypot(c.x - q.x, c.y - q.y)); }   // 鑽地的圈出現那一刻人在哪
     for (const p of W.players) {   // 換房間：記上一間打完幾輪
-      const L = p.lapS = p.lapS || { room: p.room, laps: 0, t: 0, full: false };
-      if (L.room !== p.room) { const k = Run.rooms[L.room] && Run.rooms[L.room].kind; if (FIGHT_KINDS.includes(k)) roomLaps.push(p.cstat.laps - L.laps); Object.assign(L, { room: p.room, laps: p.cstat.laps, t: W.t, full: false }); }
-      if (!L.full && p.lapR >= G.CFG.LAP.redMax) { L.full = true; redFull.push(W.t - L.t); }
+      const L = p.lapS = p.lapS || { room: p.room, laps: 0 };
+      if (L.room !== p.room) { const k = Run.rooms[L.room] && Run.rooms[L.room].kind; if (FIGHT_KINDS.includes(k)) roomLaps.push(p.cstat.laps - L.laps); Object.assign(L, { room: p.room, laps: p.cstat.laps }); }
     }
     const fr0 = W.room != null ? G.fightRoom() : null, hk = fr0 && HARD[fr0.kind] && !G.flowDone(fr0) ? fr0.kind : null, tk0 = hk ? W.players.reduce((v, q) => v + W.stats[q.slot].taken, 0) : 0;
     G.worldUpdate(DT); t += DT; stat(DT);
@@ -178,14 +169,9 @@ for (let g = 0; g < N; g++) {
   ends.push(W.result ? `${W.result.floor + 1}層` : '超時');
   for (const p of W.players) {
     dpsAdd(p.char, 'end', G.vm('deckLap')(p.slot).dps);
-    const st = W.stats[p.slot], C = p.cstat, gc = G.vm('gemCount')(p.slot);
+    const st = W.stats[p.slot], C = p.cstat;
     EC.gold.push(Run.gold[p.slot] || 0); EC.relics.push(Run.relics[p.slot].length);
-    GM.got.push(gc.bag + gc.on); GM.on.push(gc.on); GM.lit.push(gc.lit); GM.bag.push(gc.bag);
-    for (const c of G.vm('deckOf')(p.slot)) for (const f of c.fu || []) if (f.g && f.g.length === 2) { const P = G.vm('gemPair')(f.g[0], f.g[1]); if (P.same) GM.same++; else GM.combo[P.combo.k] = (GM.combo[P.combo.k] || 0) + 1; }
-    CS.combos += C.combos; CS.cards += C.cards; CS.blueDash += C.blueDash; ymax = Math.max(ymax, st.ymax || 0);
-    for (const k in C.seams) CS.seams[k] += C.seams[k];
-    for (const k in C.brk) CS.brk[k] += C.brk[k];
-    for (const k in C.endCol) CS.endCol[k] = (CS.endCol[k] || 0) + C.endCol[k];
+    CS.combos += C.combos; CS.cards += C.cards;
     taken[p.char] = (taken[p.char] || 0) + st.taken; dmg[p.char] = (dmg[p.char] || 0) + st.dmg; assist[p.char] = (assist[p.char] || 0) + st.assist;
     const cr = crit[p.char] = crit[p.char] || { room: { all: 0, crit: 0, src: {} }, boss: { all: 0, crit: 0, src: {} } };   // 爆擊：一般房、王戰分開，照破綻來源
     for (const k of ['room', 'boss']) { cr[k].all += st.crit[k].all; cr[k].crit += st.crit[k].crit; for (const s in st.crit[k].src) cr[k].src[s] = (cr[k].src[s] || 0) + st.crit[k].src[s]; }
@@ -246,14 +232,12 @@ for (const [ch, R] of Object.entries(RALLY)) console.log(`接力的連擊（${ch
 console.log('每局平均傷害：' + Object.keys(dmg).map(k => `${k} ${(dmg[k] / N).toFixed(0)}（幫隊友多打 ${(assist[k] / N).toFixed(0)}，受傷 ${(taken[k] / N).toFixed(0)}，倒地 ${(downs[k] / N).toFixed(1)}${heal[k] ? `，祈禱回血 ${(heal[k] / N).toFixed(0)}` : ''}）`).join('、'));
 STAT.print(N, G0);
 const avg = a => (a.length ? (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1) : '－');
-console.log(`一招：平均 ${(CS.cards / Math.max(1, CS.combos)).toFixed(2)} 張（${CS.combos} 招）；接縫 紅 ${CS.seams.R}、藍 ${CS.seams.B}、黃 ${CS.seams.Y}；斷招 衝刺 ${CS.brk.dash}、右鍵 ${CS.brk.rmb}；藍的喘裡衝刺 ${CS.blueDash}；黃一組最大的一個數字 ${Math.round(ymax)}`);
-console.log(`打完一輪：每間打架的房平均 ${avg(roomLaps)} 輪（${roomLaps.length} 間）；紅的層數疊滿平均 ${avg(redFull)} 秒（${redFull.length} 次）；最後一張右頭 ${['R', 'B', 'Y', '-'].map(k => `${{ R: '紅', B: '藍', Y: '黃', '-': '空白' }[k]} ${CS.endCol[k] || 0}`).join('、')}`);
-console.log(`休息：回血 ${FZ.rest.heal}、刪牌 ${FZ.rest.remove}、融合 ${FZ.rest.fuse}；融合 ${FZ.at.fusion + FZ.at.rest} 次（融合台 ${FZ.at.fusion}、休息 ${FZ.at.rest}），接法 紅 ${FZ.col.R}、藍 ${FZ.col.B}、黃 ${FZ.col.Y}、特別配方 ${FZ.col.rc}`);
-console.log(`寶石（每人每局平均）：手上 ${avg(GM.got)}（寶石欄＋孔裡）、嵌上 ${avg(GM.on)}、亮 ${avg(GM.lit)}、寶石欄剩 ${avg(GM.bag)}；敲碎一共 ${GM.smash} 顆`);
-console.log(`寶石合成（全部局最後的牌組）：同一類 ${GM.same}、新效果 ${Object.entries(GM.combo).map(([k, n]) => `${k} ${n}`).join('、') || '無'}`);
+console.log(`出招 ${CS.combos} 次`);
+console.log(`打完一輪：每間打架的房平均 ${avg(roomLaps)} 輪（${roomLaps.length} 間）`);
+console.log(`休息：回血 ${FZ.heal}、染一邊 ${FZ.dye}`);
 { const n = EC.gold.length || 1, f = o => Object.entries(o).map(([k, v]) => `${k} ${v}`).join('、') || '無';
-  console.log(`升級：每局平均 ${avg(EC.lv)} 次（${EC.lv.join(' ')}）；三選一出現 ${f(EC.shown)}；選了 ${f(EC.chose)}；強化一共 ${EC.upg} 次`);
+  console.log(`升級：每局平均 ${avg(EC.lv)} 次（${EC.lv.join(' ')}）`);
 if (GROWTH) { const L = Math.max(...Object.values(GROW).map(R => R.length)), cell = a => a && a.length ? (a.reduce((x, y) => x + y, 0) / a.length).toFixed(0).padStart(4) + `(${a.length})` : '    －   ';
   console.log(`成長（整副牌每秒傷害，deckLap；欄＝第幾次升級選完，0＝開局；括號＝幾筆）：\n  角色     ` + [...Array(L).keys()].map(i => String(i).padStart(4) + '     ').join(''));
   for (const [ch, R] of Object.entries(GROW)) console.log('  ' + ch.padEnd(8) + [...Array(L).keys()].map(i => cell(R[i])).join(' ')); }
-  console.log(`商店：買了 ${f(EC.buy)}；賣寶石 ${EC.sell} 顆；每人每局花 ${(EC.spent / n).toFixed(1)}、最後剩 ${avg(EC.gold)} 金幣（收入約 ${((EC.spent + EC.gold.reduce((a, b) => a + b, 0)) / n).toFixed(1)}）；遺物每人 ${avg(EC.relics)} 個；密室抽到（最後那層）${f(EC.prize)}`); }
+  console.log(`商店：買了 ${f(EC.buy)}；賣強化 ${EC.sell} 張；每人每局花 ${(EC.spent / n).toFixed(1)}、最後剩 ${avg(EC.gold)} 金幣（收入約 ${((EC.spent + EC.gold.reduce((a, b) => a + b, 0)) / n).toFixed(1)}）；遺物每人 ${avg(EC.relics)} 個；密室抽到（最後那層）${f(EC.prize)}`); }

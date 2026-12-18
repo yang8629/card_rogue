@@ -1,6 +1,6 @@
 // DECKSTRIKE · cards.js：牌（主要玩法：普攻連段＝一副牌，見 docs/設計方向.md）
 //   一張牌＝一刀：形狀（打哪裡）＋特性（多做的一件事，都是動作，不是純數值）。
-//   每按一下左鍵從自己的牌堆翻一張（自己電腦算，p.pile），這一刀就是那張牌。戰鬥外加牌、刪牌、融合（floor.js 的 RUN_OPS）。
+//   每按一下左鍵從自己的牌堆翻一張（自己電腦算，p.pile），這一刀就是那張牌。戰鬥外排招式牌和強化牌（下面「招式牌＋強化牌」、floor.js 的 RUN_OPS）。
 //   每人的牌組存在 Run.decks[slot]（房主是正本、廣播給大家）；招式代號（送給房主的 key）：
 //     c<牌的編號>（牌組裡那張）、
 //     後面接 .p<第幾段>（打中後再出手的部分：轉一圈、飛出去、多打一次、三段）、~<0-4>（蓄力幾格）、! 收尾、* 重箭、^ 先手、% 架勢反擊
@@ -22,9 +22,9 @@ const SHAPES = {
 const MELEE = ['fan', 'line', 'ring', 'circle'], ALL = MELEE.concat(['lob']);
 
 // ---------- 特性 ----------
-//   on：哪些形狀能有（融合時不合的特性不會加上去）；text(d)：說明（d＝這張牌的招式資料）
+//   on：哪些形狀能有；text(d)：說明（d＝這張牌的招式資料）
 //   mod(d)：改這一刀；part(d)：打中後再出手的一段（d.parts）；parry：自己電腦做的無敵（stepPlayer）
-//   special：只有特別配方融得出來；col：畫面上的顏色（卡片的徽章、角色旁邊的下一刀）
+//   col：畫面上的顏色（卡片的徽章、角色旁邊的下一刀）
 //   needs(角色)：這個角色用得上才有意義（例：清空要牌池裡有連擊）；角色牌池的牌不能有用不上的特性（tests/cards.js 擋）
 const status = d => { const o = {}; for (const k of ['vuln', 'weak', 'poison', 'chill', 'shock', 'ignoreShield']) if (d[k]) o[k] = d[k]; return o; };
 const flyPart = (d, dirs) => Object.assign({ shape: 'fly', range: K.flyLen, width: K.flyW, dmg: Math.round(d.dmg * K.flyDmg), dirs, at: 0, dur: K.flyLen / K.flySpeed, hitStop: 0 }, status(d));
@@ -53,8 +53,6 @@ const TRAITS = {
     part(d) { const c = Object.assign({}, d, { dmg: Math.round(d.dmg * K.twiceDmg), at: K.twiceAt, hitAt: 0, parts: [], step: 0, parry: 0 }); delete c.tr; d.parts.push(c); } },
   parry: { name: '格擋', col: '#cfe4ff', on: ALL, text: () => `出手 ${K.parry} 秒無敵`, mod(d) { d.parry = K.parry; } },
   vuln: { name: '易傷', col: '#ffb14a', on: ALL, text: () => `易傷 ${K.vuln} 秒`, mod(d) { d.vuln = Math.max(d.vuln || 0, K.vuln); } },
-  boomerang: { name: '迴旋鏢', col: '#ffd84d', special: 1, on: MELEE, text: () => `刀光飛 ${K.flyLen} 再飛回，來回各打一次`,
-    part(d) { d.parts.push(flyPart(d, flyDirs(d))); d.parts.push(Object.assign(flyPart(d, flyDirs(d)), { at: K.backAt, back: 1 })); } },
   // 代價（不扣血，可以靠操作躲掉）：比較痛，但出完要停一下／自己變脆／把存的連擊丟掉
   stiff: { name: '硬直', col: '#c08a5a', on: ALL, text: () => `傷害 ×${K.cost}；打完硬直 ${K.stiff} 秒，衝刺可取消`, mod(d) { d.dmg = Math.round(d.dmg * K.cost); d.stiff = K.stiff; d.dur += K.stiff; d.cancel = d.dur; } },
   expose: { name: '空門', col: '#ff6a8a', on: ALL, text: () => `傷害 ×${K.cost}；出手後 ${K.expose} 秒受傷 ×${K.exposeMul}`, mod(d) { d.dmg = Math.round(d.dmg * K.cost); d.expose = K.expose; } },
@@ -78,11 +76,10 @@ const TRAITS = {
   discharge: { name: '放電', col: '#c8a6ff', on: ALL, text: () => `打中帶電怪：電跳到 ${K.dischargeR} 內所有帶電怪，各受這一下傷害，電用掉`, mod(d) { d.release = 'shock'; }, needs: C => C.pool.some(id => CARDS[id].shock) },
   spread: { name: '擴散', col: '#8cff5a', on: ALL, text: () => `打中中毒怪：一半的毒傳給 ${K.spreadR} 內的怪`, mod(d) { d.release = 'poison'; }, needs: C => C.pool.some(id => CARDS[id].poison) },
   shatter: { name: '碎冰', col: '#9ee6ff', on: ALL, text: () => `打中冰冷怪：冰碎掉，${K.shatterR} 內每層 ${K.shatterPer} 傷害，凍住算滿層`, mod(d) { d.release = 'chill'; }, needs: C => C.pool.some(id => CARDS[id].chill) },
-  fan3: { name: '千刃', col: '#ffd84d', special: 1, on: MELEE, text: () => `三道刀光散開飛出`, part(d) { d.parts.push(flyPart(d, [-K.fan3, 0, K.fan3])); } },
 };
-const TRAIT_IDS = Object.keys(TRAITS).filter(t => !TRAITS[t].special);
+const TRAIT_IDS = Object.keys(TRAITS);
 
-// ---------- 出招方式（牌本身的，跟形狀一樣：融合時跟著主牌，不能融到別張） ----------
+// ---------- 出招方式（牌本身的，跟形狀一樣） ----------
 //   按法和節奏不一樣：hold 蓄力（按住越久越大，放開才出）、tri 三段（一張牌快速三下，第三下重擊）、lunge 突進（人衝過去砍）、
 //   stance 架勢（先擺姿勢，這段時間被打到 → 馬上反擊、傷害加倍；沒被打就照常砍）、mine 埋設（丟到地上，過一下才炸）
 //   自己電腦做的（蓄多久、擺架勢）在 sim.js 的 startCard／stepAct；房主只看招式代號（~ 蓄力格數、% 反擊）
@@ -176,7 +173,7 @@ const CARDS = {
   shieldup: { name: '架盾反擊', mode: 'stance', shape: 'fan', dmg: 18, range: 84, arc: 2.2, dur: 0.3, hitAt: 0.06, cancel: 0.24, kb: 160, hitStop: 0.07, tr: [], feel: '擺好架勢等怪打過來' },
   maul: { name: '重錘', mode: 'hold', shape: 'ring', dmg: 20, range: 110, dur: 0.4, hitAt: 0.12, cancel: 0.36, cd: 0.4, kb: 200, hitStop: 0.08, heavy: 1, tr: ['stiff'], feel: '蓄滿砸一圈，砸完站著' },
   wrath: { name: '怒擊', shape: 'fan', dmg: 16, range: 80, arc: 2.0, dur: 0.34, hitAt: 0.11, cancel: 0.55, kb: 120, hitStop: 0.08, heavy: 1, tr: ['expose'], feel: '很痛，但出手後被打多扣' },
-  // 墓碑是這張牌本身的（不是特性，融合給不了別張）
+  // 墓碑是這張牌本身的（不是特性）
   rift: { name: '裂碑', shape: 'line', fx: ['stone'], dmg: 18, range: 260, width: 20, dur: 0.46, hitAt: 0.14, cancel: 0.5, cd: 0.2, hitStop: 0.05, tr: [], feel: '地上裂一條線，盡頭冒出墓碑' },
   bash: { name: '盾擊', shape: 'fan', dmg: 16, range: 72, arc: 1.9, dur: 0.34, hitAt: 0.1, cancel: 0.5, stun: 0.45, kb: 260, breakShield: 1, hitStop: 0.06, tr: [], feel: '破盾、打暈' },
   shove: { name: '盾推', shape: 'fan', dmg: 14, range: 92, arc: 2.4, dur: 0.4, hitAt: 0.14, cancel: 0.55, breakShield: 1, hitStop: 0.06, heavy: 1, tr: ['knock'], feel: '把一排推開' },
@@ -206,71 +203,18 @@ const CARDS = {
   backecho: { name: '倒影', share: 1, shape: 'copy', copy: -1, back: 1, dur: 0.42, tr: [], feel: '前面那張往背後再出一次' },
 };
 
-// ---------- 骨牌接法：每張牌左右兩端的顏色（左右兩個字，- 空白）----------
-//   哪一端有顏色照這張表；起始牌組照表上的顏色，獎勵、商店拿到的每一端重新隨機抽（rollEnds）
-//   有出招方式的牌（蓄力、突進、架勢、三段）只能當一串的開頭：左端空白。沒寫的兩端空白（基本牌、追身、埋設、搭箭、齊射）
-const ENDS = {
-  toss: '-R', stepcut: '-Y', parry: '-Y', pounce: '-Y', swat: '-Y', upper: 'R-', flurry: 'Y-', arcslash: 'Y-', relay: 'Y-', loadcut: 'Y-',
-  zap: 'YY', thrust: 'BR', double: 'BR', storm: 'RB', whirl: 'RB',
-  bigcharge: '-B', tricut: '-B', quake: '-R', heavy: 'B-', gload: 'B-', allin: 'BB',
-  bigvial: '-R', signal: '-R', pullvial: '-R', knife: 'R-', fog: 'R-', primer: 'R-', plague: 'R-',
-  aimshot: '-R', scatter: '-R', backshot: '-R', bowcharge: '-R', quickdraw: '-R', frost: '-R',
-  icebloom: 'R-', twinshot: 'B-', relayshot: 'B-', icicle: 'B-', icebreak: 'B-', loadshot: 'B-', frostring: 'RB', pinshot: 'BR',
-  shieldup: '-B', maul: '-B', rift: '-R', shove: 'B-', wall: 'B-', crush: 'B-', wrath: 'B-', loadbash: 'B-', charge: '-R', spinshield: 'RB',
-  judge: '-B', smite: '-R', clamp: 'B-', bigwrench: 'B-', loadstaff: 'B-', bind: 'R-', sanct: 'R-', scan: 'RB',
-  spade: '-R', dirt: '-R', trench: '-R', pitline: '-R', smash: 'R-', pitdig: 'R-', lspade: 'R-', dspade: 'B-', stomp: 'RB',
-  echo: 'RR', mirror: 'BB', backecho: 'YY',
-};
-// 三種接法＝三種節奏（一招裡兩下之間怎麼接：sim.js 的 combo）
-//   col 牌邊的顏色（壓低、跟牌框同一套）、fx 戰鬥中跳字的顏色（亮，地板上看得到）、fuse 融合時副牌怎麼接
+// ---------- 兩邊的顏色：招式牌、強化牌都把左右顏色寫在 c.e，相鄰兩張前一張右邊和後一張左邊同色＝接上（joins）----------
+//   col 牌邊的顏色（壓低、跟牌框同一套）
 const LINKS = {
-  R: { name: '推進', col: '#b4472f', fx: '#ff7a52', text: '下一張馬上出，自動朝剛打中的怪', fuse: '馬上接著出、朝打中的怪' },
-  B: { name: '換位', col: '#3c6fa8', fx: '#6aa8ff', text: '中間可以衝刺、按右鍵，不會斷', fuse: '中間可以衝刺、按右鍵' },
-  Y: { name: '同時', col: '#c39331', fx: '#ffcf4d', text: '接起來的一組同一下出', fuse: '同一下出' },
+  R: { name: '紅', col: '#b4472f' },
+  B: { name: '藍', col: '#3c6fa8' },
+  Y: { name: '黃', col: '#c39331' },
 };
-// 兩端的小形狀（還沒有牌有）：同色接上、形狀也對上＝額外獎勵，效果寫在 sim.js 的 LINK_BONUS。id → 左右兩個字（- 沒有）
-const END_MARKS = {};
-// 一張牌現在的兩端 [左, 右]：翻面（c.fl）、倒轉那一輪（rev）都會左右對調；拿牌時出了變化的牌用自己的（c.e，見 END_VARIANTS）
-function cardEnds(c, rev, T = ENDS) {
-  const e = T === ENDS && c.e ? c.e : T[c.id] || '--';
-  return !!c.fl !== !!rev ? [e[1], e[0]] : [e[0], e[1]];
-}
-// 前一張的右端和後一張的左端對得上就接，回傳接上的字（顏色：ENDS；形狀：END_MARKS）
-//   一端可以是：- 空白、一個顏色、W 白端（接什麼都可以）
-function linkCol(a, b, rev, T = ENDS) {
-  return endMatch(cardEnds(a, rev, T)[1], cardEnds(b, rev, T)[0]);
-}
-function endMatch(r, l) {
-  if (r === '-' || l === '-') return null;
-  if (r === 'W' && l === 'W') return END_WW;
-  if (r === 'W') return l;
-  if (l === 'W') return r;
-  return r === l ? r : null;
-}
-const END_WW = 'R';   // 兩個白端碰在一起：照紅接
-// 拿牌時少見的變化（抽完顏色後再有 CFG.DECK.variant 的機會出一種；起始牌組沒有）：只改有顏色的那幾端，空白的不動
-//   （有出招方式的牌左端一定空白，見 ENDS 上面）。ok：這張牌能不能出這種；roll：回傳新的兩端 [左, 右]
 const END_COLS = Object.keys(LINKS);
-const END_VARIANTS = {
-  white: { name: '白端', text: '一端白色，接什麼都可以', ok: e => e.some(k => k !== '-'),
-    roll: e => { e[pickEnd(e)] = 'W'; return e; } },
-};
-const pickEnd = e => pick([0, 1].filter(i => e[i] !== '-'));
-// 拿牌時抽兩端：有顏色的每一端隨機抽一色（空白的照舊），寫進牌（c.e）；再抽變化，抽到記是哪種（c.v，牌上標名字）
-function rollEnds(c) {
-  const e = [...(ENDS[c.id] || '--')].map(k => (k === '-' ? k : pick(END_COLS)));
-  if (e.every(k => k === '-')) return c;
-  c.e = e;
-  const L = Object.keys(END_VARIANTS).filter(v => END_VARIANTS[v].ok(e, c.id));
-  if (L.length && Math.random() < CFG.DECK.variant) { const v = pick(L); Object.assign(c, { e: END_VARIANTS[v].roll(e.slice()), v }); }
-  return c;
-}
-// 一端的說明（牌組面板的滑鼠提示）
-const linkName = col => LINKS[col].name;
-const endName = e => e === '-' ? '空白' : e === 'W' ? '白' : linkName(e);
-const endTip = k => k === 'W' ? '白：接什麼都可以' : `${LINKS[k].name}：${LINKS[k].text}`;
+const cardEnds = c => (c && c.e) || ['-', '-'];
+const endName = e => (LINKS[e] ? LINKS[e].name : '空白');
 
-// ---------- 牌自己的效果（不是特性：融合給不了別張；行為在 sim.js 的 CARD_FX，同一個名字）：說明 ----------
+// ---------- 牌自己的效果（不是特性；行為在 sim.js 的 CARD_FX，同一個名字）：說明 ----------
 const CARD_OWN = {
   swing: { text: () => '鏟上有怪：拿牠掄一圈，牠也受傷' },
   smash: { text: () => '鏟上有怪：砸在圈中間' },
@@ -278,23 +222,16 @@ const CARD_OWN = {
   stone: { text: () => `盡頭立墓碑 ${K.stoneLife} 秒、最多 ${K.stoneMax} 塊：擋怪擋子彈，衝撞撞碑震一圈` },
 };
 
-// ---------- 特別配方：特定兩張融出有名字的招（拿掉 drop 這個特性、換成 add） ----------
-const RECIPES = {
-  boomerang: { name: '迴旋鏢', cards: ['whirl', 'toss'], drop: 'fly', add: 'boomerang' },
-  fan3: { name: '千刃', cards: ['double', 'toss'], drop: 'fly', add: 'fan3' },
-};
-
 // ---------- 一張牌的招式資料（照形狀＋特性算，快取） ----------
 //   牌 c = { u 編號, id 種類, tr 特性, rc 特別配方, fu 融進來的副牌 [{ id, tr }]（招式代號 c編號+第幾段） }
 const defCache = new Map();
 const hasFx = (d, f) => !!d && !!d.fx && d.fx.includes(f);
 function cardDef(c) {
-  const ck = c.id + '|' + c.tr.join(',') + '|' + (c.pw || 0);
+  const ck = c.id + '|' + c.tr.join(',');
   if (defCache.has(ck)) return defCache.get(ck);
   const d = JSON.parse(JSON.stringify(CARDS[c.id]));
   delete d.feel; delete d.name;
   Object.assign(d, SHAPES[d.shape].fix);
-  if (c.pw) d.dmg = Math.round(d.dmg * (1 + CFG.RUN.upg.per * c.pw));   // 強化（每段自己的次數）：先加，蓄力、重箭這些倍率再乘上去
   d.tr = c.tr.slice(); d.parts = [];
   d.fx = [...new Set([d.mode, ...(d.fx || []), ...c.tr].filter(Boolean))];   // 效果名單：sim.js 的 CARD_FX 照名字跑（牌的底層）
   if (d.mode) MODES[d.mode].mod(d);   // 出招方式先算（三段的後兩下照特性改完之前的傷害，下面的特性再各自改）
@@ -322,21 +259,13 @@ const swingDef = (d, n) => Object.assign({}, d, { shape: 'ring', arc: Math.PI * 
 const volleyDef = (d, n) => Object.assign({}, d, { dirs: (d.dirs || [0]).flatMap(o => Array.from({ length: n + 1 }, (_, i) => o + (i - n / 2) * K.volleySpread)), nocked: n });
 const heavyDef = d => Object.assign({}, d, { dmg: Math.round(d.dmg * K.heavyMul), kb: Math.max(d.kb || 0, K.kb), stun: Math.max(d.stun || 0, K.kbStun), heavy: 1 });
 
-// 強化：融好的牌每一段各記自己的次數（c.pw、fu[].pw）；還有一段沒滿就能再強化，強化一次＝每段 +1（滿的不加）
-const segsOf = c => [c, ...(c.fu || [])];
-const canUpg = c => !!c && segsOf(c).some(f => (f.pw || 0) < CFG.RUN.upg.max && CARDS[f.id].dmg > 0 && !CARDS[f.id].copy);
-function upgCard(c) {
-  if (!canUpg(c)) return false;
-  for (const f of segsOf(c)) if ((f.pw || 0) < CFG.RUN.upg.max && CARDS[f.id].dmg > 0) f.pw = (f.pw || 0) + 1;
-  return true;
-}
 // 這個人牌組裡的某一張
 const deckOf = slot => (Array.isArray(slot) ? slot : (Run.decks && Run.decks[slot]) || []);   // slot 也可以直接給一副牌（還沒開局：選角畫面的起始牌組）
 const findCard = (slot, u) => deckOf(slot).find(c => c.u === u) || null;
 const baseCard = id => ({ u: 0, id, tr: CARDS[id].tr.slice() });
 
 // 招式代號 → 招式資料（自己電腦和房主用同一個算法）
-const KEY_RE = /^c(\d+)(?:\+(\d))?(?:\.p(\d+))?(?:~([0-4]))?([!*^%&<]*)(?:#(\d))?(\.q)?$/;   // +n 融進來的第幾段；~ 蓄力幾格；! 收尾、* 重箭、^ 先手、% 架勢反擊、& 翻滾完的箭、< 打向背後（倒影）；#n 齊射時搭著幾支、掄擊時鏟子上那隻多大；.q 裂地（強化）炸的那一下
+const KEY_RE = /^c(\d+)(?:\.p(\d+))?(?:~([0-4]))?([!*^%&<]*)(?:#(\d))?(\.q)?$/;   // ~ 蓄力幾格；! 收尾、* 重箭、^ 先手、% 架勢反擊、& 翻滾完的箭、< 打向背後（倒影）；#n 齊射時搭著幾支、掄擊時鏟子上那隻多大；.q 裂地（強化）炸的那一下
 function moveDef(p, key) {
   if (!p || typeof key !== 'string') return null;
   const rk = /^rmb(?:#(\d))?$/.exec(key);
@@ -345,22 +274,20 @@ function moveDef(p, key) {
   if (!m) return null;
   const c = findCard(p.slot, +m[1]);
   if (!c) return null;
-  const f = m[2] != null ? (c.fu || [])[+m[2]] : c;
-  if (!f) return null;
-  const B = boostOn(p.slot) && m[2] == null ? boostsOf(p.slot, c.u) : null, d = B ? boostDef(cardDef(f), B) : cardDef(f);
-  const Q = x => (m[7] == null ? x : x && x.bst && x.bst.quake ? quakeDef(x) : null);
-  if (m[3] != null) return Q(d.parts[+m[3]] || null);
+  const d = boostDef(cardDef(c), boostsOf(p.slot, c.u));
+  const Q = x => (m[6] == null ? x : x && x.bst && x.bst.quake ? quakeDef(x) : null);
+  if (m[2] != null) return Q(d.parts[+m[2]] || null);
   let out = d;
-  if (m[4] != null) out = holdDef(out, +m[4]);   // 蓄力、架勢反擊：黃的一組整組共用，組裡每張都可以帶
-  if (m[5].includes('^')) { if (!hasFx(d, 'lead')) return null; out = leadDef(out); }
-  if (m[5].includes('%')) out = counterDef(out);
-  if (m[5].includes('*')) out = heavyDef(out);
-  if (m[5].includes('!')) out = bigDef(out);
-  if (m[5].includes('<')) { if (!deckOf(p.slot).some(x => CARDS[x.id].back)) return null; out = Object.assign({}, out, { back: 1 }); }
-  const amp = (m[5].match(/&/g) || []).length;   // 翻滾完的箭：& 的個數－1＝那次翻滾用掉幾層蓄右鍵
+  if (m[3] != null) out = holdDef(out, +m[3]);
+  if (m[4].includes('^')) { if (!hasFx(d, 'lead')) return null; out = leadDef(out); }
+  if (m[4].includes('%')) out = counterDef(out);
+  if (m[4].includes('*')) out = heavyDef(out);
+  if (m[4].includes('!')) out = bigDef(out);
+  if (m[4].includes('<')) { if (!deckOf(p.slot).some(x => CARDS[x.id].back)) return null; out = Object.assign({}, out, { back: 1 }); }
+  const amp = (m[4].match(/&/g) || []).length;   // 翻滾完的箭：& 的個數－1＝那次翻滾用掉幾層蓄右鍵
   if (amp) { const rb = rmbDef(p, Math.min(K.loadMax, amp - 1)); if (!rb.keep || !d.shot) return null; out = rolledDef(out, rb); }
-  if (m[6] != null) {
-    const n = +m[6];
+  if (m[5] != null) {
+    const n = +m[5];
     if (hasFx(d, 'volley') && n >= 1 && n <= K.nockMax) out = volleyDef(out, n);
     else if (hasFx(d, 'swing') && n >= 1) out = swingDef(out, n);
     else return null;
@@ -373,7 +300,7 @@ const SHARED_CARDS = Object.keys(CARDS).filter(id => CARDS[id].share);
 // 只有多人才有用的牌（team：給隊友的；帶 team 特性＝接力）：單人（一局只有一個人）不出現在拿牌、商店、獎勵
 const soloRun = () => Run.order.length === 1;
 const teamCard = id => !!(CARDS[id].team || CARDS[id].tr.some(t => TRAITS[t] && TRAITS[t].team));
-const cardName = c => (c.rc ? RECIPES[c.rc].name : CARDS[c.id].name) + (c.fu || []).map(f => '＋' + CARDS[f.id].name).join('');
+const cardName = c => CARDS[c.id].name;
 const traitNames = c => c.tr.map(t => TRAITS[t].name);
 // 照順序讀就是這一刀：打哪裡、多痛 → 上什麼狀態 → 這張自己的效果 → 怎麼出 → 特性 → 出完要多等
 function cardText(c) {
@@ -388,111 +315,27 @@ function cardText(c) {
   if (d.mode) out.push(`${MODES[d.mode].name}：${MODES[d.mode].text(d)}`);
   for (const t of c.tr) out.push(`${TRAITS[t].name}：${TRAITS[t].text(d)}`);
   if (d.cd) out.push(`出完等 ${d.cd} 秒`);
-  for (const f of c.fu || []) out.push(`${LINKS[f.col].name}（${LINKS[f.col].fuse}）接${CARDS[f.id].name}：${cardText({ id: f.id, tr: f.tr })}`);
   return out.join('；');
 }
 
-// ---------- 融合 ----------
-//   兩張牌永久接成一張，接法紅／藍／黃自己選（不看兩頭顏色），裡面照一招的節奏出（sim.js 的 combo）；兩頭空白的基本牌也能融
-//   融好的牌左頭照主牌、右頭照副牌；副牌本身融過的照順序一起搬過來；沒有段數上限，融好的可以再融
-//   有出招方式（蓄力、架勢、突進、埋設）的副牌不能用紅接、黃的一組只能有一種出招方式（跟排在一起接上同一條規則，chainUp）
-//   特別配方：兩張剛好是配方的那兩種，照配方換特性（不接段、不選接法）
-//   回傳 { id, tr, rc, fu: [{ id, tr, col 跟上一段的接法 }], e 新的兩端（null：不變） }
-function fuseRecipe(main, subs) {
-  if (subs.length !== 1 || main.rc || main.id === subs[0].id) return null;
-  for (const [id, rcp] of Object.entries(RECIPES)) if (rcp.cards.includes(main.id) && rcp.cards.includes(subs[0].id) && TRAITS[rcp.add].on.includes(CARDS[main.id].shape)) return id;
-  return null;
-}
-function fuseResult(main, subs, col) {
-  const rc = fuseRecipe(main, subs);
-  if (rc) { const rcp = RECIPES[rc]; return { id: main.id, tr: [rcp.add, ...main.tr.filter(t => t !== rcp.drop)], rc, fu: main.fu || [], e: null }; }
-  const fu = (main.fu || []).map(f => Object.assign({}, f));
-  let right = cardEnds(main)[1], gl = gemsOf(main)[0], gr = gemsOf(main)[1];
-  // 寶石：前一張右頭、這張左頭的兩顆鎖進接縫那一段（兩顆就合成，js/gems.js）；左頭照主牌、右頭照最後一張副牌
-  for (const s of subs) { const seam = [gr, gemsOf(s)[0]].filter(Boolean); fu.push(Object.assign({ id: s.id, tr: s.tr.slice(), col }, seam.length ? { g: seam } : null, s.pw ? { pw: s.pw } : null), ...(s.fu || []).map(f => Object.assign({}, f))); right = cardEnds(s)[1]; gr = gemsOf(s)[1]; }   // 強化次數每段跟著自己
-  return { id: main.id, tr: main.tr.slice(), rc: main.rc || null, fu, e: [cardEnds(main)[0], right], g: gl || gr ? [gl, gr] : null };
-}
-// 融好的牌一路接下去，出招方式有沒有撞到（紅後面接蓄力這類、黃的一組兩種出招方式）
-function fuseModesOk(r) {
-  let mode = sharedMode(r);
-  for (const f of r.fu) {
-    const col = f.col, bm = sharedMode(f);
-    if (bm && (col === 'R' || (col === 'Y' && mode))) return false;
-    mode = col === 'Y' ? mode || bm : bm;
-  }
-  return true;
-}
-// 能不能融：照抄的牌不行、搭箭不能當主牌；配方不用選接法；其他要選一種接法（R／B／Y），出招方式不能撞
-function canFuse(main, subs, col) {
-  if (!main || !subs.length || subs.some(s => !s || s.u === main.u) || new Set(subs.map(s => s.u)).size !== subs.length) return false;
-  if ([main, ...subs].some(x => CARDS[x.id].copy) || hasFx(cardDef(main), 'nock')) return false;
-  if (fuseRecipe(main, subs)) return true;
-  return !!LINKS[col] && fuseModesOk(fuseResult(main, subs, col));
-}
-// 先幫忙選的接法：主牌右頭和副牌左頭對上的顏色（選得了才算）
-function fuseSuggest(main, sub) {
-  const col = endMatch(cardEnds(main)[1], cardEnds(sub)[0]);
-  return col && LINKS[col] && canFuse(main, [sub], col) ? col : null;
-}
-
 // ---------- 牌堆（自己電腦） ----------
-//   p.pile = [{ u, last, first, i, n }]：照牌組排的順序一張一張翻，翻完一輪接回第一張（每輪最後一張標 last，收尾用）；停手 CFG.DECK.reset 秒回到第一張（stepPlayer）
-//   牌組改了（排順序、翻面、拿牌、融合、刪牌）：從第一張重新開始（自己排的順序才對得上）
+//   p.pile = [{ u, last, first, i, n }]：照左鍵排的順序一張一張翻，翻完一輪接回第一張（每輪最後一張標 last，收尾用）；停手 CFG.DECK.reset 秒回到第一張（stepPlayer）
+//   左鍵排的招式改了：從第一張重新開始（自己排的順序才對得上）
 function fillPile(p, n) {
-  const deck = deckOf(p.slot), sig = deck.map(c => c.u + (c.fl ? '~' : '')).join();
+  const deck = deckOf(p.slot), sig = deck.map(c => c.u).join();
   if (p.pileSig !== sig) { resetPile(p); p.pileSig = sig; }
   if (!deck.length) return;
   while (p.pile.length < n) {
     const L = deck.map(c => ({ u: c.u, last: false, first: false }));
-    let rev = false;
-    if (hasRelic(p.slot, 'reverse')) { if (p.pileRev) { L.reverse(); rev = true; } p.pileRev = !p.pileRev; }
-    const extra = (hasRelic(p.slot, 'twin') ? 1 : 0) + (hasRelic(p.slot, 'grow') ? Math.min(CFG.DECK.growMax, p.laps || 0) : 0);
-    for (let i = 0; i < extra; i++) L.splice(1, 0, { u: L[0].u, last: false, first: false });
-    const M = boostOn(p.slot) ? L : chainUp(p.slot, L, rev);   // 招式牌＋強化牌：一張一招，接不接只管停不停（peekCards 的 link）
-    M[M.length - 1].last = true; M[0].first = true;
-    for (const x of M) x.rev = rev;
-    M.forEach((x, i) => { x.i = i; x.n = M.length; });   // 這一輪的第幾張、一輪幾張（畫面用；雙起手、增生會比牌組長，接成一串會比較短）
-    p.pile.push(...M);
+    if (hasRelic(p.slot, 'twin')) L.splice(1, 0, { u: L[0].u, last: false, first: false });
+    L[L.length - 1].last = true; L[0].first = true;
+    L.forEach((x, i) => { x.i = i; x.n = L.length; });   // 這一輪的第幾張、一輪幾張（畫面用；雙起手會比牌組長）
+    p.pile.push(...L);
   }
 }
-// 從第一張重新開始（停手、歸位）：倒轉也回到正著翻
-function resetPile(p) { p.pile = []; p.pileRev = false; p.owe = 0; }
-// 拿掉最上面一張；翻完一輪記一圈（增生用，換房間歸零）
-function takeTop(p) {
-  const x = p.pile.shift();
-  if (x && x.last) p.laps = (p.laps || 0) + 1;
-}
-// 接成一招：一輪從第一張往後看，前一張的右端和後一張的左端同色就接上（沒有張數上限）；一輪的最後一張不接下一輪
-//   接進來的那幾張（mu：[{ u, col 接上的顏色（一個字） }]）這一輪不再單獨翻。兩端看牌組裡那張自己的（照抄的牌照它自己的顏色）
-//   有出招方式的（蓄力、架勢、突進、埋設）不能接在紅後面（紅馬上出，沒時間）；黃的一組整組共用出招方式，一組只能有一種
-const playedCard = (slot, u) => { const c = findCard(slot, u); return c && CARDS[c.id].copy ? copyTarget(slot, c) : c; };
-// 融合的副牌：有出招方式、搭箭、追身的不行（它們的出手方式就是那張牌的玩法）
-const sharedMode = c => { const d = c && cardDef(c); return d && d.mode && d.mode !== 'tri' ? d.mode : null; };   // 三段只管自己那張
-function chainUp(slot, L, rev) {
-  const out = [];
-  for (let i = 0; i < L.length; i++) {
-    const x = L[i];
-    out.push(x);
-    if (!playedCard(slot, x.u)) continue;
-    let mode = sharedMode(playedCard(slot, x.u));   // 現在這一下（黃的一組）的出招方式
-    while (i + 1 < L.length) {
-      const a = findCard(slot, (x.mu ? x.mu[x.mu.length - 1] : x).u), b = findCard(slot, L[i + 1].u), m = a && b && a.u !== b.u && linkCol(a, b, rev), bc = b && playedCard(slot, b.u);
-      if (!m || !bc) break;
-      const col = m, bm = sharedMode(bc);
-      if (bm && (col === 'R' || (col === 'Y' && mode))) break;
-      mode = col === 'Y' ? mode || bm : bm;
-      (x.mu = x.mu || []).push({ u: b.u, col, bonus: linkCol(a, b, rev, END_MARKS) });
-      i++;
-    }
-  }
-  return out;
-}
-// 牌組面板：照牌組排的順序（不算遺物改的順序），第 i 張跟第 i+1 張接上的顏色（沒接上 null）；order：拖曳中還沒放下的順序（牌的 u）
-function deckLinks(slot, order) {
-  const D = order ? order.map(u => findCard(slot, u)).filter(Boolean) : deckOf(slot), out = D.map(() => null), at = new Map(D.map((c, i) => [c.u, i]));
-  for (const x of chainUp(slot, D.map(c => ({ u: c.u })), false)) for (const m of x.mu || []) out[at.get(m.u) - 1] = m.col;
-  return out;
-}
+// 從第一張重新開始（停手、歸位）
+function resetPile(p) { p.pile = []; p.owe = 0; }
+const takeTop = p => p.pile.shift();
 // 照抄的牌抄誰：照牌組排的位置往前（-1）或往後（1）找第一張不是照抄的；整副都是照抄的就沒有
 function copyTarget(slot, c) {
   const deck = deckOf(slot), dir = CARDS[c.id].copy, n = deck.length;
@@ -500,37 +343,17 @@ function copyTarget(slot, c) {
   for (let k = 1; k < n; k++) { const o = deck[((i + dir * k) % n + n) % n]; if (!CARDS[o.id].copy) return o; }
   return null;
 }
-// 接下來的幾招（預覽用、出招用）：[{ card, via 照抄的那張, key, links 接在後面的 [{ card, via, key, col 接上的顏色, bonus 形狀也對上 }], big 收尾, hv 重箭, ld 先手, last 一輪的最後一招,
-//   seq 照出手順序攤開的每一段 [{ key, col 跟前一段的接縫（第一段 null）, bonus }]（融好的牌裡面的段也攤開）, end 最後一張右頭的顏色（打完一輪的獎勵；空白、白 null） }]
-//   一下＝一段，或黃接起來的一組；先手看第一下、重箭看最後一下、收尾看一輪的最後一段
+// 接下來的幾招（預覽用、出招用）：[{ card 打出去的那張, via 照抄的那張, key, big 收尾, hv 重箭, ld 先手, last 一輪的最後一張, link 跟下一招接上（打完馬上出） }]
 function peekCards(p, n) {
   fillPile(p, n);
-  const out = [], LK = boostOn(p.slot) ? moveLinks(p.slot) : null;   // 招式牌＋強化牌：link＝這招跟下一招接上（打完馬上出），不給打完一輪的獎勵
+  const out = [], LK = moveLinks(p.slot);
   for (const x of p.pile) {
     if (out.length >= n) break;
-    const top = [x, ...(x.mu || [])].map((m, i) => { const own = findCard(p.slot, m.u), via = own && CARDS[own.id].copy ? own : null, c = via ? copyTarget(p.slot, via) : own;
-      return { own, via, card: c, col: i ? m.col : null, bonus: i ? m.bonus : null }; });
-    if (!top[0].card) { out.push({ card: null, via: top[0].via, links: [], key: null, seq: [], last: x.last }); continue; }
-    const seq = [];
-    for (const t of top) {
-      if (!t.card) break;
-      const back = t.via && CARDS[t.via.id].back ? '<' : '';
-      seq.push({ base: 'c' + t.card.u, back, def: cardDef(t.card), col: t.col, bonus: t.bonus, top: t });
-      let turn = back;   // 倒影照抄融好的牌：跟第一段同一下出（黃）的也打背後
-      (t.card.fu || []).forEach((f, j) => { if (f.col !== 'Y') turn = ''; seq.push({ base: `c${t.card.u}+${j}`, back: turn, def: cardDef(f), col: f.col, top: null }); });
-    }
-    let beat = 0;
-    for (const sg of seq) { if (sg.col && sg.col !== 'Y') beat++; sg.beat = beat; }
-    const big = x.last && hasRelic(p.slot, 'finale');
-    seq.forEach((sg, i) => {
-      sg.ld = sg.beat === 0 && hasFx(sg.def, 'lead'); sg.hv = sg.beat === beat && hasFx(sg.def, 'heavyshot'); sg.big = big && i === seq.length - 1;
-      sg.key = sg.base + (sg.ld ? '^' : '') + (sg.hv ? '*' : '') + (sg.big ? '!' : '') + sg.back;
-    });
-    const last = top.filter(t => t.card).pop().own, e = cardEnds(last, x.rev)[1];
-    const tops = seq.filter(sg => sg.top);
-    out.push({ card: top[0].card, via: top[0].via, key: tops[0].key, big: tops[0].big, hv: tops[0].hv, ld: tops[0].ld, last: x.last,
-      links: tops.slice(1).map(sg => ({ card: sg.top.card, via: sg.top.via, col: sg.col, bonus: sg.bonus, key: sg.key })),
-      seq: seq.map(sg => ({ key: sg.key, col: sg.col, bonus: sg.bonus })), end: LK || e === '-' || e === 'W' ? null : e[0], link: LK ? !x.last && !!LK[x.u] : undefined });
+    const own = findCard(p.slot, x.u), via = own && CARDS[own.id].copy ? own : null, c = via ? copyTarget(p.slot, via) : own;
+    if (!c) { out.push({ card: null, via, key: null, last: x.last }); continue; }
+    const def = cardDef(c), ld = hasFx(def, 'lead'), hv = hasFx(def, 'heavyshot'), big = x.last && hasRelic(p.slot, 'finale');
+    const key = 'c' + c.u + (ld ? '^' : '') + (hv ? '*' : '') + (big ? '!' : '') + (via && CARDS[via.id].back ? '<' : '');
+    out.push({ card: c, via, key, big, hv, ld, last: x.last, link: !x.last && !!LK[x.u] });
   }
   return out;
 }
@@ -541,32 +364,28 @@ function drawCard(p) {
   takeTop(p);
   return next;
 }
-// 整副牌打一輪的單體每秒（電腦選融合接法、tests/value.js 用）：照翻牌切成一招一招，一下＝黃的一組（打中取最慢、喘加起來、蓄力整組 ×2 多 1 秒、易傷整組 ×1.5），
-//   紅那一下準備動作減半、冷卻每招加起來；搭箭存的箭給下一張齊射。跑兩輪算第二輪（上一輪剩的箭會帶過來）。沒算連擊、打完一輪、寶石、遺物
+// 整副牌打一輪的單體每秒（電腦排牌、tests/value.js 用）：每招 打中＋喘（蓄力 ×2 多 1 秒、易傷 ×1.5）、冷卻、沒接上多停；
+//   搭箭存的箭給下一張齊射。跑兩輪算第二輪（上一輪剩的箭會帶過來）。沒算連擊、遺物
 function deckLap(slot) {
-  const q = { slot, pile: [], laps: 0 }, out = { dmg: 0, t: 0, n: 0, cards: 0, combos: [] };
+  const q = { slot, pile: [] }, out = { dmg: 0, t: 0, n: 0, cards: 0, combos: [] };
   let nock = 0;
   for (let lap = 0, k = 0; lap < 2 && k < 400; k++) {
     const nx = drawCard(q);
     if (!nx) break;
-    const beats = [];
-    for (const sg of nx.seq) { const d = moveDef(q, sg.key); if (!d) continue; if (!beats.length || sg.col !== 'Y') beats.push({ col: beats.length ? sg.col : null, D: [] }); beats[beats.length - 1].D.push(d); }
-    let dmg = 0, t = 0;
-    for (const b of beats) {
-      const D = b.D, H = Math.max(...D.map(d => d.hitAt || 0)), hold = D.some(d => d.mode === 'hold'), mul = (hold ? 1 + K.holdMul : 1) * (D.some(d => d.vuln) ? CFG.STATUS.vuln.mul : 1);
-      t += H * (b.col === 'R' ? CFG.LINK.redWind : 1) + D.reduce((s, d) => s + d.cancel, 0) - H + (hold ? K.holdT : 0);
-      for (const d of D) if (hasFx(d, 'nock')) nock = Math.min(K.nockMax, nock + 1);   // 同一下先搭再射（FIRE_ORDER）
-      for (const d of D) {
-        if (hasFx(d, 'nock') || !d.back !== !D[0].back) continue;   // 一組裡朝另一邊打的（倒影）打不到同一隻
+    const d = nx.key && moveDef(q, nx.key);
+    let dmg = 0, t = nx.last ? CFG.BOOST.lapEnd : nx.link ? 0 : CFG.BOOST.gap;
+    if (d) {
+      const hold = d.mode === 'hold', mul = (hold ? 1 + K.holdMul : 1) * (d.vuln ? CFG.STATUS.vuln.mul : 1);
+      t += d.cancel + (hold ? K.holdT : 0) + (d.cd || 0);
+      if (hasFx(d, 'nock')) nock = Math.min(K.nockMax, nock + 1);
+      else {
         let m = mul;
         if (hasFx(d, 'volley') && nock) { m *= 1 + K.volleyHit * nock; nock = 0; }
         for (const x of [d, ...(d.parts || [])]) dmg += (x.dmg > 0 ? x.dmg : 0) * m * (d.bst ? boostEst(d.bst) : 1) + (x.poison ? x.poison * 3 : 0);
         if (d.bst && d.bst.fly) dmg += d.dmg * d.bst.fly * CFG.BOOST.est.fly;
       }
     }
-    t += nx.seq.reduce((s, sg) => s + ((moveDef(q, sg.key) || {}).cd || 0), 0);
-    if (nx.link != null) t += nx.last ? CFG.BOOST.lapEnd : nx.link ? 0 : CFG.BOOST.gap;   // 招式牌＋強化牌：沒接上多停
-    if (lap === 1) { out.dmg += dmg; out.t += t; out.n++; out.cards += nx.seq.length; out.combos.push(nx.seq.map(sg => ({ key: sg.key, col: sg.col }))); }
+    if (lap === 1) { out.dmg += dmg; out.t += t; out.n++; out.cards++; out.combos.push([{ key: nx.key }]); }
     if (nx.last) lap++;
   }
   out.dps = out.t > 0 ? out.dmg / out.t : 0;
@@ -577,8 +396,8 @@ const boostEst = B => (1 + B.quake) * (1 + CFG.BOOST.est.big * B.big) * (1 + B.p
 // 跳過下一張（閃身）
 function skipCard(p) { fillPile(p, 1); takeTop(p); }
 
-// ---------- 招式牌＋強化牌（CFG.BOOST.chars 名單裡的角色；規則：docs/開發規劃.md 同名那節） ----------
-//   Run.rows[slot] = { left 左鍵排, right 右鍵排（只存強化，右鍵卡固定在最前面）, bag 備用區, cap 強化格幾格 }；不在名單的角色沒有這份
+// ---------- 招式牌＋強化牌（規則：docs/設計方向.md） ----------
+//   Run.rows[slot] = { left 左鍵排, right 右鍵排（只存強化，右鍵卡固定在最前面）, bag 備用區, cap 強化格幾格 }
 //   招式牌＝原本的牌；強化牌 { u, k: 'b', id, lv 1～3, e }。兩種都把左右顏色寫在 e，不能翻面
 //   Run.decks[slot] 是左鍵排的招式照順序抄出來的（syncDeck）：翻牌、moveDef 照舊讀它
 // 強化：v 1～3 級的數字、rv 右鍵的數字不一樣時；max 疊加時取最大的（其他相加）、cap 疊加上限；l／r 左鍵、右鍵的說明
@@ -596,7 +415,6 @@ const BOOSTS = {
 const BOOST_LV = 3;
 // 右鍵的說明：鏟起照落地寫（r），其他右鍵照右鍵結束的地方寫（rb，CFG.BOOST.burst）
 const boostRText = (id, v, ch) => (CFG.BOOST.burst.dmg[CHARS[ch] && CHARS[ch].rmb.kind] ? BOOSTS[id].rb : BOOSTS[id].r)(v);
-const boostOn = slot => !!(Run.rows && Run.rows[slot]);
 const isBoost = c => c.k === 'b';
 const makeBoost = (id, lv, e) => ({ u: Run.uid++, k: 'b', id, lv: lv || 1, e: e ? e.slice() : [pick(END_COLS), pick(END_COLS)] });
 const joins = (a, b) => !!a && !!b && !!LINKS[a.e[1]] && a.e[1] === b.e[0];
@@ -711,11 +529,11 @@ function rowsAfter(rw, k, op, ups) {
   return n > N.cap && n > cellsUsed(rw, ups) ? { err: 'full' } : { rows: N };
 }
 function rowOp(slot, k, op) {
-  if (!boostOn(slot)) return false;
+  if (!Run.rows[slot]) return false;
   const r = rowsAfter(Run.rows[slot], k, op, upsOf(slot).length);
   if (!r.rows) return false;
   Run.rows[slot] = r.rows; syncDeck(slot);
   return true;
 }
-// 拿到一張牌：有招式格的進備用區，其他人直接進牌組
-const gainCard = (slot, c) => (boostOn(slot) ? Run.rows[slot].bag : Run.decks[slot]).push(c);
+// 拿到一張牌：進備用區
+const gainCard = (slot, c) => Run.rows[slot].bag.push(c);

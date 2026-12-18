@@ -135,7 +135,7 @@ function scenario(frames, rawDt = false) {
   for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) for (const m of cut(code(f)).matchAll(re)) hits.push(`${f}:${m[0]}`);
   ok('流程不直接讀特性／出招方式／牌自己的效果（走 CARD_FX 的時間點，或 hasFx）', !hits.length, hits.slice(0, 12).join(' '));
   // 每張牌都有底層的欄位；效果名字都查得到；形狀都在模擬層和畫面的表裡
-  const SIM = G.vm('SHAPE_SIM'), ENDS = G.vm('ENDS'), need = ['shape', 'dmg', 'dur', 'hitAt', 'cancel', 'tr'];
+  const SIM = G.vm('SHAPE_SIM'), need = ['shape', 'dmg', 'dur', 'hitAt', 'cancel', 'tr'];
   const miss = [];
   for (const [id, c] of Object.entries(CARDS)) {
     if (!c.copy) for (const k of need) if (c[k] == null) miss.push(`${id}.${k}`);   // 抄的牌（回音、鏡像）出的是別張
@@ -144,13 +144,12 @@ function scenario(frames, rawDt = false) {
     for (const t of c.tr) if (!TRAITS[t]) miss.push(`${id} 特性 ${t}`);
     if (c.mode && !MODES[c.mode]) miss.push(`${id} 出招方式 ${c.mode}`);
   }
-  for (const [id, e] of Object.entries(ENDS)) if (!CARDS[id] || !/^[-RBY]{2}$/.test(e)) miss.push(`ENDS.${id}=${e}`);   // 沒寫的兩端都空白
-  ok('每張牌有底層欄位（形狀、傷害、時間），兩端、效果名字都有對應的表', !miss.length, miss.slice(0, 12).join(' '));
+  ok('每張牌有底層欄位（形狀、傷害、時間），效果名字都有對應的表', !miss.length, miss.slice(0, 12).join(' '));
   // 形狀也一樣：流程不寫「是哪個形狀就怎樣」，差別寫在形狀表（SHAPE_SIM、SHAPES、SHAPE_DRAW）
   const shp = [];
   for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) for (const m of code(f).matchAll(/\.shape\s*[!=]==?\s*""/g)) shp.push(f);
   ok('流程不照形狀名字分支（查形狀表）', !shp.length, shp.join(' '));
-  // 刀光（fly）只會是後面那幾段，不用打到的地方（融合台擺木樁用）
+  // 刀光（fly）只會是後面那幾段，不用打到的地方（試演擺木樁用）
   ok('每個形狀模擬層都有打到誰、打到的地方', Object.entries(SIM).every(([n, S]) => S.cast || (S.hits && S.inside)) && Object.keys(SIM).filter(n => n !== 'fly').every(n => SIM[n].land));
   // 每個效果只用規定的時間點（打錯字就永遠不會跑）
   const T = new Set(['prep', 'start', 'play', 'cast', 'hit', 'bonus', 'host', 'show', 'played', 'apply']);

@@ -19,8 +19,6 @@ const SFX_TABLE = {
   chain: { type: 'triangle', f: 620, f2: 820, d: 0.06, v: 0.04 },
   chargeTick: { type: 'triangle', f: 520, f2: 780, d: 0.08, v: 0.05 },
   chainGo: { type: 'sawtooth', f: 240, f2: 90, d: 0.25, v: 0.1, noise: 0.06 },
-  link: { type: 'triangle', f: 560, f2: 740, d: 0.07, v: 0.05 },
-  link3: { type: 'triangle', f: 660, f2: 1320, d: 0.16, v: 0.08 },
 };
 // Fx 事件代號 → 用哪個聲音
 const SFX_EVENT = {
@@ -29,7 +27,6 @@ const SFX_EVENT = {
   bossdie: 'win', enter: 'ui', clear: 'revive', travel: 'ui', crack: 'guardbreak', repair: 'revive', heal: '', counter: 'guardbreak', block: 'hit',
   // 連擊只有自己聽得到（房主的會轉給隊友）
   chain: ev => (ev.s === Net.mySlot ? 'chain' : ''), nock: ev => (ev.s === Net.mySlot ? 'chain' : ''), chainGo: ev => (ev.s === Net.mySlot ? 'chainGo' : ''),
-  link: ev => (ev.s !== Net.mySlot ? '' : ev.n >= CFG.VIEW.linkBig ? 'link3' : 'link'),   // 接到第 linkBig 下多一聲
 };
 
 const Sfx = {

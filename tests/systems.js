@@ -2,7 +2,7 @@
 //   休息、商店、密室、王房開洞往下一層、最後的王打倒就贏、鑽地、爆屍、墓穴蜘蛛
 //   node systems.js（牌、特性、遺物本身在 cards.js）
 'use strict';
-const loadReal = require('./load').loadGame, loadGame = () => { const G = loadReal(); G.CFG.BOOST.chars = ['digger']; return G; };   // 第 8 步拿掉：舊玩法的測試還在，預設照舊只有掘墓人
+const { loadGame } = require('./load');
 let bad = 0;
 const ok = (name, cond, info = '') => { if (!cond) bad++; console.log(`${cond ? '✓' : '✗'} ${name}${info ? '　' + info : ''}`); };
 const step = (G, sec) => { for (let i = 0; i < sec * 60; i++) G.worldUpdate(1 / 60); };
@@ -198,7 +198,7 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   const d = G.openDoors(r)[0], dp = G.doorPos(r, d); p.x = dp.x; p.y = dp.y;
   G.applyAct(p, { k: 'door', d });
   ok('打仗中走不出門', !p.go);
-  ok('打仗中不能整理牌組', !G.runOp(1, { k: 'order', u: Run.decks[1].map(c => c.u).reverse() }));
+  ok('打仗中不能排牌', !G.runOp(1, { k: 'swap', u: Run.decks[1][0].u, v: Run.decks[1][1].u }));
   W.players[1].down = true; W.players[1].hp = 0;
   clear(G);
   ok('清完：門開、每人拿金幣', r.cleared && Run.gold[1] === G.CFG.RUN.gold.fight && Run.gold[2] === G.CFG.RUN.gold.fight);
@@ -207,7 +207,7 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   ok('戰鬥房打完沒有牌可以拿（還沒升級）', Run.lv === 0 && !Run.offers[1].some(o => o.k === 'card'), `Lv ${Run.lv} 經驗 ${Run.xp.toFixed(1)}`);
 }
 
-// 4. 寶箱：每人自己開、各拿各的三選一；選了加進牌組；開過不能再開
+// 4. 寶箱：每人自己開、各拿各的三選一；選了進備用區；開過不能再開
 {
   const { G, W, Run } = start(['blade', 'alch']);
   goto(G, 'chest');
@@ -215,32 +215,27 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   ok('寶箱：1P 打開拿到三選一', G.runOp(1, { k: 'open' }) && Run.offers[1].length === 1 && Run.offers[1][0].list.length === G.CFG.RUN.offer);
   ok('寶箱：開過不能再開', !G.runOp(1, { k: 'open' }));
   ok('地圖壓黑：寶箱開過的人那間算去過了，沒開的人不算', !done0 && G.vm('roomDone')(cr, 1) && !G.vm('roomDone')(cr, 2));
-  ok('寶箱：2P 還能開，拿到的是祕術師的牌（或共用牌）', G.runOp(2, { k: 'open' }) && Run.offers[2][0].list.every(c => G.CHARS.alch.pool.includes(c.id) || G.CARDS[c.id].share));   // 共用牌每個角色都拿得到
-  const c = Run.offers[1][0].list[1], n0 = Run.decks[1].length;
-  ok('選第二張：加進牌組、獎勵消失', G.runOp(1, { k: 'pick', n: 0, c: 1 }) && Run.decks[1].length === n0 + 1 && Run.decks[1].includes(c) && !Run.offers[1].length);
-  ok('不拿：獎勵消失、牌組不變', G.runOp(2, { k: 'pick', n: 0, c: -1 }) && !Run.offers[2].length && Run.decks[2].length === G.CHARS.alch.start.reduce((t, [, n]) => t + n, 0));
+  ok('寶箱：2P 還能開，拿到的是祕術師的招式', G.runOp(2, { k: 'open' }) && Run.offers[2][0].list.every(c => G.CHARS.alch.pool.includes(c.id)));
+  const c = Run.offers[1][0].list[1];
+  ok('選第二張：進備用區、獎勵消失', G.runOp(1, { k: 'pick', n: 0, c: 1 }) && Run.rows[1].bag.some(x => x.u === c.u) && !Run.offers[1].length);
+  ok('不拿：獎勵消失、備用區不變', G.runOp(2, { k: 'pick', n: 0, c: -1 }) && !Run.offers[2].length && !Run.rows[2].bag.length);
 }
 
-// 5. 休息：三選一（回血、刪牌、融合一次；每人一次）；牌組不能少於下限
+// 5. 休息：回血或染一邊（每人一次）
 {
-  const { G, W, Run } = start(['blade', 'guard', 'alch']);
+  const { G, W, Run } = start(['blade', 'guard']);
   goto(G, 'rest');
   W.players[0].hp = 20;
   ok('休息：回血 ' + Math.round(G.CFG.RUN.restHeal * 100) + '%', G.runOp(1, { k: 'rest', v: 'heal' }) && Math.abs(W.players[0].hp - 20 - W.players[0].maxhp * G.CFG.RUN.restHeal) < 1e-6);
   ok('休息：每人一次', !G.runOp(1, { k: 'rest', v: 'heal' }));
-  const n0 = Run.decks[2].length;
-  ok('休息：刪一張牌', G.runOp(2, { k: 'rest', v: 'remove', u: Run.decks[2][0].u }) && Run.decks[2].length === n0 - 1);
-  const S2 = start(); goto(S2.G, 'rest'); S2.Run.decks[1].length = S2.G.CFG.DECK.min;
-  ok('牌組到下限就不能刪', !S2.G.runOp(1, { k: 'rest', v: 'remove', u: S2.Run.decks[1][0].u }));
-  const D3 = Run.decks[3], [a3, b3] = D3, n3 = D3.length;
-  ok('休息：融合一次（沒選接法不行；選了黃，兩張變一張）', !G.runOp(3, { k: 'rest', v: 'fuse', u: [a3.u, b3.u] }) && G.runOp(3, { k: 'rest', v: 'fuse', u: [a3.u, b3.u], col: 'Y' }) && D3.length === n3 - 1 && a3.fu.length === 1 && a3.fu[0].col === 'Y');
-  ok('休息：融完就用掉這次', !G.runOp(3, { k: 'rest', v: 'heal' }) && !G.runOp(3, { k: 'rest', v: 'fuse', u: [D3[0].u, D3[1].u], col: 'B' }));
+  const c = Run.rows[2].left[0], col = ['R', 'B', 'Y'].find(k => k !== c.e[0]);
+  ok('休息：染一邊（同色不行）', !G.runOp(2, { k: 'rest', v: 'dye', u: c.u, s: 0, col: c.e[0] }) && G.runOp(2, { k: 'rest', v: 'dye', u: c.u, s: 0, col }) && Run.rows[2].left[0].e[0] === col && !G.runOp(2, { k: 'rest', v: 'heal' }));
 }
 
-// 6. 商店：牌每人自己的、用自己的金幣；紅水瓶和遺物全隊一個貨架；買牌、刪牌；不能融合
+// 6. 商店：招式每人自己的、用自己的金幣；紅水瓶和遺物全隊一個貨架
 {
-  const { G, W, Run } = start(['blade', 'alch']), r = goto(G, 'shop'), P = G.CFG.RUN.price, S = Run.shops[r.id];
-  ok('商店：牌每人自己的（祕術師的是祕術師的牌或共用牌）', S.cards[1].length === G.CFG.RUN.shopCards && S.cards[2].every(it => G.CHARS.alch.pool.includes(it.c.id) || G.CARDS[it.c.id].share));
+  const { G, W, Run } = start(['blade', 'alch']), r = goto(G, 'shop'), P = G.CFG.RUN.boost.price, S = Run.shops[r.id];
+  ok('商店：招式每人自己的（祕術師的是祕術師的招式）', S.cards[1].length === G.CFG.RUN.boost.shopMoves && S.cards[2].every(it => G.CHARS.alch.pool.includes(it.c.id)));
   {
     Run.gold[1] = Run.gold[2] = 200;
     const rw = S.wares.findIndex(it => it.k === 'relic'), id = S.wares[rw].id, pw = S.wares.findIndex(it => it.k === 'potion'), p0 = Run.potions[1];
@@ -253,12 +248,8 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   }
   ok('沒錢買不了', !G.runOp(1, { k: 'buy', n: 0 }));
   Run.gold[1] = 200;
-  const n0 = Run.decks[1].length;
-  ok('買牌：扣自己的金幣、加進牌組、賣掉的不能再買', G.runOp(1, { k: 'buy', n: 0 }) && Run.gold[1] === 200 - P.card && Run.decks[1].length === n0 + 1 && !G.runOp(1, { k: 'buy', n: 0 }) && Run.gold[2] === 0);
-  ok('刪牌：扣錢', G.runOp(1, { k: 'remove', u: Run.decks[1][0].u }) && Run.gold[1] === 200 - P.card - P.remove);
-  Run.decks[1].push(G.makeCard('toss'));
-  const m = Run.decks[1].find(c => c.id !== 'toss'), g = Run.gold[1], n1 = Run.decks[1].length;
-  ok('商店不能融合（有錢也不行）', !G.runOp(1, { k: 'fuse', u: [m.u, Run.decks[1].find(c => c.id === 'toss').u] }) && Run.gold[1] === g && Run.decks[1].length === n1 && !m.tr.includes('fly'));
+  const u = S.cards[1][0].c.u;
+  ok('買招式：扣自己的金幣、進備用區、賣掉的不能再買', G.runOp(1, { k: 'buy', n: 0 }) && Run.gold[1] === 200 - P.move && Run.rows[1].bag.some(c => c.u === u) && !G.runOp(1, { k: 'buy', n: 0 }) && Run.gold[2] === 0);
 }
 
 // 6b. 紅水瓶：開局兩瓶；按 Q 回血、少一瓶；滿血不喝；喝完沒了
@@ -317,13 +308,13 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   ok('第 1 層的王：蟲母', W.boss && W.boss.kind === 'mother');
   W.boss.hp = 0; step(G, 0.2); clear(G);
   const rl = Run.offers[1].find(o => o.k === 'relic');
-  ok('打倒蟲母：房間清完、中間開洞、每人遺物三選一＋強化一張牌', r.cleared && r.stairs && !W.result && rl && rl.list.length === G.CFG.RUN.bossRelicOffer && Run.offers[1].some(o => o.k === 'upg'), JSON.stringify(Run.offers[1]));
+  ok('打倒蟲母：房間清完、中間開洞、每人遺物三選一＋強化三選一', r.cleared && r.stairs && !W.result && rl && rl.list.length === G.CFG.RUN.bossRelicOffer && Run.offers[1].some(o => o.k === 'boost'), JSON.stringify(Run.offers[1]));
   const p = W.players[0]; Object.assign(p, G.vm('roomMid')(r));
   G.runOp(1, { k: 'pick', n: Run.offers[1].findIndex(o => o.k === 'relic'), c: 0 });   // 跳洞的人要先選完（第 19 段）；2P 沒選的跟著到下一層
-  const uc = Run.decks[1].find(c => G.vm('canUpg')(c));
-  ok('王的強化：選一張牌強化一次', G.runOp(1, { k: 'pick', n: Run.offers[1].findIndex(o => o.k === 'upg'), c: 0, u: uc.u }) && uc.pw === 1 && !Run.offers[1].length);
+  const bc = Run.offers[1].find(o => o.k === 'boost').list[0];
+  ok('王的強化：選一張進備用區', G.runOp(1, { k: 'pick', n: Run.offers[1].findIndex(o => o.k === 'boost'), c: 0 }) && Run.rows[1].bag.some(c => c.u === bc.u) && !Run.offers[1].length);
   G.applyAct(p, { k: 'down' }); step(G, G.CFG.RUN.doorWait + 0.2);
-  ok('跳進洞：全隊到第 2 層、新的地圖、牌組和遺物留著、隊友沒選的獎勵還在', Run.floor === 1 && W.players.every(q => q.room === 0) && cur(G).kind === 'start' && Run.decks[1].length === G.CHARS.blade.start.reduce((t, [, n]) => t + n, 0) && Run.relics[1].length === 1 && Run.offers[2].length > 0);
+  ok('跳進洞：全隊到第 2 層、新的地圖、牌和遺物留著、隊友沒選的獎勵還在', Run.floor === 1 && W.players.every(q => q.room === 0) && cur(G).kind === 'start' && Run.rows[1].bag.some(c => c.u === bc.u) && Run.relics[1].length === 1 && Run.offers[2].length > 0);
   goto(G, 'boss'); step(G, 1.5);
   ok('第 2 層的王：鑽地巨蟲', W.boss && W.boss.kind === 'worm');
   W.boss.hp = 0; step(G, 0.1);
@@ -402,25 +393,21 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   goto(G, 'rest');
   Run.decks[1] = ['slash', 'dagger', 'toss'].map(id => G.makeCard(id)); p.pile = [];
   ok('照順序翻、翻完接回第一張', draw(4) === 'slash,dagger,toss,slash', draw(0));
-  const D = Run.decks[1], before = draw(1);
-  ok('排順序：反過來排之後從新的第一張開始', G.runOp(1, { k: 'order', u: D.slice().reverse().map(c => c.u) }) && draw(3) === 'toss,dagger,slash', `排之前下一張 ${before}`);
-  const u = Run.decks[1].map(c => c.u);
-  ok('排順序：少一張、多一張、重複、別人的牌都不收', !G.runOp(1, { k: 'order', u: u.slice(1) }) && !G.runOp(1, { k: 'order', u: u.concat(999) }) && !G.runOp(1, { k: 'order', u: [u[0], u[0], u[1]] }));
   // 停手回到第一張（有／沒有）：翻掉第一張，停不到 CFG.DECK.reset 秒還是接第二張，停夠了回到第一張
   const idle = sec => { Run.decks[1] = ['slash', 'heavy', 'thrust'].map(id => G.makeCard(id)); p.pile = []; G.vm('drawCard')(p); p.idle = 0;
     for (let i = 0; i < sec * 60; i++) G.stepPlayer(p, { mx: 0, my: 0, aim: 0, ax: p.x, ay: p.y }, 1 / 60);
     return G.vm('peekCards')(p, 1)[0].card.id; };
   const short = idle(G.CFG.DECK.reset - 0.3), long = idle(G.CFG.DECK.reset + 0.2);
   ok('停手不夠久接下一張、停夠了回到第一張', short === 'heavy' && long === 'slash', `${short} / ${long}`);
-  // 左鍵冷卻：按住左鍵，量兩招之間隔多久（秒）。翻完一輪不用多等；大招自己要多等
-  const gaps = ids => { Run.decks[1] = ids.map(id => G.makeCard(id)); p.pile = []; p.act = null; p.combo = null; p.lcd = 0; const t = [];
+  // 左鍵冷卻：按住左鍵，量兩招之間隔多久（秒）。沒接上多停 gap、一輪打完停 lapEnd；大招自己的冷卻沒接上就要等
+  const gaps = ids => { Run.decks[1] = ids.map(id => G.makeCard(id)); p.pile = []; p.act = null; p.lcd = 0; p.owe = 0; const t = [];
     for (let i = 0; i < 180; i++) { const n0 = p.cstat.combos; G.stepPlayer(p, { mx: 0, my: 0, lmb: true, lmbP: i === 0, aim: 0, ax: p.x + 100, ay: p.y }, 1 / 60); if (p.cstat.combos > n0) t.push(i / 60); }
     return t.slice(1).map((x, i) => +(x - t[i]).toFixed(2)); };
-  const near = (a, b) => Math.abs(a - b) < 0.05, CD = G.CARDS;
+  const near = (a, b) => Math.abs(a - b) < 0.05, CD = G.CARDS, B = G.CFG.BOOST;
   const g1 = gaps(['slash', 'slash']), g2 = gaps(['heavy', 'slash', 'slash']);
-  ok('翻完一輪不用多等：最後一張之後跟一輪中間一樣', near(g1[0], CD.slash.cancel) && near(g1[1], CD.slash.cancel), g1.slice(0, 2).join(' / '));
-  ok('大招（重斬）出完要多等，斬不用', near(g2[0], CD.heavy.cancel + CD.heavy.cd) && near(g2[1], CD.slash.cancel), g2.slice(0, 2).join(' / '));
-  ok('起始牌組 3 張', start(['blade', 'alch', 'guard']).Run.decks[2].length === 3);
+  ok('沒接上多停、一輪打完停一下', near(g1[0], CD.slash.cancel + B.gap) && near(g1[1], CD.slash.cancel + B.lapEnd), g1.slice(0, 2).join(' / '));
+  ok('大招（重斬）沒接上：出完多等自己的冷卻，斬不用', near(g2[0], CD.heavy.cancel + CD.heavy.cd + B.gap) && near(g2[1], CD.slash.cancel + B.gap), g2.slice(0, 2).join(' / '));
+  ok('開局左鍵排照招式格數', start(['blade', 'alch', 'guard']).Run.decks[2].length === (G.CHARS.alch.moves || B.moves));
 }
 
 // 15. 地圖傳送：走過的房間 → 只有自己、馬上過去；沒進去過的、現在這間、打仗中都不行
@@ -451,7 +438,7 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   const fights = Run.rooms.filter(r => r.kind === 'fight'), f1 = fights[0], f2 = fights[1], shop = Run.rooms.find(r => r.kind === 'shop');
   G.enterRoom(p, f1.id, null); G.enterRoom(q, shop.id, null);
   step(G, 1.5);
-  ok('1P 一個人打戰鬥房，2P 在商店（商店平靜、可以買東西）', W.room === f1.id && G.roomCalm(shop) && G.runOp(2, { k: 'order', u: Run.decks[2].map(c => c.u).reverse() }));
+  ok('1P 一個人打戰鬥房，2P 在商店（商店平靜、可以買東西）', W.room === f1.id && G.roomCalm(shop) && G.runOp(2, { k: 'swap', u: Run.decks[2][0].u, v: Run.decks[2][1].u }));
   ok('有人在打：別的還沒打完的戰鬥房進不去', !G.canEnter(f2) && G.canEnter(f1) && G.canEnter(Run.rooms[0]));
   ok('怪的血照全隊人數算（不是房間裡的人數）', W.hpMul === G.CFG.HP_N[1]);
   const e = W.enemies[0]; e.spawnT = 0; Object.assign(q, { x: e.x, y: e.y }); const hp0 = q.hp;
@@ -464,7 +451,7 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   { const S = start(['blade', 'guard']), a = S.W.players[0], b = S.W.players[1], el = S.Run.rooms.find(r => r.kind === 'elite');
     S.G.ROOM_FLOW.elite = S.G.ROOM_FLOW.elite.filter(x => x !== 'pull');   // 不拉人，才測得到「不在房間裡」
     S.G.enterRoom(b, S.Run.rooms.find(r => r.kind === 'shop').id, null); S.G.enterRoom(a, el.id, null); step(S.G, 1.5); clear(S.G);
-    ok('不在房間裡的隊友也拿到一樣的獎勵（金幣、精英的三顆寶石）、精英不給遺物', b.room !== el.id && S.Run.gold[2] === S.Run.gold[1] && S.Run.gold[2] > 0 && S.Run.offers[2].some(o => o.k === 'gems' && o.list.length === 3) && !S.Run.offers[2].some(o => o.k === 'relic'), `${S.Run.gold[1]}/${S.Run.gold[2]}`); }
+    ok('不在房間裡的隊友也拿到一樣的獎勵（金幣、精英的右鍵升級）、精英不給遺物', b.room !== el.id && S.Run.gold[2] === S.Run.gold[1] && S.Run.gold[2] > 0 && S.Run.offers[2].some(o => o.k === 'up') && !S.Run.offers[2].some(o => o.k === 'relic'), `${S.Run.gold[1]}/${S.Run.gold[2]}`); }
   G.enterRoom(q, f1.id, null);
   ok('2P 進來幫忙（可以進正在打的那間）', q.room === f1.id && W.room === f1.id);
   clear(G);
@@ -530,7 +517,7 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   ok('王生的蟲（不是房間的）打死沒有經驗', Run.xp === 0);
   // 一隻屍蟲的經驗照人數攤（WAVES.perPlayer 越大越少）：經驗只差一點點
   Run.xp = need(0) - 0.05; W.pending = ['mite']; G.vm('spawnQueued')(); kill(W.enemies[W.enemies.length - 1]);
-  ok('經驗滿了升級：每人排一個三選一（選長哪裡）、經驗扣掉這級要的', Run.lv === 1 && Run.offers[1].filter(o => o.k === 'lvl').length === 1 && Run.offers[2].filter(o => o.k === 'lvl').length === 1 && Run.xp < need(1), `Lv ${Run.lv} 經驗 ${Run.xp.toFixed(2)}`);
+  ok('經驗滿了升級：每人排一個強化三選一、經驗扣掉這級要的', Run.lv === 1 && Run.offers[1].filter(o => o.k === 'boost').length === 1 && Run.offers[2].filter(o => o.k === 'boost').length === 1 && Run.xp < need(1), `Lv ${Run.lv} 經驗 ${Run.xp.toFixed(2)}`);
   ok('下一級要的經驗比較多', need(1) > need(0));
 }
 
@@ -660,20 +647,19 @@ function eliteRoom(team = ['blade']) {
     G.applyOwnFx(S.p, { k: 'smash', rm: r.id, i }); ok('隊友收到碎掉事件：那根不擋路', G.vm('pillarsIn')(r).length === n0 - 1 && r.broke[0] === i); }
 }
 
-// 單人不出現多人的東西：拿牌、商店、寶石 300 次，給隊友的牌（接力、信號瓶、聖印）和幫隊友寶石一次都不出；多人照舊會出
+// 單人不出現多人的東西：拿牌、商店 300 次，給隊友的牌（接力、信號瓶、聖印）一次都不出；多人照舊會出
 {
-  const roll = team => { const G = loadGame(); G.worldStart(team.map((c, i) => ({ slot: i + 1, name: c, char: c }))); const cc = G.vm('cardChoices'), rg = G.vm('randomGem'), ms = G.vm('makeShop'), tc = G.vm('teamCard'), GM = G.vm('GEMS');
-    let cards = 0, gems = 0;
+  const roll = team => { const G = loadGame(); G.worldStart(team.map((c, i) => ({ slot: i + 1, name: c, char: c }))); const cc = G.vm('cardChoices'), ms = G.vm('makeShop'), tc = G.vm('teamCard');
+    let cards = 0;
     for (let i = 0; i < 300; i++) for (const s of G.Run.order) {
       const S = ms(); cards += cc(s, 3).concat(S.cards[s].map(x => x.c)).filter(c => tc(c.id)).length;
-      gems += [rg(), ...S.goods[s].filter(x => x.k === 'gem').map(x => x.id)].filter(id => GM[id].cat === 'ally').length;
     }
-    return { cards, gems };
+    return { cards };
   };
   const one = loadGame().CHAR_IDS.map(c => roll([c])), multi = roll(['guard', 'medic', 'gunner']);
   const deck = team => { const G = loadGame(); G.worldStart(team.map((c, i) => ({ slot: i + 1, name: c, char: c }))); return G.Run.decks[1].map(c => c.id).sort().join(','); };
-  ok('單人神官起始牌組：聖印換成杖擊（多人不變）', deck(['medic']) === 'wrench,wrench,wrench' && deck(['medic', 'blade']) === 'clamp,wrench,wrench', [deck(['medic']), deck(['medic', 'blade'])].join(' ／ '));
-  ok('單人（一個人）拿牌、商店、寶石 300 次：給隊友的牌、幫隊友寶石一次都不出；多人照舊會出', one.every(r => !r.cards && !r.gems) && multi.cards > 0 && multi.gems > 0, JSON.stringify({ one, multi }));
+  ok('單人神官起始牌組：聖印換成杖擊（多人不變）', deck(['medic']) === 'wrench,wrench,wrench,wrench' && deck(['medic', 'blade']) === 'clamp,wrench,wrench,wrench', [deck(['medic']), deck(['medic', 'blade'])].join(' ／ '));
+  ok('單人（一個人）拿牌、商店 300 次：給隊友的牌一次都不出；多人照舊會出', one.every(r => !r.cards) && multi.cards > 0, JSON.stringify({ one, multi }));
 }
 
 // 20b. 石頭、柱子擋玩家的直線招（line、fly）：柱子後面打不到、前面打得到、粗的招也一樣；墓碑不擋；碎掉就打得到；牆外打不到；扇形照舊
@@ -760,14 +746,14 @@ function eliteRoom(team = ['blade']) {
     ok('甩尾半徑：四人 200＋3×' + C.rPer, sl && sl.r === 200 + 3 * C.rPer && A.run('slam', 0.1).tele.find(c => c.kb === 520).r === 200); }
 }
 
-// ---------- 招式牌＋強化牌：拿牌的地方（第 4 步）：1P 掘墓人在名單、2P 竊影者不在 ----------
+// ---------- 拿牌的地方：1P 掘墓人、2P 竊影者 ----------
 {
-  const mk = () => { const G = loadGame(); G.CFG.BOOST.chars = ['digger']; G.worldStart([{ slot: 1, name: 'a', char: 'digger' }, { slot: 2, name: 'b', char: 'blade' }]); return { G, W: G.W, Run: G.Run }; };
+  const mk = () => { const G = loadGame(); G.worldStart([{ slot: 1, name: 'a', char: 'digger' }, { slot: 2, name: 'b', char: 'blade' }]); return { G, W: G.W, Run: G.Run }; };
   const J = JSON.stringify, colored = c => c.e && c.e.every(k => G0.vm('LINKS')[k]), G0 = loadGame(), RB = G0.CFG.RUN.boost;
   { const { G, Run } = mk(), seen = [];
     for (let k = 0; k < 8; k++) { Run.offers[1] = []; Run.offers[2] = []; G.vm('gainXp')(G.vm('xpNeed')(Run.lv)); seen.push([Run.lv, Run.offers[1][0].k, Run.offers[2][0].k]); }
-    const good = seen.every(([lv, a, b]) => a === (lv % RB.moveEvery ? 'boost' : 'card') && b === 'lvl');
-    ok('拿牌：升級 第 3、6、9 級招式、其他級強化；不在名單的照舊', good, J(seen.map(x => x.slice(0, 2).join(''))));
+    const good = seen.every(([lv, a, b]) => a === (lv % RB.moveEvery ? 'boost' : 'card') && b === a);
+    ok('拿牌：升級 第 3、6、9 級招式、其他級強化', good, J(seen.map(x => x.slice(0, 2).join(''))));
     Run.offers[1] = []; G.vm('addBoostOffer')(1); const L = Run.offers[1][0].list;
     ok('拿牌：強化三選一 名稱不重複、1 級、兩邊都有顏色', L.length === 3 && new Set(L.map(c => c.id)).size === 3 && L.every(c => c.k === 'b' && c.lv === 1 && colored(c)));
     const id = L[0].u; ok('拿牌：選了的強化進備用區', G.runOp(1, { k: 'pick', n: 0, c: 0 }) && Run.rows[1].bag.some(c => c.u === id)); }
@@ -776,36 +762,32 @@ function eliteRoom(team = ['blade']) {
   { const { G, Run } = mk(), el = Run.rooms.find(r => r.kind === 'elite'), boss = { kind: 'boss' };
     G.vm('ROOM_STEPS').reward.start(el);
     const a = Run.offers[1].map(o => o.k), b = Run.offers[2].map(o => o.k);
-    ok('拿牌：精英 右鍵升級（還沒拿的全列出來選一個）；不在名單的拿寶石', J(a) === '["up"]' && Run.offers[1][0].list.length === 3 && J(b) === '["gems"]', `${J(a)}／${J(b)}`);
+    ok('拿牌：精英 右鍵升級（還沒拿的全列出來選一個）', J(a) === '["up"]' && Run.offers[1][0].list.length === 3 && J(b) === '["up"]', `${J(a)}／${J(b)}`);
     Run.ups[1] = ['flingchain', 'knockon', 'flip']; Run.offers[1] = []; G.vm('ROOM_STEPS').reward.start(el);
     ok('拿牌：精英 三個右鍵升級都拿了改給強化', Run.offers[1].length === 1 && Run.offers[1][0].k === 'boost');
     Run.offers[1] = []; Run.offers[2] = []; G.vm('ROOM_STEPS').reward.start(boss);
-    ok('拿牌：王 遺物三選一＋強化三選一', J(Run.offers[1].map(o => o.k)) === '["relic","boost"]' && Run.offers[2].every(o => o.k !== 'boost'), `${J(Run.offers[1].map(o => o.k))}／${J(Run.offers[2].map(o => o.k))}`); }
-  { const { G, Run } = mk(); goto(G, 'fusion');
-    const a = G.runOp(1, { k: 'cell' }), cap1 = Run.rows[1].cap, again = G.runOp(1, { k: 'cell' }), b = G.runOp(2, { k: 'cell' }), fz = G.runOp(1, { k: 'fuse', u: [Run.decks[1][0].u, Run.decks[1][1].u], col: 'R' });
-    G.startFloor(1); goto(G, 'fusion'); G.runOp(1, { k: 'cell' });
-    ok('拿牌：加格台 強化格 +1、只能用一次、兩層後 5 格；不在名單的不能用、名單裡的不能融合', a && cap1 === 4 && !again && !b && !fz && Run.rows[1].cap === 5, J([a, cap1, again, b, fz, Run.rows[1].cap])); }
+    ok('拿牌：王 遺物三選一＋強化三選一', J(Run.offers[1].map(o => o.k)) === '["relic","boost"]', J(Run.offers[1].map(o => o.k))); }
+  { const { G, Run } = mk(); goto(G, 'cell');
+    const a = G.runOp(1, { k: 'cell' }), cap1 = Run.rows[1].cap, again = G.runOp(1, { k: 'cell' });
+    G.startFloor(1); goto(G, 'cell'); G.runOp(1, { k: 'cell' });
+    ok('拿牌：加格台 強化格 +1、只能用一次、兩層後 5 格', a && cap1 === 4 && !again && Run.rows[1].cap === 5, J([a, cap1, again, Run.rows[1].cap])); }
   { const { G, Run } = mk(), r = goto(G, 'shop'), S = Run.shops[r.id]; Run.gold[1] = Run.gold[2] = 200;
     const kinds = S.goods[1].map(it => it.k).join(','), bi = S.goods[1].findIndex(it => it.k === 'boost'), di = S.goods[1].findIndex(it => it.k === 'dye');
-    ok('拿牌：商店 每人 3 張強化＋1 張招式（兩邊有顏色）＋染一邊；不在名單的照舊', kinds === 'boost,boost,boost,dye' && S.cards[1].length === 1 && colored(S.cards[1][0].c) && S.goods[2].some(it => it.k === 'gem'), `${kinds}／${S.goods[2].map(it => it.k)}`);
+    ok('拿牌：商店 每人 3 張強化＋1 張招式（兩邊有顏色）＋染一邊', kinds === 'boost,boost,boost,dye' && S.cards[1].length === 1 && colored(S.cards[1][0].c), kinds);
     const u = S.goods[1][bi].c.u, buy = G.runOp(1, { k: 'buy', g: bi });
     ok('拿牌：商店 買強化 25 金、進備用區', buy && Run.gold[1] === 175 && Run.rows[1].bag.some(c => c.u === u), String(Run.gold[1]));
     const m = Run.rows[1].left[0], col = ['R', 'B', 'Y'].find(k => k !== m.e[0]), dye = G.runOp(1, { k: 'buy', g: di, u: m.u, s: 0, col });
     ok('拿牌：商店 染一張牌的一邊、顏色自己挑（20 金）', dye && m.e[0] === col && Run.gold[1] === 155, `${m.e}／${Run.gold[1]}`);
     const sell = G.runOp(1, { k: 'sellBoost', u }), sell2 = G.runOp(2, { k: 'sellBoost', u });
-    ok('拿牌：商店 賣強化 1 級 12 金；刪牌拿掉', sell && Run.gold[1] === 155 + RB.sell[0] && !sell2 && !G.runOp(1, { k: 'remove', u: m.u }), String(Run.gold[1])); }
-  { const { G, Run } = mk(); goto(G, 'rest');
-    const m = Run.rows[1].left[0], col = ['R', 'B', 'Y'].find(k => k !== m.e[1]);
-    ok('拿牌：休息 回血或染一邊（二選一）；不在名單的不能染', G.runOp(1, { k: 'rest', v: 'dye', u: m.u, s: 1, col }) && m.e[1] === col && !G.runOp(1, { k: 'rest', v: 'heal' }) && !G.runOp(2, { k: 'rest', v: 'dye', u: Run.decks[2][0].u, s: 1, col: 'R' }) && !G.runOp(1, { k: 'rest', v: 'remove', u: m.u })); }
-  { const { G, Run } = mk(); for (const x of Run.rooms) if (x.kind === 'secret') x.prize = 'gem';
+    ok('拿牌：商店 賣強化 1 級 12 金；別人的賣不了', sell && Run.gold[1] === 155 + RB.sell[0] && !sell2, String(Run.gold[1])); }
+  { const { G, Run } = mk(); for (const x of Run.rooms) if (x.kind === 'secret') x.prize = 'boost';
     const r = Run.rooms.find(x => x.kind === 'secret'); r.cleared = 1; r.seen = 1; for (const p of G.W.players) G.enterRoom(p, r.id, null);
-    G.runOp(1, { k: 'open' }); G.runOp(2, { k: 'open' });
-    ok('拿牌：密室 寶石那間名單裡的給強化三選一', Run.offers[1][0] && Run.offers[1][0].k === 'boost' && Run.offers[2][0] && Run.offers[2][0].k === 'gem', `${Run.offers[1].map(o => o.k)}／${Run.offers[2].map(o => o.k)}`); }
-  { const { G, Run, W } = mk(), got = [new Set(), new Set()];
-    for (let i = 0; i < 200; i++) for (const s of [1, 2]) { Run.offers[s] = []; G.vm('addRelicOffer')(s, 3); for (const id of Run.offers[s][0].list) got[s - 1].add(id); }
-    const old = ['reverse', 'refuse', 'dashcut', 'grow'], neu = ['coffin', 'bonemail', 'boots', 'gale'];
-    ok('拿牌：遺物 名單裡的不出倒轉、再融、衝刺接招、增生，多四個加數值的；不在名單的相反', old.every(id => !got[0].has(id) && got[1].has(id)) && neu.every(id => got[0].has(id) && !got[1].has(id)));
-    const p = W.players[0], hp0 = p.maxhp; Run.relics[1].push('coffin'); G.vm('syncGemHp')(p);
+    G.runOp(1, { k: 'open' });
+    ok('拿牌：密室 強化那間給強化三選一', Run.offers[1][0] && Run.offers[1][0].k === 'boost', `${Run.offers[1].map(o => o.k)}`); }
+  { const { G, Run, W } = mk(), got = new Set();
+    for (let i = 0; i < 200; i++) { Run.offers[1] = []; G.vm('addRelicOffer')(1, 3); for (const id of Run.offers[1][0].list) got.add(id); }
+    ok('拿牌：遺物 每種都出得到', G.RELIC_IDS.every(id => got.has(id)), [...got].join());
+    const p = W.players[0], hp0 = p.maxhp; Run.relics[1].push('coffin'); G.vm('syncMaxHp')(p);
     ok('拿牌：遺物 厚棺 血量上限 +25', p.maxhp === hp0 + 25, `${hp0} → ${p.maxhp}`); }
 }
 console.log(bad ? `沒過 ${bad} 項` : '全部通過');

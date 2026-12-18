@@ -71,12 +71,12 @@ const Settings = {
 const chip = (col, art, name, text) => `<div class="relic chip" style="--rc:${col}"><img class="r-art" src="${art}" alt=""><div><b>${name}</b><span>${esc(text)}</span></div></div>`;
 const codexChar = ch => {
   const c = CHARS[ch], ids = [...new Set(c.start.map(x => x[0]).concat(c.pool))];
-  const nu = CFG.BOOST.chars.includes(ch), ups = Object.values(RMB_UPS).filter(u => u.ch === ch && (!u.rule || (u.rule === 'boost') === nu));   // 招式牌＋強化牌名單裡的角色：新的右鍵升級、多一節強化
+  const ups = Object.values(RMB_UPS).filter(u => u.ch === ch);
   // 左：角色像素圖、右鍵、被動、右鍵升級、滑鼠停著那張的說明；右：招式用牌組小牌排開（張數不限，往下捲）
   return `<div class="cx-char"><div class="cx-side"><div class="cx-scroll"><canvas class="cx-hero" data-portrait="${ch}"></canvas>
     <div class="sec">右鍵、被動</div><div class="relics">${chip(UP_COL, relicArtURL('_up'), '右鍵 ' + c.rmb.name, c.rmbText(c.rmb))}${chip('#cfe4ff', relicArtURL('_up'), '被動', c.passive.text())}</div>
     ${ups.length ? `<div class="sec">右鍵升級</div><div class="relics">${ups.map(u => chip(UP_COL, relicArtURL('_up'), u.name, u.text(c.rmb))).join('')}</div>` : ''}
-    ${nu ? `<div class="sec">強化（1 級的數字）</div><div class="relics">${Object.keys(BOOSTS).map(id => chip('#e6b450', relicArtURL('_up'), BOOSTS[id].name, `左鍵：${BOOSTS[id].l(BOOSTS[id].v[0])}；右鍵：${BOOSTS[id].r((BOOSTS[id].rv || BOOSTS[id].v)[0])}（掘墓人）、${BOOSTS[id].rb((BOOSTS[id].rv || BOOSTS[id].v)[0])}（其他）`)).join('')}</div>` : ''}
+    <div class="sec">強化（1 級的數字）</div><div class="relics">${Object.keys(BOOSTS).map(id => chip('#e6b450', relicArtURL('_up'), BOOSTS[id].name, `左鍵：${BOOSTS[id].l(BOOSTS[id].v[0])}；右鍵：${BOOSTS[id].r((BOOSTS[id].rv || BOOSTS[id].v)[0])}（掘墓人）、${BOOSTS[id].rb((BOOSTS[id].rv || BOOSTS[id].v)[0])}（其他）`)).join('')}</div>
     </div><div class="hand-info">${INFO_EMPTY}</div></div>
     <div class="cx-cards"><div class="sec">招式 ${ids.length} 張</div><div class="hand-row">${ids.map(id => cardHTML(baseCard(id), 'h', '', '', '', { pool: 1 })).join('')}</div></div></div>`;
 };
@@ -169,18 +169,16 @@ const UI = {
     const list = Object.keys(CHAR_GROUPS).map(g => `<div class="cs-grp"><span>${CHAR_GROUPS[g]}</span><div class="cs-rows">${CHAR_IDS.filter(id => CHARS[id].group === g).map(id =>
       `<div class="crow${id === Lobby.myChar ? ' on' : ''}" data-char="${id}"><canvas data-portrait="${id}" data-bust="1"></canvas><b>${CHARS[id].name}</b><span>${esc(CHARS[id].brief)}</span></div>`).join('')}</div></div>`).join('');
     const stat = (n, v, max, col) => `<div class="stat"><span>${n}</span><i style="--v:${Math.round(v / max * 100)}%;--c:${col}"></i><b>${v}</b></div>`;
-    // 一張一張排（第幾張＝左鍵翻的順序），最後一張的重箭數字才對
-    //   跟牌組面板同一排（接縫、一招的底線照 deckLinks），不能拖、不能翻面
-    const D = c.start.flatMap(([k, n]) => Array(n).fill(k)).map((k, i) => Object.assign(baseCard(k), { u: i + 1 })), lk = deckLinks(D);
-    const deck = D.map((x, i) => `<div class="slotw" data-slot="${x.u}"><span class="ord">${i ? i + 1 : '第 1 張'}</span>${cardHTML(x, 'h', '', '', '', { last: i === D.length - 1, lk: [!!lk[i - 1], !!lk[i]], where: `第 ${i + 1} 張` })}${i === D.length - 1 ? lapIcon(x) : ''}</div>`).join('');
+    // 一張一張排（第幾張＝左鍵翻的順序），最後一張的重箭數字才對；顏色照開局的左鍵排（startRows）
+    const D = startRows(Lobby.myChar).left.filter(x => !isBoost(x)).map((x, i) => Object.assign(x, { u: i + 1 }));
+    const deck = D.map((x, i) => `<div class="slotw" data-slot="${x.u}"><span class="ord">${i ? i + 1 : '第 1 張'}</span>${cardHTML(x, 'h', '', '', '', { last: i === D.length - 1, where: `第 ${i + 1} 張` })}</div>`).join('');
     $('chars').innerHTML = `<div class="cs-list">${list}</div>
       <div class="cs-stage" style="--sig:${c.sig}"><div class="nm">${c.name}</div><div class="br">${CHAR_GROUPS[c.group]}・${esc(c.brief)}</div><div class="light"></div><div class="plat"></div><canvas class="hero" data-portrait="${Lobby.myChar}" data-zoom="1.4" data-foot="-0.06"></canvas></div>
       <div class="cs-info"><div class="role">${esc(c.role)}</div>${stat('血量', c.hp, maxHp, '#3fbf5f')}${stat('速度', c.speed, maxSp, '#9e9287')}
         <div class="skill"><span class="tg">右鍵</span><b>${c.rmb.name}</b><p>${esc(c.rmbText(c.rmb))}</p></div>
         <div class="skill"><span class="tg o">被動</span><p>${esc(c.passive.text())}</p></div>
         <div class="cs-sec"><b>起始牌組</b><span>左鍵照這個順序翻，翻完回到第一張</span></div><div class="hand-row cs-hand">${deck}</div><div class="hand-info">${INFO_EMPTY}</div>
-        <div class="cs-pool">牌池 <b>${c.pool.length}</b> 張：升級、寶箱、商店從這裡拿（全部在圖鑑）</div></div>`;
-    markChains($('chars').querySelector('.cs-hand'), lk);
+        <div class="cs-pool">牌池 <b>${c.pool.length}</b> 張：寶箱、商店、密室從這裡拿（全部在圖鑑）</div></div>`;
     paintPortraits($('chars'), id => id === Lobby.myChar ? '#ffd84d' : '#c8b898');   // 選中的是金色版
   },
   renderLobby() {
@@ -228,7 +226,7 @@ const UI = {
     $('toTitle').onclick = () => this.title();
     $('title').onclick = () => this.menu();
     addEventListener('keydown', e => { if (App.screen === 'title' && !e.repeat) this.menu(); });
-    for (const e of document.querySelectorAll('[data-end]')) e.style.setProperty('--st', endFill(e.dataset.end));   // 標題、選模式的牌：接口照骨牌的顏色
+    for (const e of document.querySelectorAll('[data-end]')) e.style.setProperty('--st', endFill(e.dataset.end));   // 標題、選模式的牌：接口照牌的顏色
     $('mCols').innerHTML = CFG.COLORS.slice(0, CFG.MAX_PLAYERS).map(c => `<i style="--c:${c}"></i>`).join('') + `最多 ${CFG.MAX_PLAYERS} 人`; $('tMax').textContent = CFG.MAX_PLAYERS;
     const fit = () => document.documentElement.style.setProperty('--ts', Math.min(innerWidth / 1600, innerHeight / 900));   // 標題、選模式、選角照 1600×900 排，整塊縮放
     fit(); addEventListener('resize', fit);

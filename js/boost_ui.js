@@ -1,4 +1,4 @@
-// DECKSTRIKE · boost_ui.js：招式牌＋強化牌的牌組畫面（左鍵排、右鍵排、備用區），名單裡的角色（boostOn）房間面板用這塊換掉原本的牌組
+// DECKSTRIKE · boost_ui.js：房間面板下方的牌組（左鍵排、右鍵排、備用區），商店、休息、加格台的那幾塊
 //   拖牌：照 cards.js 的 rowsAfter 先算放下去的樣子，吃到的變多標綠、變少標紅；放開才送 runDo（place／swap／merge）
 //   點牌的模式（RoomUI.pickMode）：'dye' 染一邊（休息、商店）、'sell' 賣強化（商店）
 'use strict';
@@ -19,6 +19,7 @@ const bVal = (c, right) => ((right && BOOSTS[c.id].rv) || BOOSTS[c.id].v)[c.lv -
 const rmbCard = () => ({ u: 'rmb', k: 'r', e: ['-', CFG.BOOST.rmbEnd] });
 const bName = c => (c.k === 'r' ? CHARS[Run.chars[Net.mySlot]].rmb.name : isBoost(c) ? BOOSTS[c.id].name : CARDS[c.id].name);
 const weighB = L => (L || []).reduce((n, u) => n + 2 ** (((BoostUI.byU[u] || {}).lv || 1) - 1), 0);   // 比多少：2 級算兩張、3 級算四張（合成不會被當成變少）
+const rmbLine = (R, ch) => (ch === 'digger' ? `拋出・${R.wallDmg}` : R.dmg ? `${R.dmg} 傷害` : `冷卻 ${R.cd} 秒`);   // 右鍵卡上的一行數字
 const BOOST_TIP = 'ds_boostTip';   // 第一次拿到強化的提示：放好一次就不再出現（存在瀏覽器）
 
 // 一個強化的說明框
@@ -56,7 +57,7 @@ const BoostUI = {
     const me = Net.mySlot, p = playerBySlot(me), boost = isBoost(c), rmb = c.k === 'r';
     const ends = c.e.map((k, s) => (LINKS[k] ? `<i class="be ${'lr'[s]}" style="--ec:${LINKS[k].col}"${mode === 'dye' && !rmb ? ` data-bend="${c.u},${s}"` : ''}>${COL_NAME[k]}</i>` : '')).join('');
     const ok = next && joins(c, next), seam = next ? `<span class="bj${ok ? ' ok' : ''}" ${ok ? `style="--ec:${LINKS[c.e[1]].col}"` : ''}><i></i>${ok ? '' : '≠'}</span>` : '';
-    const line = boost ? BOOST_UI[c.id].s(bVal(c, z === 'right'), z === 'right') : rmb ? `拋出・${rmbDef(p).wallDmg}` : `${cardDef(c).dmg} 傷害`;
+    const line = boost ? BOOST_UI[c.id].s(bVal(c, z === 'right'), z === 'right') : rmb ? rmbLine(rmbDef(p), p.char) : `${cardDef(c).dmg} 傷害`;
     const info = boost ? boostInfo(c, z === 'bag' ? '備用區' : '') : rmb ? infoHTML(bName(c), '右鍵', `<li>${esc(CHARS[p.char].rmbText(rmbDef(p)))}</li>`) : infoHTML(CARDS[c.id].name, '招式', `<li>${esc(CARDS[c.id].feel || '')}</li>`);
     const eat = !boost && z !== 'bag' ? `<div class="beat" data-eat="${c.u}"></div>` : '';
     const sel = mode === 'sell' && boost ? (this.sellU === c.u ? ' sel' : ' pickable') : '';
@@ -142,7 +143,7 @@ const BoostUI = {
   init() {
     document.body.insertAdjacentHTML('beforeend', '<div id="bghost"></div>');
     $('panel').addEventListener('pointerdown', e => {
-      const el = e.button === 0 && RoomUI.on && !RoomUI.pickMode && !this.merging && boostOn(Net.mySlot) && e.target.closest('#panel .bc:not(.r)');
+      const el = e.button === 0 && RoomUI.on && !RoomUI.pickMode && !this.merging && e.target.closest('#panel .brow .bc:not(.r)');
       if (!el) return;
       e.preventDefault();
       this.drag = { u: +el.dataset.bu, el, x0: e.clientX, y0: e.clientY, on: false, T: null };
@@ -156,7 +157,7 @@ const BoostUI = {
     });
     addEventListener('pointerup', () => this.drop(true));
     addEventListener('pointercancel', () => this.drop(false));
-    $('panel').addEventListener('pointerover', e => { if (this.drag && this.drag.on) return; const el = e.target.closest('#panel .bc.m'); this.light(el ? (el.dataset.bu === 'rmb' ? 'rmb' : +el.dataset.bu) : null); });
+    $('panel').addEventListener('pointerover', e => { if (this.drag && this.drag.on) return; const el = e.target.closest('#panel .brow .bc.m'); this.light(el ? (el.dataset.bu === 'rmb' ? 'rmb' : +el.dataset.bu) : null); });
   },
 
   // ---------- 合成、染色、賣 ----------
@@ -215,6 +216,13 @@ const BoostUI = {
     const no = !canBuy(Net.mySlot, it);
     if (it.k === 'boost') return `<div class="ware"><div class="good${no ? ' dis' : ''}"${no ? '' : ` data-good="${g}"`} data-info="${esc(boostInfo(it.c))}"><i class="bt-glyph sm">${it.c.e.map((k, s) => `<i class="bt-end ${'lr'[s]}" style="--ec:${LINKS[k].col}"></i>`).join('')}<b>${BOOST_UI[it.c.id].ch}</b></i><div><b>${BOOSTS[it.c.id].name}</b><span>${esc(BOOST_UI[it.c.id].s(bVal(it.c)))}</span></div></div><div class="price${gold < it.cost ? ' no' : ''}">◆ ${it.cost}</div></div>`;
     return `<div class="ware"><div class="good${no ? ' dis' : ''}"${no ? '' : ` data-good="${g}"`}><img src="${dyeURL()}" alt=""><div><b>染一邊</b><span>牌的一邊改成要的顏色</span></div></div><div class="price${gold < it.cost ? ' no' : ''}">◆ ${it.cost}</div></div>`;
+  },
+  // 商店的招式：跟牌組一樣的小牌（左右色條、名字、傷害），下面價錢；買了進備用區
+  shopCard(it, n, gold) {
+    if (!it) return '<div class="ware"><div class="good sold">賣掉了</div></div>';
+    const c = it.c, no = gold < it.cost, ends = c.e.map((k, s) => (LINKS[k] ? `<i class="be ${'lr'[s]}" style="--ec:${LINKS[k].col}">${COL_NAME[k]}</i>` : '')).join('');
+    const info = infoHTML(CARDS[c.id].name, '商店', `<li>${esc(cardText(c))}</li>`);
+    return `<div class="ware"><div class="bc m shopc${no ? ' dis' : ''}"${no ? '' : ` data-buy="${n}"`} data-info="${esc(info)}">${ends}<b>${esc(CARDS[c.id].name)}</b><small>${cardDef(c).dmg} 傷害</small></div><div class="price${no ? ' no' : ''}">◆ ${it.cost}</div></div>`;
   },
   shopOps() {
     const S = CFG.RUN.boost.sell;

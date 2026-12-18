@@ -1,7 +1,7 @@
 // 兩個 Chrome 分頁真的連線（PeerJS 公用伺服器，要有網路）：
 //   選角色 → 兩邊同一張地圖 → 隊友走進門、全隊倒數一起過去 → 隊友翻牌出招（房主算傷害、易傷算誰的）→ 飛出去的刀光也算 →
 //   守墓騎士衝撞（戰吼升級）給隊友力量 → 吃隊友的易傷算「幫隊友多打」→ 清完兩邊都拿金幣 → 隊友按 E 開寶箱、在自己面板選牌，房主那邊牌組跟著變 →
-//   隊友在融合台融合 → 隊友對裂牆揮刀打開密室 → 王 → 隊友跳進洞、兩邊到第 2 層 → 結算 → 再打一次
+//   隊友在加格台加一格 → 隊友對裂牆揮刀打開密室 → 王 → 隊友跳進洞、兩邊到第 2 層 → 結算 → 再打一次
 //   node coop.mjs
 import puppeteer from 'puppeteer-core';
 import path from 'path';
@@ -143,7 +143,7 @@ await host.screenshot({ path: path.join(OUT, 'coop_房主畫面.png') });
 // 經驗：房主那邊打死一隻房間的怪剛好升級 → 隊友看到等級、經驗條、自己也排到一個拿牌
 const xp0 = await host.evaluate(() => { const e = W.enemies.find(x => !x.dead); if (!e) return null; e.xp = 1; Run.xp = xpNeed(Run.lv) - 0.01; e.hp = 1; hitEnemy(e, 99, 1, { ignoreShield: 1 }); return Run.lv; });
 await wait(700);
-const xpM = await mate.evaluate(() => [Run.lv, +Run.xp.toFixed(2), Run.offers[2].filter(o => o.k === 'lvl').length]);
+const xpM = await mate.evaluate(() => [Run.lv, +Run.xp.toFixed(2), Run.offers[2].filter(o => o.k === 'boost' || o.k === 'card').length]);
 check(xp0 === 1 && xpM[0] === 1 && xpM[2] === 1, '打怪升級 → 隊友那邊看到 Lv、經驗，自己也有一個拿牌：' + JSON.stringify(xpM));
 // 清完：兩邊都拿金幣
 await host.evaluate(() => { for (const e of W.enemies) { e.hp = 0; e.dead = true; } W.pending = []; { const r = fightRoom(); if (r) { r.step = ROOM_FLOW[r.kind].indexOf('waves'); W.stepOn = true; } } });
@@ -174,16 +174,15 @@ await mate.evaluate(() => document.querySelector('[data-pick="0,0"]').click()); 
 check(await host.evaluate(n0 => deckOf(2).length === n0 + 1 && !Run.offers[2].length, n0), '隊友選牌 → 房主那邊隊友的牌組多一張');
 if (await mate.evaluate(() => RoomUI.on)) await mate.keyboard.press('Escape');
 
-// 融合台：隊友在自己的面板選兩張融合
-await host.evaluate(() => { const r = Run.rooms.find(x => x.kind === 'fusion'); for (const q of W.players) enterRoom(q, r.id, null); Run.decks[2].push(makeCard('whirl'), makeCard('toss')); Run.changed(); });
+// 加格台：隊友在自己的面板加一格，房主那邊跟著變
+await host.evaluate(() => { const r = Run.rooms.find(x => x.kind === 'cell'); for (const q of W.players) enterRoom(q, r.id, null); });
 await wait(800);
 await mate.evaluate(() => { const p = playerBySlot(2), c = roomMid(myRoom()); p.x = c.x; p.y = c.y + 50; });
 await wait(300);
 await mate.keyboard.press('e'); await wait(400);
-const us = await mate.evaluate(() => [deckOf(2).find(c => c.id === 'whirl').u, deckOf(2).find(c => c.id === 'toss').u]);
-for (const u of us) { await mate.evaluate(u => document.querySelector(`[data-card="${u}"]`).click(), u); await wait(150); }
-await mate.evaluate(() => document.querySelector('[data-fuse]').click()); await wait(700);
-check(await host.evaluate(u => { const c = findCard(2, u); return !!c && c.rc === 'boomerang' && !findCard(2, 0); }, us[0]), '隊友在融合台融出迴旋鏢 → 房主那邊看到');
+const cap0 = await host.evaluate(() => Run.rows[2].cap);
+await mate.evaluate(() => document.querySelector('[data-cell]').click()); await wait(700);
+check(await host.evaluate(c0 => Run.rows[2].cap === c0 + 1, cap0), '隊友在加格台加一格 → 房主那邊看到強化格 +1');
 if (await mate.evaluate(() => RoomUI.on)) await mate.keyboard.press('Escape');
 
 // 密室：隊友對著裂牆揮刀 → 房主那邊牆打開
@@ -210,10 +209,11 @@ await wait(1200);
 const owe = await Promise.all([host.evaluate(() => [Run.floor, !!playerBySlot(2).go]), mate.evaluate(() => RoomUI.on)]);
 check(owe[0][0] === 0 && !owe[0][1] && owe[1], '隊友沒選遺物就踩洞 → 不會往下、隊友的選牌畫面跳出來：' + JSON.stringify(owe));
 await mate.evaluate(() => document.querySelector('[data-pick="0,0"]').click()); await wait(700);
-// 王還給強化一次：隊友在面板點一張牌，房主那邊那張牌強化了
-const upU = await mate.evaluate(() => { const el = document.querySelector('#panel .hand-row .card.pickable'); const u = el && +el.closest('[data-slot]').dataset.slot; if (el) el.click(); return u; }); await wait(700);
-const upd = await Promise.all([host.evaluate(u => [(deckOf(2).find(c => c.u === u) || {}).pw, Run.offers[2].length], upU), mate.evaluate(u => (deckOf(2).find(c => c.u === u) || {}).pw, upU)]);
-check(upU != null && upd[0][0] === 1 && upd[1] === 1 && upd[0][1] === 0, '王的強化：隊友點一張牌 → 兩邊那張都強化 1 次、獎勵選完：' + JSON.stringify([upU, upd]));
+// 王還給強化三選一：隊友選第一張，房主那邊備用區多一張
+const bag0 = await host.evaluate(() => Run.rows[2].bag.length);
+await mate.evaluate(() => { const b = document.querySelector('[data-pick="0,0"]'); if (b) b.click(); }); await wait(700);
+const upd = await host.evaluate(() => [Run.rows[2].bag.length, Run.offers[2].length]);
+check(upd[0] === bag0 + 1 && upd[1] === 0, '王的強化：隊友選一張 → 房主那邊備用區多一張、獎勵選完：' + JSON.stringify([bag0, upd]));
 await mate.evaluate(() => { RoomUI.close(); const p = Object.assign(playerBySlot(2), roomMid(myRoom())); p.askT = 0; });
 await wait(3600);
 const fl = await Promise.all([host, mate].map(pg => pg.evaluate(() => Run.floor + ':' + myRoom().kind)));
