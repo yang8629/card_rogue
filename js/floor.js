@@ -114,6 +114,11 @@ const ROOM_STEPS = {
       for (const slot of Run.order) {
         if (T.gold) Run.gold[slot] = (Run.gold[slot] || 0) + RN.gold[T.gold];
         if (T.relic) addRelicOffer(slot, T.boss ? RN.bossRelicOffer : RN.relicOffer);
+        if (boostOn(slot)) {   // 招式牌＋強化牌：王另外給強化三選一；精英給右鍵升級（還沒拿的裡選一個，拿完了給強化）
+          if (T.boss) addBoostOffer(slot);
+          if (T.gems) { const left = upsLeft(slot); if (left.length) Run.offers[slot].push({ k: 'up', list: left.map(up => ({ up })) }); else addBoostOffer(slot); }
+          continue;
+        }
         if (T.boss && deckOf(slot).some(canUpg)) Run.offers[slot].push({ k: 'upg' });   // 王：遺物三選一＋強化一次
         if (T.gems) Run.offers[slot].push({ k: 'gems', list: Array.from({ length: CFG.GEM.elite }, randomGem) });   // 精英：三顆寶石全部拿（「拿到寶石」面板）
       }
@@ -256,8 +261,11 @@ function startTravel(p, to, d, t = RN.soloWait) {
 function cardChoices(slot, n) {
   // 基本牌（起始牌組裡那 4 張）不拿來當獎勵、不賣：開局就有好幾張了，拿到等於沒拿；共用牌每個角色都混在裡面
   const C = CHARS[Run.chars[slot]], pool = C.pool.filter(id => id !== C.basic).concat(SHARED_CARDS).filter(id => !(soloRun() && teamCard(id)));   // 單人不出給隊友的牌
-  return shuffle(pool.slice()).slice(0, n).map(id => rollEnds(makeCard(id)));
+  return shuffle(pool.slice()).slice(0, n).map(id => (boostOn(slot) ? Object.assign(makeCard(id), { e: [pick(END_COLS), pick(END_COLS)] }) : rollEnds(makeCard(id))));   // 招式牌兩邊都有顏色
 }
+// 強化三選一：名稱不重複、1 級、顏色隨機
+const boostChoices = n => shuffle(Object.keys(BOOSTS)).slice(0, n).map(id => makeBoost(id, 1));
+const addBoostOffer = slot => Run.offers[slot].push({ k: 'boost', list: boostChoices(RN.boost.offer) });
 // ---------- 經驗（房主）：全隊一條；升級每人排一個三選一（打架中排著，房間打完才跳出來選） ----------
 //   隊友的經驗條靠快照（net.js 的 xp），升級才整包廣播
 const xpNeed = lv => RN.xp.base + RN.xp.grow * lv;   // 從 lv 升到 lv+1 要多少
@@ -274,6 +282,7 @@ function addCardOffer(slot) { Run.offers[slot].push({ k: 'card', list: cardChoic
 // 升級：三種不同類型（牌、寶石、強化、右鍵升級抽三種；第一次升級不出寶石：剛開局沒有會亮的孔）；沒有能強化的牌不出強化、右鍵升級拿完不出；不夠三種就多出牌
 const LVL_T = ['card', 'gem', 'upg', 'up'];
 function addLevelOffer(slot) {
+  if (boostOn(slot)) { if (Run.lv % RN.boost.moveEvery === 0) addCardOffer(slot); else addBoostOffer(slot); return; }   // 招式牌＋強化牌：第 3、6、9…級招式，其他級強化
   const left = upsLeft(slot), can = ['card', ...(Run.lv > 1 ? ['gem'] : []), ...(deckOf(slot).some(canUpg) ? ['upg'] : []), ...(left.length ? ['up'] : [])];
   const ts = shuffle(can).slice(0, 3);
   while (ts.length < 3) ts.push('card');
@@ -283,7 +292,7 @@ function addLevelOffer(slot) {
 const addGemOffer = slot => Run.offers[slot].push({ k: 'gem', list: Array.from({ length: RN.offer }, randomGem) });
 const upsLeft = slot => Object.keys(RMB_UPS).filter(id => RMB_UPS[id].ch === Run.chars[slot] && upFits(id, slot) && !upsOf(slot).includes(id) && !Run.offers[slot].some(o => (o.list || []).some(c => c && c.up === id)));
 function addRelicOffer(slot, n = RN.relicOffer) {
-  const left = RELIC_IDS.filter(id => !hasRelic(slot, id) && !Run.offers[slot].some(o => o.k === 'relic' && o.list.includes(id)));
+  const left = RELIC_IDS.filter(id => relicFits(id, slot) && !hasRelic(slot, id) && !Run.offers[slot].some(o => o.k === 'relic' && o.list.includes(id)));
   if (left.length) Run.offers[slot].push({ k: 'relic', list: shuffle(left).slice(0, n) });
 }
 // 商店：牌每人自己一份（cards[slot]）；紅水瓶、遺物全隊一個貨架（wares），誰買走了別人就沒得買
@@ -291,15 +300,21 @@ function addRelicOffer(slot, n = RN.relicOffer) {
 function makeShop() {
   const cards = {}, goods = {}, wares = [], P = RN.price;
   for (const s of Run.order) {
+    const B = RN.boost;
+    if (boostOn(s)) {   // 招式牌＋強化牌：強化、招式、染一邊
+      cards[s] = cardChoices(s, B.shopMoves).map(c => ({ k: 'card', c, cost: B.price.move }));
+      goods[s] = [...boostChoices(B.shopBoosts).map(c => ({ k: 'boost', c, cost: B.price.boost })), { k: 'dye', cost: B.price.dye }];
+      continue;
+    }
     cards[s] = cardChoices(s, RN.shopCards).map(c => ({ k: 'card', c, cost: P.card }));
     goods[s] = [...Array.from({ length: RN.shopGems }, () => ({ k: 'gem', id: randomGem(), cost: P.gem })), { k: 'upg', cost: P.upg }, { k: 'dye', cost: P.dye }];
   }
   for (let i = 0; i < RN.shopPotions; i++) wares.push({ k: 'potion', cost: RN.price.potion });
-  for (const id of shuffle(RELIC_IDS.slice()).slice(0, RN.shopRelics)) wares.push({ k: 'relic', id, cost: RN.price.relic });
+  for (const id of shuffle(RELIC_IDS.filter(id => Run.order.some(s => relicFits(id, s)))).slice(0, RN.shopRelics)) wares.push({ k: 'relic', id, cost: RN.price.relic });
   return { cards, goods, wares };
 }
 // 買不買得了：錢、紅水瓶帶滿了、遺物已經有了
-const canBuy = (slot, it) => !!it && Run.gold[slot] >= it.cost && (it.k === 'potion' ? (Run.potions[slot] || 0) < RN.potion.max : it.k === 'relic' ? !hasRelic(slot, it.id) : it.k === 'upg' ? deckOf(slot).some(canUpg) : true);
+const canBuy = (slot, it) => !!it && Run.gold[slot] >= it.cost && (it.k === 'potion' ? (Run.potions[slot] || 0) < RN.potion.max : it.k === 'relic' ? !hasRelic(slot, it.id) && relicFits(it.id, slot) : it.k === 'upg' ? deckOf(slot).some(canUpg) : true);
 // 染色：牌的一頭改成要的顏色（敲碎寶石、商店買染色共用）
 function dyeEnd(slot, op) {
   const c = findCard(slot, op.u);
@@ -308,11 +323,19 @@ function dyeEnd(slot, op) {
   c.e = c.fl ? [e[1], e[0]] : e;   // 牌上存沒翻面時的兩頭
   return true;
 }
+// 招式牌＋強化牌的染色：左右鍵排、備用區的任何一張（招式或強化）的一邊
+function dyeRow(slot, op) {
+  const a = boostOn(slot) && seatOf(Run.rows[slot], op.u);
+  if (!a || ![0, 1].includes(op.s) || !LINKS[op.col] || a.c.e[op.s] === op.col) return false;
+  a.c.e = a.c.e.slice(); a.c.e[op.s] = op.col;
+  return true;
+}
 // 買了拿到什麼；回傳 false＝買不了（強化、染色要先選牌，不對就不扣錢）
 const BUY_GOT = {
   gem: (slot, it) => giveGems(slot, [it.id]),
   upg: (slot, it, op) => upgCard(findCard(slot, op.u)),
-  dye: (slot, it, op) => dyeEnd(slot, op),
+  dye: (slot, it, op) => (boostOn(slot) ? dyeRow(slot, op) : dyeEnd(slot, op)),
+  boost: (slot, it) => gainCard(slot, it.c),
   card: (slot, it) => gainCard(slot, it.c),
   potion: slot => Run.potions[slot]++,
   relic: (slot, it) => Run.relics[slot].push(it.id),
@@ -374,6 +397,7 @@ const RUN_OPS = {
     const r = myObj(slot, 'chest') || myObj(slot, 'relic');
     if (!r) return false;
     if (ROOM_KINDS[r.kind].obj === 'chest') addCardOffer(slot);
+    else if (boostOn(slot)) ({ relic: addRelicOffer, gem: addBoostOffer, card: addCardOffer, upg: addBoostOffer })[r.prize || 'relic'](slot);   // 招式牌＋強化牌：寶石、強化 +30% 的那間給強化
     else ({ relic: addRelicOffer, gem: addGemOffer, card: addCardOffer, upg: s => Run.offers[s].push({ k: 'upg' }) })[r.prize || 'relic'](slot);   // 密室：地圖生成時抽好的那種
     r.used[slot] = 1;
     return true;
@@ -423,6 +447,21 @@ const RUN_OPS = {
     return true;
   },
   // 融合台：op.u [主牌, 副牌]、op.col 接法（R／B／Y；特別配方不用）
+  // 加格台（招式牌＋強化牌的角色用融合台）：強化格 +1，每人一次
+  cell(slot) {
+    const table = myObj(slot, 'fusion');
+    if (!table || !boostOn(slot)) return false;
+    Run.rows[slot].cap++; table.used[slot] = 1;
+    return true;
+  },
+  // 賣強化（商店）：左右鍵排、備用區的一張換金幣
+  sellBoost(slot, op) {
+    const r = roomOfSlot(slot), a = boostOn(slot) && r && r.kind === 'shop' && seatOf(Run.rows[slot], op.u);
+    if (!a || !isBoost(a.c)) return false;
+    Run.rows[slot][a.z].splice(a.i, 1); syncDeck(slot);
+    Run.gold[slot] += RN.boost.sell[a.c.lv - 1];
+    return true;
+  },
   fuse(slot, op) {
     const table = myObj(slot, 'fusion');
     if (!table || !fuseCards(slot, op)) return false;
@@ -434,6 +473,7 @@ const RUN_OPS = {
     const r = myObj(slot, 'rest'), p = playerBySlot(slot);
     if (!r) return false;
     if (op.v === 'heal' && p) p.hp = Math.min(p.maxhp, p.hp + p.maxhp * RN.restHeal);
+    else if (op.v === 'dye') { if (!dyeRow(slot, op)) return false; }   // 招式牌＋強化牌：回血或染一邊
     else if (op.v === 'fuse') { if (!fuseCards(slot, op)) return false; }
     else if (op.v !== 'remove' || !deckOk(slot) || !takeCard(slot, op.u)) return false;
     r.used[slot] = 1;
@@ -465,7 +505,7 @@ const RUN_OPS = {
 // 招式牌＋強化牌的角色用不到的：牌組是從左鍵排抄出來的，直接改會跟 Run.rows 對不上；沒有融合、翻面、寶石
 const DECK_OPS = ['order', 'flip', 'gem', 'smash', 'fuse', 'remove', 'sell'];
 function runOp(slot, op) {
-  if (W.mode !== 'fight' || !op || !RUN_OPS[op.k] || !roomCalm(roomOfSlot(slot)) || !Run.decks[slot] || (boostOn(slot) && (DECK_OPS.includes(op.k) || (op.k === 'rest' && op.v !== 'heal')))) return false;
+  if (W.mode !== 'fight' || !op || !RUN_OPS[op.k] || !roomCalm(roomOfSlot(slot)) || !Run.decks[slot] || (boostOn(slot) && (DECK_OPS.includes(op.k) || (op.k === 'rest' && op.v !== 'heal' && op.v !== 'dye')))) return false;
   const ok = RUN_OPS[op.k](slot, op);
   if (ok) Run.changed();
   return ok;

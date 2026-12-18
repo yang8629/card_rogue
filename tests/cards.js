@@ -700,6 +700,11 @@ const drawIds = (G, S, ids, n) => { const { p, Run } = S; Run.decks[1] = ids.map
 // 牌組裡第一張箭、滾完射出去的招式代號（& 結尾）
 const rolledKey = (G, S) => 'c' + S.Run.decks[1].find(c => G.CARDS[c.id].shot).u + '&';
 const RELIC_TESTS = {
+  // 加數值的（招式牌＋強化牌的角色才拿得到；數字加在 gemStats 上）
+  coffin(G, S) { G.vm('syncGemHp')(S.p); return S.p.maxhp; },
+  bonemail(G, S) { S.p.inv = 0; S.p.hp = 100; G.vm('hurtPlayer')(S.p, 30); return Math.round(S.p.hp); },
+  boots(G, S) { const x0 = S.p.x; tick(S, 30, () => ({ mx: 1 })); return Math.round(S.p.x - x0); },
+  gale(G, S) { tick(S, 2, i => ({ dash: i === 0, mx: 1 })); return +S.p.dashCd.toFixed(2); },
   sidestep(G, S) { const { p, Run } = S; Run.decks[1] = ['slash', 'heavy', 'thrust', 'whirl'].map(id => G.makeCard(id)); p.pile = []; G.vm('fillPile')(p, 4); const first = p.pile[0].u; G.stepPlayer(p, { mx: 1, my: 0, dash: true, aim: 0, ax: 800, ay: 500 }, DT); return p.pile[0].u === first ? '沒跳' : '跳過一張'; },
   finale(G, S) { const { p, Run } = S; Run.decks[1] = ['slash', 'heavy'].map(id => G.makeCard(id)); p.pile = []; const L = G.vm('peekCards')(p, 2); return L.map(x => x.key.endsWith('!') ? 'big' : '-').join(',') + ' 範圍 ' + G.moveDef(p, L[1].key).range; },
   // 被打中之後出兩張：第一張出手有無敵、第二張沒有（只管下一張）；走模擬層的被打（node 沒有畫面也要觸發）

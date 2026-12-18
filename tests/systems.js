@@ -760,5 +760,53 @@ function eliteRoom(team = ['blade']) {
     ok('甩尾半徑：四人 200＋3×' + C.rPer, sl && sl.r === 200 + 3 * C.rPer && A.run('slam', 0.1).tele.find(c => c.kb === 520).r === 200); }
 }
 
+// ---------- 招式牌＋強化牌：拿牌的地方（第 4 步）：1P 掘墓人在名單、2P 竊影者不在 ----------
+{
+  const mk = () => { const G = loadGame(); G.CFG.BOOST.chars = ['digger']; G.worldStart([{ slot: 1, name: 'a', char: 'digger' }, { slot: 2, name: 'b', char: 'blade' }]); return { G, W: G.W, Run: G.Run }; };
+  const J = JSON.stringify, colored = c => c.e && c.e.every(k => G0.vm('LINKS')[k]), G0 = loadGame(), RB = G0.CFG.RUN.boost;
+  { const { G, Run } = mk(), seen = [];
+    for (let k = 0; k < 8; k++) { Run.offers[1] = []; Run.offers[2] = []; G.vm('gainXp')(G.vm('xpNeed')(Run.lv)); seen.push([Run.lv, Run.offers[1][0].k, Run.offers[2][0].k]); }
+    const good = seen.every(([lv, a, b]) => a === (lv % RB.moveEvery ? 'boost' : 'card') && b === 'lvl');
+    ok('拿牌：升級 第 3、6、9 級招式、其他級強化；不在名單的照舊', good, J(seen.map(x => x.slice(0, 2).join(''))));
+    Run.offers[1] = []; G.vm('addBoostOffer')(1); const L = Run.offers[1][0].list;
+    ok('拿牌：強化三選一 名稱不重複、1 級、兩邊都有顏色', L.length === 3 && new Set(L.map(c => c.id)).size === 3 && L.every(c => c.k === 'b' && c.lv === 1 && colored(c)));
+    const id = L[0].u; ok('拿牌：選了的強化進備用區', G.runOp(1, { k: 'pick', n: 0, c: 0 }) && Run.rows[1].bag.some(c => c.u === id)); }
+  { const { G, Run } = mk(); goto(G, 'chest');
+    ok('拿牌：寶箱 招式三選一，兩邊都有顏色；進備用區', G.runOp(1, { k: 'open' }) && Run.offers[1][0].k === 'card' && Run.offers[1][0].list.every(colored) && G.runOp(1, { k: 'pick', n: 0, c: 0 }) && Run.rows[1].bag.length === 1 && Run.decks[1].length === 4); }
+  { const { G, Run } = mk(), el = Run.rooms.find(r => r.kind === 'elite'), boss = { kind: 'boss' };
+    G.vm('ROOM_STEPS').reward.start(el);
+    const a = Run.offers[1].map(o => o.k), b = Run.offers[2].map(o => o.k);
+    ok('拿牌：精英 右鍵升級（還沒拿的全列出來選一個）；不在名單的拿寶石', J(a) === '["up"]' && Run.offers[1][0].list.length === 3 && J(b) === '["gems"]', `${J(a)}／${J(b)}`);
+    Run.ups[1] = ['flingchain', 'knockon', 'flip']; Run.offers[1] = []; G.vm('ROOM_STEPS').reward.start(el);
+    ok('拿牌：精英 三個右鍵升級都拿了改給強化', Run.offers[1].length === 1 && Run.offers[1][0].k === 'boost');
+    Run.offers[1] = []; Run.offers[2] = []; G.vm('ROOM_STEPS').reward.start(boss);
+    ok('拿牌：王 遺物三選一＋強化三選一', J(Run.offers[1].map(o => o.k)) === '["relic","boost"]' && Run.offers[2].every(o => o.k !== 'boost'), `${J(Run.offers[1].map(o => o.k))}／${J(Run.offers[2].map(o => o.k))}`); }
+  { const { G, Run } = mk(); goto(G, 'fusion');
+    const a = G.runOp(1, { k: 'cell' }), cap1 = Run.rows[1].cap, again = G.runOp(1, { k: 'cell' }), b = G.runOp(2, { k: 'cell' }), fz = G.runOp(1, { k: 'fuse', u: [Run.decks[1][0].u, Run.decks[1][1].u], col: 'R' });
+    G.startFloor(1); goto(G, 'fusion'); G.runOp(1, { k: 'cell' });
+    ok('拿牌：加格台 強化格 +1、只能用一次、兩層後 5 格；不在名單的不能用、名單裡的不能融合', a && cap1 === 4 && !again && !b && !fz && Run.rows[1].cap === 5, J([a, cap1, again, b, fz, Run.rows[1].cap])); }
+  { const { G, Run } = mk(), r = goto(G, 'shop'), S = Run.shops[r.id]; Run.gold[1] = Run.gold[2] = 200;
+    const kinds = S.goods[1].map(it => it.k).join(','), bi = S.goods[1].findIndex(it => it.k === 'boost'), di = S.goods[1].findIndex(it => it.k === 'dye');
+    ok('拿牌：商店 每人 3 張強化＋1 張招式（兩邊有顏色）＋染一邊；不在名單的照舊', kinds === 'boost,boost,boost,dye' && S.cards[1].length === 1 && colored(S.cards[1][0].c) && S.goods[2].some(it => it.k === 'gem'), `${kinds}／${S.goods[2].map(it => it.k)}`);
+    const u = S.goods[1][bi].c.u, buy = G.runOp(1, { k: 'buy', g: bi });
+    ok('拿牌：商店 買強化 25 金、進備用區', buy && Run.gold[1] === 175 && Run.rows[1].bag.some(c => c.u === u), String(Run.gold[1]));
+    const m = Run.rows[1].left[0], col = ['R', 'B', 'Y'].find(k => k !== m.e[0]), dye = G.runOp(1, { k: 'buy', g: di, u: m.u, s: 0, col });
+    ok('拿牌：商店 染一張牌的一邊、顏色自己挑（20 金）', dye && m.e[0] === col && Run.gold[1] === 155, `${m.e}／${Run.gold[1]}`);
+    const sell = G.runOp(1, { k: 'sellBoost', u }), sell2 = G.runOp(2, { k: 'sellBoost', u });
+    ok('拿牌：商店 賣強化 1 級 12 金；刪牌拿掉', sell && Run.gold[1] === 155 + RB.sell[0] && !sell2 && !G.runOp(1, { k: 'remove', u: m.u }), String(Run.gold[1])); }
+  { const { G, Run } = mk(); goto(G, 'rest');
+    const m = Run.rows[1].left[0], col = ['R', 'B', 'Y'].find(k => k !== m.e[1]);
+    ok('拿牌：休息 回血或染一邊（二選一）；不在名單的不能染', G.runOp(1, { k: 'rest', v: 'dye', u: m.u, s: 1, col }) && m.e[1] === col && !G.runOp(1, { k: 'rest', v: 'heal' }) && !G.runOp(2, { k: 'rest', v: 'dye', u: Run.decks[2][0].u, s: 1, col: 'R' }) && !G.runOp(1, { k: 'rest', v: 'remove', u: m.u })); }
+  { const { G, Run } = mk(); for (const x of Run.rooms) if (x.kind === 'secret') x.prize = 'gem';
+    const r = Run.rooms.find(x => x.kind === 'secret'); r.cleared = 1; r.seen = 1; for (const p of G.W.players) G.enterRoom(p, r.id, null);
+    G.runOp(1, { k: 'open' }); G.runOp(2, { k: 'open' });
+    ok('拿牌：密室 寶石那間名單裡的給強化三選一', Run.offers[1][0] && Run.offers[1][0].k === 'boost' && Run.offers[2][0] && Run.offers[2][0].k === 'gem', `${Run.offers[1].map(o => o.k)}／${Run.offers[2].map(o => o.k)}`); }
+  { const { G, Run, W } = mk(), got = [new Set(), new Set()];
+    for (let i = 0; i < 200; i++) for (const s of [1, 2]) { Run.offers[s] = []; G.vm('addRelicOffer')(s, 3); for (const id of Run.offers[s][0].list) got[s - 1].add(id); }
+    const old = ['reverse', 'refuse', 'dashcut', 'grow'], neu = ['coffin', 'bonemail', 'boots', 'gale'];
+    ok('拿牌：遺物 名單裡的不出倒轉、再融、衝刺接招、增生，多四個加數值的；不在名單的相反', old.every(id => !got[0].has(id) && got[1].has(id)) && neu.every(id => got[0].has(id) && !got[1].has(id)));
+    const p = W.players[0], hp0 = p.maxhp; Run.relics[1].push('coffin'); G.vm('syncGemHp')(p);
+    ok('拿牌：遺物 厚棺 血量上限 +25', p.maxhp === hp0 + 25, `${hp0} → ${p.maxhp}`); }
+}
 console.log(bad ? `沒過 ${bad} 項` : '全部通過');
 process.exit(bad ? 1 : 0);

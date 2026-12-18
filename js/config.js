@@ -92,6 +92,8 @@ const CFG = {
     upg: { per: 0.3, max: 2 }, secret: { relic: 0.4, gem: 0.2, upg: 0.2, card: 0.2 },
     potion: { start: 2, max: 3, heal: 0.4 },   // 紅水瓶：開局幾瓶、最多帶幾瓶、一瓶回最大血量的幾成（按 Q）
     xp: { base: 18, grow: 2 },
+    // 招式牌＋強化牌名單裡的角色（floor.js）：moveEvery 每幾級給招式（其他級給強化）；shopBoosts／shopMoves 商店每人幾張；price 價錢；sell 賣強化 1／2／3 級；secret 密室（gem、upg 的那間給強化）
+    boost: { moveEvery: 3, offer: 3, shopBoosts: 3, shopMoves: 1, price: { boost: 25, move: 25, dye: 20 }, sell: [12, 24, 48] },
     restHeal: 0.5, floorHeal: 0.5, clearRevive: 0.3, doorWait: 2.5, soloWait: 0.4, clearWait: 0.6, endWait: 1.2, intro: 1.2, hall: 240, objR: 110, crackR: 150,
   },
 };

@@ -121,10 +121,11 @@ function giveGems(slot, ids) {
 // 加起來的數字（同種疊加）：{ str, hp, def, armor, speed（已封頂）, dash, rmbcd, regen, revive, guard, charge, n 亮幾顆, fx 合成的新效果 { dashInv: 1, … } }
 const GEM_CACHE = {};
 function gemStats(slot) {
-  const D = deckOf(slot), sig = D.map(c => `${c.u}${c.fl ? '~' : ''}${c.e ? c.e.join('') : ''}:${(c.g || []).join('.')}/${(c.fu || []).map(f => (f.g || []).join('.')).join('|')}`).join(',');
+  const D = deckOf(slot), R = relicsOf(slot).filter(id => RELICS[id].stat), sig = D.map(c => `${c.u}${c.fl ? '~' : ''}${c.e ? c.e.join('') : ''}:${(c.g || []).join('.')}/${(c.fu || []).map(f => (f.g || []).join('.')).join('|')}`).join(',') + '|' + R.join(',');
   const C = GEM_CACHE[slot];
   if (C && C.sig === sig && C.deck === D) return C.S;
   const S = gemStatsOf(D);
+  for (const id of R) for (const k in RELICS[id].stat) S[k] += RELICS[id].stat[k];   // 遺物的數字（厚棺、骨甲…）
   GEM_CACHE[slot] = { sig, deck: D, S };
   return S;
 }

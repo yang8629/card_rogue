@@ -17,7 +17,16 @@ const RELICS = {
   dashcut: { name: '衝刺接招', col: '#ff6b6b', text: () => '紅、黃的喘裡衝刺也不斷招，衝刺停下接著出' },
   refuse: { name: '再融', col: '#b088ff', uses: { fusion: 1 }, text: () => '融合台可用兩次' },
   grow: { name: '增生', col: '#5fd0a0', text: () => `每輪第一張多複製一張，限這間，最多 +${CFG.DECK.growMax}` },
+  // 招式牌＋強化牌：沒有寶石，血量、防禦、移動從這四個拿（stat 加在 gemStats 上）
+  coffin: { name: '厚棺', col: '#c8b898', stat: { hp: 25 }, text: () => '血量上限 +25' },
+  bonemail: { name: '骨甲', col: '#d8d0c0', stat: { def: 20 }, text: () => '防禦 +20（受傷 ×100/120）' },
+  boots: { name: '輕靴', col: '#8fd8ff', stat: { speed: 0.12 }, text: () => '走路 +12%' },
+  gale: { name: '疾風', col: '#6bffd0', stat: { dash: 25 }, text: () => '衝刺急速 +25（衝刺冷卻 ×100/125）' },
 };
+// rule：'boost' 只給招式牌＋強化牌名單裡的角色、'old' 只給不在名單的（CFG.BOOST.chars）
+for (const id of ['reverse', 'refuse', 'dashcut', 'grow']) RELICS[id].rule = 'old';
+for (const id of ['coffin', 'bonemail', 'boots', 'gale']) RELICS[id].rule = 'boost';
+const relicFits = (id, slot) => !RELICS[id].rule || (RELICS[id].rule === 'boost') === boostOn(slot);
 const RELIC_IDS = Object.keys(RELICS);
 
 const relicsOf = slot => (Run.relics && Run.relics[slot]) || [];
