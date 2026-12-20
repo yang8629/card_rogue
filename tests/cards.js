@@ -683,7 +683,7 @@ const UP_TESTS = {
   ok('強化：開局 4 招、一張變大，牌組＝左鍵排的招式', Run.decks[2].map(c => c.id).join() === 'dig,spade,dig,dig' && R().left[1].id === 'big' && R().cap === 3);
   { const [a, b, c, d, e] = R().left.map(x => x.u), f = eatOf(R()); ok('強化：開局鏟擊、重鏟吃到變大，第三張鏟擊隔著重鏟共用到', J(f.to[b]) === J([a, c, d]) && f.via[d][b] === c && !f.eat[e].length, J(f)); }
   { const n = {}; for (const ch of G.CHAR_IDS) n[ch] = G.vm('startRows')(ch).left.filter(c => c.k !== 'b').length;
-    ok('強化：招式格照角色（葬劍士 3、竊影者 5、其他 4）', G.CHAR_IDS.every(c => n[c] === ({ great: 3, blade: 5 }[c] || 4)), J(n)); }
+    ok('強化：開局招式張數照角色（葬劍士 3、竊影者 5、其他 4）', G.CHAR_IDS.every(c => n[c] === ({ great: 3, blade: 5 }[c] || 4)), J(n)); }
 
   is('夾在中間、兩邊接上的都吃到；「甩土—再一次—裂地—重鏟—再一次—頓鏟」2／3／1', eat('A:RB b1:BB b2:BB C:BR b3:RR D:RB'), { A: ['b1', 'b2'], C: ['b2', 'b3', 'b1'], D: ['b3'] });
   is('A—B1—B2—B3—A—B4：第二個 A 吃最近的 3 張（一樣近先左）', eat('A:RR b1:RR b2:RR b3:RR C:RR b4:RR'), { A: ['b1', 'b2', 'b3'], C: ['b3', 'b4', 'b2'] });
@@ -713,9 +713,13 @@ const UP_TESTS = {
   const spare = Object.assign(G.makeCard('stomp'), { e: ['Y', 'Y'] }); G.vm('gainCard')(2, spare);
   const old = R().left[2].u, e0 = R().left[2].e.join('');
   ok('強化：拿到的招式進備用區，左鍵排不變', R().bag.some(c => c.u === spare.u) && Run.decks[2].length === 4);
-  ok('強化：備用區的招式換上場，顏色留在格子上', op({ k: 'swap', u: spare.u, v: old }) && R().left[2].u === spare.u && R().left[2].e.join('') === e0 && R().bag.find(c => c.u === old).e.join('') === 'YY');
+  ok('強化：備用區的招式換上場，兩張都帶著自己的顏色', op({ k: 'swap', u: spare.u, v: old }) && R().left[2].u === spare.u && R().left[2].e.join('') === 'YY' && R().bag.find(c => c.u === old).e.join('') === e0);
   { const [a, , c] = R().left, ea = a.e.join(''), ec = c.e.join(''); ok('強化：同一排裡換位置帶著自己的顏色', op({ k: 'swap', u: a.u, v: c.u }) && R().left[0].u === c.u && R().left[0].e.join('') === ec && R().left[2].e.join('') === ea); }
-  ok('強化：招式不能插進去、不能拿走，強化不能跟招式換', !op({ k: 'place', u: old, z: 'left', i: 0 }) && !op({ k: 'place', u: spare.u, z: 'bag' }) && !op({ k: 'swap', u: x1, v: spare.u }) && !op({ k: 'place', u: x1, z: 'cap', i: 0 }));
+  { const n0 = Run.decks[2].length, L0 = J(R().left);
+    ok('強化：招式能插進左鍵排、拿回備用區（不限張數），不能放右鍵排；強化不能跟招式換', op({ k: 'place', u: old, z: 'left', i: 0 }) && R().left[0].u === old && Run.decks[2].length === n0 + 1 && R().left[0].e.join('') === e0
+      && op({ k: 'place', u: old, z: 'bag' }) && J(R().left) === L0 && Run.decks[2].length === n0 && !op({ k: 'place', u: old, z: 'right', i: 0 }) && !op({ k: 'swap', u: x1, v: spare.u }) && !op({ k: 'place', u: x1, z: 'cap', i: 0 }));
+    const one = { left: [R().left.find(c => c.k !== 'b'), R().left.find(c => c.k === 'b')], right: [], bag: [], cap: 3 };
+    ok('強化：左鍵排最後一張招式不能拿走（原因 last），強化可以', G.vm('rowsAfter')(one, 'place', { u: one.left[0].u, z: 'bag' }, 0).err === 'last' && !!G.vm('rowsAfter')(one, 'place', { u: one.left[1].u, z: 'bag' }, 0).rows); }
   ok('強化：沒有翻面、融合、排整副牌的操作', !G.RUN_OPS.flip && !G.RUN_OPS.fuse && !G.RUN_OPS.order);
   // 隊友那台：照廣播的資料算，跟房主一樣
   const M = duo(); M.Run.unpack(JSON.parse(J(Run.pack())));

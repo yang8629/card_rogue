@@ -484,23 +484,24 @@ function boostDef(d, fx) {
 }
 // 裂地炸的那一下：同一個範圍、只有傷害（不推、不暈、不上狀態、不再裂）
 const quakeDef = d => Object.assign({}, d, { dmg: Math.round(d.dmg * d.bst.quake), hitAt: 0, parts: [], fx: [], kb: 0, stun: 0, push: 0, wallDmg: 0, breakShield: 0, release: null, vuln: 0, weak: 0, poison: 0, shock: 0, chill: 0, hitStop: 0, quake: 1, bst: null, bk: 0 });
-// 排牌：從現在的 rw 算出排完的樣子，不動原本的（房主照它改、畫面拿它預覽）；回傳 { rows } 或 { err: 'full' 強化格滿了｜'no' 不能這樣放 }
-//   place {u, z: 'left'|'right'|'bag', i 插在第幾張前面（拿起來之前算）}　swap {u, v}：招式跟招式換　merge {u, v, e}：u 併進 v、升一級，e 左右顏色從兩張的顏色挑
+// 排牌：從現在的 rw 算出排完的樣子，不動原本的（房主照它改、畫面拿它預覽）；回傳 { rows } 或 { err: 'full' 強化格滿了｜'last' 左鍵排最後一張招式｜'no' 不能這樣放 }
+//   place {u, z: 'left'|'right'|'bag', i 插在第幾張前面（拿起來之前算）}　swap {u, v}：招式跟招式換位置　merge {u, v, e}：u 併進 v、升一級，e 左右顏色從兩張的顏色挑
 const ROWS = ['left', 'right', 'bag'];
 const seatOf = (rw, u) => { for (const z of ROWS) { const i = rw[z].findIndex(c => c.u === u); if (i >= 0) return { z, i, c: rw[z][i] }; } return null; };
 const ROW_OPS = {
+  // 招式也能放：左鍵排任何位置或拿回備用區（右鍵排只放強化），左鍵排至少留 1 張招式（'last'）
   place(N, a, op) {
-    if (!isBoost(a.c) || !ROWS.includes(op.z)) return false;
+    const mv = !isBoost(a.c);
+    if (!ROWS.includes(op.z) || (mv && op.z === 'right')) return false;
     const to = N[op.z], i = Number.isInteger(op.i) ? clamp(op.i, 0, to.length) : to.length;
     N[a.z].splice(a.i, 1); to.splice(op.z === a.z && i > a.i ? i - 1 : i, 0, a.c);
-    return true;
+    return mv && !N.left.some(c => !isBoost(c)) ? 'last' : true;
   },
-  // 跟備用區換：顏色留在格子上，接縫不會斷；同一排裡換位置帶著自己的顏色
+  // 牌換到哪都帶著自己的顏色
   swap(N, a, op) {
     const b = seatOf(N, op.v);
     if (!b || a.c === b.c || isBoost(a.c) || isBoost(b.c)) return false;
     N[a.z][a.i] = b.c; N[b.z][b.i] = a.c;
-    if (a.z !== b.z) [a.c.e, b.c.e] = [b.c.e, a.c.e];
     return true;
   },
   merge(N, a, op) {
@@ -513,8 +514,8 @@ const ROW_OPS = {
 };
 function rowsAfter(rw, k, op, ups) {
   const N = Object.assign({}, rw); for (const z of ROWS) N[z] = rw[z].map(c => Object.assign({}, c));
-  const a = seatOf(N, op.u);
-  if (!a || !ROW_OPS[k](N, a, op)) return { err: 'no' };
+  const a = seatOf(N, op.u), r = a && ROW_OPS[k](N, a, op);
+  if (r !== true) return { err: r || 'no' };
   const n = cellsUsed(N, ups);
   return n > N.cap && n > cellsUsed(rw, ups) ? { err: 'full' } : { rows: N };
 }

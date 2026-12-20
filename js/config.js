@@ -40,7 +40,7 @@ const CFG = {
   BOSS_N: { pounceGap: 0.3, rPer: 40, broodPer: 0.5, capPer: 4, chargeMin: 3, burrowMax: 3 },
   // 牌（cards.js）：看得到後面幾張、停手幾秒回到第一張
   DECK: { preview: 1, reset: 1.5 },
-  // 招式牌＋強化牌（js/cards.js BOOSTS、eatOf）：moves 左鍵排幾張招式（CHARS.moves 可以另外寫）；cells 強化格幾格（左右鍵排共用）；eat 一招最多吃幾張、eatRmb 右鍵加上右鍵升級最多幾張；rmbEnd 右鍵卡右邊的顏色
+  // 招式牌＋強化牌（js/cards.js BOOSTS、eatOf）：moves 開局左鍵排帶幾張招式（之後不限張數；CHARS.moves 可以另外寫）；cells 強化格幾格（左右鍵排共用）；eat 一招最多吃幾張、eatRmb 右鍵加上右鍵升級最多幾張；rmbEnd 右鍵卡右邊的顏色
   //   again 再一次的每一下是幾成傷害、quakeT 裂地幾秒後炸；gap 沒接上的下一招前多停、lapEnd 一輪打完停多久；pullT 吸引在準備動作的幾成時間內吸完
   //   flyV 擊飛的速度、flyStun 飛出去時暈多久、slamStun 撞到時兩邊暈多久
   //   rmbMul：照角色的右鍵傷害倍率，沒寫的 ×1（掘墓人單人量到右鍵只佔傷害 8%，右鍵流排不出來；守墓騎士本來就佔 30%）

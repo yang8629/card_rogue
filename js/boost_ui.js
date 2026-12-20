@@ -108,8 +108,11 @@ const BoostUI = {
     const me = Net.mySlot, rw = Run.rows[me], c = this.byU[this.drag.u], el = document.elementFromPoint(x, y), zone = el && el.closest('#panel [data-zone]');
     if (!zone) return null;
     const z = zone.dataset.zone, over = el.closest('.bc'), o = over && over.dataset.bu !== 'rmb' ? this.byU[+over.dataset.bu] : null;
-    if (!isBoost(c)) return o && !isBoost(o) && o.u !== c.u ? { k: 'swap', op: { u: c.u, v: o.u } } : { err: '招式只能跟招式換' };
-    if (o && isBoost(o) && o.u !== c.u && o.id === c.id && o.lv === c.lv && c.lv < BOOST_LV) { const r = over.getBoundingClientRect(), k = (x - r.left) / r.width; if (k > 0.22 && k < 0.78) return { k: 'merge', op: { u: c.u, v: o.u, e: o.e.slice() } }; }
+    // 疊在牌的中間＝跟它換（招式）／合成（強化）；靠邊＝插到旁邊
+    const mid = () => { const r = over.getBoundingClientRect(), k = (x - r.left) / r.width; return k > 0.22 && k < 0.78; };
+    if (!isBoost(c) && o && !isBoost(o) && o.u !== c.u && mid()) return { k: 'swap', op: { u: c.u, v: o.u } };
+    if (!isBoost(c) && z === 'right') return { err: '右鍵排只放強化' };
+    if (o && isBoost(o) && o.u !== c.u && o.id === c.id && o.lv === c.lv && c.lv < BOOST_LV && mid()) return { k: 'merge', op: { u: c.u, v: o.u, e: o.e.slice() } };
     if (z === 'bag') return { k: 'place', op: { u: c.u, z, i: rw.bag.length } };
     const n = [...zone.querySelectorAll('.bc')].filter(q => { const r = q.getBoundingClientRect(); return r.left + r.width / 2 < x && r.top < y; }).length;
     return { k: 'place', op: { u: c.u, z, i: z === 'right' ? Math.max(0, n - 1) : n } };
@@ -121,10 +124,11 @@ const BoostUI = {
     this.paint(d.T && T.k !== 'merge' ? res.rows : null);
     let t = '', bad = false;
     if (T && T.err) { t = T.err; bad = true; }
-    else if (res && res.err) { t = res.err === 'full' ? '強化格滿了' : '不能這樣放'; bad = true; }
+    else if (res && res.err) { t = { full: '強化格滿了', last: '左鍵排至少留 1 張招式' }[res.err] || '不能這樣放'; bad = true; }
     else if (T && T.k === 'merge') { document.querySelector(`#panel .bc[data-bu="${T.op.v}"]`).classList.add('mg'); t = `合成 ${c.lv + 1} 級`; }
     else if (T && T.k === 'swap') { document.querySelector(`#panel .bc[data-bu="${T.op.v}"]`).classList.add('mg'); t = `跟${bName(this.byU[T.op.v])}換`; }
     else if (T && T.op.z === 'bag') t = '放回備用';
+    else if (!isBoost(c)) t = '放進左鍵排';
     else if (res) { const N = eatOf(res.rows, upsOf(me).length), to = N.to[c.u] || []; t = N.why[c.u] ? (N.why[c.u] === 'full' ? '旁邊的招式已滿 3 張' : '沒接上') : `給 ${to.map(u => (u === 'rmb' ? bName(rmbCard()) : bName(this.byU[u]))).join('、')}`; bad = !!N.why[c.u]; }
     G.innerHTML = `<b>${esc(bName(c))}${isBoost(c) ? ` ${c.lv} 級` : ''}</b>${t ? `<small class="${bad ? 'bad' : ''}">${esc(t)}</small>` : ''}`;
     G.style.display = 'block'; const w = G.offsetWidth, h = G.offsetHeight; G.style.left = clamp(x + 14, 0, innerWidth - w - 4) + 'px'; G.style.top = clamp(y - h - 12, 0, innerHeight - h) + 'px';

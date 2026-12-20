@@ -31,7 +31,11 @@ function makeBuild(G, mode) {
         for (const z of ['left', 'right']) for (let i = 0; i <= rw[z].length; i++) ops.push(['place', { u: c.u, z, i }]);
         ops.push(['place', { u: c.u, z: 'bag', i: rw.bag.length }]);
         for (const o of all) if (o !== c && isB(o) && o.id === c.id && o.lv === c.lv && c.lv < 3) for (const e of [o.e, c.e, [c.e[0], o.e[1]], [o.e[0], c.e[1]]]) ops.push(['merge', { u: c.u, v: o.u, e: e.slice() }]);
-      } else for (const o of all) if (o !== c && !isB(o)) ops.push(['swap', { u: c.u, v: o.u }]);
+      } else {   // 招式：換、插進左鍵排、拿回備用區（帶幾張照分數決定）
+        for (const o of all) if (o !== c && !isB(o)) ops.push(['swap', { u: c.u, v: o.u }]);
+        for (let i = 0; i <= rw.left.length; i++) ops.push(['place', { u: c.u, z: 'left', i }]);
+        ops.push(['place', { u: c.u, z: 'bag', i: rw.bag.length }]);
+      }
     }
     return ops;
   }
@@ -83,11 +87,11 @@ function makeBuild(G, mode) {
     const dye = () => { const rw = Run.rows[slot], c = any([...rw.left, ...rw.right, ...rw.bag]); return c ? { u: c.u, s: any([0, 1]), col: any(COLS) } : null; };
     if (F.myObj(slot, 'rest')) { if (p.hp < p.maxhp * 0.5 || Math.random() < 0.5 || !O.rest(slot, Object.assign({ v: 'dye' }, dye()))) O.rest(slot, { v: 'heal' }); }
     if (r.kind === 'shop') { const S = Run.shops[r.id]; for (let k = 0; k < 8; k++) { const L = [...S.wares.map((it, w) => [it, { w }]), ...S.cards[slot].map((it, n) => [it, { n }]), ...S.goods[slot].map((it, g) => [it, { g }])].filter(([it]) => it && F.canBuy(slot, it)); if (!L.length) break; const [it, op] = any(L); O.buy(slot, Object.assign(op, it.k === 'dye' ? dye() : null)); } }
-    // 備用區的牌隨便放：強化插到左右鍵排隨便一個位置，招式隨便跟左鍵排的換（一半機會）；同名同級隨便合
+    // 備用區的牌隨便放：強化插到左右鍵排隨便一個位置，招式三分之一跟左鍵排的換、三分之一插進左鍵排；同名同級隨便合
     const rw = () => Run.rows[slot];
     for (const c of rw().bag.slice()) {
       if (isB(c)) { const z = Math.random() < 0.75 ? 'left' : 'right'; O.place(slot, { u: c.u, z, i: Math.floor(Math.random() * (rw()[z].length + 1)) }); }
-      else if (Math.random() < 0.5) { const m = any(rw().left.filter(x => !isB(x))); if (m) O.swap(slot, { u: c.u, v: m.u }); }
+      else { const k = Math.random(), m = any(rw().left.filter(x => !isB(x))); if (k < 1 / 3 && m) O.swap(slot, { u: c.u, v: m.u }); else if (k < 2 / 3) O.place(slot, { u: c.u, z: 'left', i: Math.floor(Math.random() * (rw().left.length + 1)) }); }
     }
     for (const a of [...rw().left, ...rw().right].filter(isB)) { const b = [...rw().left, ...rw().right, ...rw().bag].find(x => x !== a && isB(x) && x.id === a.id && x.lv === a.lv && a.lv < 3); if (b && Math.random() < 0.5) O.merge(slot, { u: b.u, v: a.u, e: a.e.slice() }); }
   }
