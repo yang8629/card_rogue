@@ -387,7 +387,7 @@ const boostEst = B => (1 + B.quake) * (1 + CFG.BOOST.est.big * B.big) * (1 + B.p
 function skipCard(p) { fillPile(p, 1); takeTop(p); }
 
 // ---------- 招式牌＋強化牌（規則：docs/設計方向.md） ----------
-//   Run.rows[slot] = { left 左鍵排, right 右鍵排（只存強化，右鍵卡固定在最前面）, bag 備用區, cap 強化格幾格 }
+//   Run.rows[slot] = { left 左鍵排, right 右鍵排（只存強化，右鍵卡固定在最前面）, bag 備用區, cap 強化格幾格, rmb 右鍵卡右邊的顏色 }
 //   招式牌＝原本的牌；強化牌 { u, k: 'b', id, lv 1～3, e }。兩種都把左右顏色寫在 e，不能翻面
 //   Run.decks[slot] 是左鍵排的招式照順序抄出來的（syncDeck）：翻牌、moveDef 照舊讀它
 // 強化：v 1～3 級的數字、rv 右鍵的數字不一樣時；max 疊加時取最大的（其他相加）、cap 疊加上限；l／r 左鍵、右鍵的說明
@@ -408,11 +408,10 @@ const boostRText = (id, v, ch) => (CFG.BOOST.burst.dmg[CHARS[ch] && CHARS[ch].rm
 const isBoost = c => c.k === 'b';
 const makeBoost = (id, lv, e) => ({ u: Run.uid++, k: 'b', id, lv: lv || 1, e: e ? e.slice() : [pick(END_COLS), pick(END_COLS)] });
 const joins = (a, b) => !!a && !!b && !!LINKS[a.e[1]] && a.e[1] === b.e[0];
-// 開局：有寫 row 的照它；沒寫的用起始牌組、基本牌補到招式格滿，顏色排成全部接上
+// 開局（房主抽，跟著 Run.rows 同步）：rmb＝右鍵卡右邊的顏色，一局內不變；起始牌組、基本牌補到開局張數；兩邊都空白（不接上）、不帶強化，顏色只從之後拿的牌和染色來
 function startRows(ch) {
   const C = CHARS[ch], n = C.moves || CFG.BOOST.moves, ids = C.start.flatMap(([id, k]) => Array(k).fill(id)).map(id => (soloRun() && teamCard(id) ? C.basic : id));
-  const row = C.row || Array.from({ length: n }, (_, i) => [ids[i] || C.basic, END_COLS[i % 3] + END_COLS[(i + 1) % 3]]);
-  return { left: row.map(([id, e]) => (BOOSTS[id] ? makeBoost(id, 1, [...e]) : Object.assign(makeCard(id), { e: [...e] }))), right: [], bag: [], cap: CFG.BOOST.cells };
+  return { left: Array.from({ length: n }, (_, i) => Object.assign(makeCard(ids[i] || C.basic), { e: ['-', '-'] })), right: [], bag: [], cap: CFG.BOOST.cells, rmb: pick(END_COLS) };
 }
 const syncDeck = slot => { Run.decks[slot] = Run.rows[slot].left.filter(c => !isBoost(c)); };
 // 右鍵升級每個給右鍵排一格專用的：先用專用格，多的才佔共用的
@@ -421,7 +420,7 @@ const cellsUsed = (rw, ups) => rw.left.filter(isBoost).length + Math.max(0, rw.r
 //   eat[招式]＝吃到的強化，近的先、一樣近先左；via[招式][強化]＝穿過隔壁哪張同色招式拿到的（共用，只穿一張）；to[強化]＝給了哪些招式；why[強化]＝沒被吃到：'full' 已滿、'loose' 沒接上
 function eatOf(rw, ups = 0) {
   const B = CFG.BOOST, eat = {}, via = {}, to = {}, why = {};
-  for (const L of [rw.left, [{ u: 'rmb', k: 'r', e: ['-', B.rmbEnd] }, ...rw.right]]) {
+  for (const L of [rw.left, [{ u: 'rmb', k: 'r', e: ['-', rw.rmb] }, ...rw.right]]) {
     const near = new Set();
     L.forEach((m, i) => {
       if (isBoost(m)) return;

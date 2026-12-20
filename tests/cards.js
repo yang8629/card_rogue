@@ -677,11 +677,11 @@ const UP_TESTS = {
   const G = duo(), { Run, CHARS } = G, B = G.CFG.BOOST, eatOf = G.vm('eatOf'), boostSum = G.vm('boostSum'), BOOSTS = G.vm('BOOSTS'), R = () => Run.rows[2], J = JSON.stringify;
   // 一排寫成「招式:左右顏色」；小寫 b 開頭＝強化。回傳每張招式吃到的（照位置寫）
   const row = s => s.split(' ').map((x, i) => { const [id, e] = x.split(':'); return id[0] === 'b' ? { u: id, k: 'b', id: 'again', lv: 1, e: [...e] } : { u: id, id: 'dig', tr: [], e: [...e] }; });
-  const eat = (s, ups = 0, right = '') => eatOf({ left: s ? row(s) : [], right: right ? row(right) : [], bag: [] }, ups);
+  const eat = (s, ups = 0, right = '') => eatOf({ left: s ? row(s) : [], right: right ? row(right) : [], bag: [], rmb: 'R' }, ups);
   const is = (name, f, want) => ok('強化：' + name, J(f.eat) === J(Object.assign({}, want, 'rmb' in want ? null : { rmb: [] })), J(f.eat));
   ok('強化：同一隊每個人都有', !!Run.rows[1] && !!Run.rows[2] && Run.decks[1].length === 5);
-  ok('強化：開局 4 招、一張變大，牌組＝左鍵排的招式', Run.decks[2].map(c => c.id).join() === 'dig,spade,dig,dig' && R().left[1].id === 'big' && R().cap === 3);
-  { const [a, b, c, d, e] = R().left.map(x => x.u), f = eatOf(R()); ok('強化：開局鏟擊、重鏟吃到變大，第三張鏟擊隔著重鏟共用到', J(f.to[b]) === J([a, c, d]) && f.via[d][b] === c && !f.eat[e].length, J(f)); }
+  ok('強化：開局 4 招、兩邊空白、不帶強化，牌組＝左鍵排的招式', Run.decks[2].map(c => c.id).join() === 'dig,dig,spade,dig' && R().left.every(c => c.k !== 'b' && c.e.join('') === '--') && R().cap === 3, J(R().left.map(c => c.id + c.e.join(''))));
+  ok('強化：開局的招式都沒接上', Object.values(G.vm('moveLinks')(2)).every(v => !v));
   { const n = {}; for (const ch of G.CHAR_IDS) n[ch] = G.vm('startRows')(ch).left.filter(c => c.k !== 'b').length;
     ok('強化：開局招式張數照角色（葬劍士 3、竊影者 5、其他 4）', G.CHAR_IDS.every(c => n[c] === ({ great: 3, blade: 5 }[c] || 4)), J(n)); }
 
@@ -694,12 +694,15 @@ const UP_TESTS = {
   is('共用來的也算進上限，遠的先不要', eat('b0:RR b1:RR D:RR C:RR b2:RR b3:RR'), { D: ['b1', 'b0', 'b2'], C: ['b2', 'b1', 'b3'] });
   { const f = eat('A:RB b1:BB b2:BB b3:BB b4:BB b5:BY'); ok('強化：沒吃到的原因分已滿、沒接上', f.why.b4 === 'full' && f.why.b5 === 'full' && !f.why.b1 && eat('A:RB b1:RR').why.b1 === 'loose', J(f.why)); }
   { const rr = 'b1:RR b2:RR b3:RR b4:RR b5:RR b6:RR b7:RR', n = u => eat('', u, rr).eat.rmb.length;
-    ok('強化：右鍵最多 3 張，每個右鍵升級 +1，最多 6', n(0) === 3 && n(1) === 4 && n(3) === 6 && n(5) === 6); is('右鍵卡右邊是紅的', eat('', 0, 'b1:BR'), { rmb: [] }); }
+    ok('強化：右鍵最多 3 張，每個右鍵升級 +1，最多 6', n(0) === 3 && n(1) === 4 && n(3) === 6 && n(5) === 6); 
+    const rk = k => eatOf({ left: [], right: row('b1:BR'), bag: [], rmb: k }).eat.rmb.length, cols = new Set(Array.from({ length: 40 }, () => G.vm('startRows')('digger').rmb));
+    ok('強化：右鍵卡右邊的顏色每個人開局各抽一個（紅藍黃），照它接', rk('B') === 1 && rk('R') === 0 && cols.size === 3 && [1, 2].every(s => 'RBY'.includes(Run.rows[s].rmb)), [...cols].join()); }
   { const c = (id, lv) => ({ id, lv }), s = boostSum([c('again', 1), c('again', 2), c('fast', 3), c('fast', 1), c('pull', 1), c('pull', 2), c('vuln', 1), c('vuln', 1)]);
     ok('強化：疊加（再一次相加、快手有上限、吸引和破甲取最大）', s.again === 3 && s.fast === BOOSTS.fast.cap && s.pull === 150 && s.vuln === 2 && s.big === 0, J(s));
     ok('強化：右鍵用自己的數字', boostSum([c('fly', 1)], true).fly === 0.2 && boostSum([c('fly', 1)]).fly === 0.5); }
 
-  // 排牌走 runOp（隊友送過來的也是這條）
+  // 排牌走 runOp（隊友送過來的也是這條）；開局是空白的，先給左鍵排的招式上色
+  { const [d1, d2, sp, d3] = R().left, col = (c, e) => Object.assign(c, { e: [...e] }); R().left = [col(d1, 'RB'), G.vm('makeBoost')('big', 1, [...'BY']), col(sp, 'YR'), col(d2, 'RB'), col(d3, 'BR')]; G.vm('syncDeck')(2); }
   const op = o => G.runOp(2, o), mk = G.vm('makeBoost'), give = (id, lv, e) => { const c = mk(id, lv, [...e]); R().bag.push(c); return c.u; };
   const x1 = give('again', 1, 'RR'), x2 = give('again', 1, 'RB'), x3 = give('quake', 1, 'YY');
   ok('強化：從備用區放進左鍵排、右鍵排', op({ k: 'place', u: x1, z: 'left', i: 3 }) && op({ k: 'place', u: x2, z: 'right', i: 0 }) && R().left[3].u === x1 && R().right[0].u === x2 && Run.decks[2].length === 4);
@@ -801,7 +804,7 @@ const UP_TESTS = {
   const LX = 809;
   const rrun = (right, at, o = {}) => {
     const S = arena(['digger']), { G, Run, p } = S;
-    Run.rows[1].right = right ? make(G, right) : [];
+    Run.rows[1].right = right ? make(G, right) : []; Run.rows[1].rmb = 'R';
     if (o.ups) Run.ups[1] = o.ups;
     const es = at.map(([x, y]) => foe(G, x, y));
     if (o.pre) o.pre(S, es);
@@ -847,7 +850,7 @@ const UP_TESTS = {
     ok('右鍵升級：撬翻 每 8 秒一次（連撬第二次不停）', J(n) === '[1,0]', J(n)); }
   // 隊友：拋出去的落地在房主算，強化照 Run.rows 查
   { const S = arena(['blade', 'digger']), { G, W, Run } = S, q = W.players[1], applyAct = G.vm('applyAct');
-    Run.rows[2].right = make(G, 'again@1:RR'); W.report = (p, m) => applyAct(p, JSON.parse(J(m)));
+    Run.rows[2].right = make(G, 'again@1:RR'); Run.rows[2].rmb = 'R'; W.report = (p, m) => applyAct(p, JSON.parse(J(m)));
     Object.assign(q, { x: 600, y: 500, aim: 0 }); W.players[0].x = 300;
     const es = T.map(([x, y]) => foe(G, x, y));
     for (let i = 0; i < 120; i++) { G.stepPlayer(q, { mx: 0, my: 0, rmb: i === 0 || i === 10, aim: 0, ax: 800, ay: 500 }, DT); G.worldUpdate(DT); }
@@ -859,7 +862,7 @@ const UP_TESTS = {
 { const K = loadGame().CFG.BOOST, BD = K.burst.dmg.leap * (K.rmbMul.great || 1);
   const jump = (right, o = {}) => {
     const S = arena([o.ch || 'great']), { G, Run, p } = S;
-    Run.rows[1].right = right ? right.split(' ').map(x => { const [id, e] = x.split(':'), [b, lv] = id.split('@'); return G.vm('makeBoost')(b, +lv, [...e]); }) : [];
+    Run.rows[1].rmb = 'R'; Run.rows[1].right = right ? right.split(' ').map(x => { const [id, e] = x.split(':'), [b, lv] = id.split('@'); return G.vm('makeBoost')(b, +lv, [...e]); }) : [];
     const es = (o.at || [[800, 500]]).map(([x, y]) => foe(G, x, y));
     tick(S, (o.sec || 1.5) * 60, i => ({ rmb: i === 0 }));
     return { p, es, dmg: es.map(e => Math.round(dmgOf(e))) };

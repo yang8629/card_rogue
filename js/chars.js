@@ -76,7 +76,6 @@ const CHARS = {
     name: '掘墓人', hp: 125, speed: 232, look: 'digger', group: 'melee', sig: '#d09a64', brief: '鏟起怪來打',
     role: '近戰鐵鏟。右鍵鏟起怪，左鍵必中，再按右鍵拋出',
     start: [['dig', 2], ['spade', 1]], basic: 'dig',
-    row: [['dig', 'RB'], ['big', 'BY'], ['spade', 'YR'], ['dig', 'RB'], ['dig', 'BR']],   // 招式牌＋強化牌的開局（CFG.BOOST）：[牌或強化, 左右顏色]
     pool: ['dig', 'spade', 'dirt', 'stomp', 'trench', 'dspade', 'swing', 'smash', 'pitdig', 'pitline', 'lspade', 'cspade'],
     // hold 卡幾秒、reach 鏟得到多遠；拋出去：kb 推多大力、wallDmg／wallStun 撞到牆或別隻（兩隻都痛）；pryDmg 插在王身上再按右鍵撬一下、pinR 離王多遠就拔出來
     rmb: { kind: 'scoop', name: '鏟起', grow: ['hold', 'reach'], cd: 6, reach: 60, hold: 3, dmg: 8, kb: 1300, wallDmg: 30, wallStun: 1.2, pryDmg: 50, pinR: 150 },

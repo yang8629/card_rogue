@@ -15,7 +15,7 @@ await page.evaluate(() => { localStorage.removeItem('ds_boostTip'); });
 await page.click('#title'); await wait(150); await page.click('#solo'); await page.click('[data-char="digger"]'); await wait(200); await page.click('#go'); await wait(1200);
 await page.evaluate(() => {
   const rw = Run.rows[1], mv = (id, e) => Object.assign(makeCard(id), { e: e.split('') });
-  rw.cap = 5;
+  rw.cap = 5; rw.rmb = 'R';
   rw.left.push(mv('stomp', 'RB'), makeBoost('fast', 1, ['B', 'Y']), mv('smash', 'YY'), mv('cspade', 'YR'));
   rw.bag.push(makeBoost('again', 1, ['R', 'B']), makeBoost('again', 1, ['B', 'B']), makeBoost('quake', 2, ['Y', 'R']), mv('stomp', 'BY'), mv('trench', 'RR'), mv('dspade', 'BB'));
   rw.right.push(makeBoost('fly', 1, ['R', 'Y'])); Run.changed(); RoomUI.open(null);

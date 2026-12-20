@@ -40,14 +40,14 @@ const CFG = {
   BOSS_N: { pounceGap: 0.3, rPer: 40, broodPer: 0.5, capPer: 4, chargeMin: 3, burrowMax: 3 },
   // 牌（cards.js）：看得到後面幾張、停手幾秒回到第一張
   DECK: { preview: 1, reset: 1.5 },
-  // 招式牌＋強化牌（js/cards.js BOOSTS、eatOf）：moves 開局左鍵排帶幾張招式（之後不限張數；CHARS.moves 可以另外寫）；cells 強化格幾格（左右鍵排共用）；eat 一招最多吃幾張、eatRmb 右鍵加上右鍵升級最多幾張；rmbEnd 右鍵卡右邊的顏色
+  // 招式牌＋強化牌（js/cards.js BOOSTS、eatOf）：moves 開局左鍵排帶幾張招式（之後不限張數；CHARS.moves 可以另外寫）；cells 強化格幾格（左右鍵排共用）；eat 一招最多吃幾張、eatRmb 右鍵加上右鍵升級最多幾張
   //   again 再一次的每一下是幾成傷害、quakeT 裂地幾秒後炸；gap 沒接上的下一招前多停、lapEnd 一輪打完停多久；pullT 吸引在準備動作的幾成時間內吸完
   //   flyV 擊飛的速度、flyStun 飛出去時暈多久、slamStun 撞到時兩邊暈多久
   //   rmbMul：照角色的右鍵傷害倍率，沒寫的 ×1（掘墓人單人量到右鍵只佔傷害 8%，右鍵流排不出來；守墓騎士本來就佔 30%）
   //   burst：掘墓人以外的右鍵，右鍵結束的地方（衝完、撞完、跳完、滾完；引爆、祈禱在自己腳下）照右鍵排的強化炸：r 範圍、dmg 每種右鍵一下多少（再一次、裂地、擊飛照它算）；沒寫的右鍵（鏟起）不炸
   //   est：deckLap 估強化值多少（變大每 +100% 範圍當多打 60%、吸引每 100 當多打 40%、擊飛撞到兩隻當 1.5 倍；只拿來比排法）
   //   右鍵（sim.js rmbSmash）：landR 落地打一圈的基本半徑（變大、裂地照它放大）、hop 再一次每次彈起多久、rmbFly 有擊飛時拋的力道倍率、landPullT 落地吸引幾秒吸完、flipT／flipCd 撬翻王停多久、幾秒一次
-  BOOST: { moves: 4, cells: 3, eat: 3, eatRmb: 6, rmbEnd: 'R', again: 0.5, rmbMul: { digger: 2 }, quakeT: 0.4, gap: 0.25, lapEnd: 0.3, pullT: 0.8, flyV: 900, flyStun: 0.4, slamStun: 0.6, landR: 35, hop: 0.25, rmbFly: 1.4, landPullT: 0.15, flipT: 1, flipCd: 8, est: { big: 0.6, pull: 0.004, fly: 1.5 },
+  BOOST: { moves: 4, cells: 3, eat: 3, eatRmb: 6, again: 0.5, rmbMul: { digger: 2 }, quakeT: 0.4, gap: 0.25, lapEnd: 0.3, pullT: 0.8, flyV: 900, flyStun: 0.4, slamStun: 0.6, landR: 35, hop: 0.25, rmbFly: 1.4, landPullT: 0.15, flipT: 1, flipCd: 8, est: { big: 0.6, pull: 0.004, fly: 1.5 },
     burst: { r: 60, dmg: { dashslash: 26, ram: 20, leap: 24, roll: 20, repair: 16, detonate: 20 } } },
   // 角色倍率（chars.js charDmg／charHp）：dmg 左鍵牌的傷害、毒的層數、引爆每層的傷害（右鍵其他的傷害看 BOOST.rmbMul）；hp 血量上限多多少；沒寫的 ×1／+0
   CHAR: { alch: { dmg: 1.1, hp: 20 }, blade: { dmg: 1.15 }, great: { dmg: 0.92 } },

@@ -17,7 +17,7 @@ const BOOST_UI = {
 // 右鍵卡右上的小字：怎麼打
 const RMB_HOW = { dashslash: '衝刺', detonate: '範圍', ram: '衝刺', roll: '閃避', repair: '範圍', leap: '跳躍', scoop: '拋出' };
 const bVal = (c, right) => ((right && BOOSTS[c.id].rv) || BOOSTS[c.id].v)[c.lv - 1];
-const rmbCard = () => ({ u: 'rmb', k: 'r', e: ['-', CFG.BOOST.rmbEnd] });
+const rmbCard = () => ({ u: 'rmb', k: 'r', e: ['-', Run.rows[Net.mySlot].rmb] });
 const bName = c => (c.k === 'r' ? CHARS[Run.chars[Net.mySlot]].rmb.name : isBoost(c) ? BOOSTS[c.id].name : CARDS[c.id].name);
 const weighB = L => (L || []).reduce((n, u) => n + 2 ** (((BoostUI.byU[u] || {}).lv || 1) - 1), 0);   // 比多少：2 級算兩張、3 級算四張（合成不會被當成變少）
 const rmbMax = () => Math.min(CFG.BOOST.eatRmb, CFG.BOOST.eat + upsOf(Net.mySlot).length);
@@ -26,7 +26,7 @@ const pxImg = (rows, k) => `<img class="px" src="${pxURL(rows.join(), rows)}" st
 const lvDots = (lv, n = BOOST_LV) => Array.from({ length: n }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('');
 const cellDots = (n, cap, extra = '') => `<span class="bcells">${Array.from({ length: Math.max(n, cap) }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}${extra}</span>`;
 // 兩端色條：off＝跟隔壁沒接上（變暗）；dye＝染色時可以點
-const endsHTML = (c, off, dye) => c.e.map((k, s) => `<i class="be ${'lr'[s]}${LINKS[k] ? '' : ' blank'}${off && off[s] ? ' off' : ''}" style="--ec:${LINKS[k] ? LINKS[k].col : '#1e1813'}"${dye && LINKS[k] ? ` data-bend="${c.u},${s}"` : ''}></i>`).join('');
+const endsHTML = (c, off, dye) => c.e.map((k, s) => `<i class="be ${'lr'[s]}${LINKS[k] ? '' : ' blank'}${off && off[s] ? ' off' : ''}" style="--ec:${LINKS[k] ? LINKS[k].col : '#1e1813'}"${dye ? ` data-bend="${c.u},${s}"` : ''}></i>`).join('');
 const chipHTML = x => {
   const c = x && BoostUI.byU[x.u];
   return c ? `<span class="bchip${x.sh ? ' sh' : ''}${x.st ? ' ' + x.st : ''}"><img class="px" src="${boostIconURL(c.id)}" alt=""><b>${c.lv}</b></span>` : '<span class="bchip"></span>';
