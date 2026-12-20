@@ -44,7 +44,6 @@ const INFO_EMPTY = '<span class="dim">滑鼠移到牌上看說明</span>';
 // 休息的像素圖示（一格 3px）
 const pixSvg = (rows, pal) => `<svg class="pix" viewBox="0 0 ${rows[0].length} ${rows.length}" shape-rendering="crispEdges">${rows.flatMap((r, y) => [...r].map((ch, x) => pal[ch] ? `<rect x="${x}" y="${y}" width="1" height="1" fill="${pal[ch]}"/>` : '')).join('')}</svg>`;
 const PIX_HEART = pixSvg(['.KK.KK.', 'KRRKRRK', 'KRWRRRK', 'KRRRRRK', '.KRRRK.', '..KRK..', '...K...'], { K: '#0a0705', R: '#e5484d', W: '#ffb0a0' });
-const PIX_FUSE = pixSvg(['KKKKKKKKK', 'KSSSRSSSK', 'KSSSRSSSK', 'KSSSBSSSK', 'KSSSBSSSK', 'KSSSYSSSK', 'KSSSYSSSK', 'KKKKKKKKK'], { K: '#0a0705', S: '#4a3e32', R: '#E5484D', B: '#4FA3FF', Y: '#FFC93D' });   // 兩張牌黏在一起、接縫紅藍黃
 // 一端的底色
 const endFill = k => LINKS[k].col;
 // ---------- 數值面板（Tab 牌組畫面左邊）：當下的數值（遺物加的照 relicStats） ----------

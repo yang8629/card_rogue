@@ -346,8 +346,6 @@ function relicArt(ctx, id, col, c) {
 
 // ---------- 介面的小像素圖（畫成 canvas 存成圖，照參數快取）----------
 function gemPix(g, rows, x, y, s, col) { rows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch === 'X') { g.fillStyle = col; g.fillRect(x + i * s, y + j * s, s, s); } })); }
-const GEM_URL = {};
-const gemCv = (s, f) => { const cv = document.createElement('canvas'); cv.width = cv.height = s; const g = cv.getContext('2d'); f(g); return cv.toDataURL(); };
 // 強化圖示（火光橘、往上的箭頭；密室的強化台座上浮的那個）
 const PX_UP2 = ['.....XX.....', '....XXXX....', '...XXXXXX...', '..XXX..XXX..', '.XXX....XXX.', '.XX..XX..XX.', '....XXXX....', '...XXXXXX...', '..XXX..XXX..', '.XXX....XXX.', '.XX......XX.', '............'];
 const UPG_COL = '#FF8A3D';
@@ -363,6 +361,172 @@ function drawCardBack(g, x, y, w, h) {
 }
 // 卡、格子上只寫一句短的（遊戲視覺 12-11）：拿掉括號裡的算法；還是太長就只留第一句。完整的在說明框
 const shortLine = s => { s = String(s).replace(/（[^）]*）/g, '').replace(/\([^)]*\)/g, '').trim(); return s.length > 16 ? s.split(/[，；。]/)[0] : s; };
-// 三塊接口色色條（商店的染色）
-const dyeURL = () => GEM_URL.dye ||= gemCv(56, g => { ['#E5484D', '#4FA3FF', '#FFC93D'].forEach((c, i) => { g.fillStyle = '#0a0705'; g.fillRect(6 + i * 16, 6, 14, 44); g.fillStyle = c; g.fillRect(7 + i * 16, 7, 12, 42); }); });
 
+// 強化牌組的像素圖示（boost_ui.js）：PX_BOOST[id] 12×12，X 火光、W 骨白；pxCanvas 外面自動加 1 格黑邊，CSS 放大整數倍
+const PX_PAL = { X: '#FF8A3D', W: '#F3E6CC', D: '#2A2017', O: '#D8C8B8', R: '#E5484D', B: '#4FA3FF', Y: '#FFC93D', S: '#4A3E32', K: '#0A0705' };
+const PX_BOOST = {
+  again: [   // 再一次：繞一圈的箭頭（再打一次）
+    '....XXXXX...',
+    '..XXX...XX..',
+    '.XX......XX.',
+    '.X......XXXX',
+    'XX.......XX.',
+    'XX..........',
+    'XX..........',
+    'XX.......XX.',
+    '.X.......X..',
+    '.XX.....XX..',
+    '..XXX.XXX...',
+    '....XXX.....'],
+  big: [     // 變大：四個角往外的箭頭
+    'XXXX....XXXX',
+    'XXX......XXX',
+    'XXXX....XXXX',
+    'X..XX..XX..X',
+    '....X..X....',
+    '.....WW.....',
+    '.....WW.....',
+    '....X..X....',
+    'X..XX..XX..X',
+    'XXXX....XXXX',
+    'XXX......XXX',
+    'XXXX....XXXX'],
+  quake: [   // 裂地：地上一道裂縫，上面炸開
+    '.X...X...X..',
+    '..X..X..X...',
+    '...X.X.X....',
+    '.....W......',
+    'XXX.XWX.XXX.',
+    '.....W......',
+    '...X...X....',
+    '............',
+    'XXXXX.XXXXXX',
+    'XXXXXX.XXXXX',
+    'XXXXX.XXXXXX',
+    '............'],
+  pull: [    // 吸引：磁鐵（尖端骨白）
+    '.WWW....WWW.',
+    '.WWW....WWW.',
+    '.XXX....XXX.',
+    '.XXX....XXX.',
+    '.XXX....XXX.',
+    '.XXX....XXX.',
+    '.XXX....XXX.',
+    '.XXXX..XXXX.',
+    '..XXXXXXXX..',
+    '..XXXXXXXX..',
+    '...XXXXXX...',
+    '............'],
+  fly: [     // 擊飛：一顆球往右上飛、後面兩道速度線
+    '.......XXXX.',
+    '......XWWXXX',
+    '......XWXXXX',
+    '......XXXXXX',
+    '...X...XXXX.',
+    '..X..X......',
+    '.X..X..X....',
+    '...X..X.....',
+    '..X..X......',
+    '.X..X.......',
+    '...X........',
+    '............'],
+  fast: [    // 快手：兩個往右的箭頭 »
+    'XX....XX....',
+    'XXX...XXX...',
+    '.XXX...XXX..',
+    '..XXX...XXX.',
+    '...XXX...XXX',
+    '....XX....XX',
+    '...XXX...XXX',
+    '..XXX...XXX.',
+    '.XXX...XXX..',
+    'XXX...XXX...',
+    'XX....XX....',
+    '............'],
+  vuln: [    // 破甲：裂開的盾
+    'XXXXXX.XXXXX',
+    'XXXXX.XXXXXX',
+    'XXXXXX.XXXXX',
+    'XXXXX..XXXXX',
+    'XXXXXX.XXXXX',
+    '.XXXX.XXXXX.',
+    '.XXXXX.XXXX.',
+    '..XXX.XXXX..',
+    '..XXXX.XXX..',
+    '...XX.XXX...',
+    '....XX.X....',
+    '.....X......'],
+  guard: [   // 護身：完整的盾、左上骨白反光
+    'XXXXXXXXXXXX',
+    'XWWXXXXXXXXX',
+    'XWXXXXXXXXXX',
+    'XXXXXXXXXXXX',
+    'XXXXXXXXXXXX',
+    '.XXXXXXXXXX.',
+    '.XXXXXXXXXX.',
+    '..XXXXXXXX..',
+    '..XXXXXXXX..',
+    '...XXXXXX...',
+    '....XXXX....',
+    '.....XX.....'],
+};
+// 右鍵卡：滑鼠、右鍵塗滿骨白（O 外框、D 身體、W 右鍵）
+const PX_RMB = [
+  '...OOOOOO...',
+  '..ODDDOWWO..',
+  '.ODDDDOWWWO.',
+  '.ODDDDOWWWO.',
+  '.OOOOOOOOOO.',
+  '.ODDDDDDDDO.',
+  '.ODDDDDDDDO.',
+  '.ODDDDDDDDO.',
+  '.ODDDDDDDDO.',
+  '..ODDDDDDO..',
+  '...OOOOOO...',
+  '............'];
+// 加格台：三格刻進去的格子＋一格新的（火光＋號）
+const PX_CELL = [
+  'SSSSS.SSSSS.SSSSS.KKKKK',
+  'SKKKS.SKKKS.SKKKS.KXXXK',
+  'SKKKS.SKKKS.SKKKS.KXXXK',
+  'SKKKS.SKKKS.SKKKS.KXXXK',
+  'SSSSS.SSSSS.SSSSS.KKKKK'];
+// 染一邊：一張牌的側面，右端三段紅藍黃、上面一滴
+const PX_DYE = [
+  '..........YY.',
+  '.........YYYY',
+  '..........YY.',
+  'SSSSSSSSSRR..',
+  'SKKKKKKKSRR..',
+  'SKKKKKKKSRR..',
+  'SKKKKKKKSBB..',
+  'SKKKKKKKSBB..',
+  'SKKKKKKKSBB..',
+  'SKKKKKKKSYY..',
+  'SKKKKKKKSYY..',
+  'SSSSSSSSSYY..'];
+
+// 字串 → 畫布（ol：外面加 1 格黑邊）
+function pxCanvas(rows, ol = true) {
+  const w = rows[0].length, h = rows.length, o = ol ? 1 : 0, cv = Object.assign(document.createElement('canvas'), { width: w + o * 2, height: h + o * 2 }), q = cv.getContext('2d');
+  const at = (x, y) => (y >= 0 && y < h && x >= 0 && x < w ? rows[y][x] : '.');
+  if (ol) { q.fillStyle = PX_PAL.K; for (let y = -1; y <= h; y++) for (let x = -1; x <= w; x++) if (at(x, y) === '.' && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => at(x + a, y + b) !== '.')) q.fillRect(x + o, y + o, 1, 1); }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = rows[y][x]; if (k !== '.') { q.fillStyle = PX_PAL[k]; q.fillRect(x + o, y + o, 1, 1); } }
+  return cv;
+}
+const pxURLCache = new Map();
+const pxURL = (key, rows, ol) => { if (!pxURLCache.has(key)) pxURLCache.set(key, pxCanvas(rows, ol).toDataURL()); return pxURLCache.get(key); };
+const boostIconURL = id => pxURL('b:' + id, PX_BOOST[id]);
+const rmbIconURL = () => pxURL('rmb', PX_RMB);
+
+// 右鍵卡的圖窗：跟牌圖一樣 54×36 的地板（ART_C.floor＋零星斑點），正中間 PX_RMB ×2（含黑邊 28×28，左上角在 13,4），圖窗照招式牌一樣裁
+function rmbArtURL() {
+  return pxURLCache.get('rmbart') || (() => {
+    const cv = Object.assign(document.createElement('canvas'), { width: 54, height: 36 }), q = cv.getContext('2d');
+    q.fillStyle = ART_C.floor; q.fillRect(0, 0, 54, 36);
+    let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    q.fillStyle = ART_C.spot; for (let n = 0; n < 14; n++) q.fillRect(rnd() * 54 | 0, rnd() * 36 | 0, 2, 1);
+    q.imageSmoothingEnabled = false; q.drawImage(pxCanvas(PX_RMB), 13, 4, 28, 28);   // ×2
+    const u = cv.toDataURL(); pxURLCache.set('rmbart', u); return u;
+  })();
+}
