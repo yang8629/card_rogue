@@ -54,7 +54,8 @@ check(await mapOf(host) === await mapOf(mate), '兩邊是同一張地圖、在�
     check(h.dps[2] > 0 && !h.dps[1] && !h.dmg && m > 0, `隊友打木樁：房主算到隊友的每秒傷害、不算進統計，隊友那邊看得到：${JSON.stringify(h)}／${m}`);
   }
 }
-check(await mate.evaluate(() => { const st = ch => CHARS[ch].start.flatMap(([k, n]) => Array(n).fill(k)).join(); return deckOf(1).map(c => c.id).join() === st('guard') && deckOf(2).map(c => c.id).join() === st('blade'); }), '兩邊都看得到每個人的起始牌組');
+// 起始牌組＝start 照順序、基本牌補到開局張數（CHARS[ch].moves，沒寫用 CFG.BOOST.moves）
+check(await mate.evaluate(() => { const st = ch => { const C = CHARS[ch], ids = C.start.flatMap(([k, n]) => Array(n).fill(k)); return Array.from({ length: C.moves || CFG.BOOST.moves }, (_, i) => ids[i] || C.basic).join(); }; return deckOf(1).map(c => c.id).join() === st('guard') && deckOf(2).map(c => c.id).join() === st('blade'); }), '兩邊都看得到每個人的起始牌組');
 
 // 隊友自己走進門（往戰鬥房）：只有隊友過去，房主留在起點；房主再走同一個門進去幫忙
 const doorTo = (pg, kind) => pg.evaluate(k => openDoors(myRoom()).find(d => Run.rooms[myRoom().doors[d]].kind === k) || null, kind);
@@ -88,6 +89,9 @@ const toScreen = (pg, x, y) => pg.evaluate((x, y) => R.toScreen(x, y), x, y);
 const roomScreen = (pg, x, y) => pg.evaluate((x, y) => { const at = inRoom(fightRoom(), x, y); return R.toScreen(at.x, at.y); }, x, y);
 // 隊友的牌組換成重斬（葬劍士的，上易傷）：翻牌出招、上易傷
 await host.evaluate(() => { Run.decks[2] = [makeCard('heavy'), makeCard('heavy')]; Run.changed(); });
+// pixelfx 特效：記兩邊觸發了哪些（隊友的打中在房主那邊算隊友的、畫淡；上易傷兩邊都閃）
+const pfxSpy = pg => pg.evaluate(() => { const add = PFX.add, seen = window.__pfx = {}; PFX.add = function (k, x, y, o = {}) { const n = k + (o.mate ? '(隊友)' : ''); seen[n] = (seen[n] || 0) + 1; return add.call(this, k, x, y, o); }; });
+await pfxSpy(host); await pfxSpy(mate);
 await wait(500);
 let s = await roomScreen(mate, 860, 600);
 await mate.mouse.move(s.x, s.y); await mate.mouse.down();
@@ -96,6 +100,8 @@ await mate.mouse.up(); await wait(400);
 const e1 = await host.evaluate(() => { const e = enemyById(777); return { hp: Math.round(e.hp), vuln: +e.vuln.toFixed(1), vulnBy: e.vulnBy, played: W.stats[2].played }; });
 check(e1.hp < 3000, `隊友在自己電腦翻牌出招，房主那邊的怪掉血（剩 ${e1.hp}）`);
 check(e1.vulnBy === 2 && (e1.played.heavy || 0) > 0, `隊友的重斬：易傷算隊友上的、房主記到翻了幾張：${JSON.stringify(e1.played)}`);
+{ const fh = await host.evaluate(() => window.__pfx), fm = await mate.evaluate(() => window.__pfx);
+  check(fh['hit(隊友)'] > 0 && fh.vuln > 0 && fm.hit > 0 && !fm['hit(隊友)'] && fm.vuln > 0, `隊友打中：房主畫隊友的打中火花（淡）、兩邊都閃易傷；隊友自己的火花不重複：${JSON.stringify(fh)}／${JSON.stringify(fm)}`); }
 // 飛出去的刀光：怪放在 250 外，只有刀光打得到；房主那邊也畫得出隊友的刀光
 await host.evaluate(() => { const c = makeCard('toss'); Run.decks[2] = [c]; Run.changed(); const e = Object.assign(enemyById(777), inRoom(fightRoom(), 1060, 600)); e.hp = 3000; });
 await wait(500);
@@ -161,17 +167,17 @@ check(bg > 1 && snapN > 30, `房主切到背景 1.5 秒：房主的世界繼續�
 await host.evaluate(() => { delete document.hidden; window.requestAnimationFrame = window.__raf; requestAnimationFrame(t => { App.last = t; frame(t); }); });
 await wait(300);
 
-// 寶箱：隊友站到中間按 E，在自己的面板選第一張 → 房主那邊隊友的牌組多一張
+// 寶箱：隊友站到中間按 E，在自己的面板選第一張 → 房主那邊隊友的備用區多一張（拿到的牌先放備用區）
 await host.evaluate(() => { const r = Run.rooms.find(x => x.kind === 'chest'); for (const s of Run.order) Run.offers[s] = []; for (const q of W.players) enterRoom(q, r.id, null); });
 await wait(800);
 await mate.evaluate(() => { const p = playerBySlot(2), c = roomMid(myRoom()); p.x = c.x; p.y = c.y + 50; });
 await wait(300);
-const n0 = await host.evaluate(() => deckOf(2).length);
+const n0 = await host.evaluate(() => Run.rows[2].bag.length);
 await mate.keyboard.press('e'); await wait(700);
 check(await mate.evaluate(() => RoomUI.on && Run.offers[2].length === 1) && await host.evaluate(() => !Run.offers[1].length), '隊友按 E 開寶箱：只有隊友拿到三選一');
 await mate.screenshot({ path: path.join(OUT, 'coop_隊友開寶箱.png') });
 await mate.evaluate(() => document.querySelector('[data-pick="0,0"]').click()); await wait(700);
-check(await host.evaluate(n0 => deckOf(2).length === n0 + 1 && !Run.offers[2].length, n0), '隊友選牌 → 房主那邊隊友的牌組多一張');
+check(await host.evaluate(n0 => Run.rows[2].bag.length === n0 + 1 && !Run.offers[2].length, n0) && await mate.evaluate(n0 => Run.rows[2].bag.length === n0 + 1, n0), '隊友選牌 → 房主和隊友那邊隊友的備用區都多一張');
 if (await mate.evaluate(() => RoomUI.on)) await mate.keyboard.press('Escape');
 
 // 加格台：隊友在自己的面板加一格，房主那邊跟著變

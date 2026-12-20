@@ -98,7 +98,7 @@ const Fx = {
   // 房間收尾的動畫還要演多久（怪死掉的爆開、王倒下、「清完了」的大字）：演完才算這間結束，選牌畫面才跳出來
   endT: 0,
   settled() { return this.endT <= 0; },   // 出招的動畫：[{ s 誰, key 招式代號, a 方向, x, y 出手的位置, t, dir 這一刀往哪邊揮 }]（一個人可以同時有好幾個：主刀＋飛出去的刀光）
-  reset() { this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; },
+  reset() { this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; PFX.reset(); },
   burst(x, y, n, color, sp, life, size) { for (let i = 0; i < n; i++) { const a = rand(0, 7), v = rand(sp * 0.3, sp); this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life, max: life, size: rand(size * 0.5, size), color }); } },
   // 跳出的字（傷害、提示）：一律跳出放大 → 往上飛 → 淡出（drawNums）；life＝留多久
   num(o) { o.max = o.life; o.y0 = o.y; this.nums.push(o); },
@@ -111,8 +111,9 @@ const Fx = {
   },
   // 被擋住的火花（子彈打到盾、直線招碰到石頭）
   block(x, y) { this.burst(x, y, 6, '#f8f3ef', 180, 0.22, 3); this.ring(x, y, 4, 22, 0.2, '#f8f3ef', 3); },
-  // 刀打中：沿著揮的方向噴白色刀屑＋一道斜的閃光
-  hitSpark(v, a, heavy, blocked) {
+  // 刀打中：像素火光（pixel_fx.js）；被盾擋住的照舊沿著揮的方向噴灰色刀屑＋一道斜的閃光
+  hitSpark(v, a, heavy, blocked, e) {
+    if (!blocked && e && PFX.ok()) return PFX.hit(e, v, a);
     const c = blocked ? '#c5b7aa' : heavy ? '#ffd2a0' : '#ffffff';
     for (let i = 0; i < (heavy ? 14 : 7); i++) { const q = a + rand(-0.7, 0.7), sp = rand(150, heavy ? 520 : 360); this.parts.push({ x: v.x, y: v.y, vx: Math.cos(q) * sp, vy: Math.sin(q) * sp, life: 0.22, max: 0.22, size: rand(2, heavy ? 5 : 3.5), color: c }); }
     this.slashes.push({ x: v.x, y: v.y, a: a + Math.PI / 2 + rand(-0.4, 0.4), len: heavy ? 70 : 44, life: 0.12, max: 0.12, c });
@@ -125,7 +126,7 @@ const Fx = {
     const me = Net.mySlot, pl = s => playerBySlot(s);
     switch (ev.k) {
       // 同一個地方的新數字直接蓋在舊的上面（後畫的在上面），不往上堆
-      case 'num': {   // 同一隻怪同一下挨好幾段（多段的牌、再一次）：加進同一個數字、變大字、越多段震越兇
+      case 'num': { PFX.num(ev);   // 同一隻怪同一下挨好幾段（多段的牌、再一次）：加進同一個數字、變大字、越多段震越兇
         const o = ev.id != null && this.nums.find(n => n.id === ev.id && n.max - n.life < CFG.VIEW.numMerge);
         if (o) { o.v += ev.v; o.n++; o.big = 1; o.g = o.g || ev.g; o.cr = o.cr || ev.cr; o.life = o.max = 1; this.shake = Math.max(this.shake, 3 + 2 * o.n); }
         else { this.num({ id: ev.id, n: 1, g: ev.g, cr: ev.cr, x: ev.x, y: ev.y, v: ev.v, c: ev.c, life: ev.big ? 1 : 0.7, big: ev.big }); if (ev.big || ev.cr) this.shake = Math.max(this.shake, 5); }
@@ -138,25 +139,25 @@ const Fx = {
         if (this.anims.length > 80) this.anims.shift();
       } break;
       case 'prep': this.prep[ev.s] = { m: ev.m, t: 0 }; break;
-      case 'pull': this.ring(ev.x, ev.y, ev.r, 12, ev.t + 0.1, '#c9a6ff', 3); break;   // 吸引（強化）：一圈往要打的地方縮
+      case 'pull': PFX.add('pull', ev.x, ev.y, { mate: ev.s !== me }); break;   // 吸引（強化）：往要打的地方吸
       // 架勢接住了、空門、清空：角色頭上跳字
       case 'counter': this.ring(ev.x, ev.y, 10, 70, 0.3, '#cfe4ff', 5); this.num({ x: ev.x, y: ev.y - 56, v: '反擊！', c: MODES.stance.col, life: 0.8, big: 1 }); this.shake = Math.max(this.shake, 5); break;
       case 'expose': if (ev.s === me) this.num({ x: ev.x, y: ev.y - 56, v: '空門', c: TRAITS.expose.col, life: 0.7 }); break;
       case 'load': if (ev.s === me) this.num({ x: ev.x, y: ev.y - 56, v: `蓄右鍵 ${ev.n}`, c: TRAITS.load.col, life: 0.5 }); break;
       case 'nock': if (ev.s === me) this.num({ x: ev.x, y: ev.y - 56, v: `搭箭 ${ev.n}`, c: TRAITS.nock.col, life: 0.5 }); break;
       case 'purge': if (ev.s === me) this.num({ x: ev.x, y: ev.y - 56, v: '連擊清空', c: TRAITS.purge.col, life: 0.7 }); break;
-      case 'die': this.burst(ev.x, ev.y, ev.big ? 26 : 12, '#b6ff5c', ev.big ? 300 : 200, 0.5, ev.big ? 6 : 4); this.endT = Math.max(this.endT, 0.5); if (ev.big) this.shake = Math.max(this.shake, 4); break;
+      case 'die': PFX.add('die', ev.x, ev.y); this.endT = Math.max(this.endT, 0.5); if (ev.big) this.shake = Math.max(this.shake, 4); break;
       case 'block': this.block(ev.x, ev.y); break;
       case 'stone': this.burst(ev.x, ev.y, 14, '#b8a890', 200, 0.45, 4); this.ring(ev.x, ev.y, 10, 50, 0.3, '#cdbb9c', 4); this.shake = Math.max(this.shake, 3); break;
-      case 'quake': this.ring(ev.x, ev.y, 16, ev.r, 0.45, '#ffb14a', 8); this.burst(ev.x, ev.y, 20, '#d8c8b0', 300, 0.5, 5); this.shake = Math.max(this.shake, 12); break;
+      case 'quake': this.ring(ev.x, ev.y, 16, ev.r, 0.45, '#ffb14a', 8); PFX.add('quake', ev.x, ev.y, { reach: ev.r * CFG.VIEW.worldPx }); this.shake = Math.max(this.shake, 12); break;
       case 'wallslam': this.ring(ev.x, ev.y, 10, 80, 0.4, '#ffd84d', 7); this.burst(ev.x, ev.y, 14, '#d8c8b0', 260, 0.4, 4); this.num({ x: ev.x, y: ev.y - 62, v: '撞牆！', c: '#ffd84d', life: 0.9, big: 1 }); this.shake = Math.max(this.shake, 9); break;
-      case 'zap': this.bolts.push({ x0: ev.x0, y0: ev.y0, x1: ev.x1, y1: ev.y1, life: 0.18, max: 0.18, c: STATUS_C.shock }); break;
+      case 'zap': this.bolts.push({ x0: ev.x0, y0: ev.y0, x1: ev.x1, y1: ev.y1, life: 0.18, max: 0.18, c: STATUS_C.shock }); PFX.add('zap', ev.x1, ev.y1); break;
       case 'spread': this.ring(ev.x, ev.y, 10, ev.r, 0.4, STATUS_C.poison, 4); this.burst(ev.x, ev.y, 12, STATUS_C.poison, 220, 0.45, 4); break;
-      case 'shatter': this.ring(ev.x, ev.y, 8, ev.r, 0.3, STATUS_C.chill, 5); this.burst(ev.x, ev.y, 18, '#e8fbff', 320, 0.4, 5); this.num({ x: ev.x, y: ev.y - 40, v: '碎冰', c: STATUS_C.chill, life: 0.7 }); break;
+      case 'shatter': this.ring(ev.x, ev.y, 8, ev.r, 0.3, STATUS_C.chill, 5); PFX.add('shatter', ev.x, ev.y); this.num({ x: ev.x, y: ev.y - 40, v: '碎冰', c: STATUS_C.chill, life: 0.7 }); break;
       case 'freeze': this.num({ x: ev.x, y: ev.y - 40, v: '凍住', c: STATUS_C.chill, life: 0.8 }); break;
       case 'bury': this.num({ x: ev.x, y: ev.y - 40, v: '埋住', c: '#c8a070', life: 0.8 }); break;
       case 'reap': { const q = W.players.find(x => x.slot === ev.s); if (ev.s === me && q) this.num({ x: ev.x, y: ev.y - 56, v: CHARS[q.char].rmb.name + '好了', c: UP_COL, life: 0.8 }); break; }
-      case 'land': this.ring(ev.x, ev.y, 10, ev.r, 0.3, ev.c ? `rgb(${QUAKE_C})` : '#ffd84d', 5); this.shake = Math.max(this.shake, 4); break;   // 右鍵落地的再一次（c：裂地炸開）
+      case 'land': this.ring(ev.x, ev.y, 10, ev.r, 0.3, ev.c ? `rgb(${QUAKE_C})` : '#ffd84d', 5); if (ev.c) PFX.add('quake', ev.x, ev.y, { reach: ev.r * CFG.VIEW.worldPx }); this.shake = Math.max(this.shake, 4); break;   // 右鍵落地的再一次（c：裂地炸開）
       case 'crack': this.ring(ev.x, ev.y, ev.r, ev.r, ev.t, `rgba(${QUAKE_C},0.7)`, 2); break;   // 右鍵落地的裂痕，時間到才炸
       case 'stop': this.num({ x: ev.x, y: ev.y - 70, v: '停住', c: '#ffb14a', life: 0.9, big: 1 }); break;
       case 'guardbreak': this.ring(ev.x, ev.y, 10, 60, 0.4, '#ffd84d', 6); this.num({ x: ev.x, y: ev.y - 30, v: '破盾！', c: '#ffd84d', life: 1, big: 1 }); this.shake = Math.max(this.shake, 6); break;
@@ -236,7 +237,7 @@ const SERIF_FONT = '"Noto Serif TC", "Songti TC", serif';   // 角色名、牌�
 // ---------- 畫一幀 ----------
 function renderFight(dt) {
   const main = R.ctx, me = playerBySlot(Net.mySlot);
-  Fx.update(dt);
+  Fx.update(dt); PFX.update(dt);
   const pxs = R.pxs(), PX = CFG.VIEW.worldPx;
   R.Z = pxs * CFG.VIEW.worldPx;   // 鏡頭：至少看到 res／worldPx（1200×750）的範圍
   const T = CFG.VIEW.tilt, vw = R.w / R.Z, vh = R.h / (R.Z * T), fx = me ? me.x : A.w / 2, fy = me ? me.y : A.h / 2;
@@ -310,6 +311,7 @@ function drawMarks(ctx, fightOn, dt) {
   for (const o of W.lobs) drawLobShadow(ctx, o);
   for (const z of W.zones || []) drawZone(ctx, z);
   for (const q of W.pits || []) drawPit(ctx, q);
+  PFX.draw(ctx, 'ground');
 }
 // 坑：地上一個黑洞＋一圈土，快填回去時變淺
 function drawPit(ctx, q) {
@@ -345,8 +347,8 @@ function drawZone(ctx, z) {
 // 站著的東西照前後排（下面的蓋住上面的）；鑽地巨蟲是趴在地上的長條，不拉高
 function drawStanding(ctx, near, fightOn, me, dt) {
   const stand = [], boss = fightOn && W.boss && W.boss.hp > 0;
-  if (fightOn) for (const e of W.enemies) stand.push([viewPos(e).y, () => { const v = R.eased('e' + e.id, e.x, e.y, dt); spawnRing(ctx, e, v); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'e' + e.id, v, monBox(e.type), g => drawEnemy(g, e), 1); if (e.buried > 0) drawMound(ctx, v, e.r); if (e.frozen > 0) drawIce(ctx, v, e.r); ctx.restore(); }]);
-  if (boss) stand.push([W.boss.y, () => { const B = W.boss, flat = B.kind === 'worm'; ctx.save(); if (flat) { if (B.under) drawBoss(ctx, B, dt); else drawOutlined(ctx, 'boss', B, WORM_BOX, g => drawBoss(g, B, dt), 1); } else { const v = viewPos(B); upright(ctx, v.x, v.y); drawOutlined(ctx, 'boss', v, frameBox(FRAME.boss), g => drawBoss(g, B, dt), 1); } ctx.restore(); }]);   // 鑽地巨蟲是貼地的長條：小圖開大、腳底放中間；鑽在地下只有土堆，不描
+  if (fightOn) for (const e of W.enemies) stand.push([viewPos(e).y, () => { const v = R.eased('e' + e.id, e.x, e.y, dt); spawnRing(ctx, e, v); PFX.drawOn(ctx, 'e' + e.id, 'back', v); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'e' + e.id, v, monBox(e.type), g => drawEnemy(g, e), 1); if (e.buried > 0) drawMound(ctx, v, e.r); if (e.frozen > 0) drawIce(ctx, v, e.r); ctx.restore(); PFX.drawOn(ctx, 'e' + e.id, 'front', v); }]);
+  if (boss) stand.push([W.boss.y, () => { const B = W.boss, flat = B.kind === 'worm'; ctx.save(); if (flat) { if (B.under) drawBoss(ctx, B, dt); else drawOutlined(ctx, 'boss', B, WORM_BOX, g => drawBoss(g, B, dt), 1); } else { const v = viewPos(B); PFX.drawOn(ctx, 'e' + B.id, 'back', v); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'boss', v, frameBox(FRAME.boss), g => drawBoss(g, B, dt), 1); ctx.restore(); PFX.drawOn(ctx, 'e' + B.id, 'front', v); } ctx.restore(); }]);   // 鑽地巨蟲是貼地的長條：小圖開大、腳底放中間；鑽在地下只有土堆，不描
   for (const d of W.dummies) if (near.some(r => r.id === d.room)) stand.push([viewPos(d).y, () => drawDummy(ctx, d, dt)]);
   for (const p of W.players) if (!p.gone) stand.push([p.y, () => drawPlayer(ctx, p, p === me, dt)]);
   for (const r of near) (terrain().obs[r.id] || []).forEach((o, i) => { if (!(r.broke || []).includes(i)) stand.push([o.y, () => drawObstacle(ctx, o)]); });
@@ -1487,6 +1489,17 @@ function spawnRing(ctx, e, v) {
   const k = 1 - e.spawnT / 0.8, r = e.r + 14 * (1 - k);
   ctx.strokeStyle = `rgba(182,255,92,${0.4 + 0.4 * Math.sin(W.t * 20)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(v.x, v.y, r, r * CFG.VIEW.tilt, 0, 0, 7); ctx.stroke();
 }
+// 怪的一張圖（kq：動作）；key 不給＝站著那張（pixel_fx.js 拿來當外形）
+const MON_STAND = { t: 0, age: 0, fl: false, wind: false, stun: false, open: false, hook: false, slash: false, walk: 0 };
+function monSprite(type, r, kq, key = `m|${type}|${r}|000000|0|0|0|0`, still = false) {
+  const L = MON_LOOK[type];
+  return spriteOf(key, r * L.size * 2.2, g => {
+    g.scale(L.size, L.size); g.lineWidth = 2.5; g.strokeStyle = INK; g.lineJoin = 'round'; g.lineCap = 'round';
+    const eye = MON_ART[type](g, r, L, kq);
+    if (!L.noEye) { g.fillStyle = still ? '#5a4a40' : L.eye; g.fillRect(eye[0] - 1.5, eye[1] - 1.5, 3, 3); }
+    return eye;
+  }, { frame: frameBox(monFrame(type)) });
+}
 // 怪：位置用這一幀已經平滑過的（drawStanding 先算，白邊的小圖跟圖才會對齊）
 function drawEnemy(ctx, e) {
   const v0 = viewPos(e), L = MON_LOOK[e.type], r = e.r;
@@ -1500,12 +1513,7 @@ function drawEnemy(ctx, e) {
   // 用圖：動作切成一秒 8 格、2 秒一輪（每隻錯開），同一格同一張圖
   const fr = (Math.floor(W.t * 8) + e.id * 3) % 16, kq = Object.assign({}, st, { t: fr / 8, walk: Math.round(st.walk * 2) / 2, age: Math.min(4, Math.floor(st.age * 8) / 8) });
   const key = `m|${e.type}|${r}|${kq.fl ? 1 : 0}${kq.wind ? 1 : 0}${kq.stun ? 1 : 0}${kq.open ? 1 : 0}${kq.hook ? 1 : 0}${kq.slash ? 1 : 0}|${kq.walk}|${fr}|${e.type === 'egg' ? kq.age : 0}|${still ? 1 : 0}`;
-  const spr = spriteOf(key, r * L.size * 2.2, g => {
-    g.scale(L.size, L.size); g.lineWidth = 2.5; g.strokeStyle = INK; g.lineJoin = 'round'; g.lineCap = 'round';
-    const eye = MON_ART[e.type](g, r, L, kq);
-    if (!L.noEye) { g.fillStyle = still ? '#5a4a40' : L.eye; g.fillRect(eye[0] - 1.5, eye[1] - 1.5, 3, 3); }
-    return eye;
-  }, { frame: frameBox(monFrame(e.type)) });
+  const spr = monSprite(e.type, r, kq, key, still);
   ctx.save(); ctx.translate(v.x + shake, v.y - lift); ctx.scale(face, 1);
   blit(ctx, spr, 0, 0);
   // 眼睛發光（不在圖上：光是半透明的）：看得出牠面向哪邊、還醒著（暈了就暗掉）
@@ -1583,7 +1591,7 @@ function drawEnemyStatus(ctx, e) {
   let x = v.x - (tags.length - 1) * 17;
   for (const [t, c] of tags) {
     const w = ctx.measureText(t).width + 8;
-    ctx.fillStyle = 'rgba(13,10,7,0.8)'; ctx.fillRect(x - w / 2, top - 12, w, 14);
+    ctx.fillStyle = '#0d0a07'; ctx.fillRect(x - w / 2, top - 12, w, 14);   // 不透明：蓋得住後面的中毒骷髏、煙（pixel_fx.js）
     ctx.fillStyle = c; ctx.fillText(t, x, top - 4);
     x += 34;
   }
@@ -1618,6 +1626,7 @@ function popScale(t, over = NUM_ANIM.over) {
 }
 
 // 蟲母：屍蟲的母親——後面拖著一大袋卵，前面立起來的上身、大顎；第 2 階段卵袋發紅光
+const bossSprite = (r, phase, fl, wind, fr) => spriteOf(`B|${r}|${phase}|${fl ? 1 : 0}${wind ? 1 : 0}|${fr}`, r * 2.2, g => broodBody(g, r, phase, fl, wind, fr / 8), { frame: frameBox(FRAME.boss) });
 function drawBoss(ctx, b, dt) {
   if (b.kind === 'worm') return drawWorm(ctx, b, dt);
   const v = R.eased('b' + b.id, b.x, b.y, dt), r = b.r;
@@ -1625,7 +1634,7 @@ function drawBoss(ctx, b, dt) {
   const face = Math.cos(b.a) < 0 ? -1 : 1, fl = b.flash > 0, wind = !!(b.m && b.m.st === 'wind'), fr = animF(8, 16);
   ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(v.x, v.y, r * 1.6, r * 0.55, 0, 0, 7); ctx.fill();
   ctx.save(); ctx.translate(v.x, v.y - lift); ctx.scale(face, 1);
-  blit(ctx, spriteOf(`B|${r}|${b.phase}|${fl ? 1 : 0}${wind ? 1 : 0}|${fr}`, r * 2.2, g => broodBody(g, r, b.phase, fl, wind, fr / 8), { frame: frameBox(FRAME.boss) }), 0, 0);
+  blit(ctx, bossSprite(r, b.phase, fl, wind, fr), 0, 0);
   // 卵袋和眼睛的光（半透明，不在圖上）
   ctx.globalCompositeOperation = 'lighter';
   for (const [x, y] of [[-1.15, -0.85], [-0.75, -0.5], [-0.55, -1.0], [-1.35, -0.55]]) bigGlow(ctx, 'boss', 'boss', b, x * r, y * r, b.phase === 2 ? '#ff2a4a' : '#b6ff5c', 7 + Math.sin(W.t * (b.phase === 2 ? 12 : 4) + x * 3) * 2, 0.8);
@@ -1713,6 +1722,7 @@ function drawFx(ctx) {
   }
   for (const s of Fx.slashes) { const k = s.life / s.max, dx = Math.cos(s.a) * s.len / 2, dy = Math.sin(s.a) * s.len / 2; ctx.globalAlpha = k; ctx.strokeStyle = s.c; ctx.lineWidth = 2 + 5 * k; ctx.beginPath(); ctx.moveTo(s.x - dx, s.y - dy); ctx.lineTo(s.x + dx, s.y + dy); ctx.stroke(); }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  PFX.draw(ctx, 'slash');
 }
 // 跳出的字：pop 秒內跳出（放大到 over 倍再縮回），再往上飛 rise（大字 riseBig），飛到 fadeAt 開始淡出
 const NUM_ANIM = { pop: 0.12, over: 1.45, overCrit: 1.7, rise: 38, riseBig: 48, fadeAt: 0.55, critMoon: 0.25, critFade: 0.1 };

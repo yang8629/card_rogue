@@ -1,0 +1,159 @@
+// DECKSTRIKE · pixel_fx.js：pixelfx（js/vendor/pixelfx.js）的像素特效：打中、爆擊、死亡、裂地、吸引、破甲、帶電、中毒、碎冰、王蓄力
+//   樣子、顏色、數量照 docs/畫面規範.md「pixelfx」；只是畫面：從 Fx 的事件和快照的欄位觸發、用畫面時間，不改模擬狀態，每台電腦自己畫
+'use strict';
+
+// 傳給 palette 的暗→亮漸層（第 5 階＝STATUS_C 那個顏色）
+const PFX_PAL = {
+  hit: ['#3a1206', '#8a2a10', '#d8562a', '#FF8A3D', '#FFD84D', '#fff4c8', '#FFFFFF'],
+  crit: ['#1c0f08', '#5a1a0c', '#C8303A', '#FF8A3D', '#FFD84D', '#fff4c8', '#FFFFFF', '#FFFFFF'],
+  ash: ['#1c150f', '#3a2e24', '#6e6052', '#b8a890', '#e0d4bc', '#F3E6CC'],
+  quake: ['#1c0f08', '#4a2410', '#9a4a1c', '#ff9a4d', '#ffc764', '#fff0b4', '#FFFFFF'],
+  pull: ['#0d0a07', '#1e1438', '#3c2878', '#6a52c8', '#9a7aff', '#c9a6ff', '#FFFFFF'],
+  vuln: ['#2a1206', '#5a2a0c', '#a0521a', '#e08a30', '#ffb14a', '#ffdca0', '#FFFFFF'],
+  shock: ['#140a26', '#2e1a5a', '#5a3aa8', '#9070e0', '#c8a6ff', '#ece0ff', '#FFFFFF'],
+  poison: ['#0a1408', '#16300f', '#2a5a1a', '#4a9a2a', '#8cff5a', '#c8ff9a', '#efffd8', '#FFFFFF'],
+  chill: ['#0a1622', '#14304a', '#2a6688', '#5aaed0', '#9ee6ff', '#d4f6ff', '#FFFFFF'],
+  danger: ['#1a0408', '#4a0a16', '#8a1426', '#C8203A', '#FF3C5A', '#ff9aac', '#FFFFFF'],
+};
+// 每種用哪個效果、哪層：act＝夾著那隻角色（back 在身體前一步、front 在頭後一步）；slash＝刀光那層；ground＝back 在地上的預兆那層、front 在刀光那層
+//   lift：效果的中心抬離地面幾格（中心在半空的效果）；hand：效果裡施法的手在哪，對到那隻的胸口；skip：從第幾秒開始（碎冰：冰塊遊戲裡已經有，直接從碎開演）；
+//   ring：reach 是範圍圈的半徑時，衝擊波只走到它的幾倍，緩衝左右也只開到圈（飛出去的碎石不出圈，不然看起來打得更遠）；actor：要外形；keep：一直掛著的狀態（照快照開關，只畫最近 PFX.near 隻）；stop：幾秒後收掉
+const PFX_KIND = {
+  hit: { fx: 'impacts/hit-spark', pal: 'hit', layer: 'slash' },
+  crit: { fx: 'impacts/crit-hit', pal: 'crit', layer: 'slash' },
+  die: { fx: 'spawn/poof', pal: 'ash', layer: 'slash' },
+  quake: { fx: 'impacts/ground-slam', pal: 'quake', layer: 'ground', stop: 1.2, ring: 0.8, opt: { stone: '#31261D' } },
+  pull: { fx: 'explosions/implosion', pal: 'pull', layer: 'slash', lift: 10 },
+  vuln: { fx: 'impacts/hit-flash', pal: 'vuln', layer: 'act', actor: 1 },
+  zap: { fx: 'lightning/zap-hit', pal: 'shock', layer: 'slash', lift: 16 },
+  shatter: { fx: 'ice/ice-shatter', pal: 'chill', layer: 'ground', skip: 0.6 },
+  shock: { fx: 'lightning/electrified', pal: 'shock', layer: 'act', actor: 1, keep: 1, opt: { sparks: ['#ffffff', '#ece0ff', '#c8a6ff', '#9070e0'] } },
+  poison: { fx: 'status/cursed', pal: 'poison', layer: 'act', actor: 1, keep: 1 },
+  charge: { fx: 'arcane/spell-charge', pal: 'danger', layer: 'act', actor: 1, keep: 1, hand: [18, -22] },
+};
+// 一直掛著的狀態：哪個欄位有值就掛（怪、王都看快照有的欄位）
+const PFX_KEEP = { shock: e => e.shock > 0, poison: e => e.poison > 0, charge: e => e === W.boss && !!e.m && e.m.st === 'wind' };
+
+const PFX = {
+  list: [], max: 24, near: 8, mateLight: 0.6, keepLight: 0.5, again: 0.35, pause: false,   // again：自己打中後幾秒內房主送來的同一隻的數字不再噴（已經噴過）；pause：tests 截圖停住
+  hitAt: new Map(), critAt: new Map(), vulnWas: new Map(), actors: new Map(), pend: [], t: 0,
+  reset() { this.list = []; this.pend = []; this.hitAt.clear(); this.critAt.clear(); this.vulnWas.clear(); },
+  ok() { return typeof PIXELFX !== 'undefined'; },
+  // o：{ on 跟著哪隻（'e'+id）, actor, flip, mate 隊友的, aim, height, reach }
+  add(kind, x, y, o = {}) {
+    if (!this.ok()) return null;
+    const K = PFX_KIND[kind], mod = PIXELFX.fx[K.fx], M = mod.meta, D = M.options || {};
+    let [w, h] = M.size, [ox, oy] = M.origin;
+    // 比預設高的打中點、炸比較遠的裂地：緩衝撐大（不縮放效果）
+    if (o.height > D.height) { const d = Math.ceil(o.height - D.height); h += d; oy += d; }
+    const ring = K.ring && o.reach;
+    if (ring) o = Object.assign({}, o, { reach: ring * K.ring });
+    if (o.reach > D.reach) { const d = Math.ceil(o.reach - D.reach); w += 2 * d; ox += d; }
+    if (ring) { ox = Math.ceil(ring); w = 2 * ox; }
+    const opts = Object.assign({ palette: PFX_PAL[K.pal], seed: (Math.random() * 1e6) | 0 }, K.opt, { x: ox, y: oy, flip: !!o.flip });
+    for (const k of ['aim', 'height', 'reach', 'actor']) if (o[k] != null) opts[k] = o[k];
+    if (K.keep) opts.light = this.keepLight; else if (o.mate) opts.light = this.mateLight;
+    if (this.list.length >= this.max) {   // 滿了：先丟隊友的、再丟最舊的（一直掛著的最後丟）
+      const once = this.list.filter(q => !q.K.keep), v = once.find(q => q.mate) || once[0] || this.list[0];
+      this.list.splice(this.list.indexOf(v), 1);
+    }
+    const cv = () => Object.assign(document.createElement('canvas'), { width: w, height: h });
+    const H = K.hand && o.actor ? [K.hand[0] - o.actor.chest[0], K.hand[1] - o.actor.chest[1]] : [0, 0];
+    const q = { kind, K, fx: PIXELFX.core.createFx(mod, opts), frame: PIXELFX.core.createFrame(w, h), img: new ImageData(w, h), back: cv(), front: cv(), ox: ox + H[0], oy: oy + H[1] + (K.lift || 0), x, y, on: o.on, mate: !!o.mate };
+    if (K.skip) q.fx.update(K.skip);
+    this.list.push(q);
+    return q;
+  },
+  // 自己的刀打中（馬上畫）：a＝打的方向（地上的角度）
+  hit(e, v, a) {
+    this.hitAt.set(e.id, this.t);
+    this.add('hit', v.x, v.y, { aim: viewAng(a), height: this.heightOf(e) });
+  },
+  // 房主算完的傷害數字：先排著，畫的時候才看是不是自己剛噴過的（房主那邊數字比自己的火花先到，同一步）
+  num(ev) {
+    if (ev.id == null) return;   // 中毒跳血沒有 id
+    const e = enemyById(ev.id), v = e ? viewPos(e) : { x: ev.x, y: ev.y + 12 };
+    this.pend.push({ ev, e, v: { x: v.x, y: v.y }, at: this.t }); if (this.pend.length > 60) this.pend.shift();   // 分頁在背景時沒在畫
+  },
+  // 不是自己打的才噴（隊友那下，方向用離牠最近的人）；爆擊疊一個
+  numFx({ ev, e, v, at }) {
+    const mine = (this.hitAt.get(ev.id) ?? -9) >= at - this.again;
+    if (!mine) {
+      let by = null, bd = 1e9; for (const p of W.players) { const d = Math.hypot(p.x - v.x, p.y - v.y); if (!p.gone && d < bd) { bd = d; by = p; } }
+      this.add('hit', v.x, v.y, { aim: viewAng(by ? angTo(by, v) : 0), height: e ? this.heightOf(e) : 20, mate: true });
+    }
+    if (ev.cr && this.t - (this.critAt.get(ev.id) ?? -9) > CFG.VIEW.numMerge) {
+      this.critAt.set(ev.id, this.t);
+      this.add('crit', v.x, v.y, { height: e ? this.heightOf(e) : 26, mate: !mine });
+    }
+  },
+  // 打中點離地幾格：身體一半高
+  heightOf(e) {
+    if (e === W.boss) return Math.round(bossTop(e) * CFG.VIEW.worldPx * 0.5);
+    const L = MON_LOOK[e.type];
+    return Math.round(clamp(e.r * (L ? L.size : 1) * CFG.VIEW.worldPx * 1.1, 10, 40));
+  },
+  // 外形：那種怪站著那張圖（腳底在 0,0），每種做一次
+  actorOf(e) {
+    const boss = e === W.boss, key = boss ? `B|${e.r}|${e.phase || 1}` : `${e.type}|${e.r}`;
+    let A = this.actors.get(key); if (A) return A;
+    const s = boss ? bossSprite(e.r, e.phase || 1, false, false, 0) : monSprite(e.type, e.r, MON_STAND), w = s.cv.width, h = s.cv.height;
+    const px = new Uint32Array(s.cv.getContext('2d').getImageData(0, 0, w, h).data.buffer), data = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) if (px[i] >>> 24) { data[i] = 1; px[i] |= 0xff000000; } else px[i] = 0;
+    A = { mask: { w, h, data }, pixels: px, x: -s.ax, y: -s.ay, w, h, k: 2, head: [0, -s.ay], chest: [0, Math.round(-s.ay * 0.6)] };
+    this.actors.set(key, A);
+    return A;
+  },
+  // 每幀：一直掛著的狀態照快照開關、上易傷的那一下閃，效果往前走一步，畫進各自的小緩衝
+  update(dt) {
+    if (!this.ok()) return;
+    for (const n of this.pend) this.numFx(n);
+    this.pend = [];
+    if (!this.pause) this.t += dt;
+    const foes = fightRoom() ? W.enemies.filter(e => !e.dead).concat(W.boss && W.boss.hp > 0 && W.boss.kind !== 'worm' ? [W.boss] : []) : [];
+    const key = e => 'e' + e.id, face = e => Math.cos(e.a) < 0, was = this.vulnWas; this.vulnWas = new Map();
+    for (const e of foes) {
+      const on = e.vuln > 0;
+      if (on && was.get(key(e)) === false) this.add('vuln', e.x, e.y, { on: key(e), actor: this.actorOf(e), flip: face(e) });
+      this.vulnWas.set(key(e), on);
+    }
+    const me = playerBySlot(Net.mySlot), want = new Set();
+    const near = foes.filter(e => Object.values(PFX_KEEP).some(f => f(e))).sort((a, b) => (me ? dist(a, me) - dist(b, me) : 0)).slice(0, this.near);
+    for (const e of near) for (const [k, f] of Object.entries(PFX_KEEP)) if (f(e)) {
+      want.add(k + key(e));
+      if (!this.list.some(q => q.kind === k && q.on === key(e) && !q.off)) this.add(k, e.x, e.y, { on: key(e), actor: this.actorOf(e), flip: face(e) });
+    }
+    const alive = new Map(foes.map(e => [key(e), e]));
+    for (const q of this.list) {
+      if (q.on) { const e = alive.get(q.on); if (e) q.fx.options.flip = face(e); else if (!q.off) { q.off = 1; q.fx.stop(); } }
+      if (q.K.keep && !q.off && !want.has(q.kind + q.on)) { q.off = 1; q.fx.stop(); }
+      if (!this.pause) q.fx.update(dt);
+      if (q.K.stop && !q.off && q.fx.t >= q.K.stop) { q.off = 1; q.fx.stop(); }
+    }
+    this.list = this.list.filter(q => !q.fx.done());
+    const C = PIXELFX.core, paint = (q, cv, layer) => { C.clearFrame(q.frame); q.fx.draw(q.frame, layer); C.composite(q.frame, q.img.data, null); cv.getContext('2d').putImageData(q.img, 0, 0); };
+    for (const q of this.list) {
+      const f = Math.floor(q.fx.t * (q.fx.meta.fps || 30));   // 照效果自己的格數重畫（多半一秒 30 格），畫面 60／144Hz 也不多畫
+      if (f === q.f) continue;
+      q.f = f;
+      if (q.K.layer === 'slash') paint(q, q.front);   // 前後一起畫在刀光那層
+      else { paint(q, q.back, 'back'); paint(q, q.front, 'front'); }
+    }
+  },
+  // 一個像素＝1 格，跟站著的東西一樣拉回高度（upright）；不擦白邊（特效在白邊下面）
+  blit(ctx, q, cv, x, y) {
+    const P = CFG.VIEW.worldPx;
+    ctx.save(); upright(ctx, x, y); ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(cv, x - q.ox / P, y - q.oy / P, cv.width / P, cv.height / P);
+    ctx.restore();
+  },
+  // 夾著角色畫：drawStanding 畫那隻之前 'back'、之後 'front'（v：那隻這幀的位置）
+  drawOn(ctx, on, layer, v) { for (const q of this.list) if (q.on === on && q.K.layer === 'act') this.blit(ctx, q, layer === 'back' ? q.back : q.front, v.x, v.y); },
+  // 'ground'：地上的預兆那層；'slash'：刀光那層
+  draw(ctx, layer) {
+    for (const q of this.list) {
+      if (layer === 'ground' && q.K.layer === 'ground') this.blit(ctx, q, q.back, q.x, q.y);
+      if (layer === 'slash' && (q.K.layer === 'slash' || q.K.layer === 'ground')) this.blit(ctx, q, q.front, q.x, q.y);
+    }
+  },
+};

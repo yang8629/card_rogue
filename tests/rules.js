@@ -82,7 +82,7 @@ function scenario(frames, rawDt = false) {
 
   // 畫面檔只能讀模擬狀態；要改就送 runDo／report（多人時才會到房主）
   const MUT = ['applyAct', 'runOp', 'hitEnemy', 'hurtPlayer', 'onMyHurt', 'drawCard', 'skipCard', 'fillPile', 'worldUpdate', 'stepPlayer', 'startTravel', 'enterRoom', 'startFloor', 'beginFlow', 'applyOwnFx'];
-  const VIEW = ['render.js', 'ui.js', 'sfx.js', 'input.js', 'room_ui.js'];
+  const VIEW = ['render.js', 'pixel_fx.js', 'ui.js', 'sfx.js', 'input.js', 'room_ui.js'];
   const vh = [];
   for (const f of VIEW) code(f).split('\n').forEach((l, i) => {
     for (const fn of MUT) if (new RegExp(`\\b${fn}\\s*\\(`).test(l) && !(f === 'room_ui.js' && /^const runDo =/.test(l.trim()))) vh.push(`${f}:${i + 1} ${fn}`);
@@ -132,7 +132,7 @@ function scenario(frames, rawDt = false) {
     for (let k = j; k < t.length; k++) { if ('{['.includes(t[k])) dep++; else if ('}]'.includes(t[k]) && --dep === 0) { t = t.slice(0, i) + t.slice(k + 1); break; } } } return t; };
   const re = new RegExp(`\\b(?:def|d|nd|out|dd|ev\\.def|act\\.def|l\\.def|n\\.def)\\.(${names.join('|')})\\b`, 'g');
   const hits = [];
-  for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) for (const m of cut(code(f)).matchAll(re)) hits.push(`${f}:${m[0]}`);
+  for (const f of fs.readdirSync(path.join(__dirname, '..', 'js')).filter(x => x.endsWith('.js'))) for (const m of cut(code(f)).matchAll(re)) hits.push(`${f}:${m[0]}`);
   ok('流程不直接讀特性／出招方式／牌自己的效果（走 CARD_FX 的時間點，或 hasFx）', !hits.length, hits.slice(0, 12).join(' '));
   // 每張牌都有底層的欄位；效果名字都查得到；形狀都在模擬層和畫面的表裡
   const SIM = G.vm('SHAPE_SIM'), need = ['shape', 'dmg', 'dur', 'hitAt', 'cancel', 'tr'];
@@ -147,7 +147,7 @@ function scenario(frames, rawDt = false) {
   ok('每張牌有底層欄位（形狀、傷害、時間），效果名字都有對應的表', !miss.length, miss.slice(0, 12).join(' '));
   // 形狀也一樣：流程不寫「是哪個形狀就怎樣」，差別寫在形狀表（SHAPE_SIM、SHAPES、SHAPE_DRAW）
   const shp = [];
-  for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) for (const m of code(f).matchAll(/\.shape\s*[!=]==?\s*""/g)) shp.push(f);
+  for (const f of fs.readdirSync(path.join(__dirname, '..', 'js')).filter(x => x.endsWith('.js'))) for (const m of code(f).matchAll(/\.shape\s*[!=]==?\s*""/g)) shp.push(f);
   ok('流程不照形狀名字分支（查形狀表）', !shp.length, shp.join(' '));
   // 刀光（fly）只會是後面那幾段，不用打到的地方（試演擺木樁用）
   ok('每個形狀模擬層都有打到誰、打到的地方', Object.entries(SIM).every(([n, S]) => S.cast || (S.hits && S.inside)) && Object.keys(SIM).filter(n => n !== 'fly').every(n => SIM[n].land));
