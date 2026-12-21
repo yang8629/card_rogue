@@ -1205,7 +1205,7 @@ function worldUpdate(dt) {
   updateStatuses(dt);
   for (const e of W.enemies) if (!e.dead) {
     e.bumped = false; e.air = false; const back = { x: e.x, y: e.y };
-    if (e.held) holdStep(e, dt); else if (e.buried > 0) { e.buried -= dt; e.kx = e.ky = 0; } else updateEnemy(e, dt);
+    if (e.held) holdStep(e, dt); else if (e.buried > 0) buriedStep(e, dt); else updateEnemy(e, dt);
     e.x += e.kx * dt; e.y += e.ky * dt; const k = decay(0.01, dt); e.kx *= k; e.ky *= k;
     if (e.pull) pullStep(e, dt);
     if (!e.air) {   // 在空中（跳躍）飛過石頭、柱子不算撞到：落點出招前就夾在地板上了
@@ -1256,7 +1256,7 @@ function updateDummies(dt) {
   const K = CFG.DUMMY;
   for (const e of W.dummies) {
     e.bumped = false; const back = { x: e.x, y: e.y };
-    if (e.held) holdStep(e, dt); else if (e.buried > 0) { e.buried -= dt; e.kx = e.ky = 0; } else if (e.stun > 0) e.stun -= dt;
+    if (e.held) holdStep(e, dt); else if (e.buried > 0) buriedStep(e, dt); else if (e.stun > 0) e.stun -= dt;
     e.x += e.kx * dt; e.y += e.ky * dt; const k = decay(0.01, dt); e.kx *= k; e.ky *= k;
     if (e.pull) pullStep(e, dt);
     const c = clampTo(Run.rooms[e.room], e.x, e.y, e.r, back), wall = (c.x !== e.x || c.y !== e.y) && { x: c.x !== e.x, y: c.y !== e.y };
@@ -1280,6 +1280,8 @@ function updateDummies(dt) {
 }
 // 坑：被推、被拋進來（還在飛）的小怪埋住，坑填掉；自己走進來不算
 const pitAt = o => W.pits.find(q => Math.hypot(q.x - o.x, q.y - o.y) < q.r + o.r * 0.3);
+// 埋著：不能動，暈的時間一起過（總共就是 buryT 秒，出來不會再多暈一次）
+function buriedStep(e, dt) { e.buried -= dt; e.stun = Math.max(0, e.stun - dt); e.kx = e.ky = 0; }
 function buryCheck(e) {
   const K = CFG.CARD;
   if (e.held || e.buried > 0 || Math.hypot(e.kx, e.ky) < K.buryV) return;

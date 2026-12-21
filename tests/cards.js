@@ -529,7 +529,8 @@ const UP_TESTS = {
     const pushed = foe(S.G, q.x - 60, q.y, 'mite', { stun: 0 }); pushed.kx = 900;
     const walk = foe(S.G, q.x, q.y + 200, 'mite', { stun: 0, cd: 0 });
     tick(S, 10); const bur = pushed.buried > 0, x0 = pushed.x; tick(S, 60); const still = Math.abs(pushed.x - x0) < 1;
-    ok('掘坑：前面挖一個坑；被推進去的怪埋住不能動、坑填掉', S.W.pits.length === 0 && bur && still && pushed.stun > 0, `坑 ${S.W.pits.length} 埋 ${bur} 不動 ${still}`);
+    tick(S, (K.buryT - 70 / 60) * 60 + 4); ok(`埋住總共 ${K.buryT} 秒：出來就能動，不會再多暈`, !(pushed.buried > 0) && !(pushed.stun > 0), `埋 ${pushed.buried} 暈 ${pushed.stun}`);
+    ok('掘坑：前面挖一個坑；被推進去的怪埋住不能動、坑填掉', S.W.pits.length === 0 && bur && still, `坑 ${S.W.pits.length} 埋 ${bur} 不動 ${still}`);
     const S2 = dug(), q2 = S2.W.pits[0], w = foe(S2.G, q2.x, q2.y, 'mite'); tick(S2, 5);
     ok('自己站在坑裡（沒被推）不會埋住', !(w.buried > 0) && S2.W.pits.length === 1, `${w.buried} 坑 ${S2.W.pits.length}`); }
   // 陷坑：沿路三個；每人最多 3 個（再挖把舊的填掉）；坑 5 秒後消失
