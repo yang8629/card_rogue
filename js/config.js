@@ -65,7 +65,7 @@ const CFG = {
     dischargeR: 160, spreadR: 110, shatterR: 90, shatterPer: 8,
     swingStep: 8,   // 掄擊：鏟子上的怪每 8 半徑算一級（招式代號 #級數），範圍多 2 倍半徑
     pitR: 34, pitLife: 5, pitMax: 3, buryT: 3, buryV: 150, pitSlow: 0.5,   // 坑：半徑、留幾秒、每人最多幾個；被推進去（速度超過 buryV）埋幾秒；王走過去速度 ×幾
-    chainMax: 5, chainDmg: 8, orbMax: 2, orbHeal: 4, orbLife: 8, orbPick: 26, orbCap: 24, giftR: 300, primeMax: 5, primePer: 1, plateArm: 8, slamMul: 1, spinR: 95, spinDmg: 0.6, spinAt: 0.1, flyLen: 300, flyW: 22, flyDmg: 0.7, flySpeed: 1000,
+    chainMax: 5, chainDmg: 8, orbMax: 2, orbHeal: 2, orbLife: 8, orbPick: 26, orbCap: 24, giftR: 300, primeMax: 5, primePer: 1, plateArm: 8, slamMul: 1, spinR: 95, spinDmg: 0.6, spinAt: 0.1, flyLen: 300, flyW: 22, flyDmg: 0.7, flySpeed: 1000,
     twiceAt: 0.14, twiceDmg: 0.6, parry: 0.3, kb: 200, kbStun: 0.35, stun: 0.9, vuln: 3, big: 2, heavyMul: 2, slamT: 0.6, slamV: 80, stoneR: 26, stoneLife: 6, stoneMax: 2,   // heavyMul：重箭（一招最後一下）傷害倍率
     // 出招方式（牌本身的，融合跟著主牌）：hold 蓄力最久幾秒、蓄滿傷害多幾倍、範圍多幾倍；tri 三段的第二、三下在第幾秒、傷害倍率（第三下重擊）；
     //   lunge 突進衝多遠；stance 架勢擺多久、被打到反擊的傷害倍率；fuse 埋設落地後幾秒炸

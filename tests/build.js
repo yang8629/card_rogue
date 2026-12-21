@@ -1,5 +1,5 @@
 // 電腦在平靜的房間怎麼選（smoke.js --build=good|rmb|random；不寫就用遊戲裡的 runAuto）
-//   good＝左鍵排的每秒傷害最高（重攻擊流）、rmb＝強化先給右鍵（右鍵流）、random＝隨便放
+//   good＝左鍵排的每秒傷害最高（重攻擊流；祕術師加引爆、神官加光球回血，FEED）、rmb＝強化先給右鍵（右鍵流）、random＝隨便放
 //   good／rmb：每個選擇都試算全部的放、換、合，挑分數最高的；血少於一半休息選回血
 'use strict';
 const COLS = ['R', 'B', 'Y'];
@@ -20,9 +20,30 @@ function makeBuild(G, mode) {
     const own = R.dmg || R.quakeDmg || R.wallDmg || bd / 2;
     return (own * (1 + (B.big || 0) * 0.3) + bd * ((B.again || 0) * K.again + (B.quake || 0) + (B.fly || 0) * 0.5) * (1 + (B.big || 0) * 0.6)) / R.cd;
   }
+  // 右鍵要靠左鍵餵的角色（只有 good）：左鍵排打一輪放上去多少毒、掉幾顆光球，換算成每秒
+  //   引爆：同一隻身上疊到右鍵好的那一刻（毒每秒自己掉 1 層），留一半的升級（linger）下次多一半；沒算蓄爆
+  //   祈禱：打一隻，一招掉一顆；光球 orbLife 秒就消失、一間最多 orbCap 顆。HEAL 每秒回 1 血分數多幾成（暫定）、最多 HEAL_MAX 倍
+  const HEAL = 0.1, HEAL_MAX = 1.5;
+  const FEED = {
+    detonate(v, R, cd, lap, defs) {
+      const layers = defs.reduce((a, d) => a + [d, ...(d.parts || [])].reduce((b, x) => b + (x.poison || 0), 0), 0) / lap.t;
+      const n = Math.max(0, layers - 1 / G.CFG.STATUS.poison.every) * cd * (R.linger ? 2 : 1);
+      return v + n * R.per / cd;
+    },
+    repair(v, R, cd, lap, defs) {
+      const K = G.CFG.CARD, orbs = defs.filter(d => V('hasFx')(d, 'orb')).length / lap.t, n = Math.min(orbs * Math.min(cd, K.orbLife), K.orbCap);
+      return v * Math.min(HEAL_MAX, 1 + HEAL * n * R.per / cd);
+    },
+  };
+  function feed(slot, v, lap) {
+    const p = G.playerBySlot(slot), R = V('rmbDef')(p), F0 = FEED[R.kind];
+    if (!F0 || !(lap.t > 0)) return v;
+    const defs = lap.combos.map(c => c[0].key && V('moveDef')({ slot }, c[0].key)).filter(Boolean);
+    return F0(v, R, R.cd * (V('passiveOf')(p).cdMul || 1), lap, defs);
+  }
   function bscore(slot, rows, style) {
     const real = Run.rows[slot]; Run.rows[slot] = rows; V('syncDeck')(slot);
-    try { return F.deckLap(slot).dps + (style === 'rmb' ? 8 : 1) * rmbEst(slot); } finally { Run.rows[slot] = real; V('syncDeck')(slot); }
+    try { const lap = F.deckLap(slot), v = lap.dps + (style === 'rmb' ? 8 : 1) * rmbEst(slot); return style === 'good' ? feed(slot, v, lap) : v; } finally { Run.rows[slot] = real; V('syncDeck')(slot); }
   }
   function bops(rw) {
     const ops = [], all = ROWZ.flatMap(z => rw[z]);
