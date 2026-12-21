@@ -250,7 +250,9 @@ const MODE_TESTS = {
   // 站在隔壁門外的走道上，瞄準打架那間門後的怪
   const fr = S.G.fightRoom(), d = S.G.openDoors(fr)[0], nb = S.Run.rooms[fr.doors[d]], dp = S.G.doorPos(fr, d), [dx, dy] = S.G.vm('DIRS')[d];
   Object.assign(nb, { step: S.G.vm('flowOf')(nb).length, cleared: 1 });   // 隔壁沒打完的話走道不能站
-  S.G.enterRoom(p, nb.id, null); p.x = dp.x + dx * 60; p.y = dp.y + dy * 60;
+  S.G.enterRoom(p, nb.id, null); // 走道會彎，門外正前方可能是石頭（人會被推進門裡）：站門外最近的空地
+  const out = []; for (let k = 20; k <= 100; k += 10) for (let s = -160; s <= 160; s += 10) out.push({ x: dp.x + dx * k + dy * s, y: dp.y + dy * k + dx * s, far: Math.abs(k - 60) + Math.abs(s) });
+  const at = out.filter(q => !S.G.vm('tileHit')(q.x, q.y, p.r)).sort((q, w) => q.far - w.far)[0]; p.x = at.x; p.y = at.y;
   Object.assign(e, { x: dp.x - dx * 120, y: dp.y - dy * 120 });
   const o1 = throwAt(e.x, e.y), past = o1 && ((o1.x1 - dp.x) * dx + (o1.y1 - dp.y) * dy);   // 落點在門的哪一邊（正的＝門外）
   for (let i = 0; i < 90; i++) S.G.worldUpdate(DT);
