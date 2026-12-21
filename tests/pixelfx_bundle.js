@@ -3,25 +3,34 @@
 //   node pixelfx_bundle.js            照 js/vendor/pixelfx/src 重新打包
 //   node pixelfx_bundle.js <原始碼>   先從 pixelfx 的資料夾抄用到的檔（src/core 全部、FX 列的效果和那類的 _lib.js、LICENSE、NOTICE.md）再打包
 //   要加效果：FX 加一行（'類/名'），帶原始碼資料夾跑一次
+//   PATCHED：自己改過的檔。重抄時留自己的版本，內容要有 mark（少了＝被原版蓋掉，直接停）
 'use strict';
 const fs = require('fs');
 const path = require('path');
 
 const FX = [
-  'impacts/hit-spark', 'impacts/crit-hit', 'impacts/ground-slam', 'impacts/hit-flash',
+  'impacts/hit-spark', 'impacts/crit-hit', 'impacts/ground-slam', 'impacts/hit-flash', 'impacts/blunt-hit',
   'spawn/poof', 'explosions/implosion', 'lightning/electrified', 'lightning/zap-hit',
   'status/cursed', 'ice/ice-shatter', 'arcane/spell-charge',
 ];
+const PATCHED = { 'fx/impacts/ground-slam.js': 'if (o.wave)' };
 const VENDOR = path.join(__dirname, '..', 'js', 'vendor');
 const SRC = path.join(VENDOR, 'pixelfx', 'src');
+
+function checkPatched() {
+  for (const [f, mark] of Object.entries(PATCHED)) if (!fs.existsSync(path.join(SRC, f)) || !fs.readFileSync(path.join(SRC, f), 'utf8').includes(mark)) throw new Error(`js/vendor/pixelfx/src/${f} 不是自己改過的版本（少了 ${mark}）：從 git 救回來`);
+}
+checkPatched();
 
 const from = process.argv[2];
 if (from) {
   const copy = (rel, base = 'src') => { const to = path.join(VENDOR, 'pixelfx', base === 'src' ? 'src' : '', rel); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(path.join(from, base === 'src' ? 'src' : '', rel), to); };
+  const mine = Object.keys(PATCHED).map(f => [f, fs.readFileSync(path.join(SRC, f))]);
   fs.rmSync(path.join(VENDOR, 'pixelfx'), { recursive: true, force: true });
   for (const f of fs.readdirSync(path.join(from, 'src', 'core'))) if (f.endsWith('.js')) copy(`core/${f}`);
   for (const cat of new Set(FX.map(f => f.split('/')[0]))) if (fs.existsSync(path.join(from, 'src', 'fx', cat, '_lib.js'))) copy(`fx/${cat}/_lib.js`);
   for (const f of FX) copy(`fx/${f}.js`);
+  for (const [f, buf] of mine) { fs.writeFileSync(path.join(SRC, f), buf); console.log(`${f}：留自己改過的版本，沒有用原始碼那份`); }
   copy('LICENSE', ''); copy('NOTICE.md', '');
 }
 

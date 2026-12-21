@@ -102,6 +102,27 @@ check(e1.hp < 3000, `隊友在自己電腦翻牌出招，房主那邊的怪掉�
 check(e1.vulnBy === 2 && (e1.played.heavy || 0) > 0, `隊友的重斬：易傷算隊友上的、房主記到翻了幾張：${JSON.stringify(e1.played)}`);
 { const fh = await host.evaluate(() => window.__pfx), fm = await mate.evaluate(() => window.__pfx);
   check(fh['hit(隊友)'] > 0 && fh.vuln > 0 && fm.hit > 0 && !fm['hit(隊友)'] && fm.vuln > 0, `隊友打中：房主畫隊友的打中火花（淡）、兩邊都閃易傷；隊友自己的火花不重複：${JSON.stringify(fh)}／${JSON.stringify(fm)}`); }
+// 鈍器：房主（盾）打重擊，隊友那邊畫得出盾的揮擊、鈍器的打中和怪腳下的地裂（都算隊友的、畫淡）；怪離房主近，才會算成房主的武器
+{
+  const keep = await host.evaluate(() => { const d = Run.decks[1]; Run.decks[1] = [makeCard('shove')]; Run.changed(); const e = Object.assign(enemyById(777), inRoom(fightRoom(), 860, 600)); e.hp = 3000; Object.assign(playerBySlot(1), inRoom(fightRoom(), 800, 600)); window.__deck1 = d; return d.length; });
+  await mate.evaluate(() => { Object.assign(playerBySlot(2), inRoom(fightRoom(), 700, 660)); window.__pfx = window.__pfx || {}; for (const k in window.__pfx) delete window.__pfx[k]; const c = Fx.crackAt; window.__crack = 0; Fx.crackAt = function (...a) { window.__crack++; return c.apply(this, a); }; });
+  await wait(500);
+  let h = await roomScreen(host, 860, 600); await host.mouse.move(h.x, h.y); await host.mouse.down();
+  let shot = false, swing = false;
+  for (let i = 0; i < 60; i++) {
+    await host.evaluate(() => { const e = Object.assign(enemyById(777), inRoom(fightRoom(), 860, 600)); e.kx = e.ky = 0; });
+    const r = await mate.evaluate(() => { const an = Fx.anims.find(a => a.s === 1), def = an && moveDef(playerBySlot(1), an.key); return { sw: !!def && bluntOf(playerBySlot(1), def) === BLUNT.shield, pfx: PFX.list.some(q => q.kind === 'blunt' && q.mate && q.fx.t < 0.15) }; });
+    swing = swing || r.sw;
+    if (r.pfx && !shot) { shot = true; const c = await roomScreen(mate, 830, 590); await mate.screenshot({ path: path.join(OUT, 'blunt_連線隊友.png'), clip: { x: c.x - 130, y: c.y - 110, width: 260, height: 190 }, captureBeyondViewport: false }); }
+    if (shot && i > 20) break;
+    await wait(40);
+  }
+  await host.mouse.up(); await wait(300);
+  const m = await mate.evaluate(() => ({ pfx: window.__pfx, crack: window.__crack }));
+  check(keep > 0 && swing && shot && m.pfx['blunt(隊友)'] > 0 && !m.pfx.blunt && !m.pfx['hit(隊友)'] && m.crack > 0, `房主的盾打重擊：隊友那邊看得到揮擊、鈍器的打中和地裂：揮 ${swing}、${JSON.stringify(m)}`);
+  await host.evaluate(() => { Run.decks[1] = window.__deck1; Run.changed(); Object.assign(playerBySlot(1), inRoom(fightRoom(), 760, 600)); });
+  await mate.evaluate(() => { Object.assign(playerBySlot(2), inRoom(fightRoom(), 800, 600)); });
+}
 // 飛出去的刀光：怪放在 250 外，只有刀光打得到；房主那邊也畫得出隊友的刀光
 await host.evaluate(() => { const c = makeCard('toss'); Run.decks[2] = [c]; Run.changed(); const e = Object.assign(enemyById(777), inRoom(fightRoom(), 1060, 600)); e.hp = 3000; });
 await wait(500);

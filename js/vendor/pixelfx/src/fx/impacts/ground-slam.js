@@ -1,3 +1,4 @@
+// Modified from pixelfx (MIT, see LICENSE and NOTICE.md): the `wave` option (0 = no shockwave, cracks, embers or ground glow).
 // The rocks, grit, rolling floor dust and dust column are adapted from Sprite Fusion's open-source explosion
 // (https://www.spritefusion.com/pixel-art-vfx/explosion), MIT License, Copyright (c) 2026 Hugo Duprez.
 import { Particles, Bits, Lights, P, PF, B, Rng, fit, band, clamp, smooth, ease, TAU, WHITE, mix } from "../../core/index.js";
@@ -13,7 +14,7 @@ export const meta = {
   loop: false,
   fps: 30,
   bg: "ground",
-  options: { palette: ["#2a1712", "#5e2c1c", "#a4502a", "#e8893a", "#ffc764", "#fff0b4", "#ffffff"], stone: "#4a3f69", reach: 104, seed: 5 },
+  options: { palette: ["#2a1712", "#5e2c1c", "#a4502a", "#e8893a", "#ffc764", "#fff0b4", "#ffffff"], stone: "#4a3f69", reach: 104, wave: 1, seed: 5 },
 };
 
 const WAVE = 0.6; // seconds for the shock fronts to run out
@@ -107,7 +108,7 @@ export function create(o) {
       t += dt;
       // dust kicked up behind the racing fronts, and spray off their crests
       const u = clamp((t - 0.015) / WAVE);
-      if (u > 0 && u < 1) {
+      if (o.wave && u > 0 && u < 1) {
         const fr = front(t), [h] = crest(u);
         for (let k = 0; k < 2; k++) {
           const s = k ? 1 : -1;
@@ -134,20 +135,19 @@ export function create(o) {
     drawBack(p) {
       const fade = 1 - smooth(D - 0.9, D - 0.15, t), H = heat(t);
       if (t > 0.02) crater(p, st, H, C, fade);
-      drawCracks(p, cracks, (c) => c.len * ease.outCubic(clamp((t - c.t0) / 0.1)), (d) => H * clamp(1.2 - d / 40), HOT, SOOT, st.light, fade);
-      for (const e of embers) {
+      if (o.wave) drawCracks(p, cracks, (c) => c.len * ease.outCubic(clamp((t - c.t0) / 0.1)), (d) => H * clamp(1.2 - d / 40), HOT, SOOT, st.light, fade);
+      if (o.wave) for (const e of embers) {
         const k = 1 - (t - 0.1) / e.life;
         if (t < 0.1 || k <= 0) continue;
         const f = 0.6 + 0.4 * Math.sin(t * 23 + e.ph);
         p.px(e.x, e.y, k * f > 0.55 ? C[5] : k * f > 0.25 ? C[4] : C[3]);
         p.glow(e.x, e.y, 4, C[4], 0.35 * k * f);
       }
-      ring(p, true);
+      if (o.wave) ring(p, true);
       ps.draw(p, "back");
     },
     draw(p) {
-      ring(p, false);
-      fronts(p);
+      if (o.wave) { ring(p, false); fronts(p); }
       for (const b of bits.list) rock(p, b, st);
       ps.draw(p, "front");
       if (t < 0.035) {
@@ -155,7 +155,7 @@ export function create(o) {
         star(p, 0, -1, burst, 1, 1, [C[4], C[6], WHITE, WHITE]);
       } else if (t < 0.07) star(p, 0, -1, burst, 1.25, 0.5, [C[3], C[5], C[6], WHITE]);
       // the floor flashes along its length, then the dent glows while the cracks are hot
-      if (t < 0.14) p.glowLine(-80, 0, 80, 0, 10, C[5], 0.55 * (1 - t / 0.14));
+      if (o.wave && t < 0.14) p.glowLine(-80, 0, 80, 0, 10, C[5], 0.55 * (1 - t / 0.14));
       const H = heat(t);
       if (H > 0) p.glow(0, 1, 46, C[4], 0.35 * H);
       lights.draw(p);

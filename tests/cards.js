@@ -514,6 +514,9 @@ const UP_TESTS = {
     tick(S, 40, i => ({ lmb: i === 0, lmbP: i === 0 })); return { back: Math.round(b0 - back.hp), held: Math.round(dmgOf(e)) }; };
   const sw1 = swing(true), sw0 = swing(false);
   ok('掄擊：鏟子上有怪就掄一圈（背後的也打到）；沒有就是扇形', sw1.back > 0 && sw0.back === 0, `有 ${JSON.stringify(sw1)} 沒有 ${JSON.stringify(sw0)}`);
+  { const S = arena(['digger']), { G, W, Run, p } = S, keys = []; Run.decks[1] = [G.makeCard('swing')]; p.pile = []; foe(G, 640, 500); const old = W.onLocalFx; W.onLocalFx = ev => { if (ev.k === 'act' && ev.key[0] === 'c') keys.push(ev.key); if (old) old(ev); };
+    tick(S, 3, i => ({ rmb: i === 0 })); tick(S, 40, i => ({ lmb: i === 0, lmbP: i === 0 }));
+    ok('掄擊：鏟子上有怪，畫面收到的也是一圈（跟判定同一個範圍）', keys.length > 0 && G.moveDef(p, keys[0]).shape === 'ring', keys.join()); }
   // 砸地：鏟子上的怪放到前面的圓圈中間，不再卡在鏟子上
   { const S = arena(['digger']), { G, Run, p } = S; Run.decks[1] = [G.makeCard('smash')]; p.pile = []; const e = foe(G, 640, 500);
     tick(S, 3, i => ({ rmb: i === 0 })); const h0 = !!e.held; tick(S, 40, i => ({ lmb: i === 0, lmbP: i === 0 }));

@@ -92,13 +92,14 @@ const STATUS_C = { vuln: '#ffb14a', weak: '#7aa8ff', poison: '#8cff5a', chill: '
 
 // ---------- 特效 ----------
 const Fx = {
+  waves: [],   // 地上的衝擊波、重擊的地裂（drawWave）
   parts: [], chunks: [], rings: [], nums: [], banners: [], arcs: [], slashes: [], bolts: [], shake: 0, hurtFlash: 0,
   anims: [], flip: {},
   prep: {},   // 蓄力、架勢中的人：{ slot: { m 哪一種, t 過了幾秒 } }（出手的 act 事件收掉）
   // 房間收尾的動畫還要演多久（怪死掉的爆開、王倒下、「清完了」的大字）：演完才算這間結束，選牌畫面才跳出來
   endT: 0,
   settled() { return this.endT <= 0; },   // 出招的動畫：[{ s 誰, key 招式代號, a 方向, x, y 出手的位置, t, dir 這一刀往哪邊揮 }]（一個人可以同時有好幾個：主刀＋飛出去的刀光）
-  reset() { this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; PFX.reset(); },
+  reset() { this.waves = []; this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; PFX.reset(); },
   burst(x, y, n, color, sp, life, size) { for (let i = 0; i < n; i++) { const a = rand(0, 7), v = rand(sp * 0.3, sp); this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life, max: life, size: rand(size * 0.5, size), color }); } },
   // 跳出的字（傷害、提示）：一律跳出放大 → 往上飛 → 淡出（drawNums）；life＝留多久
   num(o) { o.max = o.life; o.y0 = o.y; this.nums.push(o); },
@@ -111,9 +112,14 @@ const Fx = {
   },
   // 被擋住的火花（子彈打到盾、直線招碰到石頭）
   block(x, y) { this.burst(x, y, 6, '#f8f3ef', 180, 0.22, 3); this.ring(x, y, 4, 22, 0.2, '#f8f3ef', 3); },
-  // 刀打中：像素火光（pixel_fx.js）；被盾擋住的照舊沿著揮的方向噴灰色刀屑＋一道斜的閃光
-  hitSpark(v, a, heavy, blocked, e) {
-    if (!blocked && e && PFX.ok()) return PFX.hit(e, v, a);
+  // 裂地、撞牆震一圈、跳劈落地：地上一圈推到剛好 r＋中間的碎石火花（pixelfx）
+  quakeWave(x, y, r) { this.waves.push({ x, y, r, t: 0, K: BLUNT.quake, hv: 1, up: 0.15, out: 0.4 }); PFX.add('quake', x, y, { reach: r * CFG.VIEW.worldPx }); },
+  // 鈍器重擊打中：怪腳下的地裂（不畫外圈，會被看成攻擊範圍）
+  crackAt(v, K) { this.waves.push({ x: v.x, y: v.y, r: 30 / CFG.VIEW.worldPx, t: 0, K, crack: 1, up: 0.06, out: 0.3 }); },
+  // 打中：像素火光（pixel_fx.js），K＝哪種鈍器（bluntOf）。被盾擋住：鈍器是灰方塊＋小圈，有刃的沿著揮的方向噴灰色刀屑＋一道斜的閃光（刀痕）
+  hitSpark(v, a, heavy, blocked, e, K) {
+    if (!blocked && e && PFX.ok()) return PFX.hit(e, v, a, K, heavy);
+    if (blocked && K) return this.block(v.x + Math.cos(e.a) * e.r, v.y + Math.sin(e.a) * e.r);
     const c = blocked ? '#c5b7aa' : heavy ? '#ffd2a0' : '#ffffff';
     for (let i = 0; i < (heavy ? 14 : 7); i++) { const q = a + rand(-0.7, 0.7), sp = rand(150, heavy ? 520 : 360); this.parts.push({ x: v.x, y: v.y, vx: Math.cos(q) * sp, vy: Math.sin(q) * sp, life: 0.22, max: 0.22, size: rand(2, heavy ? 5 : 3.5), color: c }); }
     this.slashes.push({ x: v.x, y: v.y, a: a + Math.PI / 2 + rand(-0.4, 0.4), len: heavy ? 70 : 44, life: 0.12, max: 0.12, c });
@@ -149,7 +155,7 @@ const Fx = {
       case 'die': PFX.add('die', ev.x, ev.y); this.endT = Math.max(this.endT, 0.5); if (ev.big) this.shake = Math.max(this.shake, 4); break;
       case 'block': this.block(ev.x, ev.y); break;
       case 'stone': this.burst(ev.x, ev.y, 14, '#b8a890', 200, 0.45, 4); this.ring(ev.x, ev.y, 10, 50, 0.3, '#cdbb9c', 4); this.shake = Math.max(this.shake, 3); break;
-      case 'quake': this.ring(ev.x, ev.y, 16, ev.r, 0.45, '#ffb14a', 8); PFX.add('quake', ev.x, ev.y, { reach: ev.r * CFG.VIEW.worldPx }); this.shake = Math.max(this.shake, 12); break;
+      case 'quake': this.quakeWave(ev.x, ev.y, ev.r); this.shake = Math.max(this.shake, 12); break;
       case 'wallslam': this.ring(ev.x, ev.y, 10, 80, 0.4, '#ffd84d', 7); this.burst(ev.x, ev.y, 14, '#d8c8b0', 260, 0.4, 4); this.num({ x: ev.x, y: ev.y - 62, v: '撞牆！', c: '#ffd84d', life: 0.9, big: 1 }); this.shake = Math.max(this.shake, 9); break;
       case 'zap': this.bolts.push({ x0: ev.x0, y0: ev.y0, x1: ev.x1, y1: ev.y1, life: 0.18, max: 0.18, c: STATUS_C.shock }); PFX.add('zap', ev.x1, ev.y1); break;
       case 'spread': this.ring(ev.x, ev.y, 10, ev.r, 0.4, STATUS_C.poison, 4); this.burst(ev.x, ev.y, 12, STATUS_C.poison, 220, 0.45, 4); break;
@@ -157,7 +163,7 @@ const Fx = {
       case 'freeze': this.num({ x: ev.x, y: ev.y - 40, v: '凍住', c: STATUS_C.chill, life: 0.8 }); break;
       case 'bury': this.num({ x: ev.x, y: ev.y - 40, v: '埋住', c: '#c8a070', life: 0.8 }); break;
       case 'reap': { const q = W.players.find(x => x.slot === ev.s); if (ev.s === me && q) this.num({ x: ev.x, y: ev.y - 56, v: CHARS[q.char].rmb.name + '好了', c: UP_COL, life: 0.8 }); break; }
-      case 'land': this.ring(ev.x, ev.y, 10, ev.r, 0.3, ev.c ? `rgb(${QUAKE_C})` : '#ffd84d', 5); if (ev.c) PFX.add('quake', ev.x, ev.y, { reach: ev.r * CFG.VIEW.worldPx }); this.shake = Math.max(this.shake, 4); break;   // 右鍵落地的再一次（c：裂地炸開）
+      case 'land': if (ev.c) this.quakeWave(ev.x, ev.y, ev.r); else this.ring(ev.x, ev.y, 10, ev.r, 0.3, '#ffd84d', 5); this.shake = Math.max(this.shake, 4); break;   // 右鍵落地的再一次（c：裂地炸開）
       case 'crack': this.ring(ev.x, ev.y, ev.r, ev.r, ev.t, `rgba(${QUAKE_C},0.7)`, 2); break;   // 右鍵落地的裂痕，時間到才炸
       case 'stop': this.num({ x: ev.x, y: ev.y - 70, v: '停住', c: '#ffb14a', life: 0.9, big: 1 }); break;
       case 'guardbreak': this.ring(ev.x, ev.y, 10, 60, 0.4, '#ffd84d', 6); this.num({ x: ev.x, y: ev.y - 30, v: '破盾！', c: '#ffd84d', life: 1, big: 1 }); this.shake = Math.max(this.shake, 6); break;
@@ -216,6 +222,7 @@ const Fx = {
     for (const p of this.parts) { if (p.fo) { const q = playerBySlot(p.fo); if (q) { p.x += q.x - p.fx; p.y += q.y - p.fy; p.fx = q.x; p.fy = q.y; } }   // fo：跟著這個人移動
       p.x += p.vx * dt; p.y += p.vy * dt; const k = decay(0.05, dt); p.vx *= k; p.vy *= k; p.life -= dt; }
     this.parts = this.parts.filter(p => p.life > 0); if (this.parts.length > 1500) this.parts.splice(0, this.parts.length - 1500);
+    for (const q of this.waves) q.t += dt; this.waves = this.waves.filter(q => q.t < q.up + q.out);
     for (const r of this.rings) r.life -= dt; this.rings = this.rings.filter(r => r.life > 0);
     for (const c of this.chunks) { c.t += dt; if (c.z > 0 || c.vz > 0) { c.x += c.vx * dt; c.y += c.vy * dt; c.vz -= RUBBLE.fly.g * dt; c.z = Math.max(0, c.z + c.vz * dt); if (!c.z) { c.vz = 0; c.land = c.t; } } }
     this.chunks = this.chunks.filter(c => c.land == null || c.t - c.land < RUBBLE.fly.stay + RUBBLE.fly.fade);
@@ -301,8 +308,10 @@ function drawRoomGround(ctx, room, me) {
   drawCandles(ctx, room);
   drawRoom(ctx, room, me);
 }
-// 地上的記號：預兆紅圈、瓶子的影子
+// 地上的記號：貼地的揮擊和衝擊波（最下面，才不會蓋住預兆）、預兆紅圈、瓶子的影子
 function drawMarks(ctx, fightOn, dt) {
+  for (const p of W.players) if (!p.gone && !p.down) for (const an of Fx.anims) if (an.s === p.slot) drawSlash(ctx, p, an.part ? an : p.slot !== Net.mySlot && R.ease.get('p' + p.slot) || p, an, true);
+  for (const q of Fx.waves) drawWave(ctx, q);
   if (fightOn) {
     for (const c of W.tele) drawTele(ctx, c);
     for (const e of W.enemies) drawEnemyTelegraph(ctx, e, dt);
@@ -853,6 +862,9 @@ const HOLD_SHAKE = 0.75;
 const holdK = pr => (pr && pr.m === 'hold' ? clamp(pr.t / CFG.CARD.holdT, 0, 1) : 0);
 function weaponPose(p, a, anim, W0, pr) {
   const def = anim && (anim.def || moveDef(p, anim.key));
+  // 盾的扇形：整面往前推出去再收回，不跟著掃
+  const K = def && bluntOf(p, def);
+  if (K && K.move === 'push' && (BLUNT_DRAW[def.shape] || {}).push && anim.t < def.dur + 0.05) { const { k, f } = bluntT(anim, def); return { a: viewAng(anim.a), push: 20 * k * (1 - f) }; }
   if (def && def.arc && !(SHAPE_DRAW[def.shape] || {}).thrust && anim.t < def.dur + 0.05) return { a: viewAng(swingInfo(anim, def).cur), push: 0 };
   if (def && anim.t < 0.22) return { a, push: Math.sin(clamp(anim.t / 0.22, 0, 1) * Math.PI) * 10 };
   const face = Math.cos(a) < 0 ? -1 : 1, idle = a + face * W0.idle, k = holdK(pr);
@@ -1180,10 +1192,15 @@ function slashCol(p, def) {
 // 照形狀畫：扇形、一圈＝掃過去的弧；直線＝往前刺的光；刀光＝飛出去的月牙（迴旋鏢的回程從遠處飛回來）
 // 刀光畫在身體的高度（手拿武器的地方），不是腳底：只是畫的位置，打中的範圍照樣從腳底算
 const SLASH_LIFT = 17;
-function drawSlash(ctx, p, e0, anim) {
+// ground：這次畫的是貼在地上那層（drawMarks）；角色腳下那層（drawPlayer）畫其他的
+function drawSlash(ctx, p, e0, anim, ground = false) {
   const def = moveDef(p, anim.key), D = def && SHAPE_DRAW[def.shape];
-  if (D && def.quake) { drawQuake(ctx, p, e0, anim, def, D); return; }
-  if (!D || !D.slash || def.dist || hasFx(def, 'nock')) return;
+  if (!D) return;
+  // 裂地炸的是地面：不管拿什麼武器都用鈍器的畫法
+  const K = def.quake ? BLUNT.quake : bluntOf(p, def), B = K && BLUNT_DRAW[def.shape];
+  if (!!(B && (def.quake || B.ground)) !== ground) return;
+  if (def.quake) { drawQuake(ctx, p, e0, anim, def, D, B); return; }
+  if (!D.slash || def.dist || hasFx(def, 'nock')) return;
   const e = { x: e0.x, y: e0.y - SLASH_LIFT / CFG.VIEW.tilt };
   const col = slashCol(p, def), at = { x: e0.x, y: e0.y, room: p.room }, len = q => lenOf(at, def, q);
   // 直線、刀光碰到石頭的那一刻冒火花（迴旋鏢的回程從那裡飛回來，不再冒）；每台電腦照同一張地圖自己算，長度一樣
@@ -1192,14 +1209,15 @@ function drawSlash(ctx, p, e0, anim) {
     for (const off of def.dirs || [0]) { const q = anim.a + off, L = len(q); if (L < def.range) Fx.block(e.x + Math.cos(q) * L, e.y + Math.sin(q) * L); }
   }
   anim = Object.assign({}, anim, { len });
+  if (B) { B.draw(ctx, e, e0, anim, def, K); return; }
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = 1;
   D.slash(ctx, e, e0, anim, def, col);
   ctx.globalCompositeOperation = 'source-over';
 }
-// 裂地（強化）：炸之前地上照這一招的範圍畫虛線裂痕（越來越亮），時間到在同一個地方用橘色再揮一次
+// 裂地（強化）：炸之前地上照這一招的範圍畫虛線裂痕（越來越亮），時間到在同一個地方用裂地色再炸一次（貼地）
 const QUAKE_C = '255,154,77';
-function drawQuake(ctx, p, e0, anim, def, D) {
+function drawQuake(ctx, p, e0, anim, def, D, B) {
   const T = CFG.BOOST.quakeT, at = { x: e0.x, y: e0.y, room: p.room }, len = q => lenOf(at, def, q);
   if (anim.t < T) {
     if (!D.mark) return;
@@ -1208,6 +1226,7 @@ function drawQuake(ctx, p, e0, anim, def, D) {
     ctx.setLineDash([7, 6]); ctx.lineWidth = 2; ctx.strokeStyle = `rgba(${QUAKE_C},0.9)`; ctx.stroke(); ctx.setLineDash([]);
     return;
   }
+  if (B) { B.draw(ctx, e0, e0, Object.assign({}, anim, { t: anim.t - T, len }), def, BLUNT.quake); return; }
   if (!D.slash) return;
   ctx.globalCompositeOperation = 'lighter';
   D.slash(ctx, { x: e0.x, y: e0.y - SLASH_LIFT / CFG.VIEW.tilt }, e0, Object.assign({}, anim, { t: anim.t - T, len }), def, QUAKE_C);
@@ -1217,6 +1236,162 @@ function drawQuake(ctx, p, e0, anim, def, D) {
 const markCone = (ctx, o, a, def) => { if (def.arc >= 6) { ctx.moveTo(o.x + def.range, o.y); ctx.arc(o.x, o.y, def.range, 0, 7); } else { ctx.moveTo(o.x, o.y); ctx.arc(o.x, o.y, def.range, a - def.arc / 2, a + def.arc / 2); ctx.closePath(); } };
 const markSegs = (ctx, o, a, def, len) => { for (const off of def.dirs || [0]) { const q = a + off, L = len(q), w = def.width || 10, nx = -Math.sin(q) * w, ny = Math.cos(q) * w, x1 = o.x + Math.cos(q) * L, y1 = o.y + Math.sin(q) * L; ctx.moveTo(o.x + nx, o.y + ny); ctx.lineTo(x1 + nx, y1 + ny); ctx.lineTo(x1 - nx, y1 - ny); ctx.lineTo(o.x - nx, o.y - ny); ctx.closePath(); } };
 const markCircle = (ctx, o, a, def) => { const c = shapeCenter(o, def, a); ctx.moveTo(c.x + def.range, c.y); ctx.arc(c.x, c.y, def.range, 0, 7); };
+// ---------- 鈍器（盾、杖、鏟）：揮擊和地上的衝擊波（畫面規範「鈍器」） ----------
+//   外緣永遠貼在 def.range（打得到的邊）；粗細、碎塊一律用格（G＝1 格是幾個世界單位）；座標是地上的世界單位（已經上下壓過），正圓就是壓扁的圈
+const BLUNT = {
+  // move 扇形怎麼動：push 整面往前推、sweep 照武器掃過去；edge 外緣亮線、body 主體、rim 內側的缺口、bits 碎塊；head 前端加厚一塊；stone 碎塊描黑邊
+  shield: { move: 'push', edge: '#FFFFFF', body: '#B8B4AC', rim: '#6B665F', bits: ['#C9C4BA', '#8F8A82', '#6B665F'], n: 8 },
+  scepter: { move: 'sweep', edge: '#FFF6D8', body: '#E0B64A', rim: '#8A5A1E', bits: ['#FFF4C8', '#FFE08A', '#E0B64A'], n: 7, head: 1 },
+  shovel: { move: 'sweep', edge: '#F0DCC0', body: '#A8784A', rim: '#5A3E26', bits: ['#A8784A', '#7A5532', '#5A3E26'], n: 11 },
+};
+BLUNT.quake = { move: 'push', edge: '#FFF0B4', body: '#FF9A4D', rim: '#9A4A1C', bits: ['#5A4A3C', '#4A3A2E', '#8A5A3A'], n: 14 };   // 裂地
+const BLUNT_OUT = 0.22;   // 打中後幾秒散掉
+// 這一招用哪一種：牌自己寫的 def.look 優先（'blade'＝月牙），沒寫就照角色拿的武器；短刀、大劍、弓、瓶子不在表裡＝月牙。箭、丟的、飛出去的刀光不換
+const bluntOf = (p, def) => (def.shot || (def.shape && !BLUNT_DRAW[def.shape]) ? null : BLUNT[def.look || (HERO_LOOK[p.char] || {}).weapon] || null);
+const bHash = (i, s) => { const v = Math.sin(i * 12.9898 + s * 78.233) * 43758.5453; return v - Math.floor(v); };
+// k 推／掃到哪（跟 swingInfo 同一條曲線，打中那一刻剛好到外緣）、f 打中後散掉多少
+function bluntT(anim, def, out = BLUNT_OUT) {
+  const end = (def.hitAt || 0) + 0.03, x = clamp(anim.t / end, 0, 1);
+  return { k: 1 - (1 - x) * (1 - x) * (1 - x), f: clamp((anim.t - end) / out, 0, 1), seed: ((anim.x || 0) * 0.13 + (anim.y || 0) * 0.07) % 97 };
+}
+// 一塊弧形的帶子：外緣平整、兩頭直切、內側一格一格的缺口（鈍、像崩掉的石頭；月牙是兩頭尖、內側滑順）
+function bluntSlab(ctx, x, y, q0, q1, r1, w, seed, jag = 0.35) {
+  const G = 1 / CFG.VIEW.worldPx, d = q1 - q0, n = Math.max(1, Math.round(Math.abs(d) * r1 / (7 * G)));
+  ctx.beginPath(); ctx.arc(x, y, r1, q0, q1, d < 0);
+  for (let i = n - 1; i >= 0; i--) {
+    const r = Math.max(0, r1 - w * (1 - jag * bHash(i, seed)));
+    for (const j of [i + 1, i]) ctx.lineTo(x + Math.cos(q0 + d * j / n) * r, y + Math.sin(q0 + d * j / n) * r);
+  }
+  ctx.closePath();
+}
+// 一塊：內側深色缺口 → 主體 → 外緣亮線
+function bluntPiece(ctx, x, y, q0, q1, r1, w, K, seed, al, heavy, col) {
+  const G = 1 / CFG.VIEW.worldPx, e = Math.min(w, (heavy ? 3 : 2) * G);
+  if (w < G * 0.5 || Math.abs(q1 - q0) < 0.01) return;
+  ctx.globalAlpha = al * 0.9; ctx.fillStyle = col || K.rim; bluntSlab(ctx, x, y, q0, q1, r1, w, seed); ctx.fill();
+  ctx.fillStyle = K.body; bluntSlab(ctx, x, y, q0, q1, r1, w * 0.62, seed + 3); ctx.fill();
+  ctx.globalAlpha = al; ctx.fillStyle = K.edge; bluntSlab(ctx, x, y, q0, q1, r1, e, 0, 0); ctx.fill();
+}
+// 碎塊：方塊、整數格、1 格黑邊；z 是離地幾格（往畫面上方）
+function bluntBit(ctx, x, y, z, n, c, al) {
+  const PX = CFG.VIEW.worldPx, PY = PX * CFG.VIEW.tilt, Y = y - z / PY;
+  ctx.globalAlpha = al; ctx.fillStyle = '#0A0705'; ctx.fillRect(x - (n / 2 + 1) / PX, Y - (n / 2 + 1) / PY, (n + 2) / PX, (n + 2) / PY);
+  ctx.fillStyle = c; ctx.fillRect(x - n / 2 / PX, Y - n / 2 / PY, n / PX, n / PY);
+}
+// 沿著外緣跳起來的碎塊：u 0→1 從帶子裡蹦出來再掉回地上，位置不出 r1
+function bluntBits(ctx, x, y, q0, q1, r1, K, seed, heavy, uOf) {
+  const G = 1 / CFG.VIEW.worldPx, N = Math.round(K.n * (heavy ? 1.6 : 1));
+  for (let i = 0; i < N; i++) {
+    const h = bHash(i, seed + 11), s = (i + 0.2 + 0.6 * h) / N, u = uOf(s); if (u <= 0 || u >= 1) continue;
+    const n = Math.max(1, Math.round((2 + Math.floor(bHash(i, seed + 5) * 3) + (heavy ? 1 : 0)) * (u > 0.75 ? (1 - u) / 0.25 : 1)));
+    const q = q0 + (q1 - q0) * s, z = Math.sin(Math.PI * u) * (5 + 7 * h) * (heavy ? 1.4 : 1);
+    const r = Math.min(r1 - (n / 2 + 1 + z * Math.max(0, -Math.sin(q)) / CFG.VIEW.tilt) * G, r1 * (0.62 + 0.34 * bHash(i, seed + 7) + 0.12 * u));   // 往上跳也不超過外緣
+    bluntBit(ctx, x + Math.cos(q) * r, y + Math.sin(q) * r, z, n, K.bits[i % K.bits.length], 1);
+  }
+}
+// 地上往外裂的線（重擊的一圈、前方圓圈、裂地）
+function bluntCracks(ctx, x, y, r0, r1, n, K, seed, al) {
+  const G = 1 / CFG.VIEW.worldPx;
+  ctx.lineJoin = 'miter'; ctx.lineCap = 'butt';
+  for (const [c, w] of [[K.rim, 4], ['#0A0705', 2]]) {
+    ctx.globalAlpha = al; ctx.strokeStyle = c; ctx.lineWidth = w * G; ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const q = (i + 0.7 * bHash(i, seed)) / n * Math.PI * 2, L = r0 + (r1 - r0) * (0.6 + 0.4 * bHash(i, seed + 2));
+      ctx.moveTo(x + Math.cos(q) * r0, y + Math.sin(q) * r0);
+      for (let j = 1; j <= 3; j++) { const r = r0 + (L - r0) * j / 3, z = q + (bHash(i * 5 + j, seed) - 0.5) * 0.35; ctx.lineTo(x + Math.cos(z) * r, y + Math.sin(z) * r); }
+    }
+    ctx.stroke();
+  }
+}
+// 狀態色（毒、虛弱、易傷…）換掉內側缺口那一圈；沒有狀態用武器自己的深色
+const bluntCol = def => { const c = def.vuln ? 'vuln' : def.poison ? 'poison' : def.chill ? 'chill' : def.shock ? 'shock' : def.weak ? 'weak' : null; return c && STATUS_C[c]; };
+// 扇形：盾＝整面往前推；杖、鏟＝掃過去，粗細一樣、前端是平的
+function bluntFan(ctx, e, anim, def, K) {
+  const G = 1 / CFG.VIEW.worldPx, R0 = def.range, { k, f, seed } = bluntT(anim, def), hv = def.heavy || def.big, dir = anim.dir || 1, col = bluntCol(def), al = 1 - f * f;
+  if (k <= 0 || f >= 1) return;
+  const A = def.arc, st = anim.a - dir * A / 2;
+  if (K.move === 'push') {
+    const r = R0 * (0.4 + 0.6 * k), w = Math.max(6 * G, R0 * (hv ? 0.3 : 0.22)) * (1 - 0.7 * f), n = 5, s = A / n, gap = f * 0.3 * s;
+    for (const [j, a] of [[2, 0.25], [1, 0.5]]) if (f < 0.6) { ctx.globalAlpha = a * (1 - f / 0.6); ctx.fillStyle = K.body; const h = A / 2 * (1 - 0.14 * j), rr = r - w - (3 + (j - 1) * 6) * G; if (rr > 12 * G) { bluntSlab(ctx, e.x, e.y, anim.a - h, anim.a + h, rr, (4 - j) * G, 0, 0); ctx.fill(); } }
+    if (f <= 0) bluntPiece(ctx, e.x, e.y, anim.a - A / 2, anim.a + A / 2, r, w, K, seed, 1, hv, col);
+    else for (let i = 0; i < n; i++) bluntPiece(ctx, e.x, e.y, anim.a - A / 2 + s * i + gap / 2, anim.a - A / 2 + s * (i + 1) - gap / 2, r, w, K, seed + i, al, hv, col);
+    bluntBits(ctx, e.x, e.y, anim.a - A / 2, anim.a + A / 2, R0, K, seed, hv, () => (k < 0.9 ? 0 : 0.2 + 0.8 * f));
+  } else {
+    const w = Math.max(6 * G, R0 * (hv ? 0.32 : 0.24)) * (1 - 0.7 * f), cur = A * k, hd = K.head ? Math.min(cur, 13 * G / R0) : 0, at = q => st + dir * q;
+    // 尾巴碎成三塊、越後面越薄；中間一整條；前端加厚的一塊
+    const body = cur - hd, cut = [0, 0.1, 0.13, 0.24, 0.27, 0.4, 0.43, 1], ws = [0.4, 0.62, 0.82, 1];
+    for (let i = 0; i < 4; i++) { const q0 = body * cut[i * 2], q1 = body * cut[i * 2 + 1], g = f * 0.12 * (q1 - q0); bluntPiece(ctx, e.x, e.y, at(q0 + g), at(q1 - g), R0, w * ws[i], K, seed + i, al * (0.55 + 0.15 * i), hv, col); }
+    if (hd > 0.02) { bluntPiece(ctx, e.x, e.y, at(cur - hd), at(cur), R0, w * 1.45, K, seed + 9, al, hv, col); ctx.globalAlpha = al * 0.85; ctx.fillStyle = K.edge; bluntSlab(ctx, e.x, e.y, at(cur - hd * 0.45), at(cur), R0, w * 1.2, 0, 0); ctx.fill(); }
+    bluntBits(ctx, e.x, e.y, st, st + dir * A, R0, K, seed, hv, s => (k < s ? 0 : clamp((k - s) * 0.55 + f * 0.7 + 0.08, 0, 1)));
+  }
+  ctx.globalAlpha = 1;
+}
+// 一圈：貼在地上（從腳底算）往外推的一圈石塊，打中時停在外緣
+function bluntRing(ctx, e0, anim, def, K) {
+  const { k, f, seed } = bluntT(anim, def, 0.28); if (k <= 0 || f >= 1) return;
+  bluntWave(ctx, e0.x, e0.y, def.range, k, f, K, seed, def.heavy || def.big, bluntCol(def));
+}
+function bluntWave(ctx, x, y, R0, k, f, K, seed, hv, col) {
+  const G = 1 / CFG.VIEW.worldPx, r = R0 * (0.3 + 0.7 * k), n = Math.max(8, Math.round(R0 / 11)), s = Math.PI * 2 / n, al = 1 - f * f;
+  const w = Math.max(6 * G, R0 * (hv ? 0.17 : 0.12)) * (1 - 0.7 * f);
+  if (hv) bluntCracks(ctx, x, y, 12 * G, r * 0.8, 9, K, seed, al * 0.8);
+  ctx.globalAlpha = 0.35 * al; ctx.fillStyle = K.body; for (let i = 0; i < n; i++) { bluntSlab(ctx, x, y, s * (i + 0.2), s * (i + 0.8), Math.max(0, r - w - 4 * G), 3 * G, 0, 0); ctx.fill(); }
+  for (let i = 0; i < n; i++) { const g = s * (0.05 + 0.07 * bHash(i, seed) + 0.12 * f), h = 0.75 + 0.25 * bHash(i, seed + 1); bluntPiece(ctx, x, y, s * i + g, s * (i + 1) - g, r, w * h, K, seed + i, al, hv, col); }
+  bluntBits(ctx, x, y, 0, Math.PI * 2, r, K, seed, hv, () => clamp(k * 0.35 + f * 0.65, 0, 1));
+  ctx.globalAlpha = 1;
+}
+// 前方圓圈：落點先縮一圈瞄準（照舊），砸下去外緣直接亮在打得到的邊、不再往外擴；裡面裂開
+function bluntCircle(ctx, e0, anim, def, K) {
+  const G = 1 / CFG.VIEW.worldPx, x = e0.x + Math.cos(anim.a) * def.reach, y = e0.y + Math.sin(anim.a) * def.reach, hit = def.hitAt || 0, R0 = def.range, col = bluntCol(def), hv = def.heavy || def.big;
+  if (anim.t < hit) {
+    const k = anim.t / Math.max(hit, 0.01); ctx.globalAlpha = 0.35 + 0.5 * k; ctx.strokeStyle = K.edge; ctx.lineWidth = 2 * G; ctx.beginPath(); ctx.arc(x, y, R0 * (1.5 - 0.5 * k), 0, 7); ctx.stroke(); ctx.globalAlpha = 1; return;
+  }
+  const f = clamp((anim.t - hit) / 0.3, 0, 1), { seed } = bluntT(anim, def); if (f >= 1) return;
+  ctx.globalAlpha = 0.22 * (1 - f); ctx.fillStyle = col || K.body; ctx.beginPath(); ctx.arc(x, y, R0, 0, 7); ctx.fill();
+  bluntCracks(ctx, x, y, 3 * G, R0 * 0.78, 7, K, seed, 1 - f * f);
+  bluntWave(ctx, x, y, R0, 1, f, K, seed, hv, col);
+}
+// 直線：貼在地上往前犁的一道，兩邊缺口最寬處＝打得到的寬，前端平的
+function bluntLine(ctx, e0, anim, def, K, lenQ) {
+  const G = 1 / CFG.VIEW.worldPx, { k, f, seed } = bluntT(anim, def, 0.25); if (k <= 0 || f >= 1) return;
+  const col = bluntCol(def), al = 1 - f * f, W1 = def.width, step = 9 * G;
+  for (const off of def.dirs || [0]) {
+    const L = lenQ(anim.a + off) * k, x0 = Math.min(12 * G, L), n = Math.max(1, Math.ceil((L - x0) / step)), at = i => Math.min(L, x0 + i * step);
+    ctx.save(); ctx.translate(e0.x, e0.y); ctx.rotate(anim.a + off);
+    // 中間一條黑溝，兩邊一塊一塊翻起來的石頭／土（外側最遠＝打得到的寬）
+    ctx.globalAlpha = 0.45 * al; ctx.fillStyle = col || K.rim; ctx.beginPath();
+    for (const sg of [-1, 1]) for (let i = 0; i < n; i++) { const w = W1 * (1 - 0.25 * bHash(i, seed + sg)); ctx.rect(at(i), Math.min(0, sg * w), at(i + 1) - at(i), w); } ctx.fill();
+    for (const sg of [-1, 1]) for (let i = 0; i < n; i++) {
+      const g = (1 + 5 * f * bHash(i, seed + 3 * sg)) * G, o = W1 * (1 - 0.25 * bHash(i, seed + sg)); if (bHash(i, seed + 7 * sg) < 0.18) continue;
+      const inn = W1 * (0.3 + 0.25 * bHash(i, seed + 5 * sg)), X0 = at(i) + g / 2, w = Math.max(0, at(i + 1) - at(i) - g), th = (o - inn) * (1 - 0.6 * f);
+      ctx.globalAlpha = 0.95 * al; ctx.fillStyle = i % 3 ? K.body : K.rim; ctx.fillRect(X0, sg > 0 ? o - th : -o, w, th);
+      ctx.fillStyle = K.edge; ctx.globalAlpha = 0.8 * al; ctx.fillRect(X0, sg > 0 ? o - G : -o, w, G);
+    }
+    ctx.globalAlpha = al; ctx.fillStyle = '#0A0705'; ctx.beginPath(); const tr = (i, s2) => (bHash(i, seed + 6) - 0.5) * W1 * 0.3 + s2 * W1 * (0.1 + 0.14 * bHash(i, seed + 8)) * (1 - f);
+    for (let i = 0; i <= n; i++) ctx.lineTo(at(i), tr(i, -1)); for (let i = n; i >= 0; i--) ctx.lineTo(at(i), tr(i, 1)); ctx.closePath(); ctx.fill();
+    const h = Math.min(L - x0, 7 * G) * (1 - 0.7 * f); ctx.globalAlpha = al; ctx.fillStyle = K.body; ctx.fillRect(L - h, -W1, h, W1 * 2); ctx.fillStyle = K.edge; ctx.fillRect(L - Math.min(h, 2 * G), -W1, Math.min(h, 2 * G), W1 * 2);
+    ctx.restore();
+    const cs = Math.cos(anim.a + off), sn = Math.sin(anim.a + off), N = Math.round(L / 18);
+    for (let i = 0; i < N; i++) { const s = (i + 0.5) / N, u = clamp((k - s * 0.9) * 0.5 + f * 0.7, 0, 1); if (u <= 0 || u >= 1) continue; const d = x0 + (L - x0 - 4 * G) * s, v = (bHash(i, seed + 8) - 0.5) * W1 * 1.6; bluntBit(ctx, e0.x + cs * d - sn * v, e0.y + sn * d + cs * v, Math.sin(Math.PI * u) * (5 + 6 * bHash(i, seed)), 2 + Math.floor(bHash(i, seed + 5) * 3), K.bits[i % 3], 1); }
+  }
+  ctx.globalAlpha = 1;
+}
+// 地上的一圈獨立用（裂地、右鍵落地）：q = { x, y, r, t, K, hv, up 幾秒推到外緣, out 幾秒散掉 }，放 Fx.waves（quakeWave、crackAt）
+//   crack：只有裂痕和碎塊、沒有外圈（重擊打中時怪腳下；畫外圈會被看成攻擊範圍）
+function drawWave(ctx, q) {
+  const x = clamp(q.t / q.up, 0, 1), f = clamp((q.t - q.up) / q.out, 0, 1);
+  if (q.t <= 0 || f >= 1) return;
+  if (q.crack) { const s = (q.x * 0.13 + q.y * 0.07) % 97; bluntCracks(ctx, q.x, q.y, 2 / CFG.VIEW.worldPx, q.r * x, 6, q.K, s, 1 - f * f); bluntBits(ctx, q.x, q.y, 0, Math.PI * 2, q.r, q.K, s, 1, () => clamp(x * 0.2 + f * 0.8, 0, 1)); ctx.globalAlpha = 1; return; }
+  bluntWave(ctx, q.x, q.y, q.r, 1 - (1 - x) * (1 - x) * (1 - x), f, q.K, (q.x * 0.13 + q.y * 0.07) % 97, q.hv, null);
+}
+// 每個形狀怎麼畫：ground＝貼在地上（從腳底算、drawMarks 最前面畫，怪和預兆蓋在上面）；push＝推的武器跟著往前推（weaponPose）
+const BLUNT_DRAW = {
+  fan: { push: 1, draw: (ctx, e, e0, anim, def, K) => bluntFan(ctx, e, anim, def, K) },
+  ring: { ground: 1, draw: (ctx, e, e0, anim, def, K) => bluntRing(ctx, e0, anim, def, K) },
+  circle: { ground: 1, draw: (ctx, e, e0, anim, def, K) => bluntCircle(ctx, e0, anim, def, K) },
+  line: { ground: 1, draw: (ctx, e, e0, anim, def, K) => bluntLine(ctx, e0, anim, def, K, q => animLen(anim, def, q)) },
+};
+
 // 往 q 這一道畫多長：戰鬥中照判定（碰到石頭就停），沒有 len 就照 range
 const animLen = (anim, def, q) => (anim.len ? anim.len(q) : def.range);
 // stopT：幾秒後到盡頭（碰到石頭冒火花）

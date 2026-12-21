@@ -924,7 +924,7 @@ function strikeBeat(p, key) {
   runFx(def, 'play', { p, def, key, a, act: p.act, o: p });
   report(p, { k: 'play', key });
   runBoost(def, 'play', { p, def, key, a });
-  emitLocal({ k: 'act', s: p.slot, key, a: +a.toFixed(2), x: Math.round(p.x), y: Math.round(p.y) });
+  emitLocal({ k: 'act', s: p.slot, key: heldKey(p, key), a: +a.toFixed(2), x: Math.round(p.x), y: Math.round(p.y) });
   if (p.guardNext) { p.guardNext = 0; p.dInv = Math.max(p.dInv, CFG.CARD.parry); }   // 反擊架式（遺物）：只管被打中後的下一張
 }
 // 這一下打出去：打中後再出手的那幾段排進 p.later（接下一招、衝刺都不會吃掉）
@@ -956,9 +956,13 @@ function boostEnd(p, mv) {
 function finalKey(p, key) {
   if (p.rollT > 0 && moveDef(p, key + '&')) { key += '&'.repeat(1 + (p.rollN || 0)); p.rollT = 0; }
   if (p.nock > 0 && moveDef(p, key + '#' + p.nock)) { key += '#' + p.nock; p.nock = 0; }
+  return heldKey(p, key);
+}
+// 鏟子上有怪時的代號（出手前就能算：畫面照掄一圈的樣子畫）
+function heldKey(p, key) {
   const held = p.recast && p.recast.scoop && !p.recast.boss && enemyById(p.recast.scoop);
-  if (held) { const n = clamp(Math.round(held.r / CFG.CARD.swingStep), 1, 9); if (moveDef(p, key + '#' + n)) key += '#' + n; }
-  return key;
+  const k = held && key + '#' + clamp(Math.round(held.r / CFG.CARD.swingStep), 1, 9);
+  return k && moveDef(p, k) ? k : key;
 }
 
 // 衝過去的右鍵（突進斬、衝撞、翻滾）：照時間等速移動，衝的時候不會受傷、不轉向
