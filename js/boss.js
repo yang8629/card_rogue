@@ -14,7 +14,7 @@ const nextVictim = (b, done) => fighters().filter(p => !done[p.slot]).sort((p, q
 const BOSSES = {
   // 第 1 層：蟲母
   mother: {
-    name: '蟲母', col: '#e8503a', hp: [1980, 5600, 12000, 17000], r: 54, speed: 95, phase2: 0.5, rest: [1.1, 0.8], touch: 7,
+    name: '蟲母', col: '#e8503a', hp: [1980, 5600, 10800, 17000], r: 54, speed: 95, phase2: 0.5, rest: [1.1, 0.8], touch: 7,
     intro: '注意地上的紅圈和牠蓄力的方向', p2: '新招式：連續衝撞、酸雨',
     moves: {
       // 撲擊：目標腳下出現紅圈，跳過去砸下來；人多連撲 n 次，每次撲一個還沒撲過的人（近的先），中間收招 pounceGap
@@ -115,7 +115,7 @@ const BOSSES = {
   },
   // 第 2 層：鑽地巨蟲（鑽到地下時打不到）
   worm: {
-    name: '鑽地巨蟲', col: '#ffb14a', hp: [4550, 10000, 20000, 27500], r: 44, speed: 125, phase2: 0.5, rest: [1.0, 0.7], touch: 7,
+    name: '鑽地巨蟲', col: '#ffb14a', hp: [4550, 10000, 18000, 27500], r: 44, speed: 125, phase2: 0.5, rest: [1.0, 0.7], touch: 7,
     intro: '牠鑽到地下時打不到：看地上的紅圈躲開，牠鑽出來後有破綻', p2: '新招式：連鑽兩次、生爆屍；酸液變三圈',
     moves: {
       // 鑽地：鑽下去（打不到），在目標腳下鑽出來；連鑽 min(人數, burrowMax) 次、第 2 階段再多 1 次，每次換一個人（都鑽過了再從頭）

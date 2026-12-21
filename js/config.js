@@ -52,7 +52,7 @@ const CFG = {
   BOOST: { moves: 4, cells: 3, eat: 3, eatRmb: 6, again: 0.5, rmbMul: { digger: 2 }, quakeT: 0.4, gap: 0.25, lapEnd: 0.3, pullT: 0.8, flyV: 900, flyStun: 0.4, slamStun: 0.6, landR: 35, hop: 0.25, rmbFly: 1.4, landPullT: 0.15, flipT: 1, flipCd: 8, est: { big: 0.6, pull: 0.004, fly: 1.5 },
     burst: { r: 60, dmg: { dashslash: 26, ram: 20, leap: 24, roll: 20, repair: 16, detonate: 20 } } },
   // 角色倍率（chars.js charDmg／charHp）：dmg 左鍵牌的傷害、毒的層數、引爆每層的傷害（右鍵其他的傷害看 BOOST.rmbMul）；hp 血量上限多多少；沒寫的 ×1／+0
-  CHAR: { alch: { dmg: 1.1, hp: 20 }, blade: { dmg: 1.15 }, great: { dmg: 0.92 } },
+  CHAR: { alch: { dmg: 1.1, hp: 20 }, blade: { dmg: 1.15 }, great: { dmg: 0.89 } },
   // 連擊（特性）：chainMax 最多存幾層、chainDmg 用掉時每層加幾點傷害
   // 光球：一刀最多掉 orbMax 顆；orbPick 內撿到回 orbHeal（滿血撿不起來）；orbLife 秒消失；一間最多 orbCap 顆
   // 給隊友（接力）：giftR 給多遠內的隊友（連擊一次給 1 層）
