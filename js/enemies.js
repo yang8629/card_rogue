@@ -14,7 +14,7 @@ const ENEMIES = {
   leaper: { name: '墓穴蜘蛛', aim: 'far', hp: 55, r: 13, speed: 150, dmg: 15, ai: 'leap', reach: 420, wind: 0.55, air: 0.5, rec: 1.0, blast: 66, gap: 1 },
   // 精英：精英房只有一隻（這層的 CFG.FLOORS[n].elites 抽一隻），小怪是牠自己生的（打死沒經驗；牠死了一起死）；cost＝打死拿的經驗
   // 屍巫：一直瞬移；站定後在玩家附近畫紫圈，唸完圈裡爬出骷髏；唸的時候被打夠痛（breakDmg×最大血）就斷掉、圈消失
-  lich: { name: '屍巫', elite: 1, cost: 18, hp: 460, r: 16, speed: 0, dmg: 7, ai: 'lich', idle: 0.9, cast: 1.7, rec: 0.7, breakDmg: 0.07, circle: 62, summon: ['bones', 'bones'], cap: 4, bolts: 3, bulletSpeed: 360, near: [280, 560], nearY: 260 },
+  lich: { name: '屍巫', elite: 1, cost: 18, hp: 460, r: 16, speed: 0, dmg: 7, ai: 'lich', idle: 0.9, cast: 1.7, rec: 0.7, breakDmg: 0.07, circle: 62, summon: ['bones', 'bones'], cap: 4, minionSolo: 1, bolts: 3, bulletSpeed: 360, near: [280, 560], nearY: 260 },
   // 縫屍屠夫：瞄最遠的人丟鉤子（先出紅線，柱子擋得住），鉤到拉到面前接一記大砍；血少到 tear 撕下一塊肉變屍蟲
   butcher: { name: '縫屍屠夫', elite: 1, cost: 18, hp: 640, r: 22, speed: 72, dmg: 12, ai: 'hook', every: 1.3, hookCd: 4.5, aimT: 0.95, hookSpeed: 950, hookLen: 640, slashWind: 0.5, slash: 24, slashR: 115, swing: 2.4, rec: 1.1, tear: 0.4, tearN: 2 },
   // 孵化母蟲：很肉、幾乎不動，一直在旁邊下卵（卵打得破，放著幾秒孵出屍蟲）
@@ -158,7 +158,7 @@ const ENEMY_AI = {
 
 // 精英生小怪：記是誰生的（牠死了一起死、算數量上限），打死沒經驗
 function spawnMinion(type, x, y, from) {
-  const c = clampTo(fightRoom(), x, y, ENEMIES[type].r), m = spawnEnemy(type, c.x, c.y);
+  const c = clampTo(fightRoom(), x, y, ENEMIES[type].r), T = ENEMIES[from.type], m = spawnEnemy(type, c.x, c.y, T && T.minionSolo ? 1 : W.hpMul);
   m.from = from.id; m.spawnT = 0.5;
   return m;
 }
@@ -280,8 +280,9 @@ function enemyShoot(e, a, speed, dmg, r) {
   W.eb.push({ x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: r || 7, dmg, life: 4, from: e.id });
 }
 
-function spawnEnemy(type, x, y) {
-  const T = ENEMIES[type], room = fightRoom(), hp = Math.round(T.hp * W.hpMul * (1 + CFG.WAVES.hpPerDepth * (room ? room.depth : 0)) * (room && ROOM_KINDS[room.kind].hp || 1));
+// mul：血照人數乘幾倍（屍巫叫的骷髏兵不照人數，minionSolo）
+function spawnEnemy(type, x, y, mul = W.hpMul) {
+  const T = ENEMIES[type], room = fightRoom(), hp = Math.round(T.hp * mul * (1 + CFG.WAVES.hpPerDepth * (room ? room.depth : 0)) * (room && ROOM_KINDS[room.kind].hp || 1));
   const e = newEnemy({ type, x, y, r: T.r, hp, maxhp: hp, spawnT: 0.8, elite: room && room.kind === 'elite' ? 1 : 0 });
   W.enemies.push(e);
   return e;

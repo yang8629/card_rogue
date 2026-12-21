@@ -592,6 +592,18 @@ function eliteRoom(team = ['blade']) {
   ok('孵化母蟲下卵，卵放著孵出屍蟲；先打破就沒有', keep.eggs === 2 && keep.mites === 4 && smash.mites === 0, `卵 ${keep.eggs}、孵出 ${keep.mites} / 打破 ${smash.mites}`);
 }
 {
+  // 叫出來的小怪的血（深度固定 3）：屍巫的骷髏兵三人跟單人一樣（深度照加）；孵化母蟲的卵照人數加
+  const hpOf = (team, boss, kid, o, sec) => {
+    const S = eliteRoom(team), { G, W } = S; G.vm('fightRoom')().depth = 3;
+    for (const p of W.players) { S.put(p, 1100, 500); p.inv = 99; }
+    const e = spawnAt(G, boss, 500, 500); Object.assign(e, { spawnT: 0 }, o); S.run(sec);
+    const L = S.kids(e).filter(m => m.type === kid); return L.length && L.every(m => m.maxhp === L[0].maxhp && m.hp === m.maxhp) ? L[0].maxhp : 0;
+  };
+  const G = loadGame(), three = ['blade', 'blade', 'blade'], full = (k, n) => Math.round(G.ENEMIES[k].hp * n * (1 + G.CFG.WAVES.hpPerDepth * 3) * (G.ROOM_KINDS.elite.hp || 1));
+  const cast = G.ENEMIES.lich.idle + G.ENEMIES.lich.cast + 1, b1 = hpOf(['blade'], 'lich', 'bones', { t: 0, shot: 1 }, cast), b3 = hpOf(three, 'lich', 'bones', { t: 0, shot: 1 }, cast), g1 = hpOf(['blade'], 'brood', 'egg', { lay: 0 }, 0.8), g3 = hpOf(three, 'brood', 'egg', { lay: 0 }, 0.8);
+  ok('屍巫的骷髏兵三人跟單人同血（深度照加）；孵化母蟲叫的照人數加', b1 === full('bones', 1) && b3 === b1 && g1 === full('egg', 1) && g3 === full('egg', G.CFG.HP_N[2]) && g3 > g1, `骷髏兵 ${b1}／${b3}、卵 ${g1}／${g3}`);
+}
+{
   // 巨角甲蟲：衝去撞牆 → 暈、殼打開、受到兩倍傷害；沒撞到就不會
   const ram = maxT => {
     const S = eliteRoom(), { G, W } = S, p = W.players[0]; S.put(p, 400, 300); p.inv = 99;
