@@ -102,6 +102,14 @@ check(e1.hp < 3000, `隊友在自己電腦翻牌出招，房主那邊的怪掉�
 check(e1.vulnBy === 2 && (e1.played.heavy || 0) > 0, `隊友的重斬：易傷算隊友上的、房主記到翻了幾張：${JSON.stringify(e1.played)}`);
 { const fh = await host.evaluate(() => window.__pfx), fm = await mate.evaluate(() => window.__pfx);
   check(fh['hit(隊友)'] > 0 && fh.vuln > 0 && fm.hit > 0 && !fm['hit(隊友)'] && fm.vuln > 0, `隊友打中：房主畫隊友的打中火花（淡）、兩邊都閃易傷；隊友自己的火花不重複：${JSON.stringify(fh)}／${JSON.stringify(fm)}`); }
+// 站穩：精英被打暈過，隊友的快照帶著站穩；醒來後再被暈的招打到，隊友那邊收到、記號閃
+{ await host.evaluate(() => { const at = inRoom(fightRoom(), 860, 450), e = spawnEnemy('butcher', at.x, at.y); Object.assign(e, { hp: 1e5, maxhp: 1e5, spawnT: 0, id: 778, hk: 99 }); ENEMIES.butcher.speed = 0; ENEMIES.butcher.dmg = 0; hitEnemy(e, 1, 2, { stun: 0.4, ignoreShield: 1 }); });
+  await mate.evaluate(() => { const set = steadyHit.set; window.__firm = 0; steadyHit.set = function (id, t) { if (id === 778) window.__firm++; return set.call(this, id, t); }; });
+  await wait(900); const f0 = await mate.evaluate(() => { const e = enemyById(778); return { firm: e.firm, stun: e.stun, seen: steadySeen.has(778), hit: window.__firm }; });
+  await host.evaluate(() => hitEnemy(enemyById(778), 1, 2, { stun: 0.9, ignoreShield: 1 })); await wait(300);
+  const f1 = await mate.evaluate(() => ({ stun: enemyById(778).stun, hit: window.__firm }));
+  check(f0.firm > 0 && !(f0.stun > 0) && f0.seen && f0.hit === 0 && !(f1.stun > 0) && f1.hit === 1, `站穩：隊友那邊也畫記號、擋掉暈那一下也閃：${JSON.stringify(f0)}／${JSON.stringify(f1)}`);
+  await host.evaluate(() => { W.enemies = W.enemies.filter(e => e.id !== 778); }); await wait(200); }
 // 鈍器：房主（盾）打重擊，隊友那邊畫得出盾的揮擊、鈍器的打中和怪腳下的地裂（都算隊友的、畫淡）；怪離房主近，才會算成房主的武器
 {
   const keep = await host.evaluate(() => { const d = Run.decks[1]; Run.decks[1] = [makeCard('shove')]; Run.changed(); const e = Object.assign(enemyById(777), inRoom(fightRoom(), 860, 600)); e.hp = 3000; Object.assign(playerBySlot(1), inRoom(fightRoom(), 800, 600)); window.__deck1 = d; return d.length; });

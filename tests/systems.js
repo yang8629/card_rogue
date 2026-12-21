@@ -604,6 +604,52 @@ function eliteRoom(team = ['blade']) {
   ok('屍巫的骷髏兵三人跟單人同血（深度照加）；孵化母蟲叫的照人數加', b1 === full('bones', 1) && b3 === b1 && g1 === full('egg', 1) && g3 === full('egg', G.CFG.HP_N[2]) && g3 > g1, `骷髏兵 ${b1}／${b3}、卵 ${g1}／${g3}`);
 }
 {
+  // 站穩：精英被弄暈後，暈的時間＋FIRM.keep 秒內不會再暈、出招不斷、擊退打折；太短的暈不算；傷害和狀態照吃。小怪沒有
+  const lab = type => {
+    const S = eliteRoom(), { G, W } = S, p = W.players[0]; S.put(p, 1350, 700); p.inv = 999;
+    const e = spawnAt(G, type, 800, 500); Object.assign(e, { spawnT: 0, hp: 1e9, maxhp: 1e9 }); const F = G.CFG.FIRM;
+    const hit = o => { Object.assign(e, { kx: 0, ky: 0 }); const h = e.hp; G.vm('hitEnemy')(e, 10, 1, Object.assign({ ignoreShield: 1, from: { x: e.x - 50, y: e.y } }, o)); return { stun: e.stun, st: e.st, t: e.t, v: Math.hypot(e.kx, e.ky), hurt: h - e.hp }; };
+    return { S, G, W, e, F, hit, wait: sec => { for (let i = 0; i < sec * 60; i++) { S.run(1 / 60); Object.assign(e, { kx: 0, ky: 0 }); } } };
+  };
+  // 照順序：太短的暈 → 暈 → 暈完出招到一半再打（暈、凍、擊飛、坑）→ 時間過了又可以暈
+  const seq = type => {
+    const L = lab(type), { G, W, e, hit } = L, o = {};
+    Object.assign(e, { st: 'wind', t: 0.1, stun: 0 }); o.tiny = hit({ stun: 0.15 });
+    Object.assign(e, { stun: 0 }); o.first = hit({ stun: 0.5, kb: 200 }); L.wait(0.6);
+    const mid = () => Object.assign(e, { st: 'wind', t: 0.1, stun: 0, frozen: 0, slam: null });
+    mid(); o.again = hit({ stun: 0.9, kb: 200, vuln: 3, poison: 2 }); o.vuln = e.vuln > 0 && e.poison > 0;
+    mid(); e.vuln = 0; o.ice = hit({ chill: 5 }); o.iced = e.frozen > 0; o.chill = e.chill;
+    mid(); G.vm('launchFoe')(e, 0, { by: 1, dmg: 5 }); o.fly = { stun: e.stun, st: e.st, v: Math.hypot(e.kx, e.ky) }; e.slam = null;
+    mid(); W.pits = [{ id: 1, slot: 1, x: e.x, y: e.y, r: 34, t: 0, life: 5 }]; e.kx = 400; G.vm('buryCheck')(e); o.bury = e.buried > 0; Object.assign(e, { buried: 0, kx: 0 }); W.pits = [];
+    mid(); L.wait(L.F.keep + 0.1); Object.assign(e, { stun: 0 }); o.later = hit({ stun: 0.5 });
+    return o;
+  };
+  { const L = lab('butcher'), { W, e, hit } = L, got = []; W.onFx = ev => { if (ev.k === 'firm') got.push(ev.id); };
+    const n = o => { got.length = 0; L.wait(0.2); hit(o); return got.length; };
+    hit({ stun: 0.5 }); const held = n({ stun: 0.5, kb: 200 }); L.wait(0.6);   // 還在暈：記號還沒出來，不閃
+    const both = n({ stun: 0.5, kb: 200 }), push = n({ kb: 1500 }), slash = n({ stun: 0.15, kb: 45 }), plain = n({});
+    ok('站穩擋掉暈、大力的擊退：送一次畫面事件（隊友那邊也閃）；斬的小推、一般的招不送', held === 0 && both === 1 && push === 1 && slash === 0 && plain === 0 && e.firm > 0, [held, both, push, slash, plain].join()); }
+  for (const type of ['butcher', 'horn', 'brood', 'lich']) {
+    const o = seq(type), K = loadGame().CFG, bad = [];
+    if (o.tiny.stun > 0 || o.tiny.st !== 'wind') bad.push('太短的暈也算');
+    if (o.first.stun !== 0.5 || o.first.st !== 'move' || Math.round(o.first.v) !== 200) bad.push('第一次沒暈到或沒推開');
+    if (o.again.stun > 0 || o.again.st !== 'wind' || o.again.t !== 0.1) bad.push('站穩還是暈');
+    if (Math.round(o.again.v) !== 200 * K.FIRM.kb) bad.push('擊退 ' + o.again.v);
+    if (!(o.again.hurt >= 10) || !o.vuln) bad.push('傷害或狀態沒吃到');
+    if (o.iced || o.ice.stun > 0 || o.ice.st !== 'wind' || o.chill !== 0) bad.push('凍住');
+    if (o.fly.stun > 0 || o.fly.st !== 'wind' || Math.round(o.fly.v) !== K.BOOST.flyV * K.FIRM.kb) bad.push('擊飛');
+    if (o.bury) bad.push('埋住');
+    if (o.later.stun !== 0.5) bad.push('時間過了還是暈不了');
+    ok(`站穩：${loadGame().ENEMIES[type].name}暈過後 ${K.FIRM.keep} 秒內不會再暈、出招不斷、擊退打折，傷害照吃`, !bad.length, bad.join('、'));
+  }
+  const m = seq('bones');
+  ok('站穩：小怪沒有（每次都暈、都凍、都推得動）', m.tiny.stun === 0.15 && m.again.stun === 0.9 && Math.round(m.again.v) === 200 && m.iced && m.fly.stun > 0 && m.bury, JSON.stringify(m));
+  // 牠自己造成的暈不受影響：站穩時巨角甲蟲撞牆照暈、屍巫唸咒照樣被打斷
+  { const L = lab('lich'), { e, G } = L; e.firm = 99; Object.assign(e, { st: 'wind', t: 0, taken: 0, tx: e.x, ty: e.y }); G.vm('hitEnemy')(e, 1, 1, {}); e.taken = e.maxhp; L.S.run(1 / 60);
+    const H = lab('horn'), h = H.e; h.firm = 99; Object.assign(h, { st: 'act', t: 0, a: 0, hit: {}, lx: null }); let hs = 0; for (let i = 0; i < 120 && !hs; i++) { H.S.run(1 / 60); hs = h.stun; }
+    ok('站穩時牠自己造成的暈照舊（屍巫唸咒被打斷、巨角甲蟲撞牆）', e.stun > 0 && e.st === 'rec' && hs > 0, `${e.stun} ${e.st} / ${hs}`); }
+}
+{
   // 巨角甲蟲：衝去撞牆 → 暈、殼打開、受到兩倍傷害；沒撞到就不會
   const ram = maxT => {
     const S = eliteRoom(), { G, W } = S, p = W.players[0]; S.put(p, 400, 300); p.inv = 99;

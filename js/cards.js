@@ -28,6 +28,7 @@ const MELEE = ['fan', 'line', 'ring', 'circle'], ALL = MELEE.concat(['lob']);
 const status = d => { const o = {}; for (const k of ['vuln', 'weak', 'poison', 'chill', 'shock', 'ignoreShield']) if (d[k]) o[k] = d[k]; return o; };
 const flyPart = (d, dirs) => Object.assign({ shape: 'fly', range: K.flyLen, width: K.flyW, dmg: Math.round(d.dmg * K.flyDmg), dirs, at: 0, dur: K.flyLen / K.flySpeed, hitStop: 0 }, status(d));
 const flyDirs = d => (SHAPES[d.shape].round ? [0, 1, 2, 3, 4, 5].map(i => i * RING / 6) : [0]);
+const firmText = () => `精英暈完 ${CFG.FIRM.keep} 秒內不會再暈`;   // 站穩（sim.js stagger）
 const TRAITS = {
   // 連擊：有這個特性的牌只負責存（打中 +1 層、打空歸零）；下一張沒有連擊的牌出手時一次用掉（sim.js 的 startCard／cardHit）
   //   要在自己電腦知道打中沒，所以只有近身形狀能有
@@ -47,7 +48,7 @@ const TRAITS = {
   spin: { name: '轉一圈', col: '#c58cff', on: MELEE, text: () => `再轉一圈 ${K.spinR}，傷害 ×${K.spinDmg}`,
     part(d) { d.parts.push(Object.assign({ shape: 'ring', range: K.spinR, arc: RING, dmg: Math.round(d.dmg * K.spinDmg), at: K.spinAt, dur: 0.24, hitAt: 0, kb: 80, hitStop: 0.03 }, status(d))); } },
   fly: { name: '飛出去', col: '#9fdcff', on: MELEE, text: d => `刀光往${SHAPES[d.shape].round ? '四周' : '前'}飛 ${K.flyLen}，傷害 ×${K.flyDmg}`, part(d) { d.parts.push(flyPart(d, flyDirs(d))); } },
-  stun: { name: '暈', col: '#fff07a', on: ALL, text: () => `暈眩 ${K.stun} 秒，打斷出招`, mod(d) { d.stun = Math.max(d.stun || 0, K.stun); } },
+  stun: { name: '暈', col: '#fff07a', on: ALL, text: () => `暈眩 ${K.stun} 秒，打斷出招，${firmText()}`, mod(d) { d.stun = Math.max(d.stun || 0, K.stun); } },
   twice: { name: '多打一次', col: '#ff8ad8', on: ALL, text: () => `${K.twiceAt} 秒後原地再打一次，傷害 ×${K.twiceDmg}`,
     part(d) { const c = Object.assign({}, d, { dmg: Math.round(d.dmg * K.twiceDmg), at: K.twiceAt, hitAt: 0, parts: [], step: 0, parry: 0 }); delete c.tr; d.parts.push(c); } },
   parry: { name: '格擋', col: '#cfe4ff', on: ALL, text: () => `出手 ${K.parry} 秒無敵`, mod(d) { d.parry = K.parry; } },
@@ -307,7 +308,7 @@ function cardText(c, ch) {
   if (d.shock) out.push(`帶電 ${d.shock} 秒，受傷分 ${Math.round(S.shock.share * 100)}% 給身邊帶電的`);
   if (d.chill) out.push(`冰冷 +${d.chill}，每層慢 ${Math.round(S.chill.slow * 100)}%，${S.chill.max} 層凍住 ${S.chill.freeze} 秒`);
   if (d.weak) out.push(`虛弱 ${d.weak} 秒`);
-  if (d.breakShield) out.push(`破盾暈 ${d.stun || 1} 秒`);
+  if (d.breakShield) out.push(`破盾暈 ${d.stun || 1} 秒，${firmText()}`);
   for (const f of CARDS[c.id].fx || []) out.push(CARD_OWN[f].text(d));
   if (d.mode) out.push(`${MODES[d.mode].name}：${MODES[d.mode].text(d)}`);
   for (const t of c.tr) out.push(`${TRAITS[t].name}：${TRAITS[t].text(d)}`);

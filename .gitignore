@@ -3,3 +3,4 @@ tests/out/
 .claude/settings.local.json
 tests/private_words.txt
 CLAUDE.local.md
+.claude/worktrees/

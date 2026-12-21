@@ -31,6 +31,8 @@ const CFG = {
   },
   HIT: { unit: 15, boss: { big: 2, rain: 1.6, spike: 1.5, shot: 1 } },   // 王打人分格：一格 unit，每招幾格（bossHit 取整數、捨去）
   CRIT: { mul: 1.5, perOpen: 1 },   // 爆擊：怪在破綻中（gapOf）被打到那一下的倍率，乘在最後；perOpen：一個破綻每人爆幾下
+  // 站穩（只有精英，sim.js stagger）：被玩家弄暈一次後，暈的時間＋keep 秒內不會再暈，擊退力道 ×kb；短於 min 秒的暈對精英不算；show：擋掉多大力的擊退記號才閃（斬的 45 這種小推不閃）
+  FIRM: { keep: 3, kb: 0.25, min: 0.2, show: 100 },
   REVIVE: { r: 70, time: 2.2, hp: 0.4, inv: 1.5 },
   HP_N: [1, 1.5, 3, 4],              // 小怪、精英的血照全隊人數乘幾倍（1～4 人；王的在 BOSSES 的 hp）。三、四人會互相救，跳得比較多
   // 房間裡的蟲：點數 budget＋budgetPer×深度，人越多隻數越多（每多一人 ×perPlayer）；場上最多 perHead×人數 隻，少於就每 gap／人數 秒補一隻（每個人身邊一直有怪）

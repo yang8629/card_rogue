@@ -154,6 +154,7 @@ const Fx = {
       case 'purge': if (ev.s === me) this.num({ x: ev.x, y: ev.y - 56, v: '連擊清空', c: TRAITS.purge.col, life: 0.7 }); break;
       case 'die': PFX.add('die', ev.x, ev.y); this.endT = Math.max(this.endT, 0.5); if (ev.big) this.shake = Math.max(this.shake, 4); break;
       case 'block': this.block(ev.x, ev.y); break;
+      case 'firm': steadyHit.set(ev.id, performance.now() / 1000); break;
       case 'stone': this.burst(ev.x, ev.y, 14, '#b8a890', 200, 0.45, 4); this.ring(ev.x, ev.y, 10, 50, 0.3, '#cdbb9c', 4); this.shake = Math.max(this.shake, 3); break;
       case 'quake': this.quakeWave(ev.x, ev.y, ev.r); this.shake = Math.max(this.shake, 12); break;
       case 'wallslam': this.ring(ev.x, ev.y, 10, 80, 0.4, '#ffd84d', 7); this.burst(ev.x, ev.y, 14, '#d8c8b0', 260, 0.4, 4); this.num({ x: ev.x, y: ev.y - 62, v: '撞牆！', c: '#ffd84d', life: 0.9, big: 1 }); this.shake = Math.max(this.shake, 9); break;
@@ -1771,6 +1772,27 @@ function drawEnemyStatus(ctx, e) {
     x += 34;
   }
   drawGapMark(ctx, e, v, top, tags.length);
+  drawSteady(ctx, e, v, top);
+}
+// 站穩記號（畫面規範.md「站穩記號」）：精英血條左邊一顆小秤砣，暈完那幾秒暈不了（sim.js stagger）；從上面一排一排變暗＝剩的時間，擋掉暈、擊退那一下閃白再跳一次
+//   1 個字＝1 格；K 黑邊、L 亮、M 主體、D 暗；off 過掉的時間；gap 離血條幾格；flash 閃白幾秒
+const STEADY = {
+  px: ['...KKKKK...', '...KLLLK...', '...KLKLK...', '..KKLLLKK..', '..KLMMMDK..', '.KLMMMMMDK.', '.KLMMMMMDK.', 'KLMMMMMMMDK', 'KDDDDDDDDDK', 'KKKKKKKKKKK'],
+  pal: { K: '#0A0705', L: '#ECE0D6', M: '#B8B4AC', D: '#8F8A82' }, off: '#4A3E32', gap: 2, flash: 0.1,
+};
+const steadySeen = new Map(), steadyHit = new Map();   // 怪的 id → 什麼時候出現、上次擋掉是什麼時候
+function drawSteady(ctx, e, v, top) {
+  if (!(e.firm > 0) || e.stun > 0 || e.frozen > 0 || e.buried > 0) { steadySeen.delete(e.id); steadyHit.delete(e.id); return; }
+  const now = performance.now() / 1000; if (!steadySeen.has(e.id)) steadySeen.set(e.id, now);
+  const S = STEADY, G = 1 / CFG.VIEW.worldPx, w = S.px[0].length, h = S.px.length, k = clamp(e.firm / CFG.FIRM.keep, 0, 1), gone = Math.floor((1 - k) * (h - 2) + 1e-6);
+  const hit = steadyHit.has(e.id) ? now - steadyHit.get(e.id) : Infinity, sc = popScale(hit < NUM_ANIM.pop ? hit : now - steadySeen.get(e.id)), white = hit < S.flash;
+  ctx.save(); ctx.translate(v.x - e.r - (S.gap + w / 2) * G, top + 6); ctx.scale(sc, sc);
+  S.px.forEach((row, y) => [...row].forEach((ch, x) => {
+    if (ch === '.') return;
+    ctx.fillStyle = ch === 'K' ? S.pal.K : white ? '#FFFFFF' : y - 1 < gone ? S.off : S.pal[ch];
+    ctx.fillRect((x - w / 2) * G, (y - h / 2) * G, G + 0.02, G + 0.02);
+  }));
+  ctx.restore();
 }
 // 破綻記號：怪能被爆擊的時候頭上一道白月牙（跟爆擊數字後面那道同一種）；王放在圖框頂上、×1.5
 const GAP_MARK = { len: 24, thick: 6, up: 14, upTags: 30, boss: 1.5, bob: 2, bobT: 0.6, blinkAt: 0.3, blink: 0.08 };

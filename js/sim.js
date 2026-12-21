@@ -104,10 +104,10 @@ function hitEnemy(e, base, slot, mods = {}) {
     const C = S.chill;
     e.chill = Math.min(C.max, (e.chill || 0) + mods.chill); e.chillT = 0;
     if (st) st.status.chill += mods.chill;
-    if (!boss && e.chill >= C.max) { e.chill = 0; e.frozen = C.freeze; e.stun = Math.max(e.stun, C.freeze); e.st = 'move'; e.t = 0; emitFx({ k: 'freeze', x: Math.round(e.x), y: Math.round(e.y) }); }
+    if (!boss && e.chill >= C.max) { e.chill = 0; if (stagger(e, C.freeze)) { e.frozen = C.freeze; emitFx({ k: 'freeze', x: Math.round(e.x), y: Math.round(e.y) }); } }
   }
   if (!boss) {
-    if (mods.stun) { e.stun = Math.max(e.stun, mods.stun); e.st = 'move'; e.t = 0; }
+    if (mods.stun) stagger(e, mods.stun);
     if (mods.kb && mods.from) knockBack(e, mods.kb, mods.from, mods.kbA);
     if (mods.wallDmg) e.slam = { t: CFG.CARD.slamT, by: slot, dmg: mods.wallDmg, stun: mods.wallStun, pile: mods.pile };
   }
@@ -131,8 +131,27 @@ function critStat(st, dmg, gap) {
 }
 // 放掉弱化（特性 放電／擴散／碎冰）：打中身上有那種弱化的怪，用掉它、換成一個動作；波及的傷害不再觸發（shared）
 const SPLASH = { shared: 1, noStr: 1, ignoreShield: 1 };
+// 玩家弄暈怪（打暈、凍住、擊飛、撞牆、埋進坑）都走這裡，回傳有沒有暈到。精英暈過一次就「站穩」（e.firm，CFG.FIRM）：暈的時間＋keep 秒內不會再暈、出招不被打斷；太短的暈不算
+//   牠自己造成的暈（甲蟲撞牆、屍巫唸咒被打斷）、掘墓人撬翻直接寫 e.stun，不走這裡
+const isElite = e => !!(ENEMIES[e.type] && ENEMIES[e.type].elite);
+function stagger(e, sec) {
+  if (isElite(e)) {
+    if (sec < CFG.FIRM.min) return false;
+    if (e.firm > 0) { firmFx(e); return false; }
+    e.firm = sec + CFG.FIRM.keep;
+  }
+  e.stun = Math.max(e.stun, sec); e.st = 'move'; e.t = 0;
+  return true;
+}
+// 擋掉那一下（畫面：站穩記號閃一下）；同一下的暈和擊退、站在坑上每幀都擋，算一次
+function firmFx(e) { if (e.stun > 0 || W.t - (e.firmAt == null ? -9 : e.firmAt) < 0.1) return; e.firmAt = W.t; emitFx({ k: 'firm', id: e.id }); }
+// 站穩而且沒在暈：推的力道剩幾成（剛弄暈牠的那一下照常推）
+const firmKb = e => (e.firm > 0 && !(e.stun > 0) ? CFG.FIRM.kb : 1);
 // 擊退：從 from 往外推（kbA：照這個方向推）
-function knockBack(e, kb, from, kbA) { const a = kbA != null ? kbA : angTo(from, e); e.kx += Math.cos(a) * kb; e.ky += Math.sin(a) * kb; }
+function knockBack(e, kb0, from, kbA) {
+  if (firmKb(e) < 1 && Math.abs(kb0) >= CFG.FIRM.show) firmFx(e);
+  const kb = kb0 * firmKb(e), a = kbA != null ? kbA : angTo(from, e); e.kx += Math.cos(a) * kb; e.ky += Math.sin(a) * kb;
+}
 // 吸引（強化）吸到哪：形狀表的 mid（一圈在自己身上、砸前面的在圓心），沒寫的在範圍前段（碰到牆就近一點）
 const pullAt = (o, def, a) => { if (SHAPE_SIM[def.shape].mid) return SHAPE_SIM[def.shape].mid(o, def, a); const r = Math.min(def.range * 0.6, lenOf(o, def, a)); return { x: o.x + Math.cos(a) * r, y: o.y + Math.sin(a) * r }; };
 // 照剩下的時間往點上拉，時間到剛好拉到（疊在一起的由 separate 推開）
@@ -186,8 +205,9 @@ function slamGo(e, s, other, wall) {
 // 飛出去：撞到牆、別隻怪兩邊都受傷（擊飛強化、右鍵落地後）；slam 照 slamCheck
 function launchFoe(e, a, slam) {
   const B = CFG.BOOST;
-  e.kx = Math.cos(a) * B.flyV; e.ky = Math.sin(a) * B.flyV; e.pull = null;
-  e.stun = Math.max(e.stun, B.flyStun); e.st = 'move'; e.t = 0;
+  stagger(e, B.flyStun);
+  const v = B.flyV * firmKb(e);
+  e.kx = Math.cos(a) * v; e.ky = Math.sin(a) * v; e.pull = null;
   e.slam = Object.assign({ t: CFG.CARD.slamT, stun: B.slamStun, pile: 1 }, slam);
 }
 // 房主過幾秒再做的事（右鍵落地的再一次、裂地）：只在房主跑，換房間清掉
@@ -1286,10 +1306,9 @@ function buryCheck(e) {
   const K = CFG.CARD;
   if (e.held || e.buried > 0 || Math.hypot(e.kx, e.ky) < K.buryV) return;
   const q = pitAt(e);
-  if (!q) return;
+  if (!q || !stagger(e, K.buryT)) return;   // 站穩的精英埋不了
   W.pits = W.pits.filter(x => x !== q);
-  Object.assign(e, { x: q.x, y: q.y, kx: 0, ky: 0, slam: null, buried: K.buryT, st: 'move', t: 0 });
-  e.stun = Math.max(e.stun, K.buryT);
+  Object.assign(e, { x: q.x, y: q.y, kx: 0, ky: 0, slam: null, buried: K.buryT });
   emitFx({ k: 'bury', x: Math.round(e.x), y: Math.round(e.y) });
 }
 // 鏟子上的怪：跟在鏟子前面、不能動；拿鏟子的人倒地、斷線、離開這間，或卡太久（自己電腦沒拋），就掉下來
@@ -1305,7 +1324,7 @@ function holdStep(e, dt) {
 function updateStatuses(dt) {
   for (const e of (W.boss ? W.enemies.concat(W.boss) : W.enemies).concat(W.dummies)) if (e.critUsed && !gapOf(e)) e.critUsed = null;   // 破綻結束：下一個重新算（王鑽在地下不在 allEnemies，也要清）
   for (const e of allEnemies().concat(W.dummies)) {
-    e.vuln = Math.max(0, e.vuln - dt); e.weak = Math.max(0, e.weak - dt); e.taunt = Math.max(0, e.taunt - dt);
+    e.vuln = Math.max(0, e.vuln - dt); e.weak = Math.max(0, e.weak - dt); e.taunt = Math.max(0, e.taunt - dt); e.firm = Math.max(0, (e.firm || 0) - dt);
     e.frozen = Math.max(0, (e.frozen || 0) - dt); e.shock = Math.max(0, (e.shock || 0) - dt);
     if (e.chill > 0 && (e.chillT = (e.chillT || 0) + dt) > S.chill.keep) e.chill = 0;
     e.flash = Math.max(0, (e.flash || 0) - dt);
