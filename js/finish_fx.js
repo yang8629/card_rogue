@@ -115,7 +115,7 @@ const FinFx = {
       const f = d.fin && !/\.[pq]/.test(an.key) && FIN_LAND[ch] && FIN_LAND[ch][d.fin]; if (f) f(v, d, o);
       if (an.up) this.flat.set(an.up, this.t + 0.1);
     }
-    if (d.ret && !an.back && an.t >= d.dur + CFG.FINISH.kit.ret) { an.back = 1; PFX.add('die', an.x, an.y, o); }
+    if (d.ret && !an.back && an.t >= d.dur + CFG.FINISH.kit.ret) { an.back = 1; Feel.puff(an.x, an.y, 14, 16); }
   },
   // 掄怪：鏟子上那隻沿過頭的弧砸到前面
   lift(p, an, d, T) {

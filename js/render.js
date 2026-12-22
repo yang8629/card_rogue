@@ -1178,9 +1178,9 @@ function bluntPiece(ctx, x, y, q0, q1, r1, w, K, seed, al, heavy, col) {
   ctx.globalAlpha = al; ctx.fillStyle = K.edge; bluntSlab(ctx, x, y, q0, q1, r1, e, 0, 0); ctx.fill();
 }
 // 碎塊：方塊、整數格、1 格黑邊；z 是離地幾格（往畫面上方）
-function bluntBit(ctx, x, y, z, n, c, al) {
+function bluntBit(ctx, x, y, z, n, c, al, bare) {   // bare：不描黑邊（土裡翻出來的土塊）
   const PX = CFG.VIEW.worldPx, PY = PX * CFG.VIEW.tilt, Y = y - z / PY;
-  ctx.globalAlpha = al; ctx.fillStyle = '#0A0705'; ctx.fillRect(x - (n / 2 + 1) / PX, Y - (n / 2 + 1) / PY, (n + 2) / PX, (n + 2) / PY);
+  ctx.globalAlpha = al; ctx.fillStyle = '#0A0705'; if (!bare) ctx.fillRect(x - (n / 2 + 1) / PX, Y - (n / 2 + 1) / PY, (n + 2) / PX, (n + 2) / PY);
   ctx.fillStyle = c; ctx.fillRect(x - n / 2 / PX, Y - n / 2 / PY, n / PX, n / PY);
 }
 // 沿著外緣跳起來的碎塊：u 0→1 從帶子裡蹦出來再掉回地上，位置不出 r1
@@ -1349,7 +1349,7 @@ const MON_LOOK = {
 function spawnRing(ctx, e, v) {   // 怪冒出來：土被頂開（一圈碎裂＋土塊）
   if (!(e.spawnT > 0)) return; const k = clamp(1 - e.spawnT / 0.8, 0, 1), r = e.r * (0.7 + 0.5 * k), G = 1 / CFG.VIEW.worldPx;
   pxFx(ctx, v.x, v.y, r + 8, r + 8, 'soil', (dx, dy) => { const b = r + hash2(Math.floor((Math.atan2(dy, dx) + 4) * 5), e.id % 9, 3) * 6 - rad(dx, dy); return b < 0 ? 0 : b < 4 * G ? 0.45 + 0.35 * hash2(Math.floor(dx / 2), Math.floor(dy / 2), 3) : 0.12; }, { k: 'sp' + e.id });
-  for (let i = 0; i < 7; i++) { const u = mod(k * 1.6 + i * 0.31, 1), a = i * 2.4; bluntBit(ctx, v.x + Math.cos(a) * r * (0.7 + 0.5 * u), v.y + Math.sin(a) * r * (0.7 + 0.5 * u), Math.sin(Math.PI * u) * 10, u > 0.7 ? 1 : 2, i % 2 ? '#6b5236' : '#40301f', 1); }
+  for (let i = 0; i < 7; i++) { const u = mod(k * 1.6 + i * 0.31, 1), a = i * 2.4; bluntBit(ctx, v.x + Math.cos(a) * r * (0.7 + 0.5 * u), v.y + Math.sin(a) * r * (0.7 + 0.5 * u), Math.sin(Math.PI * u) * 10, u > 0.7 ? 1 : 2, i % 2 ? '#8a6a46' : '#5a432c', 1, 1); }
   ctx.globalAlpha = 1;
 }
 // 怪的一張圖（kq：動作）；key 不給＝站著那張（pixel_fx.js 拿來當外形）
@@ -1430,9 +1430,14 @@ function drawDpsPlate(ctx, d, v, me) {
   ctx.font = big; ctx.fillStyle = val ? '#f3e6cc' : '#9e9287'; ctx.fillText(t, x + 9 * G + w2, y + h / 2 + G / 2);
   ctx.textBaseline = 'alphabetic';
 }
+// 頭上的東西（血條、字條、破綻記號、秤砣）從離腳多高開始：圖比 r 高很多的（骷髏、屍巫、屠夫…）照站著那張圖的頂端，血條底在頭上 1 格；矮的蟲照 r
+function headUp(e) {
+  const G = 1 / CFG.VIEW.worldPx, low = e.r + 14; if (!MON_LOOK[e.type]) return low;
+  const h = monSprite(e.type, e.r, MON_STAND).ay * G; return h > low ? h + G + 8 : low;
+}
 function drawEnemyStatus(ctx, e) {
   if (e.spawnT > 0) return;
-  const v = R.ease.get((e.type === 'boss' ? 'b' : 'e') + e.id) || e, top = v.y - (e.dummy ? DUMMY_ART.top / CFG.VIEW.worldPx - 10 : e.r) - 14;   // 木樁比怪高：字條放頭上
+  const v = R.ease.get((e.type === 'boss' ? 'b' : 'e') + e.id) || e, top = v.y - (e.dummy ? DUMMY_ART.top / CFG.VIEW.worldPx + 4 : headUp(e));   // 木樁比怪高：字條放頭上
   if (e.hp < e.maxhp && e.type !== 'boss' && !e.dummy) {
     ctx.fillStyle = '#2a0a12'; ctx.fillRect(v.x - e.r, top + 4, e.r * 2, 4);
     ctx.fillStyle = '#ff5470'; ctx.fillRect(v.x - e.r, top + 4, e.r * 2 * clamp(e.hp / e.maxhp, 0, 1), 4);

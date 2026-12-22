@@ -11,7 +11,7 @@ const PFX_PAL = {
   quake: ['#1c0f08', '#4a2410', '#9a4a1c', '#ff9a4d', '#ffc764', '#fff0b4', '#FFFFFF'],
   pull: ['#0d0a07', '#1e1438', '#3c2878', '#6a52c8', '#9a7aff', '#c9a6ff', '#FFFFFF'],
   vuln: ['#2a1206', '#5a2a0c', '#a0521a', '#e08a30', '#ffb14a', '#ffdca0', '#FFFFFF'],
-  shock: ['#140a26', '#2e1a5a', '#5a3aa8', '#9070e0', '#c8a6ff', '#ece0ff', '#FFFFFF'],
+  shock: ['#140a26', '#2e1a5a', '#5a3aa8', '#9070e0', '#b48ae0', '#c8a6ff', '#e8dcff'],
   poison: ['#0a1408', '#16300f', '#2a5a1a', '#4a9a2a', '#8cff5a', '#c8ff9a', '#efffd8', '#FFFFFF'],
   chill: ['#0a1622', '#14304a', '#2a6688', '#5aaed0', '#9ee6ff', '#d4f6ff', '#FFFFFF'],
   danger: ['#1a0408', '#4a0a16', '#8a1426', '#C8203A', '#FF3C5A', '#ff9aac', '#FFFFFF'],
@@ -30,7 +30,7 @@ const PFX_KIND = {
   vuln: { fx: 'impacts/hit-flash', pal: 'vuln', layer: 'act', actor: 1 },
   zap: { fx: 'lightning/zap-hit', pal: 'shock', layer: 'slash', lift: 16 },
   shatter: { fx: 'ice/ice-shatter', pal: 'chill', layer: 'ground', skip: 0.6, pad: 48 },
-  shock: { fx: 'lightning/electrified', pal: 'shock', layer: 'act', actor: 1, keep: 1, opt: { sparks: ['#ffffff', '#ece0ff', '#c8a6ff', '#9070e0'] } },
+  shock: { fx: 'lightning/electrified', pal: 'shock', layer: 'act', actor: 1, keep: 1, opt: { sparks: ['#e8dcff', '#c8a6ff', '#b48ae0', '#9070e0'] } },
   poison: { fx: 'status/cursed', pal: 'poison', layer: 'act', actor: 1, keep: 1, pad: 24 },
   grip: { fx: 'arcane/spell-charge', pal: 'hit', layer: 'slash', lift: 22, light: 0.4 },   // 葬劍士收尾集氣：手上（finish_fx.js 跟著人移、收掉）
   charge: { fx: 'arcane/spell-charge', pal: 'danger', layer: 'act', actor: 1, keep: 1, hand: [18, -22] },
