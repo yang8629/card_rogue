@@ -9,7 +9,7 @@ const DT = 1 / 60;
 // 開一局、進一間戰鬥房（不放蟲、不會清完），玩家站在中間朝右
 function arena(team = ['blade'], pre) {
   const G = loadGame(), { W, Run } = G;
-  G.CFG.CHAR = {}; G.CFG.FINISH.char = {};   // 牌的數字照沒有角色倍率比，倍率另外在「角色倍率」那段測
+  G.CFG.CHAR = {}; G.CFG.FINISH.char = {}; G.CFG.FINISH.finChar = {};   // 牌的數字照沒有角色倍率比，倍率另外在「角色倍率」那段測
   if (pre) pre(G);   // 開局前改設定
   G.worldStart(team.map((c, i) => ({ slot: i + 1, name: c, char: c })));
   const r = Run.rooms.find(x => x.kind === 'fight');
@@ -943,7 +943,7 @@ const UP_TESTS = {
   // 帶最後一張的狀態、強化
   { const G = loadGame(), id = G.CHARS.blade.pool.find(i => G.vm('CARD_COL')[i] === 'R' && G.CARDS[i].shock), k = (s, u) => { const S = arena(['blade'], on); S.Run.rows[1].left = row(S.G, s); S.G.vm('syncDeck')(1); return S.G.vm('finDef')(1, 'blade', S.Run.decks[1][u].u, 100); };
     const st = (ch, a, b, f) => { const X = arena([ch], on); X.Run.rows[1].left = row(X.G, `${a} ${b}`); X.G.vm('syncDeck')(1); return X.G.vm('finDef')(1, ch, X.Run.decks[1][1].u, 100)[f] || 0; }; ok('收尾：帶這串最後一張的狀態', st('great', 'allin', 'heavy', 'vuln') > 0 && st('great', 'heavy', 'allin', 'vuln') === 0);
-    ok('收尾：只有最後一張有收尾', k('upper upper', 0) === null && k('upper upper', 1).dmg === 30); }
+    ok('收尾：只有最後一張有收尾', k('upper upper', 0) === null && k('upper upper', 1).dmg === 25); }
   { const b = lap('blade', 'zap zap+again@1'), c = lap('blade', 'zap+again@1 zap'); ok('收尾：吃到插在最後一張的強化，插在前面的不算', b.log.length === 3 && b.p.slot === 1 && b.S.G.vm('finDef')(1, 'blade', b.S.Run.decks[1][1].u, 100).parts.length === 1 && c.S.G.vm('finDef')(1, 'blade', c.S.Run.decks[1][1].u, 100).parts.length === 0); }
   // 裂地晚炸的不算進這串；瓶子等落地才出收尾；毒＝層數×引爆每層
   { const q = lap('blade', 'stepcut stepcut+quake@1'), z0 = lap('blade', 'stepcut stepcut'); ok('收尾：裂地晚炸的不算進這串', q.p.finS[1].sum === z0.p.finS[1].sum, `${q.p.finS[1].sum} / ${z0.p.finS[1].sum}`); }
@@ -967,6 +967,8 @@ const UP_TESTS = {
   // 開著時換一組角色倍率，關著照 CFG.CHAR
   { const m = o => { const S = arena(['great'], G => { G.CFG.FINISH.on = o; G.CFG.FINISH.char = { great: 0.5 }; G.CFG.CHAR = { great: { dmg: 0.9, hp: 7 }, blade: { dmg: 2 } }; }); return [S.G.vm('charDmg')('great'), S.G.vm('charDmg')('blade'), S.G.vm('charHp')('great') - S.G.CHARS.great.hp]; };
     ok('收尾：開著才換角色倍率', J(m(1)) === J([0.5, 2, 7]) && J(m(0)) === J([0.9, 2, 7]), J([m(1), m(0)])); }
+  // 收尾自己的倍率只乘收尾
+  { const f = m => { const S = arena(['digger'], G => { on(G); G.CFG.FINISH.finChar = { digger: m }; }), id = S.G.CHARS.digger.pool.find(i => S.G.vm('CARD_COL')[i] === 'B'); S.Run.rows[1].left = row(S.G, `${id} ${id}`); S.G.vm('syncDeck')(1); const u = S.Run.decks[1][1].u; return [S.G.vm('finDef')(1, 'digger', u, 1000).dmg, S.G.moveDef(S.W.players[0], 'c' + u).dmg]; }, a = f(1), b = f(0.8); ok('收尾：角色的收尾倍率只乘收尾', b[0] === Math.round(a[0] * 0.8) && a[1] === b[1], J([a, b])); }
   // 開著時怪和王的血乘 FINISH.hp，關著不變
   { const hp = (o, m) => { const S = arena(['blade'], G => { G.CFG.FINISH.on = o; G.CFG.FINISH.hp = m; }); S.G.vm('spawnBoss')('mother'); return [S.G.vm('spawnEnemy')('mite', 640, 500).maxhp, S.W.boss.maxhp]; }, h0 = hp(1, 1), h1 = hp(1, 1.5), h2 = hp(0, 1.5);
     ok('收尾：開著才乘怪和王的血', near(h1[0], h0[0] * 1.5) && near(h1[1], h0[1] * 1.5) && J(h2) === J(h0), J([h0, h1, h2])); }
@@ -985,9 +987,9 @@ const UP_TESTS = {
     { let p0 = 0, top = 0; const v = lap('alch', 'primer primer', { es: [[850, 500]], inp: () => ({ ax: 850 }), each: (S, p) => { const e = S.W.enemies[0]; if (p.act && /^f/.test(p.act.key) && !p.act.done) p0 = e.poison; top = Math.max(top, e.poison); } }), X = v.p.finS[1]; ok('收尾：祕術師紅，把這串的毒再加一次、沒有傷害', !v.st.fin.R && v.st.fin.n === 1 && X.pois > 0 && top >= p0 + X.pois - 1, `${p0}＋${X.pois}＝${top}`); }
     { const v = lap('alch', 'knife knife', { es: [[650, 500], [720, 510]] }); ok('收尾：祕術師藍，路上的上毒、推開', up(v, 1) > 0 && v.es[1].poison > 0 && Math.hypot(v.es[1].x - 720, v.es[1].y - 510) > 15); }
     { const v = lap('alch', 'bigvial bigvial', { es: [[850, 500], [850, 605]], inp: () => ({ ax: 850 }), each: (S, p) => { if (p.act && p.act.due) p.fs = 1; if (!p.fs) S.W.enemies[1].poison = 0; } }); ok('收尾：祕術師黃，毒分一半給旁邊', v.es[1].poison > 5, `${v.es.map(e => e.poison)}`); }
-    { const v = lap('guard', 'wall wall'), w = lap('guard', 'maul maul'); ok('收尾：守墓騎士紅，這串的護甲一半砸出去', v.p.finS[1].arm === 16 && v.p.armor === 8 && near(up(v), v.before[0] * 0.35 + 8, 1.5), `${J(v.p.finS)} ${v.p.armor} ${up(v)}`); }
+    { const v = lap('guard', 'wall wall'), w = lap('guard', 'maul maul'); ok('收尾：守墓騎士紅，這串的護甲 70% 砸出去', v.p.finS[1].arm === 16 && v.p.armor === 5 && near(up(v), v.before[0] * 0.25 + 11, 1.5), `${J(v.p.finS)} ${v.p.armor} ${up(v)}`); }
     { const at = { x: WALL - 200, y: 500 }; let st = 0; const v = lap('guard', 'shove shove', { at, es: [[WALL - 140, 500]], each: (S, p) => { const e = S.W.enemies[0]; if (p.act && p.act.kind === 'finrush' && p.act.t < 0.05) e.stun = 0; else st = Math.max(st, e.stun < 9 ? e.stun : 0); } }), w = lap('guard', 'shove shove'); ok('收尾：守墓騎士藍，頂到牆暈 1 秒', up(v) > 0 && st > 0.9 && w.es[0].x > 750, `${st} ${w.es[0].x | 0}`); }
-    { let blk = 0; const o = hit => ({ each: (S, p) => { if (p.act && p.act.due && p.act.kind === 'stance' && hit && p.act.t > 0.05) { const h = p.hp; S.G.vm('hurtPlayer')(p, 20, S.W.enemies[0]); blk += p.hp === h ? 1 : 0; } } }), v = lap('guard', 'call call', o(1)), w = lap('guard', 'call call', o(0)); ok('收尾：守墓騎士黃，擋到不扣血、掃一圈，沒擋到不掃', blk > 0 && up(v) > 0 && up(w) === 0); }
+    { let blk = 0; const o = hit => ({ each: (S, p) => { if (p.act && p.act.due && p.act.kind === 'stance' && hit && p.act.t > 0.05) { const h = p.hp; S.G.vm('hurtPlayer')(p, 20, S.W.enemies[0]); blk += p.hp === h ? 1 : 0; } } }), v = lap('guard', 'call call', o(1)), w = lap('guard', 'call call', o(0)); ok('收尾：守墓騎士黃，擋到不扣血、掃一圈 ×1.5，沒擋到照樣掃', blk > 0 && up(w) > 0 && near(up(v), up(w) * F.kit.parryMul, 1.5), `${up(v)} ${up(w)}`); }
     { const v = lap('gunner', 'aimshot aimshot', { es: [[900, 500]], each: (S, p, i, c) => { if (c === 2 && p.act && !p.act.due) p.nock = 3; } }); ok('收尾：遊俠紅，搭著的箭一起射', up(v) > 0 && v.p.nock === 0, `${v.p.nock}`); }
     { const v = lap('gunner', 'backshot backshot', { es: [[800, 500]] }); ok('收尾：遊俠藍，往後翻再射中前面', v.p.x < 600 - 90 && up(v) > 0, `${v.p.x | 0} ${up(v)}`); }
     { const v = lap('gunner', 'scatter scatter', { es: [[800, 500]] }); ok('收尾：遊俠黃，冰冷 +2', v.es[0].chill === K.chill && up(v) > 0, `${v.es[0].chill}`); }

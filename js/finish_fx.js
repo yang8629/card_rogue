@@ -190,7 +190,7 @@ const FIN_DRAW = {
       if (anim.t < H) { ctx.translate(Math.round(lerp(px, 0, u) / G) * G, Math.round((lerp(py - 20 * G, 0, u) - Math.sin(u * Math.PI) * 44 * G) / G) * G); ctx.rotate(Math.floor(u * 4.5) * Math.PI / 2 * side); const R1 = (x, y, w, h, q) => { ctx.fillStyle = q; ctx.fillRect(x * G, y * G, w * G, h * G); }; R1(-6, -6, 12, 13, INK); R1(-5, -5, 10, 11, '#38544a'); R1(-5, -1, 10, 7, '#4a9a2a'); R1(-4, -1, 8, 1, STATUS_C.poison); R1(-4, -4, 2, 5, '#9ac8a8'); R1(-3, -10, 6, 5, INK); R1(-2, -9, 4, 4, '#66492f'); }
       ctx.restore(); return;
     }
-    if (ch === 'guard' && def.armHalf && anim.t < H) for (let i = 0; i < 5; i++) { const w = clamp(u * 1.6 - i * 0.12, 0, 1); if (w <= 0 || w >= 1) continue; const x = Math.round(lerp(px, 0, w) / G) * G, y = Math.round((lerp(py - 16 * G, -40 * G, w) - Math.sin(w * Math.PI) * 14 * G) / G) * G; ctx.fillStyle = INK; ctx.fillRect(x - 2 * G, y - 2 * G, 5 * G, 5 * G); ctx.fillStyle = '#c9c4ba'; ctx.fillRect(x - G, y - G, 3 * G, 3 * G); }
+    if (ch === 'guard' && def.armOut && anim.t < H) for (let i = 0; i < 5; i++) { const w = clamp(u * 1.6 - i * 0.12, 0, 1); if (w <= 0 || w >= 1) continue; const x = Math.round(lerp(px, 0, w) / G) * G, y = Math.round((lerp(py - 16 * G, -40 * G, w) - Math.sin(w * Math.PI) * 14 * G) / G) * G; ctx.fillStyle = INK; ctx.fillRect(x - 2 * G, y - 2 * G, 5 * G, 5 * G); ctx.fillStyle = '#c9c4ba'; ctx.fillRect(x - G, y - G, 3 * G, 3 * G); }
     if (ch === 'digger' && anim.up) { if (anim.t < H + 0.1) pxTrail(ctx, px, py - 24 * G, 0, 0, 44 * G, BONE, u); ctx.restore(); return; }   // 掄怪：沿著怪飛的弧
     if (anim.t > H + 0.16) { ctx.restore(); return; }
     if (K) {   // 盾、杖、鏟：那把武器的厚帶子立起來、外緣朝下，從上往下砸；打中裂成 5 塊（同「推」）

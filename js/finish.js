@@ -6,7 +6,7 @@
 // 顏色表：加一種顏色＝這裡多一行（規則、畫面、統計都照這張表跑）
 //   cn 顏色名、name 收尾名、col 框和線、body 牌身；form 收尾的形狀（rush＝自己衝過去，其他打在這串最後一下打中的地方）、act 畫哪種動作（finish_ui.js FIN_DRAW）、icon 9×9 圖示；pct 收尾是這串傷害的幾成（min 張、多 1 張、再多）；ids 哪些招式
 const FIN_COLS = {
-  R: { cn: '紅', name: '砸', col: '#E5484D', body: '#542B27', act: 'smash', pct: [0.3, 0.5, 0.7], form: F => ({ shape: 'ring', arc: RING, range: F.redR, one: 1 }),
+  R: { cn: '紅', name: '砸', col: '#E5484D', body: '#542B27', act: 'smash', pct: [0.25, 0.4, 0.55], form: F => ({ shape: 'ring', arc: RING, range: F.redR, one: 1 }),
     icon: ['.WWWWWWW.', '.WWWWWWW.', '...WWW...', '....W....', '....W....', 'W...W...W', '.W..W..W.', '..WWWWW..', 'WWWWWWWWW'],
     ids: 'zap flurry storm arcslash upper heavy bigcharge allin primer signal wall crush wrath nockcard volley aimshot quickdraw twinshot bigwrench smite judge spade dspade swing smash' },
   B: { cn: '藍', name: '衝', col: '#4FA3FF', body: '#333F4E', act: 'rush', pct: [0.25, 0.4, 0.55], form: F => ({ shape: 'line', range: F.dash, dist: F.dash, width: F.dashW, rush: 1 }),
@@ -36,9 +36,9 @@ const FIN_KIT = {
     Y: { text: '那隻身上的毒分一半給旁邊的怪', mod(d) { d.fx.push('fspread'); } },
   },
   guard: {
-    R: { text: '這串存的護甲一半砸出去', mod(d, S) { d.armHalf = Math.round((S.arm || 0) / 2); d.fx.push('farm'); } },
+    R: { text: `這串存的護甲 ${CFG.FINISH.kit.armOut * 100}% 砸出去`, mod(d, S, K) { d.armOut = Math.round((S.arm || 0) * K.armOut); d.fx.push('farm'); } },
     B: { text: '頂著怪衝，撞到牆就暈', mod(d, S, K) { Object.assign(d, { push: 1, kb: K.pushKb, wallStun: K.wallStun }); } },
-    Y: { text: '擋一下，擋到就掃一圈反擊', mod(d, S, K) { Object.assign(d, { stance: K.parry }); d.fx.push('stance'); } },
+    Y: { text: `擋一下再掃一圈，擋到的話傷害 ×${CFG.FINISH.kit.parryMul}`, mod(d, S, K) { Object.assign(d, { stance: K.parry }); d.fx.push('stance'); } },
   },
   gunner: {
     R: { text: '一支重箭，搭著的箭一起射', mod(d, S, K) { Object.assign(d, { self: 1, one: 0, shape: 'line', shot: 1, range: K.arrow, width: K.arrowW }); d.fx.push('volley'); } },
@@ -76,7 +76,7 @@ const byLen = (v, n) => (Array.isArray(v) ? v[clamp(n - CFG.FINISH.min, 0, v.len
 // 收尾自己的效果（時間點跟 CARD_FX 一樣）
 const FIN_FX = {
   fspread: { host(ev) { const e = ev.got.filter(x => !x.dead && x.hp > 0).sort((a, b) => dist(a, ev.at) - dist(b, ev.at))[0], P = RELEASE.poison; if (e && P.has(e)) P.go(e, 0, ev.p.slot); } },
-  farm: { bonus(ev) { const p = ev.p, n = Math.round(Math.min(p.armor, ev.def.armHalf)); if (!(n > 0)) return; p.armor -= n; ev.bonus += n; emitFx({ k: 'finarm', s: p.slot, n, x: Math.round(p.x), y: Math.round(p.y) }); } },
+  farm: { bonus(ev) { const p = ev.p, n = Math.round(Math.min(p.armor, ev.def.armOut)); if (!(n > 0)) return; p.armor -= n; ev.bonus += n; emitFx({ k: 'finarm', s: p.slot, n, x: Math.round(p.x), y: Math.round(p.y) }); } },
   forbs: { host: ev => dropOrbs(ev.p, ev.got, ev.got.length) },
   fdrop: { hit(ev) { const p = ev.p; if (!ev.held || p.recast.boss) return; const c = shapeCenter(ev.o, ev.def, ev.a); report(p, { k: 'drop', key: ev.key, x: Math.round(c.x), y: Math.round(c.y) }); p.recast = null; } },
   // 路上打中的裡面最近那隻：直接鏟起來（鏟子上已經有怪就不鏟）
@@ -139,7 +139,7 @@ function finDef(slot, ch, u, S, n) {
   const s = finSpot(slot, u); if (!s || !s.last) return null;
   if (!finPct(s.n, s.run.c)) return null;   // 比例 0＝不出收尾（量「沒有收尾」用）
   if (!S || typeof S !== 'object') S = { sum: S || 0 };
-  const last = cardDef(findCard(slot, u), ch), d = Object.assign(finShape(s.run.c), { fin: s.run.c, dmg: Math.round((S.sum || 0) * finPct(s.n, s.run.c) * (1 + (CFG.FINISH.kit.holdMul - 1) * (n || 0) / 4)), heavy: 1, noStr: 1, tr: [], fx: [], parts: [] });
+  const last = cardDef(findCard(slot, u), ch), d = Object.assign(finShape(s.run.c), { fin: s.run.c, dmg: Math.round((S.sum || 0) * finPct(s.n, s.run.c) * (CFG.FINISH.finChar[ch] || 1) * (1 + (CFG.FINISH.kit.holdMul - 1) * (n || 0) / 4)), heavy: 1, noStr: 1, tr: [], fx: [], parts: [] });
   for (const f of FIN_STATUS) if (last[f]) d[f] = last[f];
   const feel = finFeel(ch, s.run.c); Object.assign(d, { hitStop: byLen(feel.stop, s.n), kb: feel.kb || 0, len: s.n, each: feel.each || 0 });
   if (feel.full) d.hitStop = lerp(d.hitStop, feel.full, (n || 0) / 4);
@@ -150,6 +150,7 @@ function finMoveDef(p, key) {
   const m = FIN_KEY.exec(key); if (!m || !finOn()) return null;
   const S = p.finS && p.finS[m[2]], B = finDef(p.slot, cardOwner(p), +m[1], S, +m[4] || 0); if (!B || (m[4] != null && !hasFx(B, 'hold'))) return null;
   if (m[6] != null && !(hasFx(B, 'volley') && +m[6] >= 1 && +m[6] <= CFG.CARD.nockMax)) return null;
+  if (m[5] && hasFx(B, 'stance')) B.dmg = Math.round(B.dmg * CFG.FINISH.kit.parryMul);   // 架勢擋到（代號有 %）：掃得更痛
   const d = m[6] != null ? volleyDef(B, +m[6]) : B;
   const x = m[3] != null ? d.parts[+m[3]] : d;
   return !m[7] ? x || null : x && x.bst && x.bst.quake ? quakeDef(x) : null;
@@ -214,7 +215,6 @@ function finStart(p, D) {
 const finAt = (p, v = p) => ({ x: v.x, y: v.y, r: p.r, room: p.room, slot: p.slot });
 function finStrike(p, D, key) {
   const v = finAim(p, D), def = moveDef(p, key);
-  if (hasFx(def, 'stance') && !key.includes('%')) { p.act = null; return; }   // 架勢沒擋到：不掃
   const F = def && finFeel(cardOwner(p), def.fin);
   if (F && F.parry && key.includes('%')) { p.hitStop = Math.max(p.hitStop || 0, F.parry); emitLocal({ k: 'finparry', s: p.slot, x: Math.round(p.x), y: Math.round(p.y) }); }
   if (F && F.full && key.includes('~4')) { p.hitStop = Math.max(p.hitStop || 0, 0.05); emitLocal({ k: 'finfull', s: p.slot, x: Math.round(p.x), y: Math.round(p.y) }); }

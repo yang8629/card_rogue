@@ -26,7 +26,7 @@ function calm(G, crack, p) {
 
 // 整副牌每秒傷害（跟 value.js 同算法：遊戲的 deckLap）
 const growRec = (G, slot, i) => { const p = G.W.players.find(q => q.slot === slot); if (!p) return; const R = GROW[p.char] = GROW[p.char] || []; (R[i] = R[i] || []).push(G.vm('deckLap')(slot).dps); };
-const FINISH = !!args.finish, FN = { col: { win: {}, all: {} }, len: {}, dmg: {}, offer: [0, 0], own: [] };   // --finish：打開同色成串、收尾（CFG.FINISH.on）
+const FINISH = !!args.finish, FN = { col: { win: {}, all: {} }, len: {}, dmg: {}, par: [0, 0], offer: [0, 0], own: [] };   // --finish：打開同色成串、收尾（CFG.FINISH.on）
 const G0 = loadGame(); const finSet = G => { if (FINISH) G.CFG.FINISH.on = 1; if (args.finhp) G.CFG.FINISH.hp = +args.finhp; if (args.finpct != null) for (const F of Object.values(G.vm('FIN_COLS'))) F.pct = [+args.finpct]; }; finSet(G0); const FT = G0.vm('FIN_COLS'), FCOLS = Object.keys(FT), COLOR = args.color ? FCOLS.find(k => k === args.color || FT[k].cn === args.color) : null; if (args.color && !COLOR) throw new Error('--color 只有 ' + FCOLS.map(k => FT[k].cn).join('、'));   // --color=紅：只走這一色（build.js）
    // --finpct=0：比例改成一個數字（0＝不出收尾）
 for (const c of TEAM) if (!G0.CHARS[c]) throw new Error(`--team 沒有這個角色：${c}（有 ${Object.keys(G0.CHARS).join(',')}）`);
@@ -89,6 +89,7 @@ for (let g = 0; g < N; g++) {
     const H = HURT[p.char] = HURT[p.char] || {}; H[who] = (H[who] || 0) + Math.max(0, hp0 - p.hp);
     ARMOR[p.char] = (ARMOR[p.char] || 0) + Math.max(0, arm0 - p.armor);
   };
+  G.vm(`var __par = [0, 0]; { const o = finStrike; finStrike = function (p, D, key) { const d = moveDef(p, key); if (d && hasFx(d, 'stance')) { __par[1]++; if (key.includes('%')) __par[0]++; } return o(p, D, key); }; }`);   // 守墓騎士黃：擋到幾次／總共幾次
   G.vm(`(() => { const o = hurtPlayer; hurtPlayer = function (p, dmg, src) { __hurtRaw = dmg; const hp0 = p && p.hp, arm0 = p && p.armor, why = p && !p.down && !p.gone ? (p.stance ? '架勢' : p.dInv > 0 ? '閃身' : p.inv > 0 ? '受傷後無敵' : '') : ''; const r = o(p, dmg, src); if (r) __hurtRec(p, src, hp0, arm0); else if (why && typeof __blockRec === 'function') __blockRec(p, src, why); return r; }; })()`);
   if (PROBE) {
     const g = G.vm('globalThis');
@@ -162,6 +163,7 @@ for (let g = 0; g < N; g++) {
     else if (eliteNow && G.flowDone(Run.rooms.find(r => r.kind === 'elite') || {})) { (eliteRec[eliteNow[1]] = eliteRec[eliteNow[1]] || [0, 0])[0]++; eliteNow = null; }
   }
   if (eliteNow && !(W.result && W.result.win)) { (eliteRec[eliteNow[1]] = eliteRec[eliteNow[1]] || [0, 0])[1]++; eliteNow = null; }
+  if (FINISH) { const Q = G.vm('__par'); FN.par[0] += Q[0]; FN.par[1] += Q[1]; }
   if (FINISH) for (const p of W.players) {
     if (COLOR && FN.own[g]) FN.own[g].splice(3, 1, G.vm('deckOf')(p.slot).filter(x => G.vm('CARD_COL')[x.id] === COLOR).length, Run.rows[p.slot].bag.filter(x => G.vm('CARD_COL')[x.id] === COLOR).length, Run.floor + 1, G.vm('longestRun')(p.slot) ? 1 : 0);
     const r = G.vm('longestRun')(p.slot), k = r ? r.c : '無', w = W.result && W.result.win, D = FN.dmg[p.char] = FN.dmg[p.char] || { n: 0, all: 0 }, f = W.stats[p.slot].fin || {};
@@ -199,6 +201,7 @@ for (let g = 0; g < N; g++) {
 }
 console.log(`隊伍：${TEAM.join('＋')}，${N} 局：通關 ${wins}；平均 ${(times.reduce((a, b) => a + b, 0) / N).toFixed(0)} 秒；結束在：${ends.join(',')}`);
 if (FINISH) {
+  if (FN.par[1]) console.log(`守墓騎士黃的收尾：擋到 ${FN.par[0]}／總共 ${FN.par[1]} 次`);
   const NM = Object.assign({ 無: '沒有串' }, Object.fromEntries(FCOLS.map(k => [k, FT[k].cn + FT[k].name]))), sh = C => Object.entries(C || {}).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${NM[k]} ${n}`).join('、') || '－';
   for (const [ch, D] of Object.entries(FN.dmg)) { const s = FCOLS.reduce((a, k) => a + D[k], 0); console.log(`收尾（${ch}）：佔全部傷害 ${(100 * s / Math.max(1, D.all)).toFixed(1)}%（每局 ${FCOLS.map(k => `${NM[k]} ${(D[k] / N).toFixed(0)}`).join('、')}${D.tox ? `；加的毒照引爆算每局 ${(D.tox / N).toFixed(0)}＝再多 ${(100 * D.tox / Math.max(1, D.all)).toFixed(1)}%` : ''}；出 ${(D.n / N).toFixed(0)} 次、每次平均 ${(s / Math.max(1, D.n)).toFixed(0)}）；最後最長的串 ${FN.len[ch].join(' ')}；主色 全部局：${sh(FN.col.all[ch])}｜贏的局：${sh(FN.col.win[ch])}`); }
   if (COLOR) console.log(`只走${FT[COLOR].cn}（每局：三選一幾次／有${FT[COLOR].cn}牌幾次／拿${FT[COLOR].cn}幾張／最後場上${FT[COLOR].cn}幾張／備用區幾張／到第幾層／有沒有串）：${FN.own.map(x => x.join('/')).join('  ')}`);
