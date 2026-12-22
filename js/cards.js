@@ -123,9 +123,9 @@ const CARDS = {
   tricut: { name: '三連斬', mode: 'tri', shape: 'fan', dmg: 17, range: 104, arc: 2.2, dur: 0.7, hitAt: 0.13, cancel: 0.61, kb: 25, hitStop: 0.04, tr: [], feel: '一張牌砍三下' },
   bigcharge: { name: '蓄力斬', mode: 'hold', shape: 'fan', dmg: 44, range: 118, arc: 2.6, dur: 0.58, hitAt: 0.14, cancel: 0.44, cd: 0.44, hitStop: 0.09, tr: ['knock'], feel: '按住蓄，放開一大刀' },
   allin: { name: '捨身斬', shape: 'fan', dmg: 32, range: 110, arc: 2.3, dur: 0.52, hitAt: 0.17, cancel: 0.38, kb: 50, hitStop: 0.07, tr: ['expose'], feel: '很痛，但砍完要閃' },
-  gload: { name: '蓄勢劈', shape: 'fan', dmg: 25, range: 108, arc: 2.2, dur: 0.46, hitAt: 0.14, cancel: 0.32, kb: 35, hitStop: 0.05, tr: ['load'], feel: '存起來，下一次跳劈跳更遠' },
-  gchase: { name: '追身劈', shape: 'fan', dmg: 29, range: 110, arc: 2.3, dur: 0.49, hitAt: 0.14, cancel: 0.35, kb: 45, hitStop: 0.06, tr: ['chase'], feel: '衝刺完自動劈一刀' },
-  gleap: { name: '躍斬', art: 'leap', mode: 'lunge', shape: 'circle', dmg: 28, reach: 70, range: 62, dur: 0.69, hitAt: 0.2, cancel: 0.55, kb: 45, hitStop: 0.07, tr: [], feel: '往前跳一段劈下・無敵' },
+  gload: { name: '蓄勢劈', shape: 'fan', dmg: 29, range: 108, arc: 2.2, dur: 0.46, hitAt: 0.14, cancel: 0.32, kb: 35, hitStop: 0.05, tr: ['load'], feel: '存起來，下一次跳劈跳更遠' },
+  gchase: { name: '追身劈', shape: 'fan', dmg: 33, range: 110, arc: 2.3, dur: 0.49, hitAt: 0.14, cancel: 0.35, kb: 45, hitStop: 0.06, tr: ['chase'], feel: '衝刺完自動劈一刀' },
+  gleap: { name: '躍斬', art: 'leap', mode: 'lunge', shape: 'circle', dmg: 32, reach: 70, range: 62, dur: 0.69, hitAt: 0.2, cancel: 0.55, kb: 45, hitStop: 0.07, tr: [], feel: '往前跳一段劈下・無敵' },
   gspin: { name: '迴身斬', art: 'turn', shape: 'ring', dmg: 28, range: 108, dur: 0.69, hitAt: 0.2, cancel: 0.55, kb: 45, hitStop: 0.06, tr: [], feel: '大劍轉一圈' },
   // 盜墓遊俠（shot：畫成子彈的光，不是刀光）
   //   遠程比近戰安全：出手間隔約近戰的 2 倍、不破盾
@@ -160,15 +160,15 @@ const CARDS = {
   chaseknife: { name: '追身刃', shape: 'fan', dmg: 10, range: 76, arc: 2.0, poison: 3, dur: 0.33, hitAt: 0.09, cancel: 0.25, hitStop: 0.03, tr: ['chase'], feel: '衝進去自動劃一刀上毒' },
   fog: { name: '毒霧', shape: 'ring', dmg: 6, range: 110, poison: 5, dur: 0.45, hitAt: 0.15, cancel: 0.38, hitStop: 0.02, tr: [], feel: '身邊全部上毒' },
   // 驅魔神官
-  judge: { name: '審判', mode: 'hold', shape: 'ring', dmg: 46, range: 120, dur: 0.88, hitAt: 0.29, cancel: 0.76, cd: 0.63, kb: 120, weak: 3, hitStop: 0.08, tr: [], feel: '蓄滿放出聖光，上虛弱' },
+  judge: { name: '審判', mode: 'hold', shape: 'ring', dmg: 53, range: 120, dur: 0.88, hitAt: 0.29, cancel: 0.76, cd: 0.63, kb: 120, weak: 3, hitStop: 0.08, tr: [], feel: '蓄滿放出聖光，上虛弱' },
   ward: { name: '驅散', shape: 'fan', dmg: 21, range: 96, arc: 2.6, dur: 0.59, hitAt: 0.15, cancel: 0.42, kb: 40, hitStop: 0.03, tr: ['deflect', 'orb'], feel: '把子彈驅散、掉光球' },
   wrench: { name: '杖擊', shape: 'fan', dmg: 23, range: 80, arc: 2.0, dur: 0.59, hitAt: 0.17, cancel: 0.42, kb: 40, hitStop: 0.045, tr: ['orb'], feel: '基本，打中掉光球' },
   clamp: { name: '聖印', team: 1, shape: 'fan', dmg: 27, range: 80, arc: 1.8, dur: 0.63, hitAt: 0.19, cancel: 0.5, kb: 30, hitStop: 0.04, tr: [], feel: '隊友的右鍵快點好' },
-  bigwrench: { name: '重杖', shape: 'fan', dmg: 63, range: 92, arc: 2.4, dur: 0.92, hitAt: 0.32, cancel: 0.71, cd: 0.32, hitStop: 0.09, heavy: 1, tr: ['knock'], feel: '慢、痛、推開' },
+  bigwrench: { name: '重杖', shape: 'fan', dmg: 72, range: 92, arc: 2.4, dur: 0.92, hitAt: 0.32, cancel: 0.71, cd: 0.32, hitStop: 0.09, heavy: 1, tr: ['knock'], feel: '慢、痛、推開' },
   bind: { name: '束縛', shape: 'fan', dmg: 23, range: 84, arc: 2.0, weak: 3, dur: 0.63, hitAt: 0.19, cancel: 0.5, hitStop: 0.04, tr: ['stun'], feel: '上虛弱、打暈' },
   callwr: { name: '呼喚', shape: 'fan', dmg: 25, range: 84, arc: 2.1, dur: 0.59, hitAt: 0.17, cancel: 0.46, kb: 35, hitStop: 0.04, tr: ['rally'], feel: '給旁邊的隊友連擊' },
   loadstaff: { name: '蓄念杖', shape: 'fan', dmg: 25, range: 80, arc: 2.0, dur: 0.59, hitAt: 0.17, cancel: 0.42, kb: 35, hitStop: 0.04, tr: ['load'], feel: '存起來，下一次祈禱吸更遠' },
-  smite: { name: '聖錘', shape: 'circle', dmg: 40, reach: 96, range: 62, dur: 0.76, hitAt: 0.25, cancel: 0.59, kb: 60, hitStop: 0.07, heavy: 1, tr: [], feel: '隔一段距離砸下去' },
+  smite: { name: '聖錘', shape: 'circle', dmg: 46, reach: 96, range: 62, dur: 0.76, hitAt: 0.25, cancel: 0.59, kb: 60, hitStop: 0.07, heavy: 1, tr: [], feel: '隔一段距離砸下去' },
   sanct: { name: '聖域', shape: 'circle', dmg: 34, reach: 90, range: 80, dur: 0.84, hitAt: 0.29, cancel: 0.67, cd: 0, hitStop: 0.05, tr: ['sanctum'], feel: '砸下去留一片光，站在裡面比較不痛' },
   scan: { name: '聖光波', shape: 'ring', dmg: 29, range: 120, weak: 2, dur: 0.76, hitAt: 0.25, cancel: 0.63, hitStop: 0.02, tr: [], feel: '身邊全部上虛弱' },
   // 守墓騎士

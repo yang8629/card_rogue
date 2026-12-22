@@ -56,7 +56,7 @@ const CFG = {
   FINISH: { passMax: 0.1, min: 2, dash: 160, dashW: 30, spinR: 110, redR: 50, front: 60, near: 150, lap: 0.5, aa: { max: 3, part: 0.5, big: 0.4, stun: 0.3, wind: 0.08, stop: [0.035, 0.09] }, kit: { shock: 5, wave: 160, ret: 0.14, hold: 1, holdMul: 1.6, leapR: 80, leapStun: 0.3, vuln: 3, aside: 200, pushKb: 1200, wallStun: 1, parry: 0.3, parryMul: 1.5, armOut: 0.7, arrow: 400, arrowW: 16, flip: 130, chill: 2, hammerR: 62, weak: 3, spade: 75, spadeR: 60, outKb: 380 }, finChar: { digger: 0.8 },
     time: { R: { hitAt: 0.14, cancel: 0.3, dur: 0.4, hitStop: 0.08 }, B: { hitAt: 0, cancel: 0.2, dur: 0.2, hitStop: 0.05 }, Y: { hitAt: 0.12, cancel: 0.28, dur: 0.38, hitStop: 0.05 } } },
   // 角色倍率（chars.js charDmg／charHp）：dmg 左鍵牌的傷害、毒的層數、引爆每層的傷害（右鍵其他的傷害看 BOOST.rmbMul）；hp 血量上限多多少；沒寫的 ×1／+0
-  CHAR: { blade: { dmg: 1.35 }, great: { dmg: 0.9 }, alch: { dmg: 0.92, hp: 20 }, guard: { dmg: 0.9 }, gunner: { dmg: 0.72, hp: -20 }, medic: { dmg: 0.75 }, digger: { dmg: 0.9 } },
+  CHAR: { blade: { dmg: 1.35 }, great: { dmg: 0.9 }, alch: { dmg: 0.85, hp: 20 }, guard: { dmg: 0.9 }, gunner: { dmg: 0.72, hp: -20 }, medic: { dmg: 0.75 }, digger: { dmg: 1 } },
   // 連擊（特性）：chainMax 最多存幾層、chainDmg 用掉時每層加幾點傷害
   // 光球：一刀最多掉 orbMax 顆；orbPick 內撿到回 orbHeal（滿血撿不起來）；orbLife 秒消失；一間最多 orbCap 顆
   // 給隊友（接力）：giftR 給多遠內的隊友（連擊一次給 1 層）
