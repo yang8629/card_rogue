@@ -1450,15 +1450,15 @@ function drawEnemyStatus(ctx, e) {
   if (e.shock > 0) tags.push(['電', STATUS_C.shock]);
   if (e.vuln > 0) tags.push(['易傷', STATUS_C.vuln]);
   if (e.weak > 0) tags.push(['虛弱', STATUS_C.weak]);
-  ctx.font = '900 11px ' + GAME_FONT; ctx.textAlign = 'center';
-  let x = v.x - (tags.length - 1) * 17;
+  ctx.font = '700 13px ' + GAME_FONT; ctx.textAlign = 'center';
+  let x = v.x - (tags.length - 1) * 19;
   const me = playerBySlot(Net.mySlot), rc = me && !me.down && CHARS[me.char].rmb.kind === 'detonate' && me.cd <= 0 && e.poison > 0 && dist(e, me) <= rmbDef(me).r, G = 1 / CFG.VIEW.worldPx;   // rc：現在按引爆會炸到牠
   for (const [t, c] of tags) {
     const w = ctx.measureText(t).width + 8; ctx.globalAlpha = me ? tagDim(me, x, top) : 1;   // 蓋到我就淡
-    if (rc && c === STATUS_C.poison) { ctx.fillStyle = '#f3e6cc'; ctx.fillRect(x - w / 2 - G, top - 12 - G, w + 2 * G, 14 + 2 * G); }
-    ctx.fillStyle = '#0d0a07'; ctx.fillRect(x - w / 2, top - 12, w, 14);   // 不透明：蓋得住後面的中毒骷髏、煙（pixel_fx.js）
-    ctx.fillStyle = c; ctx.fillText(t, x, top - 4);
-    x += 34;
+    if (rc && c === STATUS_C.poison) { ctx.fillStyle = '#f3e6cc'; ctx.fillRect(x - w / 2 - G, top - 14 - G, w + 2 * G, 16 + 2 * G); }
+    ctx.fillStyle = '#0d0a07'; ctx.fillRect(x - w / 2, top - 14, w, 16);   // 不透明：蓋得住後面的中毒骷髏、煙（pixel_fx.js）
+    ctx.fillStyle = c; ctx.fillText(t, x, top - 5);
+    x += 38;
   }
   ctx.globalAlpha = 1;
   drawGapMark(ctx, e, v, top, tags.length);
@@ -1493,7 +1493,7 @@ function drawGapMark(ctx, e, v, top, nTags) {
   if (!gapSeen.has(key)) gapSeen.set(key, now);
   if (gap.left < K.blinkAt && Math.floor(now / K.blink) % 2) return;
   const G = 1 / CFG.VIEW.worldPx, boss = e.type === 'boss', sc = boss ? K.boss : 1, t = now - gapSeen.get(key);
-  const y = (boss ? v.y - bossTop(e) : top + 4 - (nTags ? K.upTags : K.up) * G) + Math.sin(t / K.bobT * Math.PI * 2) * K.bob * G;
+  const y = (boss ? v.y - bossTop(e) : top + 4 - (nTags ? K.upTags : K.up) * G - (nTags ? 2 : 0)) + Math.sin(t / K.bobT * Math.PI * 2) * K.bob * G;
   gapAt.set(e.id, v.y - y);
   ctx.save(); ctx.translate(v.x, y); ctx.scale(sc * popScale(t), sc * popScale(t));
   moonPath(ctx, K.len * G, K.thick * G); ctx.lineJoin = 'round'; ctx.lineWidth = 2 * G; ctx.strokeStyle = '#0a0705'; ctx.stroke(); ctx.fillStyle = '#ffffff'; ctx.fill();

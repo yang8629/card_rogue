@@ -3,8 +3,8 @@
 'use strict';
 
 const Notice = {
-  shield: [], backs: new Map(), hurts: [], blasts: [], red: new Map(), last: new Map(), bumped: false,   // shield { e 怪的 id, x, y, a, r, open, t }；hurts 自己頭上的字；red 剛打到我的怪 → 還要紅幾秒；backs 我正面打到的盾兵 → 幾秒前（牠背後畫箭頭）；bumped 正面打過盾（第一次教）
-  reset() { this.shield = []; this.hurts = []; this.blasts = []; this.backs.clear(); this.red.clear(); this.last.clear(); gapAt.clear(); },
+  shield: [], backs: new Map(), selfT: -9, hurts: [], blasts: [], red: new Map(), last: new Map(), bumped: false,   // shield { e 怪的 id, x, y, a, r, open, t }；hurts 自己頭上的字；red 剛打到我的怪 → 還要紅幾秒；selfT 上次該描自己的時間；backs 我正面打到的盾兵 → 幾秒前（牠背後畫箭頭）；bumped 正面打過盾（第一次教）
+  reset() { this.shield = []; this.hurts = []; this.blasts = []; this.backs.clear(); this.selfT = -9; this.red.clear(); this.last.clear(); gapAt.clear(); },
   add(ev) {
     if (ev.k === 'block' && ev.e != null) {
       if (ev.s === Net.mySlot) { this.bumped = true; const t = this.backs.get(ev.e); this.backs.set(ev.e, t < 0.6 ? Math.min(t, 0.15) : 0); }   // 連著打：箭頭留著，盾不一直閃
@@ -26,9 +26,13 @@ const Notice = {
   clear() { const n = this.hurts.length; return n ? (52 * CFG.VIEW.tilt + 13 + 19 * CFG.VIEW.tilt * (n - 1) + 10) / CFG.VIEW.worldPx : 0; },
   eachBack(f) { for (const [id, t] of this.backs) { const e = enemyById(id); if (e && !e.dead && !(e.stun > 0)) f(viewPos(e), e, t); } },
   drawGround(ctx) { this.eachBack((v, e, t) => drawShieldBack(ctx, v, e, t)); for (const b of this.blasts) drawBlast(ctx, b.x, b.y, b.r, b.t, b.id); },
-  // 有怪貼著我：自己再畫一次在最上面（怪頭上的字條畫完之後）
+  // 2 隻以上貼著我、或有一隻蓋到我：自己再畫一次在最上面（怪頭上的字條畫完之後）
   drawSelf(ctx, me) {
-    if (!me || me.down || me.gone || !W.enemies.concat(W.boss || []).some(e => !e.dead && !e.under && !(e.spawnT > 0) && dist(viewPos(e), me) < e.r + 30)) return;
+    if (!me || me.down || me.gone) return;
+    const L = W.enemies.concat(W.boss || []).filter(e => !e.dead && !e.under && !(e.spawnT > 0)), now = performance.now() / 1000;
+    const hides = e => { const v = viewPos(e), d = v.y - me.y; return d > 0 && Math.abs(v.x - me.x) < e.r + me.r && (e === W.boss ? bossTop(e) : headUp(e)) - d * CFG.VIEW.tilt > 16; };   // 畫在我前面、蓋到我（只碰到腳邊不算）
+    if (L.filter(e => dist(viewPos(e), me) < e.r + 30).length >= 2 || L.some(hides)) this.selfT = now;
+    if (!(now - this.selfT < 0.3)) return;   // 停了再留 0.3 秒，不會一閃一閃
     const an = Fx.anims.filter(a => a.s === me.slot && !a.part).pop() || null; drawSelfTop(ctx, me, an, FinFx.liftOf(me, an));
   },
   drawWords(ctx) {
@@ -47,7 +51,7 @@ function wordLine(ctx, x, y, L, al = 1, flat) {   // flat：外面已經 upright
 // ---------- 1. 怪多時看得到自己 ----------
 //   a. 被打的字：同一種怪 1.2 秒內又打到＝加在同一行（數字加起來、重新算時間、排到最下面），最多 2 行
 function hurtAdd(L, h) { const i = L.findIndex(q => q.n === h.n && !q.no === !h.no); if (i >= 0) { h.v += L[i].v; L.splice(i, 1); } L.push(h); while (L.length > 2) L.shift(); }
-//   b. 有怪貼著我（離我 < 牠的半徑＋30）：自己再畫一次在所有怪和特效上面＋外形描 2 格自己的顏色、外面 1 格黑
+//   b. 怪貼著我（drawSelf 看條件）：自己再畫一次在所有怪和特效上面＋外形描 2 格自己的顏色、外面 1 格黑
 let selfCv = null;
 function drawSelfTop(ctx, me, anim, lift = 0) {
   const P = CFG.VIEW.worldPx, S = Math.round(110 * P), G = 1 / P, [a, b, c] = selfCv || (selfCv = [newCv(S, S), newCv(S, S), newCv(S, S)]), g = a.getContext('2d', { willReadFrequently: true }), ox = S >> 1, oy = Math.round(S * 0.7);
@@ -58,7 +62,7 @@ function drawSelfTop(ctx, me, anim, lift = 0) {
   tint(b, me.color); tint(c, '#0a0705'); ctx.save(); upright(ctx, me.x, me.y); ctx.imageSmoothingEnabled = false; ring(c, 3); ring(b, 2); put(a, 0, 0); ctx.restore();
 }
 //   c. 怪頭上的字條（毒3、電…）蓋到我頭上那塊（左右 40、腳上面 90 到腳下 10）：淡到 0.3；血條、破綻記號不淡
-const tagDim = (me, x, top) => (Math.abs(x - me.x) < 40 && top - 12 < me.y + 10 && top > me.y - 90 ? 0.3 : 1);
+const tagDim = (me, x, top) => (Math.abs(x - me.x) < 40 && top - 14 < me.y + 10 && top > me.y - 90 ? 0.3 : 1);
 // ---------- 4. 盾兵：正面擋住之後 1.2 秒，沒盾的那一面畫出來。t 從擋住那一下算 ----------
 function drawShieldBack(ctx, v, e, t) {   // 貼地
   const k = t < 0.9 ? 1 : 1 - (t - 0.9) / 0.3, G = 1 / CFG.VIEW.worldPx, R1 = e.r * 1.75 + 6 * G; if (k <= 0) return;

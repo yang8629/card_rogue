@@ -93,17 +93,17 @@ const PFX = {
   },
   // 不是自己打的才噴（隊友那下，方向和武器用離牠最近的人；招式看他正在演的那一招）；爆擊疊一個
   numFx({ ev, e, v, at }) {
-    const mine = (this.hitAt.get(ev.id) ?? -9) >= at - this.again;
+    const mine = (this.hitAt.get(ev.id) ?? -9) >= at - this.again, vial = ev.fin === 'B' && Fx.anims.some(a => a.sx != null && a.t < 0.6);   // vial：祕術師藍的瓶子炸開，不疊爆擊（會蓋掉收攏的圈）
     if (!mine) {
       let by = null, bd = 1e9; for (const p of W.players) { const d = Math.hypot(p.x - v.x, p.y - v.y); if (!p.gone && d < bd) { bd = d; by = p; } }
       const an = by && Fx.anims.filter(q => q.s === by.slot).pop(), def = (an && moveDef(by, an.key)) || {};
       const hv = def.heavy || def.aa === 2;
-      this.spark(v, by ? angTo(by, v) : 0, e ? this.heightOf(e) : 20, by && bluntOf(by, def), hv, true);
+      this.spark(v, by ? angTo(by, v) : 0, e ? this.heightOf(e) : 20, by && bluntOf(by, def), hv && !vial, true);
       if (!def.fin || finFeel(cardOwner(by), def.fin).lean) Feel.hit(e, by ? angTo(by, v) : 0, def.twin ? -1 : hv);
     }
     if (ev.cr && this.t - (this.critAt.get(ev.id) ?? -9) > CFG.VIEW.numMerge) {
       this.critAt.set(ev.id, this.t); Feel.crit(e);
-      this.add('crit', v.x, v.y, { height: e ? this.heightOf(e) : 26, mate: !mine });
+      if (!vial) this.add('crit', v.x, v.y, { height: e ? this.heightOf(e) : 26, mate: !mine });
     }
   },
   // 打中點離地幾格：身體一半高
