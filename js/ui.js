@@ -226,7 +226,6 @@ const UI = {
     $('toTitle').onclick = () => this.title();
     $('title').onclick = () => this.menu();
     addEventListener('keydown', e => { if (App.screen === 'title' && !e.repeat) this.menu(); });
-    for (const e of document.querySelectorAll('[data-end]')) e.style.setProperty('--st', FIN_COLS[e.dataset.end].col);   // 標題、選模式的牌：一張一個顏色
     $('mCols').innerHTML = CFG.COLORS.slice(0, CFG.MAX_PLAYERS).map(c => `<i style="--c:${c}"></i>`).join('') + `最多 ${CFG.MAX_PLAYERS} 人`; $('tMax').textContent = CFG.MAX_PLAYERS;
     const fit = () => document.documentElement.style.setProperty('--ts', Math.min(innerWidth / 1600, innerHeight / 900));   // 標題、選模式、選角照 1600×900 排，整塊縮放
     fit(); addEventListener('resize', fit);

@@ -46,8 +46,7 @@
   .t-door::before { content: ''; position: absolute; left: 40px; right: 40px; top: 40px; bottom: 0; background: radial-gradient(ellipse 260px 200px at 50% 46%, #1b0f0c, #050302 70%); }
   .t-lamp { position: absolute; top: 166px; width: 30px; height: 12px; border-radius: 50%; background: #ffe27a; box-shadow: 0 0 18px 6px #ffb02e99, 0 0 60px 10px #c8303a55; } .t-lamp.l { left: 86px; } .t-lamp.r { left: 444px; }
   .t-fan { left: 728px; top: 88px; width: 144px; height: 204px; }   /* 一手牌：兩張牌背斜放，中間一張翻開的 */
-  .cback { position: absolute; left: 7px; top: 22px; width: 130px; height: 184px; transform-origin: 50% 100%; transform: rotate(var(--r)); background: repeating-linear-gradient(45deg, #3b2c1f 0 10px, #2c2016 10px 20px); box-shadow: inset 0 0 0 3px #8a6d4f, inset 0 0 0 7px #2a1f16, 0 10px 24px #000c; }
-  .cback i, .mcard > i { position: absolute; top: 0; bottom: 0; width: 8px; background: var(--st); } .cback .l, .mcard > .l { left: 0; } .cback .r, .mcard > .r { right: 0; }
+  .cback { position: absolute; left: 7px; top: 22px; width: 130px; height: 184px; transform-origin: 50% 100%; transform: rotate(var(--r)); background: repeating-linear-gradient(45deg, #3b2c1f 0 10px, #2c2016 10px 20px); box-shadow: inset 0 0 0 3px var(--fc); }   /* 整圈顏色框 --fc＝收尾的顏色（finish.js FIN_COLS） */
   #titleCard { position: absolute; inset: 0; } #titleCard .card { height: 100%; box-shadow: inset 0 0 0 3px var(--gold), 0 0 40px #ffb02e55; }
   .t-shade { left: 330px; top: 314px; width: 940px; height: 180px; background: radial-gradient(ellipse 470px 90px at 50% 50%, rgba(8,5,3,.82), transparent 72%); }
   .t-logo { left: 0; right: 0; top: 352px; text-align: center; }
@@ -63,9 +62,9 @@
   .m-head { left: 48px; top: 36px; display: flex; gap: 18px; align-items: baseline; } .m-head b { font-family: "Noto Serif TC", serif; font-size: 34px; letter-spacing: 6px; color: #f3e6cc; } .m-head span { font-size: 16px; color: #9e9287; }
   .m-name { right: 48px; top: 30px; display: flex; gap: 12px; align-items: center; font-weight: 700; color: #ece0d6; } .m-name input { width: 200px; }
   .m-ledge { left: 160px; right: 160px; top: 672px; height: 26px; background: linear-gradient(180deg, #4a3a2c, #2a2018); box-shadow: inset 0 2px 0 #5e4b39, 0 30px 60px #000; }
-  .m-cards { left: 0; right: 0; top: 242px; display: flex; justify-content: center; }   /* 兩種玩法是兩張同色的牌（藍連藍） */
+  .m-cards { left: 0; right: 0; top: 242px; display: flex; justify-content: center; gap: 20px; }
   .mcard { position: relative; width: 300px; height: 430px; text-align: center; color: #ece0d6; background: linear-gradient(180deg, #31261d, #1c150f); box-shadow: inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c, 0 20px 36px #000; }
-  .mcard.on { box-shadow: inset 0 0 0 3px var(--gold), 0 20px 36px #000; } .mcard.multi { width: 340px; } .mcard > i { width: 12px; }
+  .mcard.on { box-shadow: inset 0 0 0 3px var(--gold), 0 20px 36px #000; } .mcard.multi { width: 340px; }
   .mcard .num { position: absolute; left: 32px; top: 20px; font-family: "Noto Serif TC", serif; font-size: 28px; font-weight: 900; color: #9e9287; } .mcard.on .num { color: var(--gold); }
   .mcard .mt { position: absolute; left: 0; right: 0; top: 150px; font-family: "Noto Serif TC", serif; font-size: 44px; letter-spacing: 8px; color: #f3e6cc; }
   .mcard p { position: absolute; left: 40px; right: 40px; top: 236px; margin: 0; font-size: 16px; line-height: 1.8; color: #ece0d6; }
@@ -74,9 +73,6 @@
   #hostBtn { position: absolute; left: 36px; right: 36px; top: 266px; }
   .m-or { position: absolute; left: 0; right: 0; top: 326px; font-size: 13px; color: #9e9287; }
   .mcard .join { position: absolute; left: 36px; right: 36px; top: 352px; display: flex; gap: 8px; } .mcard .join input { flex: 1; min-width: 0; }
-  .m-gem, .m-gem::before, .m-gem::after { position: absolute; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
-  .m-gem { left: -17px; top: calc(50% - 17px); width: 34px; height: 34px; z-index: 2; background: #0d0a07; } .m-gem::before { content: ''; inset: 3px; background: var(--st); } .m-gem::after { content: ''; inset: 9px; background: #16100c; }
-  .m-link { left: 730px; width: 100px; top: 690px; text-align: center; font-size: 13px; color: #9e9287; }
   #menuMsg { left: 0; right: 0; top: 740px; text-align: center; }
   .m-foot { left: 0; right: 0; top: 788px; display: flex; gap: 16px; justify-content: center; } .m-foot .btn { min-width: 130px; }
   #lobby { background: radial-gradient(ellipse 900px 700px at 36% 40%, #2c1f15 0%, #140e0a 55%, #0a0705 100%); }
@@ -505,7 +501,7 @@
 <div id="title" class="screen"><div class="stage">
   <div class="t-floor"></div>
   <div class="t-door"><i class="t-lamp l"></i><i class="t-lamp r"></i></div>
-  <div class="t-fan"><i class="cback" style="--r:-16deg"><i class="l" data-end="B"></i><i class="r" data-end="B"></i></i><i class="cback" style="--r:16deg"><i class="l" data-end="R"></i><i class="r" data-end="R"></i></i><div id="titleCard"></div></div>
+  <div class="t-fan"><i class="cback" style="--r:-16deg;--fc:#4FA3FF"></i><i class="cback" style="--r:16deg;--fc:#E5484D"></i><div id="titleCard"></div></div>
   <div class="t-shade"></div>
   <div class="t-logo"><h1>DECKSTRIKE</h1></div>
   <i class="t-candle l"></i><i class="t-candle r"></i>
@@ -519,13 +515,12 @@
   <label class="m-name">冒險者名字<input id="name" maxlength="10"></label>
   <div class="m-ledge"></div>
   <div class="m-cards">
-    <div class="mcard on"><i class="l" data-end="B"></i><i class="r" data-end="B"></i><span class="num">I</span><b class="mt">單人</b>
+    <div class="mcard on"><span class="num">I</span><b class="mt">單人</b>
       <p>自己一個人下墓穴，<br>先熟悉自己的牌組</p><button id="solo" class="btn main">開始</button></div>
-    <div class="mcard multi"><i class="l" data-end="B"></i><i class="r" data-end="B"></i><b class="m-gem" data-end="B"></b><span class="num">II</span><b class="mt">多人遊戲</b>
+    <div class="mcard multi"><span class="num">II</span><b class="mt">多人遊戲</b>
       <div id="mCols" class="m-cols"></div><button id="hostBtn" class="btn">開房間</button>
       <span class="m-or">或輸入朋友給的房號</span><div class="join"><input id="code" maxlength="4" placeholder="房號"><button id="joinBtn" class="btn">加入</button></div></div>
   </div>
-  <div class="m-link">藍＋藍 連成一串</div>
   <div id="menuMsg"></div>
   <div class="m-foot"><button id="codexBtn" class="btn">圖鑑</button><button id="menuSet" class="btn">設定</button><button id="toTitle" class="btn ghost">回標題</button></div>
 </div></div>
