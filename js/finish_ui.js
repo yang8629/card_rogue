@@ -32,14 +32,14 @@ const FinUI = {
         const was = O[c.u], next = S.r.us[S.i + 1], old = !rw2 || S.last ? true : was && was.r.us[was.i + 1] === next, had = was && was.n >= min;
         let fin = '';
         if (S.last) {
-          const before = Math.max(0, ...S.r.us.map(x => (O[x] ? finPct(O[x].n) : 0))), v = finPct(S.n), up = rw2 && v > before, dn = rw2 && v < before;
+          const before = Math.max(0, ...S.r.us.map(x => (O[x] ? finPct(O[x].n, O[x].r.c) : 0))), v = finPct(S.n, S.r.c), up = rw2 && v > before, dn = rw2 && v < before;
           const b0 = rw2 ? (finGroups(rw.left).find(x => x.m && x.m.u === c.u) || { b: [] }).b.length : g.b.length, hot = up || (rw2 && g.b.length > b0);
           fin = `<span class="qfin${hot ? ' new' : ''}">${finImg(S.r.c)}<b>${F.name} ${pctT(v)}</b>${up ? '<i class="up">▲</i>' : dn ? '<i class="dn">▼</i>' : ''}${g.b.length ? `<i class="plus">＋</i>${g.b.map(b => `<img class="px bi" src="${boostIconURL(b.id)}" alt="">`).join('')}` : ''}</span>`;
         }
         rail = `<div class="qrail${S.last ? ' end' : row ? '' : ' wrap'}${rw2 && (!old || !had) ? ' prev' : ''}" style="--cc:${F.col}">${fin}</div>`;
       } else if (S) {
         const lost = rw2 && O[c.u] && O[c.u].n >= min;
-        rail = `<div class="qrail one${lost ? ' lost' : ''}" style="--cc:${F.col}"><span class="need">再 ${min - S.n} 張${F.cn} → ${F.name} ${pctT(finPct(min))}</span></div>`;
+        rail = `<div class="qrail one${lost ? ' lost' : ''}" style="--cc:${F.col}"><span class="need">再 ${min - S.n} 張${F.cn} → ${F.name} ${pctT(finPct(min, S.r.c))}</span></div>`;
       }
       const cut = row && (S || N[nx.m.u]) && !(S && N[nx.m.u] && S.r === N[nx.m.u].r) ? '<i class="qcut"></i>' : '';
       return `<div class="qs${rw2 && c.u === u ? ' dim' : ''}">${BoostUI.cardHTML(c, 'left', null, RoomUI.pickMode)}${rail}${cut}</div>`;
@@ -53,7 +53,7 @@ const FinUI = {
     const minus = (x, y) => { const q = y.slice(); return x.filter(v => { const i = q.indexOf(v); if (i >= 0) q.splice(i, 1); return i < 0; }); };
     for (const c in FIN_COLS) {
       const gone = minus(A[c] || [], B[c] || []), add = minus(B[c] || [], A[c] || []), F = FIN_COLS[c]; if (!gone.length && !add.length) continue;
-      const x = Math.max(0, ...gone), y = Math.max(0, ...add), px = finPct(x), py = finPct(y); if (!px && !py && y <= x) continue;
+      const x = Math.max(0, ...gone), y = Math.max(0, ...add), px = finPct(x, c), py = finPct(y, c); if (!px && !py && y <= x) continue;
       const len = add.length > gone.length && y < x ? `${F.cn}串斷成 ${add.join('＋')} 張` : `${F.cn}串 ${x}→${y} 張`;
       out.push({ ok: y > x, t: `${len}${px === py ? '' : `・${F.name} ${px ? pctT(px) : '0'}→${py ? pctT(py) : '0'}`}` });
     }
@@ -109,10 +109,10 @@ const FinUI = {
       const F = FIN_COLS[r.c]; return box(r.c, `建議插 ${CARDS[ms.find(m => m.u === r.us[r.us.length - 1]).id].name}`, `${F.cn}串最後一張，${F.name}也吃到`);
     }
     const k = CARD_COL[c.id], F = FIN_COLS[k]; if (!F) return '';
-    const r = finChains(ms).filter(q => q.c === k).sort((a, b) => b.us.length - a.us.length)[0], n = r ? r.us.length : 0, v = finPct(n), w = finPct(n + 1);
+    const r = finChains(ms).filter(q => q.c === k).sort((a, b) => b.us.length - a.us.length)[0], n = r ? r.us.length : 0, v = finPct(n, k), w = finPct(n + 1, k);
     if (n >= min) return box(k, `接上你的${F.cn}串 → ${n + 1} 張`, v === w ? `${F.name} ${pctT(v)}（已經最高）` : `${F.name} ${pctT(v)}→${pctT(w)}`);
     if (n && w) return box(k, `跟 ${CARDS[ms.find(m => m.u === r.us[0]).id].name} 連成新的一串`, `${F.name} ${pctT(w)}`);
-    return box(k, '新的一串', `再 ${min - n - 1} 張${F.cn} → ${F.name} ${pctT(finPct(min))}`);
+    return box(k, '新的一串', `再 ${min - n - 1} 張${F.cn} → ${F.name} ${pctT(finPct(min, k))}`);
   },
 
   // ---------- 戰鬥中 ----------
@@ -121,7 +121,7 @@ const FinUI = {
     if (ev.k === 'finbreak' && ev.s === Net.mySlot) { const S = finSpot(ev.s, ev.u); if (S) this.brk = { c: S.run.c, n: S.n, done: ev.n, why: ev.why, t: 0 }; }
     if (ev.k !== 'act') return;
     const m = FIN_KEY.exec(ev.key), S = m && m[3] == null && !m[4] && finSpot(ev.s, +m[1]);
-    if (S) { this.names.push({ s: ev.s, c: S.run.c, pct: finPct(S.n), t: 0 }); if (ev.s === Net.mySlot) this.brk = null; }
+    if (S) { this.names.push({ s: ev.s, c: S.run.c, pct: finPct(S.n, S.run.c), t: 0 }); if (ev.s === Net.mySlot) this.brk = null; }
   },
   update(dt) {
     for (const n of this.names) n.t += dt; this.names = this.names.filter(n => n.t < 0.6);

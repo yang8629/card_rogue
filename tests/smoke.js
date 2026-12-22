@@ -27,7 +27,8 @@ function calm(G, crack, p) {
 // 整副牌每秒傷害（跟 value.js 同算法：遊戲的 deckLap）
 const growRec = (G, slot, i) => { const p = G.W.players.find(q => q.slot === slot); if (!p) return; const R = GROW[p.char] = GROW[p.char] || []; (R[i] = R[i] || []).push(G.vm('deckLap')(slot).dps); };
 const FINISH = !!args.finish, FN = { col: { win: {}, all: {} }, len: {}, dmg: {}, offer: [0, 0] };   // --finish：打開同色成串、收尾（CFG.FINISH.on）
-const G0 = loadGame(); const finSet = G => { if (FINISH) G.CFG.FINISH.on = 1; if (args.finpct != null) G.CFG.FINISH.pct = [+args.finpct]; }; finSet(G0); const FT = G0.vm('FIN_COLS'), FCOLS = Object.keys(FT);   // --finpct=0：比例改成一個數字（0＝不出收尾）
+const G0 = loadGame(); const finSet = G => { if (FINISH) G.CFG.FINISH.on = 1; if (args.finhp) G.CFG.FINISH.hp = +args.finhp; if (args.finpct != null) for (const F of Object.values(G.vm('FIN_COLS'))) F.pct = [+args.finpct]; }; finSet(G0); const FT = G0.vm('FIN_COLS'), FCOLS = Object.keys(FT), COLOR = args.color ? FCOLS.find(k => k === args.color || FT[k].cn === args.color) : null; if (args.color && !COLOR) throw new Error('--color 只有 ' + FCOLS.map(k => FT[k].cn).join('、'));   // --color=紅：只走這一色（build.js）
+   // --finpct=0：比例改成一個數字（0＝不出收尾）
 for (const c of TEAM) if (!G0.CHARS[c]) throw new Error(`--team 沒有這個角色：${c}（有 ${Object.keys(G0.CHARS).join(',')}）`);
 // 一招的統計：每間打架的房打完幾輪、紅的層數進房後幾秒疊滿、黃一組打出最大的數字
 const CS = { combos: 0, cards: 0 }, roomLaps = [];
@@ -69,7 +70,7 @@ for (let g = 0; g < N; g++) {
     O.sellBoost = (slot, op) => { const ok = sl(slot, op); if (ok) EC.sell++; return ok; };
     O.rest = (slot, op) => { const ok = rs(slot, op); if (ok) FZ[op.v]++; return ok; }; }
   if (args.elite) for (const F of G.CFG.FLOORS) F.elites = [args.elite];
-  G.__build = BUILD ? makeBuild(G, BUILD) : G.runAuto;
+  G.__build = BUILD ? makeBuild(G, BUILD, COLOR) : G.runAuto;
   G.worldStart(TEAM.map((c, i) => ({ slot: i + 1, name: c, char: c })));
   if (GROWTH) for (const p of W.players) { growAt[p.slot] = 0; growRec(G, p.slot, 0); }
   for (const k in TELE0) delete TELE0[k];

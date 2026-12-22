@@ -555,7 +555,7 @@ const ACT_APPLY = {
     // nk：擊退等整招打完（強化的再一次、裂地；ACT_APPLY.kb）
     const extra = chainDmg(m.cb) + ev.bonus; let most = 0;
     for (const e of got) {
-      const { v, all } = finHurt(e, () => hitEnemy(e, def.dmg + extra, p.slot, Object.assign({ from }, def, extra ? { big: 1 } : null, def.push ? { kbA: a } : null, m.nk ? { kb: 0 } : null)));
+      const { v, all } = finHurt(p, e, () => hitEnemy(e, def.dmg + extra, p.slot, Object.assign({ from }, def, extra ? { big: 1 } : null, def.push ? { kbA: a } : null, m.nk ? { kb: 0 } : null)));
       most = Math.max(most, all); if (def.fin && v) finStat(p.slot, def.fin, v);
       if (def.wallDmg && e === W.boss) slamHit(e, def.wallDmg, 0, p.slot);
     }
@@ -1406,7 +1406,7 @@ function updateLobs(dt) {
     runFx(L, 'bonus', ev);
     const extra = chainDmg(o.cb) + ev.bonus;
     let most = 0;
-    for (const e of got) most = Math.max(most, finHurt(e, () => hitEnemy(e, L.dmg + extra, o.slot, Object.assign({}, L, { ignoreShield: 1, from: { x: o.x1, y: o.y1 } }, extra ? { big: 1 } : null))).all);
+    for (const e of got) most = Math.max(most, finHurt(p, e, () => hitEnemy(e, L.dmg + extra, o.slot, Object.assign({}, L, { ignoreShield: 1, from: { x: o.x1, y: o.y1 } }, extra ? { big: 1 } : null))).all);
     finGain(p, o.f, most);
     runFx(L, 'host', ev);
   }

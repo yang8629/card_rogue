@@ -4,13 +4,14 @@
 'use strict';
 const COLS = ['R', 'B', 'Y'];
 
-function makeBuild(G, mode) {
+//   color（smoke.js --color=紅|藍|黃，只在開著收尾時）：招式三選一有那色就拿那色、最長那串要是那色（分數 ×3，只有 1 張時 ×1.5），其他照分數
+function makeBuild(G, mode, color) {
   const { Run, RUN_OPS: O } = G, F = {};
   for (const k of ['deckLap', 'canBuy', 'myObj']) F[k] = G.vm(k);
   const any = L => L[Math.floor(Math.random() * L.length)];
   const top = L => L.reduce((a, b) => (b && (!a || b.v > a.v) ? b : a), null);
   // ---------- 招式牌＋強化牌 ----------
-  //   分數＝左鍵排打一輪的每秒（deckLap，強化照 CFG.BOOST.est 估）＋右鍵每秒（下面 RE 估）× 權重（右鍵流 8 倍）
+  //   分數＝左鍵排打一輪的每秒（deckLap，強化照 CFG.BOOST.est 估；開著收尾時＝單體、打 4 隻各除以開局牌組的，各算一半）＋右鍵每秒（下面 RE 估）× 權重（右鍵流 8 倍）
   const FIN = G.vm('finOn')(), V = k => G.vm(k), BRE = { again: 0.6, big: 1, quake: 1, pull: 1 / 150, fly: 2, vuln: 0.05, guard: 0.02 };
   const isB = c => c.k === 'b', ROWZ = ['left', 'right', 'bag'];
   // 右鍵每秒估值：鏟起照落地（BRE 倍率），其他右鍵＝本身的傷害＋結束那裡炸的（CFG.BOOST.burst）
@@ -41,9 +42,23 @@ function makeBuild(G, mode) {
     const defs = lap.combos.map(c => c[0].key && V('moveDef')({ slot }, c[0].key)).filter(Boolean);
     return F0(v, R, R.cd * (V('passiveOf')(p).cdMul || 1), lap, defs);
   }
+  // 打 4 隻：要打的那隻在前面 60，另外 3 隻離牠 55、平均分開；轉 8 個方向取平均，這一下打到幾隻（照遊戲的形狀判定）
+  const SIM = V('SHAPE_SIM'), PACK = { d: 60, gap: 55, r: 14 }, HITS = new Map();
+  function hitsOf(x, d) {
+    if (x.one) return 1;
+    const sh = x.shape || d.shape, D = x.shape ? x : Object.assign({}, x, { shape: sh }), R = x.range, onIt = sh === 'lob' || (d.fin && !d.rush);   // 瓶子、收尾的砸和掃：圓心就在要打的那隻身上
+    const k = [sh, R, x.r, x.arc, x.width, x.reach, x.dirs && x.dirs.join(), onIt].join('|'); if (HITS.has(k)) return HITS.get(k);
+    const at = onIt ? 0 : sh === 'circle' ? D.reach || 0 : PACK.d, p = { x: 0, y: 0, r: 16 }; let n = 0;
+    for (let t = 0; t < 8; t++) for (let i = 0; i < 4; i++) { const a = (t / 8 + i) / 3 * Math.PI * 2, o = i === 3 ? { x: at, y: 0 } : { x: at + Math.cos(a) * PACK.gap, y: Math.sin(a) * PACK.gap }; if (sh === 'lob' ? Math.hypot(o.x, o.y) < (x.r || 50) + PACK.r : SIM[sh].inside(p, D, 0, o, PACK.r)) n++; }
+    HITS.set(k, Math.max(1, n / 8)); return HITS.get(k);
+  }
+  // 單體和打 4 隻的數字差很多：各自除以開局牌組的分數再各算一半（最後乘回開局的單體，單位跟右鍵每秒一樣）
+  const BASE = {}, base = slot => BASE[slot] || (BASE[slot] = F.deckLap(slot, hitsOf)), mix = (slot, lap) => (lap.dps + lap.dps4 * base(slot).dps / base(slot).dps4) / 2;
+  const colMul = slot => { if (!color) return 1; const L = V('finChains')(V('deckOf')(slot)), n = c => Math.max(0, ...L.filter(r => r.c === c).map(r => r.us.length)), me = n(color); return me < 1 || COLS.some(c => c !== color && n(c) > me) ? 1 : me > 1 ? 3 : 1.5; };
   function bscore(slot, rows, style) {
+    if (FIN) base(slot);
     const real = Run.rows[slot]; Run.rows[slot] = rows; V('syncDeck')(slot);
-    try { const lap = F.deckLap(slot), v = lap.dps + (style === 'rmb' ? 8 : 1) * rmbEst(slot); return style === 'good' ? feed(slot, v, lap) : v; } finally { Run.rows[slot] = real; V('syncDeck')(slot); }
+    try { const lap = F.deckLap(slot, FIN ? hitsOf : null), v = (FIN ? mix(slot, lap) : lap.dps) + (style === 'rmb' ? 8 : 1) * rmbEst(slot); return (style === 'good' ? feed(slot, v, lap) : v) * colMul(slot); } finally { Run.rows[slot] = real; V('syncDeck')(slot); }
   }
   function bops(rw) {
     const ops = [], all = ROWZ.flatMap(z => rw[z]);
@@ -102,7 +117,7 @@ function makeBuild(G, mode) {
     const picks = () => { for (let k = 0; k < 40 && Run.offers[slot].length; k++) {
       const o = Run.offers[slot][0], L = o.list || [];
       let c = 0;
-      if (o.k === 'boost' || o.k === 'card') { const vs = L.map(x => barrange(slot, style, withBag(Run.rows[slot], x)).v); c = vs.indexOf(Math.max(...vs)); }
+      if (o.k === 'boost' || o.k === 'card') { const vs = L.map(x => barrange(slot, style, withBag(Run.rows[slot], x)).v); const own = o.k === 'card' && color ? L.map(x => V('CARD_COL')[x.id] === color) : null; if (own && own.some(Boolean)) own.forEach((y, i) => { if (!y) vs[i] = -1; }); c = vs.indexOf(Math.max(...vs)); }
       else if (o.k === 'relic') c = Math.floor(Math.random() * L.length);
       if (!O.pick(slot, { n: 0, c })) O.pick(slot, { n: 0, c: -1 });
     } };
@@ -143,6 +158,6 @@ function makeBuild(G, mode) {
   const play = { good: (s, p, r) => boostGood(s, p, r, 'good'), rmb: (s, p, r) => boostGood(s, p, r, 'rmb'), random: boostRandom }[mode];
   if (!play) throw new Error(`--build 只有 good、random、rmb（給的是 ${mode}）`);
   const go = slot => { const p = G.playerBySlot(slot), r = p && G.roomOf(p); if (!r || !G.roomCalm(r)) return; play(slot, p, r); Run.changed(); };
-  go.arrange = barrange; go.climb = climb; go.score = bscore; return go;
+  go.arrange = barrange; go.climb = climb; go.hitsOf = hitsOf; go.base = base; go.score = bscore; return go;
 }
 module.exports = { makeBuild };

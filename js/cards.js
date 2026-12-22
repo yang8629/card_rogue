@@ -360,14 +360,15 @@ function drawCard(p) {
 //   搭箭存的箭給下一張齊射。跑兩輪算第二輪（上一輪剩的箭會帶過來）。沒算連擊、遺物
 // 這一招打完停多久：接上的不停。換色、基本牌停 gap；一輪打完停 lapEnd，開著收尾時停 FINISH.lap（只打一張、一直重複的每下都要付）
 const stopAfter = nx => (nx.link ? 0 : !nx.last ? CFG.BOOST.gap : finOn() ? CFG.FINISH.lap : CFG.BOOST.lapEnd);
-function deckLap(slot) {
-  const q = { slot, pile: [] }, out = { dmg: 0, t: 0, n: 0, cards: 0, fin: 0, combos: [] };
-  let nock = 0, run = 0;
+//   hitsOf(招式資料)：打一群時這一下打到幾隻（電腦排牌用，tests/build.js）；有給就多算一個 dps4
+function deckLap(slot, hitsOf) {
+  const q = { slot, pile: [] }, many = B => (B ? (1 + B.quake) * (1 + B.pull * CFG.BOOST.est.pull) : 1), out = { dmg: 0, dmg4: 0, t: 0, n: 0, cards: 0, fin: 0, combos: [] };
+  let nock = 0, run = 0; const pp = finOn() ? finPoison(playerBySlot(slot)) : 0;
   for (let lap = 0, k = 0; lap < 2 && k < 400; k++) {
     const nx = drawCard(q);
     if (!nx) break;
     const d = nx.key && moveDef(q, nx.key);
-    let dmg = 0, one = 0, t = stopAfter(nx);
+    let dmg = 0, dmg4 = 0, one = 0, t = stopAfter(nx);
     if (d) {
       const hold = d.mode === 'hold', mul = (hold ? 1 + K.holdMul : 1) * (d.vuln ? CFG.STATUS.vuln.mul : 1);
       t += d.cancel + (hold ? K.holdT : 0) + (d.cd || 0);
@@ -375,20 +376,20 @@ function deckLap(slot) {
       else {
         let m = mul;
         if (hasFx(d, 'volley') && nock) { m *= 1 + K.volleyHit * nock; nock = 0; }
-        for (const x of [d, ...(d.parts || [])]) { const v = (x.dmg > 0 ? x.dmg : 0) * m; one += v + (x.poison ? x.poison * 3 : 0); dmg += v * (d.bst ? boostEst(d.bst) : 1) + (x.poison ? x.poison * 3 : 0); }
-        if (d.bst && d.bst.fly) dmg += d.dmg * d.bst.fly * CFG.BOOST.est.fly;
+        for (const x of [d, ...(d.parts || [])]) { const v = (x.dmg > 0 ? x.dmg : 0) * m; one += v + (x.poison ? x.poison * pp : 0); dmg += v * (d.bst ? boostEst(d.bst) : 1) + (x.poison ? x.poison * 3 : 0); if (hitsOf) dmg4 += (v * many(d.bst) + (x.poison ? x.poison * 3 : 0)) * hitsOf(x, d); }
+        if (d.bst && d.bst.fly) { dmg += d.dmg * d.bst.fly * CFG.BOOST.est.fly; dmg4 += d.dmg * d.bst.fly * CFG.BOOST.est.fly; }
       }
     }
     const sp = nx.card && finSpot(slot, nx.card.u);   // 收尾：這串單體傷害加總 × 比例，吃到最後一張的強化
     if (sp) {
       run = sp.i ? run + one : one;
       const F = sp.last && finDef(slot, cardOwner(q), nx.card.u, run);
-      if (F) { const v = F.dmg * (1 + F.parts.length * CFG.BOOST.again) * boostEst(F.bst) + (F.poison || 0) * 3; dmg += v; out.fin += lap ? v : 0; t += F.cancel; }
+      if (F) { const v = F.dmg * (1 + F.parts.length * CFG.BOOST.again) * boostEst(F.bst) + (F.poison || 0) * 3; dmg += v; if (hitsOf) dmg4 += (F.dmg * (1 + F.parts.length * CFG.BOOST.again) * many(F.bst) + (F.poison || 0) * 3) * hitsOf(F, F); out.fin += lap ? v : 0; t += F.cancel; }
     }
-    if (lap === 1) { out.dmg += dmg; out.t += t; out.n++; out.cards++; out.combos.push([{ key: nx.key }]); }
+    if (lap === 1) { out.dmg += dmg; out.dmg4 += dmg4; out.t += t; out.n++; out.cards++; out.combos.push([{ key: nx.key }]); }
     if (nx.last) lap++;
   }
-  out.dps = out.t > 0 ? out.dmg / out.t : 0;
+  out.dps = out.t > 0 ? out.dmg / out.t : 0; out.dps4 = out.t > 0 ? out.dmg4 / out.t : 0;
   return out;
 }
 // 招式牌＋強化牌：一下的傷害照強化估幾倍（裂地多炸一次；變大、吸引當多打到幾隻，數字是估的，只拿來比排法）

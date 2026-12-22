@@ -51,9 +51,9 @@ const CFG = {
   //   右鍵（sim.js rmbSmash）：landR 落地打一圈的基本半徑（變大、裂地照它放大）、hop 再一次每次彈起多久、rmbFly 有擊飛時拋的力道倍率、landPullT 落地吸引幾秒吸完、flipT／flipCd 撬翻王停多久、幾秒一次
   BOOST: { moves: 4, cells: 3, eat: 3, eatRmb: 6, again: 0.5, rmbMul: { digger: 2 }, quakeT: 0.4, gap: 0.25, lapEnd: 0.3, pullT: 0.8, flyV: 900, flyStun: 0.4, slamStun: 0.6, landR: 35, hop: 0.25, rmbFly: 1.4, landPullT: 0.15, flipT: 1, flipCd: 8, est: { big: 0.6, pull: 0.004, fly: 1.5 },
     burst: { r: 60, dmg: { dashslash: 26, ram: 20, leap: 24, roll: 20, repair: 16, detonate: 20 } } },
-  // 同色連成一串、打完放收尾（js/finish.js）：on 開關；min 幾張算一串、pct 2／3／4 張以上的比例（這串每一下打中最痛那隻的傷害加總 × 它）
-  //   dash／dashW 藍衝多遠、多寬；spinR 黃掃半徑；redR 紅砸的半徑（只打最近一隻）；front 最後一下沒打中怪時，打在身前多遠；near 要打的那隻死了，改打離那裡多近的一隻；lap 排尾接回排頭停幾秒（換色、基本牌照 BOOST.gap）；time 每種收尾的動作時間
-  FINISH: { on: 0, min: 2, pct: [0.25, 0.4, 0.55], dash: 160, dashW: 30, spinR: 110, redR: 50, front: 60, near: 150, lap: 0.5,
+  // 同色連成一串、打完放收尾（js/finish.js）：on 開關；min 幾張算一串（收尾的比例每色一行，在 finish.js FIN_COLS 的 pct：這串每一下打中最痛那隻的傷害加總 × 它）
+  //   dash／dashW 藍衝多遠、多寬；spinR 黃掃半徑；redR 紅砸的半徑（只打最近一隻）；front 最後一下沒打中怪時，打在身前多遠；near 要打的那隻死了，改打離那裡多近的一隻；hp 開著時怪和王的血乘幾倍；lap 排尾接回排頭停幾秒（換色、基本牌照 BOOST.gap）；time 每種收尾的動作時間
+  FINISH: { on: 0, min: 2, dash: 160, dashW: 30, spinR: 110, redR: 50, front: 60, near: 150, lap: 0.5, hp: 1,
     time: { R: { hitAt: 0.14, cancel: 0.3, dur: 0.4, hitStop: 0.08 }, B: { hitAt: 0, cancel: 0.2, dur: 0.2, hitStop: 0.05 }, Y: { hitAt: 0.12, cancel: 0.28, dur: 0.38, hitStop: 0.05 } } },
   // 角色倍率（chars.js charDmg／charHp）：dmg 左鍵牌的傷害、毒的層數、引爆每層的傷害（右鍵其他的傷害看 BOOST.rmbMul）；hp 血量上限多多少；沒寫的 ×1／+0
   CHAR: { alch: { dmg: 1.1, hp: 20 }, blade: { dmg: 1.15 }, great: { dmg: 0.89 } },

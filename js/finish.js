@@ -4,22 +4,22 @@
 'use strict';
 
 // 顏色表：加一種顏色＝這裡多一行（規則、畫面、統計都照這張表跑）
-//   cn 顏色名、name 收尾名、col 框和線、body 牌身；form 收尾的形狀（rush＝自己衝過去，其他打在這串最後一下打中的地方）、act 畫哪種動作（finish_ui.js FIN_DRAW）、icon 9×9 圖示；ids 哪些招式
+//   cn 顏色名、name 收尾名、col 框和線、body 牌身；form 收尾的形狀（rush＝自己衝過去，其他打在這串最後一下打中的地方）、act 畫哪種動作（finish_ui.js FIN_DRAW）、icon 9×9 圖示；pct 收尾是這串傷害的幾成（min 張、多 1 張、再多）；ids 哪些招式
 const FIN_COLS = {
-  R: { cn: '紅', name: '砸', col: '#E5484D', body: '#542B27', act: 'smash', form: F => ({ shape: 'ring', arc: RING, range: F.redR, one: 1 }),
+  R: { cn: '紅', name: '砸', col: '#E5484D', body: '#542B27', act: 'smash', pct: [0.35, 0.55, 0.75], form: F => ({ shape: 'ring', arc: RING, range: F.redR, one: 1 }),
     icon: ['.WWWWWWW.', '.WWWWWWW.', '...WWW...', '....W....', '....W....', 'W...W...W', '.W..W..W.', '..WWWWW..', 'WWWWWWWWW'],
-    ids: 'zap thrust stepcut upper double arcslash primer toxmine signal wrath crush wall shieldup rift aimshot bowcharge quickdraw pinshot icebreak nockcard bigwrench smite bind clamp heavy bigcharge allin spade smash dirt dspade' },
-  B: { cn: '藍', name: '衝', col: '#4FA3FF', body: '#333F4E', act: 'rush', form: F => ({ shape: 'line', range: F.dash, dist: F.dash, width: F.dashW, rush: 1 }),
+    ids: 'zap stepcut upper double arcslash primer toxmine signal wrath crush wall shieldup rift aimshot bowcharge quickdraw pinshot icebreak nockcard bigwrench smite bind clamp heavy bigcharge spade smash dirt dspade' },
+  B: { cn: '藍', name: '衝', col: '#4FA3FF', body: '#333F4E', act: 'rush', pct: [0.25, 0.4, 0.55], form: F => ({ shape: 'line', range: F.dash, dist: F.dash, width: F.dashW, rush: 1 }),
     icon: ['WW...WW..', '.WW...WW.', '..WW...WW', '...WW...W', '..WW...WW', '.WW...WW.', 'WW...WW..'],
-    ids: 'pounce chasecut parry swat loadcut knife chaseknife pullvial charge chasebash shove loadbash backshot chaseshot loadshot frostring ward callwr loadstaff gchase gload trench cspade lspade' },
-  Y: { cn: '黃', name: '掃', col: '#FFC93D', body: '#5A4723', act: 'spin', form: F => ({ shape: 'ring', arc: RING, range: F.spinR }),
+    ids: 'pounce chasecut parry swat loadcut knife chaseknife pullvial charge chasebash shove loadbash backshot chaseshot loadshot frostring ward callwr loadstaff gchase gload trench cspade lspade allin' },
+  Y: { cn: '黃', name: '掃', col: '#FFC93D', body: '#5A4723', act: 'spin', pct: [0.25, 0.4, 0.55], form: F => ({ shape: 'ring', arc: RING, range: F.spinR }),
     icon: ['..WWWWW..', '.WW...WW.', 'WW.....W.', 'W.......W', 'W.......W', 'WW.....WW', '.WW...WW.', '..WWW.WWW', '.....WWW.'],
-    ids: 'storm whirl toss flurry relay bigvial fog plague maul spinshield call scatter twinshot volley icebloom frost icicle relayshot scan judge sanct tricut quake stomp swing pitdig pitline' },
+    ids: 'storm whirl toss flurry relay bigvial fog plague maul spinshield call scatter twinshot volley icebloom frost icicle relayshot scan judge sanct tricut quake stomp swing pitdig pitline thrust' },
 };
 const CARD_COL = {};   // 招式 → 顏色；基本牌沒有
 for (const c in FIN_COLS) for (const id of FIN_COLS[c].ids.split(' ')) CARD_COL[id] = c;
 const finOn = () => !!CFG.FINISH.on;
-const finPct = n => (n < CFG.FINISH.min ? 0 : CFG.FINISH.pct[Math.min(n - CFG.FINISH.min, CFG.FINISH.pct.length - 1)]);
+const finPct = (n, c) => { const P = FIN_COLS[c].pct; return n < CFG.FINISH.min ? 0 : P[Math.min(n - CFG.FINISH.min, P.length - 1)]; };
 
 // 招式照順序排好 → 串：[{ c 顏色, us: [招式編號…] }]，只列夠長的。排尾不接回排頭
 const finRuns = moves => finChains(moves).filter(x => x.us.length >= CFG.FINISH.min);
@@ -47,8 +47,8 @@ const finShape = c => Object.assign(FIN_COLS[c].form(CFG.FINISH), CFG.FINISH.tim
 // 這串最後一張 u 的收尾；sum＝加總的傷害
 function finDef(slot, ch, u, sum) {
   const s = finSpot(slot, u); if (!s || !s.last) return null;
-  if (!finPct(s.n)) return null;   // 比例 0＝不出收尾（量「沒有收尾」用）
-  const last = cardDef(findCard(slot, u), ch), d = Object.assign(finShape(s.run.c), { fin: s.run.c, dmg: Math.round((sum || 0) * finPct(s.n)), heavy: 1, noStr: 1, tr: [], fx: [], parts: [] });
+  if (!finPct(s.n, s.run.c)) return null;   // 比例 0＝不出收尾（量「沒有收尾」用）
+  const last = cardDef(findCard(slot, u), ch), d = Object.assign(finShape(s.run.c), { fin: s.run.c, dmg: Math.round((sum || 0) * finPct(s.n, s.run.c)), heavy: 1, noStr: 1, tr: [], fx: [], parts: [] });
   for (const f of FIN_STATUS) if (last[f]) d[f] = last[f];
   return boostDef(d, boostsOf(slot, u));
 }
@@ -122,9 +122,10 @@ function finRushEnd(p, act) {
 }
 
 // ---------- 房主：記每一串打了多少 ----------
-//   一下＝打中最痛那隻的傷害；上的毒照「之後總共會多扣多少」算進去（n 層總共扣 n＋(n−1)＋…＋1）。裂地晚炸的不算
-const poisonAll = n => n * (n + 1) / 2;
-function finHurt(e, hit) { const n = e.poison || 0, v = hit(); return { v, all: v + Math.max(0, poisonAll(e.poison || 0) - poisonAll(n)) }; }
+//   一下＝打中最痛那隻的傷害；上的毒＝上了幾層 × 右鍵引爆每層的傷害。裂地晚炸的不算
+const finPoison = p => { const D = moveDef(p, 'rmb'); return D && D.kind === 'detonate' ? D.per : 0; };   // 一層毒算多少＝右鍵引爆每層的傷害
+const finHp = () => (finOn() ? CFG.FINISH.hp : 1);   // 怪和王的血倍率（只有開著時）
+function finHurt(p, e, hit) { const n = e.poison || 0, v = hit(); return { v, all: v + Math.max(0, (e.poison || 0) - n) * finPoison(p) }; }
 function finGain(p, id, v) {
   if (!id || !finOn()) return;
   const S = p.finS = p.finS || {}; (S[id] = S[id] || { sum: 0 }).sum += v;

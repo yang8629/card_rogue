@@ -27,13 +27,13 @@ const text = s => p.evaluate(s => [...document.querySelectorAll(s)].map(e => e.i
 
 if (want.includes('deck') || want.includes('offer')) {
   await open();
-  await p.evaluate(() => { ROW('thrust zap+vuln@1 upper+quake@2 dagger pounce chasecut+fast@1 whirl'); Run.rows[1].cap = 5; Run.rows[1].bag = [makeCard('flurry'), makeBoost('quake', 1), makeBoost('again', 2), makeBoost('quake', 2)]; Run.changed(); });
+  await p.evaluate(() => { ROW('stepcut zap+vuln@1 upper+quake@2 dagger pounce chasecut+fast@1 whirl'); Run.rows[1].cap = 5; Run.rows[1].bag = [makeCard('flurry'), makeBoost('quake', 1), makeBoost('again', 2), makeBoost('quake', 2)]; Run.changed(); });
 }
 if (want.includes('deck')) {
   await p.keyboard.press('Tab'); await wait(500);
   const B = await box('#panel .ov-bag'), clip = { x: B.x, y: B.y, width: Math.min(B.width, 1440 - B.x), height: Math.min(B.height, 620) };
   await shot('deck', clip);
-  const T = await text('#panel .qfin'); ok('牌組：收尾牌子', T.length === 2 && T[0].includes('砸 40%') && T[1].includes('衝 25%'), T.join('｜'));
+  const T = await text('#panel .qfin'); ok('牌組：收尾牌子', T.length === 2 && T[0].includes('砸 55%') && T[1].includes('衝 25%'), T.join('｜'));
   ok('牌組：差一張的寫還要幾張', (await text('#panel .need')).join() === '再 1 張黃 → 掃 25%', (await text('#panel .need')).join());
   ok('牌組：沒有左右色條', await p.evaluate(() => !document.querySelector('#panel .bc .be')));
   const at = async (sel, n = 0, fx = 0.5, fy = 0.4) => p.evaluate((sel, n, fx, fy) => { const r = document.querySelectorAll(sel)[n].getBoundingClientRect(); return [r.x + r.width * fx, r.y + r.height * fy]; }, sel, n, fx, fy);
@@ -45,7 +45,7 @@ if (want.includes('deck')) {
   };
   const L = '#panel [data-zone="left"] .bc', G = '#panel .bbag .bc';
   let s = await drag(await at(G, 0), await at(L, 6, 0.95), 'join'); ok('拖牌：接上寫變好', s === '黃串 1→2 張・掃 0→25%', s);
-  s = await drag(await at(L, 3), await at(L, 1, 0.05), 'cut'); ok('拖牌：斷開寫變差', s.includes('紅串斷成') && s.includes('砸 40%→25%'), s);
+  s = await drag(await at(L, 3), await at(L, 1, 0.05), 'cut'); ok('拖牌：斷開寫變差', s.includes('紅串斷成') && s.includes('砸 55%→35%'), s);
   s = await drag(await at(G, 2), await at(L, 2), 'boost'); ok('拖強化：串尾寫收尾也吃到', s === '插在 上挑・紅串最後一張：砸也吃到', s);
   s = await drag(await at(G, 2), await at(L, 0)); ok('拖強化：串中間寫收尾吃不到', s.includes('收尾吃不到'), s);
   s = await drag(await at(G, 2), await at('#panel .bbag .bcards', 0, 0.9, 0.5)); ok('拖強化：放回備用', s === '放回備用', s);
@@ -56,14 +56,14 @@ if (want.includes('deck')) {
   await drag(await at(G, 0), await at(L, 6, 0.95), null, true); ok('放開：招式接上黃串', (await text('#panel .qfin')).some(t => t.includes('掃 25%')), (await text('#panel .qfin')).join('｜'));
   const nb = await p.evaluate(() => Run.rows[1].bag.map(c => c.id + (c.lv || '')).join()); const q2 = await p.evaluate(() => Run.rows[1].bag.map((c, i) => [c, i]).filter(([c]) => c.id === 'quake' && c.lv === 2).map(x => x[1]));
   await drag(await at(G, q2[0]), await at(G, q2[1]), null, true); ok('同名同級疊上去：直接合成', await p.evaluate(() => Run.rows[1].bag.some(c => c.id === 'quake' && c.lv === 3)), nb);
-  await p.evaluate(() => { ROW('zap thrust upper double stepcut arcslash zap+again@1 whirl storm toss dagger'); Run.changed(); }); await wait(200); await shot('wrap', clip);
+  await p.evaluate(() => { ROW('zap stepcut upper double stepcut arcslash zap+again@1 whirl storm toss dagger'); Run.changed(); }); await wait(200); await shot('wrap', clip);
   ok('牌組：一串跨行有接續記號、牌子只有一個', await p.evaluate(() => document.querySelectorAll('#panel .qrail.wrap').length === 1 && document.querySelectorAll('#panel .qfin').length === 2));
   await p.keyboard.press('Escape'); await wait(200);
 }
 if (want.includes('offer')) {
-  await p.evaluate(() => { ROW('thrust zap+vuln@1 upper+quake@2 dagger pounce chasecut+fast@1 whirl'); Run.offers[1] = [{ k: 'card', list: ['double', 'parry', 'storm'].map(makeCard) }]; Run.changed(); RoomUI.open(null); }); await wait(600);
+  await p.evaluate(() => { ROW('stepcut zap+vuln@1 upper+quake@2 dagger pounce chasecut+fast@1 whirl'); Run.offers[1] = [{ k: 'card', list: ['double', 'parry', 'storm'].map(makeCard) }]; Run.changed(); RoomUI.open(null); }); await wait(600);
   await shot('offer', { x: 0, y: 0, width: 1440, height: 760 }); const T = await text('#panel .otag');
-  ok('三選一：石板寫接上會怎樣', T[0] === '接上你的紅串 → 4 張 砸 40%→55%' && T[1] === '接上你的藍串 → 3 張 衝 25%→40%' && T[2].startsWith('跟 迴旋 連成新的一串'), T.join('｜'));
+  ok('三選一：石板寫接上會怎樣', T[0] === '接上你的紅串 → 4 張 砸 55%→75%' && T[1] === '接上你的藍串 → 3 張 衝 25%→40%' && T[2].startsWith('跟 迴旋 連成新的一串'), T.join('｜'));
   await p.evaluate(() => { Run.offers[1] = [{ k: 'boost', list: ['again', 'big', 'fly'].map(id => makeBoost(id, 1)) }]; Run.changed(); }); await wait(300); await shot('offerb', { x: 0, y: 0, width: 720, height: 760 });
   await p.evaluate(() => { Run.offers[1] = []; const r = Run.rooms.find(x => x.kind === 'rest'), s = Run.rooms.find(x => x.kind === 'shop'); if (r) enterRoom(playerBySlot(1), r.id, null); RoomUI.open('rest'); }); await wait(400); await shot('rest', { x: 0, y: 0, width: 720, height: 760 });
   await p.evaluate(() => { const s = Run.rooms.find(x => x.kind === 'shop'); if (s) { Run.shops[s.id] = Run.shops[s.id] || makeShop(); if (Run.shops[s.id].goods[1].some(x => x && x.k === 'dye')) Run.shops[s.id] = makeShop(); enterRoom(playerBySlot(1), s.id, null); Run.gold[1] = 300; RoomUI.open('shop'); } }); await wait(400); await shot('shop', { x: 0, y: 0, width: 720, height: 760 });
@@ -88,11 +88,11 @@ if (want.includes('fight')) {
     fs.writeFileSync(path.join(OUT, `fin_${name}.png`), Buffer.from(o.img.split(',')[1], 'base64')); return o.v;
   };
   const FO = [[70, 0], [150, 30]];
-  let r = await run('fight_mid', ['thrust thrust upper dagger pounce', FO], 'until(p => p.strk && p.strk.next === 2 && p.act); return FinUI.state(playerBySlot(1), null)'); ok('戰鬥：打到第 2 張，第 1 顆亮、第 2 顆框起來', r.done === 1 && r.cur === 1 && r.n === 3, JSON.stringify(r));
+  let r = await run('fight_mid', ['stepcut stepcut upper dagger pounce', FO], 'until(p => p.strk && p.strk.next === 2 && p.act); return FinUI.state(playerBySlot(1), null)'); ok('戰鬥：打到第 2 張，第 1 顆亮、第 2 顆框起來', r.done === 1 && r.cur === 1 && r.n === 3, JSON.stringify(r));
   r = await run('fight_ready', null, 'until(p => (p.finQ || []).length); return FinUI.state(playerBySlot(1), null)'); ok('戰鬥：最後一張，全亮', r.ready === 1 && r.done === 3, JSON.stringify(r));
-  r = await run('fight_break', ['thrust thrust upper dagger', FO], 'until(p => p.strk && p.strk.next === 2); until(p => FinUI.brk && FinUI.brk.t > 0.15, false); return FinUI.brk && FinUI.brk.why'); ok('戰鬥：停手斷了，寫停太久', r === '停太久', String(r));
+  r = await run('fight_break', ['stepcut stepcut upper dagger', FO], 'until(p => p.strk && p.strk.next === 2); until(p => FinUI.brk && FinUI.brk.t > 0.15, false); return FinUI.brk && FinUI.brk.why'); ok('戰鬥：停手斷了，寫停太久', r === '停太久', String(r));
   const HIT = "until(p => p.act && /^f/.test(p.act.key)); step(2);", H2 = "Input.lmb = Input.down = false; for (let i = 0; i < 40; i++) { step(1); const a = Fx.anims.find(a => /^f/.test(a.key)), d = a && moveDef(playerBySlot(1), a.key); if (a && a.t >= (d.rush ? d.dur + 0.01 : d.hitAt + 0.05)) break; } return (W.stats[1].fin || {}).n;";
-  for (const [k, row, fo, dx] of [['R', 'thrust thrust upper dagger', FO, 40], ['B', 'pounce swat dagger', [[60, 0], [130, 8], [100, 90]], 60], ['Y', 'whirl storm whirl storm dagger', [[70, 0], [-20, 60], [60, -70]], 40]]) { await run(`${k}0`, [row, fo], HIT, dx); const n = await run(`${k}1`, null, H2, dx); ok(`收尾 ${k}：有出、有打中`, n >= 1 && await p.evaluate(k => (W.stats[1].fin[k] || 0) > 0, k), String(n)); }
+  for (const [k, row, fo, dx] of [['R', 'stepcut stepcut upper dagger', FO, 40], ['B', 'pounce swat dagger', [[60, 0], [130, 8], [100, 90]], 60], ['Y', 'whirl storm whirl storm dagger', [[70, 0], [-20, 60], [60, -70]], 40]]) { await run(`${k}0`, [row, fo], HIT, dx); const n = await run(`${k}1`, null, H2, dx); ok(`收尾 ${k}：有出、有打中`, n >= 1 && await p.evaluate(k => (W.stats[1].fin[k] || 0) > 0, k), String(n)); }
   await p.close();
   for (const [ch, row] of [['guard', 'wrath crush'], ['digger', 'spade smash'], ['medic', 'smite bind'], ['gunner', 'aimshot aimshot'], ['alch', 'primer primer']]) {   // 鈍器、遠程的砸
     await prep(ch); const rr = await p.evaluate(r => `${r} ${CHARS[playerBySlot(1).char].basic}`, row), far = ch === 'gunner' || ch === 'alch';
