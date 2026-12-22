@@ -9,7 +9,7 @@
 const RELICS = {
   sidestep: { name: '閃身', col: '#6bff8f', text: () => '衝刺跳過下一張' },
   finale: { name: '壓軸', col: '#ffd84d', text: () => `每輪最後一張範圍 ×${CFG.CARD.big}` },
-  riposte: { name: '反擊架式', col: '#ff8a3d', text: () => `被打中時，下一張加格擋：${TRAITS.parry.text()}` },
+  riposte: { name: '反擊架式', col: '#ff8a3d', text: () => `被打中：下一張加格擋（${TRAITS.parry.text()}）` },
   twin: { name: '雙起手', col: '#ff9ec8', text: () => '每輪第一張出兩次' },
   recall: { name: '歸位', col: '#f0e090', text: () => '按右鍵後回第一張' },
   coffin: { name: '厚棺', col: '#c8b898', stat: { hp: 25 }, text: () => '血量上限 +25' },

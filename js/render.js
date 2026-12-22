@@ -153,7 +153,7 @@ const Fx = {
       case 'load': if (ev.s === me) this.num({ x: ev.x, y: ev.y - 56, v: `蓄右鍵 ${ev.n}`, c: TRAITS.load.col, life: 0.5 }); break;
       case 'nock': if (ev.s === me) this.num({ x: ev.x, y: ev.y - 56, v: `搭箭 ${ev.n}`, c: TRAITS.nock.col, life: 0.5 }); break;
       case 'purge': if (ev.s === me) this.num({ x: ev.x, y: ev.y - 56, v: '連擊清空', c: TRAITS.purge.col, life: 0.7 }); break;
-      case 'die': PFX.add('die', ev.x, ev.y); this.endT = Math.max(this.endT, 0.5); if (ev.big) this.shake = Math.max(this.shake, 4); break;
+      case 'die': if (!ev.boom) PFX.add('die', ev.x, ev.y); this.endT = Math.max(this.endT, 0.5); if (ev.big) this.shake = Math.max(this.shake, 4); break;
       case 'block': this.block(ev.x, ev.y); break;
       case 'firm': steadyHit.set(ev.id, performance.now() / 1000); break;
       case 'stone': this.burst(ev.x, ev.y, 14, '#b8a890', 200, 0.45, 4); this.ring(ev.x, ev.y, 10, 50, 0.3, '#cdbb9c', 4); this.shake = Math.max(this.shake, 3); break;
@@ -1482,7 +1482,7 @@ function drawSteady(ctx, e, v, top) {
 }
 // 破綻記號：怪能被爆擊的時候頭上一道白月牙（跟爆擊數字後面那道同一種）；王放在圖框頂上、×1.5
 const GAP_MARK = { len: 24, thick: 6, up: 14, upTags: 30, boss: 1.5, bob: 2, bobT: 0.6, blinkAt: 0.3, blink: 0.08 };
-const gapSeen = new Map();
+const gapSeen = new Map(), gapAt = new Map();   // gapAt：怪的 id → 記號在牠腳上面多高（notice_fx.js 的「盾開了」放在它上面）
 function drawGapMark(ctx, e, v, top, nTags) {
   const K = GAP_MARK, key = e.type + e.id, gap = gapOf(e), now = performance.now() / 1000;
   if (!gap) { gapSeen.delete(key); return; }
@@ -1490,6 +1490,7 @@ function drawGapMark(ctx, e, v, top, nTags) {
   if (gap.left < K.blinkAt && Math.floor(now / K.blink) % 2) return;
   const G = 1 / CFG.VIEW.worldPx, boss = e.type === 'boss', sc = boss ? K.boss : 1, t = now - gapSeen.get(key);
   const y = (boss ? v.y - bossTop(e) : top + 4 - (nTags ? K.upTags : K.up) * G) + Math.sin(t / K.bobT * Math.PI * 2) * K.bob * G;
+  gapAt.set(e.id, v.y - y);
   ctx.save(); ctx.translate(v.x, y); ctx.scale(sc * popScale(t), sc * popScale(t));
   moonPath(ctx, K.len * G, K.thick * G); ctx.lineJoin = 'round'; ctx.lineWidth = 2 * G; ctx.strokeStyle = '#0a0705'; ctx.stroke(); ctx.fillStyle = '#ffffff'; ctx.fill();
   ctx.restore();
@@ -1905,12 +1906,12 @@ function drawBigMap(cv, view) {
   for (const r of mapRooms()) { const m = roomMid(r), p = toMap(m.x, m.y); drawRoomIcon(ctx, r, p.x, p.y, 10); }
   // 能過去的房間一對腳印（有圖示的畫在圖示下面）；指著的那間一塊小牌：點一下過去，或不能去的原因
   const icon = r => ROOM_ICON[r.kind] && !(roomDone(r, Net.mySlot) && ROOM_KINDS[r.kind].fight && r.kind !== 'boss');
-  for (const id of view.go) { const r = Run.rooms[id], m = roomMid(r), p = toMap(m.x, m.y); drawStep(ctx, p.x, p.y + (icon(r) ? 26 : 0), 2); }
+  for (const id of view.go) { const r = Run.rooms[id], m = roomMid(r), p = toMap(m.x, m.y); drawStep(ctx, p.x, p.y + (icon(r) ? 28 : 0), 2); }
   drawMapPeople(ctx, toMap, 5, true);
   if (H) {
     const m = roomMid(H), p = toMap(m.x, m.y);
     if (!can) mapEdge(ctx, H, M, toMap, k, i0, j0);
-    mapTag(ctx, p.x, p.y + (H.seen ? 52 : 34), can ? '點一下過去' : H.id === (myRoom() || {}).id ? '你在這裡' : H.seen ? '還沒打完，進不去' : '沒去過：要走進門', can, cv.width / d, cv.height / d);
+    mapTag(ctx, p.x, p.y + (H.seen ? 56 : 34), can ? '點一下過去' : H.id === (myRoom() || {}).id ? '你在這裡' : H.seen ? '還沒打完，進不去' : '沒去過：要走進門', can, cv.width / d, cv.height / d);
   }
 }
 // 不能去的那間：框變亮。沒去過的是虛線框，去過的沿著地板的邊

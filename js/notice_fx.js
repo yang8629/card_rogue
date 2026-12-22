@@ -4,7 +4,7 @@
 
 const Notice = {
   shield: [], hurts: [], blasts: [], red: new Map(), last: new Map(), bumped: false,   // shield { e 怪的 id, x, y, a, r, open, t }；hurts 自己頭上的字；red 剛打到我的怪 → 還要紅幾秒；bumped 正面打過盾（第一次教）
-  reset() { this.shield = []; this.hurts = []; this.blasts = []; this.red.clear(); this.last.clear(); },
+  reset() { this.shield = []; this.hurts = []; this.blasts = []; this.red.clear(); this.last.clear(); gapAt.clear(); },
   add(ev) {
     if (ev.k === 'block' && ev.e != null) {
       if (ev.s === Net.mySlot) this.bumped = true;
@@ -35,11 +35,12 @@ function wordLine(ctx, x, y, L, al = 1) {
   L.forEach((q, i) => { ctx.font = f(q); ctx.lineWidth = Math.max(2, q.h / 5) * G; ctx.strokeText(q.t, cx, 0); ctx.fillStyle = q.c; ctx.fillText(q.t, cx, 0); cx += w[i] + gap; });
   ctx.restore();
 }
-// ---------- 盾兵：同一個位置（盾面前、胸口高）跳兩種字：「擋住」灰 11 格／「盾開了」骨白 13 格（取代金圈、「破盾！」）；開的時候加 8 顆木屑。k 0→1 往上飄 8 格 ----------
+// ---------- 盾兵：「擋住」灰 11 格在盾面前、胸口高；「盾開了」骨白 13 格在頭上破綻記號的上面 4 格（貼身打才不蓋到自己的臉），盾面前 8 顆木屑。k 0→1 往上飄 8 格 ----------
 function drawShieldWord(ctx, e, v, open, k) {
   const G = 1 / CFG.VIEW.worldPx, x = v.x + Math.cos(e.a) * (e.r + (open ? 26 : 16) * G), y = v.y + Math.sin(e.a) * e.r;
   if (open && k < 0.6) for (let i = 0; i < 8; i++) { const a = e.a + (hash2(i, 1, e.id) - 0.5) * 2.4, u = k / 0.6, d = (6 + 20 * hash2(i, 2, e.id)) * G * (1 - (1 - u) ** 2); bluntBit(ctx, x + Math.cos(a) * d, y + Math.sin(a) * d, 8 + Math.sin(Math.PI * u) * 10, u < 0.75 ? 3 : 2, i % 2 ? '#8a5a34' : '#5a3a22'); }
-  wordLine(ctx, x, y - (28 + 8 * k) * G, [open ? { t: '盾開了', h: 13, c: '#f3e6cc' } : { t: '擋住', h: 11, c: '#b1a8a1' }], k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4);
+  const e1 = open && enemyById(e.id), at = e1 ? viewPos(e1) : v;   // 月牙中心往上約 8 格；記號的高度沒有壓扁，換成地面座標要除 tilt
+  wordLine(ctx, open ? at.x : x, open ? at.y - ((gapAt.get(e.id) || e.r + 40 * G) + (8 + 4 + 8 * k) * G) / CFG.VIEW.tilt : y - (28 + 8 * k) * G, [open ? { t: '盾開了', h: 13, c: '#f3e6cc' } : { t: '擋住', h: 11, c: '#b1a8a1' }], k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4);
 }
 const HURT_C = '#ff3c5a';
 // 自己被打：名字骨白 9 格＋數字危險紅 15 格；k 0→1 往上飄 14 格、後 40% 淡掉
@@ -54,9 +55,9 @@ function drawBlast(ctx, x, y, r, t, id = 0) {
   if (t < 0.5) for (let i = 0; i < 12; i++) { const a = i * TAU / 12 + h(i, 2), k = t / 0.5, d = r * (0.35 + 0.6 * h(i, 3)) * (1 - (1 - k) ** 2); bluntBit(ctx, x + Math.cos(a) * d, y + Math.sin(a) * d, Math.sin(Math.PI * k) * (14 + 10 * h(i, 4)), k < 0.75 ? 3 : 2, i % 3 ? L.body : L.dark); }
 }
 // ---------- 地圖 ----------
-// 能傳送過去的房間中間畫腳印（有圖示的畫在圖示下面 26 點；打完的戰鬥房本來是空的）
-const PX_STEP = ['XXX......', 'XXX......', 'XXX..XXX.', '.X...XXX.', 'XX...XXX.', '......X..', '.....XX..'];
-function drawStep(ctx, x, y, k, c = '#f3e6cc', al = 0.75) { ctx.save(); ctx.globalAlpha = al; ctx.fillStyle = c; PX_STEP.forEach((r, j) => [...r].forEach((q, i) => { if (q === 'X') ctx.fillRect(Math.round(x) + (i - 4) * k, Math.round(y) + (j - 3) * k, k, k); })); ctx.restore(); }
+// 能傳送過去的房間中間畫腳印（有圖示的畫在圖示下面 28 點；打完的戰鬥房本來是空的）
+const PX_STEP = ['.XX.......', 'XXXX......', 'XXXX......', 'XXXX..XX..', '.XX..XXXX.', '.....XXXX.', '.XX..XXXX.', '.XX...XX..', '..........', '......XX..', '......XX..'];
+function drawStep(ctx, x, y, k, c = '#f3e6cc', al = 0.75) { ctx.save(); ctx.globalAlpha = al; ctx.fillStyle = c; PX_STEP.forEach((r, j) => [...r].forEach((q, i) => { if (q === 'X') ctx.fillRect(Math.round(x + (i - 4.5) * k), Math.round(y + (j - 5.5) * k), k, k); })); ctx.restore(); }
 // 滑鼠指著的那間下面一塊石板小牌：能去＝燭光金字，不能去＝次要灰字
 //   W、H：畫布大小，牌子不超出去
 function mapTag(ctx, x, y, t, ok, W, H) {

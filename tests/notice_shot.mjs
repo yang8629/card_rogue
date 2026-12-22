@@ -38,7 +38,7 @@ await tip('tip_offer', '#panel .ov-stage .pick [data-info]', 1);
 ok('說明：面板重畫就收掉', await p.evaluate(() => { RoomUI.refresh(); return !document.getElementById('ltip'); }));   // 同一步看：滑鼠還停在那張上，瀏覽器馬上又會叫它出來
 await over('#panel .ov-stage .pick [data-info]', 0); await p.evaluate(() => RoomUI.close()); ok('說明：關面板就收掉', await p.evaluate(() => !document.getElementById('ltip')));
 await p.evaluate(() => { Run.offers[1] = []; const r = Run.rooms.find(x => x.kind === 'shop'); Run.gold[1] = 300; enterRoom(playerBySlot(1), r.id, null); RoomUI.open('shop'); }); await wait(600);
-const n = await p.evaluate(() => document.querySelectorAll('#panel .ov-stage [data-info]').length); await tip('tip_shop_top', '#panel .ov-stage [data-info]', 0); await tip('tip_shop_low', '#panel .ov-stage [data-info]', n - 1);
+await p.evaluate(() => { Run.shops[myRoom().id].wares.push({ k: 'relic', id: 'riposte', cost: 45 }); RoomUI.refresh(); }); const n = await p.evaluate(() => document.querySelectorAll('#panel .ov-stage [data-info]').length); await tip('tip_shop_top', '#panel .ov-stage [data-info]', 0); await tip('tip_shop_low', '#panel .ov-stage [data-info]', n - 1);
 
 // 3. 地圖
 await p.evaluate(() => { RoomUI.close(); const me = playerBySlot(1); enterRoom(me, 0, null); const near = Object.values(Run.rooms[0].doors).map(i => Run.rooms[i]); near.forEach(r => { r.known = 1; }); Object.assign(near[0], { seen: 1, cleared: 1 }); Object.values(near[0].doors).forEach(i => { Run.rooms[i].known = 1; }); window.VIS = near[0].id; RoomUI.open('map'); }); await wait(500);

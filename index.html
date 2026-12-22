@@ -304,6 +304,7 @@
   .bc.m.fc .nm, .card.fc .c-name { color: #fff6e6; text-shadow: 1px 1px 0 #0a0705; }
   .card.fc .c-shape, .card.fc .c-feel { color: #cbbeb3; }   /* 有顏色的底上，次要灰看不清 */
   .card.fc { background: var(--cb); box-shadow: inset 0 0 0 3px var(--cc), inset 5px 5px 0 rgba(255,255,255,.1); }
+  .pick:hover > .card.fc[data-pick], .ware:hover > .card.fc[data-buy]:not(.dis), .slotw:hover > .card.fc.pickable { box-shadow: inset 0 0 0 3px var(--cc), inset 5px 5px 0 rgba(255,255,255,.1); }   /* 停著只往上浮，自己的顏色框不變 */
   .finrow .bcards { gap: 34px 10px; padding: 2px 0 26px; }
   .qs { position: relative; flex: none; width: 104px; } .qs.dim .bc { opacity: .3; }
   .qs:has(> .bc.up)::before, .qs:has(> .bc.mg)::before { content: ''; position: absolute; left: -3px; right: -3px; top: -3px; height: 134px; box-shadow: inset 0 0 0 2px #ff8a3d; pointer-events: none; }
@@ -330,7 +331,7 @@
   .ov-bag.bmode .hand-title { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; text-align: left; font-size: 13px; font-weight: 900; color: #f3e6cc; letter-spacing: 1px; white-space: nowrap; }
   .ov-bag.bmode .hand-title b { font-size: 16px; color: #f3e6cc; } .ov-bag.bmode .hand-title small { margin: 0; font-size: 12px; font-weight: 500; color: #9e9287; letter-spacing: 0; }
   .ov-bag.bmode .hand-title .hint { margin: 0; font-size: 12px; font-weight: 700; color: #ffd84d; letter-spacing: 0; }
-  .bhow { margin: -2px 0 8px; font-size: 12px; color: #9e9287; line-height: 1.5; } .bhow span { white-space: nowrap; } .bhow i { font-style: normal; color: #4a3e32; margin: 0 6px; }
+  .bhow { margin: -2px 0 8px; font-size: 12px; color: #9e9287; line-height: 1.5; } .bhow { overflow: hidden; } .bhow > div { margin-left: -15px; } .bhow span { display: inline-block; white-space: nowrap; } .bhow span::before { content: '|'; display: inline-block; width: 15px; text-align: center; color: #4a3e32; }   /* 分隔線在每句前面，折行時行首那條切掉 */
   .bcells { display: inline-flex; gap: 3px; margin: 0 2px 0 4px; } .bcells i { width: 10px; height: 10px; background: #16100c; box-shadow: inset 1px 1px 0 #0a0705, inset -1px -1px 0 #4a3e32; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
   .bcells i.on { background: #ff8a3d; box-shadow: none; }
   .brow[data-zone="left"] { margin-bottom: 14px; }
@@ -435,7 +436,7 @@
   .pick > .key { opacity: 0.7; margin-top: auto; }   /* 數字鍵排同一條線（照最高的那塊石板） */
   .picks + .btn { min-width: 150px; margin-top: 4px; }
   .btn.on { box-shadow: inset 0 0 0 3px var(--gold); }
-  .shop-ops { display: flex; gap: 10px; align-items: center; } .shop-ops .why { font-size: 13px; color: #e5484d; }
+  .shop-ops { display: flex; gap: 10px; align-items: center; } .shop-ops .why { font-size: 13px; color: #9e9287; } .shop-ops .btn { white-space: nowrap; }
   .altar { display: flex; align-items: center; gap: 16px; }
   .slot { display: flex; flex-direction: column; align-items: center; gap: 8px; } .slot[data-aslot] .card[data-card] { cursor: grab; } .slot.hot { outline: 2px dashed #f3e6cc; outline-offset: 4px; }   /* 融合台：拖牌經過的那一格 */
   .s-label { font-size: 18px; font-weight: 900; color: #fff; text-align: center; letter-spacing: 2px; } .s-label small { display: block; font-size: 12px; color: var(--dim); letter-spacing: 0; font-weight: 700; }

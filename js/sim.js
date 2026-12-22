@@ -275,13 +275,14 @@ function rmbSmash(p, R0, e, P, other, wall, a, pin) {
     if (R0.pushUp) for (const o of first) if (live(o) && o !== W.boss && !o.held) launchFoe(o, a, { by: slot, dmg, grp, chain: R0.chainUp });
   });
 }
-function checkDeath(e) {
+// boom：爆屍自己炸掉的（畫面不放一般死亡的白煙）
+function checkDeath(e, boom) {
   if (e.hp > 0 || e.dead || e === W.boss) return;
   if (e.dummy) return dummyReset(e);
   e.dead = true;
   if (e.xp) gainXp(e.xp);
   for (const m of W.enemies) if (m.from === e.id && !m.dead) { m.hp = 0; checkDeath(m); }   // 精英死了，牠生的一起死
-  emitFx({ k: 'die', x: Math.round(e.x), y: Math.round(e.y), big: e.r > 14 ? 1 : 0 });
+  emitFx({ k: 'die', x: Math.round(e.x), y: Math.round(e.y), big: e.r > 14 ? 1 : 0, boom });
 }
 
 const passiveOf = p => CHARS[p.char].passive || {};
@@ -1460,7 +1461,7 @@ function updateTele(dt) {
     if (c.boom) {
       const e = W.enemies.find(x => x.id === c.boom);
       if (!e || e.dead) continue;
-      e.hp = 0; checkDeath(e);
+      e.hp = 0; checkDeath(e, 1);
       for (const o of allEnemies()) if (o !== e && Math.hypot(o.x - c.x, o.y - c.y) < c.r + o.r) hitEnemy(o, ENEMIES.bomber.friendly, 0, { ignoreShield: 1 });
     }
     const src = c.src ? enemyById(c.src) : W.boss, by = c.by || foeKind(src);

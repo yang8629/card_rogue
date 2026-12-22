@@ -210,7 +210,7 @@ const RoomUI = {
     const sub = '點去過的房間＝直接過去・沒去過的要自己走進門';
     const kinds = [...new Set(mapRooms().map(r => r.kind))].filter(k => ROOM_ICON[k]);   // 圖例：這層知道的房間種類＋會發生什麼
     const legend = kinds.map(k => `<div class="lg"><img src="${iconCanvas(k).toDataURL()}" alt=""><b>${ROOM_KINDS[k].name}</b><span>${esc(ROOM_KINDS[k].desc || '')}</span></div>`).join('');
-    const st = newCv(28, 28); drawStep(st.getContext('2d'), 14, 14, 3, '#f3e6cc', 1);
+    const st = newCv(28, 28); drawStep(st.getContext('2d'), 14, 14, 2, '#f3e6cc', 1);
     const how = `<div class="lg"><img src="${st.toDataURL()}" alt=""><b>去過</b><span>點一下直接過去</span></div><div class="lg"><i class="un-box"></i><b>沒去過</b><span>點了沒用，要自己走進門</span></div>`;
     return ['地圖', sub, '', `<div class="map-wrap"><div class="map" style="width:${W0}px;height:${H0}px"><canvas class="map-cv" width="${W0 * 2}" height="${H0 * 2}" style="width:${W0}px;height:${H0}px"></canvas></div><div class="map-legend">${how}${legend}<div class="lg"><i class="me-dot"></i><b>你</b><span>隊友是各自顏色的圓點</span></div></div></div>`];
   },
@@ -245,7 +245,7 @@ const RoomUI = {
       const pot = it.k === 'potion', col = pot ? POTION_COL : RELICS[it.id].col, no = !canBuy(me, it);
       const why = gold < it.cost ? `還差 ◆ ${it.cost - gold}` : pot && no ? `最多帶 ${CFG.RUN.potion.max} 瓶` : no ? '已經有了' : '';
       const name = pot ? '紅水瓶' : RELICS[it.id].name, text = pot ? `Q 喝，回 ${Math.round(CFG.RUN.potion.heal * 100)}% 血` : RELICS[it.id].text();
-      return `<div class="ware"><div class="good${no ? ' dis' : ''}" style="--rc:${col}" data-ware="${w}" data-info="${esc(text)}"><img class="r-art" src="${relicArtURL(pot ? '_potion' : it.id)}" alt=""><div><b>${name}</b><span>${esc(shortLine(text))}</span></div></div><div class="price${no ? ' no' : ''}">◆ ${it.cost}${why ? `<small class="why"> ${why}</small>` : ''}</div></div>`;
+      return `<div class="ware"><div class="good${no ? ' dis' : ''}" style="--rc:${col}" data-ware="${w}" data-info="${esc(infoHTML(name, pot ? '水瓶' : '遺物', `<li>${esc(text)}</li>`))}"><img class="r-art" src="${relicArtURL(pot ? '_potion' : it.id)}" alt=""><div><b>${name}</b><span>${esc(shortLine(text))}</span></div></div><div class="price${no ? ' no' : ''}">◆ ${it.cost}${why ? `<small class="why"> ${why}</small>` : ''}</div></div>`;
     };
     const goods = `<div class="goods">${(S.goods[me] || []).map((it, g) => BoostUI.good(it, g, gold)).join('')}</div>`;
     const shared = `<div class="sec">全隊搶<small>被買走就沒了</small></div><div class="shelf wares">${S.wares.map(ware).join('')}</div>`;

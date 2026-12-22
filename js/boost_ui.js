@@ -243,6 +243,6 @@ const BoostUI = {
   },
   shopOps() {
     const S = CFG.RUN.boost.sell;
-    return `<button class="btn${RoomUI.pickMode === 'sell' ? ' on' : ''}" data-bmode="sell">賣強化 <span class="price">◆ ${S.join('／')}</span></button><small class="why">1／2／3 級；點兩次賣掉</small>`;
+    return `<button class="btn${RoomUI.pickMode === 'sell' ? ' on' : ''}" data-bmode="sell">賣強化 <span class="price">◆${S.join('/')}</span></button><small class="why">1／2／3 級；點兩次賣掉</small>`;
   },
 };
