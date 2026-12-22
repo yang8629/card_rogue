@@ -33,8 +33,8 @@ const TRAITS = {
   // 連擊：有這個特性的牌只負責存（打中 +1 層、打空歸零）；下一張沒有連擊的牌出手時一次用掉（sim.js 的 startCard／cardHit）
   //   要在自己電腦知道打中沒，所以只有近身形狀能有
   chain: { name: '連擊', col: '#ff7a3d', on: MELEE, text: () => `打中 +1 層，最多 ${K.chainMax}，打空歸零；下一張沒連擊的牌每層 +${K.chainDmg} 傷害` },
-  // 重箭：這張每次都重（招式代號多一個 *，moveDef 換成 heavyDef）
-  heavyshot: { name: '重箭', col: '#ffd27a', on: ALL, text: () => `又粗又重，擊退` },
+  // 重箭：這張是這串的最後一張時變重（招式代號多一個 *，moveDef 換成 heavyDef）；自己一張也算最後一張
+  heavyshot: { name: '重箭', col: '#ffd27a', on: ALL, text: () => `這串最後一張時傷害 ×${K.heavyMul}、擊退` },
   // 下面都在房主算（sim.js 的 CARD_FX 的 host）：打中才算，主刀才算（後面那幾段不算）
   //   右鍵的效果不放到牌上（不然右鍵沒存在感），牌只能「餵」右鍵：充能、蓄爆
   // 給隊友：打中時給旁邊的隊友一樣東西（給什麼查 sim.js 的 GIFTS）
@@ -132,7 +132,7 @@ const CARDS = {
   bowcharge: { name: '蓄力箭', mode: 'hold', shape: 'line', shot: 1, dmg: 21, range: 420, width: 16, dur: 0.52, hitAt: 0.07, cancel: 0.44, cd: 0.23, kb: 60, hitStop: 0.06, tr: ['knock'], feel: '按住拉弓，放開把怪射退' },
   quickdraw: { name: '搶先射', shape: 'line', shot: 1, dmg: 15, range: 340, width: 12, dur: 0.55, hitAt: 0.12, cancel: 0.44, hitStop: 0.03, tr: ['lead'], feel: '放在第一張出手很快' },
   shot: { name: '速射', shape: 'line', shot: 1, dmg: 10, range: 330, width: 12, dur: 0.41, hitAt: 0.06, cancel: 0.35, hitStop: 0.02, tr: [], feel: '基本' },
-  aimshot: { name: '強弓', shape: 'line', shot: 1, dmg: 20, range: 400, width: 14, dur: 0.57, hitAt: 0.14, cancel: 0.46, cd: 0.35, kb: 40, hitStop: 0.05, tr: ['heavyshot'], feel: '一支重箭，很痛、擊退' },
+  aimshot: { name: '強弓', shape: 'line', shot: 1, dmg: 20, range: 400, width: 14, dur: 0.57, hitAt: 0.14, cancel: 0.46, cd: 0.35, kb: 40, hitStop: 0.05, tr: ['heavyshot'], feel: '放在這串最後一張，傷害兩倍' },
   scatter: { name: '散箭', shape: 'line', shot: 1, dmg: 10, range: 280, width: 12, dirs: [-0.22, 0, 0.22], dur: 0.52, hitAt: 0.08, cancel: 0.4, hitStop: 0.02, tr: [], feel: '三道，打一群' },
   backshot: { name: '後跳射', shape: 'line', shot: 1, dmg: 12, range: 330, width: 12, dur: 0.52, hitAt: 0.07, cancel: 0.41, hitStop: 0.02, tr: ['knock'], feel: '把貼近的怪射退' },
   twinshot: { name: '連射', shape: 'line', shot: 1, dmg: 9, range: 330, width: 12, dur: 0.55, hitAt: 0.07, cancel: 0.46, hitStop: 0.02, tr: ['twice'], feel: '一張牌兩發' },
@@ -295,7 +295,7 @@ const cardName = c => CARDS[c.id].name;
 const traitNames = c => c.tr.map(t => TRAITS[t].name);
 // 照順序讀就是這一刀：打哪裡、多痛 → 上什麼狀態 → 這張自己的效果 → 怎麼出 → 特性 → 出完要多等
 function cardText(c, ch) {
-  const d = cardDef(c, ch), S = CFG.STATUS, out = hasFx(d, 'nock') ? [] : [`${SHAPES[d.shape].text(d)}・傷害 ${realDmg(c, null, false, null, ch)}`];
+  const d = cardDef(c, ch), S = CFG.STATUS, out = hasFx(d, 'nock') ? [] : [`${SHAPES[d.shape].text(d)}・傷害 ${d.dmg}`];
   if (d.vuln && !c.tr.includes('vuln')) out.push(`易傷 ${d.vuln} 秒`);   // 特性給的易傷，特性那條會寫
   if (d.poison) out.push(`中毒 +${d.poison}`);
   if (d.shock) out.push(`帶電 ${d.shock} 秒，受傷分 ${Math.round(S.shock.share * 100)}% 給身邊帶電的`);
@@ -335,7 +335,7 @@ function peekCards(p, n) {
     if (out.length >= n) break;
     const c = findCard(p.slot, x.u);
     if (!c) { out.push({ card: null, key: null, last: x.last }); continue; }
-    const def = cardDef(c), ld = hasFx(def, 'lead'), hv = hasFx(def, 'heavyshot'), big = x.last && hasRelic(p.slot, 'finale');
+    const def = cardDef(c), ld = hasFx(def, 'lead'), hv = hasFx(def, 'heavyshot') && runEnd(deckOf(p.slot), c), big = x.last && hasRelic(p.slot, 'finale');
     const key = 'c' + c.u + (ld ? '^' : '') + (hv ? '*' : '') + (big ? '!' : '');
     out.push({ card: c, key, big, hv, ld, last: x.last, link: !x.last && !!LK[x.u] });
   }

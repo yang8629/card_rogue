@@ -86,6 +86,8 @@ const FIN_FX = {
   } },
 };
 Object.assign(CARD_FX, FIN_FX);
+// 這張是不是這串的最後一張（自己一張、沒有顏色的也算）：重箭用
+const runEnd = (L, c) => { const r = CARD_COL[c.id] && finChains(L).find(q => q.us.includes(c.u)); return !r || r.us[r.us.length - 1] === c.u; };
 const CARD_COL = {};   // 招式 → 顏色；基本牌沒有（不算張數、也不切斷串）
 for (const c in FIN_COLS) for (const id of FIN_COLS[c].ids.split(' ')) CARD_COL[id] = c;
 const finPct = (n, c) => { const P = FIN_COLS[c].pct; return n < CFG.FINISH.min ? 0 : P[Math.min(n - CFG.FINISH.min, P.length - 1)]; };

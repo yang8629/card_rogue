@@ -514,11 +514,11 @@ function updateOrbs(dt) {
 const nearOrbs = (p, r) => W.orbs.filter(o => o.rm === p.room && Math.hypot(o.x - p.x, o.y - p.y) <= r);
 const chainDmg = cb => Math.min(CFG.CARD.chainMax, Math.max(0, +cb || 0)) * CFG.CARD.chainDmg;
 // 牌上顯示的傷害，要跟 hitEnemy 實際扣的一樣（易傷看目標，不算）
-//   p 持有者；next 下一張（才算連擊、甲擊）；重箭（強弓）每次都重，直接算進去
+//   p 持有者；next 下一張（才算連擊、甲擊）；L 這排招式（沒給照 p 現在的左鍵排）：重箭要看是不是這串最後一張，不在排裡的（備用、三選一）算沒有
 //   why：給的話把多出來的部分一條條放進去（牌上寫原因，不然數字跟說明對不起來）
-function realDmg(c, p, next, why, ch) {
+function realDmg(c, p, next, why, ch, L = p ? deckOf(p.slot) : []) {
   let d = cardDef(c, p ? p.char : ch);
-  if (hasFx(d, 'heavyshot')) { d = heavyDef(d); if (why) why.push(`重箭 ×${CFG.CARD.heavyMul}`); }
+  if (hasFx(d, 'heavyshot') && L.some(x => x.u === c.u) && runEnd(L, c)) { d = heavyDef(d); if (why) why.push(`這串最後一張 ×${CFG.CARD.heavyMul}`); }
   if (!p) return d.dmg;
   const ev = { p, def: d, add: 0, why };
   if (next) runFx(d, 'show', ev);

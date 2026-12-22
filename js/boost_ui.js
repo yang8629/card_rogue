@@ -34,10 +34,10 @@ const chipHTML = x => {
 const boostInfo = (c, where) => infoHTML(`${BOOSTS[c.id].name} ${c.lv} 級`, where || '強化', `<li>左鍵：${esc(BOOSTS[c.id].l(bVal(c)))}</li><li>右鍵：${esc(boostRText(c.id, bVal(c, true), Run.chars[Net.mySlot]))}</li>`);
 // 招式牌 104×128：o { attr, cls, foot 牌腳放吃到的強化（左鍵排）, p, ch }
 function moveHTML(c, o = {}) {
-  const ch = o.ch || Run.chars[Net.mySlot], d = cardDef(c, ch), nock = hasFx(d, 'nock'), base = realDmg(c, null, false, null, ch), dmg = o.p ? realDmg(c, o.p, false, null, ch) : base;
+  const ch = o.ch || Run.chars[Net.mySlot], d = cardDef(c, ch), nock = hasFx(d, 'nock'), dmg = realDmg(c, o.p, false, null, ch);
   const tr = (c.tr.length > 2 ? c.tr.slice(0, 1) : c.tr).map(t => `<img class="px" src="${traitIconURL(t)}" alt="">`).join('') + (c.tr.length > 2 ? `+${c.tr.length - 1}` : '');
   return `<div class="bc m${o.cls || ''}${finCls(c)}" style="${finVars(c)}" ${o.attr || ''}>
-    <div class="top"><span class="dmg">${nock ? '—' : dmg}${!nock && dmg !== base ? '<i class="up">▲</i>' : ''}</span><span class="trs">${tr}</span></div>
+    <div class="top"><span class="dmg">${nock ? '—' : dmg}${!nock && dmg !== d.dmg ? '<i class="up">▲</i>' : ''}</span><span class="trs">${tr}</span></div>
     <div class="art" style="background-image:url(${cardArtURL(c)})"></div>
     <div class="nm">${esc(CARDS[c.id].name)}</div><div class="eat"${o.foot ? ` data-eat="${c.u}"` : ''}></div></div>`;
 }

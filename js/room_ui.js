@@ -8,14 +8,14 @@
 const runDo = op => (Net.isClient() ? Net.send({ t: 'rop', op }) : runOp(Net.mySlot, op));
 
 // 一張牌的卡片（size：l 獎勵的大卡、h 圖鑑和選角的牌、m 一般、s 小的）；attr 點擊用的 data-*；extra 疊在卡上的東西
-// at { p, next, ch 誰的牌（沒給 p 時） }：左上數字用 realDmg 算
+// at { p, next, row 這排招式（沒給 p 時，重箭要看位置）, ch 誰的牌（沒給 p 時） }：左上數字用 realDmg 算
 function cardHTML(c, size = 'm', attr = '', extra = '', cls = '', at = {}) {
-  const ch = at.ch || (at.p && at.p.char), d = cardDef(c, ch), S = SHAPES[d.shape], why = [], dmg = realDmg(c, at.p, at.next, why, ch), base = realDmg(c, null, false, null, ch);
+  const ch = at.ch || (at.p && at.p.char), d = cardDef(c, ch), S = SHAPES[d.shape], why = [], dmg = realDmg(c, at.p, at.next, why, ch, at.row);
   const trs = c.tr.map(t => `<span class="tr" style="--tc:${TRAITS[t].col}"><img src="${traitIconURL(t)}" alt="">${TRAITS[t].name}</span>`);
   const tr = (trs.length > 3 ? trs.slice(0, 2).concat(`<span class="tr more">+${trs.length - 2}</span>`) : trs).join('');   // 一排最多 3 個，全部寫在說明框
   const info = cardInfo(c, d, dmg, why, at.where, ch);
   return `<div class="card ${size} ${cls}${finCls(c)}" style="--sc:${S.col};${finVars(c)}" ${attr} data-info="${esc(info)}">
-    <div class="c-top"><b class="c-dmg">${hasFx(d, 'nock') ? '—' : dmg}${dmg !== base && !hasFx(d, 'nock') ? '<i class="c-up">▲</i>' : ''}</b><span class="c-shape">${S.name}${d.mode ? '・' + MODES[d.mode].name : ''}</span></div>
+    <div class="c-top"><b class="c-dmg">${hasFx(d, 'nock') ? '—' : dmg}${dmg !== d.dmg && !hasFx(d, 'nock') ? '<i class="c-up">▲</i>' : ''}</b><span class="c-shape">${S.name}${d.mode ? '・' + MODES[d.mode].name : ''}</span></div>
     <img class="c-art" src="${cardArtURL(c)}" alt="">
     <div class="c-name">${esc(cardName(c))}</div>
     <div class="c-tr">${tr}</div>

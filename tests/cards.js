@@ -628,11 +628,11 @@ const UP_TESTS = {
 {
   const realOf = (team, id, set) => {
     const S = arena([team]), c = S.G.vm('baseCard')(id); set(S.p, S.G);
-    const shown = S.G.vm('realDmg')(c, S.p, true), base = S.G.vm('cardDef')(c, S.p.char).dmg, e = foe(S.G, 680, 500);
+    const shown = S.G.vm('realDmg')(c, S.p, true, null, undefined, [c]), base = S.G.vm('cardDef')(c, S.p.char).dmg, e = foe(S.G, 680, 500);
     return { shown, base, real: firstHit(S, c, e, 0) };
   };
   const CASES = [
-    ['重箭（強弓：每次都重）', 'gunner', 'aimshot', () => {}],
+    ['重箭（強弓自己一張＝這串最後一張）', 'gunner', 'aimshot', () => {}],
     ['力量 +2', 'blade', 'heavy', (p, G) => G.vm('giveStr')(p, 2, p.slot)],
     ['存了 3 層連擊', 'blade', 'heavy', p => { p.chain = 3; }],
     ['甲擊，身上 20 護甲', 'guard', 'crush', p => { p.armor = 20; }],
@@ -917,6 +917,7 @@ const UP_TESTS = {
   { const G = loadGame(), id = G.CHARS.blade.pool.find(i => G.vm('CARD_COL')[i] === 'R' && G.CARDS[i].shock), k = (s, u) => { const S = arena(['blade']); S.Run.rows[1].left = row(S.G, s); S.G.vm('syncDeck')(1); return S.G.vm('finDef')(1, 'blade', S.Run.decks[1][u].u, 100); };
     const st = (ch, a, b, f) => { const X = arena([ch]); X.Run.rows[1].left = row(X.G, `${a} ${b}`); X.G.vm('syncDeck')(1); return X.G.vm('finDef')(1, ch, X.Run.decks[1][1].u, 100)[f] || 0; }; ok('收尾：帶這串最後一張的狀態', st('great', 'allin', 'heavy', 'vuln') > 0 && st('great', 'heavy', 'allin', 'vuln') === 0);
     ok('顏色倍率：CHAR 的 col 乘那個顏色的牌，別色和沒給角色的不變', (() => { const C = G.CFG.CHAR.digger, f = (id, ch) => G.vm('cardDef')({ id, tr: [] }, ch).dmg, m = C.dmg || 1; return f('spade', 'digger') === Math.round(f('spade') * m * C.col.R) && f('stomp', 'digger') === Math.round(f('stomp') * m * C.col.Y) && C.col.Y !== C.col.R; })());
+    ok('重箭：只有這串最後一張兩倍（自己一張也算），畫面寫的跟打出去的一樣', (() => { const X = arena(['gunner']), hv = r => { X.Run.rows[1].left = row(X.G, r); X.G.vm('syncDeck')(1); X.p.pile = []; return X.G.vm('peekCards')(X.p, X.Run.decks[1].length).map(q => [q.card.id === 'aimshot' ? (q.hv ? 1 : 0) : '-', X.G.vm('realDmg')(q.card, X.p) === X.G.moveDef(X.p, q.key).dmg ? '' : '不一樣'].join('')).join(); }; const r = [hv('shot aimshot'), hv('aimshot aimshot'), hv('aimshot shot aimshot')]; return r[0].endsWith('1') && r[1] === '0,1' && r[2].startsWith('0') && r[2].endsWith('1') && !r.join().includes('不一樣'); })());
     ok('收尾：只有最後一張有收尾', k('upper upper', 0) === null && k('upper upper', 1).dmg === Math.round(100 * G.vm('FIN_COLS').R.pct[0])); }
   { const b = lap('blade', 'zap zap+again@1'), c = lap('blade', 'zap+again@1 zap'); ok('收尾：吃到插在最後一張的強化，插在前面的不算', b.log.length === 3 && b.p.slot === 1 && b.S.G.vm('finDef')(1, 'blade', b.S.Run.decks[1][1].u, 100).parts.length === 1 && c.S.G.vm('finDef')(1, 'blade', c.S.Run.decks[1][1].u, 100).parts.length === 0); }
   // 裂地晚炸的不算進這串；瓶子等落地才出收尾；毒＝層數×引爆每層
