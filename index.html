@@ -284,6 +284,10 @@
   .ov-stage:has(.shop-mine) { gap: 10px; justify-content: flex-start; } .ov-stage:has(.shop-mine) .ware { gap: 2px; } .ov-stage:has(.shop-mine) .price { font-size: 15px; } .ov-stage:has(.shop-mine) .shelf .ware { gap: 4px; }   /* 商店：整頁放得下（賣寶石要拖得到） */
   .sell-zone.hov { border: 1px solid #ffd84d; color: #f3e6cc; }
   .gtag { display: inline-block; padding: 1px 6px; font-size: 11px; font-weight: 900; color: var(--tc); background: rgba(17,12,9, 0.7); box-shadow: inset 0 0 0 1px var(--tc); border-radius: 3px; }
+  /* 左邊的東西（三選一、遺物、商店、休息…）的說明：浮在那一個的正上方，尖角指著它 */
+  #ltip { position: fixed; z-index: 30; width: 320px; box-sizing: border-box; padding: 12px 16px; font-size: 14px; line-height: 1.7; color: #ece0d6; background: #1e1813; box-shadow: 0 0 0 2px #f3e6cc, 0 0 0 3px #0a0705, 0 10px 24px #000a; pointer-events: none; }
+  #ltip::after { content: ''; position: absolute; left: var(--nx); bottom: -12px; width: 20px; height: 10px; margin-left: -10px; background: #f3e6cc; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+  #ltip.under::after { bottom: auto; top: -12px; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
   .hand-info .gtag { align-self: center; padding: 1px 6px; font-size: 11px; font-weight: 900; color: var(--tc); background: rgba(17,12,9, 0.7); box-shadow: inset 0 0 0 1px var(--tc); border-radius: 3px; }   /* 寶石類別小標（跟牌上特性小標同一種） */
   .gem-bar + .hand-info { margin-top: 10px; }
   .info-slot { flex: 1 1 0; min-height: 48px; margin-top: 22px; } .info-slot > .hand-info { margin-top: 0; }   /* 說明框的位置佔掉剩下的高度、不看內容：滑過換說明不會擠牌組那排（擠了會冒捲動條、整排跟著動） */
@@ -310,6 +314,8 @@
   .qrail.prev::before { content: ''; position: absolute; inset: -3px; border: 1px dashed #ff8a3d; } .qrail.prev { background: color-mix(in srgb, var(--cc) 55%, #1c150f); }
   .qfin { position: absolute; right: -2px; top: 9px; height: 22px; display: flex; align-items: center; gap: 4px; padding: 0 6px 0 4px; background: #16100c; box-shadow: inset 0 0 0 2px var(--cc); white-space: nowrap; z-index: 2; } .qfin.new { box-shadow: inset 0 0 0 2px var(--cc), 0 0 0 2px #ff8a3d; }
   .qfin > .px:first-child { margin: -2px; clip-path: inset(2px); }   /* 收尾圖示 18×18：裁掉黑邊，不蓋到框 */
+  .qfin.left { right: auto; left: -2px; } .qfin small { font-size: 11px; font-weight: 900; color: #cbbeb3; } .qfin:hover { box-shadow: inset 0 0 0 2px var(--cc), 0 0 0 2px #f3e6cc; }
+  .qs.chain::after { content: ''; position: absolute; left: -4px; right: -4px; top: -4px; height: 136px; box-sizing: border-box; border: 2px solid #f3e6cc; pointer-events: none; }   /* 停在收尾牌子上：這一串的牌 */
   .qfin b { font-size: 13px; font-weight: 900; color: #f3e6cc; } .qfin i { font-style: normal; font-weight: 900; font-size: 11px; color: #ff8a3d; } .qfin i.dn { color: #9e9287; } .qfin .bi { width: 14px; height: 14px; }
   .qcut { position: absolute; right: -9px; top: 132px; width: 8px; height: 14px; background: #9e9287; clip-path: polygon(30% 0, 100% 0, 45% 50%, 100% 100%, 0 100%, 60% 45%); }
   .bchip.own { cursor: grab; } .bchip.pickable, .bchip.mg { box-shadow: inset 0 0 0 1px #ffd84d; } .bchip.sel { box-shadow: inset 0 0 0 2px #ffd84d; } .bchip.lift { opacity: .3; }
@@ -454,6 +460,7 @@
   .map-wrap { display: flex; gap: 28px; align-items: flex-start; } .map-legend { width: 250px; display: flex; flex-direction: column; gap: 12px; }   /* 右邊圖例：名字＋會發生什麼 */
   .map-legend .lg { display: grid; grid-template-columns: 28px 1fr; column-gap: 10px; align-items: center; } .map-legend .lg > :first-child { grid-row: span 2; justify-self: center; }
   .map-legend img { width: 28px; height: 28px; image-rendering: pixelated; } .map-legend b { font-family: "Noto Serif TC", serif; font-size: 15px; color: #f3e6cc; } .map-legend span { font-size: 12px; color: #9e9287; }
+  .map-legend .un-box { width: 22px; height: 16px; box-sizing: border-box; border: 2px dashed #6e5b4a; }
   .map-legend .me-dot { width: 12px; height: 12px; border-radius: 50%; background: #f3e6cc; box-shadow: 0 0 0 2px #0a0705; }
   .choice { --cut: 16px; width: 200px; height: 240px; box-sizing: border-box; padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; cursor: pointer; transition: transform 0.12s;
     background: linear-gradient(170deg, #403123, #1d1610); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--cc) 50%, transparent);
@@ -574,6 +581,7 @@
 <script src="js/ui.js"></script>
 <script src="js/room_ui.js"></script>
 <script src="js/boost_ui.js"></script>
+<script src="js/notice_fx.js"></script>
 <script src="js/finish_ui.js"></script>
 <script src="js/dash_fx.js"></script>
 <script src="js/finish_fx.js"></script>

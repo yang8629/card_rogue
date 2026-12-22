@@ -17,6 +17,7 @@ const FIN_COLS = {
 };
 // 每個角色三色的收尾各帶那個流派的招牌（docs/開發規劃.md「各角色的流派＝顏色」；數字 CFG.FINISH.kit）。傷害照舊＝這串 × 比例
 //   mod(d 收尾的招式, S 這串記到的 { sum 傷害, pois 毒幾層, arm 護甲幾點 }, K 數字)：改形狀、狀態、掛效果（FIN_FX、CARD_FX 的名字）
+//   tox：沒有傷害、只給毒（畫面不寫 %）
 //   d 的欄位：self 從自己身上打出去（朝要打的那隻）、leap 跳過去落地打一圈、flip 往後翻再打、ret 打完跳回原位、push 一路頂著怪
 const FIN_KIT = {
   blade: {
@@ -30,7 +31,7 @@ const FIN_KIT = {
     Y: { text: '大劍轉一圈，打中的上易傷', mod(d, S, K) { d.vuln = Math.max(d.vuln || 0, K.vuln); } },
   },
   alch: {
-    R: { text: '這串上的毒再加一次在那隻身上，沒有傷害', mod(d, S) { d.dmg = 0; d.poison = Math.round(S.pois || 0); } },
+    R: { tox: 1, text: '這串上的毒再加一次在那隻身上，沒有傷害', mod(d, S) { d.dmg = 0; d.poison = Math.round(S.pois || 0); } },
     B: { text: '衝過去劃一刀上毒，路上的怪推開', mod(d, S, K) { d.kb = K.aside; } },
     Y: { text: '那隻身上的毒分一半給旁邊的怪', mod(d) { d.fx.push('fspread'); } },
   },

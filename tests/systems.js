@@ -341,9 +341,18 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   hold(G);
   const p = Object.assign(W.players[0], here(G, 600, 500));
   const bm = spawnAt(G, 'bomber', 700, 500); bm.spawnT = 0;
-  const hp0 = p.hp; p.inv = 0;
+  const hp0 = p.hp, ev = []; p.inv = 0; W.onFx = e => ev.push(e);
   step(G, 1.6);
   ok('爆屍炸到玩家、自己死掉', bm.dead && p.hp < hp0, `玩家 ${hp0}→${Math.round(p.hp)}`);
+  const by = k => ev.filter(e => e.k === k).map(e => e.by).join();
+  ok('誰打的：爆屍炸完自己死了，還是寫得出名字', by('hurt') === 'bomber' && by('eboom') === 'bomber' && G.vm('foeName')('bomber') === G.ENEMIES.bomber.name, by('hurt') + '｜' + by('eboom'));
+  { const q = { hp: p.hp, down: p.down }; ev.length = 0; p.inv = 0; p.dInv = 0;   // 吐毒的死了，飛出去的毒還是牠的；打倒你的記在結算
+    const sp = spawnAt(G, 'spitter', 900, 500); sp.spawnT = 0; W.eb = []; G.vm('enemyShoot')(sp, 0, 0, 9999); Object.assign(W.eb[0], { x: p.x, y: p.y }); sp.dead = true; W.enemies = W.enemies.filter(e => e !== sp); step(G, 0.05);
+    ok('誰打的：子彈的主人死了也記得，結算寫打倒你的', by('hurt') === 'spitter' && W.stats[1].downBy === 'spitter', `${by('hurt')}｜${W.stats[1].downBy}`);
+    Object.assign(p, q, { inv: 0, act: null }); W.eb = []; W.mode = 'fight'; }
+  { ev.length = 0; const sh = spawnAt(G, 'shield', 700, 500); Object.assign(sh, { spawnT: 0, a: Math.PI });   // 盾兵：擋住、打開都帶是哪隻；屍巫打斷是另一個事件
+    G.vm('hitEnemy')(sh, 5, 1, { from: p }); G.vm('hitEnemy')(sh, 5, 1, { from: p, breakShield: 1 });
+    ok('盾兵：擋住和打開都說得出是哪隻、誰打的', ev.filter(e => e.k === 'block').every(e => e.e === sh.id && e.s === 1) && ev.some(e => e.k === 'guardbreak' && e.e === sh.id), ev.map(e => e.k).join()); sh.dead = true; W.enemies = W.enemies.filter(e => e !== sh); W.onFx = null; }
   const lp = spawnAt(G, 'leaper', 900, 500); lp.spawnT = 0; lp.cd = 0;
   const d0 = G.dist(lp, p);
   step(G, 1.2);

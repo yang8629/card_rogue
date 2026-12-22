@@ -1,0 +1,65 @@
+// DECKSTRIKE · notice_fx.js：讓人看懂剛剛發生什麼的字和圖（畫面規範「自己被打」「爆屍炸開」「盾兵的盾」「哪間能點」）
+//   Notice：聽事件（render.js 的 Fx.add 叫 add）記下來，每幀畫；下面是畫法
+'use strict';
+
+const Notice = {
+  shield: [], hurts: [], blasts: [], red: new Map(), last: new Map(), bumped: false,   // shield { e 怪的 id, x, y, a, r, open, t }；hurts 自己頭上的字；red 剛打到我的怪 → 還要紅幾秒；bumped 正面打過盾（第一次教）
+  reset() { this.shield = []; this.hurts = []; this.blasts = []; this.red.clear(); this.last.clear(); },
+  add(ev) {
+    if (ev.k === 'block' && ev.e != null) {
+      if (ev.s === Net.mySlot) this.bumped = true;
+      const now = performance.now() / 1000; if (now - (this.last.get(ev.e) || -9) < 0.6) return; this.last.set(ev.e, now); this.word(ev, false);
+    } else if (ev.k === 'guardbreak') { this.shield = this.shield.filter(q => q.id !== ev.e); this.word(ev, true); }
+    else if (ev.k === 'hurt' && ev.s === Net.mySlot && ev.by) {
+      for (const h of this.hurts) if (h.t < 0.5) h.up = (h.up || 0) + 1;   // 0.5 秒內又被打：舊的往上讓一行
+      this.hurts.push({ n: foeName(ev.by), v: ev.v, no: ev.arm && !ev.v, t: 0 }); if (ev.e != null) this.red.set(ev.e, 0.4);
+    } else if (ev.k === 'eboom' && ev.by === 'bomber') this.blasts.push({ x: ev.x, y: ev.y, r: ev.r, t: 0, id: Math.round(ev.x + ev.y) });
+  },
+  word(ev, open) { const e = enemyById(ev.e); if (e) this.shield.push({ id: ev.e, a: e.a, r: e.r, x: e.x, y: e.y, open, t: 0 }); },
+  rim(e) { return this.red.has(e.id) ? HURT_C : undefined; },   // 剛打到我的怪：白邊變紅（undefined＝照舊）
+  update(dt) {
+    for (const L of [this.shield, this.hurts, this.blasts]) for (const q of L) q.t += dt;
+    this.shield = this.shield.filter(q => q.t < (q.open ? 0.6 : 0.5)); this.hurts = this.hurts.filter(q => q.t < 0.9); this.blasts = this.blasts.filter(q => q.t < 2);
+    for (const [k, v] of this.red) if (v <= dt) this.red.delete(k); else this.red.set(k, v - dt);
+  },
+  drawGround(ctx) { for (const b of this.blasts) drawBlast(ctx, b.x, b.y, b.r, b.t, b.id); },
+  drawWords(ctx) {
+    for (const q of this.shield) drawShieldWord(ctx, q, q, q.open, q.t / (q.open ? 0.6 : 0.5));
+    const me = playerBySlot(Net.mySlot); if (me) for (const h of this.hurts) drawHurtWord(ctx, me, h, h.t / 0.9);
+  },
+};
+// ---------- 頭上的字：一行裡大小、顏色不同的幾段 [{ t, h 幾格, c }] ----------
+function wordLine(ctx, x, y, L, al = 1) {
+  const G = 1 / CFG.VIEW.worldPx; ctx.save(); upright(ctx, x, y); ctx.translate(x, y); ctx.globalAlpha = al; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0a0705';
+  const f = q => `900 ${q.h * G}px ${GAME_FONT}`, w = L.map(q => { ctx.font = f(q); return ctx.measureText(q.t).width; }), gap = 3 * G; let cx = -(w.reduce((a, b) => a + b, 0) + gap * (L.length - 1)) / 2;
+  L.forEach((q, i) => { ctx.font = f(q); ctx.lineWidth = Math.max(2, q.h / 5) * G; ctx.strokeText(q.t, cx, 0); ctx.fillStyle = q.c; ctx.fillText(q.t, cx, 0); cx += w[i] + gap; });
+  ctx.restore();
+}
+// ---------- 盾兵：同一個位置（盾面前、胸口高）跳兩種字：「擋住」灰 11 格／「盾開了」骨白 13 格（取代金圈、「破盾！」）；開的時候加 8 顆木屑。k 0→1 往上飄 8 格 ----------
+function drawShieldWord(ctx, e, v, open, k) {
+  const G = 1 / CFG.VIEW.worldPx, x = v.x + Math.cos(e.a) * (e.r + (open ? 26 : 16) * G), y = v.y + Math.sin(e.a) * e.r;
+  if (open && k < 0.6) for (let i = 0; i < 8; i++) { const a = e.a + (hash2(i, 1, e.id) - 0.5) * 2.4, u = k / 0.6, d = (6 + 20 * hash2(i, 2, e.id)) * G * (1 - (1 - u) ** 2); bluntBit(ctx, x + Math.cos(a) * d, y + Math.sin(a) * d, 8 + Math.sin(Math.PI * u) * 10, u < 0.75 ? 3 : 2, i % 2 ? '#8a5a34' : '#5a3a22'); }
+  wordLine(ctx, x, y - (28 + 8 * k) * G, [open ? { t: '盾開了', h: 13, c: '#f3e6cc' } : { t: '擋住', h: 11, c: '#b1a8a1' }], k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4);
+}
+const HURT_C = '#ff3c5a';
+// 自己被打：名字骨白 9 格＋數字危險紅 15 格；k 0→1 往上飄 14 格、後 40% 淡掉
+// h { n 誰打的, v 扣多少, no 全被護甲擋掉, up 往上讓幾行 }
+const drawHurtWord = (ctx, p, h, k) => { const G = 1 / CFG.VIEW.worldPx; wordLine(ctx, p.x, p.y - (52 + 14 * k + 17 * (h.up || 0)) * G, [{ t: h.n, h: 9, c: '#f3e6cc' }, h.no ? { t: '擋住', h: 11, c: '#b1a8a1' } : { t: '−' + h.v, h: 15, c: HURT_C }], k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4); };
+// ---------- 爆屍炸開：t 秒。先整片閃一下（看得到炸多大），再一圈推到外緣，肉塊飛，地上留一攤 ----------
+function drawBlast(ctx, x, y, r, t, id = 0) {
+  const G = 1 / CFG.VIEW.worldPx, L = MON_LOOK.bomber, h = (a, b) => hash2(a, b, id);
+  if (t < 2) { const al = t < 1.4 ? 1 : 1 - (t - 1.4) / 0.6; pxFx(ctx, x, y, r * 0.6, r * 0.6, 'ash', (dx, dy) => { const q = rad(dx, dy) / r, a = Math.floor((Math.atan2(dy, dx) + Math.PI) * 2.6); return q < 0.3 + 0.25 * h(a, 1) ? 0.3 * al : 0; }, { k: 'bs' + id }); }
+  if (t < 0.08) pxFx(ctx, x, y, r, r, 'danger', (dx, dy) => { const q = rad(dx, dy) / r; return q > 1 ? 0 : 0.25 + 0.35 * q; }, { k: 'bf' + id, r1: r });
+  else if (t < 0.4) { const k = (t - 0.08) / 0.32; pxFx(ctx, x, y, r, r, 'danger', (dx, dy) => { const q = rad(dx, dy) / r; return q > 1 ? 0 : 0.42 * (1 - k) * q; }, { k: 'bg' + id, r1: r }); pxRing(ctx, x, y, r, 1 - k * 0.8, 'danger', 4, 7, { k: 'br' + id }); }
+  if (t < 0.5) for (let i = 0; i < 12; i++) { const a = i * TAU / 12 + h(i, 2), k = t / 0.5, d = r * (0.35 + 0.6 * h(i, 3)) * (1 - (1 - k) ** 2); bluntBit(ctx, x + Math.cos(a) * d, y + Math.sin(a) * d, Math.sin(Math.PI * k) * (14 + 10 * h(i, 4)), k < 0.75 ? 3 : 2, i % 3 ? L.body : L.dark); }
+}
+// ---------- 地圖 ----------
+// 能傳送過去的房間中間畫腳印（有圖示的畫在圖示下面 26 點；打完的戰鬥房本來是空的）
+const PX_STEP = ['XXX......', 'XXX......', 'XXX..XXX.', '.X...XXX.', 'XX...XXX.', '......X..', '.....XX..'];
+function drawStep(ctx, x, y, k, c = '#f3e6cc', al = 0.75) { ctx.save(); ctx.globalAlpha = al; ctx.fillStyle = c; PX_STEP.forEach((r, j) => [...r].forEach((q, i) => { if (q === 'X') ctx.fillRect(Math.round(x) + (i - 4) * k, Math.round(y) + (j - 3) * k, k, k); })); ctx.restore(); }
+// 滑鼠指著的那間下面一塊石板小牌：能去＝燭光金字，不能去＝次要灰字
+//   W、H：畫布大小，牌子不超出去
+function mapTag(ctx, x, y, t, ok, W, H) {
+  ctx.save(); ctx.font = '900 13px ' + GAME_FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const w = ctx.measureText(t).width + 20; x = clamp(x, w / 2 + 2, W - w / 2 - 2); y = Math.min(y, H - 14);
+  ctx.fillStyle = '#16100c'; ctx.fillRect(x - w / 2, y - 12, w, 24); ctx.strokeStyle = ok ? '#ffd84d' : '#6e5b4a'; ctx.lineWidth = 2; ctx.strokeRect(x - w / 2 + 1, y - 11, w - 2, 22); ctx.fillStyle = ok ? '#ffd84d' : '#cbbeb3'; ctx.fillText(t, x, y + 1); ctx.restore();
+}

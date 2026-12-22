@@ -3,6 +3,9 @@
 'use strict';
 
 const pctT = v => Math.round(v * 100) + '%';
+// 收尾的比例（乘過這個角色的 finChar）；祕術師紅沒有傷害，寫毒
+const finCh = () => Run.chars[Net.mySlot], finShow = (n, c) => finPct(n, c) * (CFG.FINISH.finChar[finCh()] || 1), finTox = c => !!((FIN_KIT[finCh()] || {})[c] || {}).tox;
+const finOf = (n, c) => (finTox(c) ? '整串的毒' : `整串的 ${pctT(finShow(n, c))}`);
 const finColOf = c => (c && !isBoost(c) && FIN_COLS[CARD_COL[c.id]]) || null;
 const finVars = c => { const F = finColOf(c); return F ? `--cc:${F.col};--cb:${F.body}` : ''; };
 const finCls = c => (finColOf(c) ? ' fc' : ' f0');
@@ -11,7 +14,7 @@ const AA_CLASP = '<i></i><i></i>';   // 連放：兩個扣在一起的框
 const FIN_TIP = 'ds_finTip';   // 「同色連 2 張以上…」的提示：排出過一次就不再出現（存在瀏覽器）
 
 const FinUI = {
-  names: [],   // 收尾出手：頭上的字 { s, c, pct, t }
+  names: [],   // 收尾出手：頭上的字 { s, c, t }
   brk: null,   // 自己的串斷了：{ c, n, done, why, t }
 
   // ---------- 牌組：左鍵排 ----------
@@ -39,12 +42,12 @@ const FinUI = {
         if (S.last) {
           const before = Math.max(0, ...S.r.us.map(x => (O[x] ? finPct(O[x].n, O[x].r.c) : 0))), v = finPct(S.n, S.r.c), up = rw2 && v > before, dn = rw2 && v < before;
           const b0 = rw2 ? (finGroups(rw.left).find(x => x.m && x.m.u === c.u) || { b: [] }).b.length : g.b.length, hot = up || (rw2 && g.b.length > b0);
-          fin = `<span class="qfin${hot ? ' new' : ''}">${finImg(S.r.c)}<b>${F.name} ${pctT(v)}</b>${up ? '<i class="up">▲</i>' : dn ? '<i class="dn">▼</i>' : ''}${g.b.length ? `<i class="plus">＋</i>${g.b.map(b => `<img class="px bi" src="${boostIconURL(b.id)}" alt="">`).join('')}` : ''}</span>`;
+          fin = `<span class="qfin${hot ? ' new' : ''}${i % per ? '' : ' left'}" data-us="${S.r.us.join()}" data-info="${esc(this.finInfo(S.r, G.map(g => g.m)))}">${finImg(S.r.c)}<b>${F.name}</b><small>${finTox(S.r.c) ? '整串的毒' : '整串傷害的'}</small>${finTox(S.r.c) ? '' : `<b>${pctT(finShow(S.n, S.r.c))}</b>`}${up ? '<i class="up">▲</i>' : dn ? '<i class="dn">▼</i>' : ''}${g.b.length ? `<i class="plus">＋</i>${g.b.map(b => `<img class="px bi" src="${boostIconURL(b.id)}" alt="">`).join('')}` : ''}</span>`;
         }
         rail = `<div class="qrail${S.last ? ' end' : row ? '' : ' wrap'}${rw2 && (!old || !had) ? ' prev' : ''}" style="--cc:${F.col}">${fin}</div>`;
       } else if (S) {
         const lost = rw2 && O[c.u] && O[c.u].n >= min;
-        rail = `<div class="qrail one${lost ? ' lost' : ''}" style="--cc:${F.col}"><span class="need">再 ${min - S.n} 張${F.cn} → ${F.name} ${pctT(finPct(min, S.r.c))}</span></div>`;
+        rail = `<div class="qrail one${lost ? ' lost' : ''}" style="--cc:${F.col}"><span class="need">再 ${min - S.n} 張${F.cn} → 多放${F.name}</span></div>`;
       }
       const T = !S && thru(i); if (T) rail = `<div class="qrail thru${row ? '' : ' wrap'}" style="--cc:${T.col}"></div>`;
       const k = AA[i], pv = rw2 && k && was[c.u] !== k ? ' aaprev' : '', aa = k ? `<span class="aatag${pv}">${AA_NAME[k]}</span>${i % per ? `<span class="aaclasp${pv}">${AA_CLASP}</span>` : ''}` : '';
@@ -54,6 +57,13 @@ const FinUI = {
     box.innerHTML = G.map(cell).join('');
     if (!rw2 && Object.values(N).some(s => s.n >= min)) localStorage.setItem(FIN_TIP, '1');
   },
+  // 停在收尾牌子上寫的：做什麼、多痛、再接一張變多少。ms＝這排招式
+  finInfo(r, ms) {
+    const F = FIN_COLS[r.c], n = r.us.length, kit = (FIN_KIT[finCh()] || {})[r.c], p = playerBySlot(Net.mySlot), a = finShow(n, r.c), b = finShow(n + 1, r.c), sum = r.us.reduce((t, u) => t + realDmg(ms.find(m => m.u === u), p, false, null, finCh(), ms), 0);
+    return infoHTML(`收尾・${F.name}`, `${F.cn}串`, `<li>打完這 ${n} 張${F.cn}，自動多放一招${kit ? `：${esc(kit.text)}` : ''}</li>${finTox(r.c) ? '' : `<li>傷害＝這 ${n} 張打出來的加起來 × ${pctT(a)}（現在約 ${Math.round(sum * a)}）</li>${b > a ? `<li>再接 1 張${F.cn} → ${pctT(b)}</li>` : ''}`}`);
+  },
+  // 停在收尾牌子上：這一串的牌都框起來
+  chain(el) { const us = el ? el.dataset.us.split(',') : []; for (const q of document.querySelectorAll('#panel [data-zone="left"] .qs')) q.classList.toggle('chain', us.includes((q.querySelector('.bc') || { dataset: {} }).dataset.bu)); },
   // 放下去串會變怎樣：[{ t 字, ok 變好 }]
   changes(rw, rw2) {
     const by = R => { const m = {}; for (const r of finChains(R.left.filter(c => !isBoost(c)))) (m[r.c] = m[r.c] || []).push(r.us.length); return m; }, A = by(rw), B = by(rw2), out = [];
@@ -62,7 +72,7 @@ const FinUI = {
       const gone = minus(A[c] || [], B[c] || []), add = minus(B[c] || [], A[c] || []), F = FIN_COLS[c]; if (!gone.length && !add.length) continue;
       const x = Math.max(0, ...gone), y = Math.max(0, ...add), px = finPct(x, c), py = finPct(y, c); if (!px && !py && y <= x) continue;
       const len = add.length > gone.length && y < x ? `${F.cn}串斷成 ${add.join('＋')} 張` : `${F.cn}串 ${x}→${y} 張`;
-      out.push({ ok: y > x, t: `${len}${px === py ? '' : `・${F.name} ${px ? pctT(px) : '0'}→${py ? pctT(py) : '0'}`}` });
+      out.push({ ok: y > x, t: `${len}${px === py || (finTox(c) && px && py) ? '' : !px ? `・${F.name} ${finOf(y, c)}` : !py ? `・沒有${F.name}了` : `・${F.name} ${pctT(finShow(x, c))}→${pctT(finShow(y, c))}`}` });
     }
     const most = R => { const m = {}, L = R.left.filter(c => !isBoost(c)); aaCount(L).forEach((n, i) => { m[L[i].id] = Math.max(m[L[i].id] || 0, n); }); return m; }, P = most(rw), Q = most(rw2);
     for (const id of new Set([...Object.keys(P), ...Object.keys(Q)])) {   // 連放
@@ -123,9 +133,9 @@ const FinUI = {
     }
     const k = CARD_COL[c.id], F = FIN_COLS[k]; if (!F) return wrap(null, AL);
     const r = finChains(ms).filter(q => q.c === k).sort((a, b) => b.us.length - a.us.length)[0], n = r ? r.us.length : 0, v = finPct(n, k), w = finPct(n + 1, k);
-    if (n >= min) return box(k, `接上你的${F.cn}串 → ${n + 1} 張`, v === w ? `${F.name} ${pctT(v)}（已經最高）` : `${F.name} ${pctT(v)}→${pctT(w)}`);
-    if (n && w) return box(k, `跟 ${CARDS[ms.find(m => m.u === r.us[0]).id].name} 連成新的一串`, `${F.name} ${pctT(w)}`);
-    return box(k, '新的一串', `再 ${min - n - 1} 張${F.cn} → ${F.name} ${pctT(finPct(min, k))}`);
+    if (n >= min) return box(k, `接上你的${F.cn}串 → ${n + 1} 張`, finTox(k) || v === w ? `${F.name} ${finOf(n, k)}${finTox(k) ? '' : '（最高了）'}` : `${F.name} 整串的 ${pctT(finShow(n, k))}→${pctT(finShow(n + 1, k))}`);
+    if (n && w) return box(k, `跟 ${CARDS[ms.find(m => m.u === r.us[0]).id].name} 連成新的一串`, `${F.name} ${finOf(n + 1, k)}`);
+    return box(k, '新的一串', `再 ${min - n - 1} 張${F.cn} → 多放${F.name}`);
   },
 
   // ---------- 戰鬥中 ----------
@@ -134,7 +144,7 @@ const FinUI = {
     if (ev.k !== 'act') return;
     const m = FIN_KEY.exec(ev.key), S = m && m[3] == null && !m[7] && finSpot(ev.s, +m[1]);
     const o = !S && ev.k === 'act' && playerBySlot(ev.s), d = o && !/\.p/.test(ev.key) && moveDef(o, ev.key); if (d && d.aa === 2) this.names.push({ s: ev.s, aa: 1, t: 0 });   // 連放第 3 張
-    if (S) { this.names.push({ s: ev.s, c: S.run.c, pct: finPct(S.n, S.run.c), t: 0 }); if (ev.s === Net.mySlot) this.brk = null; }
+    if (S) { this.names.push({ s: ev.s, c: S.run.c, t: 0 }); if (ev.s === Net.mySlot) this.brk = null; }
   },
   update(dt) {
     for (const n of this.names) n.t += dt; this.names = this.names.filter(n => n.t < (n.aa ? 0.5 : 0.6));
@@ -176,7 +186,7 @@ const FinUI = {
     const G = 1 / CFG.VIEW.worldPx; ctx.save(); ctx.font = `900 ${7 * G}px ${GAME_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const w = ctx.measureText(t).width + 6 * G; ctx.fillStyle = INK; ctx.fillRect(x - w / 2 - G, y - 6 * G, w + 2 * G, 11 * G); ctx.fillStyle = '#f3e6cc'; ctx.fillRect(x - w / 2, y - 5 * G, w, 9 * G); ctx.fillStyle = INK; ctx.fillText(t, x, y - 0.3 * G); ctx.restore();
   },
-  // 收尾的名字：頭上「砸 40%」往上飄淡掉；隊友的小一級、淡 0.6
+  // 收尾的名字：頭上「砸」往上飄淡掉；隊友的小一級、淡 0.6
   drawNames(ctx) {
     const G = 1 / CFG.VIEW.worldPx;
     for (const n of this.names) {
@@ -186,7 +196,7 @@ const FinUI = {
       ctx.save(); upright(ctx, v.x, v.y); ctx.globalAlpha = (x < 0.5 ? 1 : 2 - 2 * x) * (mate ? 0.6 : 1); ctx.translate(v.x, v.y - ((n.up || 56) + 10 * x) * G); ctx.lineJoin = 'round'; ctx.textBaseline = 'middle'; ctx.strokeStyle = INK; ctx.lineWidth = 2 * G;
       const word = (t, f, a, tx, ty, c) => { ctx.font = f; ctx.textAlign = a; ctx.strokeText(t, tx, ty); ctx.fillStyle = c; ctx.fillText(t, tx, ty); };
       if (n.aa) word(AA_NAME[2], `900 ${11 * k * G}px ${SERIF_FONT}`, 'center', 0, 0, '#f3e6cc');
-      else word(F.name, `900 ${15 * k * G}px ${SERIF_FONT}`, 'center', 0, 0, F.col); if (!n.aa) word(pctT(n.pct), `900 ${7 * k * G}px ${GAME_FONT}`, 'left', 9 * k * G, 5 * k * G, '#f3e6cc');
+      else word(F.name, `900 ${15 * k * G}px ${SERIF_FONT}`, 'center', 0, 0, F.col);
       ctx.restore();
     }
     ctx.globalAlpha = 1; ctx.textBaseline = 'alphabetic';

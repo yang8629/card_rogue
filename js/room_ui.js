@@ -39,6 +39,17 @@ function cardInfo(c, d, dmg, why, where, ch) {
 }
 const infoHTML = (name, where, items, tag = '') => `<div class="hi-head"><b>${esc(name)}</b>${tag}${where ? `<small>${esc(where)}</small>` : ''}</div><ul>${items}</ul>`;
 const UP_COL = '#ffb14a';
+// 左邊的東西（三選一、商店、休息…）的說明：浮在那一個的正上方（畫面規範「說明」）；placeTip(null) 收掉
+// 參考實作：e＝滑鼠停著的那個（有 data-info）。左右夾在畫面裡、尖角照樣指著它的中間
+function placeTip(e, html) {
+  let d = document.getElementById('ltip'); if (!e) { if (d) d.remove(); return; }
+  if (!d) { d = document.createElement('div'); d.id = 'ltip'; d.className = 'hand-info'; d.style.margin = 0; document.body.appendChild(d); }
+  d.innerHTML = html; const r = e.getBoundingClientRect(); let w = 320, up = true;
+  for (w of [320, 420]) { d.style.width = w + 'px'; up = r.top - d.offsetHeight - 12 >= 0; if (up) break; }   // 上面放不下先加寬，還是不行才放下面
+  const h = d.offsetHeight, x = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+  d.classList.toggle('under', !up); d.style.left = Math.round(x) + 'px'; d.style.top = Math.round(up ? r.top - h - 12 : r.bottom + 12) + 'px'; d.style.setProperty('--nx', Math.round(r.left + r.width / 2 - x) + 'px');
+}
+const PANEL_EMPTY = '<span class="dim">滑鼠移到牌組上看說明</span>';   // 房間面板右下的說明框只寫右邊的牌組、遺物
 const INFO_EMPTY = '<span class="dim">滑鼠移到牌上看說明</span>';
 // 休息的像素圖示（一格 3px）
 const pixSvg = (rows, pal) => `<svg class="pix" viewBox="0 0 ${rows[0].length} ${rows.length}" shape-rendering="crispEdges">${rows.flatMap((r, y) => [...r].map((ch, x) => pal[ch] ? `<rect x="${x}" y="${y}" width="1" height="1" fill="${pal[ch]}"/>` : '')).join('')}</svg>`;
@@ -97,7 +108,7 @@ const RoomUI = {
   close() {
     if (!this.on) return;
     BoostUI.drop(false);   // 拖到一半關掉：拿著的牌放回去
-    this.on = false; this.obj = null;
+    this.on = false; this.obj = null; placeTip(null);
     $('panel').style.display = 'none'; R.cv.style.cursor = 'none';
   },
 
@@ -145,20 +156,22 @@ const RoomUI = {
       ${map ? `<div class="ov-stage">${stage}</div>` : `<div class="ov-body"><div class="ov-stage">${stage}</div>
         <div class="ov-bag bmode">${BoostUI.bagHTML(me, hint)}
         ${this.relicBarHTML(me)}
-        <div class="info-slot"><div class="hand-info">${INFO_EMPTY}</div></div></div></div>`}`;
+        <div class="info-slot"><div class="hand-info">${PANEL_EMPTY}</div></div></div></div>`}`; placeTip(null);
     this.relicLand(fresh);
     const sp = document.querySelector('#panel .st-panel'); if (sp) paintPortraits(sp, () => (playerBySlot(me) || {}).color || '#c8b898');
     const info = document.querySelector('#panel .hand-info');   // 說明框：滑鼠停在哪張寫哪張
     $('panel').onmouseover = e => {   // 遺物寫名字和效果
       if (!info) return;
       const at = e.target.closest('.pick'), find = q => e.target.closest(q) || (at && at.querySelector(q)), r = find('[data-relic]'), c = find('[data-info]');   // 三選一：停在牌底下的石板、數字鍵也寫那張
-      info.innerHTML = r ? infoHTML(RELICS[r.dataset.relic].name, '遺物', `<li>${esc(RELICS[r.dataset.relic].text())}</li>`) : c ? c.dataset.info : INFO_EMPTY;
+      const html = r ? infoHTML(RELICS[r.dataset.relic].name, '遺物', `<li>${esc(RELICS[r.dataset.relic].text())}</li>`) : c ? c.dataset.info : '', left = e.target.closest('.ov-stage');
+      placeTip(left && html ? r || c : null, html); info.innerHTML = !left && html || PANEL_EMPTY; FinUI.chain(e.target.closest('.qfin'));
     };
+    $('panel').onmouseleave = () => placeTip(null);
     const mc = document.querySelector('#panel .map-cv');
     if (mc) {   // 點房間的形狀就過去（指到的那間發亮）
       drawBigMap(mc, this.mapView);
-      mc.onmousemove = e => { const id = this.mapRoomAt(e, mc); if (id !== this.mapView.hover) { this.mapView.hover = id; mc.style.cursor = id == null ? '' : 'pointer'; drawBigMap(mc, this.mapView); } };
-      mc.onclick = e => { const id = this.mapRoomAt(e, mc); if (id != null && this.click({ dataset: { warp: String(id) } }) === false) Sfx.play('ui'); };
+      mc.onmousemove = e => { const id = this.mapRoomAt(e, mc); if (id !== this.mapView.hover) { this.mapView.hover = id; mc.style.cursor = this.mapView.go.includes(id) ? 'pointer' : ''; drawBigMap(mc, this.mapView); } };
+      mc.onclick = e => { const id = this.mapRoomAt(e, mc); if (this.mapView.go.includes(id) && this.click({ dataset: { warp: String(id) } }) === false) Sfx.play('ui'); };
     }
     if (!map) BoostUI.after();
   },
@@ -194,15 +207,17 @@ const RoomUI = {
     const i0 = Math.min(...box.map(b => b[0])), j0 = Math.min(...box.map(b => b[1])), wT = Math.max(...box.map(b => b[2])) - i0, hT = Math.max(...box.map(b => b[3])) - j0;
     const k = Math.min(16, (innerWidth - 360) / wT, (innerHeight - 150) / hT), W0 = Math.round(wT * k), H0 = Math.round(hT * k);   // 整個畫面放得下多大就多大
     this.mapView = { i0, j0, k, go: rooms.filter(r => r.seen && r.id !== cur && canEnter(r)).map(r => r.id), hover: null };
-    const sub = W.room != null ? '點房間過去・沒打完的進不去' : '點房間過去';
+    const sub = '點去過的房間＝直接過去・沒去過的要自己走進門';
     const kinds = [...new Set(mapRooms().map(r => r.kind))].filter(k => ROOM_ICON[k]);   // 圖例：這層知道的房間種類＋會發生什麼
     const legend = kinds.map(k => `<div class="lg"><img src="${iconCanvas(k).toDataURL()}" alt=""><b>${ROOM_KINDS[k].name}</b><span>${esc(ROOM_KINDS[k].desc || '')}</span></div>`).join('');
-    return ['地圖', sub, '', `<div class="map-wrap"><div class="map" style="width:${W0}px;height:${H0}px"><canvas class="map-cv" width="${W0 * 2}" height="${H0 * 2}" style="width:${W0}px;height:${H0}px"></canvas></div><div class="map-legend">${legend}<div class="lg"><i class="me-dot"></i><b>你</b><span>隊友是各自顏色的圓點</span></div></div></div>`];
+    const st = newCv(28, 28); drawStep(st.getContext('2d'), 14, 14, 3, '#f3e6cc', 1);
+    const how = `<div class="lg"><img src="${st.toDataURL()}" alt=""><b>去過</b><span>點一下直接過去</span></div><div class="lg"><i class="un-box"></i><b>沒去過</b><span>點了沒用，要自己走進門</span></div>`;
+    return ['地圖', sub, '', `<div class="map-wrap"><div class="map" style="width:${W0}px;height:${H0}px"><canvas class="map-cv" width="${W0 * 2}" height="${H0 * 2}" style="width:${W0}px;height:${H0}px"></canvas></div><div class="map-legend">${how}${legend}<div class="lg"><i class="me-dot"></i><b>你</b><span>隊友是各自顏色的圓點</span></div></div></div>`];
   },
-  // 地圖上滑鼠指到哪間（照那間的格子範圍）：能傳送的才算
+  // 地圖上滑鼠指到哪間（照那間的格子範圍）：知道的都算（不能去的寫原因）
   mapRoomAt(e, cv) {
     const V = this.mapView, b = cv.getBoundingClientRect(), x = (e.clientX - b.left) / V.k + V.i0, y = (e.clientY - b.top) / V.k + V.j0;
-    return V.go.find(id => { const [i0, j0, i1, j1] = roomTiles(Run.rooms[id]); return x >= i0 && x < i1 && y >= j0 && y < j1; }) ?? null;
+    const hit = mapRooms().find(r => { const o = roomOrg(r); return x >= o.x / MT && x < (o.x + A.w) / MT && y >= o.y / MT && y < (o.y + A.h) / MT; }); return hit ? hit.id : null;
   },
 
   // 獎勵：三張大卡（按 1～3 也能選）；遺物是三個圓牌

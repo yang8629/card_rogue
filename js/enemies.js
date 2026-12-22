@@ -122,7 +122,7 @@ const ENEMY_AI = {
   bomb(e, T, t, dt) {
     if (e.st === 'move') {
       e.a = angTo(e, t); walk(e, e.a, T.speed, dt);
-      if (dist(e, t) < T.reach + t.r) { e.st = 'wind'; e.t = 0; W.tele.push({ id: nid(), x: e.x, y: e.y, r: T.blast, t: 0, dur: T.wind, dmg: T.dmg, src: e.id, boom: e.id }); }
+      if (dist(e, t) < T.reach + t.r) { e.st = 'wind'; e.t = 0; W.tele.push({ id: nid(), x: e.x, y: e.y, r: T.blast, t: 0, dur: T.wind, dmg: T.dmg, src: e.id, by: e.type, boom: e.id }); }
     }
   },
   leap(e, T, t, dt) {
@@ -132,7 +132,7 @@ const ENEMY_AI = {
       if (dist(e, t) < T.reach && e.cd <= 0) {
         const { x: tx, y: ty } = clampTo(fightRoom(), t.x, t.y, 50);
         Object.assign(e, { st: 'wind', t: 0, x0: e.x, y0: e.y, tx, ty });
-        W.tele.push({ id: nid(), x: tx, y: ty, r: T.blast, t: 0, dur: T.wind + T.air, dmg: T.dmg, src: e.id });
+        W.tele.push({ id: nid(), x: tx, y: ty, r: T.blast, t: 0, dur: T.wind + T.air, dmg: T.dmg, src: e.id, by: e.type });
       }
     } else if (e.st === 'wind') { if (e.t >= T.wind) { e.st = 'act'; e.t = 0; } }
     else if (e.st === 'act') { const k = clamp(e.t / T.air, 0, 1); e.x = lerp(e.x0, e.tx, k); e.y = lerp(e.y0, e.ty, k); e.air = k < 1; if (k >= 1) { e.st = 'rec'; e.t = 0; } }
@@ -184,7 +184,7 @@ Object.assign(ENEMY_AI, {
       }
     } else if (e.st === 'wind') {
       if (e.taken >= T.breakDmg * e.maxhp) {   // 唸到一半被打斷：圈消失、暈一下
-        emitFx({ k: 'guardbreak', x: Math.round(e.tx), y: Math.round(e.ty) });
+        emitFx({ k: 'interrupt', x: Math.round(e.tx), y: Math.round(e.ty) });
         Object.assign(e, { st: 'rec', t: 0, tx: 0, ty: 0, stun: 0.8 });
       } else if (e.t >= T.cast) {
         if (minions(e) < T.cap) T.summon.forEach((k, i) => { const a = i / T.summon.length * Math.PI * 2; spawnMinion(k, e.tx + Math.cos(a) * T.circle * 0.6, e.ty + Math.sin(a) * T.circle * 0.6, e); });
@@ -277,7 +277,7 @@ Object.assign(ENEMY_AI, {
 });
 
 function enemyShoot(e, a, speed, dmg, r) {
-  W.eb.push({ x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: r || 7, dmg, life: 4, from: e.id });
+  W.eb.push({ x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: r || 7, dmg, life: 4, from: e.id, by: foeKind(e) });
 }
 
 // mul：血照人數乘幾倍（屍巫叫的骷髏兵不照人數，minionSolo）

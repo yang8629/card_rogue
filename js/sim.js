@@ -69,8 +69,8 @@ function hitEnemy(e, base, slot, mods = {}) {
   if (!e || e.dead || e.hp <= 0) return 0;
   const P = playerBySlot(slot), st = e.dummy ? null : W.stats[slot], boss = e === W.boss;   // 木樁不算進任何統計，只算它自己的每秒傷害
   if (!mods.ignoreShield && shieldBlocks(e, mods.from)) {
-    emitFx({ k: 'block', x: Math.round(e.x + Math.cos(e.a) * e.r), y: Math.round(e.y + Math.sin(e.a) * e.r) });
-    if (mods.breakShield) { e.stun = mods.stun || 1; e.st = 'move'; e.t = 0; emitFx({ k: 'guardbreak', x: Math.round(e.x), y: Math.round(e.y) }); }
+    emitFx({ k: 'block', e: e.id, s: slot || undefined, x: Math.round(e.x + Math.cos(e.a) * e.r), y: Math.round(e.y + Math.sin(e.a) * e.r) });
+    if (mods.breakShield) { e.stun = mods.stun || 1; e.st = 'move'; e.t = 0; emitFx({ k: 'guardbreak', e: e.id, x: Math.round(e.x), y: Math.round(e.y) }); }
     return 0;
   }
   const str = P && P.str > 0 && !mods.noStr ? P.str : 0;
@@ -286,7 +286,10 @@ function checkDeath(e) {
 
 const passiveOf = p => CHARS[p.char].passive || {};
 const rmbCd = p => rmbDef(p).cd * (passiveOf(p).cdMul || 1);   // 右鍵真正的冷卻（祕術師的被動算進去）
-function hurtPlayer(p, dmg, src) {
+// 怪和王的名字：foeKind 給代號（事件、統計記的），foeName 換成名字
+const foeKind = e => (e ? (e.type === 'boss' ? e.kind : e.type) : undefined), foeName = k => (ENEMIES[k] || BOSSES[k] || {}).name || '';
+// by：誰打的（怪的代號）；怪可能已經死了（爆屍、飛出去的子彈），所以預兆、子彈自己記著
+function hurtPlayer(p, dmg, src, by = foeKind(src)) {
   if (!p || p.down || p.gone) return false;
   // 架勢（出招方式）：擺架勢時被打到 → 不扣血、馬上反擊（房主這邊的角色直接改；隊友的角色由他的電腦收到 counter 事件再做，OWN_FX）
   if (p.stance) {
@@ -307,10 +310,10 @@ function hurtPlayer(p, dmg, src) {
   p.armor -= absorbed; dmg -= absorbed;
   p.hp -= dmg; p.inv = CFG.PLAYER.hitInv;
   W.stats[p.slot].taken += dmg;
-  emitFx({ k: 'hurt', s: p.slot, x: Math.round(p.x), y: Math.round(p.y), v: Math.round(dmg), arm: absorbed > 0 ? 1 : 0 });
+  emitFx({ k: 'hurt', s: p.slot, x: Math.round(p.x), y: Math.round(p.y), v: Math.round(dmg), arm: absorbed > 0 ? 1 : 0, by, e: src ? src.id : undefined });
   onMyHurt(p);   // 隊友的角色：他的電腦收到 hurt 事件再做一次（OWN_FX）
   if (p.hp <= 0) {
-    p.hp = 0; p.down = true; p.rev = 0; p.act = null; W.stats[p.slot].downs++;
+    p.hp = 0; p.down = true; p.rev = 0; p.act = null; W.stats[p.slot].downs++; W.stats[p.slot].downBy = by;
     emitFx({ k: 'down', s: p.slot, x: Math.round(p.x), y: Math.round(p.y) });
   }
   return true;
@@ -1441,7 +1444,7 @@ function updateBullets(dt) {
       const C = CHARS[p.char];
       // 擺架勢時讓架勢先接（接到才會反擊）；平常盾牌（被動）擋正面的
       if (!p.stance && C.shieldArc && Math.abs(angDiff(p.aim, Math.atan2(b.y - p.y, b.x - p.x))) < C.shieldArc / 2) { b.dead = true; emitFx({ k: 'block', x: Math.round(b.x), y: Math.round(b.y) }); break; }
-      if (hurtPlayer(p, b.dmg, enemyById(b.from)) || p.stance) { b.dead = true; break; }   // 架勢接住的子彈也消失
+      if (hurtPlayer(p, b.dmg, enemyById(b.from), b.by) || p.stance) { b.dead = true; break; }   // 架勢接住的子彈也消失
     }
   }
   W.eb = W.eb.filter(b => !b.dead);
@@ -1460,9 +1463,9 @@ function updateTele(dt) {
       e.hp = 0; checkDeath(e);
       for (const o of allEnemies()) if (o !== e && Math.hypot(o.x - c.x, o.y - c.y) < c.r + o.r) hitEnemy(o, ENEMIES.bomber.friendly, 0, { ignoreShield: 1 });
     }
-    emitFx({ k: 'eboom', x: Math.round(c.x), y: Math.round(c.y), r: c.r });
-    const src = c.src ? enemyById(c.src) : W.boss;
-    for (const p of W.players) if (p.room === W.room && Math.hypot(p.x - c.x, p.y - c.y) < c.r + p.r * 0.5) { if (hurtPlayer(p, c.dmg, src) && c.kb) pushPlayer(p, c.x, c.y, c.kb); }
+    const src = c.src ? enemyById(c.src) : W.boss, by = c.by || foeKind(src);
+    emitFx({ k: 'eboom', x: Math.round(c.x), y: Math.round(c.y), r: c.r, by });
+    for (const p of W.players) if (p.room === W.room && Math.hypot(p.x - c.x, p.y - c.y) < c.r + p.r * 0.5) { if (hurtPlayer(p, c.dmg, src, by) && c.kb) pushPlayer(p, c.x, c.y, c.kb); }
   }
   W.tele = W.tele.filter(c => !c.done);
 }

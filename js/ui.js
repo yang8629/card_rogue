@@ -211,6 +211,7 @@ const UI = {
         ${W.players.length > 1 ? `<div class="ln as"><span>幫隊友多打</span><b>${Math.round(s.assist)}</b></div>` : ''}
         <div class="ln"><span>其中毒</span><b>${Math.round(s.poison)}</b></div>
         <div class="ln"><span>被打／倒地</span><b>${Math.round(s.taken)}／${s.downs}</b></div>
+        ${s.downBy ? `<div class="ln"><span>打倒你的</span><b>${foeName(s.downBy)}</b></div>` : ''}
         <div class="ln"><span>上的狀態</span><b>${tags || '—'}</b></div>
         <div class="ln"><span>牌組</span><b>${D.length} 張</b></div>
         <div class="arts">${D.map(c => `<img src="${cardArtURL(c)}" title="${esc(cardName(c))}">`).join('')}</div></div>`;
