@@ -84,7 +84,7 @@ const CHARS = {
   },
 };
 const CHAR_IDS = Object.keys(CHARS);
-const charDmg = ch => (CFG.CHAR[ch] && CFG.CHAR[ch].dmg) || 1;
+const charDmg = ch => (finOn() && CFG.FINISH.char[ch]) || (CFG.CHAR[ch] && CFG.CHAR[ch].dmg) || 1;   // 開著收尾時換成 FINISH.char 那組
 const charHp = ch => CHARS[ch].hp + ((CFG.CHAR[ch] && CFG.CHAR[ch].hp) || 0);
 // 右鍵裡算毒的傷害的數字：照 charDmg 乘（跟毒的層數一起變）
 const RMB_POISON = { detonate: ['per'] };

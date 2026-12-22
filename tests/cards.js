@@ -9,7 +9,7 @@ const DT = 1 / 60;
 // 開一局、進一間戰鬥房（不放蟲、不會清完），玩家站在中間朝右
 function arena(team = ['blade'], pre) {
   const G = loadGame(), { W, Run } = G;
-  G.CFG.CHAR = {};   // 牌的數字照沒有角色倍率比，倍率另外在「角色倍率」那段測
+  G.CFG.CHAR = {}; G.CFG.FINISH.char = {};   // 牌的數字照沒有角色倍率比，倍率另外在「角色倍率」那段測
   if (pre) pre(G);   // 開局前改設定
   G.worldStart(team.map((c, i) => ({ slot: i + 1, name: c, char: c })));
   const r = Run.rooms.find(x => x.kind === 'fight');
@@ -963,6 +963,9 @@ const UP_TESTS = {
   { const S = arena(['blade'], on), { G, Run } = S, st = s => { Run.rows[1].left = row(G, s); G.vm('syncDeck')(1); const q = { slot: 1, pile: [] }; return Run.decks[1].map(() => ({ 0: 0, [G.CFG.BOOST.gap]: 1, [F.lap]: 2 })[G.vm('stopAfter')(G.vm('drawCard')(q))]).join(''); };
     ok('收尾：串裡不停，換色、基本牌停 gap，排尾停 lap', st('zap zap storm storm') === '0102' && st('zap dagger dagger zap') === '1112' && st('zap zap zap') === '002' && st('zap') === '2', `${st('zap zap storm storm')} ${st('zap dagger dagger zap')}`);
     const run = s => { const v = lap('blade', s, { n: 4, each: (X, p, i, c) => { if (c === 4 && !v0) v0 = i; } }); return v; }; let v0 = 0; run('zap zap zap zap'); const t1 = v0; v0 = 0; run('zap storm zap storm'); ok('收尾：真的打起來，換色比同一串多停', v0 > t1, `${t1} ${v0}`); }
+  // 開著時換一組角色倍率，關著照 CFG.CHAR
+  { const m = o => { const S = arena(['great'], G => { G.CFG.FINISH.on = o; G.CFG.FINISH.char = { great: 0.5 }; G.CFG.CHAR = { great: { dmg: 0.9, hp: 7 }, blade: { dmg: 2 } }; }); return [S.G.vm('charDmg')('great'), S.G.vm('charDmg')('blade'), S.G.vm('charHp')('great') - S.G.CHARS.great.hp]; };
+    ok('收尾：開著才換角色倍率', J(m(1)) === J([0.5, 2, 7]) && J(m(0)) === J([0.9, 2, 7]), J([m(1), m(0)])); }
   // 開著時怪和王的血乘 FINISH.hp，關著不變
   { const hp = (o, m) => { const S = arena(['blade'], G => { G.CFG.FINISH.on = o; G.CFG.FINISH.hp = m; }); S.G.vm('spawnBoss')('mother'); return [S.G.vm('spawnEnemy')('mite', 640, 500).maxhp, S.W.boss.maxhp]; }, h0 = hp(1, 1), h1 = hp(1, 1.5), h2 = hp(0, 1.5);
     ok('收尾：開著才乘怪和王的血', near(h1[0], h0[0] * 1.5) && near(h1[1], h0[1] * 1.5) && J(h2) === J(h0), J([h0, h1, h2])); }

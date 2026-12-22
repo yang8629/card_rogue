@@ -26,7 +26,7 @@ function calm(G, crack, p) {
 
 // 整副牌每秒傷害（跟 value.js 同算法：遊戲的 deckLap）
 const growRec = (G, slot, i) => { const p = G.W.players.find(q => q.slot === slot); if (!p) return; const R = GROW[p.char] = GROW[p.char] || []; (R[i] = R[i] || []).push(G.vm('deckLap')(slot).dps); };
-const FINISH = !!args.finish, FN = { col: { win: {}, all: {} }, len: {}, dmg: {}, offer: [0, 0] };   // --finish：打開同色成串、收尾（CFG.FINISH.on）
+const FINISH = !!args.finish, FN = { col: { win: {}, all: {} }, len: {}, dmg: {}, offer: [0, 0], own: [] };   // --finish：打開同色成串、收尾（CFG.FINISH.on）
 const G0 = loadGame(); const finSet = G => { if (FINISH) G.CFG.FINISH.on = 1; if (args.finhp) G.CFG.FINISH.hp = +args.finhp; if (args.finpct != null) for (const F of Object.values(G.vm('FIN_COLS'))) F.pct = [+args.finpct]; }; finSet(G0); const FT = G0.vm('FIN_COLS'), FCOLS = Object.keys(FT), COLOR = args.color ? FCOLS.find(k => k === args.color || FT[k].cn === args.color) : null; if (args.color && !COLOR) throw new Error('--color 只有 ' + FCOLS.map(k => FT[k].cn).join('、'));   // --color=紅：只走這一色（build.js）
    // --finpct=0：比例改成一個數字（0＝不出收尾）
 for (const c of TEAM) if (!G0.CHARS[c]) throw new Error(`--team 沒有這個角色：${c}（有 ${Object.keys(G0.CHARS).join(',')}）`);
@@ -61,7 +61,7 @@ for (let g = 0; g < N; g++) {
   { const O = G.vm('RUN_OPS'), rs = O.rest;
     const pk = O.pick, by = O.buy, sl = O.sellBoost;
     O.pick = (slot, op) => { const o = (Run.offers[slot] || [])[op.n], c = o && o.list && o.list[op.c], ok = pk(slot, op);
-      if (ok && o && o.k === 'card') { FN.offer[1]++; if (c) FN.offer[0]++; }
+      if (ok && o && o.k === 'card') { FN.offer[1]++; if (c) FN.offer[0]++; if (COLOR) { const CC = G.vm('CARD_COL'), R = FN.own[g] = FN.own[g] || [0, 0, 0, 0]; R[0]++; if ((o.list || []).some(x => CC[x.id] === COLOR)) R[1]++; if (c && CC[c.id] === COLOR) R[2]++; } }
       if (ok && c) { BST.got[o.k] = (BST.got[o.k] || 0) + 1; if (c.u != null) bstGot[c.u] = o.k; }
       if (ok && o && (o.k === 'boost' || o.k === 'card') && GROWTH) growRec(G, slot, ++growAt[slot]);   // 每拿一張算一欄
       return ok; };
@@ -163,6 +163,7 @@ for (let g = 0; g < N; g++) {
   }
   if (eliteNow && !(W.result && W.result.win)) { (eliteRec[eliteNow[1]] = eliteRec[eliteNow[1]] || [0, 0])[1]++; eliteNow = null; }
   if (FINISH) for (const p of W.players) {
+    if (COLOR && FN.own[g]) FN.own[g].splice(3, 1, G.vm('deckOf')(p.slot).filter(x => G.vm('CARD_COL')[x.id] === COLOR).length, Run.rows[p.slot].bag.filter(x => G.vm('CARD_COL')[x.id] === COLOR).length, Run.floor + 1, G.vm('longestRun')(p.slot) ? 1 : 0);
     const r = G.vm('longestRun')(p.slot), k = r ? r.c : '無', w = W.result && W.result.win, D = FN.dmg[p.char] = FN.dmg[p.char] || { n: 0, all: 0 }, f = W.stats[p.slot].fin || {};
     for (const t of w ? ['all', 'win'] : ['all']) { const C = FN.col[t][p.char] = FN.col[t][p.char] || {}; C[k] = (C[k] || 0) + 1; }
     (FN.len[p.char] = FN.len[p.char] || []).push(r ? r.c + r.us.length : '0'); for (const x of [...FCOLS, 'n']) D[x] = (D[x] || 0) + (f[x] || 0); D.all += W.stats[p.slot].dmg;
@@ -200,6 +201,7 @@ console.log(`隊伍：${TEAM.join('＋')}，${N} 局：通關 ${wins}；平均 $
 if (FINISH) {
   const NM = Object.assign({ 無: '沒有串' }, Object.fromEntries(FCOLS.map(k => [k, FT[k].cn + FT[k].name]))), sh = C => Object.entries(C || {}).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${NM[k]} ${n}`).join('、') || '－';
   for (const [ch, D] of Object.entries(FN.dmg)) { const s = FCOLS.reduce((a, k) => a + D[k], 0); console.log(`收尾（${ch}）：佔全部傷害 ${(100 * s / Math.max(1, D.all)).toFixed(1)}%（每局 ${FCOLS.map(k => `${NM[k]} ${(D[k] / N).toFixed(0)}`).join('、')}；出 ${(D.n / N).toFixed(0)} 次、每次平均 ${(s / Math.max(1, D.n)).toFixed(0)}）；最後最長的串 ${FN.len[ch].join(' ')}；主色 全部局：${sh(FN.col.all[ch])}｜贏的局：${sh(FN.col.win[ch])}`); }
+  if (COLOR) console.log(`只走${FT[COLOR].cn}（每局：三選一幾次／有${FT[COLOR].cn}牌幾次／拿${FT[COLOR].cn}幾張／最後場上${FT[COLOR].cn}幾張／備用區幾張／到第幾層／有沒有串）：${FN.own.map(x => x.join('/')).join('  ')}`);
   console.log(`招式三選一：拿了 ${FN.offer[0]}／${FN.offer[1]} 次`);
 }
 console.log('走過的房間：' + routes.join('  '));
