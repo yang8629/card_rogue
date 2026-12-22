@@ -94,10 +94,10 @@ function finLinks(moves) {
 // 同一招連放（AA，數字 CFG.FINISH.aa）：同名牌連著放，這張是第幾張（從 0 算，滿 max 張重新算）；有沒有顏色都算
 function aaSpot(slot, u) {
   if (!finOn()) return 0;
-  const L = deckOf(slot), i = L.findIndex(c => c.u === u); let n = 0;
-  while (i - n > 0 && L[i - n - 1].id === L[i].id) n++;
-  return i < 0 ? 0 : n % CFG.FINISH.aa.max;
+  const L = deckOf(slot), i = L.findIndex(c => c.u === u); return i < 0 ? 0 : aaCount(L)[i];
 }
+const aaCount = moves => { let n = 0; return moves.map((c, i) => { n = i && moves[i - 1].id === c.id ? n + 1 : 0; return n % CFG.FINISH.aa.max; }); };   // 一排招式每張是連放的第幾張（畫面用）
+const AA_NAME = [null, '多一下', '大招'];
 // 第 2 張：接著再打一下（跟強化「再一次」一樣放在後面那幾段）；第 3 張：範圍變大、打中暈
 const AA_FX = [null,
   (d, K) => Object.assign({}, d, { aa: 1, parts: [...d.parts, Object.assign({}, d, { dmg: Math.round(d.dmg * K.part), at: CFG.CARD.twiceAt * (hasFx(d, 'twice') ? 2 : 1), hitAt: 0, parts: [], step: 0, parry: 0, tr: undefined })] }),

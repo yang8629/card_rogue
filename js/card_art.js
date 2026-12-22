@@ -147,6 +147,18 @@ function artBodyCol(id) {
 }
 // 特性的動作（T 圖層、O 角色、R 範圍大小、tip 這一刀最遠的一點）
 const ART_TRAIT = {
+  // 躍斬、迴身斬（牌的 art 欄位，不是特性）
+  leap: (set, c, O, R, tip) => {
+    const r = R * 0.38;
+    for (let y = O[1] - 7; y > tip[1] + r + 1; y -= 3) { set(O[0], y, c); set(O[0], y - 1, c); }   // 從人到圈一條虛線（跳過去）
+    for (let k = 0; k < 4; k++) for (const s of [-1, 1]) { set(tip[0] + s * (4 - k), tip[1] - 3 + k, c); set(tip[0] + s * (4 - k), tip[1] - 2 + k, c); }   // 圈裡一個往下的 V（劈下）
+    for (let y = tip[1] - 8; y <= tip[1] - 3; y++) set(tip[0], y, c);
+  },
+  turn: (set, c, O, R) => {
+    const r = R + 3; for (let a = -2.5; a <= 1.7; a += 0.03) for (const k of [0, 1]) set(O[0] + Math.sin(a) * (r + k), O[1] - Math.cos(a) * (r + k), c);
+    const a = 1.95, x = O[0] + Math.sin(a) * (r + 0.5), y = O[1] - Math.cos(a) * (r + 0.5), tx = Math.cos(a), ty = Math.sin(a), nx = Math.sin(a), ny = -Math.cos(a);   // 順著轉的方向一個三角
+    for (let k = 0; k < 4; k++) for (let w = -3 + k; w <= 3 - k; w++) set(x + tx * k + nx * w * 0.8 - tx * 2, y + ty * k + ny * w * 0.8 - ty * 2, c);
+  },
   hop(set, c, O) { const dn = x => { for (let i = 0; i < 4; i++) set(x, O[1] - 2 + i, c); set(x - 1, O[1], c); set(x + 1, O[1], c); }; dn(O[0] - 8); dn(O[0] + 8); },
   pull(set, c, O, R, tip) { for (const [dx, dy] of [[-5, 0], [5, 0], [0, -5]]) { set(tip[0] + dx, tip[1] + dy, c); set(tip[0] + dx * 0.6, tip[1] + dy * 0.6, c); set(tip[0] + dx * 0.6 + (dy ? 1 : 0), tip[1] + dy * 0.6 + (dx ? 1 : 0), c); } },
   charge(set, c, O, R, tip) { const x = tip[0] + 6, y = tip[1] - 5; for (const [a, b] of [[1, 0], [0, 1], [1, 1], [0, 2], [-1, 3], [0, 3], [-1, 4]]) set(x + a, y + b, c); },
@@ -199,13 +211,13 @@ function drawCardArt(c) {
   const lay = { ...ART_LAYOUT_BASE, ...ART_LAYOUT[d.shape] }, O = lay.o, R0 = lay.r;
   let g = { tip: [27, 10], ox: 27, oy: 30, R: 20, rot: 0 };
   for (const r of d.dirs || [0]) g = area(d.shape, O[0], O[1], R0, r);
-  const trs = c.tr.slice();
+  const trs = c.tr.concat(CARDS[c.id].art || []);
   if (elem) for (const a of [-0.7, -0.2, 0.35, 0.8]) { const x = O[0] + Math.sin(a) * lay.el, y = O[1] - Math.cos(a) * lay.el; top(x, y, ART_ELEM[elem]); top(x + 1, y - 1, ART_ELEM[elem]); }
   // 角色：朝上，看到頭頂（帽兜＋身上一塊職業色）＋腳下平的影子
   for (let i = -3; i <= 3; i++) for (const j of [3, 4]) if (Math.abs(i) < (j === 4 ? 3 : 4)) put(px, O[0] + i, O[1] + j - 1, C.shade);
   const body = artBodyCol(c.id), SPR = ['..KKK..', '.KHHHK.', 'KHHHHHK', 'KHHHHHK', 'KBBBBBK', 'KBBBBBK', '.KBBBK.', '..K.K..'];
   SPR.forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') top(O[0] - 3 + i, O[1] - 5 + j, ch === 'K' ? C.ink : ch === 'H' ? C.hood : body); }));
-  for (const t of trs) if (ART_TRAIT[t]) ART_TRAIT[t](top, TRAITS[t].col, O, R0, g.tip);
+  for (const t of trs) if (ART_TRAIT[t]) ART_TRAIT[t](top, TRAITS[t] ? TRAITS[t].col : C.rim, O, R0, g.tip);
   // 疊上去的東西加 1 格黑邊（地上的範圍不加）
   const out = ov.slice();
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!get(ov, x, y) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => { const q = get(ov, x + a, y + b); return q && q !== C.ink; })) out[y * W + x] = C.ink;

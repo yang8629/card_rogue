@@ -126,8 +126,8 @@ const CARDS = {
   gload: { name: '蓄勢劈', shape: 'fan', dmg: 25, range: 108, arc: 2.2, dur: 0.46, hitAt: 0.14, cancel: 0.32, kb: 35, hitStop: 0.05, tr: ['load'], feel: '存起來，下一次跳劈跳更遠' },
   gchase: { name: '追身劈', shape: 'fan', dmg: 29, range: 110, arc: 2.3, dur: 0.49, hitAt: 0.14, cancel: 0.35, kb: 45, hitStop: 0.06, tr: ['chase'], feel: '衝刺完自動劈一刀' },
   // finOnly：開著收尾（CFG.FINISH.on）才拿得到
-  gleap: { name: '躍斬', finOnly: 1, mode: 'lunge', shape: 'circle', dmg: 28, reach: 70, range: 62, dur: 0.69, hitAt: 0.2, cancel: 0.55, kb: 45, hitStop: 0.06, tr: [], feel: '往前跳一段劈下・無敵' },
-  gspin: { name: '迴身斬', finOnly: 1, shape: 'ring', dmg: 28, range: 108, dur: 0.69, hitAt: 0.2, cancel: 0.55, kb: 45, hitStop: 0.055, tr: [], feel: '大劍轉一圈' },
+  gleap: { name: '躍斬', finOnly: 1, art: 'leap', mode: 'lunge', shape: 'circle', dmg: 28, reach: 70, range: 62, dur: 0.69, hitAt: 0.2, cancel: 0.55, kb: 45, hitStop: 0.06, tr: [], feel: '往前跳一段劈下・無敵' },
+  gspin: { name: '迴身斬', finOnly: 1, art: 'turn', shape: 'ring', dmg: 28, range: 108, dur: 0.69, hitAt: 0.2, cancel: 0.55, kb: 45, hitStop: 0.055, tr: [], feel: '大劍轉一圈' },
   // 盜墓遊俠（shot：畫成子彈的光，不是刀光）
   //   遠程比近戰安全：出手間隔約近戰的 2 倍、不破盾
   bowcharge: { name: '蓄力箭', mode: 'hold', shape: 'line', shot: 1, dmg: 21, range: 420, width: 16, dur: 0.52, hitAt: 0.07, cancel: 0.44, cd: 0.23, kb: 60, hitStop: 0.06, tr: ['knock'], feel: '按住拉弓，放開把怪射退' },
@@ -231,7 +231,7 @@ function cardDef(c, ch) {
   const mul = charDmg(ch), ck = c.id + '|' + c.tr.join(',') + '|' + mul;
   if (defCache.has(ck)) return defCache.get(ck);
   const d = JSON.parse(JSON.stringify(CARDS[c.id]));
-  delete d.feel; delete d.name;
+  delete d.feel; delete d.name; delete d.art;
   Object.assign(d, SHAPES[d.shape].fix);
   d.tr = c.tr.slice(); d.parts = [];
   d.fx = [...new Set([d.mode, ...(d.fx || []), ...c.tr].filter(Boolean))];   // 效果名單：sim.js 的 CARD_FX 照名字跑（牌的底層）

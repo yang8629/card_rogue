@@ -7,6 +7,7 @@ const finColOf = c => (finOn() && c && !isBoost(c) && FIN_COLS[CARD_COL[c.id]]) 
 const finVars = c => { const F = finColOf(c); return F ? `--cc:${F.col};--cb:${F.body}` : ''; };
 const finCls = c => (finOn() ? (finColOf(c) ? ' fc' : ' f0') : '');
 const finImg = (c, k = 2) => pxImg(FIN_COLS[c].icon, k);
+const AA_CLASP = '<i></i><i></i>';   // 連放：兩個扣在一起的框
 const FIN_TIP = 'ds_finTip';   // 「同色連 2 張以上…」的提示：排出過一次就不再出現（存在瀏覽器）
 
 const FinUI = {
@@ -25,6 +26,10 @@ const FinUI = {
     const now = rw2 || rw, G = finGroups(now.left).filter(g => g.m), per = Math.max(1, Math.floor((box.clientWidth + 10) / 114));
     const info = R => { const m = {}; for (const r of finChains(finGroups(R.left).filter(g => g.m).map(g => g.m))) r.us.forEach((x, i) => { m[x] = { r, i, n: r.us.length, last: i === r.us.length - 1 }; }); return m; };
     const N = info(now), O = rw2 ? info(rw) : N, min = CFG.FINISH.min;
+    // 連放：每張是第幾張；拖牌中跟現在的比，新的外面加虛線框
+    const AA = aaCount(G.map(g => g.m)), wasL = rw.left.filter(c => !isBoost(c)), was = Object.fromEntries(aaCount(wasL).map((n, i) => [wasL[i].u, n]));
+    // 夾在同一串中間的基本牌：前後最近的有色牌是同一串
+    const thru = i => { let a = i, b = i; while (a >= 0 && !N[G[a].m.u]) a--; while (b < G.length && !N[G[b].m.u]) b++; const x = a >= 0 && N[G[a].m.u], y = b < G.length && N[G[b].m.u]; return x && y && x.r === y.r && x.n >= min ? FIN_COLS[x.r.c] : null; };
     const cell = (g, i) => {
       const c = g.m, S = N[c.u], F = S && FIN_COLS[S.r.c], nx = G[i + 1], row = nx && (i + 1) % per !== 0;
       let rail = '<div class="qrail none"></div>';
@@ -41,8 +46,10 @@ const FinUI = {
         const lost = rw2 && O[c.u] && O[c.u].n >= min;
         rail = `<div class="qrail one${lost ? ' lost' : ''}" style="--cc:${F.col}"><span class="need">再 ${min - S.n} 張${F.cn} → ${F.name} ${pctT(finPct(min, S.r.c))}</span></div>`;
       }
-      const cut = row && (S || N[nx.m.u]) && !(S && N[nx.m.u] && S.r === N[nx.m.u].r) ? '<i class="qcut"></i>' : '';
-      return `<div class="qs${rw2 && c.u === u ? ' dim' : ''}">${BoostUI.cardHTML(c, 'left', null, RoomUI.pickMode)}${rail}${cut}</div>`;
+      const T = !S && thru(i); if (T) rail = `<div class="qrail thru${row ? '' : ' wrap'}" style="--cc:${T.col}"></div>`;
+      const k = AA[i], pv = rw2 && k && was[c.u] !== k ? ' aaprev' : '', aa = k ? `<span class="aatag${pv}">${AA_NAME[k]}</span>${i % per ? `<span class="aaclasp${pv}">${AA_CLASP}</span>` : ''}` : '';
+      const cut = row && S && N[nx.m.u] && S.r !== N[nx.m.u].r ? '<i class="qcut"></i>' : '';
+      return `<div class="qs${rw2 && c.u === u ? ' dim' : ''}">${BoostUI.cardHTML(c, 'left', null, RoomUI.pickMode)}${rail}${cut}${aa}</div>`;
     };
     box.innerHTML = G.map(cell).join('');
     if (!rw2 && Object.values(N).some(s => s.n >= min)) localStorage.setItem(FIN_TIP, '1');
@@ -56,6 +63,11 @@ const FinUI = {
       const x = Math.max(0, ...gone), y = Math.max(0, ...add), px = finPct(x, c), py = finPct(y, c); if (!px && !py && y <= x) continue;
       const len = add.length > gone.length && y < x ? `${F.cn}串斷成 ${add.join('＋')} 張` : `${F.cn}串 ${x}→${y} 張`;
       out.push({ ok: y > x, t: `${len}${px === py ? '' : `・${F.name} ${px ? pctT(px) : '0'}→${py ? pctT(py) : '0'}`}` });
+    }
+    const most = R => { const m = {}, L = R.left.filter(c => !isBoost(c)); aaCount(L).forEach((n, i) => { m[L[i].id] = Math.max(m[L[i].id] || 0, n); }); return m; }, P = most(rw), Q = most(rw2);
+    for (const id of new Set([...Object.keys(P), ...Object.keys(Q)])) {   // 連放
+      const p = P[id] || 0, q = Q[id] || 0, nm = CARDS[id].name; if (p === q) continue;
+      out.push(q > p ? { ok: true, t: `${nm} 連 ${q + 1} 張：第 ${q + 1} 張${q > 1 ? '變' : ''}${AA_NAME[q]}` } : { ok: false, t: `${nm} 拆開：沒有${AA_NAME[p]}了` });
     }
     return out.sort((a, b) => b.ok - a.ok);
   },
@@ -103,12 +115,14 @@ const FinUI = {
   offerTag(c) {
     if (!finOn()) return '';
     const L = Run.rows[Net.mySlot].left, ms = L.filter(x => !isBoost(x)), min = CFG.FINISH.min;
-    const box = (k, a, b) => `<div class="otag" style="--cc:${FIN_COLS[k].col}">${finImg(k)}<div>${a}<small>${b}</small></div></div>`;
+    const wrap = (k, h) => (h ? `<div class="otag" style="--cc:${k ? FIN_COLS[k].col : '#4a3e32'}">${h}</div>` : ''), line = (img, a, b) => `<div class="r">${img}<div>${a}<small>${b}</small></div></div>`;
+    const same = isBoost(c) ? 0 : ms.concat(Run.rows[Net.mySlot].bag).filter(x => x.id === c.id).length, AL = same && same < CFG.FINISH.aa.max ? line(`<span class="cl">${AA_CLASP}</span>`, `跟你的 ${CARDS[c.id].name} 排一起`, `→ 第 ${same + 1} 張${same > 1 ? '變' : ''}${AA_NAME[same]}`) : '';   // 連放
+    const box = (k, a, b) => wrap(k, line(finImg(k), a, b) + AL);
     if (isBoost(c)) {   // 建議插在最長那串的最後一張（插滿的跳過）
       const r = finRuns(ms).sort((a, b) => b.us.length - a.us.length).find(q => finGroups(L).find(g => g.m && g.m.u === q.us[q.us.length - 1]).b.length < CFG.BOOST.eat); if (!r) return '';
       const F = FIN_COLS[r.c]; return box(r.c, `建議插 ${CARDS[ms.find(m => m.u === r.us[r.us.length - 1]).id].name}`, `${F.cn}串最後一張，${F.name}也吃到`);
     }
-    const k = CARD_COL[c.id], F = FIN_COLS[k]; if (!F) return '';
+    const k = CARD_COL[c.id], F = FIN_COLS[k]; if (!F) return wrap(null, AL);
     const r = finChains(ms).filter(q => q.c === k).sort((a, b) => b.us.length - a.us.length)[0], n = r ? r.us.length : 0, v = finPct(n, k), w = finPct(n + 1, k);
     if (n >= min) return box(k, `接上你的${F.cn}串 → ${n + 1} 張`, v === w ? `${F.name} ${pctT(v)}（已經最高）` : `${F.name} ${pctT(v)}→${pctT(w)}`);
     if (n && w) return box(k, `跟 ${CARDS[ms.find(m => m.u === r.us[0]).id].name} 連成新的一串`, `${F.name} ${pctT(w)}`);
