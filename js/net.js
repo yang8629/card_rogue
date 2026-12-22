@@ -80,7 +80,7 @@ const Net = {
     if (!p || W.mode !== 'fight') return;
     if (m.t === 'in') {
       if (!p.down && (m.rm == null || m.rm === p.room)) Object.assign(p, clampTo(roomOf(p), +m.x || 0, +m.y || 0, -(CFG.RUN.hall + 80)));
-      p.aim = +m.a || 0; p.dInv = +m.di || 0; p.stance = m.st ? 1 : 0; p.charging = m.ch ? 1 : 0;
+      p.aim = +m.a || 0; p.dInv = +m.di || 0; p.stance = m.st ? 1 : 0; p.charging = m.ch ? 1 : 0; p.dashing = m.ds ? 1 : 0;
     } else if (m.t === 'act') applyAct(p, m.m);           // 隊友的招打中誰
     else if (m.t === 'prep') emitFx({ k: 'prep', s: p.slot, m: m.m === 'stance' ? 'stance' : 'hold', x: +m.x || p.x, y: +m.y || p.y });   // 隊友開始蓄力／擺架勢：轉給其他人畫
     else if (m.t === 'anim') emitFx({ k: 'act', s: p.slot, key: String(m.key), a: +m.a || 0, x: +m.x || p.x, y: +m.y || p.y, at: m.at ? 1 : 0 });   // 隊友出招的動作：轉給其他人畫（at：接在串裡的，畫在它出手的地方）
@@ -111,7 +111,7 @@ const Net = {
     if (this.role === 'host') { const s = packSnap(this.fxBuf); this.fxBuf = []; this.broadcast(s); }
     else {
       const p = playerBySlot(this.mySlot);
-      if (p) this.send({ t: 'in', rm: p.room, x: Math.round(p.x), y: Math.round(p.y), a: +p.aim.toFixed(3), di: +(p.dInv || 0).toFixed(2), st: p.stance ? 1 : 0, ch: p.charging ? 1 : 0 });
+      if (p) this.send({ t: 'in', rm: p.room, x: Math.round(p.x), y: Math.round(p.y), a: +p.aim.toFixed(3), di: +(p.dInv || 0).toFixed(2), st: p.stance ? 1 : 0, ch: p.charging ? 1 : 0, ds: p.dashing ? 1 : 0 });
     }
   },
   queueFx(ev) { if (this.role === 'host' && this.peers.length && this.fxBuf.length < 300) this.fxBuf.push(ev); },
@@ -125,8 +125,8 @@ function packSnap(fx) {
   const b = W.boss;
   return {
     t: 's', tm: r2(W.t), mode: W.mode, res: W.result, rm: W.room, pd: W.pending.length,
-    // 每個人：…、在哪間、正在往哪走（[去哪, 哪個門, 剩幾秒]）、蓄爆幾層
-    p: W.players.map(p => [p.slot, r1(p.x), r1(p.y), r2(p.aim), Math.ceil(p.hp), p.down ? 1 : 0, r2(p.rev), p.gone ? 1 : 0, r2(p.inv), p.str, r2(p.strT), Math.round(p.armor), p.room, p.go ? [p.go.to, p.go.d || '', r2(p.go.t)] : 0, p.prime || 0]),
+    // 每個人：…、在哪間、正在往哪走（[去哪, 哪個門, 剩幾秒]）、蓄爆幾層、正在衝
+    p: W.players.map(p => [p.slot, r1(p.x), r1(p.y), r2(p.aim), Math.ceil(p.hp), p.down ? 1 : 0, r2(p.rev), p.gone ? 1 : 0, r2(p.inv), p.str, r2(p.strT), Math.round(p.armor), p.room, p.go ? [p.go.to, p.go.d || '', r2(p.go.t)] : 0, p.prime || 0, p.dashing ? 1 : 0]),
     e: W.enemies.map(packEnemy),
     dm: W.dummies.map(d => packEnemy(d).concat([d.room, r2(d.hitT), d.hitDir, d.dps, d.hx, d.hy])),   // 練習木樁：在哪間、上次被打（晃）、每人的每秒傷害
     b: b ? packEnemy(b).concat([b.phase, b.m ? b.m.id : '', b.m ? b.m.st : '', b.m ? r2(b.m.t) : 0, b.m && b.m.a != null ? r2(b.m.a) : 0, b.kind, b.under ? 1 : 0, r2(b.cd || 0)]) : null,
@@ -152,7 +152,7 @@ function applySnap(s) {
     if (!p) continue;
     const mine = a[0] === Net.mySlot;
     if (!mine || a[5]) { p.x = a[1]; p.y = a[2]; }   // 自己的位置自己算；倒地時照房主的
-    if (!mine) p.aim = a[3];
+    if (!mine) { p.aim = a[3]; p.dashing = a[15] || 0; }
     Object.assign(p, { hp: a[4], down: !!a[5], rev: a[6], gone: !!a[7], inv: a[8], str: a[9], strT: a[10], armor: a[11], room: a[12], go: a[13] ? { to: a[13][0], d: a[13][1], t: a[13][2] } : null, prime: a[14] || 0 });
   }
   W.enemies = s.e.map(unpackEnemy);

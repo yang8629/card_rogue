@@ -38,14 +38,17 @@ const PFX_KIND = {
 // 一直掛著的狀態：哪個欄位有值就掛（怪、王都看快照有的欄位）
 const PFX_KEEP = { shock: e => e.shock > 0, poison: e => e.poison > 0, charge: e => e === W.boss && !!e.m && e.m.st === 'wind' };
 
+// 照離中間多近排（一次打中好幾隻：光留給最中間那隻）
+const midFirst = (L, at) => { if (L.length < 2) return L; const P = L.map(at), mx = P.reduce((s, p) => s + p.x, 0) / P.length, my = P.reduce((s, p) => s + p.y, 0) / P.length; return L.map((v, i) => [Math.hypot(P[i].x - mx, P[i].y - my), v]).sort((a, b) => a[0] - b[0]).map(q => q[1]); };
 const PFX = {
   list: [], max: 24, near: 8, mateLight: 0.6, keepLight: 0.5, again: 0.35, pause: false,   // again：自己打中後幾秒內房主送來的同一隻的數字不再噴（已經噴過）；pause：tests 截圖停住
-  hitAt: new Map(), critAt: new Map(), vulnWas: new Map(), actors: new Map(), pend: [], t: 0,
-  reset() { this.list = []; this.pend = []; this.hitAt.clear(); this.critAt.clear(); this.vulnWas.clear(); },
+  hitAt: new Map(), critAt: new Map(), critLit: [], vulnWas: new Map(), actors: new Map(), pend: [], t: 0,
+  reset() { this.list = []; this.pend = []; this.hitAt.clear(); this.critAt.clear(); this.critLit = []; this.vulnWas.clear(); },
   ok() { return typeof PIXELFX !== 'undefined'; },
   // o：{ on 跟著哪隻（'e'+id）, actor, flip, mate 隊友的, aim, height, reach }
   add(kind, x, y, o = {}) {
     if (!this.ok()) return null;
+    if (kind === 'crit') { if (this.critLit.some(c => this.t - c.t < 0.06 && Math.hypot(c.x - x, c.y - y) < 120)) o = Object.assign({}, o, { light: 0 }); else this.critLit = this.critLit.filter(c => this.t - c.t < 0.06).concat({ t: this.t, x, y }); }   // 一次爆擊好幾隻：靠在一起的只留一團光
     const K = PFX_KIND[kind], mod = PIXELFX.fx[K.fx], M = mod.meta, D = M.options || {};
     let [w, h] = M.size, [ox, oy] = M.origin;
     // 比預設高的打中點、炸比較遠的裂地：緩衝撐大（不縮放效果）
@@ -123,7 +126,7 @@ const PFX = {
   // 每幀：一直掛著的狀態照快照開關、上易傷的那一下閃，效果往前走一步，畫進各自的小緩衝
   update(dt) {
     if (!this.ok()) return;
-    for (const n of this.pend) this.numFx(n);
+    for (const n of midFirst(this.pend, n => n.v)) this.numFx(n);
     this.pend = [];
     if (!this.pause) this.t += dt;
     const foes = fightRoom() ? W.enemies.filter(e => !e.dead).concat(W.boss && W.boss.hp > 0 && W.boss.kind !== 'worm' ? [W.boss] : []) : [];

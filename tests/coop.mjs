@@ -87,6 +87,16 @@ await wait(600);
 // toScreen：整張地圖的位置；roomScreen：打架那間裡面的位置
 const toScreen = (pg, x, y) => pg.evaluate((x, y) => R.toScreen(x, y), x, y);
 const roomScreen = (pg, x, y) => pg.evaluate((x, y) => { const at = inRoom(fightRoom(), x, y); return R.toScreen(at.x, at.y); }, x, y);
+// 衝刺：隊友按空白鍵衝，房主那邊看得到（揚塵、速度線、傾）；只算一次、起點終點跟隊友自己的一樣；換房主衝也一樣
+for (const [who, me, see, slot] of [['隊友', mate, host, 2], ['房主', host, mate, 1]]) {
+  await see.evaluate(slot => { const f = Dash.draw, L = window.__dash = []; Dash.draw = function (c, p, e, mine, dt) { f.call(this, c, p, e, mine, dt); if (p.slot !== slot) return; const D = this.m.get(slot); if (D.out < 0.3) { L.push({ n: D.n, out: D.out, x0: D.x0, x: D.x, y: D.y, lean: this.lean(p, null) }); if (D.on && D.T > 0.1 && !window.__shot) { window.__shot = 1; window.__need = 1; } } }; }, slot);
+  const from = await me.evaluate(s => { const p = playerBySlot(s); Object.assign(p, inRoom(fightRoom(), 600, 700)); p.dashCd = 0; return Math.round(p.x); }, slot); await wait(500);
+  await see.evaluate(() => { window.__dash.length = 0; });
+  await me.keyboard.down('d'); await me.keyboard.press('Space', { delay: 50 }); await wait(120); await see.screenshot({ path: path.join(OUT, `coop_衝刺_${who}.png`) }); await me.keyboard.up('d'); await wait(700);
+  const L = await see.evaluate(() => window.__dash), last = L[L.length - 1];
+  check(L.length > 5 && new Set(L.map(d => d.n)).size === 1 && L.some(d => d.lean > 0) && Math.abs(last.x0 - from) < 40 && last.x - last.x0 > 90, `${who}衝刺，另一台看得到、只算一次：${L.length} 格、從 ${last && Math.round(last.x0 - from)} 到 ${last && Math.round(last.x - from)}`);
+}
+await mate.evaluate(() => { Object.assign(playerBySlot(2), inRoom(myRoom(), 800, 600)); }); await host.evaluate(() => { Object.assign(playerBySlot(1), inRoom(fightRoom(), 760, 600)); }); await wait(500);
 // 隊友的牌組換成重斬（葬劍士的，上易傷）：翻牌出招、上易傷
 await host.evaluate(() => { Run.decks[2] = [makeCard('heavy'), makeCard('heavy')]; Run.changed(); });
 // pixelfx 特效：記兩邊觸發了哪些（隊友的打中在房主那邊算隊友的、畫淡；上易傷兩邊都閃）

@@ -99,7 +99,7 @@ const Fx = {
   // 房間收尾的動畫還要演多久（怪死掉的爆開、王倒下、「清完了」的大字）：演完才算這間結束，選牌畫面才跳出來
   endT: 0,
   settled() { return this.endT <= 0; },   // 出招的動畫：[{ s 誰, key 招式代號, a 方向, x, y 出手的位置, t, dir 這一刀往哪邊揮 }]（一個人可以同時有好幾個：主刀＋飛出去的刀光）
-  reset() { this.waves = []; this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; FinUI.reset(); FinFx.reset(); PFX.reset(); Feel.reset(); },
+  reset() { this.waves = []; this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; FinUI.reset(); FinFx.reset(); Dash.reset(); PFX.reset(); Feel.reset(); },
   burst(x, y, n, color, sp, life, size) { for (let i = 0; i < n; i++) { const a = rand(0, 7), v = rand(sp * 0.3, sp); this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life, max: life, size: rand(size * 0.5, size), color }); } },
   // 跳出的字（傷害、提示）：一律跳出放大 → 往上飛 → 淡出（drawNums）；life＝留多久
   num(o) { o.max = o.life; o.y0 = o.y; this.nums.push(o); },
@@ -264,7 +264,7 @@ function renderFight(dt) {
   const toWorld = c => { c.translate(R.w / 2 + sx, R.h / 2 + sy); c.scale(R.Z, R.Z * T); c.translate(-R.camX, -R.camY); };
   // 世界畫在螢幕解析度的一層（R.lo）：圖用最近點放大（每格 R.G 點），位置可以停在任何一點；字、血條、按鍵提示收進 R.over，在白邊上面畫
   R.over = [];
-  bigGlowFrame();
+  bigGlowFrame(); Warm.step();
   // 怪、王、子彈、預兆只屬於打架那間：我不在那間就不畫；隊友只畫跟我同一間的
   // 看得到的房間（密室打開前不畫）照南北排，每間畫在地圖上的位置
   const near = mine ? Run.rooms.filter(r => !secretHidden(r) && roomVisible(r, vw, vh)) : [];
@@ -790,7 +790,7 @@ function drawBossTelegraph(ctx, b) {
 }
 
 // ---------- 角色（墓穴的冒險者，照搬 Cubeborn 的職業）：2.5D 站著畫，腳底在 (x, y)，不跟著滑鼠轉，只有武器轉 ----------
-// 外觀表：body 衣服、trim 鞋子和邊、skin 臉、head 頭飾（HEAD_ART）、hat 頭飾顏色、weapon 武器（WEAPON_ART）
+// 外觀表：body 衣服、trim 鞋子和邊、skin 臉、head 頭飾、hat 頭飾顏色、weapon 武器（WEAPON_ART）；圖在 char_art.js
 const HERO_LOOK = {
   blade: { body: '#4b423b', trim: '#2c2621', skin: '#e0c4a4', head: 'hood', hat: '#3b342d', weapon: 'dagger' },
   great: { body: '#5a2e2a', trim: '#2a1614', skin: '#d8b896', head: 'helm', hat: '#4a4440', weapon: 'greatsword' },
@@ -801,31 +801,6 @@ const HERO_LOOK = {
   digger: { body: '#5a5240', trim: '#332e22', skin: '#d6b48c', head: 'hood', hat: '#6b5a3a', weapon: 'shovel' },
 };
 const INK = '#120c0a';   // 黑色描線
-// 頭飾：在頭的位置畫（已經照面向翻過；back：背對鏡頭，看不到臉）
-const HEAD_ART = {
-  hood(ctx, y, r, L, back) { ctx.fillStyle = L.hat; ctx.beginPath(); ctx.moveTo(-r * 0.62, y + r * 0.35); ctx.quadraticCurveTo(-r * 0.7, y - r * 0.75, r * 0.05, y - r * 0.78); ctx.quadraticCurveTo(r * 0.75, y - r * 0.6, r * 0.62, y + r * 0.35); ctx.closePath(); ctx.fill(); ctx.stroke();
-    // 兜帽裡露出的臉（暗的，只看到眼睛）
-    if (!back) { ctx.fillStyle = '#211c18'; ctx.beginPath(); ctx.ellipse(r * 0.18, y + r * 0.02, r * 0.36, r * 0.3, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#f2ebe5'; ctx.fillRect(r * 0.04, y - r * 0.04, r * 0.12, r * 0.1); ctx.fillRect(r * 0.28, y - r * 0.04, r * 0.12, r * 0.1); } },
-  helm(ctx, y, r, L, back) { ctx.fillStyle = L.hat; ctx.beginPath(); ctx.arc(0, y, r * 0.6, Math.PI, 0); ctx.lineTo(r * 0.6, y + r * 0.35); ctx.lineTo(-r * 0.6, y + r * 0.35); ctx.closePath(); ctx.fill(); ctx.stroke(); if (!back) { ctx.fillStyle = INK; ctx.fillRect(-r * 0.1, y - r * 0.05, r * 0.6, r * 0.14); } ctx.strokeStyle = INK; ctx.beginPath(); ctx.moveTo(0, y - r * 0.6); ctx.lineTo(0, y - r * 0.85); ctx.stroke(); },
-  hat(ctx, y, r, L) { ctx.fillStyle = L.hat; ctx.beginPath(); ctx.ellipse(0, y - r * 0.25, r * 0.85, r * 0.2, 0, 0, 7); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-r * 0.45, y - r * 0.3); ctx.lineTo(r * 0.35, y - r * 1.05); ctx.lineTo(r * 0.45, y - r * 0.3); ctx.closePath(); ctx.fill(); ctx.stroke(); },
-  brim(ctx, y, r, L) { ctx.fillStyle = L.hat; ctx.beginPath(); ctx.ellipse(0, y - r * 0.3, r * 0.95, r * 0.22, 0, 0, 7); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.roundRect(-r * 0.45, y - r * 0.85, r * 0.9, r * 0.55, 3); ctx.fill(); ctx.stroke(); },
-  // 主教帽：下緣在眼睛上方（露出臉），帽緣一格燭光金帶子；帽頂不能再高（身體框 FRAME.normal 的上緣），所以帽子矮成 1 個半徑
-  mitre(ctx, y, r, L) { const b = y - r * 0.2, px = 1 / CFG.VIEW.worldPx; ctx.fillStyle = L.hat; ctx.beginPath(); ctx.moveTo(-r * 0.6, b); ctx.lineTo(-r * 0.55, b - r * 0.55); ctx.lineTo(0, b - r * 1.0); ctx.lineTo(r * 0.55, b - r * 0.55); ctx.lineTo(r * 0.6, b); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ffd84d'; ctx.fillRect(-r * 0.6, b - px * 2, r * 1.2, px); ctx.fillStyle = '#e0b64a'; ctx.fillRect(-r * 0.08, b - r * 0.85, r * 0.16, r * 0.5); ctx.fillRect(-r * 0.24, b - r * 0.68, r * 0.48, r * 0.12); },
-};
-// 武器：原點在手上，往 +x 是武器指的方向；idle 待機時往下垂多少（弧度，朝右時）；push 出招往前推
-const WEAPON_ART = {
-  // 武器的長度跟牌的範圍一起：短刀短、大劍長
-  dagger: { idle: 0.9, draw(ctx, r, c, push) { ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(r * 0.1, 0); ctx.lineTo(r * 1.45 + push, 0); ctx.stroke(); ctx.strokeStyle = '#f5f0eb'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(r * 0.5, 0); ctx.lineTo(r * 1.35 + push, 0); ctx.stroke(); ctx.fillStyle = '#c9a24a'; ctx.fillRect(r * 0.32, -r * 0.24, r * 0.14, r * 0.48); } },
-  greatsword: { idle: 1.0, draw(ctx, r, c, push) { const L = Math.min(r * 3.3 + push, r * 3.5); ctx.fillStyle = '#d8d2c8'; ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(r * 0.6, -r * 0.24); ctx.lineTo(L - r * 0.3, -r * 0.24); ctx.lineTo(L, 0); ctx.lineTo(L - r * 0.3, r * 0.24); ctx.lineTo(r * 0.6, r * 0.24); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.strokeStyle = 'rgba(120,110,100,0.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(r * 0.8, 0); ctx.lineTo(L - r * 0.5, 0); ctx.stroke(); ctx.fillStyle = '#7a6a4a'; ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.fillRect(r * 0.4, -r * 0.55, r * 0.2, r * 1.1); ctx.strokeRect(r * 0.4, -r * 0.55, r * 0.2, r * 1.1); ctx.fillStyle = '#3a2a1a'; ctx.fillRect(-r * 0.3, -r * 0.1, r * 0.7, r * 0.2); } },
-  // 盾：不跟著轉（正面朝鏡頭），往武器指的方向推出去；upright：draw 收到的是方向，自己算位置
-  shield: { idle: 0.3, upright: 1, charge: 'brace', draw(ctx, r, c, push, a) { const d = r * 0.5 + push, x = Math.cos(a) * d, y = Math.sin(a) * d * 0.7 + r * 0.2;
-    ctx.fillStyle = '#9e9892'; ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - r * 0.6, y - r * 0.75); ctx.lineTo(x + r * 0.6, y - r * 0.75); ctx.lineTo(x + r * 0.6, y + r * 0.1); ctx.quadraticCurveTo(x + r * 0.5, y + r * 0.7, x, y + r * 0.95); ctx.quadraticCurveTo(x - r * 0.5, y + r * 0.7, x - r * 0.6, y + r * 0.1); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = c; ctx.fillRect(x - r * 0.1, y - r * 0.55, r * 0.2, r * 1.1); ctx.fillRect(x - r * 0.38, y - r * 0.25, r * 0.76, r * 0.2); } },
-  flask: { idle: 0.6, draw(ctx, r, c, push) { const x = r * 0.75 + push; ctx.fillStyle = '#3c5a3c'; ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, 0, r * 0.34, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillRect(x - r * 0.1, -r * 0.55, r * 0.2, r * 0.25); glow(ctx, x, 0, '#8cff5a', 6); } },
-  bow: { idle: 0.25, charge: 'aim', draw(ctx, r, c, push, a, pull = 0) { const x = r * 0.4 - push * 0.4, sx = x - r * 0.2 - push - pull * r * 0.9; ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(x - r * 0.3, 0, r * 1.15, -1.05, 1.05); ctx.stroke(); ctx.strokeStyle = '#8a5a30'; ctx.lineWidth = 3; ctx.stroke(); ctx.strokeStyle = '#e8dcc0'; ctx.lineWidth = 1; const ex = x - r * 0.3 + Math.cos(1.05) * r * 1.15, ey = Math.sin(1.05) * r * 1.15; ctx.beginPath(); ctx.moveTo(ex, -ey); ctx.lineTo(sx, 0); ctx.lineTo(ex, ey); ctx.stroke(); if (push < 3) { ctx.strokeStyle = '#d8c8a0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx + r * 1.3, 0); ctx.stroke(); } } },
-  shovel: { idle: 0.8, draw(ctx, r, c, push) { const x = r * 1.7 + push; ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(-r * 0.3, 0); ctx.lineTo(x, 0); ctx.stroke(); ctx.strokeStyle = '#7a5a34'; ctx.lineWidth = 3; ctx.stroke(); ctx.fillStyle = '#a7a39a'; ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x, -r * 0.42); ctx.lineTo(x + r * 0.7, -r * 0.3); ctx.quadraticCurveTo(x + r * 1.05, 0, x + r * 0.7, r * 0.3); ctx.lineTo(x, r * 0.42); ctx.closePath(); ctx.fill(); ctx.stroke(); } },
-  scepter: { idle: 0.7, draw(ctx, r, c, push) { ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(-r * 0.3, 0); ctx.lineTo(r * 1.9 + push, 0); ctx.stroke(); ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = 3; ctx.stroke(); ctx.fillStyle = '#e0b64a'; ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(r * 2.0 + push, 0, r * 0.32, 0, 7); ctx.fill(); ctx.stroke(); glow(ctx, r * 2.0 + push, 0, '#ffe8a0', 6, 0.6); } },
-};
 // 武器現在指哪：揮砍時照刀光掃到哪（打中那一刻剛好掃完）；其他招往前推一下；待機時往下垂
 //   蓄力的姿勢照武器（charge）：raise 舉過頭往後拉（沒寫就是這個）、aim 對準準星拉弦、brace 盾縮到身前頂住
 // 蓄力、架勢中的人：自己看 p.act（準）；隊友看 Fx.prep（prep 事件到出手的 act 事件之間）
@@ -855,7 +830,7 @@ function drawHero(ctx, p, x, y, mine, anim) {
   const H = r * 2.4, moving = Math.hypot(p.vx || 0, p.vy || 0) > 30, step = moving ? Math.round(Math.sin(W.t * 16 + (p.slot || 0))) : 0;   // 走路三格：左腳、站、右腳
   const face = Math.cos(a) < 0 ? -1 : 1, back = Math.sin(a) < -0.45;   // 朝左翻面；往上走背對鏡頭（看不到臉）
   const w = weaponPose(p, a, anim, WA, prepOf(p, mine)), behind = Math.sin(w.a) < -0.2, ck = Math.round((w.crouch || 0) * 2) / 2;
-  const by = -r * 0.5 - Math.abs(step) * 1.5 + ck * r * 0.18, hand = { x: face * r * (0.6 - ck * 0.25), y: by - H * 0.22 };   // 蓄力：蹲低、手往後
+  const by = -r * 0.5 - Math.abs(step) * 1.5 + ck * r * 0.18, hand = { x: face * r * (0.6 - ck * 0.25) + Dash.lean(p, anim) * H * 0.42, y: by - H * 0.22 };   // 蓄力：蹲低、手往後
   const push = Math.round(w.push / 3) * 3, pull = Math.round((w.pull || 0) * 4) / 4;
   const weapon = () => {
     if (WA.upright) { const aq = Math.round(w.a / (Math.PI / 8)) * (Math.PI / 8); blit(ctx, spriteOf(`hw|${L.weapon}|${c}|${push}|${pull}|${aq.toFixed(2)}|${r}`, r * 4.5, g => { g.lineCap = 'round'; WA.draw(g, r, c, push, aq, pull); }, { frame: frameBox(FRAME.weapon).fill(FRAME.weapon / 2) }), hand.x, hand.y); return; }
@@ -865,23 +840,15 @@ function drawHero(ctx, p, x, y, mine, anim) {
   ctx.save(); ctx.translate(x + (w.shake ? Math.sin(W.t * 90) * 1.2 : 0), y);
   pxShadow(ctx, 0, 0, r * 0.95, r * 0.5);
   // 疊的順序：身體 → 武器 → 頭（武器往上揮、在身體後面時先畫武器）；頭和身體兩張圖，原點都在腳底
-  const pose = `${p.char}|${c}|${step}|${back ? 1 : 0}|${ck}|${r}`, box = { frame: frameBox(FRAME.normal) };
-  const body = spriteOf(`hb|${pose}`, r * 3.8, g => heroBody(g, L, r, c, step, back, ck), box), head = spriteOf(`hh|${pose}`, r * 3.8, g => heroHead(g, L, r, step, back, ck), box);
+  const lean = Dash.lean(p, anim), ln = lean * face, tip = f => g => { g.transform(1, 0, -ln, 1, 0, 0); f(g); };   // 衝的時候往前傾：做圖時一列一列挪，不旋轉
+  const pose = `${ln}|${p.char}|${c}|${step}|${back ? 1 : 0}|${ck}|${r}`, box = { frame: frameBox(FRAME.normal).map((v, i) => (ln && i < 2 ? v + 4 : v)) };   // 傾的時候帽子會往前後多伸幾格
+  const body = spriteOf(`hb|${pose}`, r * 3.8, tip(g => heroBody(g, L, r, c, step, back, ck)), box), head = spriteOf(`hh|${pose}`, r * 3.8, tip(g => heroHead(g, L, r, step, back, ck)), box);
   const part = s => { ctx.save(); ctx.scale(face, 1); blit(ctx, s, 0, 0); ctx.restore(); };
   if (behind && !p.bare) weapon();   // bare：小頭像不畫武器
   part(body);
   if (!behind && !p.bare) weapon();
   part(head);
   ctx.restore();
-}
-// 角色的身體（朝右、原點在腳底）：只在做圖時畫一次
-function heroBody(ctx, L, r, c, step, back, ck) {
-  const H = r * 2.4, by = -r * 0.5 - Math.abs(step) * 1.5 + ck * r * 0.18;
-  ctx.lineWidth = 2.5; ctx.strokeStyle = INK; ctx.lineJoin = 'round';
-  for (const s of [-1, 1]) { ctx.fillStyle = L.trim; ctx.beginPath(); ctx.roundRect(s * r * 0.3 - r * 0.17, -r * 0.6 - (s * step > 0 ? 3 : 0), r * 0.34, r * 0.6, 2); ctx.fill(); ctx.stroke(); }
-  ctx.fillStyle = L.body; ctx.beginPath(); ctx.moveTo(-r * 0.5, by - H * 0.5); ctx.lineTo(r * 0.5, by - H * 0.5); ctx.lineTo(r * 0.72, by); ctx.lineTo(-r * 0.72, by); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = L.trim; ctx.fillRect(-r * 0.7, by - r * 0.16, r * 1.4, r * 0.16);
-  ctx.fillStyle = c; ctx.fillRect(-r * 0.6, by - H * 0.5 + r * 0.05, r * 1.2, r * 0.26);   // 玩家顏色：圍巾
 }
 // 角色的頭（臉＋頭飾），跟身體分開一張圖：要疊在武器上面
 // 眼睛在腳底上面多高（站著不動時；每個角色一樣，帽子不影響）
@@ -896,14 +863,6 @@ function drawBust(ctx, p, x, y, size) {
   drawHero(ctx, Object.assign({ aim: 0.5, bare: 1 }, p), 0, 0, true, null);
   ctx.restore();
 }
-function heroHead(ctx, L, r, step, back, ck) {
-  const by = -r * 0.5 - Math.abs(step) * 1.5 + ck * r * 0.18, hy = by + r * 0.5 - heroEyeUp(r) + ck * r * 0.08;
-  ctx.lineWidth = 2.5; ctx.strokeStyle = INK; ctx.lineJoin = 'round';
-  ctx.fillStyle = L.skin; ctx.beginPath(); ctx.arc(0, hy, r * 0.5, 0, 7); ctx.fill(); ctx.stroke();
-  if (!back) { ctx.fillStyle = INK; ctx.fillRect(r * 0.08, hy - r * 0.08, r * 0.12, r * 0.18); ctx.fillRect(r * 0.32, hy - r * 0.08, r * 0.12, r * 0.18); }
-  HEAD_ART[L.head](ctx, hy, r, L, back);
-}
-
 // ---------- 畫面用圖（像 Godot 的 Sprite）：每個東西的每個姿勢只畫一次，存成像素小圖，之後每幀照編號貼 ----------
 //   黑邊畫在圖上（像素）：外形外面一圈固定 INK_PX 格，每個東西一樣粗（圖上原本描外框的黑線不用，不然粗細跟著線寬、怪的大小變）
 //   key：姿勢的編號（同一個編號一定是同一張圖）；ext：大概多大（世界單位，畫布開四倍再裁掉空白）；draw(g)：原點在腳底（或握把、中心）
@@ -918,7 +877,7 @@ const monFrame = type => (ENEMIES[type].elite ? FRAME.elite : FRAME.normal);
 // 白邊用的暫時小圖（drawOutlined）也照框開，不照半徑算：玩家＝身體的框四邊再加半個武器框（握把在身體框裡任何地方都放得下）；怪多留跳起來的高度、被打歪和沉下去的幾格
 const HERO_BOX = frameBox(FRAME.normal).map(v => v + FRAME.weapon / 2), JUMP = 32, WORM_BOX = [240, 240, 240, 240];   // 鑽地巨蟲是貼地的長條，頭在中間
 const monBox = type => { const b = frameBox(monFrame(type)); b[2] += JUMP; b[0] += FEEL.daze[0]; b[1] += FEEL.daze[0]; b[3] += FEEL.sink; return b; };
-const BOSS_BOX = frameBox(FRAME.boss); BOSS_BOX[3] += FEEL.boss.drop;
+const BOSS_BOX = frameBox(FRAME.boss); BOSS_BOX[3] += FEEL.boss.drop + 14;   // 腳下的影子比框低
 const SPR_OVER = new Map();
 const SPR = new Map(), SPR_MAX = 6000, INK_PX = 1;   // INK_PX：黑邊幾格（圖上的像素）
 const animF = (fps, n, off = 0) => (Math.floor(W.t * fps) + off) % n;
@@ -1101,9 +1060,9 @@ function drawPlayer(ctx, p, mine, dt) {
   const pinT = [W.boss, ...W.enemies].find(x => x && x.held && x.held.pin && x.held.by === p.slot);
   if (pinT) { const b = viewPos(pinT); ctx.strokeStyle = INK; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.strokeStyle = '#7a5a34'; ctx.lineWidth = 3.5; ctx.stroke(); }
   if (p.armor > 0) { pxArmor(ctx, e.x, e.y, p.r, { k: 'ar' + p.slot }); }
+  Dash.draw(ctx, p, e, mine, dt || 0);
   ctx.save(); upright(ctx, e.x, e.y);
   if (p.str > 0) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, e.x, e.y, '#ff5a5a', 20, 0.35 + 0.1 * Math.sin(W.t * 8)); ctx.globalCompositeOperation = 'source-over'; }
-  if (mine && (p.dashT > 0 || (p.act && p.act.lockAim))) { ctx.globalAlpha = 0.3; drawHero(ctx, p, e.x - p.vx * 0.03, e.y - p.vy * 0.03, mine, null); ctx.globalAlpha = 1; }
   ctx.globalAlpha = p.inv > 0 && Math.sin(W.t * 60) > 0 ? 0.45 : 1;
   const lift = p.act && p.act.kind === 'leap' ? Math.sin(Math.PI * clamp(p.act.t / p.act.dur, 0, 1)) * 40 : FinFx.liftOf(p, anim);   // 跳劈：整個人跳起來
   const pr = prepOf(p, mine), hk = holdK(pr);   // 集氣多少：白邊跟著亮，滿了閃
@@ -1369,200 +1328,23 @@ const SHAPE_DRAW = {
   lob: {},
 };
 // ---------- 敵人（墓穴的怪：側面站著畫，腳在 (0,0)，朝左就翻面；跟 drawHero 一樣） ----------
-//   MON_LOOK 顏色、size 畫的倍率（只放大圖，打得到的範圍還是 e.r；原本照 r 畫太小，屍蟲只有幾點）；MON_ART[種類](ctx, r, L, 狀態) 畫身體（往右的樣子，眼睛的位置回傳給外面畫發光）
+//   MON_LOOK 顏色、size 畫的倍率（只放大圖，打得到的範圍還是 e.r；原本照 r 畫太小，屍蟲只有幾點）；身體怎麼畫在 char_art.js 的 PIX_MON
 //   狀態 k = { t 時間, fl 被打閃白, wind 正在蓄力, stun 暈, walk 走路的擺動 -1～1 }
 // size：圖放大幾倍（打得到的範圍照 ENEMIES 的 r，不跟著變）；整隻要放得進自己那一級的框（FRAME：一般 48、精英 80）
 const MON_LOOK = {
   mite: { size: 1.44, body: '#e6dac0', dark: '#8f7f66', eye: '#ff4a3d' },                      // 屍蟲：白白的大蛆
-  charger: { size: 1, body: '#4e3c32', dark: '#1e1712', shell: '#8a5e3a', eye: '#ff8a3d' }, // 屍甲蟲：有角的黑甲蟲
-  shield: { size: 1.14, body: '#e3d9c6', dark: '#8f8470', shell: '#6a4a2a', rim: '#a89880', eye: '#7affd8' },   // 骷髏盾兵
-  spitter: { size: 1.6, body: '#8c9c56', dark: '#4a5a2a', sac: '#b6ff3d', eye: '#ffd84d' },   // 吐酸蟲：立起來的幼蟲，背上一包酸
-  bomber: { size: 1.6, body: '#8f9a7a', dark: '#4a553c', sac: '#9cff5a', eye: '#ff4a3d' },    // 爆屍：脹起來的屍體
-  leaper: { size: 1, body: '#5e4a5c', dark: '#3a2c38', mark: '#e0304a', eye: '#ff3d5c' },   // 墓穴蜘蛛
-  lich: { size: 1.55, body: '#3c2a52', dark: '#22182e', bone: '#d8ccb4', orb: '#c08cff', eye: '#d6a8ff' },     // 屍巫：紫袍、骷髏臉、法杖
-  butcher: { size: 1.21, body: '#b88a78', dark: '#6a4a40', apron: '#7a6a58', blood: '#8a1a1e', eye: '#ffcf4a' },   // 縫屍屠夫：縫起來的大塊頭、圍裙、肉鉤
-  brood: { size: 1.06, body: '#a89a6a', dark: '#5a5030', sac: '#d8d49a', vein: '#8aa040', eye: '#ff6a3d' },     // 孵化母蟲：拖著大肚子的蟲
-  horn: { size: 1, body: '#3e3028', dark: '#1a1410', shell: '#6a4428', soft: '#e89a8a', eye: '#ff8a3d' },   // 巨角甲蟲
-  bones: { size: 1.35, body: '#e3d9c6', dark: '#8f8470', eye: '#c08cff' },                                     // 骷髏兵（屍巫叫的）
-  egg: { size: 1.4, body: '#d8d49a', dark: '#9a9860', vein: '#8aa040', eye: '#000000', noEye: 1 },               // 蟲卵
+  charger: { size: 1, body: '#4e3c32', dark: '#1e1712', eye: '#ff8a3d' }, // 屍甲蟲：有角的黑甲蟲
+  shield: { size: 1.14, body: '#e3d9c6', dark: '#8f8470', eye: '#7fd8c0' },   // 骷髏盾兵
+  spitter: { size: 1.6, body: '#8c9c56', dark: '#4a5a2a', eye: '#ffd84d' },   // 吐酸蟲：立起來的幼蟲，背上一包酸
+  bomber: { size: 1.6, body: '#8f9a7a', dark: '#4a553c', eye: '#ff4a3d' },    // 爆屍：脹起來的屍體
+  leaper: { size: 1, body: '#5e4a5c', dark: '#3a2c38', eye: '#ff3d5c' },   // 墓穴蜘蛛
+  lich: { size: 1.55, body: '#3c2a52', dark: '#22182e', eye: '#d6a8ff' },     // 屍巫：紫袍、骷髏臉、法杖
+  butcher: { size: 1.21, body: '#b88a78', dark: '#6a4a40', eye: '#ffcf4a' },   // 縫屍屠夫：縫起來的大塊頭、圍裙、肉鉤
+  brood: { size: 1.06, body: '#a89a6a', dark: '#5a5030', eye: '#ff6a3d' },     // 孵化母蟲：拖著大肚子的蟲
+  horn: { size: 1, body: '#3e3028', dark: '#1a1410', eye: '#ff8a3d' },   // 巨角甲蟲
+  bones: { size: 1.35, body: '#e3d9c6', dark: '#8f8470', eye: '#b48ae0' },                                     // 骷髏兵（屍巫叫的）
+  egg: { size: 1.4, body: '#d8d49a', dark: '#9a9860', eye: '#000000', noEye: 1 },               // 蟲卵
 };
-// 填色＋墨線的橢圓（怪的身體都用這個拼）
-function blob(ctx, x, y, rx, ry, fill) { ctx.fillStyle = fill; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 7); ctx.fill(); ctx.stroke(); }
-const MON_ART = {
-  mite(ctx, r, L, k) {
-    for (let i = 3; i >= 1; i--) blob(ctx, -i * r * 0.62 + r * 0.3, -r * 0.42 + Math.sin(k.t * 14 - i) * 1.2, r * (0.62 - i * 0.06), r * 0.42, k.fl ? '#fff' : L.body);
-    blob(ctx, r * 0.55, -r * 0.45, r * 0.42, r * 0.4, k.fl ? '#fff' : L.dark);
-    return [r * 0.72, -r * 0.55];
-  },
-  charger(ctx, r, L, k) {
-    ctx.strokeStyle = INK; ctx.lineWidth = 3;
-    for (let i = 0; i < 3; i++) { const x = -r * 0.6 + i * r * 0.55, sw = k.walk * (i % 2 ? 3 : -3); ctx.beginPath(); ctx.moveTo(x, -r * 0.5); ctx.lineTo(x + sw - 3, -r * 0.2); ctx.lineTo(x + sw, 0); ctx.stroke(); }
-    ctx.lineWidth = 2.5;
-    blob(ctx, -r * 0.1, -r * 0.75, r * 1.1, r * 0.62, k.fl ? '#fff' : L.shell);
-    ctx.strokeStyle = L.dark; ctx.beginPath(); ctx.moveTo(-r * 1.1, -r * 0.8); ctx.quadraticCurveTo(-r * 0.1, -r * 0.95, r * 0.9, -r * 0.72); ctx.stroke(); ctx.strokeStyle = INK;
-    blob(ctx, r * 0.95, -r * 0.55, r * 0.38, r * 0.34, k.fl ? '#fff' : L.body);
-    ctx.fillStyle = k.fl ? '#fff' : '#e8d8c0'; ctx.beginPath(); ctx.moveTo(r * 1.1, -r * 0.75); ctx.lineTo(r * 1.75, -r * 1.35); ctx.lineTo(r * 1.3, -r * 0.6); ctx.closePath(); ctx.fill(); ctx.stroke();
-    return [r * 1.12, -r * 0.55];
-  },
-  shield(ctx, r, L, k) {
-    const bone = k.fl ? '#fff' : L.body, st = k.walk * 2;
-    ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.lineCap = 'round';
-    for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * r * 0.18, -r * 0.95); ctx.lineTo(s * r * 0.22 + s * st, 0); ctx.stroke(); }
-    ctx.strokeStyle = bone; ctx.lineWidth = 2.5;
-    for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * r * 0.18, -r * 0.95); ctx.lineTo(s * r * 0.22 + s * st, 0); ctx.stroke(); }
-    ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
-    // 肋骨
-    ctx.fillStyle = bone; ctx.beginPath(); ctx.roundRect(-r * 0.36, -r * 1.85, r * 0.72, r * 0.9, 5); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = L.dark; ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(-r * 0.28, -r * (1.62 - i * 0.22)); ctx.lineTo(r * 0.28, -r * (1.62 - i * 0.22)); ctx.stroke(); }
-    ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
-    blob(ctx, r * 0.05, -r * 2.22, r * 0.42, r * 0.4, bone);
-    ctx.fillStyle = INK; ctx.fillRect(r * 0.08, -r * 2.3, r * 0.18, r * 0.16); ctx.fillRect(-r * 0.18, -r * 2.3, r * 0.14, r * 0.16);
-    // 盾：拿在前面（被打暈時垂下來）
-    ctx.save(); ctx.translate(r * 0.62, -r * 1.25); if (k.stun) { ctx.translate(0, r * 0.45); ctx.rotate(0.7); }
-    blob(ctx, 0, 0, r * 0.34, r * 0.8, k.fl ? '#fff' : L.shell);
-    ctx.strokeStyle = L.rim; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(0, 0, r * 0.26, r * 0.7, 0, 0, 7); ctx.stroke();
-    ctx.fillStyle = L.rim; ctx.beginPath(); ctx.arc(0, 0, r * 0.12, 0, 7); ctx.fill();
-    ctx.restore();
-    return [r * 0.18, -r * 2.22];
-  },
-  spitter(ctx, r, L, k) {
-    const b = k.fl ? '#fff' : L.body, puff = k.wind ? 1.15 + 0.1 * Math.sin(k.t * 30) : 1;
-    blob(ctx, -r * 0.45, -r * 0.4, r * 0.8, r * 0.42, b);
-    blob(ctx, -r * 0.05, -r * 0.95, r * 0.55, r * 0.48, b);
-    blob(ctx, -r * 0.45, -r * 1.05, r * 0.36 * puff, r * 0.36 * puff, k.fl ? '#fff' : L.sac);
-    blob(ctx, r * 0.35, -r * 1.5, r * 0.46, r * 0.42, k.fl ? '#fff' : L.dark);
-    ctx.fillStyle = INK; ctx.beginPath(); ctx.ellipse(r * 0.75, -r * 1.42, r * 0.14, r * 0.18, 0, 0, 7); ctx.fill();
-    return [r * 0.5, -r * 1.65];
-  },
-  bomber(ctx, r, L, k) {
-    const on = k.wind && Math.sin(k.t * 40) > 0, puff = k.wind ? 1.15 : 1, sk = on ? '#ffffff' : k.fl ? '#fff' : L.body;
-    ctx.strokeStyle = INK; ctx.lineWidth = 4;
-    for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * r * 0.35, -r * 0.6); ctx.lineTo(s * r * 0.4 + s * k.walk * 2, 0); ctx.stroke(); }
-    ctx.lineWidth = 2.5;
-    blob(ctx, 0, -r * 1.25, r * 1.0 * puff, r * 0.95 * puff, sk);
-    for (const [x, y, q] of [[0.35, -1.5, 0.22], [-0.4, -1.1, 0.18], [0.1, -0.85, 0.15]]) { ctx.fillStyle = on ? '#ff6a3d' : L.sac; ctx.beginPath(); ctx.arc(x * r, y * r, q * r * puff, 0, 7); ctx.fill(); }
-    blob(ctx, r * 0.15, -r * 2.35, r * 0.4, r * 0.38, k.fl ? '#fff' : L.dark);
-    return [r * 0.32, -r * 2.4];
-  },
-  leaper(ctx, r, L, k) {
-    // 腳：一邊 4 隻往上拱再落地（後面那邊畫暗一點）
-    for (const [col, off] of [[L.dark, -2], [L.body, 0]]) {
-      ctx.strokeStyle = col; ctx.lineWidth = 3;
-      for (let i = 0; i < 4; i++) { const x0 = -r * 0.2 + i * r * 0.25 + off, sp = (i - 1.5), sw = k.walk * (i % 2 ? 2 : -2); ctx.beginPath(); ctx.moveTo(x0, -r * 0.7); ctx.lineTo(x0 + sp * r * 0.5, -r * 1.45); ctx.lineTo(x0 + sp * r * 0.95 + sw, 0); ctx.stroke(); }
-    }
-    ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
-    blob(ctx, -r * 0.55, -r * 0.85, r * 0.75, r * 0.6, k.fl ? '#fff' : L.body);
-    ctx.fillStyle = L.mark; ctx.beginPath(); ctx.moveTo(-r * 0.7, -r * 1.1); ctx.lineTo(-r * 0.4, -r * 1.1); ctx.lineTo(-r * 0.7, -r * 0.6); ctx.lineTo(-r * 0.4, -r * 0.6); ctx.closePath(); ctx.fill();
-    blob(ctx, r * 0.35, -r * 0.7, r * 0.45, r * 0.38, k.fl ? '#fff' : L.dark);
-    return [r * 0.62, -r * 0.8];
-  },
-};
-Object.assign(MON_ART, {
-  lich(ctx, r, L, k) {
-    const b = k.fl ? '#fff' : L.body, up = k.wind ? 1 : 0, bob = Math.sin(k.t * 3) * 2;
-    ctx.translate(0, bob - 4);   // 飄著
-    ctx.fillStyle = b; ctx.beginPath(); ctx.moveTo(-r * 0.75, 0); ctx.lineTo(-r * 0.4, -r * 1.9); ctx.lineTo(r * 0.45, -r * 1.9); ctx.lineTo(r * 0.8, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = L.dark; for (let i = -2; i <= 2; i++) ctx.fillRect(i * r * 0.3 - 2, -4, 4, 4 + (i % 2 ? 2 : 0));
-    blob(ctx, r * 0.05, -r * 2.2, r * 0.5, r * 0.5, b);   // 兜帽
-    blob(ctx, r * 0.18, -r * 2.15, r * 0.3, r * 0.32, k.fl ? '#fff' : L.bone);   // 臉
-    ctx.fillStyle = INK; ctx.fillRect(r * 0.1, -r * 2.25, r * 0.12, r * 0.12); ctx.fillRect(r * 0.28, -r * 2.25, r * 0.12, r * 0.12);
-    // 法杖：唸咒時舉高、杖頭發光
-    const sx = r * 0.75, sy = -r * (1.3 + up * 0.5);
-    ctx.strokeStyle = '#5a4030'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(sx, sy + r * 1.4); ctx.lineTo(sx, sy - r * 0.6); ctx.stroke(); ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
-    blob(ctx, sx, sy - r * 0.75, r * 0.2 * (1 + up * 0.3), r * 0.2 * (1 + up * 0.3), k.fl ? '#fff' : L.orb);
-    if (up) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, sx, sy - r * 0.75, L.orb, r * 0.8); ctx.globalCompositeOperation = 'source-over'; }
-    return [r * 0.32, -r * 2.2];
-  },
-  butcher(ctx, r, L, k) {
-    const b = k.fl ? '#fff' : L.body, st = k.walk * 3;
-    ctx.lineWidth = 6; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * r * 0.3, -r * 0.7); ctx.lineTo(s * r * 0.35 + s * st, 0); ctx.stroke(); }
-    ctx.lineWidth = 2.5;
-    blob(ctx, 0, -r * 1.25, r * 0.95, r * 0.8, b);   // 肚子
-    ctx.fillStyle = k.fl ? '#fff' : L.apron; ctx.beginPath(); ctx.moveTo(r * 0.05, -r * 1.7); ctx.lineTo(r * 0.75, -r * 1.5); ctx.lineTo(r * 0.7, -r * 0.55); ctx.lineTo(r * 0.0, -r * 0.5); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = L.blood; ctx.fillRect(r * 0.2, -r * 1.1, r * 0.3, r * 0.12); ctx.fillRect(r * 0.4, -r * 0.85, r * 0.15, r * 0.2);
-    // 縫線
-    ctx.strokeStyle = L.dark; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-r * 0.7, -r * 1.6); ctx.lineTo(-r * 0.2, -r * 0.8); ctx.stroke();
-    for (let i = 0; i < 5; i++) { const x = -r * 0.7 + i * r * 0.12, y = -r * 1.6 + i * r * 0.16; ctx.beginPath(); ctx.moveTo(x - 4, y + 3); ctx.lineTo(x + 4, y - 3); ctx.stroke(); }
-    ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
-    blob(ctx, r * 0.25, -r * 2.15, r * 0.38, r * 0.34, b);   // 小頭
-    // 手上的鉤子（丟出去時手上空的）
-    if (!k.hook) {   // 舉在手上（肩膀高、身體外側）：拳頭握著木柄，鐵跟木柄一樣寬一路往下、再彎成 J、越來越細收成朝上的尖端（掛在下面會像尾巴）
-      const hx = -r * 1.15, hy = -r * 1.8, by = -r * 1.3, R = r * 0.32, cx = hx - R, steel = k.fl ? '#fff' : '#a8a8a8';
-      ctx.lineCap = 'round'; ctx.strokeStyle = steel;
-      { // 整支一個外形：桿子跟木柄一樣寬（3），彎過去前半段一樣寬、後半段平均收成尖點；一次填滿，分段畫的話接縫會鼓起來
-        const A = Math.PI + 0.75, C = [];   // 中線：桿子往下，再從桿子底下順時針彎過底部、到左邊往上
-        for (let i = 0; i <= 4; i++) C.push([hx, hy + (by - hy) * i / 4, 3]);
-        for (let i = 1; i <= 40; i++) { const t = i / 40, a = A * t; C.push([cx + Math.cos(a) * R, by + Math.sin(a) * R, t < 0.5 ? 3 : 3 * (1 - t) / 0.5]); }   // 前半段一樣寬，後半段平均收細到尖點
-        const L = [], Rt = [];
-        C.forEach((p, i) => { const q0 = C[Math.max(0, i - 1)], q1 = C[Math.min(C.length - 1, i + 1)], dx = q1[0] - q0[0], dy = q1[1] - q0[1], d = Math.hypot(dx, dy) || 1, nx = -dy / d * p[2] / 2, ny = dx / d * p[2] / 2;
-          L.push([p[0] + nx, p[1] + ny]); Rt.push([p[0] - nx, p[1] - ny]); });
-        ctx.fillStyle = steel; ctx.beginPath(); L.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); for (let i = Rt.length - 1; i >= 0; i--) ctx.lineTo(...Rt[i]); ctx.closePath(); ctx.fill();
-      }
-      ctx.strokeStyle = b; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-r * 0.75, -r * 1.55); ctx.lineTo(hx, hy); ctx.stroke();   // 手臂
-      ctx.lineCap = 'butt'; ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
-      ctx.fillStyle = k.fl ? '#fff' : '#5a3a22'; ctx.fillRect(hx - 1.5, hy - r * 0.22, 3, r * 0.3);   // 握把（細的木柄，在鐵的上面）
-      ctx.fillStyle = b; ctx.beginPath(); ctx.arc(hx, hy, r * 0.075, 0, 7); ctx.fill(); ctx.stroke();   // 拳頭
-    }
-    // 大菜刀：大砍蓄力時舉起來
-    ctx.save(); ctx.translate(r * 0.9, -r * 1.3); ctx.rotate(k.slash ? -1.3 : 0.4);
-    ctx.fillStyle = '#5a4030'; ctx.fillRect(-3, 0, 6, r * 0.5);
-    ctx.fillStyle = k.fl ? '#fff' : '#c8c8c8'; ctx.beginPath(); ctx.rect(-r * 0.25, -r * 0.75, r * 0.5, r * 0.75); ctx.fill(); ctx.stroke();
-    ctx.restore();
-    return [r * 0.4, -r * 2.2];
-  },
-  brood(ctx, r, L, k) {
-    const b = k.fl ? '#fff' : L.body, puff = k.wind ? 1.12 + 0.05 * Math.sin(k.t * 30) : 1 + 0.03 * Math.sin(k.t * 3);
-    ctx.lineWidth = 4;
-    for (let i = 0; i < 4; i++) { const x = -r * 0.2 + i * r * 0.32, sw = k.walk * (i % 2 ? 2 : -2); ctx.beginPath(); ctx.moveTo(x, -r * 0.4); ctx.lineTo(x + sw + 4, -r * 0.15); ctx.lineTo(x + sw, 0); ctx.stroke(); }
-    ctx.lineWidth = 2.5;
-    blob(ctx, -r * 0.55, -r * 0.7, r * 0.95 * puff, r * 0.65 * puff, k.fl ? '#fff' : L.sac);   // 大肚子（卵袋）
-    ctx.strokeStyle = L.vein; ctx.lineWidth = 2;
-    for (const [a, c] of [[-1.1, -0.9], [-0.6, -1.0], [-0.2, -0.75]]) { ctx.beginPath(); ctx.moveTo(r * a, -r * 0.35); ctx.quadraticCurveTo(r * (a + 0.2), -r * 0.8, r * c * 0.5, -r * 1.15); ctx.stroke(); }
-    ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
-    blob(ctx, r * 0.45, -r * 0.6, r * 0.5, r * 0.45, b);
-    blob(ctx, r * 0.85, -r * 0.55, r * 0.32, r * 0.3, k.fl ? '#fff' : L.dark);
-    return [r * 1.0, -r * 0.62];
-  },
-  horn(ctx, r, L, k) {
-    ctx.strokeStyle = INK; ctx.lineWidth = 4;
-    for (let i = 0; i < 3; i++) { const x = -r * 0.6 + i * r * 0.55, sw = k.walk * (i % 2 ? 4 : -4); ctx.beginPath(); ctx.moveTo(x, -r * 0.5); ctx.lineTo(x + sw - 4, -r * 0.2); ctx.lineTo(x + sw, 0); ctx.stroke(); }
-    ctx.lineWidth = 2.5;
-    if (k.open) {   // 殼打開：兩片翹起來，露出粉紅的軟肉（打這裡兩倍）
-      blob(ctx, -r * 0.1, -r * 0.7, r * 1.0, r * 0.5, k.fl ? '#fff' : L.soft);
-      ctx.globalCompositeOperation = 'lighter'; glow(ctx, -r * 0.1, -r * 0.75, '#ff6a6a', r * 0.6 + 4 * Math.sin(k.t * 10)); ctx.globalCompositeOperation = 'source-over';
-      for (const s of [-1, 1]) { ctx.save(); ctx.translate(-r * 0.1 + s * r * 0.5, -r * 0.95); ctx.rotate(s * 0.9); blob(ctx, 0, -r * 0.3, r * 0.35, r * 0.6, L.shell); ctx.restore(); }
-    } else {
-      blob(ctx, -r * 0.1, -r * 0.75, r * 1.15, r * 0.66, k.fl ? '#fff' : L.shell);
-      ctx.strokeStyle = L.dark; ctx.beginPath(); ctx.moveTo(-r * 1.15, -r * 0.8); ctx.quadraticCurveTo(-r * 0.1, -r * 1.0, r * 0.95, -r * 0.72); ctx.stroke(); ctx.strokeStyle = INK;
-    }
-    blob(ctx, r * 0.95, -r * 0.55, r * 0.42, r * 0.38, k.fl ? '#fff' : L.body);
-    // 大角：往前再往上彎
-    ctx.fillStyle = k.fl ? '#fff' : '#e8d8c0'; ctx.beginPath(); ctx.moveTo(r * 1.1, -r * 0.8); ctx.quadraticCurveTo(r * 1.9, -r * 0.9, r * 2.0, -r * 1.7); ctx.quadraticCurveTo(r * 1.6, -r * 1.0, r * 1.3, -r * 0.55); ctx.closePath(); ctx.fill(); ctx.stroke();
-    return [r * 1.15, -r * 0.6];
-  },
-  bones(ctx, r, L, k) {
-    const bone = k.fl ? '#fff' : L.body, st = k.walk * 2;
-    ctx.strokeStyle = bone; ctx.lineWidth = 3;
-    for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * r * 0.18, -r * 0.9); ctx.lineTo(s * r * 0.22 + s * st, 0); ctx.stroke(); }
-    ctx.strokeStyle = INK; ctx.lineWidth = 2;
-    ctx.fillStyle = bone; ctx.beginPath(); ctx.roundRect(-r * 0.32, -r * 1.7, r * 0.64, r * 0.8, 4); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = L.dark; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(-r * 0.25, -r * (1.5 - i * 0.2)); ctx.lineTo(r * 0.25, -r * (1.5 - i * 0.2)); ctx.stroke(); }
-    ctx.strokeStyle = bone; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(r * 0.3, -r * 1.5); ctx.lineTo(r * 0.8, -r * 1.2 + st); ctx.stroke();   // 伸出來的手
-    ctx.strokeStyle = INK; ctx.lineWidth = 2;
-    blob(ctx, r * 0.05, -r * 2.05, r * 0.4, r * 0.38, bone);
-    ctx.fillStyle = INK; ctx.fillRect(r * 0.08, -r * 2.12, r * 0.16, r * 0.14); ctx.fillRect(-r * 0.16, -r * 2.12, r * 0.12, r * 0.14);
-    return [r * 0.16, -r * 2.06];
-  },
-  egg(ctx, r, L, k) {
-    const near = clamp(k.age / ENEMIES.egg.hatch, 0, 1), wob = near > 0.6 ? Math.sin(k.t * (10 + near * 30)) * near * 0.25 : 0;
-    ctx.rotate(wob);
-    blob(ctx, 0, -r * 0.85, r * 0.7, r * 0.9, k.fl ? '#fff' : L.body);
-    ctx.strokeStyle = L.vein; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-r * 0.4, -r * 0.4); ctx.quadraticCurveTo(-r * 0.1, -r * 1.0, r * 0.2, -r * 1.5); ctx.stroke();
-    ctx.fillStyle = `rgba(60,40,20,${0.2 + 0.5 * near})`; ctx.beginPath(); ctx.ellipse(r * 0.05, -r * 0.9, r * 0.35 * near, r * 0.5 * near, 0, 0, 7); ctx.fill();   // 裡面的蟲影越來越大
-    ctx.strokeStyle = INK;
-    return [0, -r * 0.85];
-  },
-});
 // 剛生出來：腳下一圈（不透明，畫在白邊的小圖外面，不然會被當成身體描邊）
 function spawnRing(ctx, e, v) {   // 怪冒出來：土被頂開（一圈碎裂＋土塊）
   if (!(e.spawnT > 0)) return; const k = clamp(1 - e.spawnT / 0.8, 0, 1), r = e.r * (0.7 + 0.5 * k), G = 1 / CFG.VIEW.worldPx;
@@ -1572,15 +1354,6 @@ function spawnRing(ctx, e, v) {   // 怪冒出來：土被頂開（一圈碎裂�
 }
 // 怪的一張圖（kq：動作）；key 不給＝站著那張（pixel_fx.js 拿來當外形）
 const MON_STAND = { t: 0, age: 0, fl: false, wind: false, stun: false, open: false, hook: false, slash: false, walk: 0 };
-function monSprite(type, r, kq, key = `m|${type}|${r}|000000|0|0|0|0`, still = false) {
-  const L = MON_LOOK[type];
-  return spriteOf(key, r * L.size * 2.2, g => {
-    g.scale(L.size, L.size); g.lineWidth = 2.5; g.strokeStyle = INK; g.lineJoin = 'round'; g.lineCap = 'round';
-    const eye = MON_ART[type](g, r, L, kq);
-    if (!L.noEye) { g.fillStyle = still ? '#5a4a40' : L.eye; g.fillRect(eye[0] - 1.5, eye[1] - 1.5, 3, 3); }
-    return eye;
-  }, { frame: frameBox(monFrame(type)) });
-}
 // 怪：位置用這一幀已經平滑過的（drawStanding 先算，白邊的小圖跟圖才會對齊）
 function drawEnemy(ctx, e) {
   const v0 = viewPos(e), L = MON_LOOK[e.type], r = e.r;
@@ -1600,7 +1373,7 @@ function drawEnemy(ctx, e) {
   if (FinFx.flat.has(e.id)) ctx.scale(1.25, 0.55);   // 被掄下去壓扁
   blitLean(ctx, spr, F.up * face, F.mid * face);
   // 眼睛發光（不在圖上：光是半透明的）：看得出牠面向哪邊、還醒著（暈了就暗掉）
-  if (!L.noEye && !still) { const eye = spr.data; ctx.globalCompositeOperation = 'lighter'; glow(ctx, eye[0] * L.size + leanAt(spr, eye[1] * L.size, F.up, F.mid) * face * G, eye[1] * L.size, L.eye, (3 + r * 0.12) * F.eye); ctx.globalCompositeOperation = 'source-over'; }
+  if (!L.noEye && !still) { const eye = spr.data; ctx.globalCompositeOperation = 'lighter'; glow(ctx, eye[0] * L.size + leanAt(spr, eye[1] * L.size, F.up, F.mid) * face * G, eye[1] * L.size, L.eye, (3 + r * 0.12) * F.eye, 0.3); ctx.globalCompositeOperation = 'source-over'; }
   ctx.restore();
   ctx.globalAlpha = 1;
 }
@@ -1736,45 +1509,11 @@ function drawBoss(ctx, b, dt) {
   const v = R.eased('b' + b.id, b.x, b.y, dt), r = b.r;
   const air = b.m && b.m.id === 'pounce' && b.m.st === 'air', lift = air ? Math.sin(clamp(b.m.t / 0.55, 0, 1) * Math.PI) * 50 : 0;
   const face = Math.cos(b.a) < 0 ? -1 : 1, fl = b.flash > 0, F = Feel.bossPose(b), wind = !F.down && !!(b.m && b.m.st === 'wind'), fr = F.down ? 0 : animF(8, 16);   // 翻倒：腳停住、眼睛暗掉
-  ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(v.x, v.y, r * 1.6, r * 0.55, 0, 0, 7); ctx.fill();
+  pxShadow(ctx, v.x - r * 0.2, v.y, r * 1.6, r * 0.62);
   ctx.save(); ctx.translate(v.x, v.y - lift + F.sink / CFG.VIEW.worldPx); ctx.scale(face, 1);
   blit(ctx, bossSprite(r, b.phase, fl, wind, fr, F.down), 0, 0);
-  // 卵袋和眼睛的光（半透明，不在圖上）
-  ctx.globalCompositeOperation = 'lighter';
-  for (const [x, y] of [[-1.15, -0.85], [-0.75, -0.5], [-0.55, -1.0], [-1.35, -0.55]]) bigGlow(ctx, 'boss', 'boss', b, x * r, y * r, b.phase === 2 ? '#ff2a4a' : '#b6ff5c', 7 + Math.sin(W.t * (b.phase === 2 ? 12 : 4) + x * 3) * 2, 0.8);
-  if (!F.down) for (let i = 0; i < 3; i++) bigGlow(ctx, 'boss', 'boss', b, r * (0.82 + i * 0.1), -r * (1.68 - i * 0.05), '#ffe14d', 4 * F.eye);
-  ctx.globalCompositeOperation = 'source-over';
   ctx.restore();
 }
-// 蟲母的身體（朝右、原點在腳底）：t 是動畫的時間（第幾格 / 8）
-function broodBody(ctx, r, phase, fl, wind, t, down) {
-  const walk = Math.sin(t * 6);
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  // 腳：三對，後面那邊暗
-  for (const [col, w, off] of [['#1e1712', 7, -6], [INK, 8, 0]]) for (let i = 0; i < 3; i++) {
-    const x0 = -r * 0.1 + i * r * 0.32 + off, sw = walk * (i % 2 ? 5 : -5);
-    ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x0, -r * 0.7); ctx.lineTo(x0 + (i - 1) * r * 0.35, -r * 1.05); ctx.lineTo(x0 + (i - 1) * r * 0.55 + sw, 0); ctx.stroke();
-    if (col === INK) { ctx.strokeStyle = '#5e4a3c'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x0, -r * 0.7); ctx.lineTo(x0 + (i - 1) * r * 0.35, -r * 1.05); ctx.lineTo(x0 + (i - 1) * r * 0.55 + sw, 0); ctx.stroke(); }
-  }
-  ctx.strokeStyle = INK; ctx.lineWidth = 4;
-  // 卵袋
-  const sac = phase === 2 ? '#c98a8a' : '#d8c8b4';
-  blob(ctx, -r * 0.8, -r * 0.72, r * 1.05, r * 0.7, fl ? '#fff' : sac);
-  ctx.strokeStyle = '#9a8470'; ctx.lineWidth = 3;
-  for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.ellipse(-r * 0.4 - i * r * 0.38, -r * 0.72, r * 0.16, r * 0.62 - i * 6, 0, -1.4, 1.4); ctx.stroke(); }
-  ctx.strokeStyle = INK; ctx.lineWidth = 4;
-  // 上身、頭
-  blob(ctx, r * 0.25, -r * 1.05, r * 0.55, r * 0.62, fl ? '#fff' : '#4a2a3e');
-  ctx.strokeStyle = '#6e3d5a'; ctx.lineWidth = 3; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(r * 0.0, -r * (1.35 - i * 0.25)); ctx.lineTo(r * 0.55, -r * (1.3 - i * 0.25)); ctx.stroke(); }
-  ctx.strokeStyle = INK; ctx.lineWidth = 4;
-  blob(ctx, r * 0.78, -r * 1.55, r * 0.42, r * 0.38, fl ? '#fff' : '#2e1a28');
-  // 大顎：蓄力時張開
-  const jaw = 0.25 + Math.sin(t * 8) * 0.08 + (wind ? 0.3 : 0);
-  for (const [col, w] of [[INK, 9], ['#e0c8b0', 4]]) { ctx.strokeStyle = col; ctx.lineWidth = w; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(r * 1.1, -r * 1.5 + s * r * 0.1); ctx.quadraticCurveTo(r * 1.5, -r * 1.5 + s * r * (0.1 + jaw), r * 1.55, -r * 1.5 + s * r * 0.02); ctx.stroke(); } }
-  // 眼睛（一排）：底色，光另外畫
-  ctx.fillStyle = down ? '#5a4a40' : '#ffe14d'; for (let i = 0; i < 3; i++) ctx.fillRect(r * (0.82 + i * 0.1) - 2, -r * (1.68 - i * 0.05) - 2, 4, 4);
-}
-
 function drawBullets(ctx) {
   ctx.globalCompositeOperation = 'lighter';
   for (const e of W.eb) glow(ctx, e.x, e.y, '#ff5a3d', e.r + 3);
@@ -1833,37 +1572,6 @@ function drawNums(ctx) {
     ctx.restore();
   }
   ctx.globalAlpha = 1; ctx.textBaseline = 'alphabetic';
-}
-
-// 鑽地巨蟲：頭＋一節一節的身體（跟著頭走過的路）；鑽在地下時只看到土堆在動
-const wormTrail = [];
-function drawWorm(ctx, b, dt) {
-  const v = R.eased('b' + b.id, b.x, b.y, dt), r = b.r, fl = b.flash > 0;
-  const last = wormTrail[0];
-  if (!last || Math.hypot(last.x - v.x, last.y - v.y) > 6) { wormTrail.unshift({ x: v.x, y: v.y }); if (wormTrail.length > 60) wormTrail.pop(); }
-  if (b.under) {   // 鑽在地下：一串土堆（越後面越淡）＋預兆圈
-    for (let i = 0; i < 5; i++) { const q = wormTrail[i * 3] || v; ctx.globalAlpha = 0.7 - i * 0.12; blit(ctx, spriteOf(`Wu|${r}|${i}`, r, g => { g.fillStyle = '#785a32'; g.beginPath(); g.ellipse(0, 0, r * (0.9 - i * 0.1), r * (0.6 - i * 0.07), 0, 0, 7); g.fill(); }, { flat: true, raw: true }), q.x, q.y); }
-    ctx.globalAlpha = 1;
-    ctx.strokeStyle = 'rgba(255,177,74,0.6)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(v.x, v.y, r * 0.9 + Math.sin(W.t * 12) * 4, 0, 7); ctx.stroke();
-    return;
-  }
-  for (let i = 7; i >= 1; i--) {
-    const q = wormTrail[Math.min(wormTrail.length - 1, i * 5)] || v, rr = r * (1 - i * 0.08);
-    blit(ctx, spriteOf(`Ws|${r}|${i}|${fl ? 1 : 0}`, rr, g => {
-      g.fillStyle = fl ? '#fff' : i % 2 ? '#a89478' : '#c4b294'; g.beginPath(); g.arc(0, 0, rr, 0, 7); g.fill();
-      g.fillStyle = '#6e5a44'; g.beginPath(); g.arc(0, 0, rr * 0.35, 0, 7); g.fill();
-    }, { flat: true }), q.x, q.y);
-  }
-  const open = Math.round((0.3 + Math.sin(W.t * 7) * 0.1 + (b.m ? 0.25 : 0)) * 20) / 20;
-  const head = spriteOf(`Wh|${r}|${fl ? 1 : 0}|${open}`, r * 1.2, g => {
-    g.fillStyle = fl ? '#fff' : '#d4c4a4'; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill();
-    g.fillStyle = '#2a1410'; g.beginPath(); g.moveTo(r * 0.2, 0); g.arc(0, 0, r * 0.95, -open, open); g.closePath(); g.fill();
-    g.fillStyle = '#ffe0a0'; for (let i = -2; i <= 2; i++) { const a = i * open / 2.5; g.beginPath(); g.moveTo(Math.cos(a) * r * 0.95, Math.sin(a) * r * 0.95); g.lineTo(Math.cos(a) * r * 0.6, Math.sin(a) * r * 0.6 + 3); g.lineTo(Math.cos(a) * r * 0.6, Math.sin(a) * r * 0.6 - 3); g.fill(); }
-  });
-  ctx.save(); ctx.translate(v.x, v.y); ctx.rotate(b.a); blit(ctx, head, 0, 0); ctx.restore();
-  ctx.globalCompositeOperation = 'lighter';
-  bigGlow(ctx, 'boss', 'boss', b, v.x - Math.cos(b.a) * r * 0.4, v.y - Math.sin(b.a) * r * 0.4, b.phase === 2 ? '#ff2a4a' : '#ffb14a', 12 * (1 + Math.sin(W.t * (b.phase === 2 ? 14 : 5)) * 0.2));
-  ctx.globalCompositeOperation = 'source-over';
 }
 
 // ---------- 房間：門、裂牆、中間的東西、往下一層的洞 ----------

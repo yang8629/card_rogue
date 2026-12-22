@@ -1,6 +1,6 @@
 // 圖的大小標準（render.js 的 FRAME）：每個角色朝 16 個方向揮、按住、右鍵，所有怪出招一段時間
-//   檢查兩件事：每張圖有沒有超出自己那一級的框（SPR_OVER）、白邊用的暫時小圖有沒有切到人（RIM.clip）
-//   node frames.mjs [角色代號,…]
+//   檢查兩件事：每張圖有沒有超出自己那一級的框（SPR_OVER）、白邊用的暫時小圖有沒有切到人（RIM.clip）；另外擋人物的圖變大變小（SIZE 表）
+//   node frames.mjs [角色代號,…]（size＝只看大小）
 import puppeteer from 'puppeteer-core';
 import path from 'path';
 import fs from 'fs';
@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const GAME = pathToFileURL(path.join(here, '..', 'index.html')).href;
 const CHROME = process.env.CHROME_PATH || ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p => fs.existsSync(p));
-const CHARS = (process.argv[2] || 'blade,great,alch,guard,gunner,medic,digger').split(',').filter(c => c !== 'mon');   // mon：只跑怪
+const CHARS = (process.argv[2] || 'blade,great,alch,guard,gunner,medic,digger').split(',').filter(c => c !== 'mon' && c !== 'size');   // mon：只跑怪
 const DIR = ['右', '右下右', '右下', '下右下', '下', '下左下', '左下', '左下左', '左', '左上左', '左上', '上左上', '上', '上右上', '右上', '右上右'];
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
@@ -43,16 +43,26 @@ for (const ch of CHARS) {
   await page.close();
 }
 // 所有怪：放在一起出招 9 秒
-{
+if (process.argv[2] !== 'size') {
   const { page, errs } = await open('guard');
   await page.evaluate(() => {
     const r = Run.rooms.find(x => x.kind === 'fight'), me = playerBySlot(1); enterRoom(me, r.id, null);
     r.step = ROOM_FLOW.fight.indexOf('intro'); Object.assign(W, { stepOn: true, stepT: -1e9, pending: [] });
     const c = roomMid(r); me.x = c.x; me.y = c.y + 160; R.cam = null; W.enemies = [];
-    Object.keys(MON_ART).forEach((t, k) => { const e = spawnEnemy(t, c.x - 330 + (k % 6) * 130, c.y - 120 + Math.floor(k / 6) * 140); Object.assign(e, { spawnT: 0, hp: 1e6, maxhp: 1e6 }); });
+    Object.keys(PIX_MON).forEach((t, k) => { const e = spawnEnemy(t, c.x - 330 + (k % 6) * 130, c.y - 120 + Math.floor(k / 6) * 140); Object.assign(e, { spawnT: 0, hp: 1e6, maxhp: 1e6 }); });
   });
   await wait(9000); await check(page, '怪出招');
   for (const e of errs) bad.push(`怪：程式錯誤 ${e}`);
+  await page.close();
+}
+// 人物只換圖：怪、角色站著的圖（左右共寬、多高）跟這張表差不到 SLACK 格。要改大小先改這張表（畫面規範「人物怎麼畫」）
+{
+  const SIZE = { mite: [37, 12], charger: [39, 18], shield: [30, 44], spitter: [44, 32], bomber: [35, 35], leaper: [39, 20], lich: [39, 60], butcher: [73, 51], brood: [74, 33], horn: [61, 33], bones: [23, 31], egg: [24, 21], mother: [158, 92], blade: [22, 38], great: [24, 41], guard: [22, 39], alch: [24, 41], gunner: [28, 40], medic: [21, 43], digger: [21, 38] }, SLACK = 2;
+  const { page } = await open('guard');
+  const now = await page.evaluate(() => { const o = {}, s = (k, ...L) => { o[k] = [Math.max(...L.map(q => q.ax)) + Math.max(...L.map(q => q.cv.width - q.ax)), Math.max(...L.map(q => q.ay))]; };
+    for (const t in ENEMIES) s(t, monSprite(t, ENEMIES[t].r, MON_STAND)); s('mother', bossSprite(BOSSES.mother.r, 1, false, false, 0));
+    for (const c in HERO_LOOK) { const L = HERO_LOOK[c]; s(c, spriteOf('zb' + c, 60, g => heroBody(g, L, 16, '#4fd1ff', 0, false, 0)), spriteOf('zh' + c, 60, g => heroHead(g, L, 16, 0, false, 0))); } return o; });
+  for (const k of new Set([...Object.keys(SIZE), ...Object.keys(now)])) if (!SIZE[k] || !now[k] || SIZE[k].some((v, i) => Math.abs(v - now[k][i]) > SLACK)) bad.push(`${k} 的圖大小變了：表上 ${SIZE[k]}、現在 ${now[k]}`);
   await page.close();
 }
 await browser.close();

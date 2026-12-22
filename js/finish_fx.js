@@ -45,7 +45,7 @@ const FinFx = {
   // ---------- 自己打中 ----------
   //   回傳 true＝這裡處理完了（一般的火花、推鏡頭不用再做）
   hit(p, ids, act, blocked) {
-    const d = act.def, ch = cardOwner(p), es = ids.map(enemyById).filter(Boolean);
+    const d = act.def, ch = cardOwner(p), es = midFirst(ids.map(enemyById).filter(Boolean), viewPos);
     if (!d.fin && !d.aa && !d.twin && !d.art) return false;
     const an = Fx.anims.filter(x => x.s === p.slot && !x.part).pop(), T = d.rush ? d.dur : d.hitAt || 0; if (an && !act.pass && !act.wall && an.t < T && T - an.t < 0.05) an.t = T;   // 停頓會把動畫也停住：先走到打中那一刻，特效才跟傷害同一格
     const F = d.fin ? finFeel(ch, d.fin) : null, K = bluntOf(p, d.shot ? d : Object.assign({}, d, { shape: 'fan' })), blockedBy = e => !d.ignoreShield && shieldBlocks(e, p);
@@ -233,12 +233,9 @@ const FIN_DRAW = {
       return;
     }
     if (def.ret && out > 0 && out < CFG.FINISH.kit.ret + 0.2) { ctx.save(); upright(ctx, o.x, o.y); ctx.globalAlpha = clamp(1 - (out - CFG.FINISH.kit.ret) / 0.2, 0, 1); pxTrail(ctx, o.x + dx, o.y + dy - 12 * G, o.x, o.y - 12 * G, 30 * G, BONE, Math.min(1, out / CFG.FINISH.kit.ret)); ctx.restore(); }
+    pxDash(ctx, o.x, o.y, at.x, at.y, anim.t, def.dur, out, { id: id + 'd', ramp, hop: def.leap ? 24 : def.flip ? 12 : 0, now: Math.min(1, anim.t / def.dur) });   // 揚塵＋速度線；跳的是弧線拖尾
     if (fade <= 0) return;
     ctx.save(); upright(ctx, o.x, o.y); ctx.translate(o.x, o.y);
-    const hop = def.leap ? 24 : def.flip ? 12 : 0;
-    for (let i = 1; i <= 3; i++) {   // 殘影：散點，越靠近人越實
-      const u = i / 4, v = (0.12 + 0.07 * i) * fade; pxFx(ctx, Math.round(dx * u / G) * G, Math.round((dy * u - Math.sin(u * Math.PI) * hop * G) / G) * G - 14 * G, 13 * G, 15 * G, ramp, (a, b, q, j) => { const r = RUSH_SIL[Math.floor((j + 14) / 2)]; return r && r[Math.floor((q + 12) / 2)] === 'X' ? v : 0; }, UP(id + 'g' + i));
-    }
     const way = finAlong(dx, at.y - o.y);
     if (!def.leap && !def.flip) {
       pxStreak(ctx, 0, -12 * G, way.a, 0, way.L + 6 * G, 6 * G, ramp, fade, UP(id));
@@ -299,5 +296,4 @@ const FIN_SPIN = {
     for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + 0.2; bluntBit(ctx, e.x + Math.cos(a) * r * 0.88, e.y + Math.sin(a) * r * 0.88, 3 + 5 * f, f > 0.6 ? 1 : 2, i % 2 ? '#f3e6cc' : '#e0c884', 1); }
   },
 };
-const RUSH_SIL = ['....XXXX....', '...XXXXXX...', '..XXXXXXXX..', '..XXXXXXXX..', '..XXXXXXXX..', '...XXXXXX...', '..XXXXXXXX..', '.XXXXXXXXXX.', '.XXXXXXXXXX.', '.XXXXXXXXXX.', '.XXXXXXXXXX.', '..XXXXXXXX..', '..XXX..XXX..', '..XXX..XXX..'];
 function drawFinish(ctx, p, e, anim, def, ground) { FIN_DRAW[FIN_COLS[def.fin].act](ctx, p, e, anim, def, 'fin' + def.fin, ground, 1 / CFG.VIEW.worldPx); ctx.globalAlpha = 1; }

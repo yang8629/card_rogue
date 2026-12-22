@@ -1,5 +1,5 @@
 // 地圖上的東西、一般招式的特效截圖（tests/out/room_*.png、fxn_*.png）和多人一起打的效能（畫面規範「房間裡其他的東西」「特效」）
-//   node room_shot.mjs [room,fx,perf]；GAME=資料夾 可以拍、量別的版本（跟舊版比）
+//   node room_shot.mjs [room,fx,dash,char,perf]；GAME=資料夾 可以拍、量別的版本（跟舊版比）
 //   perf：4 個人連打、20 隻怪、圈和電和碎片一直出，量畫一幀花幾毫秒（只算 JS）
 import puppeteer from 'puppeteer-core';
 import path from 'path';
@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'url';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), OUT = path.join(here, 'out'); fs.mkdirSync(OUT, { recursive: true });
 const CHROME = process.env.CHROME_PATH || ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p => fs.existsSync(p));
-const want = (process.argv[2] || 'room,fx,perf').split(','), wait = ms => new Promise(r => setTimeout(r, ms)), errors = [], tag = process.env.GAME ? '舊_' : '';
+const want = (process.argv[2] || 'room,fx,dash,char,perf').split(','), wait = ms => new Promise(r => setTimeout(r, ms)), errors = [], tag = process.env.GAME ? '舊_' : '';
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--allow-file-access-from-files'], defaultViewport: { width: 1440, height: 900, deviceScaleFactor: 1 } });
 const open = async ch => {
   const p = await browser.newPage(); p.on('pageerror', e => errors.push(String(e.stack || e))); p.on('console', m => m.type() === 'error' && errors.push(m.text()));
@@ -43,7 +43,7 @@ if (want.includes('room')) {
   const p2 = await open('guard'); save('room_fight', await p2.evaluate(() => {   // 戰鬥房：坑、墓碑、凍住、埋住；升起來的柵欄（四個方向）
     const L = [];
     const r = Run.rooms.find(x => x.kind === 'fight'), o = roomOrg(r); go(r, A.w / 2, A.h / 2); step(120); W.enemies = []; W.pending = []; W.stepOn = true; W.stepT = -1e9; W.stones.push({ id: nid(), slot: 1, rm: r.id, r: 26, t: 0.5, life: 9, x: me.x + 70, y: me.y - 30 }); W.pits.push({ id: nid(), slot: 1, r: 44, t: 1, life: 9, x: me.x - 100, y: me.y + 20 });
-    for (const [t, x, y, q] of [['mite', 90, 50, { frozen: 9 }], ['shield', 150, 10, { frozen: 9 }], ['mite', 0, 70, { buried: 9 }], ['shield', -60, -60, { buried: 9 }]]) foe(t, x, y, q); Fx.banners = []; step(3); L.push(cut(480, 380, 20, 0));
+    for (const [t, x, y, q] of [['mite', 90, 50, { frozen: 9 }], ['shield', 150, 10, { frozen: 9 }], ['mite', 0, 70, { buried: 9 }], ['shield', -60, -60, { buried: 9 }]]) foe(t, x, y, q); Fx.banners = []; step(60); L.push(cut(480, 380, 20, 0));
     for (const d of openDoors(r)) { const [dx, dy] = DIRS[d], dp = doorPos(r, d); me.x = dp.x - dx * 90; me.y = dp.y - dy * 90; R.cam = null; Fx.banners = []; step(30); L.push(cut(480, 380, dx * 70, dy * 70)); }
     return sheet(L, 3);
   })); await p2.close();
@@ -63,6 +63,36 @@ if (want.includes('fx')) {   // 每個角色基本牌、重擊、右鍵、怪打
       return sheet(L, 6);
     })); await p.close();
   }
+}
+if (want.includes('char')) {   // 人物：七個角色（帶武器、背對、往左）、每種怪（站著、出招、暈）、王；裂牆、屍巫的圈、怪冒出來；小頭像
+  const p = await open('guard'); const o = await p.evaluate(async () => {
+    const r = Run.rooms.find(x => x.kind === 'fight'), m = roomMid(r), g0 = roomOrg(r); go(r, m.x - g0.x, m.y - g0.y); step(200); W.pending = []; W.stepOn = true; W.stepT = -1e9; terrain().obs[r.id] = []; W.enemies = []; me.inv = 0; W.players = [me];
+    const names = Object.keys(HERO_LOOK), me0 = me.char, out = {}, L = [];
+    const mates = names.flatMap((c, i) => [0.5, -1.2, 2.6].map((aim, j) => Object.assign({}, me, { slot: 10 + i * 3 + j, char: c, name: '', color: ['#4fd1ff', '#ffb14a', '#8cf06a'][j], aim, x: m.x - 300 + i * 100, y: m.y - 110 + j * 110, act: null, vx: 0, vy: 0 })));
+    W.players = [me, ...mates]; me.x = m.x; me.y = m.y + 220; R.cam = { x: m.x, y: m.y }; me.gone = true; Fx.banners = []; step(2); out.hero = cut(840, 420, m.x - me.x, m.y - me.y - 20).toDataURL(); W.players = [me]; me.gone = false;
+    const T = Object.keys(ENEMIES), rows = [{ stun: 0 }, { st: 'wind', t: 0.2 }, { stun: 9 }]; W.enemies = []; T.forEach((t, i) => rows.forEach((q, j) => { const e = foe(t, 0, 0, Object.assign({ stun: 0 }, q)); e.x = m.x - 480 + i * 88; e.y = m.y - 150 + j * 130; e.a = 0; e.tx = e.x; e.ty = e.y; }));
+    me.y = m.y + 260; const sm = {}; for (const t of T) { sm[t] = ENEMIES[t].speed; } Fx.banners = []; Fx.anims = []; renderFight(0.016); out.mon = cut(1240, 460, m.x - me.x, m.y - me.y - 30).toDataURL();
+    W.enemies = []; const X = []; me.x = m.x; me.y = m.y; R.cam = null; step(2);
+    const h = Run.rooms.find(x => x.hidden); if (h) { h.seen = true; const c = crackPos(h); enterRoom(me, h.id, null); W.enemies = []; W.pending = []; me.x = c.x + (c.x < roomMid(h).x ? 70 : -70); me.y = c.y + (Math.abs(c.x - roomMid(h).x) < 60 ? (c.y < roomMid(h).y ? 70 : -70) : 0); R.cam = null; step(20); Fx.banners = []; renderFight(0); X.push(cut(420, 320, c.x - me.x, c.y - me.y)); }
+    enterRoom(me, r.id, null); me.x = m.x; me.y = m.y + 60; R.cam = null; step(20); W.enemies = []; W.room = r.id; const l = foe('lich', -80, -40, { stun: 0 }); Object.assign(l, { st: 'wind', t: ENEMIES.lich.cast * 0.6, tx: me.x + 40, ty: me.y - 20 }); Fx.banners = []; renderFight(0); X.push(cut(420, 320, 0, -20)); W.enemies = []; foe('bones', -60, -30, { spawnT: 0.4 }); foe('mite', 50, -30, { spawnT: 0.6 }); foe('charger', 0, 40, { spawnT: 0.2 }); renderFight(0); X.push(cut(420, 320, 0, 0));
+    out.misc = sheet(X, 3).toDataURL ? sheet(X, 3).toDataURL() : sheet(X, 3);
+    const B = []; for (const k of ['mother', 'worm']) for (const ph of [1, 2]) { W.enemies = []; W.room = r.id; spawnBoss(k); Object.assign(W.boss, { x: m.x, y: m.y, phase: ph, a: 0.4, m: null }); wormTrail.length = 0; for (let i = 40; i >= 0; i--) wormTrail.unshift({ x: m.x - i * 7, y: m.y - Math.sin(i / 9) * 50 }); Fx.reset(); me.y = m.y + 200; R.ease.clear(); renderFight(0); B.push(cut(480, 320, m.x - me.x, m.y - me.y - 20)); if (k === 'worm') { W.boss.under = true; renderFight(0.02); B.push(cut(480, 320, m.x - me.x, m.y - me.y - 20)); } }
+    const bs = sheet(B, 3); out.boss = bs.toDataURL ? bs.toDataURL() : bs;
+    const q = document.createElement('canvas'); q.width = 7 * 110; q.height = 110; const bg = q.getContext('2d'); bg.fillStyle = '#241d18'; bg.fillRect(0, 0, 770, 110); names.forEach((c, i) => drawBust(bg, { char: c, r: 16, color: '#4fd1ff' }, i * 110 + 7, 7, 96)); out.bust = q.toDataURL();
+    return out;
+  }); for (const k in o) save('char_' + k, o[k]); await p.close();
+}
+if (want.includes('dash')) {   // 衝刺：往右、左上（面向右）、下、撞牆停住；每列一種，每 2 格一張
+  const p = await open('blade'); save('dash', await p.evaluate(() => {
+    const L = [], r = Run.rooms.find(x => x.kind === 'fight'), m = roomMid(r), o = roomOrg(r); go(r, m.x - o.x, m.y - o.y); step(200); W.enemies = []; W.pending = []; W.stepOn = true; W.stepT = -1e9; terrain().obs[r.id] = [];
+    let wy = m.y; { const q = { x: m.x + 200, y: m.y, r: me.r, room: me.room }; for (let i = 0; i < 400; i++) { const y = q.y; moveIn(q, q.x, q.y - 6); if (y - q.y < 1) break; } wy = q.y; }
+    for (const [ax, ay, x, y = m.y] of [[1, 0, m.x], [-1, -1, m.x], [0, 1, m.x], [1, -1, m.x + 140, wy + 60]]) {
+      Object.assign(me, { x, y, act: null, dashCd: 0, inv: 0 }); Dash.reset(); R.cam = null; step(20); const bx = me.x, by = me.y;
+      me.dashT = CFG.PLAYER.dash.time; me.dashA = Math.atan2(ay, ax); me.dashCd = 2;
+      for (let i = 0; i < 20; i++) { const s = R.toScreen(me.x + 200, me.y); Input.mx = s.x; Input.my = s.y; Fx.banners = []; step(1); if (i % 3 === 2 && L.length % 6 < 6) L.push(cut(320, 240, bx - me.x + ax * 60, by - me.y + ay * 60)); }
+    }
+    return sheet(L, 6);
+  })); await p.close();
 }
 if (want.includes('perf')) {
   const p = await open('blade'); const o = await p.evaluate(() => {

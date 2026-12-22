@@ -181,16 +181,16 @@ function drawPit(ctx, q) {
 // 照那隻怪的圖有多寬包（原本照打中範圍 r，長的怪只包到頭）：回傳 [左, 右, 高] 幾格
 function monSpan(e) { if (!e || !e.type) return null; const s = monSprite(e.type, e.r, MON_STAND), l = s.ax, q = s.cv.width - s.ax; return Math.cos(e.a) < 0 ? [q, l, s.ay] : [l, q, s.ay]; }
 function drawMound(ctx, v, r, e) { const S = monSpan(e) || [r, r, r];
-  blit(ctx, spriteOf(`mound2|${S}`, Math.max(...S) * 1.3 + 8, g => { const { R } = obsPen(g, objLook()), w = Math.round((S[0] + S[1]) / 2) + 2, h = Math.max(7, Math.round(S[2] * 0.5)); g.translate((S[1] - S[0]) / 2 / CFG.VIEW.worldPx, 0);
-    for (let i = -w; i <= w; i++) { const hh = Math.round(h * Math.sqrt(1 - (i / (w + 1)) ** 2) * (0.75 + 0.35 * hash2(i >> 1, 2, 3))); R(i, 2 - hh, 1, hh, DIRT[1]); R(i, 2 - hh, 1, 1, DIRT[3]); if (hh > 4) R(i, 3 - hh, 1, 1, DIRT[2]); }
+  blit(ctx, spriteOf(`mound3|${S}`, Math.max(...S) * 1.3 + 8, g => { const { R } = obsPen(g, objLook()), w = Math.round((S[0] + S[1]) / 2) + 2, h = Math.max(7, Math.round(S[2] * 0.5)); g.translate((S[1] - S[0]) / 2 / CFG.VIEW.worldPx, 0);
+    for (let i = -w; i <= w; i++) { const hh = Math.round(h * Math.sqrt(1 - (i / (w + 1)) ** 2) * (0.75 + 0.35 * hash2(i >> 1, 2, 3))); R(i, 2 - hh, 1, hh + Math.round(3 * Math.sqrt(1 - (i / (w + 1)) ** 2)), DIRT[1]); R(i, 2 - hh, 1, 1, DIRT[3]); if (hh > 4) R(i, 3 - hh, 1, 1, DIRT[2]); }
     for (let k = 0; k < 7; k++) { const x = Math.round((hash2(k, 1, 1) - 0.5) * w * 1.5), y = -Math.round(hash2(k, 2, 1) * h * 0.4); R(x, y, 2, 2, k % 2 ? DIRT[2] : DIRT[0]); } }), v.x, v.y);
 }
 function drawIce(ctx, v, r, e) { const S = monSpan(e) || [r, r, r * 1.5];
-  blit(ctx, spriteOf(`ice2|${S}`, Math.max(...S) * 1.3 + 8, g => { const { R } = obsPen(g, objLook()), w = Math.round((S[0] + S[1]) / 2) + 3, h = S[2] + 7, a = (c, q) => c + Math.round(q * 255).toString(16).padStart(2, '0');
+  blit(ctx, spriteOf(`ice3|${S}`, Math.max(...S) * 1.3 + 8, g => { const { R } = obsPen(g, objLook()), w = Math.round((S[0] + S[1]) / 2) + 3, h = S[2] + 10, a = (c, q) => c + Math.round(q * 255).toString(16).padStart(2, '0');
     g.translate(Math.round((S[1] - S[0]) / 2) / CFG.VIEW.worldPx, 0);
-    for (let j = 0; j < h; j++) { const l = w - (j < 7 ? 6 - j : 0) - (j > 5 && j < 9 ? 1 : 0), q = w - (j < 4 ? 8 - j * 2 : 0), y = 3 - h + j;
+    for (let j = 0; j < h; j++) { const l = w - (j < 7 ? 6 - j : 0) - (j > 5 && j < 9 ? 1 : 0), q = w - (j < 4 ? 8 - j * 2 : 0), y = 6 - h + j;
       R(-l, y, l + q, 1, a('#2a6688', 0.42)); R(-l, y, Math.round(l * 0.7), 1, a('#5aaed0', 0.3)); R(-l, y, 1, 1, a('#9ee6ff', 0.85)); R(q - 1, y, 1, 1, a('#14304a', 0.8)); if (j < 1) R(-l, y, l + q, 1, a('#d4f6ff', 0.85)); if (j === h - 1) R(-l, y, l + q, 1, a('#14304a', 0.8)); }
-    for (let j = 0; j < Math.round(h * 0.4); j++) { R(-w + 4 + Math.round((h * 0.4 - j) * 0.6), 6 - h + j, 2, 1, a('#d4f6ff', 0.6)); if (j < h * 0.2) R(-w + 9 + Math.round((h * 0.2 - j) * 0.6), 10 - h + j, 1, 1, a('#d4f6ff', 0.45)); }
+    for (let j = 0; j < Math.round(h * 0.4); j++) { R(-w + 4 + Math.round((h * 0.4 - j) * 0.6), 9 - h + j, 2, 1, a('#d4f6ff', 0.6)); if (j < h * 0.2) R(-w + 9 + Math.round((h * 0.2 - j) * 0.6), 13 - h + j, 1, 1, a('#d4f6ff', 0.45)); }
   }, { raw: true }), v.x, v.y);
 }
 // ---------- 光球、毒瓶 ----------

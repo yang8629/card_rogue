@@ -784,7 +784,7 @@ function stepPlayer(p, inp, dt) {
   p.bufR = inp.rmb ? B : Math.max(0, (p.bufR || 0) - dt);
   p.bufD = inp.dash ? B : Math.max(0, (p.bufD || 0) - dt);
   p.bufC = dashing && p.dashT <= 0 ? B : Math.max(0, (p.bufC || 0) - dt);   // 追身（特性）：衝完自動出牌組裡有追身的牌
-  if (p.down || p.gone) { p.vx = p.vy = p.kx = p.ky = 0; p.act = null; p.later = []; p.finQ = []; finDrop(p, '倒地'); return; }
+  if (p.down || p.gone) { p.vx = p.vy = p.kx = p.ky = 0; p.act = null; p.later = []; p.finQ = []; p.dashing = 0; finDrop(p, '倒地'); return; }
   // 停手夠久，下一張回到第一張（連擊這類存起來的不歸零）；一招還在出不算停手
   p.idle = p.act ? 0 : (p.idle || 0) + dt;
   if (p.idle >= CFG.DECK.reset && (p.pile.length || p.pileRev)) resetPile(p, '停太久');
@@ -836,6 +836,7 @@ function stepPlayer(p, inp, dt) {
   else if (p.act && p.act.moveT && p.act.t < p.act.moveT) { const k = stop ? 0 : 1; vx = p.act.vx * k; vy = p.act.vy * k; }
   else { const slow = p.act && !(C.passive && C.passive.noSlow) ;  const sp = rooted(p) ? 0 : C.speed * (1 + relicStats(p.slot).speed) * (slow ? P.actSlow : 1); vx = mx * sp; vy = my * sp; }   // 盜墓遊俠（被動）出招不減速；祈禱、架勢、硬直時不能動
   p.vx = vx; p.vy = vy;
+  p.dashing = p.dashT > 0 || (p.act && p.act.lockAim && p.act.kind !== 'leap' && !p.act.def.fin && p.act.t < p.act.moveT) ? 1 : 0;   // 正在衝（衝刺、衝過去的右鍵；跳劈、收尾不算，它們自己畫）：只拿來畫，送給別人（net.js）
   p.stance = p.act && p.act.kind === 'stance' ? 1 : 0;   // 架勢：送給房主（net.js 的 in），被打到時房主才知道要反擊
   p.charging = p.act && p.act.kind === 'hold' ? 1 : 0;   // 蓄力中：一樣送給房主（葬劍士的被動）
   const x0 = p.x, y0 = p.y;

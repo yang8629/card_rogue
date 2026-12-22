@@ -6,7 +6,7 @@
 // 顏色表：加一種顏色＝這裡多一行（規則、畫面、統計都照這張表跑）
 //   cn 顏色名、name 收尾名、col 框和線、body 牌身；form 收尾的形狀（rush＝自己衝過去，其他打在這串最後一下打中的地方）、act 畫哪種動作（finish_ui.js FIN_DRAW）、icon 9×9 圖示；pct 收尾是這串傷害的幾成（min 張、多 1 張、再多）；ids 哪些招式
 const FIN_COLS = {
-  R: { cn: '紅', name: '砸', col: '#E5484D', body: '#542B27', act: 'smash', pct: [0.35, 0.55, 0.75], form: F => ({ shape: 'ring', arc: RING, range: F.redR, one: 1 }),
+  R: { cn: '紅', name: '砸', col: '#E5484D', body: '#542B27', act: 'smash', pct: [0.3, 0.5, 0.7], form: F => ({ shape: 'ring', arc: RING, range: F.redR, one: 1 }),
     icon: ['.WWWWWWW.', '.WWWWWWW.', '...WWW...', '....W....', '....W....', 'W...W...W', '.W..W..W.', '..WWWWW..', 'WWWWWWWWW'],
     ids: 'zap flurry storm arcslash upper heavy bigcharge allin primer signal wall crush wrath nockcard volley aimshot quickdraw twinshot bigwrench smite judge spade dspade swing smash' },
   B: { cn: '藍', name: '衝', col: '#4FA3FF', body: '#333F4E', act: 'rush', pct: [0.25, 0.4, 0.55], form: F => ({ shape: 'line', range: F.dash, dist: F.dash, width: F.dashW, rush: 1 }),
