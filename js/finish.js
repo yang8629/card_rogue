@@ -18,7 +18,7 @@ const FIN_COLS = {
 // 每個角色三色的收尾各帶那個流派的招牌（docs/開發規劃.md「各角色的流派＝顏色」；數字 CFG.FINISH.kit）。傷害照舊＝這串 × 比例
 //   mod(d 收尾的招式, S 這串記到的 { sum 傷害, pois 毒幾層, arm 護甲幾點 }, K 數字)：改形狀、狀態、掛效果（FIN_FX、CARD_FX 的名字）
 //   tox：沒有傷害、只給毒（畫面不寫 %）
-//   d 的欄位：self 從自己身上打出去（朝要打的那隻）、leap 跳過去落地打一圈、flip 往後翻再打、ret 打完跳回原位、push 一路頂著怪
+//   d 的欄位：self 從自己身上打出去（朝要打的那隻）、leap 跳過去落地打一圈、flip 往後翻再打、spot 起跳前記住這串最後一下打中的地方（留一瓶），落地那一下打那裡、ret 打完跳回原位、push 一路頂著怪
 const FIN_KIT = {
   blade: {
     R: { text: '這串的電一次炸在那隻身上，旁邊帶電的分到 40%', mod(d, S, K) { d.shock = Math.max(d.shock || 0, K.shock); } },   // 牠一定帶電，分給旁邊照帶電的規則
@@ -32,7 +32,7 @@ const FIN_KIT = {
   },
   alch: {
     R: { tox: 1, text: '這串上的毒再加一次在那隻身上，沒有傷害', mod(d, S) { d.dmg = 0; d.poison = Math.round(S.pois || 0); } },
-    B: { text: '衝過去劃一刀上毒，路上的怪推開', mod(d, S, K) { d.kb = K.aside; } },
+    B: { text: '最後打中的地方留一瓶，自己往後跳；瓶子炸一圈，把怪拉近，這串上的毒再上一次', mod(d, S, K) { Object.assign(d, { flip: 1, spot: 1, dist: K.hop, shape: 'ring', arc: RING, range: K.vortR, kb: 0, poison: Math.round(S.pois || 0) }); d.fx.push('fvort'); } },
     Y: { text: '那隻身上的毒分一半給旁邊的怪', mod(d) { d.fx.push('fspread'); } },
   },
   guard: {
@@ -65,7 +65,7 @@ const FIN_FEEL = {
   Y: { stop: [0.09, 0.11, 0.13], kb: 60, shake: [7, 8, 9], lean: 2 },
   blade: { R: { stop: [0.14, 0.16, 0.18] }, Y: { each: 0.02, kb: 30 } },
   great: { R: { full: 0.19, fullShake: 13 }, B: { stop: 0.12, kb: 0, shake: 9, to: 'd' }, Y: { shake: [9, 10, 11], kb: 80 } },
-  alch: { R: { stop: 0.05, shake: 0, lean: 0 }, B: { kb: 50 }, Y: { stop: 0.04, shake: 0, kb: 0, lean: 1 } },
+  alch: { R: { stop: 0.05, shake: 0, lean: 0 }, B: { stop: [0.09, 0.11, 0.13], shake: 6, kb: 0, lean: 2 }, Y: { stop: 0.04, shake: 0, kb: 0, lean: 1 } },
   guard: { R: { shake: [10, 12, 14], kb: 30 }, B: { stop: 0, pass: 0, shake: 0, wall: 0.16, wallShake: 13 }, Y: { parry: 0.1, parryShake: 6 } },
   gunner: { R: { stop: 0.13, shake: 9 }, B: { stop: 0.09, kb: 30, lean: 2 }, Y: { stop: 0.09, shake: 6, kb: 0 } },
   medic: { R: { stop: 0.15, shake: 11 }, Y: { stop: 0.09, shake: 6 } },
@@ -77,6 +77,8 @@ const byLen = (v, n) => (Array.isArray(v) ? v[clamp(n - CFG.FINISH.min, 0, v.len
 const FIN_FX = {
   fspread: { host(ev) { const e = ev.got.filter(x => !x.dead && x.hp > 0).sort((a, b) => dist(a, ev.at) - dist(b, ev.at))[0], P = RELEASE.poison; if (e && P.has(e)) P.go(e, 0, ev.p.slot); } },
   farm: { bonus(ev) { const p = ev.p, n = Math.round(Math.min(p.armor, ev.def.armOut)); if (!(n > 0)) return; p.armor -= n; ev.bonus += n; emitFx({ k: 'finarm', s: p.slot, n, x: Math.round(p.x), y: Math.round(p.y) }); } },
+  // 瓶子炸開打中的怪往圓心拉 vortD（跟強化「吸引」同一套 pullStep）；王、被抓著的、鑽在地下的不動
+  fvort: { host(ev) { const K = CFG.FINISH.kit; for (const e of ev.got) if (!e.dead && e.hp > 0 && e !== W.boss && !e.held && !(e.buried > 0)) { const d = dist(e, ev.at), u = d > 0 ? Math.min(1, K.vortD / d) : 0; e.pull = { x: lerp(e.x, ev.at.x, u), y: lerp(e.y, ev.at.y, u), t: K.vortT }; } } },
   forbs: { host: ev => dropOrbs(ev.p, ev.got, ev.got.length) },
   fdrop: { hit(ev) { const p = ev.p; if (!ev.held || p.recast.boss) return; const c = shapeCenter(ev.o, ev.def, ev.a); report(p, { k: 'drop', key: ev.key, x: Math.round(c.x), y: Math.round(c.y) }); p.recast = null; } },
   // 路上打中的裡面最近那隻：直接鏟起來（鏟子上已經有怪就不鏟）
@@ -206,9 +208,10 @@ function finStart(p, D) {
     return true;
   }
   const a = def.flip ? p.aim + Math.PI : p.aim, far = def.leap ? clamp(Math.hypot(p.aimX - p.x, p.aimY - p.y), 40, def.dist) : def.dist;
-  rushAct(p, 'finrush', def, a, far, def.dur, Object.assign({ origin: finAt(p) }, def.push ? { got: [] } : def.leap || def.flip ? null : { cut: [] }), key);
-  report(p, { k: 'play', key }); runBoost(def, 'play', { p, def, key, a });
-  emitLocal({ k: 'act', s: p.slot, key, a: +a.toFixed(2), x: Math.round(p.x), y: Math.round(p.y) });
+  const spot = def.spot ? finAt(p, finAim(p, D)) : null;
+  rushAct(p, 'finrush', def, a, far, def.dur, Object.assign({ origin: finAt(p), spot }, def.push ? { got: [] } : def.leap || def.flip ? null : { cut: [] }), key);
+  report(p, { k: 'play', key }); runBoost(def, 'play', { p, def, key, a, o: spot || undefined });
+  emitLocal(Object.assign({ k: 'act', s: p.slot, key, a: +a.toFixed(2), x: Math.round(p.x), y: Math.round(p.y) }, spot ? { sx: Math.round(spot.x), sy: Math.round(spot.y) } : null));
   return true;
 }
 const finAt = (p, v = p) => ({ x: v.x, y: v.y, r: p.r, room: p.room, slot: p.slot });
@@ -230,10 +233,10 @@ function finPass(p, act) {
 }
 // 衝完：一路上碰到的都打中（撞牆就到牆前）；跳過去的打落地一圈、往後翻的回頭射、頂著怪的路上已經打了（stepAct）
 function finRushEnd(p, act) {
-  const def = act.def, o = act.origin, here = def.leap || def.flip, at = here ? finAt(p) : o, a = def.flip ? Math.atan2(p.aimY - p.y, p.aimX - p.x) : act.a;
+  const def = act.def, o = act.origin, here = def.leap || def.flip, at = act.spot || (here ? finAt(p) : o), a = def.spot ? angTo(p, at) : def.flip ? Math.atan2(p.aimY - p.y, p.aimX - p.x) : act.a;
   const ids = act.got || (here ? shapeHits(at, def, a) : segmentHits(foesOf(p), o.x, o.y, p.x, p.y, def.width));
   if (!act.got && ids.length > 1) { const far = id => { const v = W.viewPos(enemyById(id)); return Math.hypot(v.x - o.x, v.y - o.y); }; ids.sort((x, y) => far(x) - far(y)); }   // 衝最遠的那隻排最後：最後一隻打得最重（大數字、重擊的歪）
-  if (ids.length && !act.got) { reportHit(p, act.key, ids, a, 0, def.bk ? { nk: 1 } : null); p.hitStop = Math.max(p.hitStop || 0, def.hitStop || 0); if (W.onLocalHit) W.onLocalHit(p, ids, { a, def, cut: act.cut }, false); }
+  if (ids.length && !act.got) { reportHit(p, act.key, ids, a, 0, hitMore(def, 0, def.spot ? at : null)); p.hitStop = Math.max(p.hitStop || 0, def.hitStop || 0); if (W.onLocalHit) W.onLocalHit(p, ids, { a, def, cut: act.cut }, false); }
   const F = finFeel(cardOwner(p), def.fin); if (F.wall && act.got && act.got.length && Math.hypot(p.x - o.x, p.y - o.y) < def.dist * 0.9) { p.hitStop = Math.max(p.hitStop || 0, F.wall); if (W.onLocalHit) W.onLocalHit(p, act.got, { a, def, wall: 1 }, false); }   // 頂到牆
   runFx(def, 'hit', { p, def, key: act.key, a, ids, o: at });
   fireRest(p, act.key, def, a, ids, 0, at);

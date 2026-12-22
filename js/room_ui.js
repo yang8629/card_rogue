@@ -94,6 +94,8 @@ const RoomUI = {
   obj: null,       // 用 E 打開的：房間中間的哪個東西
   offerN: 0,       // 上一幀有幾個獎勵：變多了就等房間收尾演完自己跳出來
   auto: false,
+  tabT: 0,         // 房間還在收尾時按了 Tab：記住，門一開就打開（不然那一下會不見）
+  autoT: 0,        // 剛剛自己跳出來的時間：同一瞬間按的 Tab 不要又把它關掉
   want: false,     // 有獎勵沒選就走到門口：馬上跳出來（不等房間收尾演完）
   pickMode: null,  // 在下面的牌組點牌是要做什麼（boost_ui.js）：'sell' 賣強化（商店）
 
@@ -122,15 +124,17 @@ const RoomUI = {
     if (n > this.offerN) this.auto = true;
     if (!n) this.auto = false;
     this.offerN = n;
-    if (!ok) { this.close(); this.want = false; return; }
+    const now = performance.now(); if (!ok) { if (tab) this.tabT = now; this.close(); this.want = false; return; }
+    if (this.tabT) { if (n && now - this.tabT < 2500) this.want = true; this.tabT = 0; }
     if (this.warp && (me.room === this.warp.to || performance.now() - this.warp.t > 1500)) { if (me.room === this.warp.to && this.obj === 'map') this.close(); this.warp = null; }
     if (this.want) { this.want = false; if (n) { this.auto = false; if (!this.on || this.obj === 'map') this.open(null); return; } }
     if (esc && this.on && this.pickMode) { this.pickMode = null; BoostUI.reset(); this.refresh(); }   // 賣強化選到一半：退回
     else if (esc && this.on) this.close();
     else if (map) { if (this.on && this.obj === 'map') this.close(); else this.open('map'); }
+    else if (tab && this.on && now - this.autoT < 500) { /* 正要按 Tab 拿獎勵，它剛好自己跳出來 */ }
     else if (tab) { if (this.on) this.close(); else this.open(nearObj(me)); }
     else if (use) { const o = nearObj(me); if (this.on && (!o || o === this.obj)) this.close(); else this.open(o); }
-    else if (this.auto && (this.on || Fx.settled())) { this.auto = false; if (!this.on) this.open(null); }
+    else if (this.auto && (this.on || Fx.settled())) { this.auto = false; if (!this.on) { this.open(null); this.autoT = now; } }
   },
 
   // ---------- 畫面 ----------

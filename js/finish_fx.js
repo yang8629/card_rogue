@@ -15,6 +15,7 @@ const FIN_LAND = {
   great: { R: (v, d, o) => FinFx.quake(v, d.range, o), B: (v, d, o) => { FinFx.quake(v, d.range, o); } },
   alch: {
     R: (v, d, o) => { PFX.add('die', v.x, v.y, Object.assign({ pal: 'poison' }, o)); FinFx.drops(v, 9, [STATUS_C.poison, '#4a9a2a']); },
+    B: (v, d, o, an) => PFX.add('die', an.sx ?? v.x, an.sy ?? v.y, Object.assign({ pal: 'poison' }, o)),   // 瓶子炸開
     Y: (v, d, o) => { PFX.add('die', v.x, v.y, Object.assign({ pal: 'poison' }, o)); if (!o.mate) FinFx.word(v, '毒 ½', STATUS_C.poison); },
   },
   gunner: { Y: (v, d, o) => PFX.add('shatter', v.x, v.y, o) },
@@ -111,7 +112,7 @@ const FinFx = {
     if (an.t >= T && !an.land) {
       an.land = 1; const v = d.rush ? { x: this.at(p).x, y: this.at(p).y } : d.reach ? shapeCenter(an, d, an.a) : an;
       if (d.art === 'leap') FinFx.quake(v, d.range, o);
-      const f = d.fin && !/\.[pq]/.test(an.key) && FIN_LAND[ch] && FIN_LAND[ch][d.fin]; if (f) f(v, d, o);
+      const f = d.fin && !/\.[pq]/.test(an.key) && FIN_LAND[ch] && FIN_LAND[ch][d.fin]; if (f) f(v, d, o, an);
       if (an.up) this.flat.set(an.up, this.t + 0.1);
     }
     if (d.ret && !an.back && an.t >= d.dur + CFG.FINISH.kit.ret) { an.back = 1; Feel.puff(an.x, an.y, 14, 16); }
@@ -171,6 +172,21 @@ const finAlong = (dx, dy) => ({ L: rad(dx, dy * CFG.VIEW.tilt), a: Math.atan2(dy
 const UP = k => ({ up: 1, k });
 // 箭：直條＋骨白箭頭（站著的座標，(x,y) 起點、頭在 d1、最長 len）
 const finArrow = (ctx, x, y, a, d1, len, w, ramp, fade, k) => { pxStreak(ctx, x, y, a, Math.max(0, d1 - len), d1, w, ramp, fade, UP(k)); if (fade > 0.5) pxStreak(ctx, x, y, a, d1 - 9, d1 + 4, w, 'steel', 1, UP(k + 'h')); };
+// ---------- 祕術師 藍收尾：在這串最後一下打中的地方留一瓶、自己往後跳；落地那一下（t＝T0）炸開把怪拉進來 ----------
+//   貼地 ground 先畫。R＝def.range；T0＝往後跳的時間 def.dur
+function drawPullVial(ctx, x, y, R, t, T0, ground, id = 0) {
+  const G = 1 / CFG.VIEW.worldPx, u = t - T0;
+  if (ground) {
+    if (u < 0) { pxDots(ctx, x, y, R, 'finB', 0.8, 7, 4, { k: 'pvd' + id }); return; }
+    if (u < 0.9) { const al = u < 0.5 ? 1 : 1 - (u - 0.5) / 0.4; pxFx(ctx, x, y, R * 0.42, R * 0.42, 'poison', (dx, dy) => { const q = rad(dx, dy) / (R * 0.42), a = Math.floor((Math.atan2(dy, dx) + Math.PI) * 2.6); return q < 0.7 + 0.3 * hash2(a, 1, id) ? 0.34 * al : 0; }, { k: 'pvp' + id }); }   // 地上一灘
+    if (u < 0.3) { const k = u / 0.3, r = R * (1 - 0.75 * k * k); pxRing(ctx, x, y, r, 1 - k * 0.5, 'finB', 3, 5, { k: 'pvr' + id });   // 串色的圈由外往內收
+      for (let i = 0; i < 14; i++) { const a = i / 14 * TAU + 0.2, d = Math.max(R * 0.2, R * (1 - k * k) * (0.75 + 0.25 * hash2(i, 3, id))), L = R * 0.26 * (1 - k * 0.5); pxTrail(ctx, x + Math.cos(a) * (d + L), y + Math.sin(a) * (d + L), x + Math.cos(a) * d, y + Math.sin(a) * d, 0, fxStep('poison', k < 0.5 ? 4 : 3)); } }
+    return;
+  }
+  if (u < 0) { const h = t < 0.06 ? 3 * G : 0, b = Math.floor(t * 30) % 2; ctx.save(); upright(ctx, x, y); const B = (X, Y, w, q, c) => { ctx.fillStyle = c; ctx.fillRect(x + X * G, y - h + Y * G, w * G, q * G); };   // 大毒瓶立在地上，快炸時一亮一暗
+    const V = ['....KKKK....', '....KccK....', '...KKKKKK...', '....KnnK....', '...KnnnnK...', '..KggggggK..', '.KgwgggggdK.', 'KgwwggggggdK', 'KgwggggggddK', 'KggggggggddK', '.KggggggddK.', '..KddddddK..', '...KKKKKK...'], C = { K: INK, c: '#8a5a34', n: '#cbbeb3', g: fxStep('poison', b ? 4 : 3), d: fxStep('poison', 2), w: '#f3e6cc' };
+    V.forEach((r, j) => [...r].forEach((q, i) => { if (C[q]) B((i - 6) * 1.5, (j - 13) * 1.5, 1.6, 1.6, C[q]); })); ctx.restore(); }
+}
 const FIN_DRAW = {
   // 從頭頂往前劈到牠身上；打中：地裂、斷開的圈、碎屑
   smash(ctx, p, e, anim, def, ramp, ground, G) {
@@ -223,12 +239,12 @@ const FIN_DRAW = {
     if (out >= 0 && !anim.end) {
       anim.end = { x: e.x, y: e.y, a: p.slot === Net.mySlot && p.aimX != null ? Math.atan2(p.aimY - p.y, p.aimX - p.x) : p.aim || 0 };
       anim.cut = def.leap || def.flip || ch === 'guard' ? [] : finSeen(p, o, Math.atan2(e.y - o.y, e.x - o.x), dist(o, e), def.width);
-      if (def.flip) { const at = anim.end, L = lenOf({ x: at.x, y: at.y, room: p.room }, def, at.a), v = finSeen(p, at, at.a, L, def.width).pop(); at.L = v ? dist(v, at) : L; }   // 箭頭停在打中的最後一隻身上
+      if (def.flip && !def.spot) { const at = anim.end, L = lenOf({ x: at.x, y: at.y, room: p.room }, def, at.a), v = finSeen(p, at, at.a, L, def.width).pop(); at.L = v ? dist(v, at) : L; }   // 箭頭停在打中的最後一隻身上
     }
+    if (def.spot && anim.sx != null) { const V = c => drawPullVial(c, anim.sx, anim.sy, def.range, anim.t, def.dur, ground, anim.px); if (ground) V(ctx); else onTop(V); if (out > 0.2) return; }
     const at = anim.end || e, fade = out > 0 ? 1 - out / 0.2 : 1, dx = at.x - o.x, dy = (at.y - o.y) * T;
     if (ground) {
       if (def.leap && out >= 0 && out < 0.35) pxRing(ctx, at.x, at.y, def.range * Math.min(1, 0.6 + out * 4), 1 - out / 0.35, ramp, 2, 6, { k: id + 'r' });
-      if (ch === 'alch' && out < 0.5) for (let i = 0; i < 8; i++) { const u = i / 8, x = lerp(o.x, at.x, u), y = lerp(o.y, at.y, u) + (i % 2 ? 4 : -4) * G; ctx.globalAlpha = 1; ctx.fillStyle = fxStep('poison', out < 0.15 ? 3 : out < 0.3 ? 2 : 1); const n = out < 0.3 ? 2 : 1; ctx.fillRect(x - n * G, y - n * G / T, 2 * n * G, 2 * n * G / T); }
       return;
     }
     if (def.ret && out > 0 && out < CFG.FINISH.kit.ret + 0.2) { ctx.save(); upright(ctx, o.x, o.y); ctx.globalAlpha = clamp(1 - (out - CFG.FINISH.kit.ret) / 0.2, 0, 1); pxTrail(ctx, o.x + dx, o.y + dy - 12 * G, o.x, o.y - 12 * G, 30 * G, BONE, Math.min(1, out / CFG.FINISH.kit.ret)); ctx.restore(); }
@@ -242,7 +258,7 @@ const FIN_DRAW = {
     }
     if (def.leap && out >= 0) { ctx.save(); ctx.translate(dx, dy); ctx.scale(Math.cos(anim.a) < 0 ? -1 : 1, 1); pxSwing(ctx, -34 * G, -12 * G, 54 * G, { start: -2.5, cur: 0.25, fade }, 16 * G, ramp, UP(id + 'l')); ctx.restore(); }
     ctx.restore();
-    if (def.flip && out >= 0) { const H = finAlong(Math.cos(at.a) * at.L, Math.sin(at.a) * at.L); ctx.save(); upright(ctx, at.x, at.y); finArrow(ctx, at.x, at.y - 14 * G, H.a, H.L, 150 * G, 5 * G, ramp, fade, id + 'a'); ctx.restore(); }   // 落地回頭射：打中那一格箭頭就在怪身上
+    if (def.flip && !def.spot && out >= 0) { const H = finAlong(Math.cos(at.a) * at.L, Math.sin(at.a) * at.L); ctx.save(); upright(ctx, at.x, at.y); finArrow(ctx, at.x, at.y - 14 * G, H.a, H.L, 150 * G, 5 * G, ramp, fade, id + 'a'); ctx.restore(); }   // 落地回頭射：打中那一格箭頭就在怪身上
     (anim.cut || []).forEach((v, i) => { ctx.save(); upright(ctx, v.x, v.y); [0.9, Math.PI - 0.9].forEach((a, j) => pxCut(ctx, v.x, v.y - 14 * G, a, 30 * G, 2.6 * G, ramp, fade, UP(id + 'x' + i + j))); ctx.restore(); });
   },
   // 掃：照角色換一種（FIN_SPIN）；沒寫的是刀光轉一圈，尾巴拖 260°

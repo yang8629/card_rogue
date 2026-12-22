@@ -27,6 +27,7 @@ await p.evaluate(() => { const r = Run.rows[1]; r.left = ['dagger', 'pounce', 'c
 const bagX = (await rect('#panel .ov-bag')).x, clipL = await p.evaluate(() => [...document.querySelectorAll('.qfin')].map(q => q.getBoundingClientRect().left)); ok('收尾牌子：在行首也不超出面板', clipL.every(x => x >= bagX), clipL.map(Math.round).join());
 await shot('chain_row', { x: 600, y: 120, width: 680, height: 420 });
 await p.evaluate(() => { const r = Run.rows[1]; r.left = ['dagger', 'zap', 'zap'].map(makeCard); syncDeck(1); Run.changed(); RoomUI.refresh(); }); await over('#panel .qfin'); await shot('chain_aa', { x: 600, y: 120, width: 680, height: 420 });
+for (const [n, sel, w] of [['aa_tag', '#panel .aatag', '第 2 張多打一下，傷害一半'], ['aa_clasp', '#panel .aaclasp', '再接 1 張同一招']]) { await over(sel); const q = (await text('#ltip')) || (await text('#panel .hand-info')); ok(`${n}：停著有說明`, q.includes('多一下') && q.includes('連放') && q.includes(w), q); await shot(n, { x: 600, y: 0, width: 680, height: 720 }); }
 ok('連放的多一下算進約幾點', await p.evaluate(() => { const L = Run.rows[1].left, d = realDmg(L[1], playerBySlot(1), false, null, 'blade', L); return finAbout([L[1].u, L[2].u], 'R', L) === Math.round((d * 2 + Math.round(d * CFG.FINISH.aa.part)) * finPct(2, 'R')); }), await text('#panel .qfin'));
 const tox = await p.evaluate(() => { const L = ['zap', 'zap'].map(makeCard), us = L.map(c => c.u), id = CHAR_IDS.find(c => FIN_KIT[c] && FIN_KIT[c].R && FIN_KIT[c].R.tox), at = ch => { Run.chars[1] = ch; const s = finOf(us, 'R', L); Run.chars[1] = 'blade'; return s; }; return [at(id), at('blade')]; });
 ok('祕術師紅寫毒，其他寫大概打幾點', tox[0] === '整串的毒' && /^約 \d+$/.test(tox[1]), tox.join('｜'));
@@ -56,7 +57,7 @@ await mapAt(await p.evaluate(() => mapRooms().find(r => !r.seen).id)); await sho
 await p.evaluate(() => { RoomUI.close(); const me = playerBySlot(1), r = Run.rooms.find(x => x.kind === 'fight'); enterRoom(me, r.id, null); r.step = ROOM_FLOW[r.kind].indexOf('intro'); W.stepOn = true; W.stepT = -1e9; W.enemies = []; W.pending = []; const o = roomOrg(r); Object.assign(me, { x: o.x + A.w / 2, y: o.y + A.h / 2, inv: 0, dInv: 0 }); R.cam = null; Fx.banners = [];
   window.FOE = (type, dx) => { spawnEnemy(type, me.x + dx, me.y, 1); const e = W.enemies.at(-1); Object.assign(e, { spawnT: 0, a: dx > 0 ? Math.PI : 0, cd: 9, x: me.x + dx, y: me.y }); return e; }; }); await wait(1500);
 const C = { x: 430, y: 170, width: 420, height: 330 };
-await p.evaluate(() => { window.E1 = FOE('shield', 90); hitEnemy(E1, 10, 1, { from: playerBySlot(1) }); }); await wait(120); ok('盾兵：跳「擋住」', await p.evaluate(() => Notice.shield.length === 1 && !Notice.shield[0].open)); await shot('shield_block', C); await wait(500);
+await p.evaluate(() => { window.E1 = FOE('shield', 90); hitEnemy(E1, 10, 1, { from: playerBySlot(1) }); }); await wait(120); ok('盾兵：背後畫箭頭', await p.evaluate(() => Notice.backs.has(E1.id))); ok('盾兵：跳「擋住」', await p.evaluate(() => Notice.shield.length === 1 && !Notice.shield[0].open)); await shot('shield_block', C); await wait(500);
 await p.evaluate(() => { hitEnemy(E1, 10, 1, { from: playerBySlot(1), breakShield: 1, stun: 2 }); }); await wait(150); ok('盾兵：跳「盾開了」、沒有「破盾！」', await p.evaluate(() => Notice.shield.length === 1 && Notice.shield[0].open && !Fx.nums.some(n => n.v === '破盾！'))); await shot('shield_open', C);
 await p.evaluate(() => { HINTS.forEach(h => { if (h.id !== 'shield') Hint.seen.add(h.id); }); Hint.cur = null; }); await wait(500); await shot('shield_hint', { x: 240, y: 40, width: 800, height: 90 });
 await p.evaluate(() => { W.enemies = []; Notice.reset(); const me = playerBySlot(1); me.inv = 0; const e = FOE('mite', 34); hurtPlayer(me, 8, e); }); await wait(130); await shot('hurt_mite', C);
@@ -64,10 +65,10 @@ await p.evaluate(() => { const me = playerBySlot(1); W.enemies = []; Notice.rese
 await p.evaluate(() => { const me = playerBySlot(1); W.enemies = []; Notice.reset(); me.inv = 0; me.hp = me.maxhp; const e = FOE('bomber', 60); W.tele.push({ id: nid(), x: e.x, y: e.y, r: ENEMIES.bomber.blast, t: 0, dur: 0.05, dmg: ENEMIES.bomber.dmg, src: e.id, by: 'bomber', boom: e.id }); });
 await wait(110); ok('爆屍：頭上寫名字和扣多少', await p.evaluate(() => Notice.hurts.length === 1 && Notice.hurts[0].n === ENEMIES.bomber.name && Notice.blasts.length === 1)); await shot('blast_1', C); await wait(120); await shot('blast_2', C); await wait(500); await shot('blast_3', C);
 
-// 被兩隻、四隻打：一行一行往上疊，最多 3 行
+// 被不同的怪打：一行一行往上疊；同種怪合成一行，最多 2 行
 await p.evaluate(() => { const me = playerBySlot(1); W.enemies = []; Notice.reset(); me.hp = me.maxhp; me.inv = 0; hurtPlayer(me, 6, FOE('mite', 40)); }); await wait(500);
 await p.evaluate(() => { const me = playerBySlot(1); me.inv = 0; hurtPlayer(me, 16, FOE('charger', -46)); }); await wait(200); await shot('hurt_two', C); ok('被兩隻打：分兩行', await p.evaluate(() => Notice.hurts.length === 2 && Notice.hurts[0].row === 1 && Notice.hurts[1].row === 0));
-await p.evaluate(() => { const me = playerBySlot(1); for (let i = 0; i < 3; i++) { me.inv = 0; hurtPlayer(me, 3, W.enemies[0]); } }); await wait(60); ok('被打：最多 3 行', await p.evaluate(() => Notice.hurts.length <= 3));
+await p.evaluate(() => { const me = playerBySlot(1); for (let i = 0; i < 3; i++) { me.inv = 0; hurtPlayer(me, 3, W.enemies[0]); } }); await wait(60); ok('被打：最多 2 行', await p.evaluate(() => Notice.hurts.length === 2 && Notice.hurts[1].v === 15 && Notice.hurts[1].row === 0));
 
 // 收尾打中、一輪打完停一下：真的按左鍵
 const fin = async (n, row) => { await p.evaluate(row => { const me = playerBySlot(1); Notice.reset(); Fx.nums = []; W.enemies = []; Run.rows[1].left = row.map(makeCard); syncDeck(1); resetPile(me); Object.assign(me, { inv: 99, act: null, lcd: 0, owe: 0, hp: me.maxhp }); Hint.seen.delete('lap'); Hint.cur = null; for (const dx of [50, 80]) { const e = FOE('charger', dx); e.hp = e.maxhp = 900; e.stun = 9; } }, row);
@@ -75,6 +76,23 @@ const fin = async (n, row) => { await p.evaluate(row => { const me = playerBySlo
 await fin('fin_R', ['zap', 'zap']); await fin('fin_B', ['chasecut', 'chasecut']); await fin('fin_Y', ['whirl', 'whirl']);
 await p.evaluate(() => { const me = playerBySlot(1); Run.rows[1].left = ['dagger', 'dagger'].map(makeCard); syncDeck(1); resetPile(me); me.act = null; me.lcd = 0; W.enemies = []; Hint.seen.add('shield'); Hint.seen.delete('lap'); Hint.cur = null; }); await p.mouse.down(); const lap = await p.waitForFunction(() => playerBySlot(1).lcdWhy === 'lap' && playerBySlot(1).lcd > 0.1 && !playerBySlot(1).act, { timeout: 5000, polling: 'raf' }).then(() => 1, () => 0); await p.mouse.up(); await wait(60);
 ok('打完一輪：記得為什麼停', lap); await shot('lap', { x: 400, y: 540, width: 480, height: 180 }); await wait(400); ok('打完一輪：上方教一次', await p.evaluate(() => !!Hint.cur && Hint.cur.id === 'lap')); await shot('lap_hint', { x: 340, y: 40, width: 600, height: 90 });
+
+// 祕術師：怪圍住自己、小圖底下的字、引爆好了圈裡有毒的怪、藍收尾留瓶／炸開／收攏
+await p.evaluate(() => { const me = playerBySlot(1); window.ALCH = row => { Run.chars[1] = me.char = 'alch'; Notice.reset(); Fx.nums = []; Fx.anims = []; W.enemies = []; W.dummies = []; Run.rows[1].left = row.map(makeCard); syncDeck(1); resetPile(me); Object.assign(me, { inv: 0, act: null, lcd: 0, owe: 0, cd: 0, finQ: [], strk: null }); Hint.cur = null; for (const h of ['alch', 'lap']) Hint.seen.add(h); }; ALCH(['knife', 'chaseknife', 'knife']); });
+await wait(200); await shot('pip_3', C); await p.mouse.move(800, 300); await p.evaluate(() => { const me = playerBySlot(1); const q = me.pile.slice(); finCard(me, q[0].card ? q[0].card.u : q[0].u); finCard(me, q[1].card ? q[1].card.u : q[1].u); me.pile.splice(0, 2); }); await wait(120); ok('小圖：最後一張', await p.evaluate(() => { const m = playerBySlot(1), s = FinUI.state(m, peekCards(m, 1)[0].card); return !!s && s.last; })); await shot('pip_1', C);
+await p.evaluate(() => { ALCH(['vial']); for (const [t, x, y, q] of [['mite', -26, 6, 3], ['mite', 24, 10, 4], ['charger', 8, 26, 2], ['mite', -4, -22, 5], ['charger', 150, 30, 3], ['charger', 150, -60, 0]]) { const e = FOE(t, x); Object.assign(e, { y: e.y + y, poison: q, stun: 9, hp: 900, maxhp: 900 }); } }); await wait(150); await shot('crowd', C); await p.evaluate(() => { W.enemies.splice(0, 4); }); await wait(80); await shot('det_ring', C);
+await p.evaluate(() => { ALCH(['knife', 'knife']); for (const [x, y] of [[50, 0], [130, 45], [120, -60]]) { const e = FOE('charger', x); Object.assign(e, { y: e.y + y, stun: 9, hp: 900, maxhp: 900 }); } window.VT = -1; const f = () => { const a = Fx.anims.find(a => a.sx != null); VT = a ? a.t : VT; if (!window.VEND) requestAnimationFrame(f); }; f(); }); await p.mouse.move(800, 330); await p.mouse.down(); const W2 = { x: 420, y: 170, width: 640, height: 330 };
+for (const [n, t] of [['vial_1', 0.02], ['vial_2', 0.2], ['vial_3', 0.38], ['vial_4', 0.65]]) { const hit = await p.waitForFunction(t => VT >= t, { polling: 'raf', timeout: 6000 }, t).then(() => 1, () => 0); if (n === 'vial_1') await p.mouse.up(); ok(`祕術師藍 ${n}`, hit, String(await p.evaluate(() => VT))); await p.screenshot({ path: path.join(OUT, `notice_${n}.png`), clip: W2 }); }
+await p.evaluate(() => { window.VEND = 1; const me = playerBySlot(1); Run.chars[1] = me.char = 'blade'; W.enemies = []; Notice.reset(); }); await wait(300);
+
+// 打完房間按 Tab 拿獎勵：門還沒開就按、剛好自己跳出來時按，選牌畫面都要開著
+for (const when of ['門還沒開就按', '自己跳出來的同一瞬間按']) {   // 開新的一局，房間流程才是真的
+  const q = await browser.newPage(); q.on('pageerror', e => errors.push(String(e.stack || e))); await q.goto(pathToFileURL(path.join(here, '..', 'index.html')).href); await wait(700);
+  for (const s of ['#title', '#solo', '[data-char="alch"]', '#go']) { await q.evaluate(s => document.querySelector(s).click(), s); await wait(300); } await wait(600);
+  await q.evaluate(() => { const me = playerBySlot(1); enterRoom(me, Run.rooms.find(x => x.kind === 'fight').id, null); setInterval(() => { me.inv = 9; W.pending = []; for (const e of W.enemies) if (!e.dead) { e.hp = 0; checkDeath(e); } }, 50); });
+  await q.waitForFunction(auto => { const r = myRoom(); return auto ? RoomUI.on : r && ROOM_FLOW[r.kind] && ROOM_FLOW[r.kind][r.step] === 'after'; }, { polling: 'raf', timeout: 20000 }, when[0] === '自'); await q.keyboard.press('Tab'); await wait(2500);
+  ok(`拿獎勵按 Tab：${when}，選牌畫面開著`, await q.evaluate(() => RoomUI.on && Run.offers[1].length > 0)); await q.close(); }
+await p.bringToFront();
 
 // 5. 結算
 await p.evaluate(() => { const me = playerBySlot(1); me.inv = 0; me.dInv = 0; hurtPlayer(me, 9999, FOE('charger', 40)); }); await wait(4500);

@@ -552,7 +552,7 @@ const ACT_APPLY = {
     if (!def || !Array.isArray(m.ids)) return;
     const a = +m.a || 0, sp = def.fin && Array.isArray(m.o) ? { x: +m.o[0] || 0, y: +m.o[1] || 0 } : p, o = dist(sp, p) < 900 ? sp : p;   // 收尾打在這串最後一下打中的地方
     // 突進斬從背後看是從起點砍過來的：骷髏盾兵照起點判斷擋不擋
-    const from = def.dist && !def.push ? { x: p.x - Math.cos(a) * def.dist, y: p.y - Math.sin(a) * def.dist } : p;
+    const from = def.dist && !def.push && !def.spot ? { x: p.x - Math.cos(a) * def.dist, y: p.y - Math.sin(a) * def.dist } : p;
     const main = !/\.[pq]/.test(m.key), got = m.ids.slice(0, 30).map(enemyById).filter(e => e && dist(e, o) <= (def.range || def.dist || 100) + e.r + 160);   // 太遠的不算（隊友畫面和房主差太多）
     if (!got.length) return;
     const ev = { p, def, at: o, got, bonus: 0 };

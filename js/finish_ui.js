@@ -52,7 +52,7 @@ const FinUI = {
         rail = `<div class="qrail one${lost ? ' lost' : ''}" style="--cc:${F.col}"><span class="need">再 ${min - S.n} 張${F.cn} → 多放${F.name}</span></div>`;
       }
       const T = !S && thru(i); if (T) rail = `<div class="qrail thru${row ? '' : ' wrap'}" style="--cc:${T.col}"></div>`;
-      const k = AA[i], pv = rw2 && k && was[c.u] !== k ? ' aaprev' : '', aa = k ? `<span class="aatag${pv}">${AA_NAME[k]}</span>${i % per ? `<span class="aaclasp${pv}">${AA_CLASP}</span>` : ''}` : '';
+      const k = AA[i], pv = rw2 && k && was[c.u] !== k ? ' aaprev' : '', inf = k ? ` data-info="${esc(this.aaInfo(k))}"` : '', aa = k ? `<span class="aatag${pv}"${inf}>${AA_NAME[k]}</span>${i % per ? `<span class="aaclasp${pv}"${inf}>${AA_CLASP}</span>` : ''}` : '';
       const cut = row && S && N[nx.m.u] && S.r !== N[nx.m.u].r ? '<i class="qcut"></i>' : '';
       return `<div class="qs${rw2 && c.u === u ? ' dim' : ''}">${BoostUI.cardHTML(c, 'left', RoomUI.pickMode)}${rail}${cut}${aa}</div>`;
     };
@@ -63,6 +63,11 @@ const FinUI = {
   finInfo(r, ms) {
     const F = FIN_COLS[r.c], n = r.us.length, kit = (FIN_KIT[finCh()] || {})[r.c], a = finShow(n, r.c), b = finShow(n + 1, r.c);
     return infoHTML(`收尾・${F.name}`, `${F.cn}串`, `<li>打完這 ${n} 張${F.cn}，自動多放一招${kit ? `：${esc(kit.text)}` : ''}</li>${finTox(r.c) ? '' : `<li>傷害＝這 ${n} 張打出來的加起來 × ${pctT(a)}（現在約 ${finAbout(r.us, r.c, ms)}）</li><li>${b > a ? `再接 1 張${F.cn} → ${pctT(b)}` : '串越長，收尾越痛'}</li>`}`);
+  },
+  // 停在「多一下」「大招」標籤、扣環上寫的
+  aaInfo(k) {
+    const A = CFG.FINISH.aa, li = L => L.map(t => `<li>${t}</li>`).join(''), part = A.part === 0.5 ? '一半' : pctT(A.part);
+    return infoHTML(AA_NAME[k], '連放', k === 1 ? li([`同一招連著排，第 2 張多打一下，傷害${part}`, '再接 1 張同一招 → 第 3 張變大招']) : li([`第 3 張範圍大 ${pctT(A.big)}、把怪打暈 ${A.stun} 秒`, '第 4 張重新算']));
   },
   // 停在收尾牌子上：這一串的牌都框起來
   chain(el) { const us = el ? el.dataset.us.split(',') : []; for (const q of document.querySelectorAll('#panel [data-zone="left"] .qs')) q.classList.toggle('chain', us.includes((q.querySelector('.bc') || { dataset: {} }).dataset.bu)); },
@@ -155,35 +160,17 @@ const FinUI = {
     if (this.brk && (this.brk.t += dt) > 0.7) this.brk = null;
   },
   reset() { this.names = []; this.brk = null; },
-  // 打到哪：{ c, n, done 打過幾張, cur 正在打第幾張（-1 沒有）, ready 打到最後一張 }
+  // 小圖那張（first）在哪一串：{ c, left 連這張還要幾張, last 這張打完就放 }；沒有串 null。串中間夾的基本牌不算張數
   state(me, first) {
-    const act = me.act, K = act && FIN_KEY.exec(act.key || ''), D = K ? { u: +K[1] } : (me.finQ || [])[0];
-    const from = me.strk ? finSpot(me.slot, me.strk.u0) : D ? finSpot(me.slot, D.u) : first ? finSpot(me.slot, first.u) : null; if (!from) return null;
-    const o = { c: from.run.c, n: from.n, done: 0, cur: -1 };
-    if (me.strk) { const on = act && (act.f === me.strk.id || act.pf); o.done = me.strk.next - (on ? 1 : 0); if (on) o.cur = me.strk.next - 1; } else if (D) { o.done = o.n; o.ready = 1; } else if (from.i) return null;
-    return o;
+    const s = finSpot(me.slot, first.u), K = me.strk, base = !CARD_COL[first.id], r = base ? K && finSpot(me.slot, K.u0) : s && (!s.i || (K && K.u0 === s.run.us[0] && K.next === s.i)) ? s : null; if (!r) return null;
+    const left = r.n - (base ? K.next : s.i); return { c: r.run.c, left, last: left === 1 && !base };
   },
-  // 第一張小圖底下一排菱形＋收尾圖示（render.js drawNextCards；x、y＝小圖左下角）
+  // 第一張小圖底下一行字（render.js drawNextCards 已經 upright；x、y＝小圖左下角）：「再 2 張 放衝」，數字連這張算；最後一張寫「這張打完」。斷了寫為什麼
   pips(ctx, me, first, x, y) {
-    const B = this.brk, S = B || this.state(me, first); if (!S) return;
-    const G = 1 / CFG.VIEW.worldPx, d = 5 * G, gap = 2 * G, col = FIN_COLS[S.c].col, k = B ? Math.min(1, B.t / 0.5) : 0; x += 2; y += 4 * G;
-    ctx.save();
-    for (let i = 0; i < S.n; i++) {
-      ctx.save(); ctx.globalAlpha = 1 - k;
-      ctx.translate(x + i * (d + gap) + d / 2 + (B ? (i - S.n / 2) * k * 12 : 0), y + d / 2 + (B ? k * k * 60 * (0.6 + 0.4 * ((i * 7) % 3)) : 0)); ctx.rotate(Math.PI / 4);
-      const h = d / Math.SQRT2, sq = (w, c) => { ctx.fillStyle = c; ctx.fillRect(-w / 2, -w / 2, w, w); };
-      sq(h + 2 * G, INK); if (!B && i === S.cur) sq(h + G, '#f3e6cc'); sq(h, B ? '#6e6052' : i < S.done ? col : '#16100c');
-      ctx.restore();
-    }
-    const fx = x + S.n * (d + gap) + 2 * G;
-    if (B) { ctx.globalAlpha = Math.max(0, 1 - B.t / 0.7); ctx.font = `900 ${6.5 * G}px ${GAME_FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 2 * G; ctx.strokeStyle = INK; ctx.strokeText(`斷了・${B.why}`, fx, y + d / 2); ctx.fillStyle = '#9e9287'; ctx.fillText(`斷了・${B.why}`, fx, y + d / 2); }
-    else {
-      const w = 11 * G * 0.85, cx = fx + w / 2, cy = y + d / 2;
-      if (S.ready) { ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, 10 * G); g.addColorStop(0, col + '99'); g.addColorStop(1, col + '00'); ctx.fillStyle = g; ctx.fillRect(cx - 10 * G, cy - 10 * G, 20 * G, 20 * G); ctx.globalCompositeOperation = 'source-over'; }
-      const im = FIN_IMG[S.c] || (FIN_IMG[S.c] = pxCanvas(FIN_COLS[S.c].icon)), s = G * 0.85;
-      ctx.globalAlpha = S.ready ? 1 : 0.55; ctx.imageSmoothingEnabled = false; ctx.drawImage(im, cx - im.width * s / 2, cy - im.height * s / 2, im.width * s, im.height * s); ctx.imageSmoothingEnabled = true;
-    }
-    ctx.restore();
+    const G = 1 / CFG.VIEW.worldPx, at = L => [x + 40, y + 13 * G, L], B = this.brk;
+    if (B) { wordLine(ctx, ...at([{ t: `斷了・${B.why}`, h: 10, c: '#9e9287' }]), Math.max(0, 1 - B.t / 0.7), 1); return; }
+    const S = this.state(me, first); if (!S) return; const F = FIN_COLS[S.c];
+    wordLine(ctx, ...at([S.last ? { t: '這張打完', h: 10, c: '#f3e6cc' } : { t: `再 ${S.left} 張`, h: 10, c: '#cbbeb3' }, { t: `放${F.name}`, h: 10, c: F.col }]), 1, 1);
   },
   // 下一招小圖上緣的骨白小標籤（連放的第 2、3 張）
   aaChip(ctx, x, y, t) {
@@ -206,4 +193,3 @@ const FinUI = {
     ctx.globalAlpha = 1; ctx.textBaseline = 'alphabetic';
   },
 };
-const FIN_IMG = {};

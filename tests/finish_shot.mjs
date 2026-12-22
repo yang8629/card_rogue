@@ -95,8 +95,8 @@ if (want.includes('fight')) {
     fs.writeFileSync(path.join(OUT, `fin_${name}.png`), Buffer.from(o.img.split(',')[1], 'base64')); return o.v;
   };
   const FO = [[70, 0], [150, 30]];
-  let r = await run('fight_mid', ['storm storm upper dagger pounce', FO], 'until(p => p.strk && p.strk.next === 2 && p.act); return FinUI.state(playerBySlot(1), null)'); ok('戰鬥：打到第 2 張，第 1 顆亮、第 2 顆框起來', r.done === 1 && r.cur === 1 && r.n === 3, JSON.stringify(r));
-  r = await run('fight_ready', null, 'until(p => (p.finQ || []).length); return FinUI.state(playerBySlot(1), null)'); ok('戰鬥：最後一張，全亮', r.ready === 1 && r.done === 3, JSON.stringify(r));
+  let r = await run('fight_mid', ['storm storm upper dagger pounce', FO], 'until(p => p.strk && p.strk.next === 2 && p.act); const m = playerBySlot(1); return FinUI.state(m, peekCards(m, 1)[0].card)'); ok('戰鬥：打到第 2 張，小圖寫「這張打完 放砸」', r && r.left === 1 && r.last, JSON.stringify(r));
+  r = await run('fight_ready', ['dagger storm storm upper', FO], 'until(p => p.strk && p.strk.next === 1 && p.act); const m = playerBySlot(1); return FinUI.state(m, peekCards(m, 1)[0].card)'); ok('戰鬥：打完第 1 張，寫再 2 張', r && r.left === 2 && !r.last, JSON.stringify(r));
   r = await run('fight_break', ['storm storm upper dagger', FO], 'until(p => p.strk && p.strk.next === 2); until(p => FinUI.brk && FinUI.brk.t > 0.15, false); return FinUI.brk && FinUI.brk.why'); ok('戰鬥：停手斷了，寫停太久', r === '停太久', String(r));
   const HIT = "until(p => p.act && /^f/.test(p.act.key)); step(2);", H2 = "Input.lmb = Input.down = false; for (let i = 0; i < 40; i++) { step(1); const a = Fx.anims.find(a => /^f/.test(a.key)), d = a && moveDef(playerBySlot(1), a.key); if (a && a.t >= (d.rush ? d.dur + 0.01 : d.hitAt + 0.05)) break; } return (W.stats[1].fin || {}).n;";
   for (const [k, row, fo, dx] of [['R', 'storm storm upper dagger', FO, 40], ['B', 'pounce swat dagger', [[60, 0], [130, 8], [100, 90]], 60], ['Y', 'whirl toss whirl toss dagger', [[70, 0], [-20, 60], [60, -70]], 40]]) { await run(`${k}0`, [row, fo], HIT, dx); const n = await run(`${k}1`, null, H2, dx); ok(`收尾 ${k}：有出、有打中`, n >= 1 && await p.evaluate(k => (W.stats[1].fin[k] || 0) > 0, k), String(n)); }

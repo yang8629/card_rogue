@@ -142,7 +142,7 @@ const Fx = {
         // 每一刀換邊揮（第二刀反手），後面那幾段（.p）跟著主刀的方向
         const part = /\.p/.test(ev.key) || !!ev.at;   // 接在串裡的畫在它出手的地方
         if (!part) { this.flip[ev.s] = -(this.flip[ev.s] || -1); delete this.prep[ev.s]; }
-        this.anims.push({ s: ev.s, key: ev.key, a: ev.a, x: ev.x, y: ev.y, t: 0, dir: this.flip[ev.s] || 1, part });
+        this.anims.push({ s: ev.s, key: ev.key, a: ev.a, x: ev.x, y: ev.y, t: 0, dir: this.flip[ev.s] || 1, part, sx: ev.sx, sy: ev.sy });
         if (this.anims.length > 80) this.anims.shift();
       } break;
       case 'prep': this.prep[ev.s] = { m: ev.m, fin: ev.fin, t: 0 }; break;
@@ -239,7 +239,7 @@ const Fx = {
     for (const b of this.banners) b.life -= dt; this.banners = this.banners.filter(b => b.life > 0);
     const me = playerBySlot(Net.mySlot), frozen = me && me.hitStop > 0;   // 自己打中停頓時，自己的揮刀動畫也停
     for (const an of this.anims) if (!(frozen && an.s === me.slot && !an.part)) an.t += dt;
-    this.anims = this.anims.filter(an => an.t < 0.8);
+    this.anims = this.anims.filter(an => an.t < (an.sx != null ? 1.2 : 0.8));   // 留在地上的一灘久一點
     this.shake = Math.max(0, this.shake - dt * 40); this.hurtFlash = Math.max(0, this.hurtFlash - dt);
   },
 };
@@ -299,6 +299,7 @@ function renderFight(dt) {
   if (me && !me.down) { ctx.save(); upright(ctx, me.x, me.y); drawNextCards(ctx, me); ctx.restore(); }
   if (fightOn) for (const e of W.enemies.concat(W.boss && W.boss.hp > 0 ? [W.boss] : [])) { const v = viewPos(e); ctx.save(); upright(ctx, v.x, v.y); drawEnemyStatus(ctx, e); ctx.restore(); }
   for (const d of W.dummies) if (near.some(r => r.id === d.room)) { const v = R.ease.get('e' + d.id) || d; ctx.save(); upright(ctx, v.x, v.y); drawEnemyStatus(ctx, d); drawDpsPlate(ctx, d, v, me); ctx.restore(); }
+  if (fightOn) Notice.drawSelf(ctx, me);
   FinUI.drawNames(ctx); FinFx.drawStars(ctx); drawNums(ctx); Notice.drawWords(ctx);
   ctx.restore();
   drawHud(ctx, me);
@@ -1451,12 +1452,15 @@ function drawEnemyStatus(ctx, e) {
   if (e.weak > 0) tags.push(['虛弱', STATUS_C.weak]);
   ctx.font = '900 11px ' + GAME_FONT; ctx.textAlign = 'center';
   let x = v.x - (tags.length - 1) * 17;
+  const me = playerBySlot(Net.mySlot), rc = me && !me.down && CHARS[me.char].rmb.kind === 'detonate' && me.cd <= 0 && e.poison > 0 && dist(e, me) <= rmbDef(me).r, G = 1 / CFG.VIEW.worldPx;   // rc：現在按引爆會炸到牠
   for (const [t, c] of tags) {
-    const w = ctx.measureText(t).width + 8;
+    const w = ctx.measureText(t).width + 8; ctx.globalAlpha = me ? tagDim(me, x, top) : 1;   // 蓋到我就淡
+    if (rc && c === STATUS_C.poison) { ctx.fillStyle = '#f3e6cc'; ctx.fillRect(x - w / 2 - G, top - 12 - G, w + 2 * G, 14 + 2 * G); }
     ctx.fillStyle = '#0d0a07'; ctx.fillRect(x - w / 2, top - 12, w, 14);   // 不透明：蓋得住後面的中毒骷髏、煙（pixel_fx.js）
     ctx.fillStyle = c; ctx.fillText(t, x, top - 4);
     x += 34;
   }
+  ctx.globalAlpha = 1;
   drawGapMark(ctx, e, v, top, tags.length);
   drawSteady(ctx, e, v, top);
 }
@@ -2169,7 +2173,7 @@ function drawActionBar(ctx, me, w, h) {
   ctx.strokeStyle = '#4a3e32'; ctx.lineWidth = 1; chamferRect(ctx, px + 8, py + 8, 42, 70, 5); ctx.stroke();
   const N = top ? top.n : deckOf(me.slot).length, at = top ? top.i + 1 : 0;   // 這一輪的第幾招（照自己排的順序）
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '900 22px ' + GAME_FONT; ctx.fillStyle = '#f3e6cc'; ctx.fillText(at ? `${at}/${N}` : '—', px + 29, py + 36);
-  ctx.font = '700 11px ' + GAME_FONT; ctx.fillStyle = '#9e9287'; ctx.fillText('第幾招', px + 29, py + 62);
+  ctx.font = '700 11px ' + GAME_FONT; ctx.fillStyle = '#9e9287'; ctx.fillText(me.lcd > 0 && me.lcdWhy === 'lap' ? '從頭來' : '第幾招', px + 29, py + 62);
   const kx = cx - 98, kw = 116;
   plate(ctx, kx, y, kw, kh, null, 9);
   if (nx && nx.card) {
@@ -2184,7 +2188,7 @@ function drawActionBar(ctx, me, w, h) {
     ctx.fillText(cardName(c) + (nx.big ? '！' : ''), kx + kw / 2, ay + ah + 13);
     if (me.guardNext) { ctx.font = '900 13px ' + GAME_FONT; ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.strokeText('＋格擋', kx + kw / 2, y - 10); ctx.fillStyle = TRAITS.parry.col; ctx.fillText('＋格擋', kx + kw / 2, y - 10); }   // 反擊架式
   }
-  if (me.lcd > 0) drawWait(ctx, me, kx, y, kw, kh);   // 要等：蓋暗、寫為什麼停（notice_fx.js）
+  if (me.lcd > 0) drawWait(ctx, me, kx, y, kw, kh);   // 要等：蓋暗（notice_fx.js）
   keyCap(ctx, kx + kw / 2, ky, '左鍵');
   if (me.rollT > 0 && nx && nx.card && cardDef(nx.card).shot) { ctx.textAlign = 'center'; ctx.font = '900 13px ' + GAME_FONT; ctx.fillStyle = UP_COL; ctx.fillText(`滾完的箭：變粗、推開 ${me.rollT.toFixed(1)}`, kx + kw / 2, y - 12); }
   // 石板圓鈕：冷卻蓋一塊暗的扇形＋秒數（不同時寫名字）

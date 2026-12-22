@@ -28,7 +28,7 @@ const CHARS = {
     pool: ['vial', 'bigvial', 'knife', 'fog', 'primer', 'signal', 'toxmine', 'pullvial', 'plague', 'chaseknife'],
     // 引爆以自己為中心：遠程佈毒、近身收割（不能一直躲在遠處）
     rmb: { kind: 'detonate', name: '引爆', cd: 7, r: 190, per: 4 },
-    rmbText: r => `引爆 ${r.r} 內的毒，每層 ${r.per} 傷害・冷卻 ${r.cd} 秒`,
+    rmbText: r => `引爆自己周圍 ${r.r} 內的毒，每層 ${r.per} 傷害・冷卻 ${r.cd} 秒`,
     passive: { cdMul: 0.9, text: () => '右鍵冷卻 −10%' },
   },
   guard: {
