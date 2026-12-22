@@ -88,7 +88,7 @@ const TESTS = {
   hop(S, tr) { return Math.round(swing(S, card(S.G, 'slash', tr), 0.5).dx); },
   twice(S, tr) { const e = foe(S.G, 680, 500); swing(S, card(S.G, 'slash', tr), 0.6); return Math.round(dmgOf(e)); },
   parry(S, tr) { const { G, p } = S; S.Run.decks[1] = [card(G, 'slash', tr)]; p.pile = []; p.dInv = 0; G.stepPlayer(p, { mx: 0, my: 0, lmb: true, lmbP: true, aim: 0, ax: 800, ay: 500 }, DT); return +p.dInv.toFixed(2); },
-  // 重箭：牌組 [斬, 斬(特性)]，第二張是一輪的最後一張 → 傷害加倍
+  // 重箭：牌組 [斬, 斬(特性)]，第二張有重箭 → 傷害加倍
   heavyshot(S, tr) { const { G, p, Run } = S; Run.decks[1] = [card(G, 'slash', []), card(G, 'slash', tr)]; p.pile = []; const L = G.vm('peekCards')(p, 2); return G.moveDef(p, L[1].key).dmg; },
   // 連擊：斬、斬、重斬（重斬沒有連擊 → 一次用掉前面存的）
   chain(S, tr) { const e = foe(S.G, 680, 500); combo(S, [card(S.G, 'slash', tr), card(S.G, 'slash', tr), card(S.G, 'heavy', [])], e); return Math.round(dmgOf(e)); },
@@ -628,11 +628,11 @@ const UP_TESTS = {
 {
   const realOf = (team, id, set) => {
     const S = arena([team]), c = S.G.vm('baseCard')(id); set(S.p, S.G);
-    const shown = S.G.vm('realDmg')(c, true, S.p, true), base = S.G.vm('realDmg')(c, false), e = foe(S.G, 680, 500);
+    const shown = S.G.vm('realDmg')(c, S.p, true), base = S.G.vm('cardDef')(c, S.p.char).dmg, e = foe(S.G, 680, 500);
     return { shown, base, real: firstHit(S, c, e, 0) };
   };
   const CASES = [
-    ['重箭（強弓自己一張＝最後一張）', 'gunner', 'aimshot', () => {}],
+    ['重箭（強弓：每次都重）', 'gunner', 'aimshot', () => {}],
     ['力量 +2', 'blade', 'heavy', (p, G) => G.vm('giveStr')(p, 2, p.slot)],
     ['存了 3 層連擊', 'blade', 'heavy', p => { p.chain = 3; }],
     ['甲擊，身上 20 護甲', 'guard', 'crush', p => { p.armor = 20; }],

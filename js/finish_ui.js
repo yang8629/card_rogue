@@ -18,7 +18,7 @@ const FinUI = {
   title(rw, used, hint) {
     const F = CFG.FINISH, tip = !hint && !localStorage.getItem(FIN_TIP) ? `<span class="hint">同色連 ${F.min} 張以上，打完會放收尾</span>` : '';
     return `<div class="hand-title">左鍵 <b>${rw.left.filter(c => !isBoost(c)).length}</b> 招<small>・</small>強化 <small>${used}／${rw.cap}</small>${hint ? `<span class="hint">${hint}</span>` : tip}</div>
-      <div class="bhow">拖曳：換位置、拿上拿下<i>|</i>同色連 ${F.min} 張以上＝一串：打完放收尾<i>|</i>強化拖到招式上（一張最多 ${CFG.BOOST.eat} 張）<i>|</i>插在串尾的強化，收尾也吃到</div>`;
+      <div class="bhow"><span>拖曳：換位置、拿上拿下</span><i>|</i><span>同色連 ${F.min} 張以上＝一串：打完放收尾</span><i>|</i><span>強化拖到招式上（一張最多 ${CFG.BOOST.eat} 張）</span><i>|</i><span>插在串尾的強化，收尾也吃到</span></div>`;
   },
   // 畫左鍵排。rw2：拖牌中放下去之後的樣子，跟現在的比：新接上的線淡＋虛線框、斷掉的灰虛線、收尾牌子 ▲▼；u：拖著的那張
   drawRow(rw, rw2, u) {

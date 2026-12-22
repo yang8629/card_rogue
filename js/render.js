@@ -1740,7 +1740,7 @@ function drawNextCards(ctx, me) {
     ctx.font = `900 ${Math.round(13 * sc)}px ${SERIF_FONT}`;
     // 下一張會用掉連擊：牌名後面寫多打幾點
     // 甲擊：寫護甲會變成多少
-    const plus = !i ? realDmg(c, n.hv, me, true) - realDmg(c, n.hv, me, false) : 0;
+    const plus = !i ? realDmg(c, me, true) - realDmg(c, me, false) : 0;
     const md = CARDS[c.id].mode, name = (md ? MODES[md].name + '・' : '') + cardName(c) + (plus ? ` +${plus}` : '') + (n.ld ? ' 快' : n.hv ? ' 重' : ''), w = aw + ctx.measureText(name).width + 12;
     const over = W.enemies.some(e => { const v = viewPos(e); return v.x > x - e.r && v.x < x + w + e.r && v.y > y - e.r * 2 && v.y < y + ah + 6 + e.r; });
     ctx.globalAlpha = (i ? 0.6 : 1) * (over ? 0.35 : 1);   // 蓋到怪就變淡，看得到底下的怪
@@ -2142,7 +2142,7 @@ function drawActionBar(ctx, me, w, h) {
   if (nx && nx.card) {
     const c = nx.card;
     if (nx.big) { ctx.strokeStyle = '#ffd84d'; ctx.lineWidth = 3; chamferRect(ctx, kx + 1.5, y + 1.5, kw - 3, kh - 3, 8); ctx.stroke(); }
-    const dm = String(realDmg(c, nx.hv, me, true)); ctx.font = '900 13px ' + GAME_FONT; const dw = ctx.measureText(dm).width + 10;
+    const dm = String(realDmg(c, me, true)); ctx.font = '900 13px ' + GAME_FONT; const dw = ctx.measureText(dm).width + 10;
     ctx.fillStyle = '#f3e6cc'; ctx.fillRect(kx + 8, y + 6, dw, 17); ctx.fillStyle = '#0d0a07'; ctx.textAlign = 'left'; ctx.fillText(dm, kx + 13, y + 15);
     const im = cardArtImage(c), aw = kw - 20, ah = aw * ART_H / ART_W, ay = y + 27;
     ctx.fillStyle = '#16100c'; ctx.fillRect(kx + 8, ay - 2, aw + 4, ah + 4);

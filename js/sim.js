@@ -285,6 +285,7 @@ function checkDeath(e) {
 }
 
 const passiveOf = p => CHARS[p.char].passive || {};
+const rmbCd = p => rmbDef(p).cd * (passiveOf(p).cdMul || 1);   // 右鍵真正的冷卻（祕術師的被動算進去）
 function hurtPlayer(p, dmg, src) {
   if (!p || p.down || p.gone) return false;
   // 架勢（出招方式）：擺架勢時被打到 → 不扣血、馬上反擊（房主這邊的角色直接改；隊友的角色由他的電腦收到 counter 事件再做，OWN_FX）
@@ -513,11 +514,11 @@ function updateOrbs(dt) {
 const nearOrbs = (p, r) => W.orbs.filter(o => o.rm === p.room && Math.hypot(o.x - p.x, o.y - p.y) <= r);
 const chainDmg = cb => Math.min(CFG.CARD.chainMax, Math.max(0, +cb || 0)) * CFG.CARD.chainDmg;
 // 牌上顯示的傷害，要跟 hitEnemy 實際扣的一樣（易傷看目標，不算）
-//   last 一輪最後一張；p 持有者；next 下一張（才算連擊、甲擊）
+//   p 持有者；next 下一張（才算連擊、甲擊）；重箭（強弓）每次都重，直接算進去
 //   why：給的話把多出來的部分一條條放進去（牌上寫原因，不然數字跟說明對不起來）
-function realDmg(c, last, p, next, why, ch) {
+function realDmg(c, p, next, why, ch) {
   let d = cardDef(c, p ? p.char : ch);
-  if (last && hasFx(d, 'heavyshot')) { d = heavyDef(d); if (why) why.push(`最後一張 ×${CFG.CARD.heavyMul}`); }
+  if (hasFx(d, 'heavyshot')) { d = heavyDef(d); if (why) why.push(`重箭 ×${CFG.CARD.heavyMul}`); }
   if (!p) return d.dmg;
   const ev = { p, def: d, add: 0, why };
   if (next) runFx(d, 'show', ev);
@@ -1062,7 +1063,7 @@ function startRmb(p, mx, my) {
   const n = CHARS[p.char].rmb.grow ? Math.min(CFG.CARD.loadMax, p.load || 0) : 0, key = n ? 'rmb#' + n : 'rmb';
   const R0 = rmbDef(p, n), a = p.aim, S0 = RMB_START[R0.kind];
   if (S0.ok && !S0.ok(p, R0)) { emitLocal({ k: S0.no, s: p.slot, x: Math.round(p.x), y: Math.round(p.y) }); return; }
-  p.cd = R0.cd * (passiveOf(p).cdMul || 1);   // 祕術師（被動）
+  p.cd = R0.cd * (passiveOf(p).cdMul || 1);   // 祕術師（被動）；跟 rmbCd 同一個算法
   p.load = 0;
   S0.go(p, R0, a, mx, my, key);
   if (hasRelic(p.slot, 'recall')) resetPile(p, '歸位');

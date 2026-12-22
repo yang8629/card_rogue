@@ -225,8 +225,8 @@
   .ov-info .gold { color: var(--gold); font-size: 22px; font-weight: 900; }
   .ov-stage { flex: 1; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 22px; padding: 10px 24px; min-height: 0; overflow-y: auto; }
   /* 左邊：這一步要做的事（選獎勵、商店、融合、休息；沒事時放遺物）；右邊：牌組（每個面板都在這裡） */
-  .ov-body { flex: 1; min-height: 0; width: 100%; display: grid; grid-template-columns: minmax(0, 48fr) minmax(0, 52fr); margin-top: 14px; }
-  .ov-body > .ov-stage { width: auto; }
+  .ov-body { flex: 1; min-height: 0; width: 100%; display: grid; grid-template-columns: minmax(640px, 48fr) minmax(0, 52fr); margin-top: 14px; }   /* 左邊至少放得下三張 192 的大卡 */
+  .ov-body > .ov-stage { width: auto; padding: 10px 16px; }
   .ov-body .picks { gap: 16px; } .ov-body .relic.big { width: clamp(160px, 12.5vw, 240px); }
   .ov-bag { min-height: 0; display: flex; flex-direction: column; padding: 16px 22px 12px; background: linear-gradient(180deg, #241b13, #17110c); box-shadow: inset 1px 0 0 #5a4734, -12px 0 30px #0009; }
   .hand-title { font-size: 13px; color: #cbbeb3; font-weight: 700; margin-bottom: 8px; text-align: center; } .hand-title b { color: #fff; font-size: 17px; }
@@ -324,7 +324,7 @@
   .ov-bag.bmode .hand-title { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; text-align: left; font-size: 13px; font-weight: 900; color: #f3e6cc; letter-spacing: 1px; white-space: nowrap; }
   .ov-bag.bmode .hand-title b { font-size: 16px; color: #f3e6cc; } .ov-bag.bmode .hand-title small { margin: 0; font-size: 12px; font-weight: 500; color: #9e9287; letter-spacing: 0; }
   .ov-bag.bmode .hand-title .hint { margin: 0; font-size: 12px; font-weight: 700; color: #ffd84d; letter-spacing: 0; }
-  .bhow { margin: -2px 0 8px; font-size: 12px; color: #9e9287; white-space: nowrap; } .bhow i { font-style: normal; color: #4a3e32; margin: 0 6px; }
+  .bhow { margin: -2px 0 8px; font-size: 12px; color: #9e9287; line-height: 1.5; } .bhow span { white-space: nowrap; } .bhow i { font-style: normal; color: #4a3e32; margin: 0 6px; }
   .bcells { display: inline-flex; gap: 3px; margin: 0 2px 0 4px; } .bcells i { width: 10px; height: 10px; background: #16100c; box-shadow: inset 1px 1px 0 #0a0705, inset -1px -1px 0 #4a3e32; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
   .bcells i.on { background: #ff8a3d; box-shadow: none; }
   .brow[data-zone="left"] { margin-bottom: 14px; }

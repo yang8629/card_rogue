@@ -169,9 +169,9 @@ const UI = {
     const list = Object.keys(CHAR_GROUPS).map(g => `<div class="cs-grp"><span>${CHAR_GROUPS[g]}</span><div class="cs-rows">${CHAR_IDS.filter(id => CHARS[id].group === g).map(id =>
       `<div class="crow${id === Lobby.myChar ? ' on' : ''}" data-char="${id}"><canvas data-portrait="${id}" data-bust="1"></canvas><b>${CHARS[id].name}</b><span>${esc(CHARS[id].brief)}</span></div>`).join('')}</div></div>`).join('');
     const stat = (n, v, max, col) => `<div class="stat"><span>${n}</span><i style="--v:${Math.round(v / max * 100)}%;--c:${col}"></i><b>${v}</b></div>`;
-    // 一張一張排（第幾張＝左鍵翻的順序），最後一張的重箭數字才對；照開局的左鍵排（startRows）
+    // 一張一張排（第幾張＝左鍵翻的順序），照開局的左鍵排（startRows）
     const D = startRows(Lobby.myChar).left.filter(x => !isBoost(x)).map((x, i) => Object.assign(x, { u: i + 1 }));
-    const deck = D.map((x, i) => `<div class="slotw" data-slot="${x.u}"><span class="ord">${i ? i + 1 : '第 1 張'}</span>${cardHTML(x, 'h', '', '', '', { last: i === D.length - 1, where: `第 ${i + 1} 張`, ch: Lobby.myChar })}</div>`).join('');
+    const deck = D.map((x, i) => `<div class="slotw" data-slot="${x.u}"><span class="ord">${i ? i + 1 : '第 1 張'}</span>${cardHTML(x, 'h', '', '', '', { where: `第 ${i + 1} 張`, ch: Lobby.myChar })}</div>`).join('');
     $('chars').innerHTML = `<div class="cs-list">${list}</div>
       <div class="cs-stage" style="--sig:${c.sig}"><div class="nm">${c.name}</div><div class="br">${CHAR_GROUPS[c.group]}・${esc(c.brief)}</div><div class="light"></div><div class="plat"></div><canvas class="hero" data-portrait="${Lobby.myChar}" data-zoom="1.4" data-foot="-0.06"></canvas></div>
       <div class="cs-info"><div class="role">${esc(c.role)}</div>${stat('血量', charHp(Lobby.myChar), maxHp, '#3fbf5f')}${stat('速度', c.speed, maxSp, '#9e9287')}

@@ -8,14 +8,14 @@
 const runDo = op => (Net.isClient() ? Net.send({ t: 'rop', op }) : runOp(Net.mySlot, op));
 
 // 一張牌的卡片（size：l 獎勵的大卡、h 圖鑑和選角的牌、m 一般、s 小的）；attr 點擊用的 data-*；extra 疊在卡上的東西
-// at { last, p, next, ch 誰的牌（沒給 p 時） }：左上數字用 realDmg 算
+// at { p, next, ch 誰的牌（沒給 p 時） }：左上數字用 realDmg 算
 function cardHTML(c, size = 'm', attr = '', extra = '', cls = '', at = {}) {
-  const ch = at.ch || (at.p && at.p.char), d = cardDef(c, ch), S = SHAPES[d.shape], why = [], dmg = realDmg(c, at.last, at.p, at.next, why, ch);
+  const ch = at.ch || (at.p && at.p.char), d = cardDef(c, ch), S = SHAPES[d.shape], why = [], dmg = realDmg(c, at.p, at.next, why, ch), base = realDmg(c, null, false, null, ch);
   const trs = c.tr.map(t => `<span class="tr" style="--tc:${TRAITS[t].col}"><img src="${traitIconURL(t)}" alt="">${TRAITS[t].name}</span>`);
   const tr = (trs.length > 3 ? trs.slice(0, 2).concat(`<span class="tr more">+${trs.length - 2}</span>`) : trs).join('');   // 一排最多 3 個，全部寫在說明框
   const info = cardInfo(c, d, dmg, why, at.where, ch);
   return `<div class="card ${size} ${cls}${finCls(c)}" style="--sc:${S.col};${finVars(c)}" ${attr} data-info="${esc(info)}">
-    <div class="c-top"><b class="c-dmg">${hasFx(d, 'nock') ? '—' : dmg}${dmg !== d.dmg && !hasFx(d, 'nock') ? '<i class="c-up">▲</i>' : ''}</b><span class="c-shape">${S.name}${d.mode ? '・' + MODES[d.mode].name : ''}</span></div>
+    <div class="c-top"><b class="c-dmg">${hasFx(d, 'nock') ? '—' : dmg}${dmg !== base && !hasFx(d, 'nock') ? '<i class="c-up">▲</i>' : ''}</b><span class="c-shape">${S.name}${d.mode ? '・' + MODES[d.mode].name : ''}</span></div>
     <img class="c-art" src="${cardArtURL(c)}" alt="">
     <div class="c-name">${esc(cardName(c))}</div>
     <div class="c-tr">${tr}</div>
@@ -54,7 +54,7 @@ const STAT_ROWS = [
   { k: 'def', name: '受到的傷害', base: () => 1, val: (p, S) => haste(S.def), fmt: fmtMul },
   { k: 'speed', name: '移動速度', base: () => 1, val: (p, S) => 1 + S.speed, fmt: fmtPct },
   { k: 'dash', name: '衝刺冷卻', base: () => CFG.PLAYER.dash.cd, val: (p, S) => CFG.PLAYER.dash.cd * haste(S.dash), fmt: fmtSec },
-  { k: 'rmb', name: '右鍵冷卻', base: p => rmbDef(p).cd * (passiveOf(p).cdMul || 1), val: p => rmbDef(p).cd * (passiveOf(p).cdMul || 1), fmt: fmtSec },
+  { k: 'rmb', name: '右鍵冷卻', base: p => rmbCd(p), val: p => rmbCd(p), fmt: fmtSec },
 ];
 function statsPanelHTML(me) {
   const p = playerBySlot(me); if (!p) return '';
@@ -151,7 +151,7 @@ const RoomUI = {
     const info = document.querySelector('#panel .hand-info');   // 說明框：滑鼠停在哪張寫哪張
     $('panel').onmouseover = e => {   // 遺物寫名字和效果
       if (!info) return;
-      const r = e.target.closest('[data-relic]'), c = e.target.closest('[data-info]');
+      const at = e.target.closest('.pick'), find = q => e.target.closest(q) || (at && at.querySelector(q)), r = find('[data-relic]'), c = find('[data-info]');   // 三選一：停在牌底下的石板、數字鍵也寫那張
       info.innerHTML = r ? infoHTML(RELICS[r.dataset.relic].name, '遺物', `<li>${esc(RELICS[r.dataset.relic].text())}</li>`) : c ? c.dataset.info : INFO_EMPTY;
     };
     const mc = document.querySelector('#panel .map-cv');

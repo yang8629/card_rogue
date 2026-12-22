@@ -15,7 +15,7 @@ const BOOST_UI = {
   guard: v => `護甲 +${v}`,
 };
 // 右鍵卡右上的小字：怎麼打
-const RMB_HOW = { dashslash: '衝刺', detonate: '範圍', ram: '衝刺', roll: '閃避', repair: '範圍', leap: '跳躍', scoop: '拋出' };
+const RMB_HOW = { dashslash: '突進', detonate: '範圍', ram: '突進', roll: '閃避', repair: '範圍', leap: '跳躍', scoop: '拋出' };
 const bVal = (c, right) => ((right && BOOSTS[c.id].rv) || BOOSTS[c.id].v)[c.lv - 1];
 const rmbCard = () => ({ u: 'rmb', k: 'r' });
 const bName = c => (isBoost(c) ? BOOSTS[c.id].name : CARDS[c.id].name);
@@ -34,10 +34,10 @@ const chipHTML = x => {
 const boostInfo = (c, where) => infoHTML(`${BOOSTS[c.id].name} ${c.lv} 級`, where || '強化', `<li>左鍵：${esc(BOOSTS[c.id].l(bVal(c)))}</li><li>右鍵：${esc(boostRText(c.id, bVal(c, true), Run.chars[Net.mySlot]))}</li>`);
 // 招式牌 104×128：o { attr, cls, foot 牌腳放吃到的強化（左鍵排）, p, ch }
 function moveHTML(c, o = {}) {
-  const ch = o.ch || Run.chars[Net.mySlot], d = cardDef(c, ch), nock = hasFx(d, 'nock'), dmg = o.p ? realDmg(c, undefined, o.p, undefined, [], ch) : d.dmg;
+  const ch = o.ch || Run.chars[Net.mySlot], d = cardDef(c, ch), nock = hasFx(d, 'nock'), base = realDmg(c, null, false, null, ch), dmg = o.p ? realDmg(c, o.p, false, null, ch) : base;
   const tr = (c.tr.length > 2 ? c.tr.slice(0, 1) : c.tr).map(t => `<img class="px" src="${traitIconURL(t)}" alt="">`).join('') + (c.tr.length > 2 ? `+${c.tr.length - 1}` : '');
   return `<div class="bc m${o.cls || ''}${finCls(c)}" style="${finVars(c)}" ${o.attr || ''}>
-    <div class="top"><span class="dmg">${nock ? '—' : dmg}${!nock && dmg !== d.dmg ? '<i class="up">▲</i>' : ''}</span><span class="trs">${tr}</span></div>
+    <div class="top"><span class="dmg">${nock ? '—' : dmg}${!nock && dmg !== base ? '<i class="up">▲</i>' : ''}</span><span class="trs">${tr}</span></div>
     <div class="art" style="background-image:url(${cardArtURL(c)})"></div>
     <div class="nm">${esc(CARDS[c.id].name)}</div><div class="eat"${o.foot ? ` data-eat="${c.u}"` : ''}></div></div>`;
 }
@@ -51,7 +51,7 @@ function boostHTML(c, o = {}) {
 // 右鍵卡：寬照牌腳格數長（格數＝上限），牌圖跟著變寬
 function rmbHTML(o = {}) {
   const p = playerBySlot(Net.mySlot), R = rmbDef(p), n = rmbMax(), w = Math.max(104, 20 + n * 24 + (n - 1) * 3), aw = w - 20, bw = Math.max(108, aw + 24), bh = bw * 2 / 3;
-  const num = R.kind === 'scoop' ? Math.round(R.wallDmg) : R.dmg ? Math.round(R.dmg) : `${+R.cd.toFixed(1)}秒`;
+  const num = `${+rmbCd(p).toFixed(1)}秒`;   // 一律寫冷卻，跟左邊的數值同一個；傷害在說明框
   return `<div class="bc r${o.cls || ''}" ${o.attr || ''} style="width:${w}px">
     <div class="top"><span class="dmg"><img class="px" src="${rmbIconURL()}" alt="">${num}</span><span class="pin">${RMB_HOW[R.kind] || ''}</span></div>
     <div class="art" style="width:${aw}px;background-image:url(${rmbArtURL()});background-size:${bw}px ${bh}px;background-position:${-(bw - aw) / 2}px ${-(bh - 60) / 2}px"></div>
@@ -87,7 +87,7 @@ const BoostUI = {
   // 一張牌（z：left／right／bag）；吃到的強化、給哪邊由 paint 填
   cardHTML(c, z, mode) {
     const p = playerBySlot(Net.mySlot);
-    if (c.k === 'r') return rmbHTML({ attr: `data-bu="rmb" data-info="${esc(infoHTML(CHARS[p.char].rmb.name, '右鍵', `<li>${esc(CHARS[p.char].rmbText(rmbDef(p)))}</li>`))}"` });
+    if (c.k === 'r') return rmbHTML({ attr: `data-bu="rmb" data-info="${esc(infoHTML(CHARS[p.char].rmb.name, '右鍵', `<li>${esc(CHARS[p.char].rmbText(Object.assign({}, rmbDef(p), { cd: +rmbCd(p).toFixed(1) })))}</li>`))}"` });
     if (!isBoost(c)) return moveHTML(c, { p, ch: p.char, foot: z !== 'bag', attr: `data-bu="${c.u}" data-info="${esc(infoHTML(CARDS[c.id].name, '招式', `<li>${esc(CARDS[c.id].feel || '')}</li>`))}"` });
     const sel = mode === 'sell' ? (this.sellU === c.u ? ' sel' : ' pickable') : '';
     const tag = sel === ' sel' ? `<span class="tag">賣 ◆${CFG.RUN.boost.sell[c.lv - 1]}<br>再點一次</span>` : '';
