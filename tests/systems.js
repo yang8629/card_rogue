@@ -738,9 +738,9 @@ function eliteRoom(team = ['blade']) {
   W.stones = [{ id: 1, slot: 1, rm: r.id, x: px, y: py, r: 30, t: 1, life: 9 }];
   ok('自己隊伍的墓碑不擋', got(line) === '11', got(line));
   W.stones = []; r.broke = [];
-  const m = G.vm('roomMid')(r); Object.assign(p, { x: m.x, y: m.y });   // 朝左一直射：停在石頭牆，不出牆外
-  const L = lenOf(p, { shape: 'line', range: 3000 }, Math.PI), wx = p.x - L;
-  ok('碰到石頭牆就停', L < 3000 && !G.vm('floorAt')(wx - 1, p.y) && G.vm('floorAt')(wx + 1, p.y), Math.round(L));
+  const m = G.vm('roomMid')(r); Object.assign(p, { x: m.x, y: m.y });   // 朝四邊一直射：路上不能有牆，停下的地方再過去就是牆（有的地圖通路剛好直直穿過好幾間，3000 內沒牆也對）
+  const ray = [[1, 0, 0], [-1, 0, Math.PI], [0, 1, Math.PI / 2], [0, -1, -Math.PI / 2]].map(([x, y, a]) => { const L = lenOf(p, { shape: 'line', range: 3000 }, a), on = d => G.vm('floorAt')(p.x + x * d, p.y + y * d); let clear = true; for (let d = 0; d < L - 1; d += 4) if (!on(d)) clear = false; return { L: Math.round(L), clear, stop: L >= 3000 || !on(L + 1) }; });
+  ok('碰到石頭牆就停', ray.every(q => q.clear && q.stop) && ray.some(q => q.L < 3000), JSON.stringify(ray.map(q => q.L)));
 }
 
 // 21. 練習木樁：每層起點一根；打中照常（扣血、上毒），不算進統計、不給經驗；每人的每秒傷害分開、5 秒沒打歸零；被推走彈回、打到 0 原地補滿
