@@ -268,6 +268,7 @@ const baseCard = id => ({ u: 0, id, tr: CARDS[id].tr.slice() });
 const KEY_RE = /^c(\d+)(?:\.p(\d+))?(?:~([0-4]))?([!*^%&]*)(?:#(\d))?(\.q)?$/;   // ~ 蓄力幾格；! 收尾、* 重箭、^ 先手、% 架勢反擊、& 翻滾完的箭；#n 齊射時搭著幾支、掄擊時鏟子上那隻多大；.q 裂地（強化）炸的那一下
 function moveDef(p, key) {
   if (!p || typeof key !== 'string') return null;
+  if (key[0] === 'f') return finMoveDef(p, key);
   const rk = /^rmb(?:#(\d))?$/.exec(key);
   if (rk) { const n = +(rk[1] || 0); return n <= K.loadMax ? rmbDef(p, n) : null; }
   const m = KEY_RE.exec(key);
@@ -332,7 +333,7 @@ function fillPile(p, n) {
   }
 }
 // 從第一張重新開始（停手、歸位）
-function resetPile(p) { p.pile = []; p.owe = 0; }
+function resetPile(p, why) { p.pile = []; p.owe = 0; finDrop(p, why); }   // why：正在打的那串斷了要寫的原因（不給就不寫）
 const takeTop = p => p.pile.shift();
 // 接下來的幾招（預覽用、出招用）：[{ card 打出去的那張, key, big 收尾, hv 重箭, ld 先手, last 一輪的最後一張, link 跟下一招接上（打完馬上出） }]
 function peekCards(p, n) {
@@ -358,13 +359,13 @@ function drawCard(p) {
 // 整副牌打一輪的單體每秒（電腦排牌、tests/value.js 用）：每招 打中＋喘（蓄力 ×2 多 1 秒、易傷 ×1.5）、冷卻、沒接上多停；
 //   搭箭存的箭給下一張齊射。跑兩輪算第二輪（上一輪剩的箭會帶過來）。沒算連擊、遺物
 function deckLap(slot) {
-  const q = { slot, pile: [] }, out = { dmg: 0, t: 0, n: 0, cards: 0, combos: [] };
-  let nock = 0;
+  const q = { slot, pile: [] }, out = { dmg: 0, t: 0, n: 0, cards: 0, fin: 0, combos: [] };
+  let nock = 0, run = 0;
   for (let lap = 0, k = 0; lap < 2 && k < 400; k++) {
     const nx = drawCard(q);
     if (!nx) break;
     const d = nx.key && moveDef(q, nx.key);
-    let dmg = 0, t = nx.last ? CFG.BOOST.lapEnd : nx.link ? 0 : CFG.BOOST.gap;
+    let dmg = 0, one = 0, t = nx.last ? CFG.BOOST.lapEnd : nx.link || finOn() ? 0 : CFG.BOOST.gap;
     if (d) {
       const hold = d.mode === 'hold', mul = (hold ? 1 + K.holdMul : 1) * (d.vuln ? CFG.STATUS.vuln.mul : 1);
       t += d.cancel + (hold ? K.holdT : 0) + (d.cd || 0);
@@ -372,9 +373,15 @@ function deckLap(slot) {
       else {
         let m = mul;
         if (hasFx(d, 'volley') && nock) { m *= 1 + K.volleyHit * nock; nock = 0; }
-        for (const x of [d, ...(d.parts || [])]) dmg += (x.dmg > 0 ? x.dmg : 0) * m * (d.bst ? boostEst(d.bst) : 1) + (x.poison ? x.poison * 3 : 0);
+        for (const x of [d, ...(d.parts || [])]) { const v = (x.dmg > 0 ? x.dmg : 0) * m; one += v + (x.poison ? x.poison * 3 : 0); dmg += v * (d.bst ? boostEst(d.bst) : 1) + (x.poison ? x.poison * 3 : 0); }
         if (d.bst && d.bst.fly) dmg += d.dmg * d.bst.fly * CFG.BOOST.est.fly;
       }
+    }
+    const sp = nx.card && finSpot(slot, nx.card.u);   // 收尾：這串單體傷害加總 × 比例，吃到最後一張的強化
+    if (sp) {
+      run = sp.i ? run + one : one;
+      const F = sp.last && finDef(slot, cardOwner(q), nx.card.u, run);
+      if (F) { const v = F.dmg * (1 + F.parts.length * CFG.BOOST.again) * boostEst(F.bst) + (F.poison || 0) * 3; dmg += v; out.fin += lap ? v : 0; t += F.cancel; }
     }
     if (lap === 1) { out.dmg += dmg; out.t += t; out.n++; out.cards++; out.combos.push([{ key: nx.key }]); }
     if (nx.last) lap++;
@@ -385,7 +392,7 @@ function deckLap(slot) {
 // 招式牌＋強化牌：一下的傷害照強化估幾倍（裂地多炸一次；變大、吸引當多打到幾隻，數字是估的，只拿來比排法）
 const boostEst = B => (1 + B.quake) * (1 + CFG.BOOST.est.big * B.big) * (1 + B.pull * CFG.BOOST.est.pull);
 // 跳過下一張（閃身）
-function skipCard(p) { fillPile(p, 1); takeTop(p); }
+function skipCard(p) { fillPile(p, 1); finSkip(p); takeTop(p); }
 
 // ---------- 招式牌＋強化牌（規則：docs/設計方向.md） ----------
 //   Run.rows[slot] = { left 左鍵排, right 右鍵排（只存強化，右鍵卡固定在最前面）, bag 備用區, cap 強化格幾格, rmb 右鍵卡右邊的顏色 }
@@ -420,6 +427,7 @@ const cellsUsed = (rw, ups) => rw.left.filter(isBoost).length + Math.max(0, rw.r
 // 誰吃到誰（ups：右鍵升級幾個）。右鍵卡的編號是 'rmb'
 //   eat[招式]＝吃到的強化，近的先、一樣近先左；via[招式][強化]＝穿過隔壁哪張同色招式拿到的（共用，只穿一張）；to[強化]＝給了哪些招式；why[強化]＝沒被吃到：'full' 已滿、'loose' 沒接上
 function eatOf(rw, ups = 0) {
+  if (finOn()) return finEat(rw, ups);
   const B = CFG.BOOST, eat = {}, via = {}, to = {}, why = {};
   for (const L of [rw.left, [{ u: 'rmb', k: 'r', e: ['-', rw.rmb] }, ...rw.right]]) {
     const near = new Set();
@@ -457,6 +465,7 @@ function boostsOf(slot, u) {
 // 左鍵排每一招跟下一招有沒有接上（中間夾的強化，每個接縫都同色才算）：{ 招式編號: true }
 function moveLinks(slot) {
   const L = Run.rows[slot].left, out = {};
+  if (finOn()) { for (const r of finRuns(deckOf(slot))) for (const u of r.us.slice(0, -1)) out[u] = true; return out; }   // 一串裡面的：出完等先欠著
   L.forEach((c, i) => {
     if (isBoost(c)) return;
     let j = i + 1;
@@ -514,8 +523,9 @@ const ROW_OPS = {
 };
 function rowsAfter(rw, k, op, ups) {
   const N = Object.assign({}, rw); for (const z of ROWS) N[z] = rw[z].map(c => Object.assign({}, c));
-  const a = seatOf(N, op.u), r = a && ROW_OPS[k](N, a, op);
+  const a = seatOf(N, op.u), r = a && (finOn() ? FIN_OPS : ROW_OPS)[k](N, a, op);
   if (r !== true) return { err: r || 'no' };
+  if (finOn() && finFull(N)) return { err: 'full' };
   const n = cellsUsed(N, ups);
   return n > N.cap && n > cellsUsed(rw, ups) ? { err: 'full' } : { rows: N };
 }

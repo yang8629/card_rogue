@@ -21,7 +21,7 @@ const ROOM_KINDS = {
   elite: { name: '精英', col: '#ff8a3d', mark: '精', shapes: ['arena'], fight: 1, solo: 1, hp: 1.25, gold: 'elite', ups: 1, desc: '一隻精英，會生小怪・打完拿右鍵升級（拿完了給強化）' },
   chest: { name: '寶箱', col: '#ffd84d', mark: '寶', shapes: SMALL_ROOMS, obj: 'chest', desc: '每人三選一拿招式' },
   cell: { name: '加格台', col: '#d090ff', mark: '格', shapes: SMALL_ROOMS, obj: 'cell', desc: '強化格 +1' },
-  rest: { name: '休息', col: '#6bff8f', mark: '休', shapes: SMALL_ROOMS, obj: 'rest', desc: `每人選一個：回 ${Math.round(RN.restHeal * 100)}% 血、或把一張牌的一邊染色` },
+  rest: { name: '休息', col: '#6bff8f', mark: '休', shapes: SMALL_ROOMS, obj: 'rest', desc: `每人選一個：回 ${Math.round(RN.restHeal * 100)}% 血、${CFG.FINISH.on ? '或拿一張強化' : '或把一張牌的一邊染色'}` },
   shop: { name: '商店', col: '#4fd1ff', mark: '店', shapes: SMALL_ROOMS, obj: 'shop', desc: '買招式、強化、染色，賣強化・紅水瓶、遺物全隊搶' },
   secret: { name: '密室', col: '#ff8ad8', mark: '密', shapes: ['nook'], obj: 'relic', hidden: 1, desc: '藏在牆後，打裂縫打開・每人拿一樣（遺物、強化或招式，進去前看得到是哪種）' },
   boss: { name: '王', col: '#e8503a', mark: '王', shapes: ['throne'], fight: 1, boss: 1, gold: 'boss', relic: 1, desc: '打倒牠往下一層・遺物三選一、強化三選一' },
@@ -251,7 +251,9 @@ function startTravel(p, to, d, t = RN.soloWait) {
 function cardChoices(slot, n) {
   // 基本牌不拿來當獎勵、不賣（開局就有了）；只出角色自己的招式；單人不出給隊友的牌
   const C = CHARS[Run.chars[slot]], pool = C.pool.filter(id => id !== C.basic).filter(id => !(soloRun() && teamCard(id)));
-  return shuffle(pool.slice()).slice(0, n).map(id => Object.assign(makeCard(id), { e: [pick(END_COLS), pick(END_COLS)] }));   // 招式牌兩邊都有顏色
+  const ids = shuffle(pool.slice()), run = finOn() && longestRun(slot);
+  if (run && !ids.slice(0, n).some(id => CARD_COL[id] === run.c)) { const k = ids.findIndex(id => CARD_COL[id] === run.c), j = Math.floor(Math.random() * n); if (k >= 0) [ids[j], ids[k]] = [ids[k], ids[j]]; }   // 至少一張是最長那串的顏色
+  return ids.slice(0, n).map(id => Object.assign(makeCard(id), { e: [pick(END_COLS), pick(END_COLS)] }));   // 招式牌兩邊都有顏色
 }
 // 強化三選一：名稱不重複、1 級、顏色隨機
 const boostChoices = n => shuffle(Object.keys(BOOSTS)).slice(0, n).map(id => makeBoost(id, 1));
@@ -281,7 +283,7 @@ function makeShop() {
   const cards = {}, goods = {}, wares = [], B = RN.boost;
   for (const s of Run.order) {
     cards[s] = cardChoices(s, B.shopMoves).map(c => ({ k: 'card', c, cost: B.price.move }));
-    goods[s] = [...boostChoices(B.shopBoosts).map(c => ({ k: 'boost', c, cost: B.price.boost })), { k: 'dye', cost: B.price.dye }];
+    goods[s] = [...boostChoices(B.shopBoosts).map(c => ({ k: 'boost', c, cost: B.price.boost })), ...(finOn() ? [] : [{ k: 'dye', cost: B.price.dye }])];
   }
   for (let i = 0; i < RN.shopPotions; i++) wares.push({ k: 'potion', cost: RN.price.potion });
   for (const id of shuffle(RELIC_IDS.slice()).slice(0, RN.shopRelics)) wares.push({ k: 'relic', id, cost: RN.price.relic });
@@ -368,6 +370,7 @@ const RUN_OPS = {
     const r = myObj(slot, 'rest'), p = playerBySlot(slot);
     if (!r) return false;
     if (op.v === 'heal' && p) p.hp = Math.min(p.maxhp, p.hp + p.maxhp * RN.restHeal);
+    else if (finOn()) { if (op.v !== 'boost') return false; addBoostOffer(slot); }   // 強化三選一
     else if (op.v !== 'dye' || !dyeRow(slot, op)) return false;
     r.used[slot] = 1;
     return true;

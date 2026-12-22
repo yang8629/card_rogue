@@ -99,7 +99,7 @@ const Fx = {
   // 房間收尾的動畫還要演多久（怪死掉的爆開、王倒下、「清完了」的大字）：演完才算這間結束，選牌畫面才跳出來
   endT: 0,
   settled() { return this.endT <= 0; },   // 出招的動畫：[{ s 誰, key 招式代號, a 方向, x, y 出手的位置, t, dir 這一刀往哪邊揮 }]（一個人可以同時有好幾個：主刀＋飛出去的刀光）
-  reset() { this.waves = []; this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; PFX.reset(); Feel.reset(); },
+  reset() { this.waves = []; this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; FinUI.reset(); PFX.reset(); Feel.reset(); },
   burst(x, y, n, color, sp, life, size) { for (let i = 0; i < n; i++) { const a = rand(0, 7), v = rand(sp * 0.3, sp); this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life, max: life, size: rand(size * 0.5, size), color }); } },
   // 跳出的字（傷害、提示）：一律跳出放大 → 往上飛 → 淡出（drawNums）；life＝留多久
   num(o) { o.max = o.life; o.y0 = o.y; this.nums.push(o); },
@@ -128,6 +128,7 @@ const Fx = {
   banner(text, sub, line, life = 2, room = false) { this.banners.push({ text, sub, line, life, max: life, room }); if (this.banners.length > 3) this.banners.shift(); },
   add(ev) {
     if (!fxHere(ev)) return;
+    FinUI.add(ev);
     if (typeof Sfx !== 'undefined') Sfx.event(ev);
     const me = Net.mySlot, pl = s => playerBySlot(s);
     switch (ev.k) {
@@ -245,7 +246,7 @@ const SERIF_FONT = '"Noto Serif TC", "Songti TC", serif';   // 角色名、牌�
 // ---------- 畫一幀 ----------
 function renderFight(dt) {
   const main = R.ctx, me = playerBySlot(Net.mySlot);
-  Fx.update(dt); PFX.update(dt); Feel.update(dt);
+  Fx.update(dt); PFX.update(dt); Feel.update(dt); FinUI.update(dt);
   const pxs = R.pxs(), PX = CFG.VIEW.worldPx;
   R.Z = pxs * CFG.VIEW.worldPx;   // 鏡頭：至少看到 res／worldPx（1200×750）的範圍
   const T = CFG.VIEW.tilt, vw = R.w / R.Z, vh = R.h / (R.Z * T), fx = me ? me.x : A.w / 2, fy = me ? me.y : A.h / 2;
@@ -293,7 +294,7 @@ function renderFight(dt) {
   if (me && !me.down) { ctx.save(); upright(ctx, me.x, me.y); drawNextCards(ctx, me); ctx.restore(); }
   if (fightOn) for (const e of W.enemies.concat(W.boss && W.boss.hp > 0 ? [W.boss] : [])) { const v = viewPos(e); ctx.save(); upright(ctx, v.x, v.y); drawEnemyStatus(ctx, e); ctx.restore(); }
   for (const d of W.dummies) if (near.some(r => r.id === d.room)) { const v = R.ease.get('e' + d.id) || d; ctx.save(); upright(ctx, v.x, v.y); drawEnemyStatus(ctx, d); drawDpsPlate(ctx, d, v, me); ctx.restore(); }
-  drawNums(ctx);
+  FinUI.drawNames(ctx); drawNums(ctx);
   ctx.restore();
   drawHud(ctx, me);
 }
@@ -1199,6 +1200,7 @@ const SLASH_LIFT = 17;
 function drawSlash(ctx, p, e0, anim, ground = false) {
   const def = moveDef(p, anim.key), D = def && SHAPE_DRAW[def.shape];
   if (!D) return;
+  if (def.fin && !def.quake) return drawFinish(ctx, p, e0, anim, def, ground);   // 收尾（finish_ui.js）
   // 裂地炸的是地面：不管拿什麼武器都用鈍器的畫法
   const K = def.quake ? BLUNT.quake : bluntOf(p, def), B = K && BLUNT_DRAW[def.shape];
   if (!!(B && (def.quake || B.ground)) !== ground) return;
@@ -2249,8 +2251,10 @@ function drawNextCards(ctx, me) {
     const md = CARDS[c.id].mode, name = (md ? MODES[md].name + '・' : '') + cardName(c) + (plus ? ` +${plus}` : '') + (n.ld ? ' 快' : n.hv ? ' 重' : ''), w = aw + ctx.measureText(name).width + 12;
     const over = W.enemies.some(e => { const v = viewPos(e); return v.x > x - e.r && v.x < x + w + e.r && v.y > y - e.r * 2 && v.y < y + ah + 6 + e.r; });
     ctx.globalAlpha = (i ? 0.6 : 1) * (over ? 0.35 : 1);   // 蓋到怪就變淡，看得到底下的怪
-    ctx.fillStyle = 'rgba(43,35,28,0.92)'; chamferRect(ctx, x, y, w, ah + 6, 5); ctx.fill();
-    ctx.strokeStyle = n.big ? col : '#4a3e32'; ctx.lineWidth = n.big ? 2.5 : 1.5; ctx.stroke();
+    const fc = finColOf(c);   // 招式的顏色（finish.js）；基本牌照舊石板
+    ctx.fillStyle = fc ? fc.body : 'rgba(43,35,28,0.92)'; chamferRect(ctx, x, y, w, ah + 6, 5); ctx.fill();
+    ctx.strokeStyle = n.big ? col : fc ? fc.col : '#4a3e32'; ctx.lineWidth = n.big || fc ? 2.5 : 1.5; ctx.stroke();
+    if (!i && finOn()) FinUI.pips(ctx, me, c, x, y + ah + 6);
     if (im.complete) { ctx.imageSmoothingEnabled = false; ctx.drawImage(im, x + 3, y + 3, aw, ah); ctx.imageSmoothingEnabled = true; }
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = col; ctx.fillText(name, x + aw + 7, y + ah / 2 + 3);
     ctx.textBaseline = 'alphabetic'; ctx.globalAlpha = 1;

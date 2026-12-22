@@ -14,8 +14,8 @@ function cardHTML(c, size = 'm', attr = '', extra = '', cls = '', at = {}) {
   const trs = c.tr.map(t => `<span class="tr" style="--tc:${TRAITS[t].col}"><img src="${traitIconURL(t)}" alt="">${TRAITS[t].name}</span>`);
   const tr = (trs.length > 3 ? trs.slice(0, 2).concat(`<span class="tr more">+${trs.length - 2}</span>`) : trs).join('');   // 一排最多 3 個，全部寫在說明框
   const info = cardInfo(c, d, dmg, why, at.where, ch);
-  const ends = at.pool ? '' : cardEnds(c).map((k, i) => `<i class="ce ${'lr'[i]}${k === '-' ? ' blank' : ''}" style="--st:${k === '-' ? '#1e1813' : endFill(k)}"${k === '-' ? '' : ` title="${'左右'[i]}端 ${LINKS[k].name}"`}></i>`).join('');   // at.pool：還沒拿到的牌（牌池、圖鑑）：顏色拿到時才抽，不畫
-  return `<div class="card ${size} ${cls}" style="--sc:${S.col}" ${attr} data-info="${esc(info)}">${ends}
+  const ends = at.pool || finOn() ? '' : cardEnds(c).map((k, i) => `<i class="ce ${'lr'[i]}${k === '-' ? ' blank' : ''}" style="--st:${k === '-' ? '#1e1813' : endFill(k)}"${k === '-' ? '' : ` title="${'左右'[i]}端 ${LINKS[k].name}"`}></i>`).join('');   // at.pool：還沒拿到的牌（牌池、圖鑑）：顏色拿到時才抽，不畫
+  return `<div class="card ${size} ${cls}${finCls(c)}" style="--sc:${S.col};${finVars(c)}" ${attr} data-info="${esc(info)}">${ends}
     <div class="c-top"><b class="c-dmg">${hasFx(d, 'nock') ? '—' : dmg}${dmg !== d.dmg && !hasFx(d, 'nock') ? '<i class="c-up">▲</i>' : ''}</b><span class="c-shape">${S.name}${d.mode ? '・' + MODES[d.mode].name : ''}</span></div>
     <img class="c-art" src="${cardArtURL(c)}" alt="">
     <div class="c-name">${esc(cardName(c))}</div>
@@ -213,13 +213,13 @@ const RoomUI = {
     const o = offers[0], more = offers.length > 1 ? ` 還有 ${offers.length - 1} 個` : '', me = playerBySlot(Net.mySlot);
     const key = i => `<span class="key">${i + 1}</span>`;
     if (o.k === 'boost') {   // 招式牌＋強化牌：強化三選一（拿了進備用區）
-      const items = o.list.map((c, i) => `<div class="pick" data-pick="0,${i}">${boostTile(c, '')}${key(i)}</div>`).join('');
+      const items = o.list.map((c, i) => `<div class="pick" data-pick="0,${i}">${boostTile(c, '')}${FinUI.offerTag(c)}${key(i)}</div>`).join('');
       return ['選一張強化', more.trim() || '拿了先放備用區', '', `<div class="picks">${items}</div><button class="btn" data-pick="0,-1">都不要</button>`];
     }
     const items = o.list.map((c, i) => c.up
       ? `<div class="pick" data-pick="0,${i}">${upTile(c.up, playerBySlot(me), '')}<span class="key">${i + 1}</span></div>`
       : o.k === 'card'
-      ? `<div class="pick">${cardHTML(c, 'l', `data-pick="0,${i}"`, '', '', { where: '選牌', ch: Run.chars[Net.mySlot] })}<span class="key">${i + 1}</span></div>`
+      ? `<div class="pick">${cardHTML(c, 'l', `data-pick="0,${i}"`, '', '', { where: '選牌', ch: Run.chars[Net.mySlot] })}${FinUI.offerTag(c)}<span class="key">${i + 1}</span></div>`
       : `<div class="pick"><div class="relic big" style="--rc:${RELICS[c].col}" data-pick="0,${i}" data-relic="${c}"><img class="r-art" src="${relicArtURL(c)}" alt=""><b>${RELICS[c].name}</b><span>${esc(RELICS[c].text())}</span></div><span class="key">${i + 1}</span></div>`).join('');
     return [o.k === 'up' ? '選一個右鍵升級' : o.k === 'card' ? '選一張招式' : '選一個遺物', more.trim() || (o.k === 'card' ? '拿了先放備用區' : ''), '',
       `<div class="picks">${items}</div><button class="btn" data-pick="0,-1">都不要</button>`];
