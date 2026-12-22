@@ -142,14 +142,19 @@ check(e1.vulnBy === 2 && (e1.played.heavy || 0) > 0, `隊友的重斬：易傷�
   await mate.evaluate(() => { Object.assign(playerBySlot(2), inRoom(fightRoom(), 800, 600)); });
 }
 // 飛出去的刀光：怪放在 250 外，只有刀光打得到；房主那邊也畫得出隊友的刀光
-await host.evaluate(() => { const c = makeCard('toss'); Run.decks[2] = [c]; Run.changed(); const e = Object.assign(enemyById(777), inRoom(fightRoom(), 1060, 600)); e.hp = 3000; });
-await wait(500);
-s = await roomScreen(mate, 1060, 600);
+// 每局房間形狀不一樣（怪放在牆裡會被推開）：先在整間找一段沒有牆、柱子的空地
+const flyAt = await host.evaluate(() => { const r = fightRoom(), open = (x, y) => { const q = inRoom(r, x, y); return !tileHit(q.x, q.y, 24) && !pillarAt(q.x, q.y, 24); };
+  for (const y of [600, 500, 700, 400, 800, 300, 900, 200, 1000]) for (let x = 200; x < A.w - 500; x += 40) { let ok = true; for (let d = -20; d <= 290; d += 20) if (!open(x + d, y)) { ok = false; break; } if (ok) return [x, y]; } return null; });
+check(!!flyAt, '這間找得到一段空地放遠處的怪'); const [fx, fy] = flyAt || [800, 600];
+await mate.evaluate((x, y) => { Object.assign(playerBySlot(2), inRoom(fightRoom(), x, y)); }, fx, fy);
+await host.evaluate((x, y) => { const c = makeCard('toss'); Run.decks[2] = [c]; Run.changed(); const e = Object.assign(enemyById(777), inRoom(fightRoom(), x + 260, y)); e.hp = 3000; }, fx, fy);
+await wait(600);
+s = await roomScreen(mate, fx + 260, fy);
 await mate.mouse.move(s.x, s.y); await mate.mouse.down(); await wait(250);
 const seenFly = await host.evaluate(() => Fx.anims.some(an => an.s === 2 && an.part));
 await mate.mouse.up(); await wait(500);
 const flyHp = await host.evaluate(() => Math.round(enemyById(777).hp));
-check(flyHp < 3000, `隊友的投擲：飛出去的刀光打到 250 外的怪（剩 ${flyHp}）`);
+check(flyHp < 3000, `隊友的投擲：飛出去的刀光打到 250 外的怪（剩 ${flyHp}；隊友站在 ${flyAt}）`);
 check(seenFly, '房主的畫面看得到隊友飛出去的刀光');
 await mate.screenshot({ path: path.join(OUT, 'coop_隊友畫面.png') });
 // 光球（驅魔神官的特性）：房主那邊掉在隊友旁邊 → 隊友畫面看得到；受傷的隊友走過去撿，房主算回血、兩邊都不見
