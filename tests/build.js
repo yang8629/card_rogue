@@ -77,6 +77,9 @@ function makeBuild(G, mode) {
       const mine = G0.filter(g => col[g.m.id] === c), add = pool.filter(m => col[m.id] === c); if (mine.length + add.length < 2) continue;
       const rest = G0.filter(g => col[g.m.id] !== c), bag = rw.bag.filter(x => !add.includes(x)), join = L => L.flatMap(g => [g.m, ...g.b]), run = [...mine, ...add.map(m => ({ m, b: [] }))];
       starts.push(Object.assign({}, rw, { left: join([...run, ...rest]), bag }), Object.assign({}, rw, { left: join(run), bag: bag.concat(join(rest)) }));
+      // 這色最好的 2～4 張，最好的放最後（強化插在最後一張，收尾也吃到）
+      const one = run.map(g => ({ g, v: bscore(slot, Object.assign({}, rw, { left: [g.m] }), style) })).sort((x, y) => y.v - x.v).map(x => x.g), loose = join(G0).filter(isB);
+      for (const n of [2, 3, 4]) { if (one.length < n) break; const L = one.slice(0, n).map(g => g.m).reverse(), at = new Set(L); starts.push(Object.assign({}, rw, { left: [...L, ...loose.slice(0, G.CFG.BOOST.eat)], bag: rw.bag.filter(x => !at.has(x)).concat(G0.map(g => g.m).filter(m => !at.has(m)), loose.slice(G.CFG.BOOST.eat)) })); }
     }
     const top2 = starts.map(r => ({ r, v: bscore(slot, r, style) })).sort((a, b) => b.v - a.v).slice(0, 2);
     return top2.map(x => climb(slot, style, x.r)).reduce((a, b) => (b.v > a.v ? b : a));
@@ -139,6 +142,7 @@ function makeBuild(G, mode) {
   }
   const play = { good: (s, p, r) => boostGood(s, p, r, 'good'), rmb: (s, p, r) => boostGood(s, p, r, 'rmb'), random: boostRandom }[mode];
   if (!play) throw new Error(`--build 只有 good、random、rmb（給的是 ${mode}）`);
-  return slot => { const p = G.playerBySlot(slot), r = p && G.roomOf(p); if (!r || !G.roomCalm(r)) return; play(slot, p, r); Run.changed(); };
+  const go = slot => { const p = G.playerBySlot(slot), r = p && G.roomOf(p); if (!r || !G.roomCalm(r)) return; play(slot, p, r); Run.changed(); };
+  go.arrange = barrange; go.climb = climb; go.score = bscore; return go;
 }
 module.exports = { makeBuild };

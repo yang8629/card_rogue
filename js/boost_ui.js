@@ -303,7 +303,7 @@ const BoostUI = {
     const p = playerBySlot(me), heal = p ? Math.round(Math.min(p.maxhp - p.hp, p.maxhp * CFG.RUN.restHeal)) : 0;
     return ['休息', '選一個', '#6bff8f', `<div class="choices">
       <div class="choice" data-rest="heal">${PIX_HEART}<b>回血</b>${p ? `<i class="hpbar"><i style="width:${p.hp / p.maxhp * 100}%"></i><i class="add" style="width:${heal / p.maxhp * 100}%"></i></i>` : ''}<span>${heal ? `回 ${heal} 血` : '滿血'}</span></div>
-      ${finOn() ? `<div class="choice" data-rest="boost"><div class="pxbox">${pxImg(PX_CELL, 5)}</div><b>強化三選一</b><span>選一張強化<br>先放備用區</span></div>` : `<div class="choice${RoomUI.pickMode === 'dye' ? ' on' : ''}" data-bmode="dye"><div class="pxbox">${pxImg(PX_DYE, 5)}</div><b>染一邊</b><span>點一張牌的一邊<br>再選顏色</span></div>`}</div>`];
+      ${finOn() ? `<div class="choice" data-rest="boost"><div class="pxbox">${pxImg(PX_PICK3, 5)}</div><b>強化三選一</b><span>選一張強化<br>先放備用區</span></div>` : `<div class="choice${RoomUI.pickMode === 'dye' ? ' on' : ''}" data-bmode="dye"><div class="pxbox">${pxImg(PX_DYE, 5)}</div><b>染一邊</b><span>點一張牌的一邊<br>再選顏色</span></div>`}</div>`];
   },
   // 商店：自己的強化、染一邊；賣強化（點兩次）
   good(it, g, gold) {

@@ -92,13 +92,20 @@ function finReady(p, dt) {
   }
   return (p.finQ || []).find(D => D.t != null && D.t <= 0);
 }
+// 收尾打在哪：打中的那隻現在的位置；死了改打離那裡最近的一隻（near 內），沒有就打原地
+function finAim(p, D) {
+  if (D.e == null) return D;
+  const e = enemyById(D.e); if (e && !e.dead && e.hp > 0) return W.viewPos(e);
+  const L = foesOf(p).filter(f => !f.dead && f.hp > 0).map(f => W.viewPos(f)).map(v => ({ x: v.x, y: v.y, d: dist(v, D) })).filter(v => v.d <= CFG.FINISH.near);
+  return L.length ? L.reduce((a, b) => (b.d < a.d ? b : a)) : D;
+}
 // 能出下一招了：放收尾。冷卻（欠著的出完等、一輪打完的停頓）從收尾之後才算
 function finStart(p, D) {
   p.finQ = p.finQ.filter(q => q !== D);
   const key = `f${D.u}@${D.id}`, def = D.rm === p.room && moveDef(p, key); if (!def) return false;
   p.idle = 0;
   if (!def.rush) {
-    const e = D.e != null && enemyById(D.e), v = e && !e.dead && e.hp > 0 ? W.viewPos(e) : D;
+    const v = finAim(p, D);
     strikeBeat(p, key, { x: v.x, y: v.y, r: p.r, room: p.room, slot: p.slot }); if (p.act) p.act.due = D; return true;
   }
   const a = p.aim;

@@ -909,7 +909,7 @@ function startCard(p) {
   const nx = drawCard(p);
   if (!nx || !nx.card) return;
   p.idle = 0;
-  const cd = ((moveDef(p, nx.key) || {}).cd || 0) + (p.owe || 0), on = finOn(), stop = nx.last ? CFG.BOOST.lapEnd : nx.link || on ? 0 : CFG.BOOST.gap, pay = on ? !nx.link : stop > 0;
+  const cd = ((moveDef(p, nx.key) || {}).cd || 0) + (p.owe || 0), on = finOn(), stop = stopAfter(nx), pay = stop > 0;
   p.owe = pay ? 0 : cd; p.lcd = p.lcdMax = pay ? stop + cd : 0; p.cardF = on ? finCard(p, nx.card.u) : 0;
   const C = p.cstat; C.combos++; C.cards++; if (nx.last) C.laps++;
   startBeat(p, nx.key);

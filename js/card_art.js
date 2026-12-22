@@ -491,6 +491,17 @@ const PX_CELL = [
   'SKKKS.SKKKS.SKKKS.KXXXK',
   'SKKKS.SKKKS.SKKKS.KXXXK',
   'SSSSS.SSSSS.SSSSS.KKKKK'];
+// 強化三選一：三張並排，中間那張高 2 格、骨白框＝選中，牌面一個火光十字
+const PX_PICK3 = [
+  '.......WWWWW.......',
+  '.......WKKKW.......',
+  'SSSSS..WKXKW..SSSSS',
+  'SKKKS..WXXXW..SKKKS',
+  'SKXKS..WKXKW..SKXKS',
+  'SXXXS..WKKKW..SXXXS',
+  'SKXKS..WWWWW..SKXKS',
+  'SKKKS.........SKKKS',
+  'SSSSS.........SSSSS'];
 // 染一邊：一張牌的側面，右端三段紅藍黃、上面一滴
 const PX_DYE = [
   '..........YY.',

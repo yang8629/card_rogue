@@ -179,22 +179,28 @@ const FIN_IMG = {};
 const FIN_DRAW = {
   // 舉起來從上往前一記直劈；打中：地裂、一圈細圈、碎屑
   smash(ctx, p, e, anim, def, col, ground, G) {
-    const H = def.hitAt || 0, k = (anim.t - H) / 0.35, side = Math.cos(anim.a) < 0 ? -1 : 1;
+    const H = def.hitAt || 0, k = (anim.t - H) / 0.35, side = Math.cos(anim.a) < 0 ? -1 : 1, K = bluntOf(p, { shape: 'fan' });
     if (ground) {
       if (k < 0 || k > 1) return;
       if (!anim.hit) {
         anim.hit = 1; if (p.slot === Net.mySlot) Fx.shake = Math.max(Fx.shake, 5);
-        for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28 + 0.4; Fx.chunks.push({ x: e.x, y: e.y, vx: Math.cos(a) * 110, vy: Math.sin(a) * 80, z: 8, vz: RUBBLE.fly.g * 0.18, t: 0, n: 2 + i % 2, color: i % 2 ? '#8a5a3a' : '#5a4a3c' }); }
+        if (!K) for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28 + 0.4; Fx.chunks.push({ x: e.x, y: e.y, vx: Math.cos(a) * 110, vy: Math.sin(a) * 80, z: 8, vz: RUBBLE.fly.g * 0.18, t: 0, n: 2 + i % 2, color: i % 2 ? '#8a5a3a' : '#5a4a3c' }); }
       }
       ctx.save(); ctx.translate(e.x, e.y); ctx.globalAlpha = 1 - k * k; ctx.lineWidth = 2 * G; ctx.strokeStyle = '#5a1a1c';
       for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28 + 0.3; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 26 * G, Math.sin(a) * 26 * G); ctx.lineTo(Math.cos(a + 0.25) * 38 * G, Math.sin(a + 0.25) * 38 * G); ctx.stroke(); }
       ctx.lineWidth = G; ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(0, 0, 30 * G * Math.min(1, 0.5 + k * 3), 0, 7); ctx.stroke(); ctx.restore();
+      if (K) bluntBits(ctx, e.x, e.y, 0, Math.PI * 2, 40 * G, K, 7, 1, () => 0.15 + 0.85 * k);
       return;
     }
     if (anim.t > H + 0.16) return;
     ctx.save(); upright(ctx, e.x, e.y); ctx.translate(e.x, e.y); ctx.scale(side, 1); ctx.globalAlpha = k < 0 ? 1 : 1 - (anim.t - H) / 0.16;
-    if (bluntOf(p, { shape: 'fan' })) {   // 盾、杖、鏟：一大塊從上面砸下來
-      const y = k < 0 ? -44 + 40 * (anim.t / H) ** 2 : -4; for (const [m, c] of [[1, INK], [0, col], [-3, '#ffffff']]) { ctx.fillStyle = c; ctx.fillRect((-14 - m) * G, (y - 16 - m) * G, (28 + 2 * m) * G, (16 + 2 * m) * G); }
+    if (K) {   // 盾、杖、鏟：那把武器的厚帶子立起來、外緣朝下，從上往下砸；打中裂成 5 塊（同「推」）
+      const f = k < 0 ? 0 : Math.min(1, (anim.t - H) / 0.16), A = 1.5, n = f > 0 ? 5 : 1, s = A / n, r = 40 * G * 1.3, w = 13 * G * 1.3 * (1 - 0.7 * f), Y = -r - (k < 0 ? 58 * (1 - (anim.t / H) ** 2) : 0) * G, gap = f * 0.3 * s, al = 1 - f * f, KC = Object.assign({}, K, { edge: col });
+      if (k < 0) for (const [d, a] of [[16, 0.25], [8, 0.5]]) { ctx.globalAlpha = a; ctx.fillStyle = K.body; bluntSlab(ctx, 0, Y - d * G, Math.PI / 2 - A * 0.42, Math.PI / 2 + A * 0.42, r - w, 4 * G, 0, 0); ctx.fill(); }   // 後面拖兩段
+      for (let i = 0; i < n; i++) bluntPiece(ctx, 0, Y, Math.PI / 2 - A / 2 + s * i + gap / 2, Math.PI / 2 - A / 2 + s * (i + 1) - gap / 2, r, w, KC, 7 + i, al, 1, null);
+    } else if (FAR_WEAPON.includes(HERO_LOOK[p.char].weapon)) {   // 弓、瓶：落點正上方一道直條砸下來，0.12 秒落地
+      const u = clamp((anim.t - H + 0.12) / 0.12, 0, 1), Y = -90 * (1 - u * u) * G; if (u <= 0) { ctx.restore(); return; }
+      for (const [m, c] of [[0, col], [2, '#ffffff']]) { const x = (6 - m) * G, tip = Y - m * 1.6 * G; ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(-x, Y - (48 - m) * G); ctx.lineTo(x, Y - (48 - m) * G); ctx.lineTo(x, Y - 12 * G); ctx.lineTo(0, tip); ctx.lineTo(-x, Y - 12 * G); ctx.closePath(); ctx.fill(); }
     } else {
       if (k < 0) { ctx.translate(-10 * G, -34 * G); ctx.rotate(-0.5); ctx.scale(1.3, 1.3); } else { ctx.translate(0, -16 * G); ctx.rotate(Math.PI / 2 - 0.25); ctx.scale(1.5, 1.2); }
       moonPath(ctx, 46 * G, 9 * G); ctx.fillStyle = col; ctx.fill(); ctx.scale(0.82, 0.7); moonPath(ctx, 46 * G, 9 * G); ctx.fillStyle = '#ffffff'; ctx.fill();
@@ -235,5 +241,6 @@ const FIN_DRAW = {
     ctx.restore();
   },
 };
+const FAR_WEAPON = ['bow', 'flask'];   // 砸用直條的武器
 const RUSH_SIL = ['....XXXX....', '...XXXXXX...', '..XXXXXXXX..', '..XXXXXXXX..', '..XXXXXXXX..', '...XXXXXX...', '..XXXXXXXX..', '.XXXXXXXXXX.', '.XXXXXXXXXX.', '.XXXXXXXXXX.', '.XXXXXXXXXX.', '..XXXXXXXX..', '..XXX..XXX..', '..XXX..XXX..'];
 function drawFinish(ctx, p, e, anim, def, ground) { const F = FIN_COLS[def.fin]; FIN_DRAW[F.act](ctx, p, e, anim, def, F.col, ground, 1 / CFG.VIEW.worldPx); ctx.globalAlpha = 1; }
