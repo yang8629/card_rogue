@@ -135,8 +135,8 @@ const Fx = {
       // 同一個地方的新數字直接蓋在舊的上面（後畫的在上面），不往上堆
       case 'num': { PFX.num(ev);   // 同一隻怪同一下挨好幾段（多段的牌、再一次）：加進同一個數字、變大字、越多段震越兇
         const o = ev.id != null && this.nums.find(n => n.id === ev.id && n.max - n.life < CFG.VIEW.numMerge);
-        if (o) { o.v += ev.v; o.n++; o.big = 1; o.g = o.g || ev.g; o.cr = o.cr || ev.cr; o.life = o.max = 1; this.shake = Math.max(this.shake, 3 + 2 * o.n); }
-        else { this.num({ id: ev.id, n: 1, g: ev.g, cr: ev.cr, x: ev.x, y: ev.y, v: ev.v, c: ev.c, life: ev.big ? 1 : 0.7, big: ev.big }); if (ev.big || ev.cr) this.shake = Math.max(this.shake, 5); }
+        if (o) { o.v += ev.v; o.n++; o.big = 1; o.g = o.g || ev.g; o.cr = o.cr || ev.cr; o.fin = o.fin || ev.fin; o.fl = o.fl || ev.fl; o.life = o.max = 1; this.shake = Math.max(this.shake, 3 + 2 * o.n); }
+        else { this.num({ id: ev.id, n: 1, g: ev.g, cr: ev.cr, fin: ev.fin, fl: ev.fl, x: ev.x, y: ev.y, v: ev.v, c: ev.c, life: ev.big ? 1 : 0.7, big: ev.big }); if (ev.big || ev.cr) this.shake = Math.max(this.shake, 5); }
       } break;
       case 'act': if (ev.s !== me || ev.local) {
         // 每一刀換邊揮（第二刀反手），後面那幾段（.p）跟著主刀的方向
@@ -1559,7 +1559,7 @@ function drawFx(ctx) {
 // 跳出的字：pop 秒內跳出（放大到 over 倍再縮回），再往上飛 rise（大字 riseBig），飛到 fadeAt 開始淡出
 const NUM_ANIM = { pop: 0.12, over: 1.45, overCrit: 1.7, rise: 38, riseBig: 48, fadeAt: 0.55, critMoon: 0.25, critFade: 0.1 };
 function drawNums(ctx) {
-  const K = NUM_ANIM;
+  const K = NUM_ANIM, me = playerBySlot(Net.mySlot), clearY = me ? Notice.clear() / CFG.VIEW.tilt : 0;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   // 字句（連擊打出去、搭箭、空門…）先畫、最多 15 格；傷害數字後畫，永遠在最上層
   const order = Fx.nums.filter(n => typeof n.v === 'string').concat(Fx.nums.filter(n => typeof n.v !== 'string'));
@@ -1567,14 +1567,16 @@ function drawNums(ctx) {
     const q = n.s && playerBySlot(n.s); if (q) { n.x = q.x + 16; n.y0 = q.y - 40; }   // 回血的數字跟著人（衝刺中喝水，數字才不會留在怪身上）
     const t = n.max - n.life, x = clamp((t - K.pop) / (n.max - K.pop), 0, 1);
     const s = popScale(t, n.cr ? K.overCrit : K.over);
-    const y = n.y0 - (n.big ? K.riseBig : n.up || K.rise) * (1 - (1 - x) * (1 - x));   // 往上飛、越飛越慢
+    let y = n.y0 - (n.big ? K.riseBig : n.up || K.rise) * (1 - (1 - x) * (1 - x));   // 往上飛、越飛越慢
+    if (clearY && Math.abs(n.x - me.x) < 40 && y < me.y && y > me.y - clearY) y = me.y - clearY;   // 自己頭上的字讓到「誰 −幾」上面
     ctx.globalAlpha = x < K.fadeAt ? 1 : 1 - (x - K.fadeAt) / (1 - K.fadeAt);
     ctx.save(); upright(ctx, n.x, y); ctx.translate(n.x, y); ctx.scale(s, s);
-    const num = typeof n.v !== 'string', fh = (num && n.cr ? (n.big ? 32 : 24) : n.big && num ? 24 : 15) / CFG.VIEW.worldPx; ctx.font = `900 ${fh}px ${GAME_FONT}`;   // 15／24 格高，爆擊大一級 24／32（docs/畫面規範.md 第六節）
+    const num = typeof n.v !== 'string', fh = (num && n.fl ? (n.cr ? 36 : 28) : num && n.cr ? (n.big ? 32 : 24) : n.big && num ? 24 : 15) / CFG.VIEW.worldPx; ctx.font = `900 ${fh}px ${GAME_FONT}`;   // 15／24 格高，爆擊大一級 24／32（docs/畫面規範.md 第六節）
     if (num && n.cr && t < K.critMoon + K.critFade) {   // 爆擊：字後面一道白月牙刀光，0.25 秒後淡掉
       const a = ctx.globalAlpha; ctx.globalAlpha = a * clamp(1 - (t - K.critMoon) / K.critFade, 0, 1);
       moonPath(ctx, ctx.measureText(n.v).width * 2 + 24 / CFG.VIEW.worldPx, fh * 0.3); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.globalAlpha = a;
     }
+    if (num && n.fin) { ctx.lineJoin = 'round'; ctx.lineWidth = fh / 4 + 4 / CFG.VIEW.worldPx; ctx.strokeStyle = FIN_COLS[n.fin].col; ctx.strokeText(n.v, 0, 0); }   // 收尾打的：黑邊外再一圈 2 格串色
     ctx.lineWidth = typeof n.v === 'string' ? 4 / CFG.VIEW.worldPx : fh / 4; ctx.strokeStyle = '#0a0705'; ctx.strokeText(n.v, 0, 0); ctx.fillStyle = n.c; ctx.fillText(n.v, 0, 0);   // 字句（附近沒有光球…）只描 2px 黑邊
     ctx.restore();
   }
@@ -2017,6 +2019,7 @@ function drawHud(ctx, me) {
 //   when：什麼時候該教；done：做到了就收（沒有就是看 dur 秒）；keys：[按鍵, 說明]，按鍵空白就只有字
 const ST_HINT = (k, n, txt) => ({ id: 'st_' + k, when: () => W.enemies.some(e => e[k] > 0) || (W.boss && W.boss[k] > 0), dur: 5, keys: () => [['', `${n}：${txt()}・全隊共用`]] });
 const HINTS = [
+  { id: 'lap', when: me => me.lcd > 0 && me.lcdWhy === 'lap', dur: 5, keys: () => [['', `打完一輪停 ${CFG.FINISH.lap} 秒，再從第一張開始`]] },
   { id: 'shield', when: () => Notice.bumped, dur: 6, keys: me => { const c = deckOf(me.slot).find(x => CARDS[x.id].breakShield); return [['', `盾兵正面打不動：繞到側面打${c ? `，或用 ${CARDS[c.id].name} 打開` : ''}`]]; } },
   { id: 'move', when: () => Run.floor === 0, done: s => s.moved > 0.6, max: 25, keys: () => [['WASD', '移動']] },
   { id: 'attack', when: () => Run.floor === 0, done: s => s.lmb, max: 25, keys: () => [['左鍵', '照牌組順序出招，按住連出'], ['Tab', '排順序']] },
@@ -2172,15 +2175,9 @@ function drawActionBar(ctx, me, w, h) {
     if (im.complete) { ctx.imageSmoothingEnabled = false; ctx.drawImage(im, kx + 10, ay, aw, ah); ctx.imageSmoothingEnabled = true; }
     ctx.textAlign = 'center'; ctx.font = `900 15px ${SERIF_FONT}`; ctx.fillStyle = nx.big ? '#ffd84d' : '#f3e6cc';
     ctx.fillText(cardName(c) + (nx.big ? '！' : ''), kx + kw / 2, ay + ah + 13);
-    ctx.font = '900 10px ' + GAME_FONT; let tx = kx + kw / 2 - (Math.min(3, c.tr.length) - 1) * 19;
-    for (const t of c.tr.slice(0, 3)) { ctx.fillStyle = TRAITS[t].col; ctx.fillText(TRAITS[t].name.slice(0, 2), tx, ay + ah + 28); tx += 38; }
     if (me.guardNext) { ctx.font = '900 13px ' + GAME_FONT; ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.strokeText('＋格擋', kx + kw / 2, y - 10); ctx.fillStyle = TRAITS.parry.col; ctx.fillText('＋格擋', kx + kw / 2, y - 10); }   // 反擊架式
   }
-  if (me.lcd > 0) {
-    const k = clamp(me.lcd / (me.lcdMax || 1), 0, 1);
-    ctx.fillStyle = 'rgba(0,0,0,0.62)'; ctx.fillRect(kx + 3, y + 3 + (kh - 6) * (1 - k), kw - 6, (kh - 6) * k);
-    ctx.textAlign = 'center'; ctx.font = '900 20px ' + GAME_FONT; ctx.fillStyle = '#f3e6cc'; ctx.fillText(me.lcd.toFixed(1), kx + kw / 2, y + kh / 2);
-  }
+  if (me.lcd > 0) drawWait(ctx, me, kx, y, kw, kh);   // 要等：蓋暗、寫為什麼停（notice_fx.js）
   keyCap(ctx, kx + kw / 2, ky, '左鍵');
   if (me.rollT > 0 && nx && nx.card && cardDef(nx.card).shot) { ctx.textAlign = 'center'; ctx.font = '900 13px ' + GAME_FONT; ctx.fillStyle = UP_COL; ctx.fillText(`滾完的箭：變粗、推開 ${me.rollT.toFixed(1)}`, kx + kw / 2, y - 12); }
   // 石板圓鈕：冷卻蓋一塊暗的扇形＋秒數（不同時寫名字）

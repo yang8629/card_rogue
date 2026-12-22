@@ -43,7 +43,7 @@ const TRAITS = {
   prime: { name: '蓄爆', col: '#b6ff3d', on: ALL, text: d => `打中 +1 層，最多 ${K.primeMax}；下次引爆每層毒 +層數×${+(K.primePer * (d.cm || 1)).toFixed(1)} 傷害`, needs: C => C.rmb.kind === 'detonate' && C.pool.some(id => CARDS[id].poison) },
   plate: { name: '上甲', col: '#9ec3ff', on: ALL, text: () => `打中 +${K.plateArm} 護甲` },
   slam: { name: '甲擊', col: '#7fa8ff', on: ALL, text: () => `打中時護甲全轉傷害，每點 +${K.slamMul}`, needs: C => C.pool.some(id => CARDS[id].tr.includes('plate')) },
-  knock: { name: '擊退', col: '#ff9a4d', on: ALL, text: () => `擊退，小怪暈 ${K.kbStun} 秒`, mod(d) { d.kb = Math.max(d.kb || 0, K.kb); d.stun = Math.max(d.stun || 0, K.kbStun); } },
+  knock: { name: '擊退', col: '#ff9a4d', on: ALL, text: () => `把怪推開，小怪暈 ${K.kbStun} 秒`, mod(d) { d.kb = Math.max(d.kb || 0, K.kb); d.stun = Math.max(d.stun || 0, K.kbStun); } },
   pierce: { name: '穿盾', col: '#ffe04d', on: MELEE, text: () => `無視骷髏盾`, mod(d) { d.ignoreShield = 1; } },
   spin: { name: '轉一圈', col: '#c58cff', on: MELEE, text: () => `再轉一圈 ${K.spinR}，傷害 ×${K.spinDmg}`,
     part(d) { d.parts.push(Object.assign({ shape: 'ring', range: K.spinR, arc: RING, dmg: Math.round(d.dmg * K.spinDmg), at: K.spinAt, dur: 0.24, hitAt: 0, kb: 80, hitStop: 0.03 }, status(d))); } },

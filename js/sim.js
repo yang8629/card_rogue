@@ -32,7 +32,7 @@ function worldStart(roster) {
       vx: 0, vy: 0, kx: 0, ky: 0, dashT: 0, dashCd: 0, dInv: 0, inv: 1, hp: charHp(ch), maxhp: charHp(ch), down: false, rev: 0, gone: false,
       str: 0, strT: 0, strBy: 0, strL: [], armor: 0, cd: 0, act: null,
       // 牌（自己電腦）：牌堆、被打中換來的下一張（反擊架式）、打中後再出手的那幾段、問門的冷卻
-      pile: [], owe: 0, guardNext: 0, later: [], nock: 0, load: 0, askT: 0, idle: 0, lcd: 0, lcdMax: 0,   // idle：多久沒翻牌（停手回到第一張）；lcd：左鍵還要等幾秒
+      pile: [], owe: 0, guardNext: 0, later: [], nock: 0, load: 0, askT: 0, idle: 0, lcd: 0, lcdMax: 0, lcdWhy: '',   // lcdWhy 為什麼停（畫面寫）：lap 一輪打完、cd 牌自己的冷卻、gap 換色；idle：多久沒翻牌（停手回到第一張）；lcd：左鍵還要等幾秒
       cstat: { combos: 0, cards: 0, laps: 0 },   // 一招的統計（自己電腦，只給 smoke.js 看）
       prime: 0,   // 蓄爆存了幾層（房主算，快照送）
       chain: 0,   // 連擊存了幾層（自己電腦算，跟牌堆一樣；用掉時跟著打中的回報一起送給房主）
@@ -84,7 +84,7 @@ function hitEnemy(e, base, slot, mods = {}) {
     if (e.dummy) dummyHit(e, slot, dmg, mods.from);
     else if (vul > 1 && slot && e.vulnBy && e.vulnBy !== slot && W.stats[e.vulnBy]) W.stats[e.vulnBy].assist += dmg - dmg / vul;
     if (str && !e.dummy && P.strBy && P.strBy !== slot && W.stats[P.strBy]) W.stats[P.strBy].assist += str * S.str.per * vul;
-    emitFx({ k: 'num', id: e.id, x: Math.round(e.x + rand(-10, 10)), y: Math.round(e.y - e.r), v: Math.round(dmg), c: vul > 1 ? '#ffb14a' : '#ffffff', big: mods.heavy || mods.big ? 1 : 0, g: mods.grp ? 1 : 0, cr: gap ? 1 : 0 });   // g：黃的一組（畫面合成一個數字、加底線）
+    emitFx({ k: 'num', id: e.id, x: Math.round(e.x + rand(-10, 10)), y: Math.round(e.y - e.r), v: Math.round(dmg), c: vul > 1 ? '#ffb14a' : '#ffffff', big: mods.heavy || mods.big ? 1 : 0, g: mods.grp ? 1 : 0, cr: gap ? 1 : 0, fin: mods.fin, fl: mods.fin === 'R' || mods.finLast ? 1 : undefined });   // g：黃的一組（畫面合成一個數字、加底線）；fin 哪色的收尾、fl 砸或衝的最後一隻（數字再大一級）
   }
   if (mods.release && !mods.shared && RELEASE[mods.release].has(e)) RELEASE[mods.release].go(e, dmg, slot);
   if (mods.vuln) { e.vuln = Math.max(e.vuln, mods.vuln); e.vulnBy = slot; if (st) st.status.vuln++; }
@@ -560,7 +560,7 @@ const ACT_APPLY = {
     // nk：擊退等整招打完（強化的再一次、裂地；ACT_APPLY.kb）
     const extra = chainDmg(m.cb) + ev.bonus, arm = p.armor; let most = 0, pois = 0;
     for (const e of got) {
-      const { v, k, all } = finHurt(p, e, () => hitEnemy(e, def.dmg + extra, p.slot, Object.assign({ from }, def, extra ? { big: 1 } : null, def.push ? { kbA: a } : null, m.nk ? { kb: 0 } : null)));
+      const { v, k, all } = finHurt(p, e, () => hitEnemy(e, def.dmg + extra, p.slot, Object.assign({ from }, def, extra ? { big: 1 } : null, def.push ? { kbA: a } : null, m.nk ? { kb: 0 } : null, def.fin === 'B' && e === got[got.length - 1] ? { finLast: 1 } : null)));
       most = Math.max(most, all); pois = Math.max(pois, k);
       if (def.fin && v) finStat(p.slot, def.fin, v);
       if (def.fin && k) finStat(p.slot, 'tox', all - v);   // 收尾加的毒，照引爆每層算
@@ -918,7 +918,7 @@ function startCard(p) {
   if (!nx || !nx.card) return;
   p.idle = 0;
   const cd = ((moveDef(p, nx.key) || {}).cd || 0) + (p.owe || 0), stop = stopAfter(nx), pay = stop > 0;
-  p.owe = pay ? 0 : cd; p.lcd = p.lcdMax = pay ? stop + cd : 0; p.cardF = finCard(p, nx.card.u);
+  p.owe = pay ? 0 : cd; p.lcd = p.lcdMax = pay ? stop + cd : 0; p.lcdWhy = nx.last ? 'lap' : cd > 0 ? 'cd' : 'gap'; p.cardF = finCard(p, nx.card.u);
   const C = p.cstat; C.combos++; C.cards++; if (nx.last) C.laps++;
   startBeat(p, nx.key);
 }

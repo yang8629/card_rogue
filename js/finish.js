@@ -60,16 +60,16 @@ const FIN_KIT = {
 //   pass 衝的路上每砍到一隻停幾秒、each 每多打中一隻多停幾秒、full 集氣按滿再打中停幾秒、wall 頂著怪撞到牆停幾秒、parry 擋到那一下停幾秒
 //   下面三個只有畫面用（finish_fx.js）：shake 震幾格、to 往哪震（d 往下、u 往上、a 順著打的方向；沒寫四面亂震）、lean 被打的怎麼歪（2 重擊、1 一般、0 不歪）
 const FIN_FEEL = {
-  R: { stop: [0.09, 0.11, 0.13], shake: [6, 8, 10], to: 'd', lean: 2 },
-  B: { stop: 0.06, pass: 0.035, kb: 40, shake: 3, to: 'a', lean: 1 },
-  Y: { stop: [0.06, 0.07, 0.08], kb: 60, shake: [4, 5, 6], lean: 1 },
-  blade: { R: { stop: [0.13, 0.15, 0.17] }, Y: { each: 0.02, kb: 30 } },
-  great: { R: { full: 0.16, fullShake: 12 }, B: { stop: 0.08, kb: 0, shake: 7, to: 'd' }, Y: { shake: [6, 7, 8], kb: 80 } },
-  alch: { R: { stop: 0.05, shake: 0, lean: 0 }, B: { kb: 50 }, Y: { stop: 0.04, shake: 0, kb: 0 } },
-  guard: { R: { shake: [8, 10, 12], kb: 30 }, B: { stop: 0, pass: 0, shake: 0, wall: 0.14, wallShake: 12 }, Y: { parry: 0.1, parryShake: 6 } },
-  gunner: { R: { stop: 0.1, shake: 6 }, B: { stop: 0.04, kb: 30 }, Y: { stop: 0.06, shake: 4, kb: 0 } },
-  medic: { R: { stop: 0.12, shake: 10 }, Y: { stop: 0.05, shake: 3 } },
-  digger: { R: { stop: 0.12, shake: 10 }, B: { stop: 0.08, shake: 4, to: 'u' }, Y: { kb: 70 } },
+  R: { stop: [0.12, 0.14, 0.16], shake: [8, 10, 12], to: 'd', lean: 2 },
+  B: { stop: [0.09, 0.11, 0.13], pass: 0.035, kb: 40, shake: 6, to: 'a', lean: 1 },   // 最後一隻 lean 2
+  Y: { stop: [0.09, 0.11, 0.13], kb: 60, shake: [7, 8, 9], lean: 2 },
+  blade: { R: { stop: [0.14, 0.16, 0.18] }, Y: { each: 0.02, kb: 30 } },
+  great: { R: { full: 0.19, fullShake: 13 }, B: { stop: 0.12, kb: 0, shake: 9, to: 'd' }, Y: { shake: [9, 10, 11], kb: 80 } },
+  alch: { R: { stop: 0.05, shake: 0, lean: 0 }, B: { kb: 50 }, Y: { stop: 0.04, shake: 0, kb: 0, lean: 1 } },
+  guard: { R: { shake: [10, 12, 14], kb: 30 }, B: { stop: 0, pass: 0, shake: 0, wall: 0.16, wallShake: 13 }, Y: { parry: 0.1, parryShake: 6 } },
+  gunner: { R: { stop: 0.13, shake: 9 }, B: { stop: 0.09, kb: 30, lean: 2 }, Y: { stop: 0.09, shake: 6, kb: 0 } },
+  medic: { R: { stop: 0.15, shake: 11 }, Y: { stop: 0.09, shake: 6 } },
+  digger: { R: { stop: 0.15, shake: 11 }, B: { stop: 0.11, shake: 5, to: 'u' }, Y: { kb: 70 } },
 };
 const finFeel = (ch, c) => Object.assign({}, FIN_FEEL[c], (FIN_FEEL[ch] || {})[c]);
 const byLen = (v, n) => (Array.isArray(v) ? v[clamp(n - CFG.FINISH.min, 0, v.length - 1)] : v || 0);   // n＝串幾張
@@ -232,6 +232,7 @@ function finPass(p, act) {
 function finRushEnd(p, act) {
   const def = act.def, o = act.origin, here = def.leap || def.flip, at = here ? finAt(p) : o, a = def.flip ? Math.atan2(p.aimY - p.y, p.aimX - p.x) : act.a;
   const ids = act.got || (here ? shapeHits(at, def, a) : segmentHits(foesOf(p), o.x, o.y, p.x, p.y, def.width));
+  if (!act.got && ids.length > 1) { const far = id => { const v = W.viewPos(enemyById(id)); return Math.hypot(v.x - o.x, v.y - o.y); }; ids.sort((x, y) => far(x) - far(y)); }   // 衝最遠的那隻排最後：最後一隻打得最重（大數字、重擊的歪）
   if (ids.length && !act.got) { reportHit(p, act.key, ids, a, 0, def.bk ? { nk: 1 } : null); p.hitStop = Math.max(p.hitStop || 0, def.hitStop || 0); if (W.onLocalHit) W.onLocalHit(p, ids, { a, def, cut: act.cut }, false); }
   const F = finFeel(cardOwner(p), def.fin); if (F.wall && act.got && act.got.length && Math.hypot(p.x - o.x, p.y - o.y) < def.dist * 0.9) { p.hitStop = Math.max(p.hitStop || 0, F.wall); if (W.onLocalHit) W.onLocalHit(p, act.got, { a, def, wall: 1 }, false); }   // 頂到牆
   runFx(def, 'hit', { p, def, key: act.key, a, ids, o: at });

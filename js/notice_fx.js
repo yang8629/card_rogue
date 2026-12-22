@@ -11,7 +11,6 @@ const Notice = {
       const now = performance.now() / 1000; if (now - (this.last.get(ev.e) || -9) < 0.6) return; this.last.set(ev.e, now); this.word(ev, false);
     } else if (ev.k === 'guardbreak') { this.shield = this.shield.filter(q => q.id !== ev.e); this.word(ev, true); }
     else if (ev.k === 'hurt' && ev.s === Net.mySlot && ev.by) {
-      for (const h of this.hurts) if (h.t < 0.5) h.up = (h.up || 0) + 1;   // 0.5 秒內又被打：舊的往上讓一行
       this.hurts.push({ n: foeName(ev.by), v: ev.v, no: ev.arm && !ev.v, t: 0 }); if (ev.e != null) this.red.set(ev.e, 0.4);
     } else if (ev.k === 'eboom' && ev.by === 'bomber') this.blasts.push({ x: ev.x, y: ev.y, r: ev.r, t: 0, id: Math.round(ev.x + ev.y) });
   },
@@ -19,13 +18,15 @@ const Notice = {
   rim(e) { return this.red.has(e.id) ? HURT_C : undefined; },   // 剛打到我的怪：白邊變紅（undefined＝照舊）
   update(dt) {
     for (const L of [this.shield, this.hurts, this.blasts]) for (const q of L) q.t += dt;
-    this.shield = this.shield.filter(q => q.t < (q.open ? 0.6 : 0.5)); this.hurts = this.hurts.filter(q => q.t < 0.9); this.blasts = this.blasts.filter(q => q.t < 2);
+    this.shield = this.shield.filter(q => q.t < (q.open ? 0.6 : 0.5)); this.hurts = this.hurts.filter(q => q.t < 1.2); hurtRows(this.hurts, dt); this.blasts = this.blasts.filter(q => q.t < 2);
     for (const [k, v] of this.red) if (v <= dt) this.red.delete(k); else this.red.set(k, v - dt);
   },
+  // 自己頭上有「誰 −幾」時，其他的字中心至少要在離腳多高（世界單位、沒有壓扁）；沒有就 0
+  clear() { const n = this.hurts.length; return n ? (52 * CFG.VIEW.tilt + 13 + 19 * CFG.VIEW.tilt * (n - 1) + 10) / CFG.VIEW.worldPx : 0; },
   drawGround(ctx) { for (const b of this.blasts) drawBlast(ctx, b.x, b.y, b.r, b.t, b.id); },
   drawWords(ctx) {
     for (const q of this.shield) drawShieldWord(ctx, q, q, q.open, q.t / (q.open ? 0.6 : 0.5));
-    const me = playerBySlot(Net.mySlot); if (me) for (const h of this.hurts) drawHurtWord(ctx, me, h, h.t / 0.9);
+    const me = playerBySlot(Net.mySlot); if (me) drawHurtRows(ctx, me, this.hurts);
   },
 };
 // ---------- 頭上的字：一行裡大小、顏色不同的幾段 [{ t, h 幾格, c }] ----------
@@ -43,9 +44,23 @@ function drawShieldWord(ctx, e, v, open, k) {
   wordLine(ctx, open ? at.x : x, open ? at.y - ((gapAt.get(e.id) || e.r + 40 * G) + (8 + 4 + 8 * k) * G) / CFG.VIEW.tilt : y - (28 + 8 * k) * G, [open ? { t: '盾開了', h: 13, c: '#f3e6cc' } : { t: '擋住', h: 11, c: '#b1a8a1' }], k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4);
 }
 const HURT_C = '#ff3c5a';
-// 自己被打：名字骨白 9 格＋數字危險紅 15 格；k 0→1 往上飄 14 格、後 40% 淡掉
-// h { n 誰打的, v 扣多少, no 全被護甲擋掉, up 往上讓幾行 }
-const drawHurtWord = (ctx, p, h, k) => { const G = 1 / CFG.VIEW.worldPx; wordLine(ctx, p.x, p.y - (52 + 14 * k + 17 * (h.up || 0)) * G, [{ t: h.n, h: 9, c: '#f3e6cc' }, h.no ? { t: '擋住', h: 11, c: '#b1a8a1' } : { t: '−' + h.v, h: 15, c: HURT_C }], k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4); };
+// ---------- 自己被打：一行一行往上疊，最新的在最下面；不再自己往上飄（飄了就會跟下一行疊到） ----------
+//   Notice.hurts 每筆 { n, v, no, t }，留 1.2 秒，最多 3 行（再多丟最舊的）。位置只看「後面還有幾筆」，換行時 0.1 秒滑上去
+function hurtRows(L, dt) {
+  L.forEach((h, i) => { const want = L.length - 1 - i; h.row = h.row == null ? want : Math.min(want, h.row + dt / 0.1); });
+  while (L.length > 3) L.shift();
+}
+function drawHurtRows(ctx, p, L) {
+  const G = 1 / CFG.VIEW.worldPx;
+  for (const h of L) wordLine(ctx, p.x, p.y - (52 + 19 * h.row) * G, [{ t: h.n, h: 9, c: '#f3e6cc' }, h.no ? { t: '擋住', h: 11, c: '#b1a8a1' } : { t: '−' + h.v, h: 15, c: HURT_C }], (h.t < 0.8 ? 1 : 1 - (h.t - 0.8) / 0.4) * (h.row >= 1 ? 0.75 : 1));
+}
+// ---------- 下面「現在這張」要等的時候：不寫秒數，寫為什麼停（kx, y, kw, kh＝那張的位置大小） ----------
+function drawWait(ctx, me, kx, y, kw, kh) {
+  const k = clamp(me.lcd / (me.lcdMax || 1), 0, 1); ctx.fillStyle = 'rgba(0,0,0,0.62)'; ctx.fillRect(kx + 3, y + 3 + (kh - 6) * (1 - k), kw - 6, (kh - 6) * k);
+  const why = { lap: '打完一輪', cd: '這招比較重' }[me.lcdWhy || 'lap']; if (me.lcdMax < 0.4 || !why) return;   // lcdWhy：startCard 記為什麼停（lap 一輪打完、cd 牌自己的冷卻、gap 換色）。換色那 0.25 秒太短，只蓋暗
+  ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = '#0a0705'; ctx.fillStyle = '#f3e6cc'; ctx.font = '900 15px ' + GAME_FONT;
+  [why, '停一下'].forEach((t, i) => { ctx.strokeText(t, kx + kw / 2, y + 50 + i * 20); ctx.fillText(t, kx + kw / 2, y + 50 + i * 20); }); ctx.restore();
+}
 // ---------- 爆屍炸開：t 秒。先整片閃一下（看得到炸多大），再一圈推到外緣，肉塊飛，地上留一攤 ----------
 function drawBlast(ctx, x, y, r, t, id = 0) {
   const G = 1 / CFG.VIEW.worldPx, L = MON_LOOK.bomber, h = (a, b) => hash2(a, b, id);

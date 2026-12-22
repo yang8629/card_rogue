@@ -5,7 +5,9 @@
 const pctT = v => Math.round(v * 100) + '%';
 // 收尾的比例（乘過這個角色的 finChar）；祕術師紅沒有傷害，寫毒
 const finCh = () => Run.chars[Net.mySlot], finShow = (n, c) => finPct(n, c) * (CFG.FINISH.finChar[finCh()] || 1), finTox = c => !!((FIN_KIT[finCh()] || {})[c] || {}).tox;
-const finOf = (n, c) => (finTox(c) ? '整串的毒' : `整串的 ${pctT(finShow(n, c))}`);
+// 這串大概打幾點：牌上的數字加起來 × 比例。us 這串有誰、L 那排招式（可以是還沒放下去的樣子）
+const finAbout = (us, c, L) => { const p = playerBySlot(Net.mySlot), ms = L.filter(x => !isBoost(x)); return Math.round(finShow(us.length, c) * us.reduce((t, u) => t + realDmg(ms.find(m => m.u === u), p, false, null, finCh(), ms), 0)); };
+const finOf = (us, c, L) => (finTox(c) ? '整串的毒' : `約 ${finAbout(us, c, L)}`);
 const finColOf = c => (c && !isBoost(c) && FIN_COLS[CARD_COL[c.id]]) || null;
 const finVars = c => { const F = finColOf(c); return F ? `--cc:${F.col};--cb:${F.body}` : ''; };
 const finCls = c => (finColOf(c) ? ' fc' : ' f0');
@@ -40,9 +42,9 @@ const FinUI = {
         const was = O[c.u], next = S.r.us[S.i + 1], old = !rw2 || S.last ? true : was && was.r.us[was.i + 1] === next, had = was && was.n >= min;
         let fin = '';
         if (S.last) {
-          const before = Math.max(0, ...S.r.us.map(x => (O[x] ? finPct(O[x].n, O[x].r.c) : 0))), v = finPct(S.n, S.r.c), up = rw2 && v > before, dn = rw2 && v < before;
+          const before = Math.max(0, ...S.r.us.map(x => (O[x] ? finPct(O[x].n, O[x].r.c) * O[x].n : 0))), v = finPct(S.n, S.r.c) * S.n, up = rw2 && v > before, dn = rw2 && v < before;
           const b0 = rw2 ? (finGroups(rw.left).find(x => x.m && x.m.u === c.u) || { b: [] }).b.length : g.b.length, hot = up || (rw2 && g.b.length > b0);
-          fin = `<span class="qfin${hot ? ' new' : ''}${i % per ? '' : ' left'}" data-us="${S.r.us.join()}" data-info="${esc(this.finInfo(S.r, G.map(g => g.m)))}">${finImg(S.r.c)}<b>${F.name}</b><small>${finTox(S.r.c) ? '整串的毒' : '整串傷害的'}</small>${finTox(S.r.c) ? '' : `<b>${pctT(finShow(S.n, S.r.c))}</b>`}${up ? '<i class="up">▲</i>' : dn ? '<i class="dn">▼</i>' : ''}${g.b.length ? `<i class="plus">＋</i>${g.b.map(b => `<img class="px bi" src="${boostIconURL(b.id)}" alt="">`).join('')}` : ''}</span>`;
+          fin = `<span class="qfin${hot ? ' new' : ''}${i % per ? '' : ' left'}" data-us="${S.r.us.join()}" data-info="${esc(this.finInfo(S.r, G.map(g => g.m)))}">${finImg(S.r.c)}<b>${F.name}</b><small>${finTox(S.r.c) ? '整串的毒' : '約'}</small>${finTox(S.r.c) ? '' : `<b>${finAbout(S.r.us, S.r.c, G.map(g => g.m))}</b><small>傷害</small>`}${up ? '<i class="up">▲</i>' : dn ? '<i class="dn">▼</i>' : ''}${g.b.length ? `<i class="plus">＋</i>${g.b.map(b => `<img class="px bi" src="${boostIconURL(b.id)}" alt="">`).join('')}` : ''}</span>`;
         }
         rail = `<div class="qrail${S.last ? ' end' : row ? '' : ' wrap'}${rw2 && (!old || !had) ? ' prev' : ''}" style="--cc:${F.col}">${fin}</div>`;
       } else if (S) {
@@ -59,20 +61,21 @@ const FinUI = {
   },
   // 停在收尾牌子上寫的：做什麼、多痛、再接一張變多少。ms＝這排招式
   finInfo(r, ms) {
-    const F = FIN_COLS[r.c], n = r.us.length, kit = (FIN_KIT[finCh()] || {})[r.c], p = playerBySlot(Net.mySlot), a = finShow(n, r.c), b = finShow(n + 1, r.c), sum = r.us.reduce((t, u) => t + realDmg(ms.find(m => m.u === u), p, false, null, finCh(), ms), 0);
-    return infoHTML(`收尾・${F.name}`, `${F.cn}串`, `<li>打完這 ${n} 張${F.cn}，自動多放一招${kit ? `：${esc(kit.text)}` : ''}</li>${finTox(r.c) ? '' : `<li>傷害＝這 ${n} 張打出來的加起來 × ${pctT(a)}（現在約 ${Math.round(sum * a)}）</li><li>${b > a ? `再接 1 張${F.cn} → ${pctT(b)}` : '串越長，收尾越痛'}</li>`}`);
+    const F = FIN_COLS[r.c], n = r.us.length, kit = (FIN_KIT[finCh()] || {})[r.c], a = finShow(n, r.c), b = finShow(n + 1, r.c);
+    return infoHTML(`收尾・${F.name}`, `${F.cn}串`, `<li>打完這 ${n} 張${F.cn}，自動多放一招${kit ? `：${esc(kit.text)}` : ''}</li>${finTox(r.c) ? '' : `<li>傷害＝這 ${n} 張打出來的加起來 × ${pctT(a)}（現在約 ${finAbout(r.us, r.c, ms)}）</li><li>${b > a ? `再接 1 張${F.cn} → ${pctT(b)}` : '串越長，收尾越痛'}</li>`}`);
   },
   // 停在收尾牌子上：這一串的牌都框起來
   chain(el) { const us = el ? el.dataset.us.split(',') : []; for (const q of document.querySelectorAll('#panel [data-zone="left"] .qs')) q.classList.toggle('chain', us.includes((q.querySelector('.bc') || { dataset: {} }).dataset.bu)); },
   // 放下去串會變怎樣：[{ t 字, ok 變好 }]
   changes(rw, rw2) {
     const by = R => { const m = {}; for (const r of finChains(R.left.filter(c => !isBoost(c)))) (m[r.c] = m[r.c] || []).push(r.us.length); return m; }, A = by(rw), B = by(rw2), out = [];
+    const about = (R, c, n) => finOf(finChains(R.left.filter(x => !isBoost(x))).find(r => r.c === c && r.us.length === n).us, c, R.left);
     const minus = (x, y) => { const q = y.slice(); return x.filter(v => { const i = q.indexOf(v); if (i >= 0) q.splice(i, 1); return i < 0; }); };
     for (const c in FIN_COLS) {
       const gone = minus(A[c] || [], B[c] || []), add = minus(B[c] || [], A[c] || []), F = FIN_COLS[c]; if (!gone.length && !add.length) continue;
       const x = Math.max(0, ...gone), y = Math.max(0, ...add), px = finPct(x, c), py = finPct(y, c); if (!px && !py && y <= x) continue;
       const len = add.length > gone.length && y < x ? `${F.cn}串斷成 ${add.join('＋')} 張` : `${F.cn}串 ${x}→${y} 張`;
-      out.push({ ok: y > x, t: `${len}${finTox(c) && px && py ? '' : px === py ? (px ? `・${F.name}${y > x ? '更痛' : '變小'}` : '') : !px ? `・${F.name} ${finOf(y, c)}` : !py ? `・沒有${F.name}了` : `・${F.name} ${pctT(finShow(x, c))}→${pctT(finShow(y, c))}`}` });
+      out.push({ ok: y > x, t: `${len}${finTox(c) && px && py ? '' : !px ? (py ? `・${F.name} ${about(rw2, c, y)}` : '') : !py ? `・沒有${F.name}了` : y > x ? `・${F.name} ${about(rw, c, x)}→${about(rw2, c, y).slice(2)}` : `・${F.name}變小`}` });
     }
     const most = R => { const m = {}, L = R.left.filter(c => !isBoost(c)); aaCount(L).forEach((n, i) => { m[L[i].id] = Math.max(m[L[i].id] || 0, n); }); return m; }, P = most(rw), Q = most(rw2);
     for (const id of new Set([...Object.keys(P), ...Object.keys(Q)])) {   // 連放
@@ -132,9 +135,10 @@ const FinUI = {
       const F = FIN_COLS[r.c]; return box(r.c, `建議插 ${CARDS[ms.find(m => m.u === r.us[r.us.length - 1]).id].name}`, `${F.cn}串最後一張，${F.name}也吃到`);
     }
     const k = CARD_COL[c.id], F = FIN_COLS[k]; if (!F) return wrap(null, AL);
-    const r = finChains(ms).filter(q => q.c === k).sort((a, b) => b.us.length - a.us.length)[0], n = r ? r.us.length : 0, v = finPct(n, k), w = finPct(n + 1, k);
-    if (n >= min) return box(k, `接上你的${F.cn}串 → ${n + 1} 張`, finTox(k) || v === w ? `${F.name} ${finOf(n, k)}${finTox(k) ? '' : '・更痛'}` : `${F.name} 整串的 ${pctT(finShow(n, k))}→${pctT(finShow(n + 1, k))}`);
-    if (n && w) return box(k, `跟 ${CARDS[ms.find(m => m.u === r.us[0]).id].name} 連成新的一串`, `${F.name} ${finOf(n + 1, k)}`);
+    const r = finChains(ms).filter(q => q.c === k).sort((a, b) => b.us.length - a.us.length)[0], n = r ? r.us.length : 0, w = finPct(n + 1, k);
+    const at = r ? L.findIndex(x => x.u === r.us[n - 1]) + 1 : 0, L2 = [...L.slice(0, at), c, ...L.slice(at)], us2 = r ? [...r.us, c.u] : [], hurt = finTox(k) ? '' : ' 傷害';   // 接在那串後面的樣子
+    if (n >= min) return box(k, `接上你的${F.cn}串 → ${n + 1} 張`, finTox(k) ? `${F.name} ${finOf(us2, k, L2)}` : `${F.name} ${finOf(r.us, k, L)}→${finAbout(us2, k, L2)}${hurt}`);
+    if (n && w) return box(k, `跟 ${CARDS[ms.find(m => m.u === r.us[0]).id].name} 連成新的一串`, `${F.name} ${finOf(us2, k, L2)}${hurt}`);
     return box(k, '新的一串', `再 ${min - n - 1} 張${F.cn} → 多放${F.name}`);
   },
 
@@ -191,7 +195,7 @@ const FinUI = {
     const G = 1 / CFG.VIEW.worldPx;
     for (const n of this.names) {
       const p = playerBySlot(n.s); if (!p || p.room !== (myRoom() || {}).id) continue;
-      const v = (n.s !== Net.mySlot && R.ease.get('p' + n.s)) || p; if (Fx.nums.some(q => typeof q.v === 'string' && Math.abs(q.x - v.x) < 70 && v.y - q.y0 > 20 && v.y - q.y0 < 80)) n.up = 74;   // 頭上已經有一句（護甲砸出去、連擊）：再往上一行
+      const v = (n.s !== Net.mySlot && R.ease.get('p' + n.s)) || p; if (Fx.nums.some(q => typeof q.v === 'string' && Math.abs(q.x - v.x) < 70 && v.y - q.y0 > 20 && v.y - q.y0 < 80)) n.up = 74; if (n.s === Net.mySlot) n.up = Math.max(n.up || 56, Notice.clear() * CFG.VIEW.worldPx);   // 頭上已經有一句（護甲砸出去、連擊）：再往上一行
       const F = FIN_COLS[n.c], mate = n.s !== Net.mySlot, k = mate ? 0.8 : 1, x = n.t / (n.aa ? 0.5 : 0.6);
       ctx.save(); upright(ctx, v.x, v.y); ctx.globalAlpha = (x < 0.5 ? 1 : 2 - 2 * x) * (mate ? 0.6 : 1); ctx.translate(v.x, v.y - ((n.up || 56) + 10 * x) * G); ctx.lineJoin = 'round'; ctx.textBaseline = 'middle'; ctx.strokeStyle = INK; ctx.lineWidth = 2 * G;
       const word = (t, f, a, tx, ty, c) => { ctx.font = f; ctx.textAlign = a; ctx.strokeText(t, tx, ty); ctx.fillStyle = c; ctx.fillText(t, tx, ty); };

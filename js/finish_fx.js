@@ -50,13 +50,13 @@ const FinFx = {
     const an = Fx.anims.filter(x => x.s === p.slot && !x.part).pop(), T = d.rush ? d.dur : d.hitAt || 0; if (an && !act.pass && !act.wall && an.t < T && T - an.t < 0.05) an.t = T;   // 停頓會把動畫也停住：先走到打中那一刻，特效才跟傷害同一格
     const F = d.fin ? finFeel(ch, d.fin) : null, K = bluntOf(p, d.shot ? d : Object.assign({}, d, { shape: 'fan' })), blockedBy = e => !d.ignoreShield && shieldBlocks(e, p);
     if (act.wall) { this.wall(p, es, act.a, F); return true; }
-    const seen = act.cut || [], lean = F ? F.lean : d.twin ? -1 : d.aa === 2 || d.art === 'leap' ? 2 : 1;
+    const seen = act.cut || [], end = d.fin === 'B' && act.cut && !act.pass ? ids[ids.length - 1] : null, lean = F ? F.lean : d.twin ? -1 : d.aa === 2 || d.art === 'leap' ? 2 : 1;
     for (const e of es) {
-      if (seen.includes(e.id) && !act.pass) continue;
+      const hv = lean === 2 || e.id === end; if (seen.includes(e.id) && !act.pass && e.id !== end) continue;   // 衝的最後一隻（最遠的）：路上砍過了，衝完再重擊一下
       const v = viewPos(e), a = d.fin === 'B' ? act.a : angTo(p, v);
       if (blockedBy(e)) { Fx.hitSpark(v, act.a, false, true, e, K); continue; }
-      if (lean) Feel.hit(e, a, lean === 2 ? 1 : lean < 0 ? -1 : 0);
-      this.sparkOn(e, v, a, d, ch, K, lean === 2);
+      if (lean) Feel.hit(e, a, hv ? 1 : lean < 0 ? -1 : 0);
+      this.sparkOn(e, v, a, d, ch, K, hv);
       const w = d.fin && FIN_WORD[ch] && FIN_WORD[ch][d.fin], W1 = w && w(d); if (W1) this.word(v, ...W1);
       if (d.aa === 2 || (d.fin === 'B' && d.leap)) this.star(e, 0.3);
     }
