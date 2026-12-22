@@ -1450,17 +1450,17 @@ function drawEnemyStatus(ctx, e) {
   if (e.shock > 0) tags.push(['電', STATUS_C.shock]);
   if (e.vuln > 0) tags.push(['易傷', STATUS_C.vuln]);
   if (e.weak > 0) tags.push(['虛弱', STATUS_C.weak]);
-  ctx.font = '700 13px ' + GAME_FONT; ctx.textAlign = 'center';
+  ctx.font = '700 13px ' + GAME_FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   let x = v.x - (tags.length - 1) * 19;
   const me = playerBySlot(Net.mySlot), rc = me && !me.down && CHARS[me.char].rmb.kind === 'detonate' && me.cd <= 0 && e.poison > 0 && dist(e, me) <= rmbDef(me).r, G = 1 / CFG.VIEW.worldPx;   // rc：現在按引爆會炸到牠
   for (const [t, c] of tags) {
     const w = ctx.measureText(t).width + 8; ctx.globalAlpha = me ? tagDim(me, x, top) : 1;   // 蓋到我就淡
     if (rc && c === STATUS_C.poison) { ctx.fillStyle = '#f3e6cc'; ctx.fillRect(x - w / 2 - G, top - 14 - G, w + 2 * G, 16 + 2 * G); }
     ctx.fillStyle = '#0d0a07'; ctx.fillRect(x - w / 2, top - 14, w, 16);   // 不透明：蓋得住後面的中毒骷髏、煙（pixel_fx.js）
-    ctx.fillStyle = c; ctx.fillText(t, x, top - 5);
+    ctx.fillStyle = c; ctx.fillText(t, x, top - 5.5);
     x += 38;
   }
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = 1; ctx.textBaseline = 'alphabetic';
   drawGapMark(ctx, e, v, top, tags.length);
   drawSteady(ctx, e, v, top);
 }
