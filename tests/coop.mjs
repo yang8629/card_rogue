@@ -54,8 +54,8 @@ check(await mapOf(host) === await mapOf(mate), '兩邊是同一張地圖、在�
     check(h.dps[2] > 0 && !h.dps[1] && !h.dmg && m > 0, `隊友打木樁：房主算到隊友的每秒傷害、不算進統計，隊友那邊看得到：${JSON.stringify(h)}／${m}`);
   }
 }
-// 起始牌組＝start 照順序、基本牌補到開局張數（CHARS[ch].moves，沒寫用 CFG.BOOST.moves）
-check(await mate.evaluate(() => { const st = ch => { const C = CHARS[ch], ids = C.start.flatMap(([k, n]) => Array(n).fill(k)); return Array.from({ length: C.moves || CFG.BOOST.moves }, (_, i) => ids[i] || C.basic).join(); }; return deckOf(1).map(c => c.id).join() === st('guard') && deckOf(2).map(c => c.id).join() === st('blade'); }), '兩邊都看得到每個人的起始牌組');
+// 起始牌組＝start 照順序
+check(await mate.evaluate(() => [[1, 'guard'], [2, 'blade']].every(([s, ch]) => deckOf(s).map(c => c.id).join() === CHARS[ch].start.join())), '兩邊都看得到每個人的起始牌組');
 
 // 隊友自己走進門（往戰鬥房）：只有隊友過去，房主留在起點；房主再走同一個門進去幫忙
 const doorTo = (pg, kind) => pg.evaluate(k => openDoors(myRoom()).find(d => Run.rooms[myRoom().doors[d]].kind === k) || null, kind);

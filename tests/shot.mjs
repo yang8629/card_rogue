@@ -213,7 +213,7 @@ if (SLASH_DECKS[CH]) {
   if (CH === 'alch') { await wait(500); await shot('6d_凍住'); note('凍住', await page.evaluate(() => W.enemies.filter(e => e.frozen > 0).length + ' 隻')); }
   note('特性的牌', await page.evaluate(() => deckOf(1).map(c => cardName(c) + '[' + traitNames(c).join('・') + ']').join('、')));
   note('一排硬怪受傷', await page.evaluate(() => W.enemies.map(e => Math.round(e.maxhp - e.hp)).join(',')));
-  await page.evaluate(ch => { for (const e of W.enemies) { e.hp = 0; e.dead = true; } { const r = myRoom(); r.cleared = 1; r.step = ROOM_FLOW[r.kind].length; W.room = null; W.enemies = []; } Run.decks[1] = []; for (const [id, n] of CHARS[ch].start) for (let i = 0; i < n; i++) Run.decks[1].push(makeCard(id)); if (ch === 'blade') Run.decks[1].push(makeCard('whirl'), makeCard('toss')); playerBySlot(1).pile = []; Run.changed(); }, CH);
+  await page.evaluate(ch => { for (const e of W.enemies) { e.hp = 0; e.dead = true; } { const r = myRoom(); r.cleared = 1; r.step = ROOM_FLOW[r.kind].length; W.room = null; W.enemies = []; } Run.decks[1] = []; for (const id of CHARS[ch].start) Run.decks[1].push(makeCard(id)); if (ch === 'blade') Run.decks[1].push(makeCard('whirl'), makeCard('toss')); playerBySlot(1).pile = []; Run.changed(); }, CH);
 }
 
 // 房間中間的東西：直接進那間房，站到中間按 E

@@ -201,7 +201,7 @@ function drawOrb(ctx, o) {
   ctx.save(); upright(ctx, o.x, o.y); blit(ctx, spriteOf('orb2', 8, g => { const { R } = obsPen(g, objLook()); [[-1, 3], [-2, 5], [-3, 7], [-3, 7], [-3, 7], [-2, 5], [-1, 3]].forEach(([x, w], j) => R(x, j - 3, w, 1, j > 4 ? '#94702f' : '#d0a650')); R(-2, -2, 4, 4, '#ffe08a'); R(-1, -1, 2, 2, '#fff4c8'); }), o.x, o.y - h); ctx.restore(); ctx.globalAlpha = 1;
 }
 function drawLob(ctx, o) {
-  const p = lobPos(o), d = finOn() && playerBySlot(o.slot) && moveDef(playerBySlot(o.slot), o.key), k = d && d.twin ? 0.7 : d && d.aa === 2 ? 1.4 : 1;   // 連放：多丟的那顆小、大招的大
+  const p = lobPos(o), d = playerBySlot(o.slot) && moveDef(playerBySlot(o.slot), o.key), k = d && d.twin ? 0.7 : d && d.aa === 2 ? 1.4 : 1;   // 連放：多丟的那顆小、大招的大
   glow(ctx, p.x, p.y - p.h, '#4a9a2a', 9, 0.5); ctx.save(); upright(ctx, p.x, p.y); ctx.translate(p.x, p.y - p.h); ctx.scale(k, k);
   blit(ctx, spriteOf('lob2', 10, g => { const { R } = obsPen(g, objLook()); R(-1, -7, 3, 2, OBJ_WOOD.hi); R(-1, -5, 3, 2, '#5a7a6a'); [[-2, 5], [-3, 7], [-4, 9], [-4, 9], [-4, 9], [-3, 7], [-2, 5]].forEach(([x, w], j) => R(x, -3 + j, w, 1, j < 2 ? '#38544a' : '#2a5a1a')); R(-3, 0, 6, 2, '#4a9a2a'); R(-2, -1, 2, 1, '#8cff5a'); R(-3, -1, 1, 3, '#9ac8a8'); }), 0, 0); ctx.restore();
   if (o.fz && o.t >= o.dur) { const left = o.dur + o.fz - o.t; glow(ctx, p.x, p.y, MODES.mine.col, 14, 0.5 + 0.5 * Math.sin(W.t * (12 + 30 * (1 - left / o.fz)))); }

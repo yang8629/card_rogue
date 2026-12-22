@@ -1,11 +1,11 @@
 // DECKSTRIKE · finish_ui.js：同色連成一串的畫面（畫面規範「同色連成一串」）：牌的顏色、左鍵排底下的線和收尾牌子、拖牌預覽、三選一的石板、戰鬥中的菱形、收尾的動作和名字
-//   顏色、名字、圖示、哪種動作都查 finish.js 的 FIN_COLS；CFG.FINISH.on 關著時全部不畫
+//   顏色、名字、圖示、哪種動作都查 finish.js 的 FIN_COLS
 'use strict';
 
 const pctT = v => Math.round(v * 100) + '%';
-const finColOf = c => (finOn() && c && !isBoost(c) && FIN_COLS[CARD_COL[c.id]]) || null;
+const finColOf = c => (c && !isBoost(c) && FIN_COLS[CARD_COL[c.id]]) || null;
 const finVars = c => { const F = finColOf(c); return F ? `--cc:${F.col};--cb:${F.body}` : ''; };
-const finCls = c => (finOn() ? (finColOf(c) ? ' fc' : ' f0') : '');
+const finCls = c => (finColOf(c) ? ' fc' : ' f0');
 const finImg = (c, k = 2) => pxImg(FIN_COLS[c].icon, k);
 const AA_CLASP = '<i></i><i></i>';   // 連放：兩個扣在一起的框
 const FIN_TIP = 'ds_finTip';   // 「同色連 2 張以上…」的提示：排出過一次就不再出現（存在瀏覽器）
@@ -49,7 +49,7 @@ const FinUI = {
       const T = !S && thru(i); if (T) rail = `<div class="qrail thru${row ? '' : ' wrap'}" style="--cc:${T.col}"></div>`;
       const k = AA[i], pv = rw2 && k && was[c.u] !== k ? ' aaprev' : '', aa = k ? `<span class="aatag${pv}">${AA_NAME[k]}</span>${i % per ? `<span class="aaclasp${pv}">${AA_CLASP}</span>` : ''}` : '';
       const cut = row && S && N[nx.m.u] && S.r !== N[nx.m.u].r ? '<i class="qcut"></i>' : '';
-      return `<div class="qs${rw2 && c.u === u ? ' dim' : ''}">${BoostUI.cardHTML(c, 'left', null, RoomUI.pickMode)}${rail}${cut}${aa}</div>`;
+      return `<div class="qs${rw2 && c.u === u ? ' dim' : ''}">${BoostUI.cardHTML(c, 'left', RoomUI.pickMode)}${rail}${cut}${aa}</div>`;
     };
     box.innerHTML = G.map(cell).join('');
     if (!rw2 && Object.values(N).some(s => s.n >= min)) localStorage.setItem(FIN_TIP, '1');
@@ -106,14 +106,13 @@ const FinUI = {
   // 拖著的牌下面的字
   say(T, rw, rw2) {
     const c = BoostUI.byU[T.op.u];
-    if (isBoost(c)) return T.op.z === 'left' ? [{ ok: 1, t: this.boostSay(rw2, c.u) || '' }] : [{ ok: 1, t: T.op.z === 'bag' ? '放回備用' : `給 ${bName(rmbCard())}` }];
+    if (isBoost(c)) return T.op.z === 'left' ? [{ ok: 1, t: this.boostSay(rw2, c.u) || '' }] : [{ ok: 1, t: T.op.z === 'bag' ? '放回備用' : `給 ${CHARS[Run.chars[Net.mySlot]].rmb.name}` }];
     const L = this.changes(rw, rw2); if (L.length) return L;
     return [{ ok: 1, t: T.k === 'swap' ? `跟 ${bName(BoostUI.byU[T.op.v])} 換` : T.op.z === 'bag' ? '放回備用' : '放進左鍵排' }];
   },
 
   // ---------- 三選一底下的石板 ----------
   offerTag(c) {
-    if (!finOn()) return '';
     const L = Run.rows[Net.mySlot].left, ms = L.filter(x => !isBoost(x)), min = CFG.FINISH.min;
     const wrap = (k, h) => (h ? `<div class="otag" style="--cc:${k ? FIN_COLS[k].col : '#4a3e32'}">${h}</div>` : ''), line = (img, a, b) => `<div class="r">${img}<div>${a}<small>${b}</small></div></div>`;
     const same = isBoost(c) ? 0 : ms.concat(Run.rows[Net.mySlot].bag).filter(x => x.id === c.id).length, AL = same && same < CFG.FINISH.aa.max ? line(`<span class="cl">${AA_CLASP}</span>`, `跟你的 ${CARDS[c.id].name} 排一起`, `→ 第 ${same + 1} 張${same > 1 ? '變' : ''}${AA_NAME[same]}`) : '';   // 連放
@@ -131,7 +130,6 @@ const FinUI = {
 
   // ---------- 戰鬥中 ----------
   add(ev) {   // render.js 的 Fx.add 先問這裡
-    if (!finOn()) return;
     if (ev.k === 'finbreak' && ev.s === Net.mySlot) { const S = finSpot(ev.s, ev.u); if (S) this.brk = { c: S.run.c, n: S.n, done: ev.n, why: ev.why, t: 0 }; }
     if (ev.k !== 'act') return;
     const m = FIN_KEY.exec(ev.key), S = m && m[3] == null && !m[7] && finSpot(ev.s, +m[1]);

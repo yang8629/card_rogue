@@ -282,7 +282,7 @@ function enemyShoot(e, a, speed, dmg, r) {
 
 // mul：血照人數乘幾倍（屍巫叫的骷髏兵不照人數，minionSolo）
 function spawnEnemy(type, x, y, mul = W.hpMul) {
-  const T = ENEMIES[type], room = fightRoom(), hp = Math.round(T.hp * mul * finHp() * (1 + CFG.WAVES.hpPerDepth * (room ? room.depth : 0)) * (room && ROOM_KINDS[room.kind].hp || 1));
+  const T = ENEMIES[type], room = fightRoom(), hp = Math.round(T.hp * mul * CFG.WAVES.hp * (1 + CFG.WAVES.hpPerDepth * (room ? room.depth : 0)) * (room && ROOM_KINDS[room.kind].hp || 1));
   const e = newEnemy({ type, x, y, r: T.r, hp, maxhp: hp, spawnT: 0.8, elite: room && room.kind === 'elite' ? 1 : 0 });
   W.enemies.push(e);
   return e;

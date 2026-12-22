@@ -4,15 +4,15 @@
 'use strict';
 const COLS = ['R', 'B', 'Y'];
 
-//   color（smoke.js --color=紅|藍|黃，只在開著收尾時）：招式三選一有那色就拿那色、最長那串要是那色（分數 ×3，只有 1 張時 ×1.5），其他照分數
+//   color（smoke.js --color=紅|藍|黃）：招式三選一有那色就拿那色、最長那串要是那色（分數 ×3，只有 1 張時 ×1.5），其他照分數
 function makeBuild(G, mode, color) {
   const { Run, RUN_OPS: O } = G, F = {};
   for (const k of ['deckLap', 'canBuy', 'myObj']) F[k] = G.vm(k);
   const any = L => L[Math.floor(Math.random() * L.length)];
   const top = L => L.reduce((a, b) => (b && (!a || b.v > a.v) ? b : a), null);
   // ---------- 招式牌＋強化牌 ----------
-  //   分數＝左鍵排打一輪的每秒（deckLap，強化照 CFG.BOOST.est 估；開著收尾時＝單體、打 4 隻各除以開局牌組的，各算一半）＋右鍵每秒（下面 RE 估）× 權重（右鍵流 8 倍）
-  const FIN = G.vm('finOn')(), V = k => G.vm(k), BRE = { again: 0.6, big: 1, quake: 1, pull: 1 / 150, fly: 2, vuln: 0.05, guard: 0.02 };
+  //   分數＝左鍵排打一輪的每秒（deckLap，強化照 CFG.BOOST.est 估；單體、打 4 隻各除以開局牌組的，各算一半）＋右鍵每秒（下面 RE 估）× 權重（右鍵流 8 倍）
+  const V = k => G.vm(k), BRE = { again: 0.6, big: 1, quake: 1, pull: 1 / 150, fly: 2, vuln: 0.05, guard: 0.02 };
   const isB = c => c.k === 'b', ROWZ = ['left', 'right', 'bag'];
   // 右鍵每秒估值：鏟起照落地（BRE 倍率），其他右鍵＝本身的傷害＋結束那裡炸的（CFG.BOOST.burst）
   function rmbEst(slot) {
@@ -56,36 +56,22 @@ function makeBuild(G, mode, color) {
   const BASE = {}, base = slot => BASE[slot] || (BASE[slot] = F.deckLap(slot, hitsOf)), mix = (slot, lap) => (lap.dps + lap.dps4 * base(slot).dps / base(slot).dps4) / 2;
   const colMul = slot => { if (!color) return 1; const L = V('finChains')(V('deckOf')(slot)), n = c => Math.max(0, ...L.filter(r => r.c === c).map(r => r.us.length)), me = n(color); return me < 1 || COLS.some(c => c !== color && n(c) > me) ? 1 : me > 1 ? 3 : 1.5; };
   function bscore(slot, rows, style) {
-    if (FIN) base(slot);
+    base(slot);
     const real = Run.rows[slot]; Run.rows[slot] = rows; V('syncDeck')(slot);
-    try { const lap = F.deckLap(slot, FIN ? hitsOf : null), v = (FIN ? mix(slot, lap) : lap.dps) + (style === 'rmb' ? 8 : 1) * rmbEst(slot); return (style === 'good' ? feed(slot, v, lap) : v) * colMul(slot); } finally { Run.rows[slot] = real; V('syncDeck')(slot); }
+    try { const lap = F.deckLap(slot, hitsOf), v = mix(slot, lap) + (style === 'rmb' ? 8 : 1) * rmbEst(slot); return (style === 'good' ? feed(slot, v, lap) : v) * colMul(slot); } finally { Run.rows[slot] = real; V('syncDeck')(slot); }
   }
   function bops(rw) {
     const ops = [], all = ROWZ.flatMap(z => rw[z]);
-    if (FIN) {   // 強化插在哪張招式上、右鍵；招式換、插、拿回
-      const ms = rw.left.filter(c => !isB(c));
-      for (const c of all) {
-        if (isB(c)) { for (const m of ms) ops.push(['place', { u: c.u, on: m.u }]); ops.push(['place', { u: c.u, z: 'right' }], ['place', { u: c.u, z: 'bag' }]); for (const o of all) if (o !== c && isB(o) && o.id === c.id && o.lv === c.lv && c.lv < 3) ops.push(['merge', { u: c.u, v: o.u }]); }
-        else { for (const o of all) if (o !== c && !isB(o)) ops.push(['swap', { u: c.u, v: o.u }]); rw.left.forEach((x, i) => { if (!isB(x)) ops.push(['place', { u: c.u, z: 'left', i }]); }); ops.push(['place', { u: c.u, z: 'left', i: rw.left.length }], ['place', { u: c.u, z: 'bag' }]); }
-      }
-      return ops;
-    }
+    // 強化插在哪張招式上、右鍵；招式換、插、拿回
+    const ms = rw.left.filter(c => !isB(c));
     for (const c of all) {
-      if (isB(c)) {
-        for (const z of ['left', 'right']) for (let i = 0; i <= rw[z].length; i++) ops.push(['place', { u: c.u, z, i }]);
-        ops.push(['place', { u: c.u, z: 'bag', i: rw.bag.length }]);
-        for (const o of all) if (o !== c && isB(o) && o.id === c.id && o.lv === c.lv && c.lv < 3) for (const e of [o.e, c.e, [c.e[0], o.e[1]], [o.e[0], c.e[1]]]) ops.push(['merge', { u: c.u, v: o.u, e: e.slice() }]);
-      } else {   // 招式：換、插進左鍵排、拿回備用區（帶幾張照分數決定）
-        for (const o of all) if (o !== c && !isB(o)) ops.push(['swap', { u: c.u, v: o.u }]);
-        for (let i = 0; i <= rw.left.length; i++) ops.push(['place', { u: c.u, z: 'left', i }]);
-        ops.push(['place', { u: c.u, z: 'bag', i: rw.bag.length }]);
-      }
+      if (isB(c)) { for (const m of ms) ops.push(['place', { u: c.u, on: m.u }]); ops.push(['place', { u: c.u, z: 'right' }], ['place', { u: c.u, z: 'bag' }]); for (const o of all) if (o !== c && isB(o) && o.id === c.id && o.lv === c.lv && c.lv < 3) ops.push(['merge', { u: c.u, v: o.u }]); }
+      else { for (const o of all) if (o !== c && !isB(o)) ops.push(['swap', { u: c.u, v: o.u }]); rw.left.forEach((x, i) => { if (!isB(x)) ops.push(['place', { u: c.u, z: 'left', i }]); }); ops.push(['place', { u: c.u, z: 'left', i: rw.left.length }], ['place', { u: c.u, z: 'bag' }]); }
     }
     return ops;
   }
   // 排：每次試全部的放法，有變強就照做再重試（最多 12 次）
   function barrange(slot, style, rw = Run.rows[slot]) {
-    if (!FIN) return climb(slot, style, rw);
     // 一次只換一張排不出長串：每個顏色先試「手上那色全部排在一起」（其他的照舊放後面），跟現在的排法比，最好的再慢慢改
     const col = V('CARD_COL'), starts = [rw], G0 = V('finGroups')(rw.left), pool = rw.bag.filter(c => !isB(c));
     for (const c of COLS) {
@@ -129,17 +115,13 @@ function makeBuild(G, mode, color) {
       if (!O.pick(slot, { n: 0, c })) O.pick(slot, { n: 0, c: -1 });
     } };
     picks(); O.cell(slot);
-    const dyeBest = () => { let b = null; const rw = Run.rows[slot]; for (const z of ROWZ) for (const c of rw[z]) for (const s of [0, 1]) for (const col of COLS) { if (c.e[s] === col) continue;
-      const N = Object.assign({}, rw); for (const y of ROWZ) N[y] = rw[y].map(x => (x === c ? Object.assign({}, x, { e: s ? [x.e[0], col] : [col, x.e[1]] }) : x));
-      const v = bscore(slot, N, style); if (!b || v > b.v) b = { v, u: c.u, s, col }; } return b; };
-    if (FIN && F.myObj(slot, 'rest')) { if (p.hp < p.maxhp * 0.5) O.rest(slot, { v: 'heal' }); else { O.rest(slot, { v: 'boost' }); picks(); } }
-    if (F.myObj(slot, 'rest')) { const d = p.hp >= p.maxhp * 0.5 && dyeBest(); if (d && d.v > bscore(slot, Run.rows[slot], style) * 1.01) O.rest(slot, { v: 'dye', u: d.u, s: d.s, col: d.col }); else O.rest(slot, { v: 'heal' }); }
+    if (F.myObj(slot, 'rest')) { if (p.hp < p.maxhp * 0.5) O.rest(slot, { v: 'heal' }); else { O.rest(slot, { v: 'boost' }); picks(); } }
     if (r.kind === 'shop') {
       const S = Run.shops[r.id];
       S.wares.forEach((it, w) => { if (it && it.k === 'potion' && p.hp < p.maxhp * 0.7 && F.canBuy(slot, it)) O.buy(slot, { w }); });
       for (let k = 0; k < 8; k++) {
         const v0 = barrange(slot, style).v, can = [], put = (v, cost, run) => { if (v > v0 * 1.005) can.push({ v: (v - v0) / cost, run }); };
-        S.goods[slot].forEach((it, g) => { if (!it || !F.canBuy(slot, it)) return; if (it.k === 'boost') put(barrange(slot, style, withBag(Run.rows[slot], it.c)).v, it.cost, () => O.buy(slot, { g })); else if (it.k === 'dye') { const d = dyeBest(); if (d) put(d.v, it.cost, () => O.buy(slot, { g, u: d.u, s: d.s, col: d.col })); } });
+        S.goods[slot].forEach((it, g) => { if (!it || !F.canBuy(slot, it)) return; put(barrange(slot, style, withBag(Run.rows[slot], it.c)).v, it.cost, () => O.buy(slot, { g })); });
         S.cards[slot].forEach((it, n) => { if (it && F.canBuy(slot, it)) put(barrange(slot, style, withBag(Run.rows[slot], it.c)).v, it.cost, () => O.buy(slot, { n })); });
         S.wares.forEach((it, w) => { if (it && it.k === 'relic' && F.canBuy(slot, it)) put(v0 * 1.06, it.cost, () => O.buy(slot, { w })); });
         const b = top(can); if (!b || !b.run()) break;
@@ -151,16 +133,15 @@ function makeBuild(G, mode, color) {
     O.open(slot);
     for (let k = 0; k < 40 && Run.offers[slot].length; k++) { const L = Run.offers[slot][0].list || [0]; if (!O.pick(slot, { n: 0, c: Math.floor(Math.random() * L.length) })) O.pick(slot, { n: 0, c: -1 }); }
     O.cell(slot);
-    const dye = () => { const rw = Run.rows[slot], c = any([...rw.left, ...rw.right, ...rw.bag]); return c ? { u: c.u, s: any([0, 1]), col: any(COLS) } : null; };
-    if (F.myObj(slot, 'rest')) { if (p.hp < p.maxhp * 0.5 || Math.random() < 0.5 || !O.rest(slot, FIN ? { v: 'boost' } : Object.assign({ v: 'dye' }, dye()))) O.rest(slot, { v: 'heal' }); }
-    if (r.kind === 'shop') { const S = Run.shops[r.id]; for (let k = 0; k < 8; k++) { const L = [...S.wares.map((it, w) => [it, { w }]), ...S.cards[slot].map((it, n) => [it, { n }]), ...S.goods[slot].map((it, g) => [it, { g }])].filter(([it]) => it && F.canBuy(slot, it)); if (!L.length) break; const [it, op] = any(L); O.buy(slot, Object.assign(op, it.k === 'dye' ? dye() : null)); } }
+    if (F.myObj(slot, 'rest')) { if (p.hp < p.maxhp * 0.5 || Math.random() < 0.5 || !O.rest(slot, { v: 'boost' })) O.rest(slot, { v: 'heal' }); }
+    if (r.kind === 'shop') { const S = Run.shops[r.id]; for (let k = 0; k < 8; k++) { const L = [...S.wares.map((it, w) => [it, { w }]), ...S.cards[slot].map((it, n) => [it, { n }]), ...S.goods[slot].map((it, g) => [it, { g }])].filter(([it]) => it && F.canBuy(slot, it)); if (!L.length) break; const [, op] = any(L); O.buy(slot, op); } }
     // 備用區的牌隨便放：強化插到左右鍵排隨便一個位置，招式三分之一跟左鍵排的換、三分之一插進左鍵排；同名同級隨便合
     const rw = () => Run.rows[slot];
     for (const c of rw().bag.slice()) {
       if (isB(c)) { const z = Math.random() < 0.75 ? 'left' : 'right'; O.place(slot, { u: c.u, z, i: Math.floor(Math.random() * (rw()[z].length + 1)) }); }
       else { const k = Math.random(), m = any(rw().left.filter(x => !isB(x))); if (k < 1 / 3 && m) O.swap(slot, { u: c.u, v: m.u }); else if (k < 2 / 3) O.place(slot, { u: c.u, z: 'left', i: Math.floor(Math.random() * (rw().left.length + 1)) }); }
     }
-    for (const a of [...rw().left, ...rw().right].filter(isB)) { const b = [...rw().left, ...rw().right, ...rw().bag].find(x => x !== a && isB(x) && x.id === a.id && x.lv === a.lv && a.lv < 3); if (b && Math.random() < 0.5) O.merge(slot, { u: b.u, v: a.u, e: a.e.slice() }); }
+    for (const a of [...rw().left, ...rw().right].filter(isB)) { const b = [...rw().left, ...rw().right, ...rw().bag].find(x => x !== a && isB(x) && x.id === a.id && x.lv === a.lv && a.lv < 3); if (b && Math.random() < 0.5) O.merge(slot, { u: b.u, v: a.u }); }
   }
   const play = { good: (s, p, r) => boostGood(s, p, r, 'good'), rmb: (s, p, r) => boostGood(s, p, r, 'rmb'), random: boostRandom }[mode];
   if (!play) throw new Error(`--build 只有 good、random、rmb（給的是 ${mode}）`);

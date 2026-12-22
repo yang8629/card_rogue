@@ -38,7 +38,7 @@ await p.evaluate(() => { const e = put('butcher', 90); daze(e); step(60); hitEne
 await cell('縫屍屠夫剩一半＋兩個字條', o => Math.abs(o.firm - 1.5) < 0.1);
 await p.evaluate(() => { const e = put('horn', 90); daze(e); e.cd = 99; step(90); Object.assign(e, { st: 'rec', t: 0 }); step(6); });
 await cell('巨角甲蟲在喘', o => o.st === 'rec' && o.firm > 0 && !(o.stun > 0));
-const n = await p.evaluate(() => { Run.rows[1].left = [Object.assign(makeCard('bash'), { e: ['R', 'R'] })]; syncDeck(1); daze(put('butcher', 62)); step(60); const s = R.toScreen(__e.x, __e.y); Input.mx = s.x; Input.my = s.y;
+const n = await p.evaluate(() => { Run.rows[1].left = [makeCard('bash')]; syncDeck(1); daze(put('butcher', 62)); step(60); const s = R.toScreen(__e.x, __e.y); Input.mx = s.x; Input.my = s.y;
   for (let i = 0; i < 60; i++) { Input.lmb = i < 3; if (i < 3) Input.lmbQ = true; step(1); if (steadyHit.has(__e.id)) { step(2); Input.lmb = false; return i; } } return -1; });
 if (n < 0) bad.push('盾擊沒打到'); await cell('盾擊到那一下', o => o.hit != null && o.hit < 0.1 && !(o.stun > 0));
 await p.setViewport({ width: 4 * 466, height: 400 });

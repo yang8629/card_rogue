@@ -54,7 +54,7 @@ if (want.includes('fx')) {   // 每個角色基本牌、重擊、右鍵、怪打
       const L = [], r = Run.rooms.find(x => x.kind === 'fight'); go(r, A.w / 2, A.h / 2); step(120); terrain().obs[r.id] = []; W.pending = []; const c = roomMid(r), C = CHARS[me.char];
       const ids = [C.basic, C.pool.find(i => (CARDS[i].tr || []).includes('heavy')), C.pool.find(i => CARDS[i].shape === 'circle'), C.pool.find(i => CARDS[i].shape === 'line' && i !== C.basic), C.pool.find(i => CARDS[i].shape === 'fly'), C.pool.find(i => CARDS[i].mode === 'hold')].filter((x, i, a) => x && a.indexOf(x) === i);
       for (const id of ids.concat('quake', 'rmb')) {
-        Run.rows[1].left = [Object.assign(makeCard(id === 'quake' || id === 'rmb' ? C.basic : id), { e: [END_COLS[0], END_COLS[0]] })].concat(id === 'quake' ? [Object.assign(makeBoost('quake', 2), { e: [END_COLS[0], END_COLS[0]] })] : []); syncDeck(1); resetPile(me); W.enemies = []; W.lobs = []; W.zones = []; W.stones = []; Fx.reset();
+        Run.rows[1].left = [makeCard(id === 'quake' || id === 'rmb' ? C.basic : id)].concat(id === 'quake' ? [makeBoost('quake', 2)] : []); syncDeck(1); resetPile(me); W.enemies = []; W.lobs = []; W.zones = []; W.stones = []; Fx.reset();
         Object.assign(me, { x: c.x, y: c.y, act: null, later: [], lcd: 0, cd: 0, hitStop: 0, armor: 12, recast: null, vx: 0, vy: 0 }); R.cam = null; foe('mite', 70, 0); foe('mite', 100, 44); step(3);
         const n0 = L.length; let on = -1;
         for (let i = 0; i < 150 && L.length < n0 + 6; i++) { const s = R.toScreen(me.x + 100, me.y); Input.mx = s.x; Input.my = s.y; if (id === 'rmb') { if (!i) { me.aim = 0; me.aimX = me.x + 80; me.aimY = me.y; startRmb(me, me.x + 80, me.y); } } else Input.lmb = Input.down = i < 40 || !!(me.act && me.act.kind === 'hold'); if (id !== 'rmb' && !i) { me.aim = 0; me.aimX = me.x + 100; me.aimY = me.y; startCard(me); } step(); Fx.shake = 0; if (on < 0 && (Fx.anims.length || me.act)) on = 0; if (on >= 0 && on++ % (id === 'quake' ? 4 : (me.act && me.act.kind === 'hold') ? 9 : 4) === 0) L.push(cut(300, 230, 30, 0)); }
@@ -97,7 +97,7 @@ if (want.includes('dash')) {   // 衝刺：往右、左上（面向右）、下�
 if (want.includes('perf')) {
   const p = await open('blade'); const o = await p.evaluate(() => {
     const r = Run.rooms.find(x => x.kind === 'fight'); go(r, A.w / 2, A.h / 2); step(120); W.pending = []; W.stepOn = true; W.stepT = -1e9; const chs = ['blade', 'great', 'guard', 'gunner'];
-    chs.forEach((ch, i) => { const s = i + 1; if (i) { const q = Object.assign({}, me, { slot: s, name: ch, char: ch, x: me.x + (i % 2 ? 90 : -60), y: me.y + (i > 1 ? 80 : -60) }); W.players.push(q); Run.chars[s] = ch; Run.rows[s] = JSON.parse(JSON.stringify(Run.rows[1])); } Run.rows[s].left = [0, 1].map(() => Object.assign(makeCard(CHARS[ch].basic), { e: [END_COLS[0], END_COLS[0]] })); syncDeck(s); });
+    chs.forEach((ch, i) => { const s = i + 1; if (i) { const q = Object.assign({}, me, { slot: s, name: ch, char: ch, x: me.x + (i % 2 ? 90 : -60), y: me.y + (i > 1 ? 80 : -60) }); W.players.push(q); Run.chars[s] = ch; Run.rows[s] = JSON.parse(JSON.stringify(Run.rows[1])); } Run.rows[s].left = [0, 1].map(() => makeCard(CHARS[ch].basic)); syncDeck(s); });
     W.enemies = []; for (let i = 0; i < 20; i++) foe(i % 3 ? 'mite' : 'shield', Math.cos(i) * (60 + i * 8), Math.sin(i) * (60 + i * 8), i % 5 ? {} : { frozen: 9 }); W.zones.push({ id: nid(), slot: 1, r: 110, t: 0, life: 99, x: me.x, y: me.y });
     const T = []; let made = 0, used = 0;
     for (let i = 0; i < 420; i++) {

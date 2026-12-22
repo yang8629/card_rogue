@@ -1,4 +1,4 @@
-// 同色連成一串的畫面截圖（tests/out/fin_*.png）：真的 Chrome 打開 CFG.FINISH.on，真的用滑鼠拖牌、按左鍵出招
+// 同色連成一串的畫面截圖（tests/out/fin_*.png）：真的 Chrome，真的用滑鼠拖牌、按左鍵出招
 //   deck 牌組　drag_* 拖牌預覽（接上、斷開、強化、滿了）　offer／offerb 三選一　rest 休息　fight_* 戰鬥中（打到一半、最後一張、斷了）　fin_* 每種收尾（出手、打中）
 //   每張同時檢查數字和字對不對，不對就列出來
 //   node finish_shot.mjs [deck,offer,fight]
@@ -16,10 +16,9 @@ let p;
 async function open(ch = 'blade') {
   p = await browser.newPage(); p.on('pageerror', e => errors.push(String(e.stack || e)));
   await p.goto(pathToFileURL(path.join(here, '..', 'index.html')).href); await wait(700);
-  await p.evaluate(() => { CFG.FINISH.on = 1; });
   for (const s of ['#title', '#solo', `[data-char="${ch}"]`, '#go']) { await p.evaluate(s => document.querySelector(s).click(), s); await wait(300); }
   await wait(800);
-  await p.evaluate(() => { window.ROW = s => { const L = s.split(' ').flatMap(x => { const [id, ...b] = x.split('+'); return [Object.assign(makeCard(id), { e: ['-', '-'] }), ...b.map(q => makeBoost(q.split('@')[0], +q.split('@')[1]))]; }); Run.rows[1].left = L; syncDeck(1); resetPile(playerBySlot(1)); return L; }; });
+  await p.evaluate(() => { window.ROW = s => { const L = s.split(' ').flatMap(x => { const [id, ...b] = x.split('+'); return [makeCard(id), ...b.map(q => makeBoost(q.split('@')[0], +q.split('@')[1]))]; }); Run.rows[1].left = L; syncDeck(1); resetPile(playerBySlot(1)); return L; }; });
 }
 const shot = (name, clip) => p.screenshot({ path: path.join(OUT, `fin_${name}.png`), clip });
 const box = s => p.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }, s);
@@ -33,7 +32,7 @@ if (want.includes('deck')) {
   await p.keyboard.press('Tab'); await wait(500);
   const B = await box('#panel .ov-bag'), clip = { x: B.x, y: B.y, width: Math.min(B.width, 1440 - B.x), height: Math.min(B.height, 620) };
   await shot('deck', clip);
-  const T = await text('#panel .qfin'); ok('牌組：收尾牌子', T.length === 2 && T[0].includes('砸 55%') && T[1].includes('衝 25%'), T.join('｜'));
+  const T = await text('#panel .qfin'); ok('牌組：收尾牌子', T.length === 2 && T[0].includes('砸 40%') && T[1].includes('衝 25%'), T.join('｜'));
   ok('牌組：差一張的寫還要幾張', (await text('#panel .need')).join() === '再 1 張黃 → 掃 25%', (await text('#panel .need')).join());
   ok('牌組：沒有左右色條', await p.evaluate(() => !document.querySelector('#panel .bc .be')));
   const at = async (sel, n = 0, fx = 0.5, fy = 0.4) => p.evaluate((sel, n, fx, fy) => { const r = document.querySelectorAll(sel)[n].getBoundingClientRect(); return [r.x + r.width * fx, r.y + r.height * fy]; }, sel, n, fx, fy);
@@ -45,7 +44,7 @@ if (want.includes('deck')) {
   };
   const L = '#panel [data-zone="left"] .bc', G = '#panel .bbag .bc';
   let s = await drag(await at(G, 0), await at(L, 6, 0.95), 'join'); ok('拖牌：接上寫變好', s === '黃串 1→2 張・掃 0→25%', s);
-  s = await drag(await at(L, 4), await at(L, 1, 0.05), 'cut'); ok('拖牌：斷開寫變差', s.includes('紅串斷成') && s.includes('砸 55%→35%'), s);
+  s = await drag(await at(L, 4), await at(L, 1, 0.05), 'cut'); ok('拖牌：斷開寫變差', s.includes('紅串斷成') && s.includes('砸 40%→25%'), s);
   s = await drag(await at(G, 2), await at(L, 2), 'boost'); ok('拖強化：串尾寫收尾也吃到', s === '插在 上挑・紅串最後一張：砸也吃到', s);
   s = await drag(await at(G, 2), await at(L, 0)); ok('拖強化：串中間寫收尾吃不到', s.includes('收尾吃不到'), s);
   s = await drag(await at(G, 2), await at('#panel .bbag .bcards', 0, 0.9, 0.5)); ok('拖強化：放回備用', s === '放回備用', s);
@@ -69,12 +68,12 @@ if (want.includes('deck')) {
 if (want.includes('offer')) {
   await p.evaluate(() => { ROW('storm zap+vuln@1 upper+quake@2 dagger pounce chasecut+fast@1 whirl'); Run.offers[1] = [{ k: 'card', list: ['arcslash', 'parry', 'toss'].map(makeCard) }]; Run.changed(); RoomUI.open(null); }); await wait(600);
   await shot('offer', { x: 0, y: 0, width: 1440, height: 760 }); const T = await text('#panel .otag');
-  ok('三選一：石板寫接上會怎樣', T[0] === '接上你的紅串 → 4 張 砸 55%→75%' && T[1] === '接上你的藍串 → 3 張 衝 25%→40%' && T[2].startsWith('跟 迴旋 連成新的一串'), T.join('｜'));
+  ok('三選一：石板寫接上會怎樣', T[0] === '接上你的紅串 → 4 張 砸 40%→55%' && T[1] === '接上你的藍串 → 3 張 衝 25%→40%' && T[2].startsWith('跟 迴旋 連成新的一串'), T.join('｜'));
   await p.evaluate(() => { ROW('zap zap dagger pounce chasecut'); Run.rows[1].bag = []; Run.offers[1] = [{ k: 'card', list: ['dagger', 'chasecut', 'zap'].map(makeCard) }]; Run.changed(); }); await wait(400); await shot('offeraa', { x: 0, y: 0, width: 1440, height: 760 }); const T2 = await text('#panel .otag');
   ok('三選一：連放那行', T2[0].includes('跟你的 短刀 排一起 → 第 2 張多一下') && T2[1].includes('接上你的藍串') && T2[1].includes('第 2 張多一下') && T2[2].includes('第 3 張變大招'), T2.join('｜'));
   await p.evaluate(() => { Run.offers[1] = [{ k: 'boost', list: ['again', 'big', 'fly'].map(id => makeBoost(id, 1)) }]; Run.changed(); }); await wait(300); await shot('offerb', { x: 0, y: 0, width: 720, height: 760 });
   await p.evaluate(() => { Run.offers[1] = []; const r = Run.rooms.find(x => x.kind === 'rest'), s = Run.rooms.find(x => x.kind === 'shop'); if (r) enterRoom(playerBySlot(1), r.id, null); RoomUI.open('rest'); }); await wait(400); await shot('rest', { x: 0, y: 0, width: 720, height: 760 });
-  await p.evaluate(() => { const s = Run.rooms.find(x => x.kind === 'shop'); if (s) { Run.shops[s.id] = Run.shops[s.id] || makeShop(); if (Run.shops[s.id].goods[1].some(x => x && x.k === 'dye')) Run.shops[s.id] = makeShop(); enterRoom(playerBySlot(1), s.id, null); Run.gold[1] = 300; RoomUI.open('shop'); } }); await wait(400); await shot('shop', { x: 0, y: 0, width: 720, height: 760 });
+  await p.evaluate(() => { const s = Run.rooms.find(x => x.kind === 'shop'); if (s) { Run.shops[s.id] = Run.shops[s.id] || makeShop(); enterRoom(playerBySlot(1), s.id, null); Run.gold[1] = 300; RoomUI.open('shop'); } }); await wait(400); await shot('shop', { x: 0, y: 0, width: 720, height: 760 });
 }
 if (want.includes('fight')) {
   const prep = async ch => { await open(ch); await p.evaluate(() => {

@@ -27,7 +27,7 @@ await p.evaluate(() => {
   window.clear = () => { PFX.reset(); Fx.reset(); W.enemies = []; W.eb = []; W.tele = []; W.lobs = []; Object.assign(me, { x: c.x, y: c.y, act: null, later: [], cd: 0, hitStop: 0, inv: 999, vx: 0, vy: 0 }); R.cam = null; };
   window.put = (type, d, a = 0) => { clear(); const e = window.__e = spawnEnemy(type, me.x + d, me.y); Object.assign(e, { maxhp: 1e5, hp: 1e5, spawnT: 0, a }); ENEMIES[type].speed = 0; ENEMIES[type].dmg = 0; if (ENEMIES[type].turn) ENEMIES[type].turn = ENEMIES[type].atkTurn = 0; step(3); return e; };
   // 真的出這張牌，推到打中那一幀
-  window.swing = id => { Run.rows[1].left = [Object.assign(makeCard(id), { e: ['R', 'R'] })]; syncDeck(1); const s = R.toScreen(__e.x, __e.y); Input.mx = s.x; Input.my = s.y;
+  window.swing = id => { Run.rows[1].left = [makeCard(id)]; syncDeck(1); const s = R.toScreen(__e.x, __e.y); Input.mx = s.x; Input.my = s.y;
     for (let i = 0; i < 90; i++) { if (!me.act) Input.lmbQ = Input.lmb = true; else Input.lmb = false; step(1); if (Feel.of(__e).hitAt === Feel.t || Feel.t - Feel.of(__e).hitAt < 0.02) { Input.lmb = false; return i; } } return -1; };
   window.until = (f, n = 200) => { for (let i = 0; i < n; i++) { if (f()) return i; step(1); } return -1; };
   window.look = () => { const e = window.__e, P = e.type === 'boss' ? Feel.bossPose(e) : Feel.pose(e), s = Feel.of(e); return { ago: +(Feel.t - s.hitAt).toFixed(3), up: P.up, mid: P.mid, sink: P.sink, eye: +P.eye.toFixed(2), stun: +(e.stun || 0).toFixed(2), bits: Feel.bits.length, dust: Feel.dust.length, ghosts: s.ghosts.filter(g => Feel.t - g.t >= FEEL.ghost.gap).length }; };

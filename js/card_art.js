@@ -140,7 +140,7 @@ const ART_POISON = ['#33402a', '#8cf06a'];
 const ART_HERO = { blade: '#B48CFF', great: '#FF8A3D', guard: '#A8C0D8', medic: '#FFE9A0', digger: '#D09A64', alch: '#8CF06A', gunner: '#8FD8FF' };
 let artOwner = null;
 function artBodyCol(id) {
-  if (!artOwner) { artOwner = {}; for (const ch of CHAR_IDS) for (const k of CHARS[ch].pool.concat(CHARS[ch].start.map(s => s[0]))) artOwner[k] = artOwner[k] || ch; }
+  if (!artOwner) { artOwner = {}; for (const ch of CHAR_IDS) for (const k of CHARS[ch].pool.concat(CHARS[ch].start)) artOwner[k] = artOwner[k] || ch; }
   const hex = ART_HERO[artOwner[id]]; if (!hex) return '#8c7a68';
   const n = parseInt(hex.slice(1), 16), m = (v, b) => Math.round(v * 0.55 + b * 0.45);
   return `rgb(${m(n >> 16, 0x2c)},${m((n >> 8) & 255, 0x25)},${m(n & 255, 0x1f)})`;
@@ -514,21 +514,6 @@ const PX_PICK3 = [
   'SKXKS..WWWWW..SKXKS',
   'SKKKS.........SKKKS',
   'SSSSS.........SSSSS'];
-// 染一邊：一張牌的側面，右端三段紅藍黃、上面一滴
-const PX_DYE = [
-  '..........YY.',
-  '.........YYYY',
-  '..........YY.',
-  'SSSSSSSSSRR..',
-  'SKKKKKKKSRR..',
-  'SKKKKKKKSRR..',
-  'SKKKKKKKSBB..',
-  'SKKKKKKKSBB..',
-  'SKKKKKKKSBB..',
-  'SKKKKKKKSYY..',
-  'SKKKKKKKSYY..',
-  'SSSSSSSSSYY..'];
-
 // 字串 → 畫布（ol：外面加 1 格黑邊）
 function pxCanvas(rows, ol = true) {
   const w = rows[0].length, h = rows.length, o = ol ? 1 : 0, cv = Object.assign(document.createElement('canvas'), { width: w + o * 2, height: h + o * 2 }), q = cv.getContext('2d');

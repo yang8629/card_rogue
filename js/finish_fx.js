@@ -96,7 +96,6 @@ const FinFx = {
     for (const g of this.glows) g.t += dt; this.glows = this.glows.filter(g => g.t < 0.35);
     for (const [k, v] of this.flat) if (v < this.t) this.flat.delete(k);
     this.carry.clear();
-    if (!finOn()) return;
     for (const an of Fx.anims) this.step(an);
     // 集氣：手上一團火光，跟著人走，放開就收
     const on = W.players.find(p => { const pr = !p.gone && !p.down && prepOf(p, p.slot === Net.mySlot); return pr && pr.fin && pr.m === 'hold'; });

@@ -63,7 +63,7 @@
   .m-head { left: 48px; top: 36px; display: flex; gap: 18px; align-items: baseline; } .m-head b { font-family: "Noto Serif TC", serif; font-size: 34px; letter-spacing: 6px; color: #f3e6cc; } .m-head span { font-size: 16px; color: #9e9287; }
   .m-name { right: 48px; top: 30px; display: flex; gap: 12px; align-items: center; font-weight: 700; color: #ece0d6; } .m-name input { width: 200px; }
   .m-ledge { left: 160px; right: 160px; top: 672px; height: 26px; background: linear-gradient(180deg, #4a3a2c, #2a2018); box-shadow: inset 0 2px 0 #5e4b39, 0 30px 60px #000; }
-  .m-cards { left: 0; right: 0; top: 242px; display: flex; justify-content: center; }   /* 兩種玩法是兩張接上的牌（藍接藍） */
+  .m-cards { left: 0; right: 0; top: 242px; display: flex; justify-content: center; }   /* 兩種玩法是兩張同色的牌（藍連藍） */
   .mcard { position: relative; width: 300px; height: 430px; text-align: center; color: #ece0d6; background: linear-gradient(180deg, #31261d, #1c150f); box-shadow: inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c, 0 20px 36px #000; }
   .mcard.on { box-shadow: inset 0 0 0 3px var(--gold), 0 20px 36px #000; } .mcard.multi { width: 340px; } .mcard > i { width: 12px; }
   .mcard .num { position: absolute; left: 32px; top: 20px; font-family: "Noto Serif TC", serif; font-size: 28px; font-weight: 900; color: #9e9287; } .mcard.on .num { color: var(--gold); }
@@ -206,35 +206,7 @@
   .card.h { width: 100%; padding: 6px; gap: 4px; --cut: 9px; }
   .card.h .c-name { font-size: 16px; letter-spacing: 1px; } .card.h .c-dmg { font-size: 13px; height: 21px; }
   .card.h .tr { font-size: 10px; padding: 0 4px 0 2px; } .card.h .tr img { width: 16px; height: 16px; }
-  /* 骨牌接法：牌左右兩側的色邊＝那一端的顏色，中間刻半顆寶石凹槽；牌組裡接上的兩張中間一條直的同色接縫＋一顆接合寶石（兩個半顆合成），沒接上的那端暗掉 */
   .card, .card.h, .card.l { padding-left: 13px; padding-right: 13px; } .card.s { padding-left: 10px; padding-right: 10px; }
-  .card .ce { position: absolute; top: 0; bottom: 0; width: 8px; z-index: 2; background: var(--st); }
-  .card .ce.l { left: 0; box-shadow: inset -1.5px 0 0 #1a110a, inset -2.5px 0 0 rgba(240,200,130,.35); }
-  .card .ce.r { right: 0; box-shadow: inset 1.5px 0 0 #1a110a, inset 2.5px 0 0 rgba(240,200,130,.35); }
-  .card .ce.off { filter: saturate(.7) brightness(.6); }
-  /* 孔（步驟 3）：貼在色條內側、上下在牌圖正中間；小牌 20、大牌 32（js/card_art.js 畫）。亮／暗兩張圖跟著前面色條的 on／off 換 */
-  .card .sock { position: absolute; top: 66px; z-index: 3; transform: translateY(-50%); line-height: 0; } .card.m .sock { top: 74px; } .card.l .sock { top: 100px; } .card .sock.l { left: 8px; } .card .sock.r { right: 8px; }
-  .card .sock img { display: block; image-rendering: pixelated; } .card .ce.off + .sock .on, .card .ce:not(.off) + .sock .off { display: none; }
-  .card .sock.has { cursor: grab; } .card .sock.lift { opacity: .3; }
-  body.gemdrag .card .sock { animation: sockfl .6s steps(3) infinite alternate; }   /* 拿著寶石：所有孔一階一階閃燭光金 */
-  @keyframes sockfl { from { filter: none; } to { filter: drop-shadow(1px 0 0 #ffd84d) drop-shadow(-1px 0 0 #ffd84d) drop-shadow(0 1px 0 #ffd84d) drop-shadow(0 -1px 0 #ffd84d); } }
-  body.gemdrag .card .sock.hov { animation: none; filter: drop-shadow(3px 0 0 #ffd84d) drop-shadow(-3px 0 0 #ffd84d) drop-shadow(0 3px 0 #ffd84d) drop-shadow(0 -3px 0 #ffd84d); }   /* 滑過的孔：外面 3px 燭光金 */
-  /* 敲碎選一頭：兩端（含空白頭）亮燭光金框；剛染色的那頭色條從牌邊往裡三階填上 */
-  .hand-row.smashing .card .ce { box-shadow: inset 0 0 0 2px #ffd84d; cursor: pointer; } .hand-row.smashing .card .sock { cursor: pointer; }
-  .card .ce.l.dye { animation: dyeL .3s steps(3); } .card .ce.r.dye { animation: dyeR .3s steps(3); }
-  @keyframes dyeL { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } } @keyframes dyeR { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
-  .slotw .cj { position: absolute; top: 22px; bottom: 33px; right: -17px; width: 34px; z-index: 4; pointer-events: none; }
-  .slotw .cj::before { content: ''; position: absolute; left: 9px; width: 16px; top: 0; bottom: 0; background: var(--st); box-shadow: inset 1.5px 0 0 #1a110a, inset -1.5px 0 0 #1a110a; }   /* 兩條色條併成一條平塗色柱，蓋住兩張牌之間的細縫 */
-  .slotw .cj .bridge { position: absolute; left: 8px; width: 18px; top: 63px; height: 6px; background: #0a0705; pointer-events: auto; } .slotw .cj .bridge::before { content: ''; position: absolute; left: 0; right: 0; top: 1px; height: 4px; background: #f3e6cc; }   /* 骨白橋：橫過色柱連起兩邊的孔（.cj 的頂＝牌頂，牌圖中間在 66）＝這條接縫的寶石亮著 */
-  .slotw .cj.wrap, body.dragging .slotw .cj:not(.pre) { display: none; }
-  /* 拖曳中預告：放下去會接上的接縫一階一階變亮（不發光） */
-  .slotw .cj.pre { animation: cjpre .6s steps(3) infinite alternate; }
-  @keyframes cjpre { from { filter: brightness(1); } to { filter: brightness(1.7); } }
-  .slotw .flip { position: absolute; top: 0; right: 4px; height: 18px; padding: 0 6px; font-size: 12px; line-height: 18px; font-weight: 900; color: #cbbfae; background: #2a2018; border: 1px solid #5a4939; cursor: pointer; z-index: 5; }
-  .slotw .flip:hover { color: #fff; border-color: var(--gold); }
-  .tip.lkleg { display: inline-flex; gap: 10px; } .tip.lkleg i { display: inline-flex; align-items: center; gap: 4px; font-style: normal; cursor: help; } .tip.lkleg .lkc { display: inline-block; width: 12px; height: 12px; border: 1px solid #0a0705; }   /* 三種接口色：紅 推進　藍 換位　黃 同時 */
-  .slotw .lapic { position: absolute; right: -14px; top: 50%; width: 16px; height: 16px; margin-top: -18px; z-index: 4; }   /* 打完一輪的小圖示：最後一張右頭旁邊 */
-  .slotw .lapic .pix { display: block; width: 16px; height: 16px; }
   .card[data-pick], .card[data-buy], .card.pickable, .slot .card[data-card] { cursor: pointer; }
   .pick:hover > .card[data-pick], .ware:hover > .card[data-buy]:not(.dis), .slotw:hover > .card.pickable { transform: translateY(-6px);   /* 看外層的滑過：牌上移後滑鼠還在外層裡，不會停在邊緣一直上下跳 */
     box-shadow: inset 0 0 0 2px #9f7f63, inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c; }
@@ -297,7 +269,6 @@
   .gem-in { position: fixed; z-index: 1001; pointer-events: none; transform: translateX(-50%); font-size: 12px; font-weight: 900; color: #0d0a07; background: #f3e6cc; padding: 0 8px; height: 18px; line-height: 18px; }   /* 寶石自動嵌進孔：那張牌上方 0.8 秒 */
   .gem-fly { position: fixed; z-index: 1000; pointer-events: none; image-rendering: pixelated; transition: left .2s ease-out, top .2s ease-out, width .2s, height .2s; }   /* 飛回寶石欄、飛回原位 */
   .gem-bit { position: fixed; z-index: 1000; width: 6px; height: 6px; pointer-events: none; box-shadow: 0 0 0 1px #0a0705; transition: transform .35s steps(4), opacity .35s steps(4); }   /* 敲碎的碎塊 */
-  .card .sock.flash img { filter: brightness(0) invert(1); } .slotw .cj .bridge.flash::before { background: #fff; }   /* 嵌上閃白、橋亮一下 */
   .diff .gpair { display: inline-flex; align-items: center; gap: 6px; } .diff .gpair img { width: 32px; height: 32px; image-rendering: pixelated; } .diff .gpair b { font-size: 15px; color: #f3e6cc; } .diff .gpair img:nth-of-type(3) { margin-right: 6px; }   /* 合成預覽：一排三顆 32×32，＋ → 骨白 15px */
   /* 步驟 5：升級三選一的類型小標、寶石／強化／牌的大卡、強化選牌、商店的商品格、賣寶石 */
   .picks .pick { position: relative; } .picks.lvl .pick { cursor: pointer; }
@@ -369,9 +340,6 @@
   .bc { --cut: 9px; --s: 3px; position: relative; flex: none; height: 128px; box-sizing: border-box; padding: 5px 10px 0; display: flex; flex-direction: column; align-items: stretch; cursor: grab; touch-action: none; text-align: center;
     background: #2b231c; box-shadow: inset 1px 1px 0 #4a3e32, inset -1px -1px 0 #16100c;
     clip-path: polygon(0 var(--cut), var(--s) var(--cut), var(--s) calc(var(--s) * 2), calc(var(--s) * 2) calc(var(--s) * 2), calc(var(--s) * 2) var(--s), var(--cut) var(--s), var(--cut) 0, calc(100% - var(--cut)) 0, calc(100% - var(--cut)) var(--s), calc(100% - var(--s) * 2) var(--s), calc(100% - var(--s) * 2) calc(var(--s) * 2), calc(100% - var(--s)) calc(var(--s) * 2), calc(100% - var(--s)) var(--cut), 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--s)) calc(100% - var(--cut)), calc(100% - var(--s)) calc(100% - var(--s) * 2), calc(100% - var(--s) * 2) calc(100% - var(--s) * 2), calc(100% - var(--s) * 2) calc(100% - var(--s)), calc(100% - var(--cut)) calc(100% - var(--s)), calc(100% - var(--cut)) 100%, var(--cut) 100%, var(--cut) calc(100% - var(--s)), calc(var(--s) * 2) calc(100% - var(--s)), calc(var(--s) * 2) calc(100% - var(--s) * 2), var(--s) calc(100% - var(--s) * 2), var(--s) calc(100% - var(--cut)), 0 calc(100% - var(--cut))); }
-  .bc .be { position: absolute; top: 0; bottom: 0; width: 8px; z-index: 2; background: var(--ec); }
-  .bc .be.l { left: 0; box-shadow: inset -1px 0 0 #1a110a, inset -2px 0 0 rgba(240,200,130,.3); } .bc .be.r { right: 0; box-shadow: inset 1px 0 0 #1a110a, inset 2px 0 0 rgba(240,200,130,.3); }
-  .bc .be.off { filter: saturate(.6) brightness(.55); } .bc .be.blank { background: #1e1813; }
   .bc .nm { font-family: "Noto Serif TC", serif; font-weight: 900; color: #f3e6cc; text-align: center; white-space: nowrap; overflow: hidden; }
   img.px { image-rendering: pixelated; display: block; }
   /* 招式牌 104×128 */
@@ -386,7 +354,7 @@
   .bchip { position: relative; width: 24px; height: 18px; flex: none; background: #16100c; box-shadow: inset 1px 1px 0 #0a0705, inset -1px -1px 0 #3a2e24; }
   .bchip img { position: absolute; left: 1px; top: 2px; width: 14px; height: 14px; }
   .bchip b { position: absolute; right: 2px; bottom: 0; font-size: 10px; line-height: 12px; font-weight: 900; color: #f3e6cc; text-shadow: 1px 1px 0 #0a0705; }
-  .bchip.sh { box-shadow: inset 0 0 0 1px #f3e6cc; } .bchip.sh::after { content: ''; position: absolute; left: 2px; right: 2px; top: -3px; height: 1px; background: repeating-linear-gradient(90deg, #f3e6cc 0 2px, transparent 2px 4px); }
+  
   .bchip.new { box-shadow: inset 0 0 0 1px #ff8a3d; animation: bblink .6s steps(1) infinite alternate; }
   .bchip.gone img, .bchip.gone b { opacity: .3; } .bchip.gone::after { content: ''; position: absolute; left: 3px; right: 3px; top: 8px; height: 2px; background: #9e9287; transform: rotate(-30deg); }
   @keyframes bblink { 50% { box-shadow: inset 0 0 0 1px #0000; } }
@@ -408,11 +376,8 @@
   .bc.r { cursor: default; box-shadow: inset 0 0 0 2px #9f7f63, inset 3px 3px 0 #4a3e32; }
   .bc .dmg img { width: 14px; height: 14px; margin-left: -2px; }
   .bc.r .pin { font-size: 10px; color: #9e9287; }
-  /* 接縫：接上＝塗接口色＋骨白橋；沒接上＝空著 */
   .bj { position: relative; flex: none; width: 8px; height: 128px; }
-  .bj.ok { background: var(--ec); }
-  .bj.ok::after { content: ''; position: absolute; left: -6px; right: -6px; top: 52px; height: 4px; z-index: 3; background: #f3e6cc; box-shadow: 0 0 0 1px #0a0705; }
-  .bj.spot { background: #ffd84d; animation: bblink2 .6s steps(3) infinite alternate; } @keyframes bblink2 { from { opacity: 1; } to { opacity: .25; } }
+  @keyframes bblink2 { from { opacity: 1; } to { opacity: .25; } }
   #bdrop { position: fixed; z-index: 59; display: none; width: 4px; background: #ffd84d; box-shadow: 0 0 0 1px #0a0705; pointer-events: none; }
   /* 狀態 */
   .bc.hov, .bc.lit { box-shadow: inset 0 0 0 2px #f3e6cc; }
@@ -420,26 +385,13 @@
   .bc.mg { box-shadow: inset 0 0 0 3px #ffd84d; } .bc.lift { opacity: .3; }
   .bc.pickable { cursor: pointer; box-shadow: inset 0 0 0 2px #ffd84d; } .bc.sel { box-shadow: inset 0 0 0 3px #ffd84d; }
   .bc .tag { position: absolute; left: 50%; top: 20px; z-index: 5; transform: translateX(-50%); padding: 3px 6px; white-space: nowrap; font-size: 12px; font-weight: 900; line-height: 1.3; text-align: center; color: #0d0a07; background: #ffd84d; box-shadow: 0 0 0 1px #0a0705; }
-  .dyeing .be[data-bend] { cursor: pointer; box-shadow: inset 0 0 0 2px #ffd84d; animation: bblink2 .6s steps(3) infinite alternate; } .dyeing .be.pk { animation: none; box-shadow: inset 0 0 0 3px #ffd84d; }
-  .dye-menu { position: absolute; z-index: 9; display: flex; gap: 6px; padding: 6px 8px; background: #2b231c; box-shadow: inset 1px 1px 0 #4a3e32, inset -1px -1px 0 #16100c, 0 0 0 1px #0a0705; }
   /* 拖著的牌：縮到 75%、畫在滑鼠右上（3px 燭光金框），下面一塊石板寫會怎樣 */
   #bghost { position: fixed; z-index: 60; display: none; pointer-events: none; flex-direction: column; align-items: flex-start; gap: 4px; }
   #bghost .bc { zoom: .75; box-shadow: inset 0 0 0 3px #ffd84d, 0 10px 18px #000a; opacity: 1; }
   #bghost .say { padding: 3px 8px; font-size: 12px; font-weight: 900; white-space: nowrap; background: #2b231c; box-shadow: inset 1px 1px 0 #4a3e32, inset -1px -1px 0 #16100c, 0 0 0 1px #0a0705; color: #ff8a3d; } #bghost .say:empty { display: none; }
   #bghost .say.bad { color: #9e9287; }
-  /* 合成視窗 */
-  .mg-pop { position: absolute; inset: 0; z-index: 50; display: grid; place-items: center; background: #0a070599; }
-  .mg-box { width: 360px; box-sizing: border-box; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; align-items: center; background: #2b231c; box-shadow: inset 1px 1px 0 #4a3e32, inset -1px -1px 0 #16100c, 0 0 0 2px #0a0705, 0 16px 40px #000c; }
-  .mg-box h3 { margin: 0; font: 900 18px "Noto Serif TC", serif; color: #f3e6cc; letter-spacing: 2px; }
-  .mg-eq { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 900; color: #9e9287; } .mg-eq .bc { cursor: default; }
-  .mg-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #9e9287; } .mg-row > span { width: 32px; }
-  .mg-box .btn { padding: 8px 22px; font-size: 15px; } .mg-box .btn.main { font-size: 15px; padding: 8px 22px; }
-  .sw { width: 40px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: #ece0d6; cursor: pointer; }
-  .sw i { width: 36px; height: 24px; background: var(--lc); box-shadow: inset 0 0 0 1px #0a0705; }
-  .sw:hover i { box-shadow: inset 0 0 0 1px #0a0705, 0 0 0 2px #ffd84d; } .sw.on i { box-shadow: inset 0 0 0 1px #0a0705, 0 0 0 2px #0a0705, 0 0 0 4px #ffd84d; } .sw.no { opacity: .4; cursor: default; } .sw.no i { box-shadow: inset 0 0 0 1px #0a0705; }
   /* 三選一的大張強化 192×284 */
   .bc.big { --cut: 12px; --s: 4px; width: 192px; height: 284px; padding: 10px 16px 0; cursor: pointer; }
-  .bc.big .be { width: 12px; }
   .bc.big .kind { align-self: center; padding: 1px 10px; font-size: 12px; font-weight: 900; color: #0d0a07; background: #f3e6cc; }
   .bc.big .lv { margin-top: 12px; height: 12px; gap: 6px; } .bc.big .lv i { width: 12px; height: 12px; }
   .bc.big .med { --c: 10px; width: 120px; height: 120px; margin-top: 12px; } .bc.big .med img { width: 98px; height: 98px; }
@@ -448,10 +400,9 @@
   .bc.big .ln { margin-top: 8px; display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; font-size: 13px; line-height: 18px; text-align: left; padding: 0 6px; }
   .bc.big .ln span { color: #9e9287; } .bc.big .ln b { font-weight: 500; color: #ece0d6; white-space: nowrap; }
   .pick > .bc.big { flex: none; } .pick:hover > .bc.big { transform: translateY(-6px); }
-  /* 商店：招式牌、強化商品格、染一邊；加格台、休息的選項卡 */
+  /* 商店：招式牌、強化商品格；加格台、休息的選項卡 */
   .shopc { cursor: pointer; } .shopc.dis { opacity: .55; cursor: default; }
-  .good .gl { display: flex; align-items: stretch; height: 56px; flex: none; } .good .gl > i { width: 6px; background: var(--ec); } .good .gl .med { --c: 6px; width: 56px; height: 56px; margin: 0; }
-  .good .gl.dye { width: 68px; justify-content: center; align-items: center; } .good .gl img.px { flex: none; }
+  .good .gl { display: flex; align-items: stretch; height: 56px; flex: none; } .good .gl .med { --c: 6px; width: 56px; height: 56px; margin: 0; } .good .gl img.px { flex: none; }
   .good .lvs { display: flex; gap: 3px; margin: 3px 0 2px; }
   .choice .pxbox { height: 72px; display: grid; place-items: center; }
   .cellbar { display: flex; gap: 4px; align-items: center; font-size: 13px; color: #ece0d6; } .cellbar .bcells i { width: 14px; height: 14px; } .cellbar .bcells i.nw { background: #ffd84d; box-shadow: none; animation: bblink2 .6s steps(3) infinite alternate; }
@@ -462,9 +413,7 @@
   .bag { width: 100%; max-width: 1240px; display: flex; flex-direction: column; align-items: center; gap: 14px; } .bag .dim { font-size: 13px; }
   /* 牌組的一格：上面是第幾招；拖曳時左右出現插入線 */
   .slotw { display: flex; flex-direction: column; align-items: center; gap: 4px; position: relative; padding: 0 7px; user-select: none; touch-action: none; }
-  .slotw.lkl { padding-left: 0; } .slotw.lkr { padding-right: 0; }   /* 分開的牌之間有空隙，接上的貼在一起 */
   .slotw .chain { align-self: stretch; position: relative; box-sizing: border-box; height: 9px; margin: 2px 0 18px; background: #f3e6cc; border: 2px solid #0a0705; }   /* 一招的托條，第一張下面寫「一招・N 張」 */
-  .slotw.lkl .chain { border-left: 0; } .slotw.lkr .chain { border-right: 0; }
   .slotw .chain span { position: absolute; left: 0; top: 9px; font-size: 12px; line-height: 16px; font-weight: 900; font-style: normal; color: #f3e6cc; white-space: nowrap; }
   .slotw.drag { cursor: grab; } .slotw img { -webkit-user-drag: none; }
   /* 拿起來的那張：原位留一個虛線空位，牌本身浮在滑鼠上（.drag-ghost） */
@@ -556,7 +505,7 @@
 <div id="title" class="screen"><div class="stage">
   <div class="t-floor"></div>
   <div class="t-door"><i class="t-lamp l"></i><i class="t-lamp r"></i></div>
-  <div class="t-fan"><i class="cback" style="--r:-16deg"><i class="l" data-end="B"></i><i class="r" data-end="Y"></i></i><i class="cback" style="--r:16deg"><i class="l" data-end="R"></i><i class="r" data-end="B"></i></i><div id="titleCard"></div></div>
+  <div class="t-fan"><i class="cback" style="--r:-16deg"><i class="l" data-end="B"></i><i class="r" data-end="B"></i></i><i class="cback" style="--r:16deg"><i class="l" data-end="R"></i><i class="r" data-end="R"></i></i><div id="titleCard"></div></div>
   <div class="t-shade"></div>
   <div class="t-logo"><h1>DECKSTRIKE</h1></div>
   <i class="t-candle l"></i><i class="t-candle r"></i>
@@ -570,13 +519,13 @@
   <label class="m-name">冒險者名字<input id="name" maxlength="10"></label>
   <div class="m-ledge"></div>
   <div class="m-cards">
-    <div class="mcard on"><i class="l" data-end="R"></i><i class="r" data-end="B"></i><span class="num">I</span><b class="mt">單人</b>
+    <div class="mcard on"><i class="l" data-end="B"></i><i class="r" data-end="B"></i><span class="num">I</span><b class="mt">單人</b>
       <p>自己一個人下墓穴，<br>先熟悉自己的牌組</p><button id="solo" class="btn main">開始</button></div>
-    <div class="mcard multi"><i class="l" data-end="B"></i><i class="r" data-end="Y"></i><b class="m-gem" data-end="B"></b><span class="num">II</span><b class="mt">多人遊戲</b>
+    <div class="mcard multi"><i class="l" data-end="B"></i><i class="r" data-end="B"></i><b class="m-gem" data-end="B"></b><span class="num">II</span><b class="mt">多人遊戲</b>
       <div id="mCols" class="m-cols"></div><button id="hostBtn" class="btn">開房間</button>
       <span class="m-or">或輸入朋友給的房號</span><div class="join"><input id="code" maxlength="4" placeholder="房號"><button id="joinBtn" class="btn">加入</button></div></div>
   </div>
-  <div class="m-link">藍 ↔ 藍</div>
+  <div class="m-link">藍＋藍 連成一串</div>
   <div id="menuMsg"></div>
   <div class="m-foot"><button id="codexBtn" class="btn">圖鑑</button><button id="menuSet" class="btn">設定</button><button id="toTitle" class="btn ghost">回標題</button></div>
 </div></div>

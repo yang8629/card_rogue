@@ -1747,10 +1747,10 @@ function drawNextCards(ctx, me) {
     const fc = finColOf(c);   // 招式的顏色（finish.js）；基本牌照舊石板
     ctx.fillStyle = fc ? fc.body : 'rgba(43,35,28,0.92)'; chamferRect(ctx, x, y, w, ah + 6, 5); ctx.fill();
     ctx.strokeStyle = n.big ? col : fc ? fc.col : '#4a3e32'; ctx.lineWidth = n.big || fc ? 2.5 : 1.5; ctx.stroke();
-    if (!i && finOn()) FinUI.pips(ctx, me, c, x, y + ah + 6);
+    if (!i) FinUI.pips(ctx, me, c, x, y + ah + 6);
     if (im.complete) { ctx.imageSmoothingEnabled = false; ctx.drawImage(im, x + 3, y + 3, aw, ah); ctx.imageSmoothingEnabled = true; }
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = col; ctx.fillText(name, x + aw + 7, y + ah / 2 + 3);
-    if (finOn() && aaSpot(me.slot, c.u)) FinUI.aaChip(ctx, x + w / 2, y, AA_NAME[aaSpot(me.slot, c.u)]);
+    if (aaSpot(me.slot, c.u)) FinUI.aaChip(ctx, x + w / 2, y, AA_NAME[aaSpot(me.slot, c.u)]);
     ctx.textBaseline = 'alphabetic'; ctx.globalAlpha = 1;
     x += w + 4;
   });

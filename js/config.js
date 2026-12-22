@@ -36,27 +36,27 @@ const CFG = {
   REVIVE: { r: 70, time: 2.2, hp: 0.4, inv: 1.5 },
   HP_N: [1, 1.5, 3, 4],              // 小怪、精英的血照全隊人數乘幾倍（1～4 人；王的在 BOSSES 的 hp）。三、四人會互相救，跳得比較多
   // 房間裡的蟲：點數 budget＋budgetPer×深度，人越多隻數越多（每多一人 ×perPlayer）；場上最多 perHead×人數 隻，少於就每 gap／人數 秒補一隻（每個人身邊一直有怪）
-  WAVES: { perPlayer: 1.5, budget: 6, budgetPer: 2.2, perHead: 3, gap: 0.4, hpPerDepth: 0.12 },
+  WAVES: { hp: 1.5, perPlayer: 1.5, budget: 6, budgetPer: 2.2, perHead: 3, gap: 0.4, hpPerDepth: 0.12 },
   // 王的招照人數（n＝隊伍人數，單人跟以前一樣）：蟲母連撲 n 次、撲之間收招 pounceGap 秒；橫掃、甩尾的半徑和出招距離每多一人 +rPer；
   //   生蟲隻數 ×(1＋broodPer×(n−1))、能生的上限每多一人 +capPer；連續衝撞至少 chargeMin 次；鑽地第 1 階段最多 burrowMax 次（第 2 階段再 +1）
   BOSS_N: { pounceGap: 0.3, rPer: 40, broodPer: 0.5, capPer: 4, chargeMin: 3, burrowMax: 3 },
   // 牌（cards.js）：看得到後面幾張、停手幾秒回到第一張
   DECK: { preview: 1, reset: 1.5 },
-  // 招式牌＋強化牌（js/cards.js BOOSTS、eatOf）：moves 開局左鍵排帶幾張招式（之後不限張數；CHARS.moves 可以另外寫）；cells 強化格幾格（左右鍵排共用）；eat 一招最多吃幾張、eatRmb 右鍵加上右鍵升級最多幾張
-  //   again 再一次的每一下是幾成傷害、quakeT 裂地幾秒後炸；gap 沒接上的下一招前多停、lapEnd 一輪打完停多久；pullT 吸引在準備動作的幾成時間內吸完
+  // 招式牌＋強化牌（js/cards.js BOOSTS、eatOf）：cells 強化格幾格（左右鍵排共用）；eat 一招最多吃幾張、eatRmb 右鍵加上右鍵升級最多幾張
+  //   again 再一次的每一下是幾成傷害、quakeT 裂地幾秒後炸；gap 換色前多停幾秒（一輪打完停 FINISH.lap）；pullT 吸引在準備動作的幾成時間內吸完
   //   flyV 擊飛的速度、flyStun 飛出去時暈多久、slamStun 撞到時兩邊暈多久
   //   rmbMul：照角色的右鍵傷害倍率，沒寫的 ×1（掘墓人單人量到右鍵只佔傷害 8%，右鍵流排不出來；守墓騎士本來就佔 30%）
   //   burst：掘墓人以外的右鍵，右鍵結束的地方（衝完、撞完、跳完、滾完；引爆、祈禱在自己腳下）照右鍵排的強化炸：r 範圍、dmg 每種右鍵一下多少（再一次、裂地、擊飛照它算）；沒寫的右鍵（鏟起）不炸
   //   est：deckLap 估強化值多少（變大每 +100% 範圍當多打 60%、吸引每 100 當多打 40%、擊飛撞到兩隻當 1.5 倍；只拿來比排法）
   //   右鍵（sim.js rmbSmash）：landR 落地打一圈的基本半徑（變大、裂地照它放大）、hop 再一次每次彈起多久、rmbFly 有擊飛時拋的力道倍率、landPullT 落地吸引幾秒吸完、flipT／flipCd 撬翻王停多久、幾秒一次
-  BOOST: { moves: 4, cells: 3, eat: 3, eatRmb: 6, again: 0.5, rmbMul: { digger: 2 }, quakeT: 0.4, gap: 0.25, lapEnd: 0.3, pullT: 0.8, flyV: 900, flyStun: 0.4, slamStun: 0.6, landR: 35, hop: 0.25, rmbFly: 1.4, landPullT: 0.15, flipT: 1, flipCd: 8, est: { big: 0.6, pull: 0.004, fly: 1.5 },
+  BOOST: { cells: 3, eat: 3, eatRmb: 6, again: 0.5, rmbMul: { digger: 2 }, quakeT: 0.4, gap: 0.25, pullT: 0.8, flyV: 900, flyStun: 0.4, slamStun: 0.6, landR: 35, hop: 0.25, rmbFly: 1.4, landPullT: 0.15, flipT: 1, flipCd: 8, est: { big: 0.6, pull: 0.004, fly: 1.5 },
     burst: { r: 60, dmg: { dashslash: 26, ram: 20, leap: 24, roll: 20, repair: 16, detonate: 20 } } },
-  // 同色連成一串、打完放收尾（js/finish.js）：on 開關；min 幾張算一串（收尾的比例每色一行，在 finish.js FIN_COLS 的 pct：這串每一下打中最痛那隻的傷害加總 × 它）
-  //   dash／dashW 藍衝多遠、多寬；spinR 黃掃半徑；redR 紅砸的半徑（只打最近一隻）；front 最後一下沒打中怪時，打在身前多遠；near 要打的那隻死了，改打離那裡多近的一隻；hp 開著時怪和王的血乘幾倍；aa 同名牌連著放：第 2 張多打一下（part 傷害）、第 3 張範圍 +big 又暈 stun 秒，最多算 max 張；char 開著時的角色傷害倍率（換掉 CFG.CHAR 的 dmg）；finChar 只乘收尾的傷害；kit 每個角色收尾的招牌（finish.js FIN_KIT）：竊影者 shock 帶電幾秒、wave 刀光飛多遠、ret 跳回幾秒；葬劍士 hold 集氣最久幾秒、holdMul 滿了幾倍、leapR／leapStun 落地那圈、vuln；祕術師 aside 推多大力；守墓騎士 pushKb、wallStun、parry 擋幾秒；遊俠 arrow／arrowW 箭多遠多粗、flip 往後翻多遠、chill；神官 hammerR、weak；掘墓人 spade／spadeR 重鏟、outKb；char 開著時的角色傷害倍率（取代下面 CHAR 的 dmg，沒寫的照舊）；lap 排尾接回排頭停幾秒（換色、基本牌照 BOOST.gap）；time 每種收尾的動作時間
-  FINISH: { on: 0, passMax: 0.1, min: 2, dash: 160, dashW: 30, spinR: 110, redR: 50, front: 60, near: 150, lap: 0.5, hp: 1.5, aa: { max: 3, part: 0.5, big: 0.4, stun: 0.3, wind: 0.08, stop: [0.035, 0.09] }, kit: { shock: 5, wave: 160, ret: 0.14, hold: 1, holdMul: 1.6, leapR: 80, leapStun: 0.3, vuln: 3, aside: 200, pushKb: 1200, wallStun: 1, parry: 0.3, parryMul: 1.5, armOut: 0.7, arrow: 400, arrowW: 16, flip: 130, chill: 2, hammerR: 62, weak: 3, spade: 75, spadeR: 60, outKb: 380 }, char: { great: 0.8, blade: 1.25, alch: 0.92, gunner: 0.8, medic: 0.88, guard: 0.9, digger: 0.9 }, finChar: { digger: 0.8 },
+  // 同色連成一串、打完放收尾（js/finish.js）：min 幾張算一串（收尾的比例每色一行，在 finish.js FIN_COLS 的 pct：這串每一下打中最痛那隻的傷害加總 × 它）
+  //   dash／dashW 藍衝多遠、多寬；spinR 黃掃半徑；redR 紅砸的半徑（只打最近一隻）；front 最後一下沒打中怪時，打在身前多遠；near 要打的那隻死了，改打離那裡多近的一隻；aa 同名牌連著放：第 2 張多打一下（part 傷害）、第 3 張範圍 +big 又暈 stun 秒，最多算 max 張；finChar 只乘收尾的傷害；kit 每個角色收尾的招牌（finish.js FIN_KIT）：竊影者 shock 帶電幾秒、wave 刀光飛多遠、ret 跳回幾秒；葬劍士 hold 集氣最久幾秒、holdMul 滿了幾倍、leapR／leapStun 落地那圈、vuln；祕術師 aside 推多大力；守墓騎士 pushKb、wallStun、parry 擋幾秒；遊俠 arrow／arrowW 箭多遠多粗、flip 往後翻多遠、chill；神官 hammerR、weak；掘墓人 spade／spadeR 重鏟、outKb；char 開著時的角色傷害倍率（取代下面 CHAR 的 dmg，沒寫的照舊）；lap 排尾接回排頭停幾秒（換色、基本牌照 BOOST.gap）；time 每種收尾的動作時間
+  FINISH: { passMax: 0.1, min: 2, dash: 160, dashW: 30, spinR: 110, redR: 50, front: 60, near: 150, lap: 0.5, aa: { max: 3, part: 0.5, big: 0.4, stun: 0.3, wind: 0.08, stop: [0.035, 0.09] }, kit: { shock: 5, wave: 160, ret: 0.14, hold: 1, holdMul: 1.6, leapR: 80, leapStun: 0.3, vuln: 3, aside: 200, pushKb: 1200, wallStun: 1, parry: 0.3, parryMul: 1.5, armOut: 0.7, arrow: 400, arrowW: 16, flip: 130, chill: 2, hammerR: 62, weak: 3, spade: 75, spadeR: 60, outKb: 380 }, finChar: { digger: 0.8 },
     time: { R: { hitAt: 0.14, cancel: 0.3, dur: 0.4, hitStop: 0.08 }, B: { hitAt: 0, cancel: 0.2, dur: 0.2, hitStop: 0.05 }, Y: { hitAt: 0.12, cancel: 0.28, dur: 0.38, hitStop: 0.05 } } },
   // 角色倍率（chars.js charDmg／charHp）：dmg 左鍵牌的傷害、毒的層數、引爆每層的傷害（右鍵其他的傷害看 BOOST.rmbMul）；hp 血量上限多多少；沒寫的 ×1／+0
-  CHAR: { alch: { dmg: 1.1, hp: 20 }, blade: { dmg: 1.15 }, great: { dmg: 0.89 } },
+  CHAR: { blade: { dmg: 1.25 }, great: { dmg: 0.8 }, alch: { dmg: 0.92, hp: 20 }, guard: { dmg: 0.9 }, gunner: { dmg: 0.8 }, medic: { dmg: 0.88 }, digger: { dmg: 0.9 } },
   // 連擊（特性）：chainMax 最多存幾層、chainDmg 用掉時每層加幾點傷害
   // 光球：一刀最多掉 orbMax 顆；orbPick 內撿到回 orbHeal（滿血撿不起來）；orbLife 秒消失；一間最多 orbCap 顆
   // 給隊友（接力）：giftR 給多遠內的隊友（連擊一次給 1 層）
@@ -94,7 +94,7 @@ const CFG = {
     potion: { start: 2, max: 3, heal: 0.4 },   // 紅水瓶：開局幾瓶、最多帶幾瓶、一瓶回最大血量的幾成（按 Q）
     xp: { base: 18, grow: 2 },
     // 招式牌＋強化牌（floor.js）：moveEvery 每幾級給招式（其他級給強化）；offer 強化幾選一；shopBoosts／shopMoves 商店每人幾張；price 價錢；sell 賣強化 1／2／3 級
-    boost: { moveEvery: 3, offer: 3, shopBoosts: 3, shopMoves: 1, price: { boost: 25, move: 25, dye: 20 }, sell: [12, 24, 48] },
+    boost: { moveEvery: 3, offer: 3, shopBoosts: 3, shopMoves: 1, price: { boost: 25, move: 25 }, sell: [12, 24, 48] },
     restHeal: 0.5, floorHeal: 0.5, clearRevive: 0.3, doorWait: 2.5, soloWait: 0.4, clearWait: 0.6, endWait: 1.2, intro: 1.2, hall: 240, objR: 110, crackR: 150,
   },
 };

@@ -906,14 +906,14 @@ function pushOutOfEnemies(p) {
 }
 
 // ---------- 一招（自己電腦）：翻一張打出去 ----------
-//   接上的（左鍵排同色相鄰，peekCards 的 link）喘完馬上能出下一招，牌自己的「出完等」先欠著（p.owe）；沒接上、一輪打完才停，欠的一起等
+//   下一張沒換色（peekCards 的 link）喘完馬上能出下一招，牌自己的「出完等」先欠著（p.owe）；換色、一輪打完才停，欠的一起等
 const rooted = p => !!p.act && (p.act.root || (p.act.def && p.act.def.stiff && p.act.kind === 'card' && p.act.t >= p.act.dur - p.act.def.stiff));
 function startCard(p) {
   const nx = drawCard(p);
   if (!nx || !nx.card) return;
   p.idle = 0;
-  const cd = ((moveDef(p, nx.key) || {}).cd || 0) + (p.owe || 0), on = finOn(), stop = stopAfter(nx), pay = stop > 0;
-  p.owe = pay ? 0 : cd; p.lcd = p.lcdMax = pay ? stop + cd : 0; p.cardF = on ? finCard(p, nx.card.u) : 0;
+  const cd = ((moveDef(p, nx.key) || {}).cd || 0) + (p.owe || 0), stop = stopAfter(nx), pay = stop > 0;
+  p.owe = pay ? 0 : cd; p.lcd = p.lcdMax = pay ? stop + cd : 0; p.cardF = finCard(p, nx.card.u);
   const C = p.cstat; C.combos++; C.cards++; if (nx.last) C.laps++;
   startBeat(p, nx.key);
 }

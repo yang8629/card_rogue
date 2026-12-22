@@ -1,6 +1,5 @@
-// DECKSTRIKE · finish.js：同色連成一串，打完放收尾（規則：docs/開發規劃.md「同色連成一串」；數字：CFG.FINISH）。開關 CFG.FINISH.on，關著時這個檔什麼都不改
+// DECKSTRIKE · finish.js：同色連成一串，打完放收尾（規則：docs/開發規劃.md「同色連成一串」；數字：CFG.FINISH）
 //   左鍵排裡連著 min 張以上同色的招式＝一串，最後一張打完自動出收尾：紅砸（前面一隻）、藍衝（一路砍過去、無敵）、黃掃（身邊一圈）
-//   開著時：強化插在招式上＝左鍵排裡緊跟在那張招式後面的強化（每張最多 CFG.BOOST.eat 張），牌左右的顏色 e 不看
 'use strict';
 
 // 顏色表：加一種顏色＝這裡多一行（規則、畫面、統計都照這張表跑）
@@ -89,7 +88,6 @@ const FIN_FX = {
 Object.assign(CARD_FX, FIN_FX);
 const CARD_COL = {};   // 招式 → 顏色；基本牌沒有（不算張數、也不切斷串）
 for (const c in FIN_COLS) for (const id of FIN_COLS[c].ids.split(' ')) CARD_COL[id] = c;
-const finOn = () => !!CFG.FINISH.on;
 const finPct = (n, c) => { const P = FIN_COLS[c].pct; return n < CFG.FINISH.min ? 0 : P[Math.min(n - CFG.FINISH.min, P.length - 1)]; };
 
 // 招式照順序排好 → 串：[{ c 顏色, us: [招式編號…] }]，只列夠長的。排尾不接回排頭
@@ -110,7 +108,6 @@ function finLinks(moves) {
 }
 // 同一招連放（AA，數字 CFG.FINISH.aa）：同名牌連著放，這張是第幾張（從 0 算，滿 max 張重新算）；有沒有顏色都算
 function aaSpot(slot, u) {
-  if (!finOn()) return 0;
   const L = deckOf(slot), i = L.findIndex(c => c.u === u); return i < 0 ? 0 : aaCount(L)[i];
 }
 const aaCount = moves => { let n = 0; return moves.map((c, i) => { n = i && moves[i - 1].id === c.id ? n + 1 : 0; return n % CFG.FINISH.aa.max; }); };   // 一排招式每張是連放的第幾張（畫面用）
@@ -123,7 +120,6 @@ const AA_FX = [null,
 const aaDef = (d, slot, u) => { const F = AA_FX[aaSpot(slot, u)]; return F ? F(d, CFG.FINISH.aa) : d; };
 // 這張招式在哪一串的第幾張（i 從 0 算）；不在串裡回傳 null
 function finSpot(slot, u) {
-  if (!finOn()) return null;
   for (const r of finRuns(deckOf(slot))) { const i = r.us.indexOf(u); if (i >= 0) return { run: r, i, n: r.us.length, last: i === r.us.length - 1 }; }
   return null;
 }
@@ -147,7 +143,7 @@ function finDef(slot, ch, u, S, n) {
   return boostDef(d, boostsOf(slot, u));
 }
 function finMoveDef(p, key) {
-  const m = FIN_KEY.exec(key); if (!m || !finOn()) return null;
+  const m = FIN_KEY.exec(key); if (!m) return null;
   const S = p.finS && p.finS[m[2]], B = finDef(p.slot, cardOwner(p), +m[1], S, +m[4] || 0); if (!B || (m[4] != null && !hasFx(B, 'hold'))) return null;
   if (m[6] != null && !(hasFx(B, 'volley') && +m[6] >= 1 && +m[6] <= CFG.CARD.nockMax)) return null;
   if (m[5] && hasFx(B, 'stance')) B.dmg = Math.round(B.dmg * CFG.FINISH.kit.parryMul);   // 架勢擋到（代號有 %）：掃得更痛
@@ -243,55 +239,11 @@ function finRushEnd(p, act) {
 // ---------- 房主：記每一串打了多少 ----------
 //   一下＝打中最痛那隻的傷害；上的毒＝上了幾層 × 右鍵引爆每層的傷害。裂地晚炸的不算
 const finPoison = p => { const D = moveDef(p, 'rmb'); return D && D.kind === 'detonate' ? D.per : 0; };   // 一層毒算多少＝右鍵引爆每層的傷害
-const finHp = () => (finOn() ? CFG.FINISH.hp : 1);   // 怪和王的血倍率（只有開著時）
 function finHurt(p, e, hit) { const n = e.poison || 0, v = hit(); const k = Math.max(0, (e.poison || 0) - n); return { v, k, all: v + k * finPoison(p) }; }
 //   v 傷害、k 毒幾層（最痛那隻）、arm 這一下多了幾點護甲
 function finGain(p, id, v, k, arm) {
-  if (!id || !finOn()) return;
+  if (!id) return;
   const S = p.finS = p.finS || {}; const X = S[id] = S[id] || { sum: 0, pois: 0, arm: 0 }; X.sum += v; X.pois += k || 0; X.arm += Math.max(0, arm || 0);
   for (const k of Object.keys(S)) if (+k < id - 3) delete S[k];   // 只留最近幾次（收尾的再一次會晚一點到）
 }
 function finStat(slot, c, v) { const st = W.stats[slot]; if (st) { const F = st.fin = st.fin || { n: 0 }; if (v) F[c] = (F[c] || 0) + v; else F.n++; } }
-
-// ---------- 強化插在招式上、排牌 ----------
-// 一排切成一組一組：[{ m 招式, b: [插在上面的強化] }]；最前面沒有招式的強化放 m: null
-function finGroups(L) { const G = []; for (const c of L) { if (!isBoost(c)) G.push({ m: c, b: [] }); else { if (!G.length) G.push({ m: null, b: [] }); G[G.length - 1].b.push(c); } } return G; }
-const finFlat = G => G.flatMap(g => (g.m ? [g.m] : []).concat(g.b));
-function finEat(rw, ups) {
-  const B = CFG.BOOST, eat = {}, via = {}, to = {}, why = {};
-  for (const [u, L, max] of [...finGroups(rw.left).map(g => [g.m && g.m.u, g.b, B.eat]), ['rmb', rw.right, Math.min(B.eatRmb, B.eat + ups)]]) {
-    if (u == null) { for (const c of L) why[c.u] = 'loose'; continue; }
-    eat[u] = L.slice(0, max).map(c => c.u); via[u] = {};
-    L.forEach((c, i) => { if (i < max) to[c.u] = [u]; else why[c.u] = 'full'; });
-  }
-  return { eat, via, to, why };
-}
-//   place：強化 { u, on 插在哪張招式 } 或 { u, z, i }（左鍵排插在第 i 張前面那張招式上）；招式帶著插在上面的強化一起走，拿回備用區時強化也回去
-//   swap：兩張都在左鍵排＝連強化一起換；跟備用區換＝強化留在原位給新的那張；merge 不看顏色
-const FIN_OPS = {
-  place(N, a, op) {
-    const z = op.on != null ? 'left' : op.z; if (!ROWS.includes(z)) return false;
-    if (isBoost(a.c)) {
-      let on = N.left.findIndex(c => c.u === op.on) + 1; while (on && N.left[on] && isBoost(N.left[on])) on++;   // 排在已經插著的後面
-      const at = op.on != null ? on : Number.isInteger(op.i) ? clamp(op.i, 0, N[z].length) : N[z].length;
-      if (z === 'left' && (!at || (op.on != null && !N.left.some(c => c.u === op.on && !isBoost(c))) || !N.left.slice(0, at).some(c => !isBoost(c)))) return false;
-      N[a.z].splice(a.i, 1); N[z].splice(a.z === z && at > a.i ? at - 1 : at, 0, a.c); return true;
-    }
-    if (z === 'right') return false;
-    const G = finGroups(N.left), k = a.z === 'left' ? G.findIndex(g => g.m === a.c) : -1, g = k >= 0 ? G[k] : { m: a.c, b: [] };
-    let at = G.length; if (Number.isInteger(op.i)) { let n = 0; at = 0; while (at < G.length && n < op.i) { n += 1 + G[at].b.length; at++; } }
-    if (k >= 0) { G.splice(k, 1); if (at > k) at--; } else N.bag.splice(a.i, 1);
-    if (z === 'bag') N.bag.push(g.m, ...g.b); else G.splice(at, 0, g);
-    N.left = finFlat(G); return G.length ? true : 'last';
-  },
-  swap(N, a, op) {
-    const b = seatOf(N, op.v); if (!b || a.c === b.c || isBoost(a.c) || isBoost(b.c)) return false;
-    if (a.z === 'left' && b.z === 'left') { const G = finGroups(N.left), i = G.findIndex(g => g.m === a.c), j = G.findIndex(g => g.m === b.c); [G[i], G[j]] = [G[j], G[i]]; N.left = finFlat(G); } else { N[a.z][a.i] = b.c; N[b.z][b.i] = a.c; }
-    return true;
-  },
-  merge(N, a, op) {
-    const b = seatOf(N, op.v); if (!b || a.c === b.c || !isBoost(a.c) || !isBoost(b.c) || a.c.id !== b.c.id || a.c.lv !== b.c.lv || b.c.lv >= BOOST_LV) return false;
-    N[a.z].splice(a.i, 1); b.c.lv++; return true;
-  },
-};
-const finFull = rw => finGroups(rw.left).some(g => g.b.length > CFG.BOOST.eat);

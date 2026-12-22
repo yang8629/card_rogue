@@ -14,8 +14,7 @@ function cardHTML(c, size = 'm', attr = '', extra = '', cls = '', at = {}) {
   const trs = c.tr.map(t => `<span class="tr" style="--tc:${TRAITS[t].col}"><img src="${traitIconURL(t)}" alt="">${TRAITS[t].name}</span>`);
   const tr = (trs.length > 3 ? trs.slice(0, 2).concat(`<span class="tr more">+${trs.length - 2}</span>`) : trs).join('');   // 一排最多 3 個，全部寫在說明框
   const info = cardInfo(c, d, dmg, why, at.where, ch);
-  const ends = at.pool || finOn() ? '' : cardEnds(c).map((k, i) => `<i class="ce ${'lr'[i]}${k === '-' ? ' blank' : ''}" style="--st:${k === '-' ? '#1e1813' : endFill(k)}"${k === '-' ? '' : ` title="${'左右'[i]}端 ${LINKS[k].name}"`}></i>`).join('');   // at.pool：還沒拿到的牌（牌池、圖鑑）：顏色拿到時才抽，不畫
-  return `<div class="card ${size} ${cls}${finCls(c)}" style="--sc:${S.col};${finVars(c)}" ${attr} data-info="${esc(info)}">${ends}
+  return `<div class="card ${size} ${cls}${finCls(c)}" style="--sc:${S.col};${finVars(c)}" ${attr} data-info="${esc(info)}">
     <div class="c-top"><b class="c-dmg">${hasFx(d, 'nock') ? '—' : dmg}${dmg !== d.dmg && !hasFx(d, 'nock') ? '<i class="c-up">▲</i>' : ''}</b><span class="c-shape">${S.name}${d.mode ? '・' + MODES[d.mode].name : ''}</span></div>
     <img class="c-art" src="${cardArtURL(c)}" alt="">
     <div class="c-name">${esc(cardName(c))}</div>
@@ -44,8 +43,6 @@ const INFO_EMPTY = '<span class="dim">滑鼠移到牌上看說明</span>';
 // 休息的像素圖示（一格 3px）
 const pixSvg = (rows, pal) => `<svg class="pix" viewBox="0 0 ${rows[0].length} ${rows.length}" shape-rendering="crispEdges">${rows.flatMap((r, y) => [...r].map((ch, x) => pal[ch] ? `<rect x="${x}" y="${y}" width="1" height="1" fill="${pal[ch]}"/>` : '')).join('')}</svg>`;
 const PIX_HEART = pixSvg(['.KK.KK.', 'KRRKRRK', 'KRWRRRK', 'KRRRRRK', '.KRRRK.', '..KRK..', '...K...'], { K: '#0a0705', R: '#e5484d', W: '#ffb0a0' });
-// 一端的底色
-const endFill = k => LINKS[k].col;
 // ---------- 數值面板（Tab 牌組畫面左邊）：當下的數值（遺物加的照 relicStats） ----------
 //   每一行：base 角色本來的、val 現在的（S＝relicStats）、fmt 寫法
 const fmtMul = v => Math.abs(v - 1) < 0.005 ? '×1' : '×' + v.toFixed(2);
@@ -86,7 +83,7 @@ const RoomUI = {
   offerN: 0,       // 上一幀有幾個獎勵：變多了就等房間收尾演完自己跳出來
   auto: false,
   want: false,     // 有獎勵沒選就走到門口：馬上跳出來（不等房間收尾演完）
-  pickMode: null,  // 在下面的牌組點牌是要做什麼（boost_ui.js）：'dye' 染一邊（休息、商店）| 'sell' 賣強化（商店）
+  pickMode: null,  // 在下面的牌組點牌是要做什麼（boost_ui.js）：'sell' 賣強化（商店）
 
   open(obj) {
     this.on = true; this.obj = obj || null; this.pickMode = null;
@@ -116,7 +113,7 @@ const RoomUI = {
     if (!ok) { this.close(); this.want = false; return; }
     if (this.warp && (me.room === this.warp.to || performance.now() - this.warp.t > 1500)) { if (me.room === this.warp.to && this.obj === 'map') this.close(); this.warp = null; }
     if (this.want) { this.want = false; if (n) { this.auto = false; if (!this.on || this.obj === 'map') this.open(null); return; } }
-    if (esc && this.on && (BoostUI.merging || this.pickMode)) { this.pickMode = null; BoostUI.reset(); this.refresh(); }   // 合成、染色、賣強化選到一半：退回
+    if (esc && this.on && this.pickMode) { this.pickMode = null; BoostUI.reset(); this.refresh(); }   // 賣強化選到一半：退回
     else if (esc && this.on) this.close();
     else if (map) { if (this.on && this.obj === 'map') this.close(); else this.open('map'); }
     else if (tab) { if (this.on) this.close(); else this.open(nearObj(me)); }
@@ -140,7 +137,7 @@ const RoomUI = {
     else if (this.obj === 'shop') v = this.shopStage(me, room, gold);
     else v = this.deckStage(me);
     const [title, sub, col, stage] = v;
-    const hint = { dye: '點牌的一邊色條，再選顏色　Esc：不染了', sell: '點一張強化，再點一次賣掉　Esc：不賣了' }[this.pickMode];
+    const hint = { sell: '點一張強化，再點一次賣掉　Esc：不賣了' }[this.pickMode];
     const fresh = this.relicFresh(me);
     $('panel').innerHTML = `
       <div class="ov-top"><div class="ov-title">${title}</div><div class="ov-sub">${sub}</div>
@@ -258,7 +255,7 @@ const RoomUI = {
     const d = b.dataset, me = Net.mySlot;
     const r = BoostUI.click(b); if (r !== undefined) return r;
     if (d.pick) { const [n, c] = d.pick.split(',').map(Number); runDo({ k: 'pick', n, c }); }
-    else if (d.good) { const g = +d.good, S = Run.shops[myRoom().id], it = S && S.goods[me][g]; if (!it) return false; if (it.k === 'dye') { this.pickMode = 'dye'; BoostUI.dyeFrom = { g }; } else runDo({ k: 'buy', g }); }
+    else if (d.good) runDo({ k: 'buy', g: +d.good });
     else if (d.buy) runDo({ k: 'buy', n: +d.buy });
     else if (d.ware) runDo({ k: 'buy', w: +d.ware });
     else if (d.warp) { runDo({ k: 'warp', to: +d.warp }); this.warp = { to: +d.warp, t: performance.now() }; return false; }   // 地圖等人到了新房間才關（隊友要等房主回覆）
@@ -267,7 +264,7 @@ const RoomUI = {
   },
 
   init() {
-    const SEL = '[data-pick],[data-buy],[data-ware],[data-rest],[data-warp],[data-good],[data-cell],[data-bend],[data-bdye],[data-bu],[data-mcol],[data-mok],[data-bmode]';
+    const SEL = '[data-pick],[data-buy],[data-ware],[data-rest],[data-warp],[data-good],[data-cell],[data-bu],[data-bmode]';
     $('panel').addEventListener('click', e => {
       const b = e.target.closest(SEL);
       if (!b || b.disabled || b.classList.contains('dis') || this.dragged) return;

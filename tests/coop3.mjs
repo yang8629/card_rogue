@@ -75,8 +75,8 @@ await m2.evaluate(() => { const p = playerBySlot(2), c = roomMid(myRoom()); p.x 
 await wait(300);
 await m2.keyboard.press('e'); await wait(700);
 await m2.evaluate(() => document.querySelector('[data-pick="0,0"]').click()); await wait(700);
-const ch = await m3.evaluate(() => ({ used2: !!myRoom().used[2], used3: !!myRoom().used[3], d2: deckOf(2).length, start: CHARS[Run.chars[2]].start.reduce((t, [, n]) => t + n, 0), offers3: Run.offers[3].length }));
-check(ch.used2 && !ch.used3 && ch.d2 === ch.start + 1 && ch.offers3 === 0, '2P 開寶箱選了牌，3P 那邊看到 2P 牌組多一張、自己的寶箱還沒開：' + JSON.stringify(ch));
+const ch = await m3.evaluate(() => ({ used2: !!myRoom().used[2], used3: !!myRoom().used[3], bag2: Run.rows[2].bag.length, offers3: Run.offers[3].length }));
+check(ch.used2 && !ch.used3 && ch.bag2 === 1 && ch.offers3 === 0, '2P 開寶箱選了牌，3P 那邊看到 2P 備用區多一張、自己的寶箱還沒開：' + JSON.stringify(ch));
 if (await m2.evaluate(() => RoomUI.on)) await m2.keyboard.press('Escape'); await wait(300);
 
 // 牌組（Tab）：看得到隊友，但沒有送牌
@@ -87,7 +87,7 @@ if (await m2.evaluate(() => RoomUI.on)) await m2.keyboard.press('Escape');
 // 王的血量照人數；兩層打完三邊都看到結算
 await host.evaluate(() => { const r = Run.rooms.find(x => x.kind === 'boss'); for (const q of W.players) enterRoom(q, r.id, null); });
 await wait(2200);
-const bh = await m2.evaluate(() => ({ hp: W.boss && W.boss.maxhp, want: BOSSES.mother.hp[2] }));
+const bh = await m2.evaluate(() => ({ hp: W.boss && W.boss.maxhp, want: Math.round((BOSSES.mother.hp[2]) * CFG.WAVES.hp) }));
 check(bh.hp === bh.want, '3 人時蟲母的血量：' + JSON.stringify(bh));
 await host.evaluate(() => { W.boss.hp = 0; });
 await wait(800);

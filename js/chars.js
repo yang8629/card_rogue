@@ -15,7 +15,7 @@ const CHARS = {
   blade: {
     name: '竊影者', hp: 105, speed: 260, look: 'blade', group: 'melee', sig: '#b48cff', brief: '快刀、帶電',
     role: '近戰雙短刀，出手快。帶電連鎖',
-    start: [['dagger', 2], ['zap', 1]], basic: 'dagger', moves: 5,   // basic：基本牌，不當獎勵、不賣
+    start: ['dagger', 'zap'], basic: 'dagger',   // basic：基本牌，不當獎勵、不賣
     pool: ['dagger', 'zap', 'flurry', 'storm', 'thrust', 'whirl', 'toss', 'upper', 'stepcut', 'double', 'parry', 'arcslash', 'relay', 'pounce', 'swat', 'loadcut', 'chasecut'],
     rmb: { kind: 'dashslash', name: '突進斬', grow: ['dist', 'width'], cd: 5, dist: 250, dur: 0.16, dmg: 26, width: 46, shock: 2, back: 3 },
     rmbText: r => `突進 ${r.dist}・傷害 ${r.dmg}・帶電 ${r.shock} 秒・無敵；打中後 ${r.back} 秒內再按衝回原地・冷卻 ${r.cd} 秒`,
@@ -24,7 +24,7 @@ const CHARS = {
   alch: {
     name: '祕術師', hp: 100, speed: 235, look: 'alch', group: 'ranged', sig: '#8cf06a', brief: '佈毒引爆',
     role: '遠程毒瓶疊毒，右鍵引爆',
-    start: [['vial', 2], ['knife', 1]], basic: 'vial',
+    start: ['vial', 'knife'], basic: 'vial',
     pool: ['vial', 'bigvial', 'knife', 'fog', 'primer', 'signal', 'toxmine', 'pullvial', 'plague', 'chaseknife'],
     // 引爆以自己為中心：遠程佈毒、近身收割（不能一直躲在遠處）
     rmb: { kind: 'detonate', name: '引爆', cd: 7, r: 190, per: 4 },
@@ -34,7 +34,7 @@ const CHARS = {
   guard: {
     name: '守墓騎士', hp: 140, speed: 228, look: 'guard', group: 'melee', sig: '#a8c0d8', brief: '擋了再反擊', shieldArc: 1.75,
     role: '近戰，血最多。右鍵衝撞，撞牆暈眩',
-    start: [['bash', 2], ['shove', 1]], basic: 'bash',
+    start: ['bash', 'shove'], basic: 'bash',
     pool: ['bash', 'shove', 'charge', 'spinshield', 'wall', 'crush', 'call', 'shieldup', 'maul', 'wrath', 'rift', 'loadbash', 'chasebash'],
     rmb: { kind: 'ram', name: '衝撞', grow: ['dist', 'quakeR'], cd: 6, dist: 300, dur: 0.34, dmg: 10, kb: 1500, push: 1, ignoreShield: 1, wallDmg: 30, wallStun: 1.5, quakeR: 140, quakeDmg: 20, quakeStun: 1 },
     rmbText: r => `舉盾衝 ${r.dist}，推怪 ${r.dmg} 傷害；怪撞牆 ${r.wallDmg} 傷害、暈 ${r.wallStun} 秒，王直接受 ${r.wallDmg}；自己撞牆震一圈 ${r.quakeR}・傷害 ${r.quakeDmg}・暈 ${r.quakeStun} 秒，墓碑撞碎・冷卻 ${r.cd} 秒`,
@@ -44,7 +44,7 @@ const CHARS = {
   gunner: {
     name: '盜墓遊俠', hp: 90, speed: 245, look: 'gunner', group: 'ranged', sig: '#8fd8ff', brief: '安全但打得慢',
     role: '遠程射箭，安全但慢。冰箭緩速',
-    start: [['shot', 2], ['aimshot', 1]], basic: 'shot',
+    start: ['shot', 'aimshot'], basic: 'shot',
     pool: ['shot', 'aimshot', 'scatter', 'backshot', 'twinshot', 'pinshot', 'relayshot', 'bowcharge', 'quickdraw', 'nockcard', 'volley', 'frost', 'icicle', 'icebloom', 'frostring', 'icebreak', 'loadshot', 'chaseshot'],
     // 滾完的箭只加推力和粗細、不加穿盾：遠程不能靠翻滾變成又安全又痛
     rmb: { kind: 'roll', name: '翻滾', grow: ['dist', 'big'], cd: 4, dist: 130, dur: 0.2, keep: 3, big: 1.8, kb: 240, kbStun: 0.4 },
@@ -55,7 +55,7 @@ const CHARS = {
   medic: {
     name: '驅魔神官', hp: 120, speed: 235, look: 'medic', group: 'melee', sig: '#ffe9a0', brief: '打怪掉光球回血',
     role: '近戰。打怪掉光球回血，右鍵吸球',
-    start: [['wrench', 2], ['clamp', 1]], basic: 'wrench',
+    start: ['wrench', 'clamp'], basic: 'wrench',
     pool: ['wrench', 'clamp', 'bigwrench', 'bind', 'callwr', 'scan', 'judge', 'ward', 'smite', 'sanct', 'loadstaff'],
     rmb: { kind: 'repair', name: '祈禱', grow: ['pull', 'r'], cd: 5, pull: 320, r: 260, per: 4, lock: 0.5 },
     rmbText: r => `吸 ${r.pull} 內光球，每顆 ${r.r} 內隊友回 ${r.per} 血；定身 ${r.lock} 秒・沒光球放不出・冷卻 ${r.cd} 秒`,
@@ -65,7 +65,7 @@ const CHARS = {
   great: {
     name: '葬劍士', hp: 130, speed: 228, look: 'great', group: 'melee', sig: '#ff8a3d', brief: '大劍、蓄力重擊',
     role: '近戰大劍，範圍大、出手慢。存連擊、蓄力重擊',
-    start: [['slash', 2], ['bigcharge', 1]], basic: 'slash', moves: 3,
+    start: ['slash', 'bigcharge'], basic: 'slash',
     pool: ['slash', 'heavy', 'tricut', 'bigcharge', 'allin', 'quake', 'gload', 'gchase', 'gleap', 'gspin'],
     rmb: { kind: 'leap', name: '跳劈', grow: ['dist', 'quakeR'], cd: 6, dist: 260, dur: 0.42, quakeR: 110, quakeDmg: 24, quakeStun: 1 },
     rmbText: r => `跳到準星，最遠 ${Math.round(r.dist)}・無敵；落地震一圈 ${Math.round(r.quakeR)}・傷害 ${r.quakeDmg}・暈 ${r.quakeStun} 秒・冷卻 ${r.cd} 秒`,
@@ -75,7 +75,7 @@ const CHARS = {
   digger: {
     name: '掘墓人', hp: 125, speed: 232, look: 'digger', group: 'melee', sig: '#d09a64', brief: '鏟起怪來打',
     role: '近戰鐵鏟。右鍵鏟起怪，左鍵必中，再按右鍵拋出',
-    start: [['dig', 2], ['spade', 1]], basic: 'dig',
+    start: ['dig', 'spade'], basic: 'dig',
     pool: ['dig', 'spade', 'dirt', 'stomp', 'trench', 'dspade', 'swing', 'smash', 'pitdig', 'pitline', 'lspade', 'cspade'],
     // hold 卡幾秒、reach 鏟得到多遠；拋出去：kb 推多大力、wallDmg／wallStun 撞到牆或別隻（兩隻都痛）；pryDmg 插在王身上再按右鍵撬一下、pinR 離王多遠就拔出來
     rmb: { kind: 'scoop', name: '鏟起', grow: ['hold', 'reach'], cd: 6, reach: 60, hold: 3, dmg: 8, kb: 1300, wallDmg: 30, wallStun: 1.2, pryDmg: 50, pinR: 150 },
@@ -84,7 +84,7 @@ const CHARS = {
   },
 };
 const CHAR_IDS = Object.keys(CHARS);
-const charDmg = ch => (finOn() && CFG.FINISH.char[ch]) || (CFG.CHAR[ch] && CFG.CHAR[ch].dmg) || 1;   // 開著收尾時換成 FINISH.char 那組
+const charDmg = ch => (CFG.CHAR[ch] && CFG.CHAR[ch].dmg) || 1;
 const charHp = ch => CHARS[ch].hp + ((CFG.CHAR[ch] && CFG.CHAR[ch].hp) || 0);
 // 右鍵裡算毒的傷害的數字：照 charDmg 乘（跟毒的層數一起變）
 const RMB_POISON = { detonate: ['per'] };

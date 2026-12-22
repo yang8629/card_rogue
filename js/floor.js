@@ -21,8 +21,8 @@ const ROOM_KINDS = {
   elite: { name: '精英', col: '#ff8a3d', mark: '精', shapes: ['arena'], fight: 1, solo: 1, hp: 1.25, gold: 'elite', ups: 1, desc: '一隻精英，會生小怪・打完拿右鍵升級（拿完了給強化）' },
   chest: { name: '寶箱', col: '#ffd84d', mark: '寶', shapes: SMALL_ROOMS, obj: 'chest', desc: '每人三選一拿招式' },
   cell: { name: '加格台', col: '#d090ff', mark: '格', shapes: SMALL_ROOMS, obj: 'cell', desc: '強化格 +1' },
-  rest: { name: '休息', col: '#6bff8f', mark: '休', shapes: SMALL_ROOMS, obj: 'rest', desc: `每人選一個：回 ${Math.round(RN.restHeal * 100)}% 血、${CFG.FINISH.on ? '或拿一張強化' : '或把一張牌的一邊染色'}` },
-  shop: { name: '商店', col: '#4fd1ff', mark: '店', shapes: SMALL_ROOMS, obj: 'shop', desc: '買招式、強化、染色，賣強化・紅水瓶、遺物全隊搶' },
+  rest: { name: '休息', col: '#6bff8f', mark: '休', shapes: SMALL_ROOMS, obj: 'rest', desc: `每人選一個：回 ${Math.round(RN.restHeal * 100)}% 血、或拿一張強化` },
+  shop: { name: '商店', col: '#4fd1ff', mark: '店', shapes: SMALL_ROOMS, obj: 'shop', desc: '買招式、強化，賣強化・紅水瓶、遺物全隊搶' },
   secret: { name: '密室', col: '#ff8ad8', mark: '密', shapes: ['nook'], obj: 'relic', hidden: 1, desc: '藏在牆後，打裂縫打開・每人拿一樣（遺物、強化或招式，進去前看得到是哪種）' },
   boss: { name: '王', col: '#e8503a', mark: '王', shapes: ['throne'], fight: 1, boss: 1, gold: 'boss', relic: 1, desc: '打倒牠往下一層・遺物三選一、強化三選一' },
 };
@@ -248,15 +248,15 @@ function startTravel(p, to, d, t = RN.soloWait) {
 
 // ---------- 獎勵（每人自己的，排著等選） ----------
 //   offer = { k: 'card', list: [招式] } | { k: 'boost', list: [強化] } | { k: 'relic', list: [遺物] } | { k: 'up', list: [{ up }] }（右鍵升級）：都是選一個
-//   basic：開著收尾時三選一也會出基本牌（連放同一招用；商店不賣）
+//   basic：三選一也會出基本牌（連放同一招用；商店不賣）
 function cardChoices(slot, n, basic) {
   // 基本牌不拿來當獎勵、不賣（開局就有了）；只出角色自己的招式；單人不出給隊友的牌
-  const C = CHARS[Run.chars[slot]], pool = poolOf(Run.chars[slot]).filter(id => id !== C.basic || (basic && finOn())).filter(id => !(soloRun() && teamCard(id)));
-  const ids = shuffle(pool.slice()), run = finOn() && longestRun(slot);
+  const C = CHARS[Run.chars[slot]], pool = C.pool.filter(id => id !== C.basic || basic).filter(id => !(soloRun() && teamCard(id)));
+  const ids = shuffle(pool.slice()), run = longestRun(slot);
   if (run && !ids.slice(0, n).some(id => CARD_COL[id] === run.c)) { const k = ids.findIndex(id => CARD_COL[id] === run.c), j = Math.floor(Math.random() * n); if (k >= 0) [ids[j], ids[k]] = [ids[k], ids[j]]; }   // 至少一張是最長那串的顏色
-  return ids.slice(0, n).map(id => Object.assign(makeCard(id), { e: [pick(END_COLS), pick(END_COLS)] }));   // 招式牌兩邊都有顏色
+  return ids.slice(0, n).map(id => makeCard(id));
 }
-// 強化三選一：名稱不重複、1 級、顏色隨機
+// 強化三選一：名稱不重複、1 級
 const boostChoices = n => shuffle(Object.keys(BOOSTS)).slice(0, n).map(id => makeBoost(id, 1));
 const addBoostOffer = slot => Run.offers[slot].push({ k: 'boost', list: boostChoices(RN.boost.offer) });
 // ---------- 經驗（房主）：全隊一條；升級每人排一個三選一（打架中排著，房間打完才跳出來選） ----------
@@ -279,12 +279,12 @@ function addRelicOffer(slot, n = RN.relicOffer) {
   const left = RELIC_IDS.filter(id => !hasRelic(slot, id) && !Run.offers[slot].some(o => o.k === 'relic' && o.list.includes(id)));
   if (left.length) Run.offers[slot].push({ k: 'relic', list: shuffle(left).slice(0, n) });
 }
-// 商店：招式每人自己一份（cards[slot]）；goods[slot]：每人自己的強化、染一邊；紅水瓶、遺物全隊一個貨架（wares），誰買走了別人就沒得買
+// 商店：招式每人自己一份（cards[slot]）；goods[slot]：每人自己的強化；紅水瓶、遺物全隊一個貨架（wares），誰買走了別人就沒得買
 function makeShop() {
   const cards = {}, goods = {}, wares = [], B = RN.boost;
   for (const s of Run.order) {
     cards[s] = cardChoices(s, B.shopMoves).map(c => ({ k: 'card', c, cost: B.price.move }));
-    goods[s] = [...boostChoices(B.shopBoosts).map(c => ({ k: 'boost', c, cost: B.price.boost })), ...(finOn() ? [] : [{ k: 'dye', cost: B.price.dye }])];
+    goods[s] = boostChoices(B.shopBoosts).map(c => ({ k: 'boost', c, cost: B.price.boost }));
   }
   for (let i = 0; i < RN.shopPotions; i++) wares.push({ k: 'potion', cost: RN.price.potion });
   for (const id of shuffle(RELIC_IDS.slice()).slice(0, RN.shopRelics)) wares.push({ k: 'relic', id, cost: RN.price.relic });
@@ -292,16 +292,8 @@ function makeShop() {
 }
 // 買不買得了：錢、紅水瓶帶滿了、遺物已經有了
 const canBuy = (slot, it) => !!it && Run.gold[slot] >= it.cost && (it.k === 'potion' ? (Run.potions[slot] || 0) < RN.potion.max : it.k === 'relic' ? !hasRelic(slot, it.id) : true);
-// 染一邊：左右鍵排、備用區的任何一張（招式或強化）的一邊改成要的顏色（商店、休息）
-function dyeRow(slot, op) {
-  const a = seatOf(Run.rows[slot], op.u);
-  if (!a || ![0, 1].includes(op.s) || !LINKS[op.col] || a.c.e[op.s] === op.col) return false;
-  a.c.e = a.c.e.slice(); a.c.e[op.s] = op.col;
-  return true;
-}
-// 買了拿到什麼；回傳 false＝買不了（強化、染色要先選牌，不對就不扣錢）
+// 買了拿到什麼；回傳 false＝買不了（就不扣錢）
 const BUY_GOT = {
-  dye: (slot, it, op) => dyeRow(slot, op),
   boost: (slot, it) => gainCard(slot, it.c),
   card: (slot, it) => gainCard(slot, it.c),
   potion: slot => Run.potions[slot]++,
@@ -311,7 +303,7 @@ const BUY_GOT = {
 // ---------- 操作（房主算；隊友送 rop 過來） ----------
 //   都只能在平靜的房間做（戰鬥中不讀牌）
 //   open：打開房間中間的東西（寶箱、遺物台）　pick {n 第幾個獎勵, c 選第幾個（-1 不拿）}
-//   cell：加格台　rest {v: 'heal'|'dye', u, s, col}　buy {n|g|w}　sellBoost {u}；排牌 place／swap／merge（多人之間不能送牌）
+//   cell：加格台　rest {v: 'heal'|'boost'}　buy {n|g|w}　sellBoost {u}；排牌 place／swap／merge（多人之間不能送牌）
 const roomOfSlot = slot => roomOf(playerBySlot(slot));
 // 房間中間的東西每人用一次
 const objLeft = (r, slot) => 1 - (r.used[slot] || 0);
@@ -366,18 +358,18 @@ const RUN_OPS = {
     Run.gold[slot] += RN.boost.sell[a.c.lv - 1];
     return true;
   },
-  // 休息：回血或染一邊（op.u、op.s、op.col）
+  // 休息：回血或強化三選一
   rest(slot, op) {
     const r = myObj(slot, 'rest'), p = playerBySlot(slot);
     if (!r) return false;
     if (op.v === 'heal' && p) p.hp = Math.min(p.maxhp, p.hp + p.maxhp * RN.restHeal);
-    else if (finOn()) { if (op.v !== 'boost') return false; addBoostOffer(slot); }   // 強化三選一
-    else if (op.v !== 'dye' || !dyeRow(slot, op)) return false;
+    else if (op.v === 'boost') addBoostOffer(slot);
+    else return false;
     r.used[slot] = 1;
     return true;
   },
   buy(slot, op) {
-    // op.n：自己的招式第幾張；op.g：自己的強化、染色第幾樣（染色帶 u、s、col）；op.w：共用貨架第幾樣
+    // op.n：自己的招式第幾張；op.g：自己的強化第幾樣；op.w：共用貨架第幾樣
     const r = roomOfSlot(slot), S = r && r.kind === 'shop' && Run.shops[r.id], L = S && (op.w != null ? S.wares : op.g != null ? S.goods[slot] : S.cards[slot]), i = op.w != null ? op.w : op.g != null ? op.g : op.n, it = L && L[i];
     if (!canBuy(slot, it) || BUY_GOT[it.k](slot, it, op) === false) return false;
     Run.gold[slot] -= it.cost; L[i] = null;
