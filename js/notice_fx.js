@@ -58,6 +58,7 @@ function drawHurtRows(ctx, p, L) {
 function drawWait(ctx, me, kx, y, kw, kh) {
   const k = clamp(me.lcd / (me.lcdMax || 1), 0, 1); ctx.fillStyle = 'rgba(0,0,0,0.62)'; ctx.fillRect(kx + 3, y + 3 + (kh - 6) * (1 - k), kw - 6, (kh - 6) * k);
   const why = { lap: '打完一輪', cd: '這招比較重' }[me.lcdWhy || 'lap']; if (me.lcdMax < 0.4 || !why) return;   // lcdWhy：startCard 記為什麼停（lap 一輪打完、cd 牌自己的冷卻、gap 換色）。換色那 0.25 秒太短，只蓋暗
+  const aw = kw - 20, ah = aw * ART_H / ART_W; ctx.fillStyle = 'rgba(10,7,5,0.8)'; ctx.fillRect(kx + 8, y + 25, aw + 4, ah + 4);   // 牌圖先壓暗：骨白的刀光不會跟字黏在一起
   ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = '#0a0705'; ctx.fillStyle = '#f3e6cc'; ctx.font = '900 15px ' + GAME_FONT;
   [why, '停一下'].forEach((t, i) => { ctx.strokeText(t, kx + kw / 2, y + 50 + i * 20); ctx.fillText(t, kx + kw / 2, y + 50 + i * 20); }); ctx.restore();
 }

@@ -1561,15 +1561,22 @@ const NUM_ANIM = { pop: 0.12, over: 1.45, overCrit: 1.7, rise: 38, riseBig: 48, 
 function drawNums(ctx) {
   const K = NUM_ANIM, me = playerBySlot(Net.mySlot), clearY = me ? Notice.clear() / CFG.VIEW.tilt : 0;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  // 字句（連擊打出去、搭箭、空門…）先畫、最多 15 格；傷害數字後畫，永遠在最上層
-  const order = Fx.nums.filter(n => typeof n.v === 'string').concat(Fx.nums.filter(n => typeof n.v !== 'string'));
+  // 字句（連擊打出去、搭箭、空門…）先畫、最多 15 格；傷害數字後畫；收尾的數字最後畫，永遠在最上層
+  const isN = n => typeof n.v !== 'string', fins = Fx.nums.filter(n => n.fin && isN(n)), order = [...Fx.nums.filter(n => !isN(n)), ...Fx.nums.filter(n => isN(n) && !n.fin), ...fins], line = 30 / CFG.VIEW.worldPx / CFG.VIEW.tilt;
+  fins.forEach((n, i) => { if (n.row == null) { n.row = 0; while (fins.slice(0, i).some(o => o.row === n.row && Math.abs(o.x - n.x) < 60 && Math.abs(o.y0 - n.y0) < line)) n.row++; } });   // 兩個收尾數字會疊到：後面那個往上一行
   for (const n of order) {
     const q = n.s && playerBySlot(n.s); if (q) { n.x = q.x + 16; n.y0 = q.y - 40; }   // 回血的數字跟著人（衝刺中喝水，數字才不會留在怪身上）
     const t = n.max - n.life, x = clamp((t - K.pop) / (n.max - K.pop), 0, 1);
     const s = popScale(t, n.cr ? K.overCrit : K.over);
     let y = n.y0 - (n.big ? K.riseBig : n.up || K.rise) * (1 - (1 - x) * (1 - x));   // 往上飛、越飛越慢
     if (clearY && Math.abs(n.x - me.x) < 40 && y < me.y && y > me.y - clearY) y = me.y - clearY;   // 自己頭上的字讓到「誰 −幾」上面
-    ctx.globalAlpha = x < K.fadeAt ? 1 : 1 - (x - K.fadeAt) / (1 - K.fadeAt);
+    let al = x < K.fadeAt ? 1 : 1 - (x - K.fadeAt) / (1 - K.fadeAt);
+    if (n.fin) y -= (n.row || 0) * line;
+    else if (isN(n)) for (const f of fins) if (Math.abs(f.x - n.x) < 40 && Math.abs(f.y0 - n.y0) < 60) {   // 收尾旁邊的一般數字：先跳的 0.1 秒淡掉，0.4 秒內後跳的讓到上面一行
+      const ft = f.max - f.life; if (ft <= t) al *= clamp(1 - ft / 0.1, 0, 1); else if (n.over || ft - t < 0.4) { n.over = 1; y = Math.min(y, f.y0 - K.riseBig * 0.5 - ((f.row || 0) + 1) * line); }
+    }
+    if (al <= 0) continue;
+    ctx.globalAlpha = al;
     ctx.save(); upright(ctx, n.x, y); ctx.translate(n.x, y); ctx.scale(s, s);
     const num = typeof n.v !== 'string', fh = (num && n.fl ? (n.cr ? 36 : 28) : num && n.cr ? (n.big ? 32 : 24) : n.big && num ? 24 : 15) / CFG.VIEW.worldPx; ctx.font = `900 ${fh}px ${GAME_FONT}`;   // 15／24 格高，爆擊大一級 24／32（docs/畫面規範.md 第六節）
     if (num && n.cr && t < K.critMoon + K.critFade) {   // 爆擊：字後面一道白月牙刀光，0.25 秒後淡掉

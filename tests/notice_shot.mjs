@@ -26,7 +26,8 @@ ok('收尾牌子：矮視窗整段看得到', await p.evaluate(() => { const r =
 await p.evaluate(() => { const r = Run.rows[1]; r.left = ['dagger', 'pounce', 'chasecut', 'zap', 'zap', 'pounce', 'chasecut'].map(makeCard); syncDeck(1); Run.changed(); RoomUI.refresh(); }); await wait(300);
 const bagX = (await rect('#panel .ov-bag')).x, clipL = await p.evaluate(() => [...document.querySelectorAll('.qfin')].map(q => q.getBoundingClientRect().left)); ok('收尾牌子：在行首也不超出面板', clipL.every(x => x >= bagX), clipL.map(Math.round).join());
 await shot('chain_row', { x: 600, y: 120, width: 680, height: 420 });
-await p.evaluate(() => { Run.chars[1] = 'alch'; }).catch(() => {});
+await p.evaluate(() => { const r = Run.rows[1]; r.left = ['dagger', 'zap', 'zap'].map(makeCard); syncDeck(1); Run.changed(); RoomUI.refresh(); }); await over('#panel .qfin'); await shot('chain_aa', { x: 600, y: 120, width: 680, height: 420 });
+ok('連放的多一下算進約幾點', await p.evaluate(() => { const L = Run.rows[1].left, d = realDmg(L[1], playerBySlot(1), false, null, 'blade', L); return finAbout([L[1].u, L[2].u], 'R', L) === Math.round((d * 2 + Math.round(d * CFG.FINISH.aa.part)) * finPct(2, 'R')); }), await text('#panel .qfin'));
 const tox = await p.evaluate(() => { const L = ['zap', 'zap'].map(makeCard), us = L.map(c => c.u), id = CHAR_IDS.find(c => FIN_KIT[c] && FIN_KIT[c].R && FIN_KIT[c].R.tox), at = ch => { Run.chars[1] = ch; const s = finOf(us, 'R', L); Run.chars[1] = 'blade'; return s; }; return [at(id), at('blade')]; });
 ok('祕術師紅寫毒，其他寫大概打幾點', tox[0] === '整串的毒' && /^約 \d+$/.test(tox[1]), tox.join('｜'));
 
