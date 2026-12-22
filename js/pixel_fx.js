@@ -92,9 +92,10 @@ const PFX = {
       let by = null, bd = 1e9; for (const p of W.players) { const d = Math.hypot(p.x - v.x, p.y - v.y); if (!p.gone && d < bd) { bd = d; by = p; } }
       const an = by && Fx.anims.filter(q => q.s === by.slot).pop(), def = (an && moveDef(by, an.key)) || {};
       this.spark(v, by ? angTo(by, v) : 0, e ? this.heightOf(e) : 20, by && bluntOf(by, def), def.heavy, true);
+      Feel.hit(e, by ? angTo(by, v) : 0, def.heavy);
     }
     if (ev.cr && this.t - (this.critAt.get(ev.id) ?? -9) > CFG.VIEW.numMerge) {
-      this.critAt.set(ev.id, this.t);
+      this.critAt.set(ev.id, this.t); Feel.crit(e);
       this.add('crit', v.x, v.y, { height: e ? this.heightOf(e) : 26, mate: !mine });
     }
   },

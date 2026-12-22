@@ -82,7 +82,7 @@ function scenario(frames, rawDt = false) {
 
   // 畫面檔只能讀模擬狀態；要改就送 runDo／report（多人時才會到房主）
   const MUT = ['applyAct', 'runOp', 'hitEnemy', 'hurtPlayer', 'onMyHurt', 'drawCard', 'skipCard', 'fillPile', 'worldUpdate', 'stepPlayer', 'startTravel', 'enterRoom', 'startFloor', 'beginFlow', 'applyOwnFx'];
-  const VIEW = ['render.js', 'pixel_fx.js', 'ui.js', 'sfx.js', 'input.js', 'room_ui.js'];
+  const VIEW = ['render.js', 'pixel_fx.js', 'hit_feel.js', 'ui.js', 'sfx.js', 'input.js', 'room_ui.js'];
   const vh = [];
   for (const f of VIEW) code(f).split('\n').forEach((l, i) => {
     for (const fn of MUT) if (new RegExp(`\\b${fn}\\s*\\(`).test(l) && !(f === 'room_ui.js' && /^const runDo =/.test(l.trim()))) vh.push(`${f}:${i + 1} ${fn}`);

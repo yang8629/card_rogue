@@ -99,7 +99,7 @@ const Fx = {
   // 房間收尾的動畫還要演多久（怪死掉的爆開、王倒下、「清完了」的大字）：演完才算這間結束，選牌畫面才跳出來
   endT: 0,
   settled() { return this.endT <= 0; },   // 出招的動畫：[{ s 誰, key 招式代號, a 方向, x, y 出手的位置, t, dir 這一刀往哪邊揮 }]（一個人可以同時有好幾個：主刀＋飛出去的刀光）
-  reset() { this.waves = []; this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; PFX.reset(); },
+  reset() { this.waves = []; this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; PFX.reset(); Feel.reset(); },
   burst(x, y, n, color, sp, life, size) { for (let i = 0; i < n; i++) { const a = rand(0, 7), v = rand(sp * 0.3, sp); this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life, max: life, size: rand(size * 0.5, size), color }); } },
   // 跳出的字（傷害、提示）：一律跳出放大 → 往上飛 → 淡出（drawNums）；life＝留多久
   num(o) { o.max = o.life; o.y0 = o.y; this.nums.push(o); },
@@ -166,7 +166,7 @@ const Fx = {
       case 'reap': { const q = W.players.find(x => x.slot === ev.s); if (ev.s === me && q) this.num({ x: ev.x, y: ev.y - 56, v: CHARS[q.char].rmb.name + '好了', c: UP_COL, life: 0.8 }); break; }
       case 'land': if (ev.c) this.quakeWave(ev.x, ev.y, ev.r); else this.ring(ev.x, ev.y, 10, ev.r, 0.3, '#ffd84d', 5); this.shake = Math.max(this.shake, 4); break;   // 右鍵落地的再一次（c：裂地炸開）
       case 'crack': this.ring(ev.x, ev.y, ev.r, ev.r, ev.t, `rgba(${QUAKE_C},0.7)`, 2); break;   // 右鍵落地的裂痕，時間到才炸
-      case 'stop': this.num({ x: ev.x, y: ev.y - 70, v: '停住', c: '#ffb14a', life: 0.9, big: 1 }); break;
+      case 'stop': Feel.flip(ev); this.num({ x: ev.x, y: ev.y - 70, v: '停住', c: '#ffb14a', life: 0.9, big: 1 }); break;
       case 'guardbreak': this.ring(ev.x, ev.y, 10, 60, 0.4, '#ffd84d', 6); this.num({ x: ev.x, y: ev.y - 30, v: '破盾！', c: '#ffd84d', life: 1, big: 1 }); this.shake = Math.max(this.shake, 6); break;
       case 'hurt': this.burst(ev.x, ev.y, 10, ev.arm ? '#ece1d8' : '#ff5470', 200, 0.35, 4); if (ev.s === me) { this.hurtFlash = ev.arm && !ev.v ? 0.12 : 0.35; this.shake = Math.max(this.shake, 7); } break;
       case 'down': this.ring(ev.x, ev.y, 10, 90, 0.6, '#ff5470', 5); { const p = pl(ev.s); this.banner((p ? p.name : '') + ' 倒地', W.players.length > 1 ? '靠近他就能救起來' : '', null, 1.8); } break;
@@ -245,7 +245,7 @@ const SERIF_FONT = '"Noto Serif TC", "Songti TC", serif';   // 角色名、牌�
 // ---------- 畫一幀 ----------
 function renderFight(dt) {
   const main = R.ctx, me = playerBySlot(Net.mySlot);
-  Fx.update(dt); PFX.update(dt);
+  Fx.update(dt); PFX.update(dt); Feel.update(dt);
   const pxs = R.pxs(), PX = CFG.VIEW.worldPx;
   R.Z = pxs * CFG.VIEW.worldPx;   // 鏡頭：至少看到 res／worldPx（1200×750）的範圍
   const T = CFG.VIEW.tilt, vw = R.w / R.Z, vh = R.h / (R.Z * T), fx = me ? me.x : A.w / 2, fy = me ? me.y : A.h / 2;
@@ -253,7 +253,7 @@ function renderFight(dt) {
   const mine = myRoom(), goal = { x: fx, y: fy + HUD_H / (R.Z * T) / 2 };
   if (!R.cam || Math.hypot(R.cam.x - goal.x, R.cam.y - goal.y) > 1500) R.cam = goal;   // 傳送、換層：直接過去
   else { const k = 1 - Math.exp(-9 * dt); R.cam = { x: R.cam.x + (goal.x - R.cam.x) * k, y: R.cam.y + (goal.y - R.cam.y) * k }; }
-  const sh = Fx.shake, sx = rand(-sh, sh), sy = rand(-sh, sh);
+  const sh = Fx.shake, push = Feel.push || { x: 0, y: 0 }, sx = rand(-sh, sh) + push.x * pxs, sy = rand(-sh, sh) + push.y * pxs;
   R.G = pxs * R.dpr;   // 一格（遊戲像素）是螢幕幾點：整數（docs/畫面規範.md 第六節）
   { const Zd = R.Z * R.dpr, hx = (R.w / 2 + sx) * R.dpr, hy = (R.h / 2 + sy) * R.dpr, ky = Zd * T;   // 鏡頭對齊螢幕點：地面的圖每一格才一樣寬
     R.camX = (Math.round(R.cam.x * Zd - hx) + hx) / Zd; R.camY = (Math.round(R.cam.y * ky - hy) + hy) / ky; }
@@ -322,6 +322,7 @@ function drawMarks(ctx, fightOn, dt) {
   for (const z of W.zones || []) drawZone(ctx, z);
   for (const q of W.pits || []) drawPit(ctx, q);
   PFX.draw(ctx, 'ground');
+  if (fightOn) Feel.drawDust(ctx);
 }
 // 坑：地上一個黑洞＋一圈土，快填回去時變淺
 function drawPit(ctx, q) {
@@ -357,8 +358,8 @@ function drawZone(ctx, z) {
 // 站著的東西照前後排（下面的蓋住上面的）；鑽地巨蟲是趴在地上的長條，不拉高
 function drawStanding(ctx, near, fightOn, me, dt) {
   const stand = [], boss = fightOn && W.boss && W.boss.hp > 0;
-  if (fightOn) for (const e of W.enemies) stand.push([viewPos(e).y, () => { const v = R.eased('e' + e.id, e.x, e.y, dt); spawnRing(ctx, e, v); PFX.drawOn(ctx, 'e' + e.id, 'back', v); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'e' + e.id, v, monBox(e.type), g => drawEnemy(g, e), 1); if (e.buried > 0) drawMound(ctx, v, e.r); if (e.frozen > 0) drawIce(ctx, v, e.r); ctx.restore(); PFX.drawOn(ctx, 'e' + e.id, 'front', v); }]);
-  if (boss) stand.push([W.boss.y, () => { const B = W.boss, flat = B.kind === 'worm'; ctx.save(); if (flat) { if (B.under) drawBoss(ctx, B, dt); else drawOutlined(ctx, 'boss', B, WORM_BOX, g => drawBoss(g, B, dt), 1); } else { const v = viewPos(B); PFX.drawOn(ctx, 'e' + B.id, 'back', v); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'boss', v, frameBox(FRAME.boss), g => drawBoss(g, B, dt), 1); ctx.restore(); PFX.drawOn(ctx, 'e' + B.id, 'front', v); } ctx.restore(); }]);   // 鑽地巨蟲是貼地的長條：小圖開大、腳底放中間；鑽在地下只有土堆，不描
+  if (fightOn) for (const e of W.enemies) stand.push([viewPos(e).y, () => { const v = R.eased('e' + e.id, e.x, e.y, dt); spawnRing(ctx, e, v); Feel.drawGhosts(ctx, e); PFX.drawOn(ctx, 'e' + e.id, 'back', v); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'e' + e.id, v, monBox(e.type), g => drawEnemy(g, e), 1); if (e.buried > 0) drawMound(ctx, v, e.r); if (e.frozen > 0) drawIce(ctx, v, e.r); ctx.restore(); PFX.drawOn(ctx, 'e' + e.id, 'front', v); }]);
+  if (boss) stand.push([W.boss.y, () => { const B = W.boss, flat = B.kind === 'worm'; ctx.save(); if (flat) { if (B.under) drawBoss(ctx, B, dt); else drawOutlined(ctx, 'boss', B, WORM_BOX, g => drawBoss(g, B, dt), 1); } else { const v = viewPos(B); PFX.drawOn(ctx, 'e' + B.id, 'back', v); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'boss', v, BOSS_BOX, g => drawBoss(g, B, dt), 1); ctx.restore(); PFX.drawOn(ctx, 'e' + B.id, 'front', v); } ctx.restore(); }]);   // 鑽地巨蟲是貼地的長條：小圖開大、腳底放中間；鑽在地下只有土堆，不描
   for (const d of W.dummies) if (near.some(r => r.id === d.room)) stand.push([viewPos(d).y, () => drawDummy(ctx, d, dt)]);
   for (const p of W.players) if (!p.gone) stand.push([p.y, () => drawPlayer(ctx, p, p === me, dt)]);
   for (const r of near) (terrain().obs[r.id] || []).forEach((o, i) => { if (!(r.broke || []).includes(i)) stand.push([o.y, () => drawObstacle(ctx, o)]); });
@@ -943,9 +944,10 @@ function heroHead(ctx, L, r, step, back, ck) {
 const FRAME = { normal: 48, elite: 80, boss: 160, weapon: 96 };
 const frameBox = n => [n / 2, n / 2, n - Math.round(n / 12), Math.round(n / 12)];   // 從腳（錨點）往左、右、上、下各幾格
 const monFrame = type => (ENEMIES[type].elite ? FRAME.elite : FRAME.normal);
-// 白邊用的暫時小圖（drawOutlined）也照框開，不照半徑算：玩家＝身體的框四邊再加半個武器框（握把在身體框裡任何地方都放得下）；怪多留跳起來的高度
+// 白邊用的暫時小圖（drawOutlined）也照框開，不照半徑算：玩家＝身體的框四邊再加半個武器框（握把在身體框裡任何地方都放得下）；怪多留跳起來的高度、被打歪和沉下去的幾格
 const HERO_BOX = frameBox(FRAME.normal).map(v => v + FRAME.weapon / 2), JUMP = 32, WORM_BOX = [240, 240, 240, 240];   // 鑽地巨蟲是貼地的長條，頭在中間
-const monBox = type => { const b = frameBox(monFrame(type)); b[2] += JUMP; return b; };
+const monBox = type => { const b = frameBox(monFrame(type)); b[2] += JUMP; b[0] += FEEL.daze[0]; b[1] += FEEL.daze[0]; b[3] += FEEL.sink; return b; };
+const BOSS_BOX = frameBox(FRAME.boss); BOSS_BOX[3] += FEEL.boss.drop;
 const SPR_OVER = new Map();
 const SPR = new Map(), SPR_MAX = 6000, INK_PX = 1;   // INK_PX：黑邊幾格（圖上的像素）
 const animF = (fps, n, off = 0) => (Math.floor(W.t * fps) + off) % n;
@@ -1690,10 +1692,11 @@ function drawEnemy(ctx, e) {
   const fr = (Math.floor(W.t * 8) + e.id * 3) % 16, kq = Object.assign({}, st, { t: fr / 8, walk: Math.round(st.walk * 2) / 2, age: Math.min(4, Math.floor(st.age * 8) / 8) });
   const key = `m|${e.type}|${r}|${kq.fl ? 1 : 0}${kq.wind ? 1 : 0}${kq.stun ? 1 : 0}${kq.open ? 1 : 0}${kq.hook ? 1 : 0}${kq.slash ? 1 : 0}|${kq.walk}|${fr}|${e.type === 'egg' ? kq.age : 0}|${still ? 1 : 0}`;
   const spr = monSprite(e.type, r, kq, key, still);
-  ctx.save(); ctx.translate(v.x + shake, v.y - lift); ctx.scale(face, 1);
-  blit(ctx, spr, 0, 0);
+  const F = Feel.pose(e), G = 1 / CFG.VIEW.worldPx; Feel.saw(e, v, spr, face);
+  ctx.save(); ctx.translate(v.x + shake, v.y - lift + F.sink * G); ctx.scale(face, 1);
+  blitLean(ctx, spr, F.up * face, F.mid * face);
   // 眼睛發光（不在圖上：光是半透明的）：看得出牠面向哪邊、還醒著（暈了就暗掉）
-  if (!L.noEye && !still) { const eye = spr.data; ctx.globalCompositeOperation = 'lighter'; glow(ctx, eye[0] * L.size, eye[1] * L.size, L.eye, 3 + r * 0.12); ctx.globalCompositeOperation = 'source-over'; }
+  if (!L.noEye && !still) { const eye = spr.data; ctx.globalCompositeOperation = 'lighter'; glow(ctx, eye[0] * L.size + leanAt(spr, eye[1] * L.size, F.up, F.mid) * face * G, eye[1] * L.size, L.eye, (3 + r * 0.12) * F.eye); ctx.globalCompositeOperation = 'source-over'; }
   ctx.restore();
   ctx.globalAlpha = 1;
 }
@@ -1823,24 +1826,24 @@ function popScale(t, over = NUM_ANIM.over) {
 }
 
 // 蟲母：屍蟲的母親——後面拖著一大袋卵，前面立起來的上身、大顎；第 2 階段卵袋發紅光
-const bossSprite = (r, phase, fl, wind, fr) => spriteOf(`B|${r}|${phase}|${fl ? 1 : 0}${wind ? 1 : 0}|${fr}`, r * 2.2, g => broodBody(g, r, phase, fl, wind, fr / 8), { frame: frameBox(FRAME.boss) });
+const bossSprite = (r, phase, fl, wind, fr, down) => spriteOf(`B|${r}|${phase}|${fl ? 1 : 0}${wind ? 1 : 0}${down ? 1 : 0}|${fr}`, r * 2.2, g => broodBody(g, r, phase, fl, wind, fr / 8, down), { frame: frameBox(FRAME.boss) });
 function drawBoss(ctx, b, dt) {
   if (b.kind === 'worm') return drawWorm(ctx, b, dt);
   const v = R.eased('b' + b.id, b.x, b.y, dt), r = b.r;
   const air = b.m && b.m.id === 'pounce' && b.m.st === 'air', lift = air ? Math.sin(clamp(b.m.t / 0.55, 0, 1) * Math.PI) * 50 : 0;
-  const face = Math.cos(b.a) < 0 ? -1 : 1, fl = b.flash > 0, wind = !!(b.m && b.m.st === 'wind'), fr = animF(8, 16);
+  const face = Math.cos(b.a) < 0 ? -1 : 1, fl = b.flash > 0, F = Feel.bossPose(b), wind = !F.down && !!(b.m && b.m.st === 'wind'), fr = F.down ? 0 : animF(8, 16);   // 翻倒：腳停住、眼睛暗掉
   ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(v.x, v.y, r * 1.6, r * 0.55, 0, 0, 7); ctx.fill();
-  ctx.save(); ctx.translate(v.x, v.y - lift); ctx.scale(face, 1);
-  blit(ctx, bossSprite(r, b.phase, fl, wind, fr), 0, 0);
+  ctx.save(); ctx.translate(v.x, v.y - lift + F.sink / CFG.VIEW.worldPx); ctx.scale(face, 1);
+  blit(ctx, bossSprite(r, b.phase, fl, wind, fr, F.down), 0, 0);
   // 卵袋和眼睛的光（半透明，不在圖上）
   ctx.globalCompositeOperation = 'lighter';
   for (const [x, y] of [[-1.15, -0.85], [-0.75, -0.5], [-0.55, -1.0], [-1.35, -0.55]]) bigGlow(ctx, 'boss', 'boss', b, x * r, y * r, b.phase === 2 ? '#ff2a4a' : '#b6ff5c', 7 + Math.sin(W.t * (b.phase === 2 ? 12 : 4) + x * 3) * 2, 0.8);
-  for (let i = 0; i < 3; i++) bigGlow(ctx, 'boss', 'boss', b, r * (0.82 + i * 0.1), -r * (1.68 - i * 0.05), '#ffe14d', 4);
+  if (!F.down) for (let i = 0; i < 3; i++) bigGlow(ctx, 'boss', 'boss', b, r * (0.82 + i * 0.1), -r * (1.68 - i * 0.05), '#ffe14d', 4 * F.eye);
   ctx.globalCompositeOperation = 'source-over';
   ctx.restore();
 }
 // 蟲母的身體（朝右、原點在腳底）：t 是動畫的時間（第幾格 / 8）
-function broodBody(ctx, r, phase, fl, wind, t) {
+function broodBody(ctx, r, phase, fl, wind, t, down) {
   const walk = Math.sin(t * 6);
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   // 腳：三對，後面那邊暗
@@ -1865,7 +1868,7 @@ function broodBody(ctx, r, phase, fl, wind, t) {
   const jaw = 0.25 + Math.sin(t * 8) * 0.08 + (wind ? 0.3 : 0);
   for (const [col, w] of [[INK, 9], ['#e0c8b0', 4]]) { ctx.strokeStyle = col; ctx.lineWidth = w; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(r * 1.1, -r * 1.5 + s * r * 0.1); ctx.quadraticCurveTo(r * 1.5, -r * 1.5 + s * r * (0.1 + jaw), r * 1.55, -r * 1.5 + s * r * 0.02); ctx.stroke(); } }
   // 眼睛（一排）：底色，光另外畫
-  ctx.fillStyle = '#ffe14d'; for (let i = 0; i < 3; i++) ctx.fillRect(r * (0.82 + i * 0.1) - 2, -r * (1.68 - i * 0.05) - 2, 4, 4);
+  ctx.fillStyle = down ? '#5a4a40' : '#ffe14d'; for (let i = 0; i < 3; i++) ctx.fillRect(r * (0.82 + i * 0.1) - 2, -r * (1.68 - i * 0.05) - 2, 4, 4);
 }
 
 function drawBullets(ctx) {
@@ -1898,6 +1901,7 @@ function drawLob(ctx, o) {
 }
 
 function drawFx(ctx) {
+  Feel.drawBits(ctx);
   { const PX = CFG.VIEW.worldPx, PY = PX * CFG.VIEW.tilt, F = RUBBLE.fly;   // 碎塊：不發光，1 格黑邊；落地停 stay 秒後分 3 階縮
     for (const c of Fx.chunks) {
       const k = c.land == null ? 1 : 1 - Math.floor(clamp((c.t - c.land - F.stay) / F.fade, 0, 0.99) * 3) / 3, n = Math.max(2, Math.round(c.n * k)), y = c.y - c.z / CFG.VIEW.tilt;
