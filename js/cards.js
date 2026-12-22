@@ -188,17 +188,17 @@ const CARDS = {
   spinshield: { name: '盾旋', shape: 'ring', dmg: 12, range: 96, dur: 0.4, hitAt: 0.14, cancel: 0.55, kb: 120, hitStop: 0.05, tr: ['parry'], feel: '被圍住時擋一下再掃開' },
   // 掘墓人
   dig: { name: '鏟擊', shape: 'fan', dmg: 22, range: 84, arc: 1.9, dur: 0.42, hitAt: 0.13, cancel: 0.31, kb: 30, hitStop: 0.045, tr: [], feel: '基本' },
-  spade: { name: '重鏟', shape: 'circle', dmg: 40, vuln: 3, reach: 70, range: 52, dur: 0.62, hitAt: 0.22, cancel: 0.48, cd: 0.42, hitStop: 0.09, heavy: 1, tr: ['knock'], feel: '往前砸一下，把怪推開' },
+  spade: { name: '重鏟', shape: 'circle', dmg: 36, vuln: 3, reach: 70, range: 52, dur: 0.62, hitAt: 0.22, cancel: 0.48, cd: 0.42, hitStop: 0.09, heavy: 1, tr: ['knock'], feel: '往前砸一下，把怪推開' },
   dirt: { name: '甩土', shape: 'line', dmg: 20, range: 200, width: 24, dur: 0.48, hitAt: 0.14, cancel: 0.36, hitStop: 0.03, tr: ['stun'], feel: '甩一道土，打斷怪正要出的招' },
-  stomp: { name: '頓鏟', shape: 'ring', dmg: 22, range: 110, dur: 0.56, hitAt: 0.2, cancel: 0.45, kb: 60, hitStop: 0.05, tr: ['knock'], feel: '鏟子往地上一頓，推開身邊的怪' },
+  stomp: { name: '頓鏟', shape: 'ring', dmg: 24, range: 110, dur: 0.56, hitAt: 0.2, cancel: 0.45, kb: 60, hitStop: 0.05, tr: ['knock'], feel: '鏟子往地上一頓，推開身邊的怪' },
   trench: { name: '掘溝', shape: 'line', dmg: 25, range: 170, width: 26, dur: 0.53, hitAt: 0.17, cancel: 0.42, hitStop: 0.04, tr: ['pull'], feel: '把一排怪拉過來，好鏟' },
-  dspade: { name: '連鏟', shape: 'fan', dmg: 16, range: 84, arc: 1.9, dur: 0.45, hitAt: 0.11, cancel: 0.36, hitStop: 0.03, tr: ['twice'], feel: '一張牌鏟兩下' },
+  dspade: { name: '連鏟', shape: 'fan', dmg: 14, range: 84, arc: 1.9, dur: 0.45, hitAt: 0.11, cancel: 0.36, hitStop: 0.03, tr: ['twice'], feel: '一張牌鏟兩下' },
   lspade: { name: '蓄勢鏟', shape: 'fan', dmg: 19, range: 84, arc: 1.9, dur: 0.42, hitAt: 0.13, cancel: 0.31, kb: 30, hitStop: 0.04, tr: ['load'], feel: '存起來，下一次鏟起卡更久、鏟更遠' },
   cspade: { name: '追身鏟', shape: 'fan', dmg: 25, range: 88, arc: 2.0, dur: 0.45, hitAt: 0.13, cancel: 0.34, kb: 40, hitStop: 0.05, tr: ['chase'], feel: '衝刺完自動鏟一下' },
-  swing: { name: '掄擊', shape: 'fan', fx: ['swing'], dmg: 25, range: 84, arc: 1.9, dur: 0.56, hitAt: 0.2, cancel: 0.45, kb: 60, hitStop: 0.06, tr: [], feel: '鏟上有怪：拿牠掄一圈，怪越大掃越遠' },
-  smash: { name: '砸地', shape: 'circle', fx: ['smash'], dmg: 38, vuln: 2, reach: 80, range: 64, dur: 0.64, hitAt: 0.25, cancel: 0.53, cd: 0.42, hitStop: 0.09, heavy: 1, tr: ['stun'], feel: '鏟子上有怪：把牠往前砸下去' },
-  pitdig: { name: '掘坑', shape: 'fan', fx: ['pit'], pit: 1, dmg: 22, range: 84, arc: 1.9, dur: 0.5, hitAt: 0.17, cancel: 0.36, hitStop: 0.03, tr: [], feel: '前面挖一個坑：把怪推進去就埋住' },
-  pitline: { name: '陷坑', shape: 'line', fx: ['pit'], pit: 3, dmg: 16, range: 220, width: 22, dur: 0.62, hitAt: 0.2, cancel: 0.5, cd: 0, hitStop: 0.03, tr: [], feel: '沿路挖三個坑' },
+  swing: { name: '掄擊', shape: 'fan', fx: ['swing'], dmg: 23, range: 84, arc: 1.9, dur: 0.56, hitAt: 0.2, cancel: 0.45, kb: 60, hitStop: 0.06, tr: [], feel: '鏟上有怪：拿牠掄一圈，怪越大掃越遠' },
+  smash: { name: '砸地', shape: 'circle', fx: ['smash'], dmg: 34, vuln: 2, reach: 80, range: 64, dur: 0.64, hitAt: 0.25, cancel: 0.53, cd: 0.42, hitStop: 0.09, heavy: 1, tr: ['stun'], feel: '鏟子上有怪：把牠往前砸下去' },
+  pitdig: { name: '掘坑', shape: 'fan', fx: ['pit'], pit: 1, dmg: 24, range: 84, arc: 1.9, dur: 0.5, hitAt: 0.17, cancel: 0.36, hitStop: 0.03, tr: [], feel: '前面挖一個坑：把怪推進去就埋住' },
+  pitline: { name: '陷坑', shape: 'line', fx: ['pit'], pit: 3, dmg: 18, range: 220, width: 22, dur: 0.62, hitAt: 0.2, cancel: 0.5, cd: 0, hitStop: 0.03, tr: [], feel: '沿路挖三個坑' },
 };
 
 // ---------- 牌自己的效果（不是特性；行為在 sim.js 的 CARD_FX，同一個名字）：說明 ----------
