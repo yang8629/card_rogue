@@ -46,7 +46,7 @@ function makeBuild(G, mode, color) {
   const SIM = V('SHAPE_SIM'), PACK = { d: 60, gap: 55, r: 14 }, HITS = new Map();
   function hitsOf(x, d) {
     if (x.one) return 1;
-    const sh = x.shape || d.shape, D = x.shape ? x : Object.assign({}, x, { shape: sh }), R = x.range, onIt = sh === 'lob' || (d.fin && !d.rush);   // 瓶子、收尾的砸和掃：圓心就在要打的那隻身上
+    const sh = x.shape || d.shape, D = x.shape ? x : Object.assign({}, x, { shape: sh }), R = x.range, onIt = sh === 'lob' || (d.fin && !d.self && (!d.rush || d.leap));   // 瓶子、收尾的砸和掃：圓心就在要打的那隻身上
     const k = [sh, R, x.r, x.arc, x.width, x.reach, x.dirs && x.dirs.join(), onIt].join('|'); if (HITS.has(k)) return HITS.get(k);
     const at = onIt ? 0 : sh === 'circle' ? D.reach || 0 : PACK.d, p = { x: 0, y: 0, r: 16 }; let n = 0;
     for (let t = 0; t < 8; t++) for (let i = 0; i < 4; i++) { const a = (t / 8 + i) / 3 * Math.PI * 2, o = i === 3 ? { x: at, y: 0 } : { x: at + Math.cos(a) * PACK.gap, y: Math.sin(a) * PACK.gap }; if (sh === 'lob' ? Math.hypot(o.x, o.y) < (x.r || 50) + PACK.r : SIM[sh].inside(p, D, 0, o, PACK.r)) n++; }

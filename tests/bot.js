@@ -409,7 +409,8 @@ function makeBots(G, opt = {}) {
     }
 
     // 左鍵：打得到才按；蓄力先蓄，蓄滿、目標要跑出去、要躲了就放
-    if (charging) {
+    if (charging && p.act.due) inp.lmb = true;   // 收尾集氣：按到滿
+    else if (charging) {
       const d = n.reach / (1 + K.holdRange) * (1 + K.holdRange * Math.min(1, p.act.t / p.act.dur)), near = t && dist(p, ahead(t, n.hitAt)) <= d + t.r - 4;
       inp.lmb = !(near && p.dashT <= 0 && ((P.walk.r >= 3 && p.act.t > p.act.dur * 0.4) || dist(p, ahead(t, n.hitAt + 0.25)) > n.reach + t.r - 6));
     } else {

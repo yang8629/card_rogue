@@ -250,7 +250,7 @@ function startTravel(p, to, d, t = RN.soloWait) {
 //   offer = { k: 'card', list: [招式] } | { k: 'boost', list: [強化] } | { k: 'relic', list: [遺物] } | { k: 'up', list: [{ up }] }（右鍵升級）：都是選一個
 function cardChoices(slot, n) {
   // 基本牌不拿來當獎勵、不賣（開局就有了）；只出角色自己的招式；單人不出給隊友的牌
-  const C = CHARS[Run.chars[slot]], pool = C.pool.filter(id => id !== C.basic).filter(id => !(soloRun() && teamCard(id)));
+  const C = CHARS[Run.chars[slot]], pool = poolOf(Run.chars[slot]).filter(id => id !== C.basic).filter(id => !(soloRun() && teamCard(id)));
   const ids = shuffle(pool.slice()), run = finOn() && longestRun(slot);
   if (run && !ids.slice(0, n).some(id => CARD_COL[id] === run.c)) { const k = ids.findIndex(id => CARD_COL[id] === run.c), j = Math.floor(Math.random() * n); if (k >= 0) [ids[j], ids[k]] = [ids[k], ids[j]]; }   // 至少一張是最長那串的顏色
   return ids.slice(0, n).map(id => Object.assign(makeCard(id), { e: [pick(END_COLS), pick(END_COLS)] }));   // 招式牌兩邊都有顏色

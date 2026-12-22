@@ -24,7 +24,7 @@ const hasRelic = (slot, id) => relicsOf(slot).includes(id);
 const previewN = () => CFG.DECK.preview;
 
 // 自己被打中（自己電腦收到 hurt 事件時）：反擊架式
-function onMyHurt(p) { if (hasRelic(p.slot, 'riposte')) p.guardNext = 1; }
+function onMyHurt(p) { finHurtMe(p); if (hasRelic(p.slot, 'riposte')) p.guardNext = 1; }
 
 // 遺物加的數值（同種疊加）：{ hp 血量上限, def 防禦, speed 走路, dash 衝刺急速 }
 const STAT_KEYS = ['hp', 'def', 'speed', 'dash'];

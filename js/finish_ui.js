@@ -120,7 +120,7 @@ const FinUI = {
     if (!finOn()) return;
     if (ev.k === 'finbreak' && ev.s === Net.mySlot) { const S = finSpot(ev.s, ev.u); if (S) this.brk = { c: S.run.c, n: S.n, done: ev.n, why: ev.why, t: 0 }; }
     if (ev.k !== 'act') return;
-    const m = FIN_KEY.exec(ev.key), S = m && m[3] == null && !m[4] && finSpot(ev.s, +m[1]);
+    const m = FIN_KEY.exec(ev.key), S = m && m[3] == null && !m[7] && finSpot(ev.s, +m[1]);
     if (S) { this.names.push({ s: ev.s, c: S.run.c, pct: finPct(S.n, S.run.c), t: 0 }); if (ev.s === Net.mySlot) this.brk = null; }
   },
   update(dt) {

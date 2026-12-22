@@ -125,6 +125,9 @@ const CARDS = {
   allin: { name: '捨身斬', shape: 'fan', dmg: 32, range: 110, arc: 2.3, dur: 0.52, hitAt: 0.17, cancel: 0.38, kb: 50, hitStop: 0.07, tr: ['expose'], feel: '很痛，但砍完要閃' },
   gload: { name: '蓄勢劈', shape: 'fan', dmg: 25, range: 108, arc: 2.2, dur: 0.46, hitAt: 0.14, cancel: 0.32, kb: 35, hitStop: 0.05, tr: ['load'], feel: '存起來，下一次跳劈跳更遠' },
   gchase: { name: '追身劈', shape: 'fan', dmg: 29, range: 110, arc: 2.3, dur: 0.49, hitAt: 0.14, cancel: 0.35, kb: 45, hitStop: 0.06, tr: ['chase'], feel: '衝刺完自動劈一刀' },
+  // finOnly：開著收尾（CFG.FINISH.on）才拿得到
+  gleap: { name: '躍斬', finOnly: 1, mode: 'lunge', shape: 'circle', dmg: 28, reach: 70, range: 62, dur: 0.69, hitAt: 0.2, cancel: 0.55, kb: 45, hitStop: 0.06, tr: [], feel: '往前跳一段劈下・無敵' },
+  gspin: { name: '迴身斬', finOnly: 1, shape: 'ring', dmg: 28, range: 108, dur: 0.69, hitAt: 0.2, cancel: 0.55, kb: 45, hitStop: 0.055, tr: [], feel: '大劍轉一圈' },
   // 盜墓遊俠（shot：畫成子彈的光，不是刀光）
   //   遠程比近戰安全：出手間隔約近戰的 2 倍、不破盾
   bowcharge: { name: '蓄力箭', mode: 'hold', shape: 'line', shot: 1, dmg: 21, range: 420, width: 16, dur: 0.52, hitAt: 0.07, cancel: 0.44, cd: 0.23, kb: 60, hitStop: 0.06, tr: ['knock'], feel: '按住拉弓，放開把怪射退' },
@@ -297,6 +300,7 @@ function moveDef(p, key) {
 
 // ---------- 說明（從數字產生） ----------
 // 只有多人才有用的牌（team：給隊友的；帶 team 特性＝接力）：單人（一局只有一個人）不出現在拿牌、商店、獎勵
+const poolOf = ch => CHARS[ch].pool.filter(id => !CARDS[id].finOnly || finOn());   // 現在拿得到的牌
 const soloRun = () => Run.order.length === 1;
 const teamCard = id => !!(CARDS[id].team || CARDS[id].tr.some(t => TRAITS[t] && TRAITS[t].team));
 const cardName = c => CARDS[c.id].name;
@@ -363,12 +367,12 @@ const stopAfter = nx => (nx.link ? 0 : !nx.last ? CFG.BOOST.gap : finOn() ? CFG.
 //   hitsOf(招式資料)：打一群時這一下打到幾隻（電腦排牌用，tests/build.js）；有給就多算一個 dps4
 function deckLap(slot, hitsOf) {
   const q = { slot, pile: [] }, many = B => (B ? (1 + B.quake) * (1 + B.pull * CFG.BOOST.est.pull) : 1), out = { dmg: 0, dmg4: 0, t: 0, n: 0, cards: 0, fin: 0, combos: [] };
-  let nock = 0, run = 0; const pp = finOn() ? finPoison(playerBySlot(slot)) : 0;
+  let nock = 0, run = null; const pp = finOn() ? finPoison(playerBySlot(slot)) : 0;
   for (let lap = 0, k = 0; lap < 2 && k < 400; k++) {
     const nx = drawCard(q);
     if (!nx) break;
     const d = nx.key && moveDef(q, nx.key);
-    let dmg = 0, dmg4 = 0, one = 0, t = stopAfter(nx);
+    let dmg = 0, dmg4 = 0, one = 0, pois = 0, t = stopAfter(nx);
     if (d) {
       const hold = d.mode === 'hold', mul = (hold ? 1 + K.holdMul : 1) * (d.vuln ? CFG.STATUS.vuln.mul : 1);
       t += d.cancel + (hold ? K.holdT : 0) + (d.cd || 0);
@@ -376,15 +380,16 @@ function deckLap(slot, hitsOf) {
       else {
         let m = mul;
         if (hasFx(d, 'volley') && nock) { m *= 1 + K.volleyHit * nock; nock = 0; }
-        for (const x of [d, ...(d.parts || [])]) { const v = (x.dmg > 0 ? x.dmg : 0) * m; one += v + (x.poison ? x.poison * pp : 0); dmg += v * (d.bst ? boostEst(d.bst) : 1) + (x.poison ? x.poison * 3 : 0); if (hitsOf) dmg4 += (v * many(d.bst) + (x.poison ? x.poison * 3 : 0)) * hitsOf(x, d); }
+        for (const x of [d, ...(d.parts || [])]) { const v = (x.dmg > 0 ? x.dmg : 0) * m; one += v + (x.poison ? x.poison * pp : 0); pois += x.poison || 0; dmg += v * (d.bst ? boostEst(d.bst) : 1) + (x.poison ? x.poison * 3 : 0); if (hitsOf) dmg4 += (v * many(d.bst) + (x.poison ? x.poison * 3 : 0)) * hitsOf(x, d); }
         if (d.bst && d.bst.fly) { dmg += d.dmg * d.bst.fly * CFG.BOOST.est.fly; dmg4 += d.dmg * d.bst.fly * CFG.BOOST.est.fly; }
       }
     }
     const sp = nx.card && finSpot(slot, nx.card.u);   // 收尾：這串單體傷害加總 × 比例，吃到最後一張的強化
     if (sp) {
-      run = sp.i ? run + one : one;
-      const F = sp.last && finDef(slot, cardOwner(q), nx.card.u, run);
-      if (F) { const v = F.dmg * (1 + F.parts.length * CFG.BOOST.again) * boostEst(F.bst) + (F.poison || 0) * 3; dmg += v; if (hitsOf) dmg4 += (F.dmg * (1 + F.parts.length * CFG.BOOST.again) * many(F.bst) + (F.poison || 0) * 3) * hitsOf(F, F); out.fin += lap ? v : 0; t += F.cancel; }
+      if (!sp.i || !run) run = { sum: 0, pois: 0, arm: 0 };
+      run.sum += one; run.pois += pois; run.arm += (hasFx(d, 'plate') ? K.plateArm : 0) + ((d.bst && d.bst.guard) || 0);
+      let F = sp.last && finDef(slot, cardOwner(q), nx.card.u, run); if (F && hasFx(F, 'hold')) F = finDef(slot, cardOwner(q), nx.card.u, run, 4);   // 集氣算按滿
+      if (F) { const v = F.dmg * (1 + F.parts.length * CFG.BOOST.again) * boostEst(F.bst) + (F.poison || 0) * 3; dmg += v; if (hitsOf) dmg4 += (F.dmg * (1 + F.parts.length * CFG.BOOST.again) * many(F.bst) + (F.poison || 0) * 3) * hitsOf(F, F); out.fin += lap ? v : 0; t += F.cancel + (hasFx(F, 'hold') || hasFx(F, 'stance') ? CARD_FX[prepFx(F)].prep.dur(F) : 0) + (F.ret ? CFG.FINISH.kit.ret : 0); }
     }
     if (lap === 1) { out.dmg += dmg; out.dmg4 += dmg4; out.t += t; out.n++; out.cards++; out.combos.push([{ key: nx.key }]); }
     if (nx.last) lap++;
@@ -468,7 +473,7 @@ function boostsOf(slot, u) {
 // 左鍵排每一招跟下一招有沒有接上（中間夾的強化，每個接縫都同色才算）：{ 招式編號: true }
 function moveLinks(slot) {
   const L = Run.rows[slot].left, out = {};
-  if (finOn()) { for (const r of finRuns(deckOf(slot))) for (const u of r.us.slice(0, -1)) out[u] = true; return out; }   // 一串裡面的：出完等先欠著
+  if (finOn()) return finLinks(deckOf(slot));   // 沒換色的：出完等先欠著
   L.forEach((c, i) => {
     if (isBoost(c)) return;
     let j = i + 1;

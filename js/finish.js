@@ -8,15 +8,69 @@
 const FIN_COLS = {
   R: { cn: '紅', name: '砸', col: '#E5484D', body: '#542B27', act: 'smash', pct: [0.35, 0.55, 0.75], form: F => ({ shape: 'ring', arc: RING, range: F.redR, one: 1 }),
     icon: ['.WWWWWWW.', '.WWWWWWW.', '...WWW...', '....W....', '....W....', 'W...W...W', '.W..W..W.', '..WWWWW..', 'WWWWWWWWW'],
-    ids: 'zap stepcut upper double arcslash primer toxmine signal wrath crush wall shieldup rift aimshot bowcharge quickdraw pinshot icebreak nockcard bigwrench smite bind clamp heavy bigcharge spade smash dirt dspade' },
+    ids: 'zap flurry storm arcslash upper heavy bigcharge allin primer signal wall crush wrath nockcard volley aimshot quickdraw twinshot bigwrench smite judge spade dspade swing smash' },
   B: { cn: '藍', name: '衝', col: '#4FA3FF', body: '#333F4E', act: 'rush', pct: [0.25, 0.4, 0.55], form: F => ({ shape: 'line', range: F.dash, dist: F.dash, width: F.dashW, rush: 1 }),
     icon: ['WW...WW..', '.WW...WW.', '..WW...WW', '...WW...W', '..WW...WW', '.WW...WW.', 'WW...WW..'],
-    ids: 'pounce chasecut parry swat loadcut knife chaseknife pullvial charge chasebash shove loadbash backshot chaseshot loadshot frostring ward callwr loadstaff gchase gload trench cspade lspade allin' },
+    ids: 'pounce parry swat chasecut loadcut gload gchase gleap knife chaseknife pullvial toxmine shove charge chasebash loadbash backshot bowcharge pinshot chaseshot loadshot ward clamp callwr loadstaff dirt trench lspade cspade' },
   Y: { cn: '黃', name: '掃', col: '#FFC93D', body: '#5A4723', act: 'spin', pct: [0.25, 0.4, 0.55], form: F => ({ shape: 'ring', arc: RING, range: F.spinR }),
     icon: ['..WWWWW..', '.WW...WW.', 'WW.....W.', 'W.......W', 'W.......W', 'WW.....WW', '.WW...WW.', '..WWW.WWW', '.....WWW.'],
-    ids: 'storm whirl toss flurry relay bigvial fog plague maul spinshield call scatter twinshot volley icebloom frost icicle relayshot scan judge sanct tricut quake stomp swing pitdig pitline thrust' },
+    ids: 'toss whirl thrust double stepcut relay quake tricut gspin bigvial fog plague shieldup spinshield maul call rift frost icicle icebloom frostring icebreak scatter relayshot bind scan sanct pitdig pitline stomp' },
 };
-const CARD_COL = {};   // 招式 → 顏色；基本牌沒有
+// 每個角色三色的收尾各帶那個流派的招牌（docs/開發規劃.md「各角色的流派＝顏色」；數字 CFG.FINISH.kit）。傷害照舊＝這串 × 比例
+//   mod(d 收尾的招式, S 這串記到的 { sum 傷害, pois 毒幾層, arm 護甲幾點 }, K 數字)：改形狀、狀態、掛效果（FIN_FX、CARD_FX 的名字）
+//   d 的欄位：self 從自己身上打出去（朝要打的那隻）、leap 跳過去落地打一圈、flip 往後翻再打、ret 打完跳回原位、push 一路頂著怪
+const FIN_KIT = {
+  blade: {
+    R: { text: '這串的電一次炸在那隻身上，旁邊帶電的分到 40%', mod(d, S, K) { d.shock = Math.max(d.shock || 0, K.shock); } },   // 牠一定帶電，分給旁邊照帶電的規則
+    B: { text: '衝過去砍完跳回原位', mod(d) { d.ret = 1; } },
+    Y: { text: '一圈刀光往外飛', mod(d, S, K) { d.range = K.wave; } },
+  },
+  great: {
+    R: { text: '按住集氣，越久越痛；被打就沒了', mod(d, S, K) { Object.assign(d, { hold: K.hold }); d.fx.push('hold'); } },
+    B: { text: '小一號的跳劈，落地震暈一圈', mod(d, S, K) { Object.assign(d, { leap: 1, shape: 'ring', arc: RING, range: K.leapR, stun: K.leapStun }); } },
+    Y: { text: '大劍轉一圈，打中的上易傷', mod(d, S, K) { d.vuln = Math.max(d.vuln || 0, K.vuln); } },
+  },
+  alch: {
+    R: { text: '這串上的毒再加一次在那隻身上，沒有傷害', mod(d, S) { d.dmg = 0; d.poison = Math.round(S.pois || 0); } },
+    B: { text: '衝過去劃一刀上毒，路上的怪推開', mod(d, S, K) { d.kb = K.aside; } },
+    Y: { text: '那隻身上的毒分一半給旁邊的怪', mod(d) { d.fx.push('fspread'); } },
+  },
+  guard: {
+    R: { text: '這串存的護甲一半砸出去', mod(d, S) { d.armHalf = Math.round((S.arm || 0) / 2); d.fx.push('farm'); } },
+    B: { text: '頂著怪衝，撞到牆就暈', mod(d, S, K) { Object.assign(d, { push: 1, kb: K.pushKb, wallStun: K.wallStun }); } },
+    Y: { text: '擋一下，擋到就掃一圈反擊', mod(d, S, K) { Object.assign(d, { stance: K.parry }); d.fx.push('stance'); } },
+  },
+  gunner: {
+    R: { text: '一支重箭，搭著的箭一起射', mod(d, S, K) { Object.assign(d, { self: 1, one: 0, shape: 'line', shot: 1, range: K.arrow, width: K.arrowW }); d.fx.push('volley'); } },
+    B: { text: '往後翻一段，回頭射一箭', mod(d, S, K) { Object.assign(d, { flip: 1, shot: 1, dist: K.flip, range: K.arrow, width: K.arrowW }); } },
+    Y: { text: '落點一圈冰', mod(d, S, K) { d.chill = (d.chill || 0) + K.chill; } },
+  },
+  medic: {
+    R: { text: '隔一段距離砸一個聖錘', mod(d, S, K) { Object.assign(d, { one: 0, range: K.hammerR }); } },
+    B: { text: '衝過去，打中的怪都掉光球', mod(d) { d.fx.push('forbs'); } },
+    Y: { text: '一圈聖光，上虛弱', mod(d, S, K) { d.weak = Math.max(d.weak || 0, K.weak); } },
+  },
+  digger: {
+    R: { text: '鏟上有怪就砸下去，沒有就重鏟一下', mod(d, S, K) { Object.assign(d, { self: 1, one: 0, shape: 'circle', reach: K.spade, range: K.spadeR }); d.fx.push('fdrop'); } },
+    B: { text: '衝過去鏟起一隻', mod(d) { d.fx.push('fscoop'); } },
+    Y: { text: '身邊的怪往外推，推進坑就埋住', mod(d, S, K) { d.self = 1; d.kb = K.outKb; } },
+  },
+};
+// 收尾自己的效果（時間點跟 CARD_FX 一樣）
+const FIN_FX = {
+  fspread: { host(ev) { const e = ev.got.filter(x => !x.dead && x.hp > 0).sort((a, b) => dist(a, ev.at) - dist(b, ev.at))[0], P = RELEASE.poison; if (e && P.has(e)) P.go(e, 0, ev.p.slot); } },
+  farm: { bonus(ev) { const p = ev.p, n = Math.round(Math.min(p.armor, ev.def.armHalf)); if (!(n > 0)) return; p.armor -= n; ev.bonus += n; emitFx({ k: 'slam', s: p.slot, n, x: Math.round(p.x), y: Math.round(p.y) }); } },
+  forbs: { host: ev => dropOrbs(ev.p, ev.got, ev.got.length) },
+  fdrop: { hit(ev) { const p = ev.p; if (!ev.held || p.recast.boss) return; const c = shapeCenter(ev.o, ev.def, ev.a); report(p, { k: 'drop', key: ev.key, x: Math.round(c.x), y: Math.round(c.y) }); p.recast = null; } },
+  // 路上打中的裡面最近那隻：直接鏟起來（鏟子上已經有怪就不鏟）
+  fscoop: { hit(ev) {
+    const p = ev.p, R0 = rmbDef(p); if (p.recast) return;
+    const e = ev.ids.map(enemyById).filter(x => x && !x.dead && x.hp > 0 && !x.held && dist(W.viewPos(x), p) < R0.reach + x.r + p.r + 40).sort((a, b) => dist(W.viewPos(a), p) - dist(W.viewPos(b), p))[0];
+    if (e) grabFoe(p, R0, e, 'rmb');
+  } },
+};
+Object.assign(CARD_FX, FIN_FX);
+const CARD_COL = {};   // 招式 → 顏色；基本牌沒有（不算張數、也不切斷串）
 for (const c in FIN_COLS) for (const id of FIN_COLS[c].ids.split(' ')) CARD_COL[id] = c;
 const finOn = () => !!CFG.FINISH.on;
 const finPct = (n, c) => { const P = FIN_COLS[c].pct; return n < CFG.FINISH.min ? 0 : P[Math.min(n - CFG.FINISH.min, P.length - 1)]; };
@@ -26,9 +80,15 @@ const finRuns = moves => finChains(moves).filter(x => x.us.length >= CFG.FINISH.
 function finChains(moves) {   // 只有 1 張的也算
   const out = []; let r = null;
   for (const m of moves) {
-    const c = CARD_COL[m.id] || null;
-    if (r && c === r.c) r.us.push(m.u); else { r = c ? { c, us: [m.u] } : null; if (r) out.push(r); }
+    const c = CARD_COL[m.id]; if (!c) continue;
+    if (r && c === r.c) r.us.push(m.u); else out.push(r = { c, us: [m.u] });
   }
+  return out;
+}
+// 哪些招式打完不停（{ 編號: true }）：下一張換色才停；基本牌不算換色
+function finLinks(moves) {
+  const out = {}; let c = null;
+  moves.forEach((m, i) => { c = CARD_COL[m.id] || c; const nx = moves[i + 1], k = nx && CARD_COL[nx.id]; if (nx) out[m.u] = !k || !c || k === c; });
   return out;
 }
 // 這張招式在哪一串的第幾張（i 從 0 算）；不在串裡回傳 null
@@ -40,23 +100,27 @@ function finSpot(slot, u) {
 const longestRun = slot => finRuns(deckOf(slot)).reduce((a, b) => (b.us.length > (a ? a.us.length : 0) ? b : a), null);
 
 // ---------- 收尾的招式資料 ----------
-//   代號 f<這串最後一張的編號>@<第幾次打這串>（後面照舊接 .p、.q）；傷害＝房主記的「這串每一下打中最痛那隻」加總（p.finS）× 比例
-const FIN_KEY = /^f(\d+)@(\d+)(?:\.p(\d+))?(\.q)?$/;
+//   代號 f<這串最後一張的編號>@<第幾次打這串>（後面照舊接 .p、~集氣幾格、% 擋到、#搭著幾支、.q）；傷害＝房主記的「這串每一下打中最痛那隻」加總（p.finS）× 比例
+const FIN_KEY = /^f(\d+)@(\d+)(?:\.p(\d+))?(?:~([0-4]))?(%)?(?:#(\d))?(\.q)?$/;
 const FIN_STATUS = ['vuln', 'weak', 'poison', 'chill', 'shock'];
 const finShape = c => Object.assign(FIN_COLS[c].form(CFG.FINISH), CFG.FINISH.time[c]);
-// 這串最後一張 u 的收尾；sum＝加總的傷害
-function finDef(slot, ch, u, sum) {
+// 這串最後一張 u 的收尾；S＝這串記到的 { sum, pois, arm }（只給數字＝sum）；n 集氣幾格
+function finDef(slot, ch, u, S, n) {
   const s = finSpot(slot, u); if (!s || !s.last) return null;
   if (!finPct(s.n, s.run.c)) return null;   // 比例 0＝不出收尾（量「沒有收尾」用）
-  const last = cardDef(findCard(slot, u), ch), d = Object.assign(finShape(s.run.c), { fin: s.run.c, dmg: Math.round((sum || 0) * finPct(s.n, s.run.c)), heavy: 1, noStr: 1, tr: [], fx: [], parts: [] });
+  if (!S || typeof S !== 'object') S = { sum: S || 0 };
+  const last = cardDef(findCard(slot, u), ch), d = Object.assign(finShape(s.run.c), { fin: s.run.c, dmg: Math.round((S.sum || 0) * finPct(s.n, s.run.c) * (1 + (CFG.FINISH.kit.holdMul - 1) * (n || 0) / 4)), heavy: 1, noStr: 1, tr: [], fx: [], parts: [] });
   for (const f of FIN_STATUS) if (last[f]) d[f] = last[f];
+  const kit = FIN_KIT[ch] && FIN_KIT[ch][s.run.c]; if (kit) kit.mod(d, S, CFG.FINISH.kit);
   return boostDef(d, boostsOf(slot, u));
 }
 function finMoveDef(p, key) {
   const m = FIN_KEY.exec(key); if (!m || !finOn()) return null;
-  const S = p.finS && p.finS[m[2]], d = finDef(p.slot, cardOwner(p), +m[1], S && S.sum); if (!d) return null;
+  const S = p.finS && p.finS[m[2]], B = finDef(p.slot, cardOwner(p), +m[1], S, +m[4] || 0); if (!B || (m[4] != null && !hasFx(B, 'hold'))) return null;
+  if (m[6] != null && !(hasFx(B, 'volley') && +m[6] >= 1 && +m[6] <= CFG.CARD.nockMax)) return null;
+  const d = m[6] != null ? volleyDef(B, +m[6]) : B;
   const x = m[3] != null ? d.parts[+m[3]] : d;
-  return !m[4] ? x || null : x && x.bst && x.bst.quake ? quakeDef(x) : null;
+  return !m[7] ? x || null : x && x.bst && x.bst.quake ? quakeDef(x) : null;
 }
 
 // ---------- 出招（自己電腦） ----------
@@ -64,6 +128,7 @@ function finMoveDef(p, key) {
 //   p.finQ：打完了、等著出的收尾 [{ u, id, rm, t 還要等幾秒（最後一張打出去才有）, x, y, e 打中的怪 }]；等瓶子落地的時候照樣能出下一招，所以可能同時有兩個
 //   衝刺、右鍵不會斷；停手（resetPile）、倒地、沒照順序就作廢
 function finCard(p, u) {   // 翻到這張：回傳這張算在第幾次的串裡（0＝不算）
+  const c = findCard(p.slot, u); if (c && !CARD_COL[c.id]) return 0;   // 基本牌：不算、也不斷
   const s = finSpot(p.slot, u); if (!s) { p.strk = null; return 0; }
   const u0 = s.run.us[0];
   if (s.i === 0 && !(p.strk && p.strk.u0 === u0 && p.strk.next === 1 && p.strk.twin)) { p.finN = (p.finN || 0) + 1; p.strk = { id: p.finN, u0, next: 1, twin: hasRelic(p.slot, 'twin') }; }   // 雙起手（遺物）：第一張出兩次，第二次不重算
@@ -105,30 +170,42 @@ function finStart(p, D) {
   const key = `f${D.u}@${D.id}`, def = D.rm === p.room && moveDef(p, key); if (!def) return false;
   p.idle = 0;
   if (!def.rush) {
-    const v = finAim(p, D);
-    strikeBeat(p, key, { x: v.x, y: v.y, r: p.r, room: p.room, slot: p.slot }); if (p.act) p.act.due = D; return true;
+    if (prepFx(def)) { startBeat(p, key); p.act.due = D; } else finStrike(p, D, key);   // 集氣、架勢：準備完才打（releaseCard）
+    return true;
   }
-  const a = p.aim;
-  rushAct(p, 'finrush', def, a, def.dist, def.dur, { origin: { x: p.x, y: p.y, r: p.r, room: p.room, slot: p.slot } }, key);
+  const a = def.flip ? p.aim + Math.PI : p.aim, far = def.leap ? clamp(Math.hypot(p.aimX - p.x, p.aimY - p.y), 40, def.dist) : def.dist;
+  rushAct(p, 'finrush', def, a, far, def.dur, Object.assign({ origin: finAt(p) }, def.push ? { got: [] } : null), key);
   report(p, { k: 'play', key }); runBoost(def, 'play', { p, def, key, a });
   emitLocal({ k: 'act', s: p.slot, key, a: +a.toFixed(2), x: Math.round(p.x), y: Math.round(p.y) });
   return true;
 }
-// 衝完：一路上碰到的都打中（撞牆就到牆前）
+const finAt = (p, v = p) => ({ x: v.x, y: v.y, r: p.r, room: p.room, slot: p.slot });
+function finStrike(p, D, key) {
+  const v = finAim(p, D), def = moveDef(p, key);
+  if (hasFx(def, 'stance') && !key.includes('%')) { p.act = null; return; }   // 架勢沒擋到：不掃
+  strikeBeat(p, key, def && def.self ? Object.assign(finAt(p), { a: angTo(p, v), self: 1 }) : finAt(p, v)); if (p.act) p.act.due = D;
+}
+// 集氣中被打：這次收尾沒了（relics.js onMyHurt）
+function finHurtMe(p) { const A0 = p.act; if (!A0 || A0.kind !== 'hold' || !A0.due) return; p.act = null; const s = finSpot(p.slot, A0.due.u); emitLocal({ k: 'finbreak', s: p.slot, u: A0.due.u, n: s ? s.n : 0, why: '被打斷' }); }
+// 衝完：一路上碰到的都打中（撞牆就到牆前）；跳過去的打落地一圈、往後翻的回頭射、頂著怪的路上已經打了（stepAct）
 function finRushEnd(p, act) {
-  const o = act.origin, ids = segmentHits(foesOf(p), o.x, o.y, p.x, p.y, act.def.width), def = act.def;
-  if (ids.length) { reportHit(p, act.key, ids, act.a, 0, def.bk ? { nk: 1 } : null); if (W.onLocalHit) W.onLocalHit(p, ids, { a: act.a, def }, false); }
-  fireRest(p, act.key, def, act.a, ids, 0, o);
+  const def = act.def, o = act.origin, here = def.leap || def.flip, at = here ? finAt(p) : o, a = def.flip ? Math.atan2(p.aimY - p.y, p.aimX - p.x) : act.a;
+  const ids = act.got || (here ? shapeHits(at, def, a) : segmentHits(foesOf(p), o.x, o.y, p.x, p.y, def.width));
+  if (ids.length && !act.got) { reportHit(p, act.key, ids, a, 0, def.bk ? { nk: 1 } : null); if (W.onLocalHit) W.onLocalHit(p, ids, { a, def }, false); }
+  runFx(def, 'hit', { p, def, key: act.key, a, ids, o: at });
+  fireRest(p, act.key, def, a, ids, 0, at);
+  const d = Math.hypot(o.x - p.x, o.y - p.y); if (def.ret && d > 10) rushAct(p, 'finback', def, angTo(p, o), d, CFG.FINISH.kit.ret, null, act.key);
 }
 
 // ---------- 房主：記每一串打了多少 ----------
 //   一下＝打中最痛那隻的傷害；上的毒＝上了幾層 × 右鍵引爆每層的傷害。裂地晚炸的不算
 const finPoison = p => { const D = moveDef(p, 'rmb'); return D && D.kind === 'detonate' ? D.per : 0; };   // 一層毒算多少＝右鍵引爆每層的傷害
 const finHp = () => (finOn() ? CFG.FINISH.hp : 1);   // 怪和王的血倍率（只有開著時）
-function finHurt(p, e, hit) { const n = e.poison || 0, v = hit(); return { v, all: v + Math.max(0, (e.poison || 0) - n) * finPoison(p) }; }
-function finGain(p, id, v) {
+function finHurt(p, e, hit) { const n = e.poison || 0, v = hit(); const k = Math.max(0, (e.poison || 0) - n); return { v, k, all: v + k * finPoison(p) }; }
+//   v 傷害、k 毒幾層（最痛那隻）、arm 這一下多了幾點護甲
+function finGain(p, id, v, k, arm) {
   if (!id || !finOn()) return;
-  const S = p.finS = p.finS || {}; (S[id] = S[id] || { sum: 0 }).sum += v;
+  const S = p.finS = p.finS || {}; const X = S[id] = S[id] || { sum: 0, pois: 0, arm: 0 }; X.sum += v; X.pois += k || 0; X.arm += Math.max(0, arm || 0);
   for (const k of Object.keys(S)) if (+k < id - 3) delete S[k];   // 只留最近幾次（收尾的再一次會晚一點到）
 }
 function finStat(slot, c, v) { const st = W.stats[slot]; if (st) { const F = st.fin = st.fin || { n: 0 }; if (v) F[c] = (F[c] || 0) + v; else F.n++; } }

@@ -66,7 +66,7 @@ const CHARS = {
     name: '葬劍士', hp: 130, speed: 228, look: 'great', group: 'melee', sig: '#ff8a3d', brief: '大劍、蓄力重擊',
     role: '近戰大劍，範圍大、出手慢。存連擊、蓄力重擊',
     start: [['slash', 2], ['bigcharge', 1]], basic: 'slash', moves: 3,
-    pool: ['slash', 'heavy', 'tricut', 'bigcharge', 'allin', 'quake', 'gload', 'gchase'],
+    pool: ['slash', 'heavy', 'tricut', 'bigcharge', 'allin', 'quake', 'gload', 'gchase', 'gleap', 'gspin'],
     rmb: { kind: 'leap', name: '跳劈', grow: ['dist', 'quakeR'], cd: 6, dist: 260, dur: 0.42, quakeR: 110, quakeDmg: 24, quakeStun: 1 },
     rmbText: r => `跳到準星，最遠 ${Math.round(r.dist)}・無敵；落地震一圈 ${Math.round(r.quakeR)}・傷害 ${r.quakeDmg}・暈 ${r.quakeStun} 秒・冷卻 ${r.cd} 秒`,
     passive: { chargeHurt: 0.7, text: () => '蓄力時受傷 −30%' },
