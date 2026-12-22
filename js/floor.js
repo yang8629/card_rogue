@@ -108,8 +108,9 @@ const ROOM_STEPS = {
   // 每人拿金幣、排獎勵（全隊都拿，不在房間裡的也有）
   reward: {
     start(room) {
-      const T = ROOM_KINDS[room.kind];
+      const T = ROOM_KINDS[room.kind], first = room.kind === 'fight' && Run.floor === 0 && !Run.rooms.some(r => r !== room && r.kind === 'fight' && r.cleared);
       for (const slot of Run.order) {
+        if (first) addCardOffer(slot);   // 整局第一間戰鬥房：另外給一次招式三選一（前期拿牌太少，湊不出同色）
         if (T.gold) Run.gold[slot] = (Run.gold[slot] || 0) + RN.gold[T.gold];
         if (T.relic) addRelicOffer(slot, T.boss ? RN.bossRelicOffer : RN.relicOffer);
         if (T.boss) addBoostOffer(slot);   // 王另外給強化三選一

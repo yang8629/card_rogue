@@ -203,8 +203,8 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   clear(G);
   ok('清完：門開、每人拿金幣', r.cleared && Run.gold[1] === G.CFG.RUN.gold.fight && Run.gold[2] === G.CFG.RUN.gold.fight);
   ok('清完：倒地的人站起來', !W.players[1].down && W.players[1].hp > 0);
-  // 打完房間不給牌，牌從升級來（第 20 段）
-  ok('戰鬥房打完沒有牌可以拿（還沒升級）', Run.lv === 0 && !Run.offers[1].some(o => o.k === 'card'), `Lv ${Run.lv} 經驗 ${Run.xp.toFixed(1)}`);
+  // 只有整局第一間給一次招式三選一（第 16a2 段），其他的牌從升級來（第 20 段）
+  ok('第一間戰鬥房打完：還沒升級，每人剛好一次招式三選一', Run.lv === 0 && [1, 2].every(k => Run.offers[k].filter(o => o.k === 'card').length === 1), `Lv ${Run.lv} 經驗 ${Run.xp.toFixed(1)}`);
 }
 
 // 4. 寶箱：每人自己開、各拿各的三選一；選了進備用區；開過不能再開
@@ -425,6 +425,13 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   const { G } = start(['blade']), F = G.CFG.FLOOR, n = {}, bad = [];
   for (let i = 0; i < 300; i++) for (const fl of [0, 1]) { const R = G.vm('makeFloor')(fl), e = R.filter(r => r.kind === 'elite'), d = e[0].depth - fl * F.depthPer; if (e.length !== 1 || d < F.eliteMin[fl] || R.length < 12 || Object.entries(F.rooms).some(([k, c]) => R.filter(r => r.kind === k).length !== c) || R.filter(r => r.kind === 'boss').length !== 1) bad.push([fl, d]); n[fl + ':' + d] = (n[fl + ':' + d] || 0) + 1; }
   ok('精英房：第 1 層離起點至少 5 間、每種房間的數量照表', !bad.length, JSON.stringify(n));
+}
+
+// 16a2. 整局第一間戰鬥房打完：每人一次招式三選一；第二間、第 2 層都沒有
+{
+  const { G, Run } = start(['blade', 'medic']), n = () => [1, 2].map(s => Run.offers[s].filter(o => o.k === 'card').length).join(), rw = G.vm('ROOM_STEPS').reward, F = Run.rooms.filter(r => r.kind === 'fight');
+  rw.start(F[1]); const a = n(); F[1].cleared = 1; rw.start(F[0]); const b = n(); F[1].cleared = 0; Run.floor = 1; rw.start(F[0]); const c = n();
+  ok('獎勵：整局第一間戰鬥房多一次招式三選一，之後沒有', a === '1,1' && b === '1,1' && c === '1,1', [a, b, c].join(' | '));
 }
 
 // 16b. 怪血、王血照人數查表（1～4 人），怪血再照房間深度加
