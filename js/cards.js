@@ -123,9 +123,9 @@ const CARDS = {
   tricut: { name: '三連斬', mode: 'tri', shape: 'fan', dmg: 17, range: 104, arc: 2.2, dur: 0.7, hitAt: 0.13, cancel: 0.61, kb: 25, hitStop: 0.04, tr: [], feel: '一張牌砍三下' },
   bigcharge: { name: '蓄力斬', mode: 'hold', shape: 'fan', dmg: 44, range: 118, arc: 2.6, dur: 0.58, hitAt: 0.14, cancel: 0.44, cd: 0.44, hitStop: 0.09, tr: ['knock'], feel: '按住蓄，放開一大刀' },
   allin: { name: '捨身斬', shape: 'fan', dmg: 32, range: 110, arc: 2.3, dur: 0.52, hitAt: 0.17, cancel: 0.38, kb: 50, hitStop: 0.07, tr: ['expose'], feel: '很痛，但砍完要閃' },
-  gload: { name: '蓄勢劈', shape: 'fan', dmg: 29, range: 108, arc: 2.2, dur: 0.46, hitAt: 0.14, cancel: 0.32, kb: 35, hitStop: 0.05, tr: ['load'], feel: '存起來，下一次跳劈跳更遠' },
-  gchase: { name: '追身劈', shape: 'fan', dmg: 33, range: 110, arc: 2.3, dur: 0.49, hitAt: 0.14, cancel: 0.35, kb: 45, hitStop: 0.06, tr: ['chase'], feel: '衝刺完自動劈一刀' },
-  gleap: { name: '躍斬', art: 'leap', mode: 'lunge', shape: 'circle', dmg: 32, reach: 70, range: 62, dur: 0.69, hitAt: 0.2, cancel: 0.55, kb: 45, hitStop: 0.07, tr: [], feel: '往前跳一段劈下・無敵' },
+  gload: { name: '蓄勢劈', shape: 'fan', dmg: 25, range: 108, arc: 2.2, dur: 0.46, hitAt: 0.14, cancel: 0.32, kb: 35, hitStop: 0.05, tr: ['load'], feel: '存起來，下一次跳劈跳更遠' },
+  gchase: { name: '追身劈', shape: 'fan', dmg: 29, range: 110, arc: 2.3, dur: 0.49, hitAt: 0.14, cancel: 0.35, kb: 45, hitStop: 0.06, tr: ['chase'], feel: '衝刺完自動劈一刀' },
+  gleap: { name: '躍斬', art: 'leap', mode: 'lunge', shape: 'circle', dmg: 28, reach: 70, range: 62, dur: 0.69, hitAt: 0.2, cancel: 0.55, kb: 45, hitStop: 0.07, tr: [], feel: '往前跳一段劈下・無敵' },
   gspin: { name: '迴身斬', art: 'turn', shape: 'ring', dmg: 28, range: 108, dur: 0.69, hitAt: 0.2, cancel: 0.55, kb: 45, hitStop: 0.06, tr: [], feel: '大劍轉一圈' },
   // 盜墓遊俠（shot：畫成子彈的光，不是刀光）
   //   遠程比近戰安全：出手間隔約近戰的 2 倍、不破盾
@@ -160,15 +160,15 @@ const CARDS = {
   chaseknife: { name: '追身刃', shape: 'fan', dmg: 10, range: 76, arc: 2.0, poison: 3, dur: 0.33, hitAt: 0.09, cancel: 0.25, hitStop: 0.03, tr: ['chase'], feel: '衝進去自動劃一刀上毒' },
   fog: { name: '毒霧', shape: 'ring', dmg: 6, range: 110, poison: 5, dur: 0.45, hitAt: 0.15, cancel: 0.38, hitStop: 0.02, tr: [], feel: '身邊全部上毒' },
   // 驅魔神官
-  judge: { name: '審判', mode: 'hold', shape: 'ring', dmg: 53, range: 120, dur: 0.88, hitAt: 0.29, cancel: 0.76, cd: 0.63, kb: 120, weak: 3, hitStop: 0.08, tr: [], feel: '蓄滿放出聖光，上虛弱' },
+  judge: { name: '審判', mode: 'hold', shape: 'ring', dmg: 46, range: 120, dur: 0.88, hitAt: 0.29, cancel: 0.76, cd: 0.63, kb: 120, weak: 3, hitStop: 0.08, tr: [], feel: '蓄滿放出聖光，上虛弱' },
   ward: { name: '驅散', shape: 'fan', dmg: 21, range: 96, arc: 2.6, dur: 0.59, hitAt: 0.15, cancel: 0.42, kb: 40, hitStop: 0.03, tr: ['deflect', 'orb'], feel: '把子彈驅散、掉光球' },
   wrench: { name: '杖擊', shape: 'fan', dmg: 23, range: 80, arc: 2.0, dur: 0.59, hitAt: 0.17, cancel: 0.42, kb: 40, hitStop: 0.045, tr: ['orb'], feel: '基本，打中掉光球' },
   clamp: { name: '聖印', team: 1, shape: 'fan', dmg: 27, range: 80, arc: 1.8, dur: 0.63, hitAt: 0.19, cancel: 0.5, kb: 30, hitStop: 0.04, tr: [], feel: '隊友的右鍵快點好' },
-  bigwrench: { name: '重杖', shape: 'fan', dmg: 72, range: 92, arc: 2.4, dur: 0.92, hitAt: 0.32, cancel: 0.71, cd: 0.32, hitStop: 0.09, heavy: 1, tr: ['knock'], feel: '慢、痛、推開' },
+  bigwrench: { name: '重杖', shape: 'fan', dmg: 63, range: 92, arc: 2.4, dur: 0.92, hitAt: 0.32, cancel: 0.71, cd: 0.32, hitStop: 0.09, heavy: 1, tr: ['knock'], feel: '慢、痛、推開' },
   bind: { name: '束縛', shape: 'fan', dmg: 23, range: 84, arc: 2.0, weak: 3, dur: 0.63, hitAt: 0.19, cancel: 0.5, hitStop: 0.04, tr: ['stun'], feel: '上虛弱、打暈' },
   callwr: { name: '呼喚', shape: 'fan', dmg: 25, range: 84, arc: 2.1, dur: 0.59, hitAt: 0.17, cancel: 0.46, kb: 35, hitStop: 0.04, tr: ['rally'], feel: '給旁邊的隊友連擊' },
   loadstaff: { name: '蓄念杖', shape: 'fan', dmg: 25, range: 80, arc: 2.0, dur: 0.59, hitAt: 0.17, cancel: 0.42, kb: 35, hitStop: 0.04, tr: ['load'], feel: '存起來，下一次祈禱吸更遠' },
-  smite: { name: '聖錘', shape: 'circle', dmg: 46, reach: 96, range: 62, dur: 0.76, hitAt: 0.25, cancel: 0.59, kb: 60, hitStop: 0.07, heavy: 1, tr: [], feel: '隔一段距離砸下去' },
+  smite: { name: '聖錘', shape: 'circle', dmg: 40, reach: 96, range: 62, dur: 0.76, hitAt: 0.25, cancel: 0.59, kb: 60, hitStop: 0.07, heavy: 1, tr: [], feel: '隔一段距離砸下去' },
   sanct: { name: '聖域', shape: 'circle', dmg: 34, reach: 90, range: 80, dur: 0.84, hitAt: 0.29, cancel: 0.67, cd: 0, hitStop: 0.05, tr: ['sanctum'], feel: '砸下去留一片光，站在裡面比較不痛' },
   scan: { name: '聖光波', shape: 'ring', dmg: 29, range: 120, weak: 2, dur: 0.76, hitAt: 0.25, cancel: 0.63, hitStop: 0.02, tr: [], feel: '身邊全部上虛弱' },
   // 守墓騎士
@@ -188,17 +188,17 @@ const CARDS = {
   spinshield: { name: '盾旋', shape: 'ring', dmg: 12, range: 96, dur: 0.4, hitAt: 0.14, cancel: 0.55, kb: 120, hitStop: 0.05, tr: ['parry'], feel: '被圍住時擋一下再掃開' },
   // 掘墓人
   dig: { name: '鏟擊', shape: 'fan', dmg: 22, range: 84, arc: 1.9, dur: 0.42, hitAt: 0.13, cancel: 0.31, kb: 30, hitStop: 0.045, tr: [], feel: '基本' },
-  spade: { name: '重鏟', shape: 'circle', dmg: 36, vuln: 3, reach: 70, range: 52, dur: 0.62, hitAt: 0.22, cancel: 0.48, cd: 0.42, hitStop: 0.09, heavy: 1, tr: ['knock'], feel: '往前砸一下，把怪推開' },
-  dirt: { name: '甩土', shape: 'line', dmg: 24, range: 200, width: 24, dur: 0.48, hitAt: 0.14, cancel: 0.36, hitStop: 0.03, tr: ['stun'], feel: '甩一道土，打斷怪正要出的招' },
-  stomp: { name: '頓鏟', shape: 'ring', dmg: 28, range: 110, dur: 0.56, hitAt: 0.2, cancel: 0.45, kb: 60, hitStop: 0.05, tr: ['knock'], feel: '鏟子往地上一頓，推開身邊的怪' },
-  trench: { name: '掘溝', shape: 'line', dmg: 30, range: 170, width: 26, dur: 0.53, hitAt: 0.17, cancel: 0.42, hitStop: 0.04, tr: ['pull'], feel: '把一排怪拉過來，好鏟' },
-  dspade: { name: '連鏟', shape: 'fan', dmg: 14, range: 84, arc: 1.9, dur: 0.45, hitAt: 0.11, cancel: 0.36, hitStop: 0.03, tr: ['twice'], feel: '一張牌鏟兩下' },
-  lspade: { name: '蓄勢鏟', shape: 'fan', dmg: 23, range: 84, arc: 1.9, dur: 0.42, hitAt: 0.13, cancel: 0.31, kb: 30, hitStop: 0.04, tr: ['load'], feel: '存起來，下一次鏟起卡更久、鏟更遠' },
-  cspade: { name: '追身鏟', shape: 'fan', dmg: 30, range: 88, arc: 2.0, dur: 0.45, hitAt: 0.13, cancel: 0.34, kb: 40, hitStop: 0.05, tr: ['chase'], feel: '衝刺完自動鏟一下' },
-  swing: { name: '掄擊', shape: 'fan', fx: ['swing'], dmg: 23, range: 84, arc: 1.9, dur: 0.56, hitAt: 0.2, cancel: 0.45, kb: 60, hitStop: 0.06, tr: [], feel: '鏟上有怪：拿牠掄一圈，怪越大掃越遠' },
-  smash: { name: '砸地', shape: 'circle', fx: ['smash'], dmg: 34, vuln: 2, reach: 80, range: 64, dur: 0.64, hitAt: 0.25, cancel: 0.53, cd: 0.42, hitStop: 0.09, heavy: 1, tr: ['stun'], feel: '鏟子上有怪：把牠往前砸下去' },
-  pitdig: { name: '掘坑', shape: 'fan', fx: ['pit'], pit: 1, dmg: 28, range: 84, arc: 1.9, dur: 0.5, hitAt: 0.17, cancel: 0.36, hitStop: 0.03, tr: [], feel: '前面挖一個坑：把怪推進去就埋住' },
-  pitline: { name: '陷坑', shape: 'line', fx: ['pit'], pit: 3, dmg: 20, range: 220, width: 22, dur: 0.62, hitAt: 0.2, cancel: 0.5, cd: 0, hitStop: 0.03, tr: [], feel: '沿路挖三個坑' },
+  spade: { name: '重鏟', shape: 'circle', dmg: 40, vuln: 3, reach: 70, range: 52, dur: 0.62, hitAt: 0.22, cancel: 0.48, cd: 0.42, hitStop: 0.09, heavy: 1, tr: ['knock'], feel: '往前砸一下，把怪推開' },
+  dirt: { name: '甩土', shape: 'line', dmg: 20, range: 200, width: 24, dur: 0.48, hitAt: 0.14, cancel: 0.36, hitStop: 0.03, tr: ['stun'], feel: '甩一道土，打斷怪正要出的招' },
+  stomp: { name: '頓鏟', shape: 'ring', dmg: 22, range: 110, dur: 0.56, hitAt: 0.2, cancel: 0.45, kb: 60, hitStop: 0.05, tr: ['knock'], feel: '鏟子往地上一頓，推開身邊的怪' },
+  trench: { name: '掘溝', shape: 'line', dmg: 25, range: 170, width: 26, dur: 0.53, hitAt: 0.17, cancel: 0.42, hitStop: 0.04, tr: ['pull'], feel: '把一排怪拉過來，好鏟' },
+  dspade: { name: '連鏟', shape: 'fan', dmg: 16, range: 84, arc: 1.9, dur: 0.45, hitAt: 0.11, cancel: 0.36, hitStop: 0.03, tr: ['twice'], feel: '一張牌鏟兩下' },
+  lspade: { name: '蓄勢鏟', shape: 'fan', dmg: 19, range: 84, arc: 1.9, dur: 0.42, hitAt: 0.13, cancel: 0.31, kb: 30, hitStop: 0.04, tr: ['load'], feel: '存起來，下一次鏟起卡更久、鏟更遠' },
+  cspade: { name: '追身鏟', shape: 'fan', dmg: 25, range: 88, arc: 2.0, dur: 0.45, hitAt: 0.13, cancel: 0.34, kb: 40, hitStop: 0.05, tr: ['chase'], feel: '衝刺完自動鏟一下' },
+  swing: { name: '掄擊', shape: 'fan', fx: ['swing'], dmg: 25, range: 84, arc: 1.9, dur: 0.56, hitAt: 0.2, cancel: 0.45, kb: 60, hitStop: 0.06, tr: [], feel: '鏟上有怪：拿牠掄一圈，怪越大掃越遠' },
+  smash: { name: '砸地', shape: 'circle', fx: ['smash'], dmg: 38, vuln: 2, reach: 80, range: 64, dur: 0.64, hitAt: 0.25, cancel: 0.53, cd: 0.42, hitStop: 0.09, heavy: 1, tr: ['stun'], feel: '鏟子上有怪：把牠往前砸下去' },
+  pitdig: { name: '掘坑', shape: 'fan', fx: ['pit'], pit: 1, dmg: 22, range: 84, arc: 1.9, dur: 0.5, hitAt: 0.17, cancel: 0.36, hitStop: 0.03, tr: [], feel: '前面挖一個坑：把怪推進去就埋住' },
+  pitline: { name: '陷坑', shape: 'line', fx: ['pit'], pit: 3, dmg: 16, range: 220, width: 22, dur: 0.62, hitAt: 0.2, cancel: 0.5, cd: 0, hitStop: 0.03, tr: [], feel: '沿路挖三個坑' },
 };
 
 // ---------- 牌自己的效果（不是特性；行為在 sim.js 的 CARD_FX，同一個名字）：說明 ----------
@@ -213,10 +213,10 @@ const CARD_OWN = {
 //   牌 c = { u 編號, id 種類, tr 特性, rc 特別配方, fu 融進來的副牌 [{ id, tr }]（招式代號 c編號+第幾段） }
 const defCache = new Map();
 const hasFx = (d, f) => !!d && !!d.fx && d.fx.includes(f);
-//   ch：誰的牌（角色倍率 CFG.CHAR 的 dmg 乘傷害和毒，cm 記倍率）；沒給＝×1（圖鑑、還沒選角）
+//   ch：誰的牌（CFG.CHAR 的 dmg × 這張顏色的 col 乘傷害和毒；cm 只記角色倍率，蓄爆用）；沒給＝×1（圖鑑、還沒選角）
 const CHAR_DMG_KEYS = ['dmg', 'poison'];
 function cardDef(c, ch) {
-  const mul = charDmg(ch), ck = c.id + '|' + c.tr.join(',') + '|' + mul;
+  const cm = charDmg(ch), mul = cm * colDmg(ch, c.id), ck = c.id + '|' + c.tr.join(',') + '|' + mul;
   if (defCache.has(ck)) return defCache.get(ck);
   const d = JSON.parse(JSON.stringify(CARDS[c.id]));
   delete d.feel; delete d.name;
@@ -227,7 +227,8 @@ function cardDef(c, ch) {
   for (const t of c.tr) if (TRAITS[t] && TRAITS[t].mod) TRAITS[t].mod(d);
   // 打中後的那幾段一打中就排進 p.later（stepPlayer），接下一張、衝刺都不會吃掉
   for (const t of c.tr) if (TRAITS[t] && TRAITS[t].part) TRAITS[t].part(d);
-  if (mul !== 1) { d.cm = mul; for (const x of [d, ...d.parts]) for (const f of CHAR_DMG_KEYS) if (x[f]) x[f] = Math.round(x[f] * mul); }
+  if (cm !== 1) d.cm = cm;
+  if (mul !== 1) { for (const x of [d, ...d.parts]) for (const f of CHAR_DMG_KEYS) if (x[f]) x[f] = Math.round(x[f] * mul); }
   defCache.set(ck, d);
   return d;
 }

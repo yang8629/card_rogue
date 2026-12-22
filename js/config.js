@@ -55,8 +55,8 @@ const CFG = {
   //   dash／dashW 藍衝多遠、多寬；spinR 黃掃半徑；redR 紅砸的半徑（只打最近一隻）；front 最後一下沒打中怪時，打在身前多遠；near 要打的那隻死了，改打離那裡多近的一隻；aa 同名牌連著放：第 2 張多打一下（part 傷害）、第 3 張範圍 +big 又暈 stun 秒，最多算 max 張；finChar 只乘收尾的傷害；kit 每個角色收尾的招牌（finish.js FIN_KIT）：竊影者 shock 帶電幾秒、wave 刀光飛多遠、ret 跳回幾秒；葬劍士 hold 集氣最久幾秒、holdMul 滿了幾倍、leapR／leapStun 落地那圈、vuln；祕術師 aside 推多大力；守墓騎士 pushKb、wallStun、parry 擋幾秒；遊俠 arrow／arrowW 箭多遠多粗、flip 往後翻多遠、chill；神官 hammerR、weak；掘墓人 spade／spadeR 重鏟、outKb；char 開著時的角色傷害倍率（取代下面 CHAR 的 dmg，沒寫的照舊）；lap 排尾接回排頭停幾秒（換色、基本牌照 BOOST.gap）；time 每種收尾的動作時間
   FINISH: { passMax: 0.1, min: 2, dash: 160, dashW: 30, spinR: 110, redR: 50, front: 60, near: 150, lap: 0.5, aa: { max: 3, part: 0.5, big: 0.4, stun: 0.3, wind: 0.08, stop: [0.035, 0.09] }, kit: { shock: 5, wave: 160, ret: 0.14, hold: 1, holdMul: 1.6, leapR: 80, leapStun: 0.3, vuln: 3, aside: 200, pushKb: 1200, wallStun: 1, parry: 0.3, parryMul: 1.5, armOut: 0.7, arrow: 400, arrowW: 16, flip: 130, chill: 2, hammerR: 62, weak: 3, spade: 75, spadeR: 60, outKb: 380 }, finChar: { digger: 0.8 },
     time: { R: { hitAt: 0.14, cancel: 0.3, dur: 0.4, hitStop: 0.08 }, B: { hitAt: 0, cancel: 0.2, dur: 0.2, hitStop: 0.05 }, Y: { hitAt: 0.12, cancel: 0.28, dur: 0.38, hitStop: 0.05 } } },
-  // 角色倍率（chars.js charDmg／charHp）：dmg 左鍵牌的傷害、毒的層數、引爆每層的傷害（右鍵其他的傷害看 BOOST.rmbMul）；hp 血量上限多多少；沒寫的 ×1／+0
-  CHAR: { blade: { dmg: 1.35 }, great: { dmg: 0.9 }, alch: { dmg: 0.85, hp: 20 }, guard: { dmg: 0.9 }, gunner: { dmg: 0.72, hp: -20 }, medic: { dmg: 0.75 }, digger: { dmg: 1 } },
+  // 角色倍率（chars.js charDmg／charHp）：dmg 左鍵牌的傷害、毒的層數、引爆每層的傷害（右鍵其他的傷害看 BOOST.rmbMul）；hp 血量上限多多少；col 那個顏色的牌再乘多少（傷害、毒）；沒寫的 ×1／+0
+  CHAR: { blade: { dmg: 1.35, col: { R: 1.2 } }, great: { dmg: 0.9, col: { B: 1.15 } }, alch: { dmg: 0.85, hp: 20, col: { R: 0.85 } }, guard: { dmg: 0.9, col: { R: 1.2, B: 0.85 } }, gunner: { dmg: 0.72, hp: -20, col: { R: 0.85 } }, medic: { dmg: 0.75, col: { R: 1.35 } }, digger: { col: { R: 0.9, B: 1.2, Y: 1.45 } } },
   // 連擊（特性）：chainMax 最多存幾層、chainDmg 用掉時每層加幾點傷害
   // 光球：一刀最多掉 orbMax 顆；orbPick 內撿到回 orbHeal（滿血撿不起來）；orbLife 秒消失；一間最多 orbCap 顆
   // 給隊友（接力）：giftR 給多遠內的隊友（連擊一次給 1 層）

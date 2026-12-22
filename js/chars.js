@@ -85,6 +85,7 @@ const CHARS = {
 };
 const CHAR_IDS = Object.keys(CHARS);
 const charDmg = ch => (CFG.CHAR[ch] && CFG.CHAR[ch].dmg) || 1;
+const colDmg = (ch, id) => { const T = CFG.CHAR[ch] && CFG.CHAR[ch].col; return (T && T[CARD_COL[id]]) || 1; };   // 這個角色這個顏色的牌再乘多少
 const charHp = ch => CHARS[ch].hp + ((CFG.CHAR[ch] && CFG.CHAR[ch].hp) || 0);
 // 右鍵裡算毒的傷害的數字：照 charDmg 乘（跟毒的層數一起變）
 const RMB_POISON = { detonate: ['per'] };

@@ -916,6 +916,7 @@ const UP_TESTS = {
   // 帶最後一張的狀態、強化
   { const G = loadGame(), id = G.CHARS.blade.pool.find(i => G.vm('CARD_COL')[i] === 'R' && G.CARDS[i].shock), k = (s, u) => { const S = arena(['blade']); S.Run.rows[1].left = row(S.G, s); S.G.vm('syncDeck')(1); return S.G.vm('finDef')(1, 'blade', S.Run.decks[1][u].u, 100); };
     const st = (ch, a, b, f) => { const X = arena([ch]); X.Run.rows[1].left = row(X.G, `${a} ${b}`); X.G.vm('syncDeck')(1); return X.G.vm('finDef')(1, ch, X.Run.decks[1][1].u, 100)[f] || 0; }; ok('收尾：帶這串最後一張的狀態', st('great', 'allin', 'heavy', 'vuln') > 0 && st('great', 'heavy', 'allin', 'vuln') === 0);
+    ok('顏色倍率：CHAR 的 col 乘那個顏色的牌，別色和沒給角色的不變', (() => { const C = G.CFG.CHAR.digger, f = (id, ch) => G.vm('cardDef')({ id, tr: [] }, ch).dmg, m = C.dmg || 1; return f('spade', 'digger') === Math.round(f('spade') * m * C.col.R) && f('stomp', 'digger') === Math.round(f('stomp') * m * C.col.Y) && C.col.Y !== C.col.R; })());
     ok('收尾：只有最後一張有收尾', k('upper upper', 0) === null && k('upper upper', 1).dmg === Math.round(100 * G.vm('FIN_COLS').R.pct[0])); }
   { const b = lap('blade', 'zap zap+again@1'), c = lap('blade', 'zap+again@1 zap'); ok('收尾：吃到插在最後一張的強化，插在前面的不算', b.log.length === 3 && b.p.slot === 1 && b.S.G.vm('finDef')(1, 'blade', b.S.Run.decks[1][1].u, 100).parts.length === 1 && c.S.G.vm('finDef')(1, 'blade', c.S.Run.decks[1][1].u, 100).parts.length === 0); }
   // 裂地晚炸的不算進這串；瓶子等落地才出收尾；毒＝層數×引爆每層
