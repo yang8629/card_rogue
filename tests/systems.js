@@ -420,6 +420,13 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   ok('傳送：打仗中不行', !G.roomCalm(f) && !G.runOp(1, { k: 'warp', to: shop.id }));
 }
 
+// 16a. 精英房離起點至少 eliteMin 間（照走道算）；每層房間數、種類照表
+{
+  const { G } = start(['blade']), F = G.CFG.FLOOR, n = {}, bad = [];
+  for (let i = 0; i < 300; i++) for (const fl of [0, 1]) { const R = G.vm('makeFloor')(fl), e = R.filter(r => r.kind === 'elite'), d = e[0].depth - fl * F.depthPer; if (e.length !== 1 || d < F.eliteMin[fl] || R.length < 12 || Object.entries(F.rooms).some(([k, c]) => R.filter(r => r.kind === k).length !== c) || R.filter(r => r.kind === 'boss').length !== 1) bad.push([fl, d]); n[fl + ':' + d] = (n[fl + ':' + d] || 0) + 1; }
+  ok('精英房：第 1 層離起點至少 5 間、每種房間的數量照表', !bad.length, JSON.stringify(n));
+}
+
 // 16b. 怪血、王血照人數查表（1～4 人），怪血再照房間深度加
 {
   const L = [1, 2, 3, 4].map(n => {

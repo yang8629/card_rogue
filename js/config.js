@@ -81,7 +81,7 @@ const CFG = {
     cost: 1.5, stiff: 0.45, expose: 2, exposeMul: 1.5, purgeMul: 1.7, lead: 0.5, pull: 190,
   },
   // 地圖（floor.js）：每層有哪些房間各幾間（另外有起點、王房、一間密室）；depthPer：每下一層，蟲的強度算深幾間
-  FLOOR: { rooms: { fight: 4, elite: 1, chest: 1, cell: 1, rest: 1, shop: 1 }, depthPer: 5 },
+  FLOOR: { rooms: { fight: 4, elite: 1, chest: 1, cell: 1, rest: 1, shop: 1 }, depthPer: 5, eliteMin: [5, 1] },   // eliteMin：每層的精英房離起點至少幾間（隔壁＝1）
   FLOORS: [{ boss: 'mother', elites: ['lich', 'butcher'] }, { boss: 'worm', elites: ['brood', 'horn'] }],
   // 一局：offer 拿招式幾選一、relicOffer 遺物幾選一（密室；bossRelicOffer 王）；gold 打完房間每人拿多少金幣；price 商店全隊貨架的價錢；shopPotions／shopRelics 全隊貨架幾樣；
   //   secret 密室抽哪種獎勵的機率；

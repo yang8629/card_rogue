@@ -134,7 +134,8 @@ const openDoors = room => Object.keys(room.doors).filter(d => room.hidden !== d 
 
 // ---------- 地圖 ----------
 // 從起點長出房間（隨機挑一間往旁邊長），王房＝離起點最遠的死路，其他種類打亂分配；再挑一個空格當密室（從旁邊那間的牆打開）
-function makeFloor(fl) {
+// 房間怎麼接：{ rooms, depth 離起點幾間, boss, free 這格空著嗎 }
+function floorLayout() {
   const want = Object.values(CFG.FLOOR.rooms).reduce((a, b) => a + b, 0) + 1;   // ＋王房
   const rooms = [{ id: 0, gx: 0, gy: 0 }], at = new Map([['0,0', 0]]);
   const free = (x, y) => !at.has(x + ',' + y);
@@ -156,9 +157,17 @@ function makeFloor(fl) {
   while (q.length) { const r = rooms[q.shift()]; for (const id of Object.values(r.doors)) if (depth[id] == null) { depth[id] = depth[r.id] + 1; q.push(id); } }
   const far = rooms.slice(1).sort((a, b) => depth[b.id] - depth[a.id] || Object.keys(a.doors).length - Object.keys(b.doors).length);
   const boss = far.find(r => Object.keys(r.doors).length === 1) || far[0];
+  return { rooms, depth, boss, free };
+}
+function makeFloor(fl) {
+  // 精英房離起點至少 eliteMin 間（太早碰到還沒拿到牌）：這張排不出來就重排
+  const min = CFG.FLOOR.eliteMin[fl] || 1, okAt = L => L.rooms.filter(r => r.id && r !== L.boss && L.depth[r.id] >= min);
+  let L = floorLayout(); for (let k = 0; k < 300 && !okAt(L).length; k++) L = floorLayout();
+  const { rooms, depth, boss, free } = L;
   boss.kind = 'boss';
   rooms[0].kind = 'start';
-  const kinds = shuffle(Object.entries(CFG.FLOOR.rooms).flatMap(([k, n]) => Array(n).fill(k)));
+  const elite = min > 1 && pick(okAt(L).length ? okAt(L) : rooms.filter(r => r.id && r !== boss && depth[r.id] > 1)); if (elite) elite.kind = 'elite';
+  const kinds = shuffle(Object.entries(CFG.FLOOR.rooms).flatMap(([k, n]) => Array(n).fill(k))); if (elite) kinds.splice(kinds.indexOf('elite'), 1);
   // 起點隔壁第一間一定是戰鬥（先打一場才有東西可以整理）
   const first = rooms.filter(r => !r.kind && depth[r.id] === 1)[0];
   if (first) { first.kind = 'fight'; kinds.splice(kinds.indexOf('fight'), 1); }
