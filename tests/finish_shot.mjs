@@ -125,7 +125,7 @@ if (fxArg) {
       const jobs = { R: `${pick('R')[0]} ${pick('R')[1 % pick('R').length]} ${C.basic}`, B: `${pick('B')[0]} ${pick('B')[1 % pick('B').length]} ${C.basic}`, Y: `${pick('Y')[0]} ${pick('Y')[1 % pick('Y').length]} ${C.basic}`, AA: `${C.basic} ${C.basic} ${C.basic}` }; if (me.char === 'guard') Object.assign(jobs, { Yhit: jobs.Y, Bwall: jobs.B }); if (me.char === 'digger') jobs.Rheld = jobs.R; if (me.char === 'great') Object.assign(jobs, { leap: 'gleap great', turn: 'gspin great' });
       for (const [name, row] of Object.entries(jobs)) {
         ROW(row.replace(' great', ' ' + C.basic)); await Promise.all(deckOf(1).map(q => cardArtImage(q).decode()));
-        W.enemies = []; W.lobs = []; W.orbs = []; Fx.reset(); Object.assign(me, { x: c.x, y: c.y, act: null, later: [], finQ: [], strk: null, lcd: 0, cd: 0, hitStop: 0, inv: 999, vx: 0, vy: 0, idle: 0, recast: null, hold: null, armor: 20, str: 0, dashT: 0 }); resetPile(me); R.cam = null;
+        W.enemies = []; W.lobs = []; W.orbs = []; Fx.reset(); Object.assign(me, { x: c.x, y: c.y, act: null, later: [], finQ: [], strk: null, lcd: 0, cd: 0, hitStop: 0, inv: 999, vx: 0, vy: 0, idle: 0, recast: null, hold: null, armor: me.char === 'guard' ? 20 : 0, str: 0, dashT: 0 }); resetPile(me); R.cam = null;
         for (const [x, y] of [[far, 0], [far + 60, 26], [far - 20, -52]]) Object.assign(spawnEnemy('mite', c.x + x, c.y + y), { maxhp: 1e6, hp: 1e6, spawnT: 0, stun: 99 });
         const es = W.enemies.slice(), at = es.map(e => [e.x, e.y]), shots = []; let on = -1; const isFin = /^[RBY]/.test(name);
         if (name === 'Rheld') { ROW(row); }
