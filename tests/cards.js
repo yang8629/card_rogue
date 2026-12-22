@@ -959,9 +959,9 @@ const UP_TESTS = {
     const hitWho = es => { const v = lap('gunner', 'aimshot aimshot', { es, each: kill }); return [v.fin, ...v.dmg.map((d, i) => d > v.before[i])]; };
     const A1 = hitWho([[900, 500], [900, 620], [900, 390]]), B1 = hitWho([[900, 500], [900, 680]]);
     ok('收尾：要打的那隻死了改打 150 內最近的', A1[0] === 1 && !A1[2] && A1[3], J(A1)); ok('收尾：150 內沒別隻就打原地', B1[0] === 1 && !B1[2], J(B1)); }
-  // 串裡不停；換色、基本牌、接回排頭停 gap
-  { const S = arena(['blade'], on), { G, Run } = S, st = s => { Run.rows[1].left = row(G, s); G.vm('syncDeck')(1); const q = { slot: 1, pile: [] }; return Run.decks[1].map(() => G.vm('stopAfter')(G.vm('drawCard')(q)) > 0 ? 1 : 0).join(''); };
-    ok('收尾：串裡不停，換色、基本牌、排尾停', st('zap zap storm storm') === '0101' && st('zap dagger dagger zap') === '1111' && st('zap zap zap') === '001', `${st('zap zap storm storm')} ${st('zap dagger dagger zap')}`);
+  // 串裡不停；換色、基本牌停 gap，接回排頭停 lap
+  { const S = arena(['blade'], on), { G, Run } = S, st = s => { Run.rows[1].left = row(G, s); G.vm('syncDeck')(1); const q = { slot: 1, pile: [] }; return Run.decks[1].map(() => ({ 0: 0, [G.CFG.BOOST.gap]: 1, [F.lap]: 2 })[G.vm('stopAfter')(G.vm('drawCard')(q))]).join(''); };
+    ok('收尾：串裡不停，換色、基本牌停 gap，排尾停 lap', st('zap zap storm storm') === '0102' && st('zap dagger dagger zap') === '1112' && st('zap zap zap') === '002' && st('zap') === '2', `${st('zap zap storm storm')} ${st('zap dagger dagger zap')}`);
     const run = s => { const v = lap('blade', s, { n: 4, each: (X, p, i, c) => { if (c === 4 && !v0) v0 = i; } }); return v; }; let v0 = 0; run('zap zap zap zap'); const t1 = v0; v0 = 0; run('zap storm zap storm'); ok('收尾：真的打起來，換色比同一串多停', v0 > t1, `${t1} ${v0}`); }
   // 隊友：房主照代號算出一樣的傷害
   { const r = lap('digger', 'spade spade', { net: 1 }), q = lap('digger', 'spade spade'); ok('收尾：隊友放的，房主算出一樣的傷害', r.fin === 1 && r.dmg[0] === q.dmg[0] && r.dmg[0] > r.before[0], `${r.dmg} / ${q.dmg}`); }

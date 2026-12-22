@@ -11,7 +11,7 @@ function attach(G) {
   const kind = () => (W.boss ? 'boss' : 'room');
   const rec = p => { const R = REC[p.char] = REC[p.char] || { room: cell(), boss: cell() }; return R[kind()]; };
   const bySlot = s => W.players.find(p => p.slot === s);
-  const wrap = (name, mk) => { const o = G.vm(name); g.__w = mk(o); G.vm(`${name} = __w`); };
+  const wrap = (name, mk) => { const o = G.vm(name); g.__w = mk(o); if (g.__w.length < o.length && !/\.\.\.rest/.test(String(g.__w))) throw new Error(`bot_stats：${name} 少傳參數（原本 ${o.length} 個）`); G.vm(`${name} = __w`); };
   const inFight = p => p.room === W.room && G.allEnemies().length > 0;
 
   // 揮空：主刀才算（後面那幾段、搭箭不算）。mode＝蓄力（一起蓄的整組都算）、突進；chase＝追身（衝刺自動出的，按不了）
@@ -26,9 +26,9 @@ function attach(G) {
   };
   const chase = new Set(), heldAt = new WeakMap();
   wrap('chaseCard', o => function (p) { const r = o(p); if (r) p.__chase = p.act; return r; });
-  wrap('cardHit', o => function (p, key, def, a, local, cb, more) {
+  wrap('cardHit', o => function (p, key, def, a, local, cb, more, ...rest) {   // 後面的參數一定要照傳（漏了「打在哪」，收尾、裂地都變成打在自己腳邊）
     if (p.recast && p.recast.scoop && !p.recast.boss) heldAt.set(p, W.t);   // 砸地打完就把怪放掉了：先記打之前有沒有鏟著
-    const ids = o(p, key, def, a, local, cb, more);
+    const ids = o(p, key, def, a, local, cb, more, ...rest);
     if (local && def.shape !== 'lob' && !G.hasFx(def, 'nock')) { if (p.act && p.act === p.__chase) chase.add(p.slot); else chase.delete(p.slot); swing(p, key, def, ids.length); }
     return ids;
   });

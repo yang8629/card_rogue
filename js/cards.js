@@ -358,8 +358,8 @@ function drawCard(p) {
 }
 // 整副牌打一輪的單體每秒（電腦排牌、tests/value.js 用）：每招 打中＋喘（蓄力 ×2 多 1 秒、易傷 ×1.5）、冷卻、沒接上多停；
 //   搭箭存的箭給下一張齊射。跑兩輪算第二輪（上一輪剩的箭會帶過來）。沒算連擊、遺物
-// 這一招打完停多久：接上的不停。開著收尾時，換色、基本牌、排尾接回排頭都停 gap
-const stopAfter = nx => (nx.link ? 0 : nx.last && !finOn() ? CFG.BOOST.lapEnd : CFG.BOOST.gap);
+// 這一招打完停多久：接上的不停。換色、基本牌停 gap；一輪打完停 lapEnd，開著收尾時停 FINISH.lap（只打一張、一直重複的每下都要付）
+const stopAfter = nx => (nx.link ? 0 : !nx.last ? CFG.BOOST.gap : finOn() ? CFG.FINISH.lap : CFG.BOOST.lapEnd);
 function deckLap(slot) {
   const q = { slot, pile: [] }, out = { dmg: 0, t: 0, n: 0, cards: 0, fin: 0, combos: [] };
   let nock = 0, run = 0;
