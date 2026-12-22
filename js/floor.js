@@ -248,9 +248,10 @@ function startTravel(p, to, d, t = RN.soloWait) {
 
 // ---------- 獎勵（每人自己的，排著等選） ----------
 //   offer = { k: 'card', list: [招式] } | { k: 'boost', list: [強化] } | { k: 'relic', list: [遺物] } | { k: 'up', list: [{ up }] }（右鍵升級）：都是選一個
-function cardChoices(slot, n) {
+//   basic：開著收尾時三選一也會出基本牌（連放同一招用；商店不賣）
+function cardChoices(slot, n, basic) {
   // 基本牌不拿來當獎勵、不賣（開局就有了）；只出角色自己的招式；單人不出給隊友的牌
-  const C = CHARS[Run.chars[slot]], pool = poolOf(Run.chars[slot]).filter(id => id !== C.basic).filter(id => !(soloRun() && teamCard(id)));
+  const C = CHARS[Run.chars[slot]], pool = poolOf(Run.chars[slot]).filter(id => id !== C.basic || (basic && finOn())).filter(id => !(soloRun() && teamCard(id)));
   const ids = shuffle(pool.slice()), run = finOn() && longestRun(slot);
   if (run && !ids.slice(0, n).some(id => CARD_COL[id] === run.c)) { const k = ids.findIndex(id => CARD_COL[id] === run.c), j = Math.floor(Math.random() * n); if (k >= 0) [ids[j], ids[k]] = [ids[k], ids[j]]; }   // 至少一張是最長那串的顏色
   return ids.slice(0, n).map(id => Object.assign(makeCard(id), { e: [pick(END_COLS), pick(END_COLS)] }));   // 招式牌兩邊都有顏色
@@ -270,7 +271,7 @@ function gainXp(v) {
 }
 // 還有獎勵沒選：走不出這間（走門、地圖傳送、跳洞都不行；選了或「都不要」才能走）
 const owesPick = slot => (Run.offers[slot] || []).length > 0;
-function addCardOffer(slot) { Run.offers[slot].push({ k: 'card', list: cardChoices(slot, RN.offer) }); }
+function addCardOffer(slot) { Run.offers[slot].push({ k: 'card', list: cardChoices(slot, RN.offer, true) }); }
 // 升級：第 3、6、9…級招式三選一，其他級強化三選一
 function addLevelOffer(slot) { if (Run.lv % RN.boost.moveEvery === 0) addCardOffer(slot); else addBoostOffer(slot); }
 const upsLeft = slot => Object.keys(RMB_UPS).filter(id => RMB_UPS[id].ch === Run.chars[slot] && !upsOf(slot).includes(id) && !Run.offers[slot].some(o => (o.list || []).some(c => c && c.up === id)));

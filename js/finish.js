@@ -91,6 +91,19 @@ function finLinks(moves) {
   moves.forEach((m, i) => { c = CARD_COL[m.id] || c; const nx = moves[i + 1], k = nx && CARD_COL[nx.id]; if (nx) out[m.u] = !k || !c || k === c; });
   return out;
 }
+// 同一招連放（AA，數字 CFG.FINISH.aa）：同名牌連著放，這張是第幾張（從 0 算，滿 max 張重新算）；有沒有顏色都算
+function aaSpot(slot, u) {
+  if (!finOn()) return 0;
+  const L = deckOf(slot), i = L.findIndex(c => c.u === u); let n = 0;
+  while (i - n > 0 && L[i - n - 1].id === L[i].id) n++;
+  return i < 0 ? 0 : n % CFG.FINISH.aa.max;
+}
+// 第 2 張：接著再打一下（跟強化「再一次」一樣放在後面那幾段）；第 3 張：範圍變大、打中暈
+const AA_FX = [null,
+  (d, K) => Object.assign({}, d, { aa: 1, parts: [...d.parts, Object.assign({}, d, { dmg: Math.round(d.dmg * K.part), at: CFG.CARD.twiceAt * (hasFx(d, 'twice') ? 2 : 1), hitAt: 0, parts: [], step: 0, parry: 0, tr: undefined })] }),
+  (d, K) => { const big = x => { const o = Object.assign({}, x, { stun: Math.max(x.stun || 0, K.stun) }); for (const f of ['range', 'width', 'r']) if (x[f]) o[f] = Math.round(x[f] * (1 + K.big)); return o; }; return Object.assign(big(d), { aa: 2, parts: d.parts.map(big) }); },
+];
+const aaDef = (d, slot, u) => { const F = AA_FX[aaSpot(slot, u)]; return F ? F(d, CFG.FINISH.aa) : d; };
 // 這張招式在哪一串的第幾張（i 從 0 算）；不在串裡回傳 null
 function finSpot(slot, u) {
   if (!finOn()) return null;

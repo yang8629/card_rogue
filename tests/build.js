@@ -96,6 +96,13 @@ function makeBuild(G, mode, color) {
       const one = run.map(g => ({ g, v: bscore(slot, Object.assign({}, rw, { left: [g.m] }), style) })).sort((x, y) => y.v - x.v).map(x => x.g), loose = join(G0).filter(isB);
       for (const n of [2, 3, 4]) { if (one.length < n) break; const L = one.slice(0, n).map(g => g.m).reverse(), at = new Set(L); starts.push(Object.assign({}, rw, { left: [...L, ...loose.slice(0, G.CFG.BOOST.eat)], bag: rw.bag.filter(x => !at.has(x)).concat(G0.map(g => g.m).filter(m => !at.has(m)), loose.slice(G.CFG.BOOST.eat)) })); }
     }
+    // 同一招連放（AA）：有兩張以上同名的，試試排在一起（場上的、手上的）
+    const all = G0.map(g => g.m).concat(pool);
+    for (const id of new Set(all.map(m => m.id))) {
+      const same = all.filter(m => m.id === id).slice(0, G.CFG.FINISH.aa.max); if (same.length < 2) continue;
+      const S = new Set(same), rest = G0.filter(g => !S.has(g.m)), run = same.map(m => G0.find(g => g.m === m) || { m, b: [] }), join = L => L.flatMap(g => [g.m, ...g.b]), bag = rw.bag.filter(x => !S.has(x));
+      starts.push(Object.assign({}, rw, { left: join([...run, ...rest]), bag }), Object.assign({}, rw, { left: join([...rest, ...run]), bag }), Object.assign({}, rw, { left: join(run), bag: bag.concat(join(rest)) }));
+    }
     const top2 = starts.map(r => ({ r, v: bscore(slot, r, style) })).sort((a, b) => b.v - a.v).slice(0, 2);
     return top2.map(x => climb(slot, style, x.r)).reduce((a, b) => (b.v > a.v ? b : a));
   }

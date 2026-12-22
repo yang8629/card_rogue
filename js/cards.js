@@ -278,7 +278,7 @@ function moveDef(p, key) {
   if (!m) return null;
   const c = findCard(p.slot, +m[1]);
   if (!c) return null;
-  const d = boostDef(cardDef(c, cardOwner(p)), boostsOf(p.slot, c.u));
+  const d = boostDef(aaDef(cardDef(c, cardOwner(p)), p.slot, c.u), boostsOf(p.slot, c.u));
   const Q = x => (m[6] == null ? x : x && x.bst && x.bst.quake ? quakeDef(x) : null);
   if (m[2] != null) return Q(d.parts[+m[2]] || null);
   let out = d;
@@ -426,7 +426,8 @@ const makeBoost = (id, lv, e) => ({ u: Run.uid++, k: 'b', id, lv: lv || 1, e: e 
 const joins = (a, b) => !!a && !!b && !!LINKS[a.e[1]] && a.e[1] === b.e[0];
 // 開局（房主抽，跟著 Run.rows 同步）：rmb＝右鍵卡右邊的顏色，一局內不變；起始牌組、基本牌補到開局張數；兩邊都空白（不接上）、不帶強化，顏色只從之後拿的牌和染色來
 function startRows(ch) {
-  const C = CHARS[ch], n = C.moves || CFG.BOOST.moves, ids = C.start.flatMap(([id, k]) => Array(k).fill(id)).map(id => (soloRun() && teamCard(id) ? C.basic : id));
+  const C = CHARS[ch], on = finOn(), n = on ? C.start.length : C.moves || CFG.BOOST.moves, ids = C.start.flatMap(([id, k]) => Array(on ? 1 : k).fill(id))   // 開著收尾：基本牌、起始那張各一張
+    .map(id => (soloRun() && teamCard(id) ? C.basic : id));
   return { left: Array.from({ length: n }, (_, i) => Object.assign(makeCard(ids[i] || C.basic), { e: ['-', '-'] })), right: [], bag: [], cap: CFG.BOOST.cells, rmb: pick(END_COLS) };
 }
 const syncDeck = slot => { Run.decks[slot] = Run.rows[slot].left.filter(c => !isBoost(c)); };
@@ -494,7 +495,7 @@ function boostShape(d, fx) {
   return o;
 }
 function boostDef(d, fx) {
-  const o = boostShape(d, fx), T = K.twiceAt * (1 - fx.fast), tw = d.tr && d.tr.includes('twice') ? 1 : 0;
+  const o = boostShape(d, fx), T = K.twiceAt * (1 - fx.fast), tw = (d.tr && d.tr.includes('twice') ? 1 : 0) + (d.aa === 1 ? 1 : 0);
   o.parts = (d.parts || []).map(x => boostShape(x, fx));
   for (let i = 1; i <= fx.again; i++) { const c = Object.assign({}, o, { dmg: Math.round(o.dmg * CFG.BOOST.again), at: T * (i + tw), hitAt: 0, parts: [], step: 0, parry: 0 }); delete c.tr; o.parts.push(c); }
   return o;
