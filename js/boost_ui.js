@@ -217,12 +217,12 @@ const BoostUI = {
   // ---------- 房間中間的東西 ----------
   cellStage(me, room) {
     const rw = Run.rows[me];
-    if (!(objLeft(room, me) > 0)) return ['加格台', '這個加格台你用過了', '#d090ff', ''];
+    if (!(objLeft(room, me) > 0)) return ['加格台', '這個加格台你用過了', '#d090ff', `<div class="choices"><div class="choice used"><div class="pxbox">${pxImg(PX_CELL, 5)}</div><b>加過了</b><div class="cellbar">${cellDots(rw.cap, rw.cap)}</div><span>現在 ${rw.cap} 格<br>強化拖到右邊的招式上</span></div></div>`];
     return ['加格台', '每人一次', '#d090ff', `<div class="choices"><div class="choice" data-cell="1"><div class="pxbox">${pxImg(PX_CELL, 5)}</div><b>強化格 +1</b>
       <div class="cellbar">${cellDots(rw.cap, rw.cap, '<i class="nw"></i>')}</div><span>現在 ${rw.cap} 格 → ${rw.cap + 1} 格</span></div></div>`];
   },
   restStage(me, used) {
-    if (used) return ['休息', '你休息過了', '#6bff8f', ''];
+    if (used) return ['休息', '你休息過了', '#6bff8f', `<div class="choices"><div class="choice used"><div class="pxbox">${PIX_HEART}</div><b>休息過了</b><span>每人一次</span></div></div>`];
     const p = playerBySlot(me), heal = p ? Math.round(Math.min(p.maxhp - p.hp, p.maxhp * CFG.RUN.restHeal)) : 0;
     return ['休息', '選一個', '#6bff8f', `<div class="choices">
       <div class="choice" data-rest="heal"><div class="pxbox">${PIX_HEART}</div><b>回血</b>${p ? `<i class="hpbar"><i style="width:${p.hp / p.maxhp * 100}%"></i><i class="add" style="width:${heal / p.maxhp * 100}%"></i></i>` : ''}<span>${heal ? `回 ${heal} 血` : '滿血'}</span></div>

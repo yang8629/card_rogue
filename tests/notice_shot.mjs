@@ -20,15 +20,15 @@ const over = async (s, i = 0) => { await p.mouse.move(2, 2); await p.evaluate((s
 
 // 1. 收尾牌子
 await p.evaluate(() => { const r = Run.rows[1]; r.left = ['dagger', 'pounce', 'chasecut', 'zap'].map(makeCard); r.bag = []; Run.offers[1] = []; syncDeck(1); Run.changed(); RoomUI.open(null); }); await wait(400);
-await over('#panel .qfin'); let t = await text('#panel .hand-info');
-ok('收尾牌子：說明寫怎麼算、約多少', t.includes('加起來 × 20%') && /現在約 \d+/.test(t), t); ok('收尾牌子：這一串 2 張亮框', await p.evaluate(() => document.querySelectorAll('.qs.chain').length) === 2);
-await shot('chain', { x: 600, y: 120, width: 680, height: 600 });
+await over('#panel .qfin'); let t = await text('#ltip');
+ok('收尾牌子：說明寫怎麼算、約多少', t.includes('加起來 × 50%') && /現在約 \d+/.test(t), t); ok('收尾牌子：這一串 2 張亮框', await p.evaluate(() => document.querySelectorAll('.qs.chain').length) === 2);
+ok('收尾牌子：矮視窗整段看得到', await p.evaluate(() => { const r = document.getElementById('ltip').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })); await shot('chain', { x: 600, y: 0, width: 680, height: 720 });
 await p.evaluate(() => { const r = Run.rows[1]; r.left = ['dagger', 'pounce', 'chasecut', 'zap', 'zap', 'pounce', 'chasecut'].map(makeCard); syncDeck(1); Run.changed(); RoomUI.refresh(); }); await wait(300);
 const bagX = (await rect('#panel .ov-bag')).x, clipL = await p.evaluate(() => [...document.querySelectorAll('.qfin')].map(q => q.getBoundingClientRect().left)); ok('收尾牌子：在行首也不超出面板', clipL.every(x => x >= bagX), clipL.map(Math.round).join());
 await shot('chain_row', { x: 600, y: 120, width: 680, height: 420 });
 await p.evaluate(() => { Run.chars[1] = 'alch'; }).catch(() => {});
 const tox = await p.evaluate(() => { const id = CHAR_IDS.find(c => FIN_KIT[c] && FIN_KIT[c].R && FIN_KIT[c].R.tox); Run.chars[1] = id; const s = finOf(2, 'R'); Run.chars[1] = 'digger'; const d = finOf(2, 'R'); Run.chars[1] = 'blade'; return [id, s, d]; });
-ok('祕術師紅不寫 %、掘墓人乘過係數', tox[1] === '整串的毒' && tox[2] === '整串的 16%', tox.join('｜'));
+ok('祕術師紅不寫 %、掘墓人乘過係數', tox[1] === '整串的毒' && tox[2] === '整串的 40%', tox.join('｜'));
 
 // 2. 左邊的說明浮在正上方
 const tip = async (n, sel, i, clip) => { const r = await over(sel, i), q = await p.evaluate(() => { const d = document.getElementById('ltip'); if (!d) return null; const r = d.getBoundingClientRect(); return { x: r.x, y: r.y, r: r.right, b: r.bottom, w: r.width, under: d.classList.contains('under') }; });
@@ -39,6 +39,11 @@ ok('說明：面板重畫就收掉', await p.evaluate(() => { RoomUI.refresh(); 
 await over('#panel .ov-stage .pick [data-info]', 0); await p.evaluate(() => RoomUI.close()); ok('說明：關面板就收掉', await p.evaluate(() => !document.getElementById('ltip')));
 await p.evaluate(() => { Run.offers[1] = []; const r = Run.rooms.find(x => x.kind === 'shop'); Run.gold[1] = 300; enterRoom(playerBySlot(1), r.id, null); RoomUI.open('shop'); }); await wait(600);
 await p.evaluate(() => { Run.shops[myRoom().id].wares.push({ k: 'relic', id: 'riposte', cost: 45 }); RoomUI.refresh(); }); const n = await p.evaluate(() => document.querySelectorAll('#panel .ov-stage [data-info]').length); await tip('tip_shop_top', '#panel .ov-stage [data-info]', 0); await tip('tip_shop_low', '#panel .ov-stage [data-info]', n - 1);
+
+// 用完的加格台、休息：左邊不空白
+for (const k of ['cell', 'rest']) { await p.evaluate(k => { RoomUI.close(); const r = Run.rooms.find(x => x.kind === k) || Object.assign(Run.rooms.find(x => x.kind === 'shop'), { kind: k }); r.used[1] = k === 'cell' ? 9 : 1; enterRoom(playerBySlot(1), r.id, null); RoomUI.open(k); }, k); await wait(400); await p.mouse.move(2, 2);
+  ok(`${k} 用完：寫用過了、不能點`, await p.evaluate(() => !!document.querySelector('#panel .choice.used') && !document.querySelector('#panel .choice[data-cell], #panel .choice[data-rest]')), await text('#panel .choice')); await shot('used_' + k); }
+await p.evaluate(() => { Run.rows[1].left = ['dagger', 'pounce', 'chasecut', 'zap'].map(makeCard); syncDeck(1); Run.changed(); RoomUI.refresh(); }); await over('#panel .ov-bag .bc', 2); await shot('bag_card');
 
 // 3. 地圖
 await p.evaluate(() => { RoomUI.close(); const me = playerBySlot(1); enterRoom(me, 0, null); const near = Object.values(Run.rooms[0].doors).map(i => Run.rooms[i]); near.forEach(r => { r.known = 1; }); Object.assign(near[0], { seen: 1, cleared: 1 }); Object.values(near[0].doors).forEach(i => { Run.rooms[i].known = 1; }); window.VIS = near[0].id; RoomUI.open('map'); }); await wait(500);

@@ -898,8 +898,8 @@ const UP_TESTS = {
   // 有／沒有
   const a = lap('blade', 'zap zap'), z = lap('blade', 'zap zap', { zero: 1 });
   ok('收尾：打完兩張馬上出一次，比例 0 就沒有', a.fin === 1 && z.fin === 0 && a.dmg[0] > z.dmg[0], `${a.dmg} / ${z.dmg}`);
-  const PC = loadGame().vm('FIN_COLS'), pct = (n, id, c) => { const r = lap('blade', Array(n).fill(id).join(' ')); return { r, got: r.dmg[0] - r.before[0], want: r.before[0] * PC[c].pct[Math.min(n - 2, 2)] }; };
-  for (const [n, id, c] of [[2, 'zap', 'R'], [3, 'zap', 'R'], [4, 'zap', 'R'], [5, 'zap', 'R'], [2, 'swat', 'B'], [3, 'swat', 'B']]) { const q = pct(n, id, c); ok(`收尾：${PC[c].cn} ${n} 張＝這串傷害的 ${Math.round(PC[c].pct[Math.min(n - 2, 2)] * 100)}%`, near(q.got, q.want), `${q.got} 要 ${q.want}`); }
+  const PC = loadGame().vm('FIN_COLS'), pct = (n, id, c) => { const r = lap('blade', Array(n).fill(id).join(' ')); return { r, got: r.dmg[0] - r.before[0], want: r.before[0] * PC[c].pct[Math.min(n - 2, PC[c].pct.length - 1)] }; };
+  for (const [n, id, c] of [[2, 'zap', 'R'], [3, 'zap', 'R'], [4, 'zap', 'R'], [5, 'zap', 'R'], [2, 'swat', 'B'], [3, 'swat', 'B']]) { const q = pct(n, id, c); ok(`收尾：${PC[c].cn} ${n} 張＝這串傷害的 ${Math.round(PC[c].pct[Math.min(n - 2, PC[c].pct.length - 1)] * 100)}%`, near(q.got, q.want), `${q.got} 要 ${q.want}`); }
   // 三種
   const red = lap('great', 'allin allin', { es: [[640, 500], [655, 520]] }); ok('收尾：紅砸只打最近一隻', red.dmg[0] > red.before[0] && red.dmg[1] === red.before[1], J([red.before, red.dmg]));
   const yel = lap('medic', 'scan scan', { es: [[650, 500], [555, 500], [600, 590], [600, 690]] }), hit = yel.dmg.map((d, i) => d > yel.before[i]);

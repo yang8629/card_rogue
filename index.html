@@ -466,7 +466,8 @@
   .choice { --cut: 16px; width: 200px; height: 240px; box-sizing: border-box; padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; cursor: pointer; transition: transform 0.12s;
     background: linear-gradient(170deg, #403123, #1d1610); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--cc) 50%, transparent);
     clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
-  .choice:hover:not(.dis) { transform: translateY(-6px); box-shadow: inset 0 0 0 2px #9f7f63; }
+  .choice.used { cursor: default; } .choice.used .pxbox { opacity: 0.4; }   /* 用過了：看得出這是什麼、現在怎樣，不能點 */
+  .choice:hover:not(.dis):not(.used) { transform: translateY(-6px); box-shadow: inset 0 0 0 2px #9f7f63; }
   .choice.on { box-shadow: inset 0 0 0 3px var(--gold); } .choice.dis { opacity: 0.4; cursor: default; }
   .choice .pix { width: 63px; height: 63px; } .choice .hpbar { position: relative; display: flex; width: 160px; height: 8px; background: #16100c; } .choice .hpbar i { display: block; height: 100%; background: #6bff8f; } .choice .hpbar i.add { background: #6bff8f66; }
   .choice b { font: 900 20px "Noto Serif TC", serif; color: #f3e6cc; } .choice span { font-size: 13px; color: #cbbeb3; line-height: 1.5; }

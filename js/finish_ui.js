@@ -60,7 +60,7 @@ const FinUI = {
   // 停在收尾牌子上寫的：做什麼、多痛、再接一張變多少。ms＝這排招式
   finInfo(r, ms) {
     const F = FIN_COLS[r.c], n = r.us.length, kit = (FIN_KIT[finCh()] || {})[r.c], p = playerBySlot(Net.mySlot), a = finShow(n, r.c), b = finShow(n + 1, r.c), sum = r.us.reduce((t, u) => t + realDmg(ms.find(m => m.u === u), p, false, null, finCh(), ms), 0);
-    return infoHTML(`收尾・${F.name}`, `${F.cn}串`, `<li>打完這 ${n} 張${F.cn}，自動多放一招${kit ? `：${esc(kit.text)}` : ''}</li>${finTox(r.c) ? '' : `<li>傷害＝這 ${n} 張打出來的加起來 × ${pctT(a)}（現在約 ${Math.round(sum * a)}）</li>${b > a ? `<li>再接 1 張${F.cn} → ${pctT(b)}</li>` : ''}`}`);
+    return infoHTML(`收尾・${F.name}`, `${F.cn}串`, `<li>打完這 ${n} 張${F.cn}，自動多放一招${kit ? `：${esc(kit.text)}` : ''}</li>${finTox(r.c) ? '' : `<li>傷害＝這 ${n} 張打出來的加起來 × ${pctT(a)}（現在約 ${Math.round(sum * a)}）</li><li>${b > a ? `再接 1 張${F.cn} → ${pctT(b)}` : '串越長，收尾越痛'}</li>`}`);
   },
   // 停在收尾牌子上：這一串的牌都框起來
   chain(el) { const us = el ? el.dataset.us.split(',') : []; for (const q of document.querySelectorAll('#panel [data-zone="left"] .qs')) q.classList.toggle('chain', us.includes((q.querySelector('.bc') || { dataset: {} }).dataset.bu)); },
@@ -72,7 +72,7 @@ const FinUI = {
       const gone = minus(A[c] || [], B[c] || []), add = minus(B[c] || [], A[c] || []), F = FIN_COLS[c]; if (!gone.length && !add.length) continue;
       const x = Math.max(0, ...gone), y = Math.max(0, ...add), px = finPct(x, c), py = finPct(y, c); if (!px && !py && y <= x) continue;
       const len = add.length > gone.length && y < x ? `${F.cn}串斷成 ${add.join('＋')} 張` : `${F.cn}串 ${x}→${y} 張`;
-      out.push({ ok: y > x, t: `${len}${px === py || (finTox(c) && px && py) ? '' : !px ? `・${F.name} ${finOf(y, c)}` : !py ? `・沒有${F.name}了` : `・${F.name} ${pctT(finShow(x, c))}→${pctT(finShow(y, c))}`}` });
+      out.push({ ok: y > x, t: `${len}${finTox(c) && px && py ? '' : px === py ? (px ? `・${F.name}${y > x ? '更痛' : '變小'}` : '') : !px ? `・${F.name} ${finOf(y, c)}` : !py ? `・沒有${F.name}了` : `・${F.name} ${pctT(finShow(x, c))}→${pctT(finShow(y, c))}`}` });
     }
     const most = R => { const m = {}, L = R.left.filter(c => !isBoost(c)); aaCount(L).forEach((n, i) => { m[L[i].id] = Math.max(m[L[i].id] || 0, n); }); return m; }, P = most(rw), Q = most(rw2);
     for (const id of new Set([...Object.keys(P), ...Object.keys(Q)])) {   // 連放
@@ -133,7 +133,7 @@ const FinUI = {
     }
     const k = CARD_COL[c.id], F = FIN_COLS[k]; if (!F) return wrap(null, AL);
     const r = finChains(ms).filter(q => q.c === k).sort((a, b) => b.us.length - a.us.length)[0], n = r ? r.us.length : 0, v = finPct(n, k), w = finPct(n + 1, k);
-    if (n >= min) return box(k, `接上你的${F.cn}串 → ${n + 1} 張`, finTox(k) || v === w ? `${F.name} ${finOf(n, k)}${finTox(k) ? '' : '（最高了）'}` : `${F.name} 整串的 ${pctT(finShow(n, k))}→${pctT(finShow(n + 1, k))}`);
+    if (n >= min) return box(k, `接上你的${F.cn}串 → ${n + 1} 張`, finTox(k) || v === w ? `${F.name} ${finOf(n, k)}${finTox(k) ? '' : '・更痛'}` : `${F.name} 整串的 ${pctT(finShow(n, k))}→${pctT(finShow(n + 1, k))}`);
     if (n && w) return box(k, `跟 ${CARDS[ms.find(m => m.u === r.us[0]).id].name} 連成新的一串`, `${F.name} ${finOf(n + 1, k)}`);
     return box(k, '新的一串', `再 ${min - n - 1} 張${F.cn} → 多放${F.name}`);
   },

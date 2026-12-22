@@ -164,7 +164,8 @@ const RoomUI = {
       if (!info) return;
       const at = e.target.closest('.pick'), find = q => e.target.closest(q) || (at && at.querySelector(q)), r = find('[data-relic]'), c = find('[data-info]');   // 三選一：停在牌底下的石板、數字鍵也寫那張
       const html = r ? infoHTML(RELICS[r.dataset.relic].name, '遺物', `<li>${esc(RELICS[r.dataset.relic].text())}</li>`) : c ? c.dataset.info : '', left = e.target.closest('.ov-stage');
-      placeTip(left && html ? r || c : null, html); info.innerHTML = !left && html || PANEL_EMPTY; FinUI.chain(e.target.closest('.qfin'));
+      info.innerHTML = !left && html || PANEL_EMPTY; const low = !left && html && info.offsetHeight > info.parentNode.clientHeight;   // 右邊：下面那格放不下（視窗矮）就跟左邊一樣浮在牌的上方，不然會被底邊切掉
+      if (low) info.innerHTML = PANEL_EMPTY; placeTip(html && (left || low) ? r || c : null, html); FinUI.chain(e.target.closest('.qfin'));
     };
     $('panel').onmouseleave = () => placeTip(null);
     const mc = document.querySelector('#panel .map-cv');
