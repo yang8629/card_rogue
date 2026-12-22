@@ -129,12 +129,14 @@ if (fxArg) {
         W.enemies = []; W.lobs = []; W.orbs = []; Fx.reset(); Object.assign(me, { x: c.x, y: c.y, act: null, later: [], finQ: [], strk: null, lcd: 0, cd: 0, hitStop: 0, inv: 999, vx: 0, vy: 0, idle: 0, recast: null, hold: null, armor: 20, str: 0, dashT: 0 }); resetPile(me); R.cam = null;
         for (const [x, y] of [[far, 0], [far + 60, 26], [far - 20, -52]]) Object.assign(spawnEnemy('mite', c.x + x, c.y + y), { maxhp: 1e6, hp: 1e6, spawnT: 0, stun: 99 });
         const es = W.enemies.slice(), at = es.map(e => [e.x, e.y]), shots = []; let on = -1; const isFin = /^[RBY]/.test(name);
+        if (name === 'Rheld') { ROW(row); }
         if (name === 'Bwall') { const wx = roomOrg(r).x + A.w - 190; me.x = wx; es.forEach((e, j) => { at[j] = [wx + [66, 90, 40][j], me.y + [0, 26, -52][j]]; }); }
         const mx = me.x + 50, my = me.y;
         for (let i = 0; i < 700 && shots.length < 12; i++) {
           const s = R.toScreen(me.x + 200, me.y); Input.mx = s.x; Input.my = s.y; const go = on < 0; Input.lmb = Input.down = go || !!(me.act && me.act.kind === 'hold');
-          if (on < 0) es.forEach((e, j) => { [e.x, e.y] = at[j]; e.kx = e.ky = 0; }); step(); Fx.shake = 0; if (name === 'Yhit' && me.act && me.act.kind === 'stance' && me.act.t > 0.1) me.act.hit = 1; if (name === 'Rheld' && on < 0 && (me.finQ || []).length && !me.recast) grabFoe(me, rmbDef(me), es[0], 'rmb'); if (go && !me.act && !(me.lcd > 0) && me.dashT <= 0 && !(me.finQ || []).length) startCard(me);
-          const A0 = me.act, trig = isFin ? A0 && (/^f/.test(A0.key) || A0.due) : name === 'AA' ? A0 && A0.def.aa === 2 : A0 && A0.def.art; if (trig && on < 0) on = 0; if (on < 0) continue;
+          if (on < 0) es.forEach((e, j) => { [e.x, e.y] = at[j]; e.kx = e.ky = 0; }); step(); Fx.shake = 0; if (name === 'Yhit' && me.act && me.act.kind === 'stance' && me.act.t > 0.1) me.act.hit = 1; if (name === 'Rheld' && on < 0 && (me.finQ || []).length && !es[0].held) grabFoe(me, rmbDef(me), es[0], 'rmb'); if (go && !me.act && !(me.lcd > 0) && me.dashT <= 0 && !(me.finQ || []).length) startCard(me);
+          const A0 = me.act, trig = isFin ? A0 && (/^f/.test(A0.key) || A0.due) : name === 'AA' ? A0 && A0.def.aa === 2 : A0 && A0.def.art; if (trig && on < 0) { on = 0; if (name === 'Rheld') { Fx.nums = []; Fx.parts = []; PFX.reset(); continue; } } if (on < 0) continue;
+          const orb = name === 'B' && me.char === 'medic'; if (orb && W.orbs.length) Fx.nums = [];   // 光球在怪腳下，會被數字蓋住：這張不留數字
           const every = A0 && A0.pf ? 14 : 3; if (on++ % every) continue;
           const k = document.getElementById('cv').width / R.w, q = document.createElement('canvas'); q.width = W1; q.height = H1; const o = R.toScreen(mx, my); q.getContext('2d').drawImage(document.getElementById('cv'), (o.x - W1 / 2) * k, (o.y - H1 * 0.6) * k, W1 * k, H1 * k, 0, 0, W1, H1); shots.push(q);
         }

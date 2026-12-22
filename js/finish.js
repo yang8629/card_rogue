@@ -225,7 +225,8 @@ function finHurtMe(p) { const A0 = p.act; if (!A0 || A0.kind !== 'hold' || !A0.d
 // 衝的路上：每砍到一隻就冒火花、停一下（傷害等衝完一起算）；停頓的時間補進無敵
 function finPass(p, act) {
   const o = act.origin, ids = segmentHits(foesOf(p), o.x, o.y, p.x, p.y, act.def.width).filter(id => !act.cut.includes(id)); if (!ids.length) return;
-  const s = finFeel(cardOwner(p), act.def.fin).pass || 0; act.cut.push(...ids); p.hitStop = Math.max(p.hitStop || 0, s); p.dInv += s;
+  const s = Math.min(finFeel(cardOwner(p), act.def.fin).pass || 0, CFG.FINISH.passMax - (act.slow || 0)); act.slow = (act.slow || 0) + s; act.cut.push(...ids);   // 整段加起來最多停 passMax 秒
+  p.hitStop = Math.max(p.hitStop || 0, s); p.dInv += s;
   if (W.onLocalHit) W.onLocalHit(p, ids, { a: act.a, def: act.def, pass: 1 }, false);
 }
 // 衝完：一路上碰到的都打中（撞牆就到牆前）；跳過去的打落地一圈、往後翻的回頭射、頂著怪的路上已經打了（stepAct）

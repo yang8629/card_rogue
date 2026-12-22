@@ -183,8 +183,9 @@ const FinUI = {
     const G = 1 / CFG.VIEW.worldPx;
     for (const n of this.names) {
       const p = playerBySlot(n.s); if (!p || p.room !== (myRoom() || {}).id) continue;
-      const v = (n.s !== Net.mySlot && R.ease.get('p' + n.s)) || p, F = FIN_COLS[n.c], mate = n.s !== Net.mySlot, k = mate ? 0.8 : 1, x = n.t / (n.aa ? 0.5 : 0.6);
-      ctx.save(); upright(ctx, v.x, v.y); ctx.globalAlpha = (x < 0.5 ? 1 : 2 - 2 * x) * (mate ? 0.6 : 1); ctx.translate(v.x, v.y - (40 + 10 * x) * G); ctx.lineJoin = 'round'; ctx.textBaseline = 'middle'; ctx.strokeStyle = INK; ctx.lineWidth = 2 * G;
+      const v = (n.s !== Net.mySlot && R.ease.get('p' + n.s)) || p; if (Fx.nums.some(q => typeof q.v === 'string' && Math.abs(q.x - v.x) < 70 && v.y - q.y0 > 20 && v.y - q.y0 < 80)) n.up = 74;   // 頭上已經有一句（護甲砸出去、連擊）：再往上一行
+      const F = FIN_COLS[n.c], mate = n.s !== Net.mySlot, k = mate ? 0.8 : 1, x = n.t / (n.aa ? 0.5 : 0.6);
+      ctx.save(); upright(ctx, v.x, v.y); ctx.globalAlpha = (x < 0.5 ? 1 : 2 - 2 * x) * (mate ? 0.6 : 1); ctx.translate(v.x, v.y - ((n.up || 56) + 10 * x) * G); ctx.lineJoin = 'round'; ctx.textBaseline = 'middle'; ctx.strokeStyle = INK; ctx.lineWidth = 2 * G;
       const word = (t, f, a, tx, ty, c) => { ctx.font = f; ctx.textAlign = a; ctx.strokeText(t, tx, ty); ctx.fillStyle = c; ctx.fillText(t, tx, ty); };
       if (n.aa) word(AA_NAME[2], `900 ${11 * k * G}px ${SERIF_FONT}`, 'center', 0, 0, '#f3e6cc');
       else word(F.name, `900 ${15 * k * G}px ${SERIF_FONT}`, 'center', 0, 0, F.col); if (!n.aa) word(pctT(n.pct), `900 ${7 * k * G}px ${GAME_FONT}`, 'left', 9 * k * G, 5 * k * G, '#f3e6cc');

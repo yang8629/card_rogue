@@ -59,7 +59,7 @@ const PFX = {
     const opts = Object.assign({ palette: PFX_PAL[o.pal || K.pal], seed: (Math.random() * 1e6) | 0 }, K.opt, { x: ox, y: oy, flip: !!o.flip });
     for (const k of ['aim', 'height', 'reach', 'actor']) if (o[k] != null) opts[k] = o[k];
     if (K.keep) opts.light = this.keepLight; else if (K.light || o.mate) opts.light = (K.light || 1) * (o.mate ? this.mateLight : 1);
-    if (o.light) opts.light = o.light;
+    if (o.light != null) opts.light = o.light;
     if (this.list.length >= this.max) {   // 滿了：先丟隊友的、再丟最舊的（一直掛著的最後丟）
       const once = this.list.filter(q => !q.K.keep), v = once.find(q => q.mate) || once[0] || this.list[0];
       this.list.splice(this.list.indexOf(v), 1);
