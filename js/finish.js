@@ -56,10 +56,27 @@ const FIN_KIT = {
     Y: { text: '身邊的怪往外推，推進坑就埋住', mod(d, S, K) { d.self = 1; d.kb = K.outKb; } },
   },
 };
+// 收尾的打擊感（畫面規範「收尾的打擊感」）：stop 打中停頓幾秒（一個數字，或照串 2／3／4 張以上）、kb 擊退（招牌自己有寫的照招牌）；
+//   pass 衝的路上每砍到一隻停幾秒、each 每多打中一隻多停幾秒、full 集氣按滿再打中停幾秒、wall 頂著怪撞到牆停幾秒、parry 擋到那一下停幾秒
+//   下面三個只有畫面用（finish_fx.js）：shake 震幾格、to 往哪震（d 往下、u 往上、a 順著打的方向；沒寫四面亂震）、lean 被打的怎麼歪（2 重擊、1 一般、0 不歪）
+const FIN_FEEL = {
+  R: { stop: [0.09, 0.11, 0.13], shake: [6, 8, 10], to: 'd', lean: 2 },
+  B: { stop: 0.06, pass: 0.035, kb: 40, shake: 3, to: 'a', lean: 1 },
+  Y: { stop: [0.06, 0.07, 0.08], kb: 60, shake: [4, 5, 6], lean: 1 },
+  blade: { R: { stop: [0.13, 0.15, 0.17] }, Y: { each: 0.02, kb: 30 } },
+  great: { R: { full: 0.16, fullShake: 12 }, B: { stop: 0.08, kb: 0, shake: 7, to: 'd' }, Y: { shake: [6, 7, 8], kb: 80 } },
+  alch: { R: { stop: 0.05, shake: 0, lean: 0 }, B: { kb: 50 }, Y: { stop: 0.04, shake: 0, kb: 0 } },
+  guard: { R: { shake: [8, 10, 12], kb: 30 }, B: { stop: 0, pass: 0, shake: 0, wall: 0.14, wallShake: 12 }, Y: { parry: 0.1, parryShake: 6 } },
+  gunner: { R: { stop: 0.1, shake: 6 }, B: { stop: 0.04, kb: 30 }, Y: { stop: 0.06, shake: 4, kb: 0 } },
+  medic: { R: { stop: 0.12, shake: 10 }, Y: { stop: 0.05, shake: 3 } },
+  digger: { R: { stop: 0.12, shake: 10 }, B: { stop: 0.08, shake: 4, to: 'u' }, Y: { kb: 70 } },
+};
+const finFeel = (ch, c) => Object.assign({}, FIN_FEEL[c], (FIN_FEEL[ch] || {})[c]);
+const byLen = (v, n) => (Array.isArray(v) ? v[clamp(n - CFG.FINISH.min, 0, v.length - 1)] : v || 0);   // n＝串幾張
 // 收尾自己的效果（時間點跟 CARD_FX 一樣）
 const FIN_FX = {
   fspread: { host(ev) { const e = ev.got.filter(x => !x.dead && x.hp > 0).sort((a, b) => dist(a, ev.at) - dist(b, ev.at))[0], P = RELEASE.poison; if (e && P.has(e)) P.go(e, 0, ev.p.slot); } },
-  farm: { bonus(ev) { const p = ev.p, n = Math.round(Math.min(p.armor, ev.def.armHalf)); if (!(n > 0)) return; p.armor -= n; ev.bonus += n; emitFx({ k: 'slam', s: p.slot, n, x: Math.round(p.x), y: Math.round(p.y) }); } },
+  farm: { bonus(ev) { const p = ev.p, n = Math.round(Math.min(p.armor, ev.def.armHalf)); if (!(n > 0)) return; p.armor -= n; ev.bonus += n; emitFx({ k: 'finarm', s: p.slot, n, x: Math.round(p.x), y: Math.round(p.y) }); } },
   forbs: { host: ev => dropOrbs(ev.p, ev.got, ev.got.length) },
   fdrop: { hit(ev) { const p = ev.p; if (!ev.held || p.recast.boss) return; const c = shapeCenter(ev.o, ev.def, ev.a); report(p, { k: 'drop', key: ev.key, x: Math.round(c.x), y: Math.round(c.y) }); p.recast = null; } },
   // 路上打中的裡面最近那隻：直接鏟起來（鏟子上已經有怪就不鏟）
@@ -98,10 +115,10 @@ function aaSpot(slot, u) {
 }
 const aaCount = moves => { let n = 0; return moves.map((c, i) => { n = i && moves[i - 1].id === c.id ? n + 1 : 0; return n % CFG.FINISH.aa.max; }); };   // 一排招式每張是連放的第幾張（畫面用）
 const AA_NAME = [null, '多一下', '大招'];
-// 第 2 張：接著再打一下（跟強化「再一次」一樣放在後面那幾段）；第 3 張：範圍變大、打中暈
+// 第 2 張：接著再打一下（跟強化「再一次」一樣放在後面那幾段）；第 3 張：出手前多蓄一下（wind 秒）、範圍變大、打中暈
 const AA_FX = [null,
-  (d, K) => Object.assign({}, d, { aa: 1, parts: [...d.parts, Object.assign({}, d, { dmg: Math.round(d.dmg * K.part), at: CFG.CARD.twiceAt * (hasFx(d, 'twice') ? 2 : 1), hitAt: 0, parts: [], step: 0, parry: 0, tr: undefined })] }),
-  (d, K) => { const big = x => { const o = Object.assign({}, x, { stun: Math.max(x.stun || 0, K.stun) }); for (const f of ['range', 'width', 'r']) if (x[f]) o[f] = Math.round(x[f] * (1 + K.big)); return o; }; return Object.assign(big(d), { aa: 2, parts: d.parts.map(big) }); },
+  (d, K) => Object.assign({}, d, { aa: 1, parts: [...d.parts, Object.assign({}, d, { twin: 1, heavy: 0, hitStop: K.stop[0], dmg: Math.round(d.dmg * K.part), at: CFG.CARD.twiceAt * (hasFx(d, 'twice') ? 2 : 1), hitAt: 0, parts: [], step: 0, parry: 0, tr: undefined })] }),
+  (d, K) => { const big = x => { const o = Object.assign({}, x, { stun: Math.max(x.stun || 0, K.stun) }); for (const f of ['range', 'width', 'r']) if (x[f]) o[f] = Math.round(x[f] * (1 + K.big)); return o; }; return Object.assign(big(d), { aa: 2, wind: K.wind, hitStop: Math.max(d.hitStop || 0, K.stop[1]), hitAt: d.hitAt + K.wind, dur: d.dur + K.wind, cancel: d.cancel + K.wind, parts: d.parts.map(big) }); },
 ];
 const aaDef = (d, slot, u) => { const F = AA_FX[aaSpot(slot, u)]; return F ? F(d, CFG.FINISH.aa) : d; };
 // 這張招式在哪一串的第幾張（i 從 0 算）；不在串裡回傳 null
@@ -124,6 +141,8 @@ function finDef(slot, ch, u, S, n) {
   if (!S || typeof S !== 'object') S = { sum: S || 0 };
   const last = cardDef(findCard(slot, u), ch), d = Object.assign(finShape(s.run.c), { fin: s.run.c, dmg: Math.round((S.sum || 0) * finPct(s.n, s.run.c) * (1 + (CFG.FINISH.kit.holdMul - 1) * (n || 0) / 4)), heavy: 1, noStr: 1, tr: [], fx: [], parts: [] });
   for (const f of FIN_STATUS) if (last[f]) d[f] = last[f];
+  const feel = finFeel(ch, s.run.c); Object.assign(d, { hitStop: byLen(feel.stop, s.n), kb: feel.kb || 0, len: s.n, each: feel.each || 0 });
+  if (feel.full) d.hitStop = lerp(d.hitStop, feel.full, (n || 0) / 4);
   const kit = FIN_KIT[ch] && FIN_KIT[ch][s.run.c]; if (kit) kit.mod(d, S, CFG.FINISH.kit);
   return boostDef(d, boostsOf(slot, u));
 }
@@ -187,7 +206,7 @@ function finStart(p, D) {
     return true;
   }
   const a = def.flip ? p.aim + Math.PI : p.aim, far = def.leap ? clamp(Math.hypot(p.aimX - p.x, p.aimY - p.y), 40, def.dist) : def.dist;
-  rushAct(p, 'finrush', def, a, far, def.dur, Object.assign({ origin: finAt(p) }, def.push ? { got: [] } : null), key);
+  rushAct(p, 'finrush', def, a, far, def.dur, Object.assign({ origin: finAt(p) }, def.push ? { got: [] } : def.leap || def.flip ? null : { cut: [] }), key);
   report(p, { k: 'play', key }); runBoost(def, 'play', { p, def, key, a });
   emitLocal({ k: 'act', s: p.slot, key, a: +a.toFixed(2), x: Math.round(p.x), y: Math.round(p.y) });
   return true;
@@ -196,15 +215,25 @@ const finAt = (p, v = p) => ({ x: v.x, y: v.y, r: p.r, room: p.room, slot: p.slo
 function finStrike(p, D, key) {
   const v = finAim(p, D), def = moveDef(p, key);
   if (hasFx(def, 'stance') && !key.includes('%')) { p.act = null; return; }   // 架勢沒擋到：不掃
+  const F = def && finFeel(cardOwner(p), def.fin);
+  if (F && F.parry && key.includes('%')) { p.hitStop = Math.max(p.hitStop || 0, F.parry); emitLocal({ k: 'finparry', s: p.slot, x: Math.round(p.x), y: Math.round(p.y) }); }
+  if (F && F.full && key.includes('~4')) { p.hitStop = Math.max(p.hitStop || 0, 0.05); emitLocal({ k: 'finfull', s: p.slot, x: Math.round(p.x), y: Math.round(p.y) }); }
   strikeBeat(p, key, def && def.self ? Object.assign(finAt(p), { a: angTo(p, v), self: 1 }) : finAt(p, v)); if (p.act) p.act.due = D;
 }
 // 集氣中被打：這次收尾沒了（relics.js onMyHurt）
 function finHurtMe(p) { const A0 = p.act; if (!A0 || A0.kind !== 'hold' || !A0.due) return; p.act = null; const s = finSpot(p.slot, A0.due.u); emitLocal({ k: 'finbreak', s: p.slot, u: A0.due.u, n: s ? s.n : 0, why: '被打斷' }); }
+// 衝的路上：每砍到一隻就冒火花、停一下（傷害等衝完一起算）；停頓的時間補進無敵
+function finPass(p, act) {
+  const o = act.origin, ids = segmentHits(foesOf(p), o.x, o.y, p.x, p.y, act.def.width).filter(id => !act.cut.includes(id)); if (!ids.length) return;
+  const s = finFeel(cardOwner(p), act.def.fin).pass || 0; act.cut.push(...ids); p.hitStop = Math.max(p.hitStop || 0, s); p.dInv += s;
+  if (W.onLocalHit) W.onLocalHit(p, ids, { a: act.a, def: act.def, pass: 1 }, false);
+}
 // 衝完：一路上碰到的都打中（撞牆就到牆前）；跳過去的打落地一圈、往後翻的回頭射、頂著怪的路上已經打了（stepAct）
 function finRushEnd(p, act) {
   const def = act.def, o = act.origin, here = def.leap || def.flip, at = here ? finAt(p) : o, a = def.flip ? Math.atan2(p.aimY - p.y, p.aimX - p.x) : act.a;
   const ids = act.got || (here ? shapeHits(at, def, a) : segmentHits(foesOf(p), o.x, o.y, p.x, p.y, def.width));
-  if (ids.length && !act.got) { reportHit(p, act.key, ids, a, 0, def.bk ? { nk: 1 } : null); if (W.onLocalHit) W.onLocalHit(p, ids, { a, def }, false); }
+  if (ids.length && !act.got) { reportHit(p, act.key, ids, a, 0, def.bk ? { nk: 1 } : null); p.hitStop = Math.max(p.hitStop || 0, def.hitStop || 0); if (W.onLocalHit) W.onLocalHit(p, ids, { a, def, cut: act.cut }, false); }
+  const F = finFeel(cardOwner(p), def.fin); if (F.wall && act.got && act.got.length && Math.hypot(p.x - o.x, p.y - o.y) < def.dist * 0.9) { p.hitStop = Math.max(p.hitStop || 0, F.wall); if (W.onLocalHit) W.onLocalHit(p, act.got, { a, def, wall: 1 }, false); }   // 頂到牆
   runFx(def, 'hit', { p, def, key: act.key, a, ids, o: at });
   fireRest(p, act.key, def, a, ids, 0, at);
   const d = Math.hypot(o.x - p.x, o.y - p.y); if (def.ret && d > 10) rushAct(p, 'finback', def, angTo(p, o), d, CFG.FINISH.kit.ret, null, act.key);

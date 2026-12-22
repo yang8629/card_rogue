@@ -135,10 +135,11 @@ const FinUI = {
     if (ev.k === 'finbreak' && ev.s === Net.mySlot) { const S = finSpot(ev.s, ev.u); if (S) this.brk = { c: S.run.c, n: S.n, done: ev.n, why: ev.why, t: 0 }; }
     if (ev.k !== 'act') return;
     const m = FIN_KEY.exec(ev.key), S = m && m[3] == null && !m[7] && finSpot(ev.s, +m[1]);
+    const o = !S && ev.k === 'act' && playerBySlot(ev.s), d = o && !/\.p/.test(ev.key) && moveDef(o, ev.key); if (d && d.aa === 2) this.names.push({ s: ev.s, aa: 1, t: 0 });   // 連放第 3 張
     if (S) { this.names.push({ s: ev.s, c: S.run.c, pct: finPct(S.n, S.run.c), t: 0 }); if (ev.s === Net.mySlot) this.brk = null; }
   },
   update(dt) {
-    for (const n of this.names) n.t += dt; this.names = this.names.filter(n => n.t < 0.6);
+    for (const n of this.names) n.t += dt; this.names = this.names.filter(n => n.t < (n.aa ? 0.5 : 0.6));
     if (this.brk && (this.brk.t += dt) > 0.7) this.brk = null;
   },
   reset() { this.names = []; this.brk = null; },
@@ -172,89 +173,24 @@ const FinUI = {
     }
     ctx.restore();
   },
+  // 下一招小圖上緣的骨白小標籤（連放的第 2、3 張）
+  aaChip(ctx, x, y, t) {
+    const G = 1 / CFG.VIEW.worldPx; ctx.save(); ctx.font = `900 ${7 * G}px ${GAME_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const w = ctx.measureText(t).width + 6 * G; ctx.fillStyle = INK; ctx.fillRect(x - w / 2 - G, y - 6 * G, w + 2 * G, 11 * G); ctx.fillStyle = '#f3e6cc'; ctx.fillRect(x - w / 2, y - 5 * G, w, 9 * G); ctx.fillStyle = INK; ctx.fillText(t, x, y - 0.3 * G); ctx.restore();
+  },
   // 收尾的名字：頭上「砸 40%」往上飄淡掉；隊友的小一級、淡 0.6
   drawNames(ctx) {
     const G = 1 / CFG.VIEW.worldPx;
     for (const n of this.names) {
       const p = playerBySlot(n.s); if (!p || p.room !== (myRoom() || {}).id) continue;
-      const v = (n.s !== Net.mySlot && R.ease.get('p' + n.s)) || p, F = FIN_COLS[n.c], mate = n.s !== Net.mySlot, k = mate ? 0.8 : 1, x = n.t / 0.6;
+      const v = (n.s !== Net.mySlot && R.ease.get('p' + n.s)) || p, F = FIN_COLS[n.c], mate = n.s !== Net.mySlot, k = mate ? 0.8 : 1, x = n.t / (n.aa ? 0.5 : 0.6);
       ctx.save(); upright(ctx, v.x, v.y); ctx.globalAlpha = (x < 0.5 ? 1 : 2 - 2 * x) * (mate ? 0.6 : 1); ctx.translate(v.x, v.y - (40 + 10 * x) * G); ctx.lineJoin = 'round'; ctx.textBaseline = 'middle'; ctx.strokeStyle = INK; ctx.lineWidth = 2 * G;
       const word = (t, f, a, tx, ty, c) => { ctx.font = f; ctx.textAlign = a; ctx.strokeText(t, tx, ty); ctx.fillStyle = c; ctx.fillText(t, tx, ty); };
-      word(F.name, `900 ${15 * k * G}px ${SERIF_FONT}`, 'center', 0, 0, F.col); word(pctT(n.pct), `900 ${7 * k * G}px ${GAME_FONT}`, 'left', 9 * k * G, 5 * k * G, '#f3e6cc');
+      if (n.aa) word(AA_NAME[2], `900 ${11 * k * G}px ${SERIF_FONT}`, 'center', 0, 0, '#f3e6cc');
+      else word(F.name, `900 ${15 * k * G}px ${SERIF_FONT}`, 'center', 0, 0, F.col); if (!n.aa) word(pctT(n.pct), `900 ${7 * k * G}px ${GAME_FONT}`, 'left', 9 * k * G, 5 * k * G, '#f3e6cc');
       ctx.restore();
     }
     ctx.globalAlpha = 1; ctx.textBaseline = 'alphabetic';
   },
 };
 const FIN_IMG = {};
-
-// ---------- 收尾的動作 ----------
-//   e 畫在哪（砸、掃＝打中的地方；衝＝人現在的位置）；ground：貼地的那一層。外緣＝打得到的邊
-const FIN_DRAW = {
-  // 舉起來從上往前一記直劈；打中：地裂、一圈細圈、碎屑
-  smash(ctx, p, e, anim, def, col, ground, G) {
-    const H = def.hitAt || 0, k = (anim.t - H) / 0.35, side = Math.cos(anim.a) < 0 ? -1 : 1, K = bluntOf(p, { shape: 'fan' });
-    if (ground) {
-      if (k < 0 || k > 1) return;
-      if (!anim.hit) {
-        anim.hit = 1; if (p.slot === Net.mySlot) Fx.shake = Math.max(Fx.shake, 5);
-        if (!K) for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28 + 0.4; Fx.chunks.push({ x: e.x, y: e.y, vx: Math.cos(a) * 110, vy: Math.sin(a) * 80, z: 8, vz: RUBBLE.fly.g * 0.18, t: 0, n: 2 + i % 2, color: i % 2 ? '#8a5a3a' : '#5a4a3c' }); }
-      }
-      ctx.save(); ctx.translate(e.x, e.y); ctx.globalAlpha = 1 - k * k; ctx.lineWidth = 2 * G; ctx.strokeStyle = '#5a1a1c';
-      for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28 + 0.3; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 26 * G, Math.sin(a) * 26 * G); ctx.lineTo(Math.cos(a + 0.25) * 38 * G, Math.sin(a + 0.25) * 38 * G); ctx.stroke(); }
-      ctx.lineWidth = G; ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(0, 0, 30 * G * Math.min(1, 0.5 + k * 3), 0, 7); ctx.stroke(); ctx.restore();
-      if (K) bluntBits(ctx, e.x, e.y, 0, Math.PI * 2, 40 * G, K, 7, 1, () => 0.15 + 0.85 * k);
-      return;
-    }
-    if (anim.t > H + 0.16) return;
-    ctx.save(); upright(ctx, e.x, e.y); ctx.translate(e.x, e.y); ctx.scale(side, 1); ctx.globalAlpha = k < 0 ? 1 : 1 - (anim.t - H) / 0.16;
-    if (K) {   // 盾、杖、鏟：那把武器的厚帶子立起來、外緣朝下，從上往下砸；打中裂成 5 塊（同「推」）
-      const f = k < 0 ? 0 : Math.min(1, (anim.t - H) / 0.16), A = 1.5, n = f > 0 ? 5 : 1, s = A / n, r = 40 * G * 1.3, w = 13 * G * 1.3 * (1 - 0.7 * f), Y = -r - (k < 0 ? 58 * (1 - (anim.t / H) ** 2) : 0) * G, gap = f * 0.3 * s, al = 1 - f * f, KC = Object.assign({}, K, { edge: col });
-      if (k < 0) for (const [d, a] of [[16, 0.25], [8, 0.5]]) { ctx.globalAlpha = a; ctx.fillStyle = K.body; bluntSlab(ctx, 0, Y - d * G, Math.PI / 2 - A * 0.42, Math.PI / 2 + A * 0.42, r - w, 4 * G, 0, 0); ctx.fill(); }   // 後面拖兩段
-      for (let i = 0; i < n; i++) bluntPiece(ctx, 0, Y, Math.PI / 2 - A / 2 + s * i + gap / 2, Math.PI / 2 - A / 2 + s * (i + 1) - gap / 2, r, w, KC, 7 + i, al, 1, null);
-    } else if (FAR_WEAPON.includes(HERO_LOOK[p.char].weapon)) {   // 弓、瓶：落點正上方一道直條砸下來，0.12 秒落地
-      const u = clamp((anim.t - H + 0.12) / 0.12, 0, 1), Y = -90 * (1 - u * u) * G; if (u <= 0) { ctx.restore(); return; }
-      for (const [m, c] of [[0, col], [2, '#ffffff']]) { const x = (6 - m) * G, tip = Y - m * 1.6 * G; ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(-x, Y - (48 - m) * G); ctx.lineTo(x, Y - (48 - m) * G); ctx.lineTo(x, Y - 12 * G); ctx.lineTo(0, tip); ctx.lineTo(-x, Y - 12 * G); ctx.closePath(); ctx.fill(); }
-    } else {
-      if (k < 0) { ctx.translate(-10 * G, -34 * G); ctx.rotate(-0.5); ctx.scale(1.3, 1.3); } else { ctx.translate(0, -16 * G); ctx.rotate(Math.PI / 2 - 0.25); ctx.scale(1.5, 1.2); }
-      moonPath(ctx, 46 * G, 9 * G); ctx.fillStyle = col; ctx.fill(); ctx.scale(0.82, 0.7); moonPath(ctx, 46 * G, 9 * G); ctx.fillStyle = '#ffffff'; ctx.fill();
-    }
-    ctx.restore();
-  },
-  // 一路一道直刀光＋身後三個剪影；衝到底，路上砍到的怪身上一個 ×
-  rush(ctx, p, e, anim, def, col, ground, G) {
-    if (ground) return;
-    const T = CFG.VIEW.tilt, o = { x: anim.x, y: anim.y }, out = anim.t - def.dur;
-    if (out >= 0 && !anim.end) { anim.end = { x: e.x, y: e.y }; anim.cut = segmentHits(foesOf(p), o.x, o.y, e.x, e.y, def.width).map(id => W.viewPos(enemyById(id))).map(v => ({ x: v.x, y: v.y })); }
-    if (out > 0.2) return;
-    const at = anim.end || e, dx = at.x - o.x, dy = (at.y - o.y) * T, L = Math.hypot(dx, dy), fade = out > 0 ? 1 - out / 0.2 : 1;
-    ctx.save(); upright(ctx, o.x, o.y); ctx.translate(o.x, o.y);
-    for (let i = 1; i <= 3; i++) { ctx.globalAlpha = 0.22 * i * fade; ctx.fillStyle = col; const x = dx * i / 4, y = dy * i / 4; RUSH_SIL.forEach((r, j) => [...r].forEach((c, q) => { if (c === 'X') ctx.fillRect(x + (q - 6) * 2 * G, y + (j - 14) * 2 * G, 2 * G, 2 * G); })); }
-    ctx.globalAlpha = fade; ctx.translate(0, -12 * G); ctx.rotate(Math.atan2(dy, dx));
-    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, -5 * G); ctx.lineTo(L, -5 * G); ctx.lineTo(L + 10 * G, 0); ctx.lineTo(L, 5 * G); ctx.lineTo(0, 5 * G); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.min(6 * G, L), -2 * G, Math.max(0, L - 8 * G), 4 * G);
-    ctx.restore();
-    for (const v of anim.cut || []) {
-      ctx.save(); upright(ctx, v.x, v.y); ctx.translate(v.x, v.y - 18 * G); ctx.globalAlpha = fade;
-      for (const [w, c] of [[3, '#ffffff'], [1.2, col]]) { ctx.lineWidth = w * G; ctx.strokeStyle = c; ctx.beginPath(); ctx.moveTo(-9 * G, -12 * G); ctx.lineTo(9 * G, 12 * G); ctx.moveTo(9 * G, -12 * G); ctx.lineTo(-9 * G, 12 * G); ctx.stroke(); }
-      ctx.restore();
-    }
-  },
-  // 帶子轉一圈，後面拖兩段淡的；轉滿時外緣一條細圈＝範圍
-  spin(ctx, p, e, anim, def, col, ground, G) {
-    if (ground) return;
-    const T = (def.hitAt || 0) + 0.1, k = Math.min(1, anim.t / T), out = (anim.t - T) / 0.18; if (out > 1) return;
-    const r = def.range, a = anim.a - Math.PI + k * Math.PI * 2, y = e.y - 8, fade = out > 0 ? 1 - out : 1, ring = k * Math.PI * 2;
-    const band = (w, a0, a1, al) => {
-      a0 = Math.max(a0, a - ring); if (a1 <= a0) return; ctx.globalAlpha = al * fade;
-      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(e.x, y, r, a0, a1); ctx.arc(e.x, y, r - w, a1, a0, true); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(e.x, y, r - w * 0.25, a0, a1); ctx.arc(e.x, y, r - w * 0.8, a1, a0, true); ctx.closePath(); ctx.fill();
-    };
-    ctx.save(); band(12, a - 3.4, a - 2.6, 0.2); band(18, a - 2.6, a - 1.6, 0.45); band(26, a - 1.6, a, 1);
-    if (k >= 1) { ctx.globalAlpha = fade; ctx.lineWidth = 1.5 * G; ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(e.x, y, r, 0, 7); ctx.stroke(); }
-    ctx.restore();
-  },
-};
-const FAR_WEAPON = ['bow', 'flask'];   // 砸用直條的武器
-const RUSH_SIL = ['....XXXX....', '...XXXXXX...', '..XXXXXXXX..', '..XXXXXXXX..', '..XXXXXXXX..', '...XXXXXX...', '..XXXXXXXX..', '.XXXXXXXXXX.', '.XXXXXXXXXX.', '.XXXXXXXXXX.', '.XXXXXXXXXX.', '..XXXXXXXX..', '..XXX..XXX..', '..XXX..XXX..'];
-function drawFinish(ctx, p, e, anim, def, ground) { const F = FIN_COLS[def.fin]; FIN_DRAW[F.act](ctx, p, e, anim, def, F.col, ground, 1 / CFG.VIEW.worldPx); ctx.globalAlpha = 1; }

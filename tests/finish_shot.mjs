@@ -113,5 +113,38 @@ if (want.includes('fight')) {
     ok(`${ch}：每種收尾都放得出來`, Object.values(out).every(v => v > 0), JSON.stringify(out)); await p.close();
   }
 }
+// 每個收尾、連放、新牌各拍幾格，拼成一張長條：out/fin_fx_<角色>_<哪種>.png（只給人看，跑 finish_shot.mjs fx 或 fx=blade,great）
+const fxArg = want.find(w => w.startsWith('fx'));
+if (fxArg) {
+  const only = (process.argv[2].split('fx=')[1] || '').split(',').filter(Boolean), W1 = 420, H1 = 260;
+  for (const ch of only.length ? only : ['blade', 'great', 'alch', 'guard', 'gunner', 'medic', 'digger']) {
+    await open(ch);
+    const got = await p.evaluate(async ({ W1, H1 }) => {
+      window.frame = () => {}; let T = App.last; performance.now = () => T; const step = () => { T += 1000 / 60; pump(T, true); }, me = playerBySlot(1), r = Run.rooms.find(x => x.kind === 'fight'); enterRoom(me, r.id, null); for (let i = 0; i < 200; i++) step(); terrain().obs[r.id] = []; W.pending = []; W.stepOn = true; W.stepT = -1e9;
+      const c = roomMid(r), C = CHARS[ch0()], out = {}; function ch0() { return me.char; }
+      const pick = k => C.pool.filter(i => CARD_COL[i] === k && !(CARDS[i].mode && CARDS[i].mode !== 'lunge')), far = ['gunner', 'alch'].includes(me.char) ? 130 : 66;
+      const jobs = { R: `${pick('R')[0]} ${pick('R')[1 % pick('R').length]} ${C.basic}`, B: `${pick('B')[0]} ${pick('B')[1 % pick('B').length]} ${C.basic}`, Y: `${pick('Y')[0]} ${pick('Y')[1 % pick('Y').length]} ${C.basic}`, AA: `${C.basic} ${C.basic} ${C.basic}` }; if (me.char === 'guard') Object.assign(jobs, { Yhit: jobs.Y, Bwall: jobs.B }); if (me.char === 'digger') jobs.Rheld = jobs.R; if (me.char === 'great') Object.assign(jobs, { leap: 'gleap great', turn: 'gspin great' });
+      for (const [name, row] of Object.entries(jobs)) {
+        ROW(row.replace(' great', ' ' + C.basic)); await Promise.all(deckOf(1).map(q => cardArtImage(q).decode()));
+        W.enemies = []; W.lobs = []; W.orbs = []; Fx.reset(); Object.assign(me, { x: c.x, y: c.y, act: null, later: [], finQ: [], strk: null, lcd: 0, cd: 0, hitStop: 0, inv: 999, vx: 0, vy: 0, idle: 0, recast: null, hold: null, armor: 20, str: 0, dashT: 0 }); resetPile(me); R.cam = null;
+        for (const [x, y] of [[far, 0], [far + 60, 26], [far - 20, -52]]) Object.assign(spawnEnemy('mite', c.x + x, c.y + y), { maxhp: 1e6, hp: 1e6, spawnT: 0, stun: 99 });
+        const es = W.enemies.slice(), at = es.map(e => [e.x, e.y]), shots = []; let on = -1; const isFin = /^[RBY]/.test(name);
+        if (name === 'Bwall') { const wx = roomOrg(r).x + A.w - 190; me.x = wx; es.forEach((e, j) => { at[j] = [wx + [66, 90, 40][j], me.y + [0, 26, -52][j]]; }); }
+        const mx = me.x + 50, my = me.y;
+        for (let i = 0; i < 700 && shots.length < 12; i++) {
+          const s = R.toScreen(me.x + 200, me.y); Input.mx = s.x; Input.my = s.y; const go = on < 0; Input.lmb = Input.down = go || !!(me.act && me.act.kind === 'hold');
+          if (on < 0) es.forEach((e, j) => { [e.x, e.y] = at[j]; e.kx = e.ky = 0; }); step(); Fx.shake = 0; if (name === 'Yhit' && me.act && me.act.kind === 'stance' && me.act.t > 0.1) me.act.hit = 1; if (name === 'Rheld' && on < 0 && (me.finQ || []).length && !me.recast) grabFoe(me, rmbDef(me), es[0], 'rmb'); if (go && !me.act && !(me.lcd > 0) && me.dashT <= 0 && !(me.finQ || []).length) startCard(me);
+          const A0 = me.act, trig = isFin ? A0 && (/^f/.test(A0.key) || A0.due) : name === 'AA' ? A0 && A0.def.aa === 2 : A0 && A0.def.art; if (trig && on < 0) on = 0; if (on < 0) continue;
+          const every = A0 && A0.pf ? 14 : 3; if (on++ % every) continue;
+          const k = document.getElementById('cv').width / R.w, q = document.createElement('canvas'); q.width = W1; q.height = H1; const o = R.toScreen(mx, my); q.getContext('2d').drawImage(document.getElementById('cv'), (o.x - W1 / 2) * k, (o.y - H1 * 0.6) * k, W1 * k, H1 * k, 0, 0, W1, H1); shots.push(q);
+        }
+        const m = document.createElement('canvas'); m.width = W1 * 4; m.height = H1 * 3; shots.forEach((q, i) => m.getContext('2d').drawImage(q, (i % 4) * W1, Math.floor(i / 4) * H1)); out[name] = { n: shots.length, img: m.toDataURL('image/png') };
+      }
+      return out;
+    }, { W1, H1 });
+    for (const [k, v] of Object.entries(got)) { fs.writeFileSync(path.join(OUT, `fin_fx_${ch}_${k}.png`), Buffer.from(v.img.split(',')[1], 'base64')); ok(`${ch} ${k}：拍到`, v.n >= 6, String(v.n)); }
+    await p.close();
+  }
+}
 ok('沒有頁面錯誤', !errors.length, errors.slice(0, 4).join('\n'));
 await browser.close(); console.log(bad.length ? `沒過 ${bad.length} 項` : '全部通過'); process.exit(bad.length ? 1 : 0);

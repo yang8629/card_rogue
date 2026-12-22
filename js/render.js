@@ -99,7 +99,7 @@ const Fx = {
   // 房間收尾的動畫還要演多久（怪死掉的爆開、王倒下、「清完了」的大字）：演完才算這間結束，選牌畫面才跳出來
   endT: 0,
   settled() { return this.endT <= 0; },   // 出招的動畫：[{ s 誰, key 招式代號, a 方向, x, y 出手的位置, t, dir 這一刀往哪邊揮 }]（一個人可以同時有好幾個：主刀＋飛出去的刀光）
-  reset() { this.waves = []; this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; FinUI.reset(); PFX.reset(); Feel.reset(); },
+  reset() { this.waves = []; this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; FinUI.reset(); FinFx.reset(); PFX.reset(); Feel.reset(); },
   burst(x, y, n, color, sp, life, size) { for (let i = 0; i < n; i++) { const a = rand(0, 7), v = rand(sp * 0.3, sp); this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life, max: life, size: rand(size * 0.5, size), color }); } },
   // 跳出的字（傷害、提示）：一律跳出放大 → 往上飛 → 淡出（drawNums）；life＝留多久
   num(o) { o.max = o.life; o.y0 = o.y; this.nums.push(o); },
@@ -128,7 +128,7 @@ const Fx = {
   banner(text, sub, line, life = 2, room = false) { this.banners.push({ text, sub, line, life, max: life, room }); if (this.banners.length > 3) this.banners.shift(); },
   add(ev) {
     if (!fxHere(ev)) return;
-    FinUI.add(ev);
+    FinUI.add(ev); FinFx.add(ev);
     if (typeof Sfx !== 'undefined') Sfx.event(ev);
     const me = Net.mySlot, pl = s => playerBySlot(s);
     switch (ev.k) {
@@ -145,7 +145,7 @@ const Fx = {
         this.anims.push({ s: ev.s, key: ev.key, a: ev.a, x: ev.x, y: ev.y, t: 0, dir: this.flip[ev.s] || 1, part });
         if (this.anims.length > 80) this.anims.shift();
       } break;
-      case 'prep': this.prep[ev.s] = { m: ev.m, t: 0 }; break;
+      case 'prep': this.prep[ev.s] = { m: ev.m, fin: ev.fin, t: 0 }; break;
       case 'pull': PFX.add('pull', ev.x, ev.y, { mate: ev.s !== me }); break;   // 吸引（強化）：往要打的地方吸
       // 架勢接住了、空門、清空：角色頭上跳字
       case 'counter': this.ring(ev.x, ev.y, 10, 70, 0.3, '#cfe4ff', 5); this.num({ x: ev.x, y: ev.y - 56, v: '反擊！', c: MODES.stance.col, life: 0.8, big: 1 }); this.shake = Math.max(this.shake, 5); break;
@@ -246,7 +246,7 @@ const SERIF_FONT = '"Noto Serif TC", "Songti TC", serif';   // 角色名、牌�
 // ---------- 畫一幀 ----------
 function renderFight(dt) {
   const main = R.ctx, me = playerBySlot(Net.mySlot);
-  Fx.update(dt); PFX.update(dt); Feel.update(dt); FinUI.update(dt);
+  Fx.update(dt); PFX.update(dt); Feel.update(dt); FinUI.update(dt); FinFx.update(dt);
   const pxs = R.pxs(), PX = CFG.VIEW.worldPx;
   R.Z = pxs * CFG.VIEW.worldPx;   // 鏡頭：至少看到 res／worldPx（1200×750）的範圍
   const T = CFG.VIEW.tilt, vw = R.w / R.Z, vh = R.h / (R.Z * T), fx = me ? me.x : A.w / 2, fy = me ? me.y : A.h / 2;
@@ -254,7 +254,7 @@ function renderFight(dt) {
   const mine = myRoom(), goal = { x: fx, y: fy + HUD_H / (R.Z * T) / 2 };
   if (!R.cam || Math.hypot(R.cam.x - goal.x, R.cam.y - goal.y) > 1500) R.cam = goal;   // 傳送、換層：直接過去
   else { const k = 1 - Math.exp(-9 * dt); R.cam = { x: R.cam.x + (goal.x - R.cam.x) * k, y: R.cam.y + (goal.y - R.cam.y) * k }; }
-  const sh = Fx.shake, push = Feel.push || { x: 0, y: 0 }, sx = rand(-sh, sh) + push.x * pxs, sy = rand(-sh, sh) + push.y * pxs;
+  const sh = Fx.shake, push = Feel.push || { x: 0, y: 0 }, kick = FinFx.kickAt(), sx = rand(-sh, sh) + push.x * pxs + kick.x, sy = rand(-sh, sh) + push.y * pxs + kick.y;
   R.G = pxs * R.dpr;   // 一格（遊戲像素）是螢幕幾點：整數（docs/畫面規範.md 第六節）
   { const Zd = R.Z * R.dpr, hx = (R.w / 2 + sx) * R.dpr, hy = (R.h / 2 + sy) * R.dpr, ky = Zd * T;   // 鏡頭對齊螢幕點：地面的圖每一格才一樣寬
     R.camX = (Math.round(R.cam.x * Zd - hx) + hx) / Zd; R.camY = (Math.round(R.cam.y * ky - hy) + hy) / ky; }
@@ -295,7 +295,7 @@ function renderFight(dt) {
   if (me && !me.down) { ctx.save(); upright(ctx, me.x, me.y); drawNextCards(ctx, me); ctx.restore(); }
   if (fightOn) for (const e of W.enemies.concat(W.boss && W.boss.hp > 0 ? [W.boss] : [])) { const v = viewPos(e); ctx.save(); upright(ctx, v.x, v.y); drawEnemyStatus(ctx, e); ctx.restore(); }
   for (const d of W.dummies) if (near.some(r => r.id === d.room)) { const v = R.ease.get('e' + d.id) || d; ctx.save(); upright(ctx, v.x, v.y); drawEnemyStatus(ctx, d); drawDpsPlate(ctx, d, v, me); ctx.restore(); }
-  FinUI.drawNames(ctx); drawNums(ctx);
+  FinUI.drawNames(ctx); FinFx.drawStars(ctx); drawNums(ctx);
   ctx.restore();
   drawHud(ctx, me);
 }
@@ -861,11 +861,12 @@ const WEAPON_ART = {
 // 武器現在指哪：揮砍時照刀光掃到哪（打中那一刻剛好掃完）；其他招往前推一下；待機時往下垂
 //   蓄力的姿勢照武器（charge）：raise 舉過頭往後拉（沒寫就是這個）、aim 對準準星拉弦、brace 盾縮到身前頂住
 // 蓄力、架勢中的人：自己看 p.act（準）；隊友看 Fx.prep（prep 事件到出手的 act 事件之間）
-function prepOf(p, mine) { const a = mine ? p.act : null; return mine ? (a && (a.kind === 'hold' || a.kind === 'stance') ? { m: a.kind, t: a.t } : null) : Fx.prep[p.slot]; }
+function prepOf(p, mine) { const a = mine ? p.act : null; return mine ? (a && (a.kind === 'hold' || a.kind === 'stance') ? { m: a.kind, t: a.t, fin: a.def.fin } : null) : Fx.prep[p.slot]; }
 const HOLD_SHAKE = 0.75;
-const holdK = pr => (pr && pr.m === 'hold' ? clamp(pr.t / CFG.CARD.holdT, 0, 1) : 0);
+const holdK = pr => (pr && pr.m === 'hold' ? clamp(pr.t / (pr.fin ? CFG.FINISH.kit.hold : CFG.CARD.holdT), 0, 1) : 0);
 function weaponPose(p, a, anim, W0, pr) {
-  const def = anim && (anim.def || moveDef(p, anim.key));
+  let def = anim && (anim.def || moveDef(p, anim.key));
+  if (def && def.wind) { if (anim.t < def.wind) return { a: viewAng(anim.a), push: -3 / CFG.VIEW.worldPx * Math.min(1, anim.t / def.wind * 2) }; [anim, def] = aaShow(anim, def); }   // 連放第 3 張：先往後拉
   // 盾的扇形：整面往前推出去再收回，不跟著掃
   const K = def && bluntOf(p, def);
   if (K && K.move === 'push' && (BLUNT_DRAW[def.shape] || {}).push && anim.t < def.dur + 0.05) { const { k, f } = bluntT(anim, def); return { a: viewAng(anim.a), push: 20 * k * (1 - f) }; }
@@ -1127,6 +1128,7 @@ function drawPlayer(ctx, p, mine, dt) {
   if (mine && CHARS[p.char].rmb.kind === 'detonate' && p.cd <= 0) { ctx.strokeStyle = 'rgba(243,230,204,0.28)'; ctx.lineWidth = 2; ctx.setLineDash([8, 8]); ctx.beginPath(); ctx.arc(e.x, e.y, rmbDef(p).r, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
   // 揮砍的刀光（畫在角色底下）：主刀跟著角色，後面那幾段畫在出手的地方
   for (const an of mineA) drawSlash(ctx, p, an.part ? an : e, an);
+  FinFx.drawWind(ctx, p, e, mineA);
   drawPrep(ctx, p, e, mine);
   // 鏟子插在王、精英身上：畫一條鏟柄連過去（走太遠會拔出來）
   const pinT = [W.boss, ...W.enemies].find(x => x && x.held && x.held.pin && x.held.by === p.slot);
@@ -1136,8 +1138,8 @@ function drawPlayer(ctx, p, mine, dt) {
   if (p.str > 0) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, e.x, e.y, '#ff5a5a', 20, 0.35 + 0.1 * Math.sin(W.t * 8)); ctx.globalCompositeOperation = 'source-over'; }
   if (mine && (p.dashT > 0 || (p.act && p.act.lockAim))) { ctx.globalAlpha = 0.3; drawHero(ctx, p, e.x - p.vx * 0.03, e.y - p.vy * 0.03, mine, null); ctx.globalAlpha = 1; }
   ctx.globalAlpha = p.inv > 0 && Math.sin(W.t * 60) > 0 ? 0.45 : 1;
-  const lift = p.act && p.act.kind === 'leap' ? Math.sin(Math.PI * clamp(p.act.t / p.act.dur, 0, 1)) * 40 : 0;   // 跳劈：整個人跳起來
-  const pr = prepOf(p, mine), hk = pr && pr.m === 'hold' ? clamp(pr.t / CFG.CARD.holdT, 0, 1) : 0;   // 集氣多少：白邊跟著亮，滿了閃
+  const lift = p.act && p.act.kind === 'leap' ? Math.sin(Math.PI * clamp(p.act.t / p.act.dur, 0, 1)) * 40 : FinFx.liftOf(p, anim);   // 跳劈：整個人跳起來
+  const pr = prepOf(p, mine), hk = holdK(pr);   // 集氣多少：白邊跟著亮，滿了閃
   drawOutlined(ctx, 'p' + p.slot, { x: e.x, y: e.y - lift }, HERO_BOX, g => drawHero(g, p, e.x, e.y - lift, mine, anim), hk >= 1 ? 0.7 + 0.3 * Math.sin(W.t * 30) : hk);   // 只有角色本體描邊（刀光、腳下的圈不描）
   ctx.globalAlpha = 1;
   ctx.restore();
@@ -1155,6 +1157,7 @@ function drawPrep(ctx, p, e, mine) {
   const pr = prepOf(p, mine);
   if (!pr || pr.m !== 'hold') Fx.prepN[p.slot] = 0;
   if (!pr) return;
+  if (pr.fin) return FinFx.drawPrep(ctx, p, e, pr);
   if (pr.m === 'hold') {
     const n = Math.min(4, Math.floor(pr.t / CFG.CARD.holdT * 4 + 1e-6)), full = n >= 4, col = MODES.hold.col;
     ctx.strokeStyle = col; ctx.lineWidth = 5;
@@ -1199,7 +1202,7 @@ function slashCol(p, def) {
 const SLASH_LIFT = 17;
 // ground：這次畫的是貼在地上那層（drawMarks）；角色腳下那層（drawPlayer）畫其他的
 function drawSlash(ctx, p, e0, anim, ground = false) {
-  const def = moveDef(p, anim.key), D = def && SHAPE_DRAW[def.shape];
+  let def = moveDef(p, anim.key); const D = def && SHAPE_DRAW[def.shape];
   if (!D) return;
   if (def.fin && !def.quake) return drawFinish(ctx, p, e0, anim, def, ground);   // 收尾（finish_ui.js）
   // 裂地炸的是地面：不管拿什麼武器都用鈍器的畫法
@@ -1208,13 +1211,14 @@ function drawSlash(ctx, p, e0, anim, ground = false) {
   if (def.quake) { drawQuake(ctx, p, e0, anim, def, D, B); return; }
   if (!D.slash || def.dist || hasFx(def, 'nock')) return;
   const e = { x: e0.x, y: e0.y - SLASH_LIFT / CFG.VIEW.tilt };
-  const col = slashCol(p, def), at = { x: e0.x, y: e0.y, room: p.room }, len = q => lenOf(at, def, q);
+  const V0 = [anim, def], col = slashCol(p, def), at = { x: e0.x, y: e0.y, room: p.room }, len = q => lenOf(at, def, q);
   // 直線、刀光碰到石頭的那一刻冒火花（迴旋鏢的回程從那裡飛回來，不再冒）；每台電腦照同一張地圖自己算，長度一樣
   if (D.stopT && !anim.stopped && anim.t >= D.stopT(def)) {
     anim.stopped = 1;
     for (const off of def.dirs || [0]) { const q = anim.a + off, L = len(q); if (L < def.range) Fx.block(e.x + Math.cos(q) * L, e.y + Math.sin(q) * L); }
   }
-  anim = Object.assign({}, anim, { len });
+  if (def.wind && anim.t < def.wind) return;
+  [anim, def] = aaShow(...V0); anim = Object.assign({}, anim, { len });
   if (B) { B.draw(ctx, e, e0, anim, def, K); return; }
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = 1;
@@ -1456,7 +1460,7 @@ const SHAPE_DRAW = {
 // 月牙刀光：從起點掃到現在的角度；尾巴尖、刀頭最粗（快掃完時刀頭收尖），外緣是刀的長度；裡面多一道細的弧當殘影
 // 白色是刀，內緣那一圈用牌的顏色（有狀態的牌看得出來）；收招時整片變細、變淡
 function swingArc(ctx, x, y, sw, def, col) {
-  const R1 = def.range, W0 = R1 * (def.heavy || def.big ? 0.42 : 0.3) * (0.4 + 0.6 * sw.fade), span = sw.cur - sw.start, N = 28;
+  const R1 = def.range, W0 = R1 * (def.heavy || def.big ? 0.42 : 0.3) * (def.art === 'turn' ? 1.5 : 1) * (0.4 + 0.6 * sw.fade), span = sw.cur - sw.start, N = 28;
   if (Math.abs(span) < 0.02) return;
   const th = t => W0 * (t < 0.8 ? Math.pow(t / 0.8, 1.3) : Math.sqrt(Math.max(0, 1 - (t - 0.8) / 0.2)) * 0.7 + 0.3 * (1 - (t - 0.8) / 0.2));
   const pt = (t, r) => { const q = sw.start + span * t; return [x + Math.cos(q) * r, y + Math.sin(q) * r]; };
@@ -1684,7 +1688,7 @@ function monSprite(type, r, kq, key = `m|${type}|${r}|000000|0|0|0|0`, still = f
 // 怪：位置用這一幀已經平滑過的（drawStanding 先算，白邊的小圖跟圖才會對齊）
 function drawEnemy(ctx, e) {
   const v0 = viewPos(e), L = MON_LOOK[e.type], r = e.r;
-  const v = e.held && !e.held.pin ? { x: v0.x, y: v0.y - r * 0.6 } : v0;   // 鏟子上的怪：被舉起來
+  const v = FinFx.carried(e, v0) || (e.held && !e.held.pin ? { x: v0.x, y: v0.y - r * 0.6 } : v0);   // 鏟子上的怪：被舉起來
   if (e.spawnT > 0) ctx.globalAlpha = (1 - e.spawnT / 0.8) * 0.6;
   const shake = e.st === 'wind' && (e.type === 'charger' || e.type === 'bomber') ? rand(-2, 2) : 0;
   const lift = e.type === 'leaper' && e.st === 'act' ? Math.sin(clamp(e.t / ENEMIES.leaper.air, 0, 1) * Math.PI) * 40 : 0;
@@ -1697,6 +1701,7 @@ function drawEnemy(ctx, e) {
   const spr = monSprite(e.type, r, kq, key, still);
   const F = Feel.pose(e), G = 1 / CFG.VIEW.worldPx; Feel.saw(e, v, spr, face);
   ctx.save(); ctx.translate(v.x + shake, v.y - lift + F.sink * G); ctx.scale(face, 1);
+  if (FinFx.flat.has(e.id)) ctx.scale(1.25, 0.55);   // 被掄下去壓扁
   blitLean(ctx, spr, F.up * face, F.mid * face);
   // 眼睛發光（不在圖上：光是半透明的）：看得出牠面向哪邊、還醒著（暈了就暗掉）
   if (!L.noEye && !still) { const eye = spr.data; ctx.globalCompositeOperation = 'lighter'; glow(ctx, eye[0] * L.size + leanAt(spr, eye[1] * L.size, F.up, F.mid) * face * G, eye[1] * L.size, L.eye, (3 + r * 0.12) * F.eye); ctx.globalCompositeOperation = 'source-over'; }
@@ -1897,7 +1902,8 @@ function drawLobShadow(ctx, o) {
 }
 function drawLob(ctx, o) {
   const p = lobPos(o);
-  blit(ctx, spriteOf('lob', 8, g => { g.fillStyle = '#3c5a3c'; g.beginPath(); g.arc(0, 0, 6, 0, 7); g.fill(); }), p.x, p.y - p.h);
+  const d = finOn() && playerBySlot(o.slot) && moveDef(playerBySlot(o.slot), o.key), k = d && d.twin ? 0.7 : d && d.aa === 2 ? 1.4 : 1;   // 連放：多丟的那顆小、大招的大
+  ctx.save(); ctx.translate(p.x, p.y - p.h); ctx.scale(k, k); blit(ctx, spriteOf('lob', 8, g => { g.fillStyle = '#3c5a3c'; g.beginPath(); g.arc(0, 0, 6, 0, 7); g.fill(); }), 0, 0); ctx.restore();
   glow(ctx, p.x, p.y - p.h, '#8cff5a', 7);
   // 埋設：落地後閃，越快炸閃越快
   if (o.fz && o.t >= o.dur) { const left = o.dur + o.fz - o.t; glow(ctx, p.x, p.y, MODES.mine.col, 14, 0.5 + 0.5 * Math.sin(W.t * (12 + 30 * (1 - left / o.fz)))); }
@@ -2258,6 +2264,7 @@ function drawNextCards(ctx, me) {
     if (!i && finOn()) FinUI.pips(ctx, me, c, x, y + ah + 6);
     if (im.complete) { ctx.imageSmoothingEnabled = false; ctx.drawImage(im, x + 3, y + 3, aw, ah); ctx.imageSmoothingEnabled = true; }
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = col; ctx.fillText(name, x + aw + 7, y + ah / 2 + 3);
+    if (finOn() && aaSpot(me.slot, c.u)) FinUI.aaChip(ctx, x + w / 2, y, AA_NAME[aaSpot(me.slot, c.u)]);
     ctx.textBaseline = 'alphabetic'; ctx.globalAlpha = 1;
     x += w + 4;
   });

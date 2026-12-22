@@ -926,7 +926,7 @@ function startBeat(p, key) {
     const P = CARD_FX[pf].prep;
     p.act = { kind: P.kind, pf, key, def, t: 0, dur: P.dur(def), a: p.aim, held: true, root: !!P.root };
     if (P.begin) P.begin(p, def);
-    emitLocal({ k: 'prep', s: p.slot, m: p.act.kind, x: Math.round(p.x), y: Math.round(p.y) });
+    emitLocal({ k: 'prep', s: p.slot, m: p.act.kind, fin: def.fin, x: Math.round(p.x), y: Math.round(p.y) });
     return;
   }
   strikeBeat(p, key);
@@ -1088,7 +1088,7 @@ function cardHit(p, key, def, a, local, cb, more, at) {
     reportHit(p, key, ids, a, cb, more);
     // 手感：自己電腦馬上停頓＋火花（不等房主）；砍到盾只有一點點停頓
     const blocked = !def.ignoreShield && ids.every(id => { const e = enemyById(id); return e && shieldBlocks(e, p); });
-    p.hitStop = Math.max(p.hitStop || 0, (def.hitStop || 0) * (blocked ? 0.5 : 1));
+    p.hitStop = Math.max(p.hitStop || 0, ((def.hitStop || 0) + (def.each || 0) * (ids.length - 1)) * (blocked ? 0.5 : 1));
     if (W.onLocalHit) W.onLocalHit(p, ids, { a, def }, blocked);
   }
   // 密室：對著裂牆揮刀就打開
@@ -1104,11 +1104,13 @@ function stepAct(p, dt) {
     return;
   }
   act.t += dt * (rush && p.rushT > 0 && act.kind === 'card' ? rush[1] : 1);
+  if (act.cut && act.t < act.dur) finPass(p, act);
   if (act.got && act.t < act.dur) {   // 頂著怪衝：碰到就打
     const front = foesOf(p).filter(e => !act.got.includes(e.id) && dist(W.viewPos(e), p) < p.r + e.r + 12 && Math.abs(angDiff(act.a, angTo(p, W.viewPos(e)))) < 1.3);
     if (front.length) {
       for (const e of front) act.got.push(e.id);
       reportHit(p, act.key, front.map(e => e.id), act.a, 0, act.def.bk ? { nk: 1 } : null);
+      if (act.def.fin && W.onLocalHit) W.onLocalHit(p, front.map(e => e.id), { a: act.a, def: act.def, pass: 1 }, false);
       if (front.includes(W.boss)) act.t = act.dur;
     }
   }

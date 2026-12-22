@@ -4,7 +4,7 @@
 
 const FEEL = {
   cut: [0.4, 0.7],                                              // 從腳底往上：下段到幾成、中段到幾成
-  hit: [[2, 1], [1, 0]], heavy: [[3, 2], [2, 1], [1, 0]], step: 0.06,   // 被打中 [上段, 中段] 幾格、每格幾秒
+  hit: [[2, 1], [1, 0]], heavy: [[3, 2], [2, 1], [1, 0]], tiny: [[1, 0]], step: 0.06,   // 被打中 [上段, 中段] 幾格、每格幾秒
   daze: [3, 2], dazeT: 0.1, dazeDust: 4, dazeMin: 0.3,          // dazeMin：這次暈不到幾秒的整段不演，只演被打的歪
   sway: [-2, -1, 0, 1, 2, 1, 0, -1], swayT: 1.2, sink: 1,
   wake: [-2, 2, -1, 1, 0], wakeStep: 0.03, wakeEye: 1.8, wakeEyeT: 0.12,
@@ -26,17 +26,17 @@ const Feel = {
     if (!s) this.st.set(k, s = { hitAt: -9, hv: 0, a: 0, bitAt: -9, dazeAt: -9, wakeAt: -9, stun: e.stun > 0, left: e.stun || 0, short: e.stun > 0 && e.stun < FEEL.dazeMin, still: false, fast: false, gone: 0, ghosts: [], down: false, downAt: -9, downEnd: -9, upAt: -9, raw: null });
     return s;
   },
-  // a：離開打的人的方向（地上的角度）
+  // a：離開打的人的方向（地上的角度）；heavy：重擊，-1＝只歪一點點（連放多打的那下）
   hit(e, a, heavy) {
     if (!e || e.dummy) return;   // 木樁自己會晃（drawDummy）
     const s = this.of(e), B = FEEL.bits;
-    s.hitAt = this.t; s.a = a; s.hv = heavy ? 1 : 0;
-    if (this.t - s.bitAt >= B.again) { s.bitAt = this.t; this.spray(e, a, heavy ? B.heavy : B.n); }
+    s.hitAt = this.t; s.a = a; s.hv = heavy < 0 ? -1 : heavy ? 1 : 0;
+    if (this.t - s.bitAt >= B.again) { s.bitAt = this.t; this.spray(e, a, heavy > 0 ? B.heavy : B.n); }
   },
   // 爆擊跟著傷害數字來（隊友電腦晚一點）：同一下改成重的，碎屑補到重擊的顆數
   crit(e) {
     if (!e || e.dummy) return;
-    const s = this.of(e); if (s.hv) return;
+    const s = this.of(e); if (s.hv > 0) return;
     s.hv = 1; this.spray(e, s.a, FEEL.bits.heavy - FEEL.bits.n);
   },
   spray(e, a, n) {
@@ -56,7 +56,8 @@ const Feel = {
     this.puff(b.x, b.y, FEEL.boss.dust, b.r * 1.3);
   },
   // 自己打中：往打的方向推 1 格（八個方向，整數格）；連續打重新算，不疊
-  nudge(a, def) { if ((def.hitStop || 0) >= FEEL.pushMin) this.push = { x: Math.round(Math.cos(a)), y: Math.round(Math.sin(a)), t: 0 }; },
+  nudge(a, def) { if ((def.hitStop || 0) >= FEEL.pushMin) this.shove(a, 1); },
+  shove(a, n) { this.push = { x: Math.round(Math.cos(a)) * n, y: Math.round(Math.sin(a)) * n, t: 0 }; },   // 往 a 推 n 格
   // 被推多快：房主有 kx、ky；隊友電腦的快照沒有，用位置變化算，扣掉牠自己走路的速度，只在暈著或剛被打時算
   knockV(e, s) {
     if (e.kx != null) return Math.hypot(e.kx, e.ky);
@@ -98,7 +99,7 @@ const Feel = {
     const s = this.of(e), t = this.t; if (this.still(e)) return NO_POSE;
     const dir = Math.cos(s.a) < 0 ? -1 : 1, stun = e.stun > 0 && !s.short, P = { up: 0, mid: 0, sink: stun ? FEEL.sink : 0, eye: 1 }, W0 = t - s.wakeAt;
     if (!stun && W0 < FEEL.wakeEyeT) P.eye = lerp(FEEL.wakeEye, 1, W0 / FEEL.wakeEyeT);
-    const hit = (s.hv ? FEEL.heavy : FEEL.hit)[Math.floor((t - s.hitAt) / FEEL.step + 1e-6)];
+    const hit = (s.hv < 0 ? FEEL.tiny : s.hv ? FEEL.heavy : FEEL.hit)[Math.floor((t - s.hitAt) / FEEL.step + 1e-6)];
     if (stun && t - s.dazeAt < FEEL.dazeT) { P.up = FEEL.daze[0] * dir; P.mid = FEEL.daze[1] * dir; }
     else if (hit) { P.up = hit[0] * dir; P.mid = hit[1] * dir; }
     else if (stun) { const S = FEEL.sway; P.up = S[(Math.floor(t / (FEEL.swayT / S.length)) + e.id * 3) % S.length]; P.mid = Math.trunc(P.up / 2); }

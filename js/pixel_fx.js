@@ -32,6 +32,7 @@ const PFX_KIND = {
   shatter: { fx: 'ice/ice-shatter', pal: 'chill', layer: 'ground', skip: 0.6, pad: 48 },
   shock: { fx: 'lightning/electrified', pal: 'shock', layer: 'act', actor: 1, keep: 1, opt: { sparks: ['#ffffff', '#ece0ff', '#c8a6ff', '#9070e0'] } },
   poison: { fx: 'status/cursed', pal: 'poison', layer: 'act', actor: 1, keep: 1, pad: 24 },
+  grip: { fx: 'arcane/spell-charge', pal: 'hit', layer: 'slash', lift: 22, light: 0.4 },   // 葬劍士收尾集氣：手上（finish_fx.js 跟著人移、收掉）
   charge: { fx: 'arcane/spell-charge', pal: 'danger', layer: 'act', actor: 1, keep: 1, hand: [18, -22] },
 };
 // 一直掛著的狀態：哪個欄位有值就掛（怪、王都看快照有的欄位）
@@ -55,9 +56,10 @@ const PFX = {
     if (ring) { ox = Math.ceil(ring); w = 2 * ox; }
     if (K.pad) { w += 2 * K.pad; h += 2 * K.pad; ox += K.pad; oy += K.pad; }
     if (K.padDown) h += K.padDown;
-    const opts = Object.assign({ palette: PFX_PAL[K.pal], seed: (Math.random() * 1e6) | 0 }, K.opt, { x: ox, y: oy, flip: !!o.flip });
+    const opts = Object.assign({ palette: PFX_PAL[o.pal || K.pal], seed: (Math.random() * 1e6) | 0 }, K.opt, { x: ox, y: oy, flip: !!o.flip });
     for (const k of ['aim', 'height', 'reach', 'actor']) if (o[k] != null) opts[k] = o[k];
     if (K.keep) opts.light = this.keepLight; else if (K.light || o.mate) opts.light = (K.light || 1) * (o.mate ? this.mateLight : 1);
+    if (o.light) opts.light = o.light;
     if (this.list.length >= this.max) {   // 滿了：先丟隊友的、再丟最舊的（一直掛著的最後丟）
       const once = this.list.filter(q => !q.K.keep), v = once.find(q => q.mate) || once[0] || this.list[0];
       this.list.splice(this.list.indexOf(v), 1);
@@ -65,6 +67,7 @@ const PFX = {
     const cv = () => Object.assign(document.createElement('canvas'), { width: w, height: h });
     const H = K.hand && o.actor ? [K.hand[0] - o.actor.chest[0], K.hand[1] - o.actor.chest[1]] : [0, 0];
     const q = { kind, K, fx: PIXELFX.core.createFx(mod, opts), frame: PIXELFX.core.createFrame(w, h), img: new ImageData(w, h), back: cv(), front: cv(), ox, hx: H[0], oy: oy + H[1] + (K.lift || 0), x, y, on: o.on, mate: !!o.mate };
+    if (o.stop) q.stop = o.stop;
     if (K.skip) q.fx.update(K.skip);
     this.list.push(q);
     return q;
@@ -77,7 +80,7 @@ const PFX = {
   spark(v, a, height, K, heavy, mate) {
     if (!K) { this.add('hit', v.x, v.y, { aim: viewAng(a), height, mate }); return; }
     this.add('blunt', v.x, v.y, { height, mate });
-    if (heavy) Fx.crackAt(v, K);
+    if (heavy > 0) Fx.crackAt(v, K);
   },
   // 房主算完的傷害數字：先排著，畫的時候才看是不是自己剛噴過的（房主那邊數字比自己的火花先到，同一步）
   num(ev) {
@@ -91,8 +94,9 @@ const PFX = {
     if (!mine) {
       let by = null, bd = 1e9; for (const p of W.players) { const d = Math.hypot(p.x - v.x, p.y - v.y); if (!p.gone && d < bd) { bd = d; by = p; } }
       const an = by && Fx.anims.filter(q => q.s === by.slot).pop(), def = (an && moveDef(by, an.key)) || {};
-      this.spark(v, by ? angTo(by, v) : 0, e ? this.heightOf(e) : 20, by && bluntOf(by, def), def.heavy, true);
-      Feel.hit(e, by ? angTo(by, v) : 0, def.heavy);
+      const hv = def.heavy || def.aa === 2;
+      this.spark(v, by ? angTo(by, v) : 0, e ? this.heightOf(e) : 20, by && bluntOf(by, def), hv, true);
+      if (!def.fin || finFeel(cardOwner(by), def.fin).lean) Feel.hit(e, by ? angTo(by, v) : 0, def.twin ? -1 : hv);
     }
     if (ev.cr && this.t - (this.critAt.get(ev.id) ?? -9) > CFG.VIEW.numMerge) {
       this.critAt.set(ev.id, this.t); Feel.crit(e);
@@ -140,7 +144,7 @@ const PFX = {
       if (q.on) { const e = alive.get(q.on); if (e) q.fx.options.flip = face(e); else if (!q.off) { q.off = 1; q.fx.stop(); } }
       if (q.K.keep && !q.off && !want.has(q.kind + q.on)) { q.off = 1; q.fx.stop(); }
       if (!this.pause) q.fx.update(dt);
-      if (q.K.stop && !q.off && q.fx.t >= q.K.stop) { q.off = 1; q.fx.stop(); }
+      if ((q.stop || q.K.stop) && !q.off && q.fx.t >= (q.stop || q.K.stop)) { q.off = 1; q.fx.stop(); }
     }
     this.list = this.list.filter(q => !q.fx.done());
     const C = PIXELFX.core, paint = (q, cv, layer) => { C.clearFrame(q.frame); q.fx.draw(q.frame, layer); C.composite(q.frame, q.img.data, null); cv.getContext('2d').putImageData(q.img, 0, 0); };

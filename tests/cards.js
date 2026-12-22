@@ -931,10 +931,11 @@ const UP_TESTS = {
   const red = lap('great', 'allin allin', { es: [[640, 500], [655, 520]] }); ok('收尾：紅砸只打最近一隻', red.dmg[0] > red.before[0] && red.dmg[1] === red.before[1], J([red.before, red.dmg]));
   const yel = lap('medic', 'scan scan', { es: [[650, 500], [555, 500], [600, 590], [600, 690]] }), hit = yel.dmg.map((d, i) => d > yel.before[i]);
   ok('收尾：黃掃打身邊一圈（半徑 110），外面打不到', hit[1] && hit[2] && !hit[3], J(hit));
+  // 衝完怪被擊退會擠到人，多走十幾格
   const blu = lap('medic', 'loadstaff loadstaff', { es: [[650, 500], [740, 500], [600, 600]] }), bh = blu.dmg.map((d, i) => d > blu.before[i]), go = blu.to[0] - blu.from[0];
-  ok('收尾：藍衝 160，一路都打到、旁邊的打不到', near(go, F.dash, 12) && bh[0] && bh[1] && !bh[2], `${Math.round(go)} ${J(bh)}`);
+  ok('收尾：藍衝 160，一路都打到、旁邊的打不到', near(go, F.dash, 18) && bh[0] && bh[1] && !bh[2], `${Math.round(go)} ${J(bh)}`);
   ok('收尾：藍衝的時候無敵、不用衝刺次數', blu.inv.slice(0, 8).every(Boolean) && !(blu.p.dashCd > 0), J(blu.inv.slice(0, 12)));
-  { const W0 = lap('medic', 'loadstaff loadstaff', { at: { x: WALL - 90, y: 500 }, es: [[WALL - 40, 500]] }); ok('收尾：藍衝撞牆停在牆前，照樣有傷害', W0.fin === 1 && W0.dmg[0] > W0.before[0] && W0.to[0] - W0.from[0] < 80 && W0.to[0] < WALL, `${W0.from} → ${W0.to}`); }
+  { const W0 = lap('medic', 'loadstaff loadstaff', { at: { x: WALL - 90, y: 500 }, es: [[WALL - 40, 500]] }); ok('收尾：藍衝撞牆停在牆前，照樣有傷害', W0.fin === 1 && W0.dmg[0] > W0.before[0] && W0.to[0] - W0.from[0] < 95 && W0.to[0] < WALL, `${W0.from} → ${W0.to}`); }
   // 斷掉
   ok('收尾：停手太久就作廢', lap('blade', 'zap zap', { hold: (c, i) => c === 1 && i < 200 }).fin === 0);
   { let d = 0; const r = lap('blade', 'zap zap zap', { inp: c => (c === 1 && !d ? (d = 1, { dash: true, mx: 0, my: 1 }) : {}), free: 1 }); ok('收尾：中間衝刺不會斷', d === 1 && r.fin === 1, r.log.join()); }
