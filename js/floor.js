@@ -259,11 +259,14 @@ function startTravel(p, to, d, t = RN.soloWait) {
 //   offer = { k: 'card', list: [招式] } | { k: 'boost', list: [強化] } | { k: 'relic', list: [遺物] } | { k: 'up', list: [{ up }] }（右鍵升級）：都是選一個
 //   basic：三選一也會出基本牌（連放同一招用；商店不賣）
 function cardChoices(slot, n, basic) {
-  // 基本牌不拿來當獎勵、不賣（開局就有了）；只出角色自己的招式；單人不出給隊友的牌
-  const C = CHARS[Run.chars[slot]], pool = C.pool.filter(id => id !== C.basic || basic).filter(id => !(soloRun() && teamCard(id)));
-  const ids = shuffle(pool.slice()), run = longestRun(slot);
-  if (run && !ids.slice(0, n).some(id => CARD_COL[id] === run.c)) { const k = ids.findIndex(id => CARD_COL[id] === run.c), j = Math.floor(Math.random() * n); if (k >= 0) [ids[j], ids[k]] = [ids[k], ids[j]]; }   // 至少一張是最長那串的顏色
-  return ids.slice(0, n).map(id => makeCard(id));
+  // 一張一色：先抽 n 個顏色（最長那串的顏色一定在裡面）、再從那色抽牌；只出角色自己的招式；單人不出給隊友的牌
+  const C = CHARS[Run.chars[slot]], pool = C.pool.filter(id => id !== C.basic && !(soloRun() && teamCard(id))), run = longestRun(slot), keep = run && run.c;
+  const cols = shuffle(Object.keys(FIN_COLS).filter(c => pool.some(id => CARD_COL[id] === c))), k = cols.indexOf(keep); if (k >= n) cols.unshift(...cols.splice(k, 1));
+  const ids = cols.slice(0, n).map(c => pick(pool.filter(id => CARD_COL[id] === c)));
+  while (ids.length < n) { const L = pool.filter(id => !ids.includes(id)); if (!L.length) break; ids.push(pick(L)); }   // 顏色不夠：隨便補
+  // 基本牌（連放用）：機率跟從整個牌池抽 n 張一樣，換掉一張不是最長那串顏色的
+  if (basic && Math.random() < n / (pool.length + 1)) { const at = ids.map((id, i) => (CARD_COL[id] === keep ? -1 : i)).filter(i => i >= 0); if (at.length) ids[pick(at)] = C.basic; }
+  return shuffle(ids).map(id => makeCard(id));
 }
 // 強化三選一：名稱不重複、1 級
 const boostChoices = n => shuffle(Object.keys(BOOSTS)).slice(0, n).map(id => makeBoost(id, 1));

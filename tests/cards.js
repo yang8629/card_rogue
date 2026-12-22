@@ -994,6 +994,7 @@ const UP_TESTS = {
   // 三選一、休息、商店
   { const S = arena(['blade']), { G, Run } = S; Run.rows[1].left = row(G, 'storm whirl toss'); G.vm('syncDeck')(1);
     ok('收尾：招式三選一至少一張是最長那串的顏色', Array.from({ length: 60 }, () => G.vm('cardChoices')(1, 3)).every(L => L.length === 3 && new Set(L.map(c => c.id)).size === 3 && L.some(c => G.vm('CARD_COL')[c.id] === 'Y')));
+    { const col = c => G.vm('CARD_COL')[c.id] || '－', L = Array.from({ length: 300 }, () => G.vm('cardChoices')(1, 3, true).map(col)); ok('招式三選一：三張各一色，出基本牌也不換掉最長那串的顏色', L.every(x => x.length === 3 && new Set(x).size === 3 && x.includes('Y')) && L.some(x => x.includes('－'))); }
     const r = Run.rooms.find(x => x.kind === 'rest'); if (r) { G.enterRoom(S.p, r.id, null); Run.offers[1] = []; const no = G.RUN_OPS.rest(1, { v: 'x' }), yes = G.RUN_OPS.rest(1, { v: 'boost' }); ok('休息：強化三選一，亂寫的不行', !no && yes && Run.offers[1].length === 1 && Run.offers[1][0].k === 'boost'); } else ok('收尾：有休息房可以測', false); }
 }
 
