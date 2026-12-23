@@ -155,23 +155,24 @@ const RoomUI = {
     const [title, sub, col, stage] = v;
     const hint = { sell: '點一張強化，再點一次賣掉　Esc：不賣了' }[this.pickMode];
     const fresh = this.relicFresh(me);
+    const old = document.querySelector('#panel .ov-bag'), top = old ? old.scrollTop : 0;   // 牌組捲到哪，重畫時留著
     $('panel').innerHTML = `
       <div class="ov-top"><div class="ov-title">${title}</div><div class="ov-sub">${sub}</div>
         <div class="ov-info">${Run.train ? '<span><span class="key">E</span> 關閉</span>' : `<span class="gold">◆ ${gold}</span><span>第 ${Run.floor + 1}／${CFG.FLOORS.length} 層</span><span><span class="key">Esc</span> 關閉</span>`}</div></div>
       ${map ? `<div class="ov-stage">${stage}</div>` : `<div class="ov-body"><div class="ov-stage">${stage}</div>
         <div class="ov-bag bmode">${BoostUI.bagHTML(me, hint)}
         ${Run.train ? '' : this.relicBarHTML(me)}
-        <div class="info-slot"><div class="hand-info">${PANEL_EMPTY}</div>${Run.train ? TrainUI.acts() : ''}</div></div></div>`}`; placeTip(null);
+        <div class="info-slot"><div class="hand-info">${PANEL_EMPTY}</div></div></div></div>`}`; placeTip(null); { const b = document.querySelector('#panel .ov-bag'); if (b) b.scrollTop = top; }
     this.relicLand(fresh);
     const sp = document.querySelector('#panel .st-panel'); if (sp) paintPortraits(sp, () => (playerBySlot(me) || {}).color || '#c8b898');
     if (Run.train) paintPortraits($('panel'), () => (playerBySlot(me) || {}).color || '#c8b898');
     const info = document.querySelector('#panel .hand-info');   // 說明框：滑鼠停在哪張寫哪張
     $('panel').onmouseover = e => {   // 遺物寫名字和效果
-      if (!info) return;
+      if (!info) return; if (BoostUI.drag && BoostUI.drag.on) { placeTip(null); return; }   // 拖著牌：說明框不跳出來蓋住
       const at = e.target.closest('.pick'), find = q => e.target.closest(q) || (at && at.querySelector(q)), r = find('[data-relic]'), c = find('[data-info]');   // 三選一：停在牌底下的石板、數字鍵也寫那張
       const html = r ? infoHTML(RELICS[r.dataset.relic].name, '遺物', `<li>${esc(RELICS[r.dataset.relic].text())}</li>`) : c ? c.dataset.info : '', left = e.target.closest('.ov-stage');
       info.innerHTML = !left && html || PANEL_EMPTY; const low = !left && html && info.offsetHeight > info.parentNode.clientHeight;   // 右邊：下面那格放不下（視窗矮）就跟左邊一樣浮在牌的上方，不然會被底邊切掉
-      if (low) info.innerHTML = PANEL_EMPTY; placeTip(html && (left || low) ? r || c : null, html, c && c.classList.contains('qfin')); FinUI.chain(e.target.closest('.qfin'));
+      if (low) info.innerHTML = PANEL_EMPTY; placeTip(html && (left || low) ? r || c : null, html, c && c.classList.contains('qfin')); FinUI.chain(e.target.closest('.qfin, .fbc[data-us]'));
     };
     $('panel').onmouseleave = () => placeTip(null);
     const mc = document.querySelector('#panel .map-cv');

@@ -19,7 +19,7 @@ const TrainUI = {
       <div class="tr-sec"><b>強化</b><span class="tr-seg">${[1, 2, 3].map(n => `<button class="${n === this.lv ? 'on' : ''}" data-tr="lv,${n}">${n}</button>`).join('')}</span>級　點一下插到最後一張有空格的招式</div><div class="tr-row">${boosts}</div>
       <div class="tr-sec"><b>右鍵升級</b><span class="tr-ups">${ups}</span></div></div>`];
   },
-  acts: () => '<div class="tr-acts"><button class="btn" data-tr="reset">回開局牌組</button><button class="btn" data-tr="clear">清空</button></div>',   // 右邊牌組、說明框下面
+  acts: () => '<div class="tr-acts"><button class="btn" data-tr="reset">回開局牌組</button><button class="btn" data-tr="clear">清空</button></div>',   // 右邊牌組、「備用」那一行最右邊
   click(s) {
     const [v, x] = s.split(','); if (v === 'lv') { this.lv = +x; return true; }
     if (v === 'char') { Lobby.myChar = x; store.set('char', x); Fx.reset(); R.ease.clear(); Input.clear(); }   // 下次進來也是這個角色

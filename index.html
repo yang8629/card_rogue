@@ -314,29 +314,36 @@
   .card.fc .c-shape, .card.fc .c-feel { color: #cbbeb3; }   /* 有顏色的底上，次要灰看不清 */
   .card.fc { background: var(--cb); box-shadow: inset 0 0 0 3px var(--cc), inset 5px 5px 0 rgba(255,255,255,.1); }
   .pick:hover > .card.fc[data-pick], .ware:hover > .card.fc[data-buy]:not(.dis), .slotw:hover > .card.fc.pickable { box-shadow: inset 0 0 0 3px var(--cc), inset 5px 5px 0 rgba(255,255,255,.1); }   /* 停著只往上浮，自己的顏色框不變 */
-  .finrow .bcards { gap: 34px 10px; padding: 2px 0 26px; }
+  .finrow .bcards { gap: 36px 10px; padding: 2px 0 32px; }
   .qs { position: relative; flex: none; width: 104px; } .qs.dim .bc { opacity: .3; }
   .qs:has(> .bc.up)::before, .qs:has(> .bc.mg)::before { content: ''; position: absolute; left: -3px; right: -3px; top: -3px; height: 134px; box-shadow: inset 0 0 0 2px #ff8a3d; pointer-events: none; }
   .qrail { position: relative; height: 6px; margin: 6px -10px 0 0; background: var(--cc); box-shadow: 0 0 0 1px #0a0705; } .qrail.end { margin-right: 0; } .qrail.none { background: none; box-shadow: none; }
   .qrail.wrap { margin-right: -4px; } .qrail.wrap::after { content: ''; position: absolute; right: -10px; top: -3px; width: 8px; height: 12px; background: var(--cc); clip-path: polygon(0 0, 100% 50%, 0 100%); }
   .qrail.one { height: 2px; margin: 8px 0 0; box-shadow: none; background: repeating-linear-gradient(90deg, var(--cc) 0 6px, transparent 6px 10px); } .qrail.one.lost { background: repeating-linear-gradient(90deg, #9e9287 0 6px, transparent 6px 10px); }
-  .qrail .need { position: absolute; left: 0; top: 6px; font-size: 11px; color: #9e9287; white-space: nowrap; }
   .qrail.prev::before { content: ''; position: absolute; inset: -3px; border: 1px dashed #ff8a3d; } .qrail.prev { background: color-mix(in srgb, var(--cc) 55%, #1c150f); }
   .qfin { position: absolute; right: -2px; top: 9px; height: 22px; display: flex; align-items: center; gap: 4px; padding: 0 6px 0 4px; background: #16100c; box-shadow: inset 0 0 0 2px var(--cc); white-space: nowrap; z-index: 2; } .qfin.new { box-shadow: inset 0 0 0 2px var(--cc), 0 0 0 2px #ff8a3d; }
   .qfin > .px:first-child { margin: -2px; clip-path: inset(2px); }   /* 收尾圖示 18×18：裁掉黑邊，不蓋到框 */
-  .qfin.left { right: auto; left: -2px; } .qfin small { font-size: 11px; font-weight: 900; color: #cbbeb3; } .qfin:hover { box-shadow: inset 0 0 0 2px var(--cc), 0 0 0 2px #f3e6cc; }
+  .qfin:hover { box-shadow: inset 0 0 0 2px var(--cc), 0 0 0 2px #f3e6cc; }
   .qs.chain::after { content: ''; position: absolute; left: -4px; right: -4px; top: -4px; height: 136px; box-sizing: border-box; border: 2px solid #f3e6cc; pointer-events: none; }   /* 停在收尾牌子上：這一串的牌 */
-  .qfin b { font-size: 13px; font-weight: 900; color: #f3e6cc; } .qfin i { font-style: normal; font-weight: 900; font-size: 11px; color: #ff8a3d; } .qfin i.dn { color: #9e9287; } .qfin .bi { width: 14px; height: 14px; }
+  .qfin b { font-size: 13px; font-weight: 900; color: #f3e6cc; } .qfin.dn b { color: #9e9287; }
   .qcut { position: absolute; right: -9px; top: 132px; width: 8px; height: 14px; background: #9e9287; clip-path: polygon(30% 0, 100% 0, 45% 50%, 100% 100%, 0 100%, 60% 45%); }
   .bchip.own { cursor: grab; } .bchip.pickable, .bchip.mg { box-shadow: inset 0 0 0 1px #ffd84d; } .bchip.sel { box-shadow: inset 0 0 0 2px #ffd84d; } .bchip.lift { opacity: .3; }
-  .otag { box-sizing: border-box; width: 186px; display: flex; flex-direction: column; gap: 6px; padding: 6px 7px; background: #16100c; box-shadow: inset 0 0 0 2px var(--cc); font-size: 14px; font-weight: 900; color: #f3e6cc; white-space: nowrap; text-align: left; } .otag small { display: block; font-size: 12px; color: #ff8a3d; }
-  .otag .r { display: flex; align-items: center; gap: 7px; } .otag .r + .r { padding-top: 6px; border-top: 1px solid #3a3028; }
-  .otag .cl, .aaclasp { position: relative; width: 20px; height: 12px; flex: none; } .otag .cl i, .aaclasp i { position: absolute; left: 0; top: 1px; width: 12px; height: 9px; box-sizing: border-box; border: 2px solid #f3e6cc; box-shadow: 0 0 0 1px #0a0705, inset 0 0 0 1px #0a0705; } .otag .cl i + i, .aaclasp i + i { left: 8px; top: 3px; }
+  .aaclasp { position: relative; width: 20px; height: 12px; flex: none; } .aaclasp i { position: absolute; left: 0; top: 1px; width: 12px; height: 9px; box-sizing: border-box; border: 2px solid #f3e6cc; box-shadow: 0 0 0 1px #0a0705, inset 0 0 0 1px #0a0705; } .aaclasp i + i { left: 8px; top: 3px; }
   .aaclasp { position: absolute; left: -15px; top: 30px; z-index: 6; }
   .aatag { position: absolute; left: 50%; top: -9px; transform: translateX(-50%); z-index: 6; height: 15px; padding: 0 5px; background: #f3e6cc; color: #0a0705; font: 900 11px/15px "Noto Sans TC", sans-serif; white-space: nowrap; clip-path: polygon(2px 0, calc(100% - 2px) 0, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 0 calc(100% - 2px), 0 2px); }
   .aaprev { outline: 1px dashed #ff8a3d; outline-offset: 2px; animation: aab .5s steps(2) infinite; } .aatag.aaprev { clip-path: none; } @keyframes aab { 50% { outline-color: transparent; } }
+  /* 串框：左鍵排下面一塊凹石板，一串一格、一行 3 格，最底下一句固定的小字 */
+  .finbox { flex: none; margin: 0 0 14px; padding: 6px 12px 7px; background: #1e1813; box-shadow: inset 2px 2px 0 #16100c, inset -2px -2px 0 #4a3e32; }
+  .fgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); grid-auto-rows: 28px; gap: 0 10px; } .finbox > small { display: block; font-size: 12px; line-height: 16px; color: #9e9287; }
+  .fbc { display: flex; align-items: center; min-width: 0; font-size: 15px; font-weight: 900; color: #f3e6cc; white-space: pre; } .fbc::before { content: ''; flex: none; width: 4px; height: 18px; margin-right: 9px; background: var(--cc); box-shadow: 0 0 0 1px #0a0705; }
+  .fbc i { margin: 0 3px 0 6px; font-style: normal; color: #ff8a3d; } .fbc .bi { width: 16px; height: 16px; margin-right: 2px; } .fbc .bi.new { outline: 1px dashed #ff8a3d; outline-offset: 1px; }
+  .fbc.up { color: #ff8a3d; } .fbc.dn { color: #9e9287; } .fbc.none { font-size: 13px; font-weight: 500; color: #9e9287; } .fbc.none::before { display: none; }
+  /* 牌底下 */
+  .ov-bag.bmode .bhow { flex: none; }   /* 牌多的時候不要被擠掉 */
+  .qrail.rep { background: linear-gradient(color-mix(in srgb, var(--cc) 45%, #1c150f), color-mix(in srgb, var(--cc) 45%, #1c150f)) 0 2px / 100% 2px no-repeat; box-shadow: none; }
+  /* 三選一 */
+  .otag { width: 186px; height: 30px; box-sizing: border-box; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 7px; padding: 0 7px; background: #16100c; box-shadow: inset 0 0 0 2px var(--cc); font-size: 14px; font-weight: 900; color: #9e9287; white-space: nowrap; } .otag.on { color: #ff8a3d; }
   .qrail.thru { height: 2px; margin-top: 8px; margin-bottom: 2px; }
-  #bghost .say .no { color: #9e9287; }
   .ov-bag.bmode .hand-title { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; text-align: left; font-size: 13px; font-weight: 900; color: #f3e6cc; letter-spacing: 1px; white-space: nowrap; }
   .ov-bag.bmode .hand-title b { font-size: 16px; color: #f3e6cc; } .ov-bag.bmode .hand-title small { margin: 0; font-size: 12px; font-weight: 500; color: #9e9287; letter-spacing: 0; }
   .ov-bag.bmode .hand-title .hint { margin: 0; font-size: 12px; font-weight: 700; color: #ffd84d; letter-spacing: 0; }
@@ -531,7 +538,22 @@
   .tr-seg .on { background: #ffd84d; color: #0d0a07; }
   .tr-ups { display: flex; gap: 8px; flex-wrap: wrap; } .tr-ups button { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; font-size: 13px; font-weight: 700; color: #ece0d6; background: #1c150f; box-shadow: inset 0 0 0 1px #5a4939; }
   .tr-ups .on { box-shadow: inset 0 0 0 2px #ffd84d; color: #f3e6cc; }
-  .tr-acts { display: flex; gap: 10px; margin-top: 14px; } .tr-acts .btn { font-size: 14px; padding: 9px 18px; }
+  .tr-acts { display: flex; gap: 8px; margin: -2px 0 -2px auto; } .tr-acts .btn { --cut: 4px; box-sizing: border-box; height: 24px; margin: 0; padding: 0 10px; font-size: 13px; line-height: 24px; letter-spacing: 0; }
+  /* 視窗高 800 以下：牌不縮，省空白。標題縮小、說明那句跟「左鍵 N 招」同一行、框的小字移到右邊、各段的空隙減半 */
+  .ov-bag.bmode { overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: #6e6052 #0000; }   /* 任何高度：真的放不下就整塊能捲，不要切掉 */
+  .ov-bag.bmode > * { flex: none; } .ov-bag.bmode > .info-slot { flex: 1 0 0; }   /* 說明框一樣不看內容高度：放不下時說明改浮在牌上方 */
+  @media (max-height: 800px) {
+    .ov-top:has(+ .ov-body .bmode) { padding-top: 10px; } .ov-top:has(+ .ov-body .bmode) .ov-title { font-size: 28px; line-height: 34px; letter-spacing: 6px; } .ov-top:has(+ .ov-body .bmode) .ov-title::after { width: 150px; margin-top: 4px; }
+    .ov-top:has(+ .ov-body .bmode) + .ov-body { margin-top: 4px; }
+    .ov-bag.bmode { padding-top: 10px; padding-bottom: 6px; }
+    .ov-bag.bmode > .bhow { position: absolute; right: 22px; top: 13px; margin: 0; }
+    .finrow .bcards { gap: 34px 10px; padding-bottom: 18px; }
+    .finbox { display: flex; align-items: flex-start; margin-bottom: 8px; padding: 3px 12px; } .fgrid { flex: 1; } .finbox > small { flex: none; line-height: 28px; }
+    .fbc { font-size: 14px; } .ov-bag.bmode .hand-title { margin-bottom: 4px; }
+    .brow.bbag { padding: 4px 8px; }
+    .relic-bar { margin-top: 0; padding: 0 6px; } .ov-bag.bmode > .info-slot { margin-top: 8px; }
+    .finrow:has(.qs:nth-child(11)) .bcards { zoom: .8; } .finrow:has(.qs:nth-child(11)) .bc .nm { font-size: 17px; }   /* 11 招以上才縮：不然要三行 */
+  }
 </style>
 </head>
 <body>

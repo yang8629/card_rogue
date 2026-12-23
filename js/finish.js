@@ -1,17 +1,17 @@
 // DECKSTRIKE · finish.js：同色連成一串，打完放收尾（規則：docs/開發規劃.md「同色連成一串」；數字：CFG.FINISH）
-//   左鍵排裡連著 min 張以上同色的招式＝一串，最後一張打完自動出收尾：紅砸（前面一隻）、藍衝（一路砍過去、無敵）、黃掃（身邊一圈）
+//   左鍵排裡同色連著、有 min 種以上不同的招＝一串（同一招重複放：不斷串、傷害照算進去，但不多算一種），最後一張打完自動出收尾：紅砸（前面一隻）、藍衝（一路砍過去、無敵）、黃掃（身邊一圈）
 'use strict';
 
 // 顏色表：加一種顏色＝這裡多一行（規則、畫面、統計都照這張表跑）
-//   cn 顏色名、name 收尾名、col 框和線、body 牌身；form 收尾的形狀（rush＝自己衝過去，其他打在這串最後一下打中的地方）、act 畫哪種動作（finish_ui.js FIN_DRAW）、icon 9×9 圖示；pct 收尾是這串傷害的幾成（min 張、多 1 張、再多…；只寫一個＝都一樣，2 張約等於一刀、4 張兩刀）；ids 哪些招式
+//   cn 顏色名、name 收尾名、col 框和線、body 牌身；form 收尾的形狀（rush＝自己衝過去，其他打在這串最後一下打中的地方）、act 畫哪種動作（finish_ui.js FIN_DRAW）、icon 9×9 圖示；pct 收尾是這串傷害的幾成（min 種、多 1 種、再多…；只寫一個＝都一樣）；ids 哪些招式
 const FIN_COLS = {
-  R: { cn: '紅', name: '砸', col: '#E5484D', body: '#542B27', act: 'smash', pct: [0.5], form: F => ({ shape: 'ring', arc: RING, range: F.redR, one: 1 }),
+  R: { cn: '紅', name: '砸', col: '#E5484D', body: '#542B27', act: 'smash', pct: [0.3, 0.5, 0.7], form: F => ({ shape: 'ring', arc: RING, range: F.redR, one: 1 }),
     icon: ['.WWWWWWW.', '.WWWWWWW.', '...WWW...', '....W....', '....W....', 'W...W...W', '.W..W..W.', '..WWWWW..', 'WWWWWWWWW'],
     ids: 'zap flurry storm arcslash upper heavy bigcharge allin primer signal wall crush wrath nockcard volley aimshot quickdraw twinshot bigwrench smite judge spade dspade swing smash' },
-  B: { cn: '藍', name: '衝', col: '#4FA3FF', body: '#333F4E', act: 'rush', pct: [0.5], form: F => ({ shape: 'line', range: F.dash, dist: F.dash, width: F.dashW, rush: 1 }),
+  B: { cn: '藍', name: '衝', col: '#4FA3FF', body: '#333F4E', act: 'rush', pct: [0.3, 0.5, 0.7], form: F => ({ shape: 'line', range: F.dash, dist: F.dash, width: F.dashW, rush: 1 }),
     icon: ['WW...WW..', '.WW...WW.', '..WW...WW', '...WW...W', '..WW...WW', '.WW...WW.', 'WW...WW..'],
     ids: 'pounce parry swat chasecut loadcut gload gchase gleap knife chaseknife pullvial toxmine shove charge chasebash loadbash backshot bowcharge pinshot chaseshot loadshot ward clamp callwr loadstaff dirt trench lspade cspade' },
-  Y: { cn: '黃', name: '掃', col: '#FFC93D', body: '#5A4723', act: 'spin', pct: [0.5], form: F => ({ shape: 'ring', arc: RING, range: F.spinR }),
+  Y: { cn: '黃', name: '掃', col: '#FFC93D', body: '#5A4723', act: 'spin', pct: [0.3, 0.5, 0.7], form: F => ({ shape: 'ring', arc: RING, range: F.spinR }),
     icon: ['..WWWWW..', '.WW...WW.', 'WW.....W.', 'W.......W', 'W.......W', 'WW.....WW', '.WW...WW.', '..WWW.WWW', '.....WWW.'],
     ids: 'toss whirl thrust double stepcut relay quake tricut gspin bigvial fog plague shieldup spinshield maul call rift frost icicle icebloom frostring icebreak scatter relayshot bind scan sanct pitdig pitline stomp' },
 };
@@ -56,7 +56,7 @@ const FIN_KIT = {
     Y: { text: '身邊的怪往外推，推進坑就埋住', mod(d, S, K) { d.self = 1; d.kb = K.outKb; } },
   },
 };
-// 收尾的打擊感（畫面規範「收尾的打擊感」）：stop 打中停頓幾秒（一個數字，或照串 2／3／4 張以上）、kb 擊退（招牌自己有寫的照招牌）；
+// 收尾的打擊感（畫面規範「收尾的打擊感」）：stop 打中停頓幾秒（一個數字，或照串 2／3／4 種以上）、kb 擊退（招牌自己有寫的照招牌）；
 //   pass 衝的路上每砍到一隻停幾秒、each 每多打中一隻多停幾秒、full 集氣按滿再打中停幾秒、wall 頂著怪撞到牆停幾秒、parry 擋到那一下停幾秒
 //   下面三個只有畫面用（finish_fx.js）：shake 震幾格、to 往哪震（d 往下、u 往上、a 順著打的方向；沒寫四面亂震）、lean 被打的怎麼歪（2 重擊、1 一般、0 不歪）
 const FIN_FEEL = {
@@ -72,7 +72,7 @@ const FIN_FEEL = {
   digger: { R: { stop: 0.15, shake: 11 }, B: { stop: 0.11, shake: 5, to: 'u' }, Y: { kb: 70 } },
 };
 const finFeel = (ch, c) => Object.assign({}, FIN_FEEL[c], (FIN_FEEL[ch] || {})[c]);
-const byLen = (v, n) => (Array.isArray(v) ? v[clamp(n - CFG.FINISH.min, 0, v.length - 1)] : v || 0);   // n＝串幾張
+const byLen = (v, n) => (Array.isArray(v) ? v[clamp(n - CFG.FINISH.min, 0, v.length - 1)] : v || 0);   // n＝串幾種招
 // 收尾自己的效果（時間點跟 CARD_FX 一樣）
 const FIN_FX = {
   fspread: { host(ev) { const e = ev.got.filter(x => !x.dead && x.hp > 0).sort((a, b) => dist(a, ev.at) - dist(b, ev.at))[0], P = RELEASE.poison; if (e && P.has(e)) P.go(e, 0, ev.p.slot); } },
@@ -95,13 +95,14 @@ const CARD_COL = {};   // 招式 → 顏色；基本牌沒有（不算張數、�
 for (const c in FIN_COLS) for (const id of FIN_COLS[c].ids.split(' ')) CARD_COL[id] = c;
 const finPct = (n, c) => { const P = FIN_COLS[c].pct; return n < CFG.FINISH.min ? 0 : P[Math.min(n - CFG.FINISH.min, P.length - 1)]; };
 
-// 招式照順序排好 → 串：[{ c 顏色, us: [招式編號…] }]，只列夠長的。排尾不接回排頭
-const finRuns = moves => finChains(moves).filter(x => x.us.length >= CFG.FINISH.min);
-function finChains(moves) {   // 只有 1 張的也算
+// 招式照順序排好 → 串：[{ c 顏色, us: [招式編號…], ids 有哪些招, n 幾種 }]，只列夠長的（看 n，不看幾張）。排尾不接回排頭
+const finRuns = moves => finChains(moves).filter(x => x.n >= CFG.FINISH.min);
+function finChains(moves) {   // 只有 1 種的也算
   const out = []; let r = null;
   for (const m of moves) {
     const c = CARD_COL[m.id]; if (!c) continue;
-    if (r && c === r.c) r.us.push(m.u); else out.push(r = { c, us: [m.u] });
+    if (!r || c !== r.c) out.push(r = { c, us: [], ids: new Set(), n: 0 });
+    r.us.push(m.u); r.n = r.ids.add(m.id).size;
   }
   return out;
 }
@@ -123,12 +124,12 @@ const AA_FX = [null,
   (d, K) => { const big = x => { const o = Object.assign({}, x, { stun: Math.max(x.stun || 0, K.stun) }); for (const f of ['range', 'width', 'r']) if (x[f]) o[f] = Math.round(x[f] * (1 + K.big)); return o; }; return Object.assign(big(d), { aa: 2, wind: K.wind, hitStop: Math.max(d.hitStop || 0, K.stop[1]), hitAt: d.hitAt + K.wind, dur: d.dur + K.wind, cancel: d.cancel + K.wind, parts: d.parts.map(big) }); },
 ];
 const aaDef = (d, slot, u) => { const F = AA_FX[aaSpot(slot, u)]; return F ? F(d, CFG.FINISH.aa) : d; };
-// 這張招式在哪一串的第幾張（i 從 0 算）；不在串裡回傳 null
+// 這張招式在哪一串的第幾張（i 從 0 算，n 這串幾種招、len 幾張）；不在串裡回傳 null
 function finSpot(slot, u) {
-  for (const r of finRuns(deckOf(slot))) { const i = r.us.indexOf(u); if (i >= 0) return { run: r, i, n: r.us.length, last: i === r.us.length - 1 }; }
+  for (const r of finRuns(deckOf(slot))) { const i = r.us.indexOf(u); if (i >= 0) return { run: r, i, n: r.n, len: r.us.length, last: i === r.us.length - 1 }; }
   return null;
 }
-const longestRun = slot => finRuns(deckOf(slot)).reduce((a, b) => (b.us.length > (a ? a.us.length : 0) ? b : a), null);
+const longestRun = slot => finRuns(deckOf(slot)).reduce((a, b) => (b.n > (a ? a.n : 0) ? b : a), null);
 
 // ---------- 收尾的招式資料 ----------
 //   代號 f<這串最後一張的編號>@<第幾次打這串>（後面照舊接 .p、~集氣幾格、% 擋到、#搭著幾支、.q）；傷害＝房主記的「這串每一下打中最痛那隻」加總（p.finS）× 比例

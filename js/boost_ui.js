@@ -79,9 +79,10 @@ const BoostUI = {
     const own = Math.min(rw.right.length, ups);
     return `${FinUI.title(rw, used, hint)}
       <div class="brow finrow" data-zone="left"><div class="bcards"></div></div>
+      <div class="finbox"></div>
       <div class="rb-line"><div class="rcol"><div class="hand-title">右鍵<small>固定在最前面${ups ? `・升級格 ${own}／${ups}` : ''}</small></div>
         <div class="brow" data-zone="right"><div class="bcards">${row([rmbCard(), ...rw.right])}</div></div></div>
-      <div class="bcol"><div class="hand-title">備用<small>不會打出來</small></div>
+      <div class="bcol"><div class="hand-title">備用<small>不會打出來</small>${Run.train ? TrainUI.acts() : ''}</div>
         <div class="brow bbag" data-zone="bag"><div class="bcards">${bag || '<span class="empty">拿到的牌先放這裡</span>'}</div></div></div></div>`;
   },
   // 一張牌（z：left／right／bag）；吃到的強化、給哪邊由 paint 填
@@ -150,12 +151,11 @@ const BoostUI = {
     FinUI.drawRow(Run.rows[me], pv, d.u);
     this.paint(pv);
     this.dropLine(d.T);
-    let t = '', bad = false, html = '';
+    let t = '', bad = false;   // 只寫不能放的原因、合成；放下去會怎樣看串框
     if (T && T.err) { t = T.err; bad = true; }
     else if (res && res.err) { t = { full: T.op.on != null && finGroups(Run.rows[me].left).some(g => g.m && g.m.u === T.op.on && g.b.length >= CFG.BOOST.eat) ? '這張插滿了' : '強化格滿了', last: '左鍵至少留 1 招' }[res.err] || '不能這樣放'; bad = true; }
     else if (T && T.k === 'merge') { document.querySelector(`#panel [data-bu="${T.op.v}"]`).classList.add('mg'); t = `合成 ${c.lv + 1} 級`; }
-    else if (T) html = FinUI.say(T, Run.rows[me], res.rows).map(q => `<span${q.ok ? '' : ' class="no"'}>${esc(q.t)}</span>`).join('<br>');
-    const say = G.querySelector('.say'); if (html) say.innerHTML = html; else say.textContent = t; say.classList.toggle('bad', bad);
+    const say = G.querySelector('.say'); say.textContent = t; say.classList.toggle('bad', bad);
     // 牌畫在滑鼠右上（牌的左下角在滑鼠 +12、−12），不蓋住滑鼠底下的接縫和牌
     const w = G.offsetWidth, h = G.offsetHeight, ch = G.firstElementChild.getBoundingClientRect().height;
     G.style.left = clamp(x + 12, 0, innerWidth - w - 4) + 'px'; G.style.top = clamp(y - 12 - ch, 0, innerHeight - h) + 'px';
