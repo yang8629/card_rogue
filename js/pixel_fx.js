@@ -80,12 +80,12 @@ const PFX = {
     return q;
   },
   // 自己的刀打中（馬上畫）：a＝打的方向（地上的角度）；K＝哪種鈍器（bluntOf），沒有＝有刃的
-  hit(e, v, a, K, heavy) {
+  hit(e, v, a, K, heavy, pal) {
     this.hitAt.set(e.id, this.t);
-    this.spark(v, a, this.heightOf(e), K, heavy);
+    this.spark(v, a, this.heightOf(e), K, heavy, false, pal);
   },
-  spark(v, a, height, K, heavy, mate) {
-    if (!K) { this.add('hit', v.x, v.y, { aim: viewAng(a), height, mate }); return; }
+  spark(v, a, height, K, heavy, mate, pal) {   // pal：換色盤（毒鏢噴毒綠）
+    if (!K) { this.add('hit', v.x, v.y, { aim: viewAng(a), height, mate, pal }); return; }
     this.add('blunt', v.x, v.y, { height, mate });
     if (heavy > 0) Fx.crackAt(v, K);
   },
@@ -102,7 +102,7 @@ const PFX = {
       let by = null, bd = 1e9; for (const p of W.players) { const d = Math.hypot(p.x - v.x, p.y - v.y); if (!p.gone && d < bd) { bd = d; by = p; } }
       const an = by && Fx.anims.filter(q => q.s === by.slot).pop(), def = (an && moveDef(by, an.key)) || {};
       const hv = def.heavy || def.aa === 2;
-      this.spark(v, by ? angTo(by, v) : 0, e ? this.heightOf(e) : 20, by && bluntOf(by, def), hv && !vial, true);
+      this.spark(v, by ? angTo(by, v) : 0, e ? this.heightOf(e) : 20, by && bluntOf(by, def), hv && !vial, true, def.pic ? 'poison' : null);
       if (!def.fin || finFeel(cardOwner(by), def.fin).lean) Feel.hit(e, by ? angTo(by, v) : 0, def.twin ? -1 : hv);
     }
     if (ev.cr && this.t - (this.critAt.get(ev.id) ?? -9) > CFG.VIEW.numMerge) {

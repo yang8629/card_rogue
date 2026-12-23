@@ -1413,7 +1413,7 @@ function updateLobs(dt) {
     const L = moveDef(p, o.key);
     if (!L) continue;
     const r = L.r, got = (inFightRoom(o.x1, o.y1) ? allEnemies() : []).concat(W.dummies).filter(e => Math.hypot(e.x - o.x1, e.y - o.y1) < r + e.r);
-    emitFx({ k: 'splash', rm: p.room, x: Math.round(o.x1), y: Math.round(o.y1), r: Math.round(r) });
+    emitFx(Object.assign({ k: 'splash', rm: p.room, x: Math.round(o.x1), y: Math.round(o.y1), r: Math.round(r) }, L.pic === 'thick' ? { n: L.poison } : null));   // n：濃毒瓶，畫濺開的毒漿和大字「毒 +n」
     // 毒不怕盾；擊退從落點往外推
     if (!got.length) continue;
     const ev = { p, def: L, at: { x: o.x1, y: o.y1 }, got, bonus: 0 };

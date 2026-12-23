@@ -182,6 +182,21 @@ const ART_AREA = {
   circle(u, v, dd, R, C, tint) { const r = R * 0.38, e = Math.hypot(u, v + R - r); return e <= r ? (e > r - 1.3 ? (tint ? tint[1] : C.rim) : (tint ? tint[0] : C.lit)) : 0; },   // 砸在前面的圈
 };
 ART_AREA.fly = ART_AREA.fan; ART_AREA.lob = ART_AREA.circle;   // 刀光同扇形；丟＝落點的圈
+// 牌的 pic 欄位：這張自己的圖（只管樣子）
+const ART_PIC = {
+  // 濃毒瓶：圈裡一灘滿的毒漿＋一隻深色小瓶
+  thick(on, top, O, R, tip) {
+    const r = R * 0.38; for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) { const e = Math.hypot(x, y); if (e < r - 1.6) on(tip[0] + x, tip[1] + y, e > r - 3.4 ? '#4a9a2a' : '#2a5a1a'); }
+    ['..WWW..', '..GGG..', '.DDDDD.', 'DGDDDLD', 'DGDDDDD', 'DDDGDDD', '.DDDDD.'].forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') top(tip[0] - 3 + i, tip[1] - 4 + j, { W: '#94702f', G: '#8cff5a', D: '#16300f', L: '#9ac8a8' }[ch]); }));
+  },
+  // 毒鏢：線的盡頭一支朝上的鏢，兩邊滴毒
+  dart(on, top, O, R, tip) {
+    for (let y = -4; y < 26; y++) for (let x = -3; x <= 3; x++) on(tip[0] + x, tip[1] + y, ART_C.floor);   // 先蓋掉直線那道白線，換成鏢＋毒綠的尾巴
+    for (let y = 13; y < 24; y++) { on(tip[0], tip[1] + y, y < 18 ? '#c8ff9a' : '#8cf06a'); if (y < 19) for (const x of [-1, 1]) on(tip[0] + x, tip[1] + y, '#4a9a2a'); }
+    ['...S...', '..SSS..', '..SGS..', '..SGS..', '...W...', '...W...', '...W...', '...W...', '.G.W.G.', '.GGWGG.', '.GG.GG.', '.G...G.'].forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') top(tip[0] - 3 + i, tip[1] - 1 + j, { S: '#f3e6cc', G: '#8cf06a', W: '#a8977f' }[ch]); }));
+    for (const [x, y] of [[-5, 13], [5, 16], [-5, 20]]) { on(tip[0] + x, tip[1] + y, '#8cf06a'); on(tip[0] + x, tip[1] + y + 1, '#4a9a2a'); }
+  },
+};
 const ART_LANDS = { circle: 1, lob: 'arc' };   // 打在前面一點的：盡頭是圈中心；丟的多一條弧線   // 融過的：紅接的小幾成、藍接的四份多小、黃疊一樣大；主牌縮多少
 function drawCardArt(c) {
   const W = ART_W, H = ART_H, C = ART_C, px = new Array(W * H).fill(C.floor), ov = new Array(W * H).fill(null);
@@ -213,6 +228,7 @@ function drawCardArt(c) {
   for (const r of d.dirs || [0]) g = area(d.shape, O[0], O[1], R0, r);
   const trs = c.tr.concat(CARDS[c.id].art || []);
   if (elem) for (const a of [-0.7, -0.2, 0.35, 0.8]) { const x = O[0] + Math.sin(a) * lay.el, y = O[1] - Math.cos(a) * lay.el; top(x, y, ART_ELEM[elem]); top(x + 1, y - 1, ART_ELEM[elem]); }
+  if (ART_PIC[CARDS[c.id].pic]) ART_PIC[CARDS[c.id].pic](put.bind(null, px), top, O, R0, g.tip);
   // 角色：朝上，看到頭頂（帽兜＋身上一塊職業色）＋腳下平的影子
   for (let i = -3; i <= 3; i++) for (const j of [3, 4]) if (Math.abs(i) < (j === 4 ? 3 : 4)) put(px, O[0] + i, O[1] + j - 1, C.shade);
   const body = artBodyCol(c.id), SPR = ['..KKK..', '.KHHHK.', 'KHHHHHK', 'KHHHHHK', 'KBBBBBK', 'KBBBBBK', '.KBBBK.', '..K.K..'];
