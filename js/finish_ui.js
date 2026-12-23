@@ -6,7 +6,7 @@ const pctT = v => Math.round(v * 100) + '%';
 // 收尾的比例（乘過這個角色的 finChar）；祕術師紅沒有傷害，寫毒
 const finCh = () => Run.chars[Net.mySlot], finShow = (n, c) => finPct(n, c) * (CFG.FINISH.finChar[finCh()] || 1), finTox = c => !!((FIN_KIT[finCh()] || {})[c] || {}).tox;
 // 這串大概打幾點：牌上的數字加起來（連放的「多一下」也算；爆擊看運氣不算）× 比例。us 這串有誰、L 那排招式（可以是還沒放下去的樣子）
-const finAbout = (us, c, L) => { const p = playerBySlot(Net.mySlot), ms = L.filter(x => !isBoost(x)), AA = aaCount(ms); return Math.round(finShow(new Set(us.map(u => ms.find(m => m.u === u).id)).size, c) * us.reduce((t, u) => { const i = ms.findIndex(m => m.u === u), d = realDmg(ms[i], p, false, null, finCh(), ms); return t + d + (AA[i] === 1 ? Math.round(d * CFG.FINISH.aa.part) : 0); }, 0)); };
+const finAbout = (us, c, L) => { const p = playerBySlot(Net.mySlot), ms = L.filter(x => !isBoost(x)), AA = aaCount(ms); return Math.round(finShow(us.length, c) * us.reduce((t, u) => { const i = ms.findIndex(m => m.u === u), d = realDmg(ms[i], p, false, null, finCh(), ms); return t + d + (AA[i] === 1 ? Math.round(d * CFG.FINISH.aa.part) : 0); }, 0)); };
 const finOf = (us, c, L) => (finTox(c) ? '整串的毒' : `約 ${finAbout(us, c, L)}`);
 const finColOf = c => (c && !isBoost(c) && FIN_COLS[CARD_COL[c.id]]) || null;
 const finVars = c => { const F = finColOf(c); return F ? `--cc:${F.col};--cb:${F.body}` : ''; };
@@ -21,15 +21,15 @@ const FinUI = {
 
   // ---------- 牌組：左鍵排 ----------
   title(rw, used, hint) {
-    const F = CFG.FINISH, tip = !hint && !localStorage.getItem(FIN_TIP) ? `<span class="hint">同色連著排 ${F.min} 種招以上，打完會放收尾</span>` : '';
+    const F = CFG.FINISH, tip = !hint && !localStorage.getItem(FIN_TIP) ? `<span class="hint">同色連 ${F.min} 張以上，打完會放收尾</span>` : '';
     return `<div class="hand-title">左鍵 <b>${rw.left.filter(c => !isBoost(c)).length}</b> 招<small>・</small>強化 <small>${Run.train ? used : `${used}／${rw.cap}`}</small>${hint ? `<span class="hint">${hint}</span>` : tip}</div>
-      <div class="bhow"><div><span>拖曳：換位置、拿上拿下</span><span>同色連著排 ${F.min} 種招以上＝一串：打完放收尾（同一招重複不多算）</span><span>強化拖到招式上（一張最多 ${CFG.BOOST.eat} 張）</span><span>插在串尾的強化，收尾也吃到</span></div></div>`;
+      <div class="bhow"><div><span>拖曳：換位置、拿上拿下</span><span>同色連 ${F.min} 張以上＝一串：打完放收尾</span><span>強化拖到招式上（一張最多 ${CFG.BOOST.eat} 張）</span><span>插在串尾的強化，收尾也吃到</span></div></div>`;
   },
   // 畫左鍵排。rw2：拖牌中放下去之後的樣子，跟現在的比：新接上的線淡＋虛線框、斷掉的灰虛線、收尾牌子 ▲▼；u：拖著的那張
   drawRow(rw, rw2, u) {
     const box = document.querySelector('#panel [data-zone="left"] .bcards'); if (!box) return;
     const now = rw2 || rw, G = finGroups(now.left).filter(g => g.m), per = Math.max(1, Math.floor((box.clientWidth + 10) / 114));
-    const info = R => { const m = {}; for (const r of finChains(finGroups(R.left).filter(g => g.m).map(g => g.m))) r.us.forEach((x, i) => { m[x] = { r, i, n: r.n, last: i === r.us.length - 1 }; }); return m; };
+    const info = R => { const m = {}; for (const r of finChains(finGroups(R.left).filter(g => g.m).map(g => g.m))) r.us.forEach((x, i) => { m[x] = { r, i, n: r.us.length, last: i === r.us.length - 1 }; }); return m; };
     const N = info(now), O = rw2 ? info(rw) : N, min = CFG.FINISH.min;
     // 連放：每張是第幾張；拖牌中跟現在的比，新的外面加虛線框
     const AA = aaCount(G.map(g => g.m)), wasL = rw.left.filter(c => !isBoost(c)), was = Object.fromEntries(aaCount(wasL).map((n, i) => [wasL[i].u, n]));
@@ -49,7 +49,7 @@ const FinUI = {
         rail = `<div class="qrail${S.last ? ' end' : row ? '' : ' wrap'}${rw2 && (!old || !had) ? ' prev' : ''}" style="--cc:${F.col}">${fin}</div>`;
       } else if (S) {
         const lost = rw2 && O[c.u] && O[c.u].n >= min;
-        rail = `<div class="qrail one${lost ? ' lost' : ''}" style="--cc:${F.col}"><span class="need">再 ${min - S.n} 張不同的${F.cn} → 多放${F.name}</span></div>`;
+        rail = `<div class="qrail one${lost ? ' lost' : ''}" style="--cc:${F.col}"><span class="need">再 ${min - S.n} 張${F.cn} → 多放${F.name}</span></div>`;
       }
       const T = !S && thru(i); if (T) rail = `<div class="qrail thru${row ? '' : ' wrap'}" style="--cc:${T.col}"></div>`;
       const k = AA[i], pv = rw2 && k && was[c.u] !== k ? ' aaprev' : '', inf = k ? ` data-info="${esc(this.aaInfo(k))}"` : '', aa = k ? `<span class="aatag${pv}"${inf}>${AA_NAME[k]}</span>${i % per ? `<span class="aaclasp${pv}"${inf}>${AA_CLASP}</span>` : ''}` : '';
@@ -61,8 +61,8 @@ const FinUI = {
   },
   // 停在收尾牌子上寫的：做什麼、多痛、再接一張變多少。ms＝這排招式
   finInfo(r, ms) {
-    const F = FIN_COLS[r.c], n = r.n, len = r.us.length, kit = (FIN_KIT[finCh()] || {})[r.c], a = finShow(n, r.c), b = finShow(n + 1, r.c);
-    return infoHTML(`收尾・${F.name}`, `${F.cn}串`, `<li>打完這 ${len} 張${F.cn}，自動多放一招${kit ? `：${esc(kit.text)}` : ''}</li>${finTox(r.c) ? '' : `<li>傷害＝這 ${len} 張打出來的加起來 × ${pctT(a)}，${n} 種招（現在約 ${finAbout(r.us, r.c, ms)}）</li><li>${b > a ? `再接 1 張不同的${F.cn} → ${pctT(b)}` : '不同的招越多，收尾越痛'}</li>`}`);
+    const F = FIN_COLS[r.c], n = r.us.length, kit = (FIN_KIT[finCh()] || {})[r.c], a = finShow(n, r.c), b = finShow(n + 1, r.c);
+    return infoHTML(`收尾・${F.name}`, `${F.cn}串`, `<li>打完這 ${n} 張${F.cn}，自動多放一招${kit ? `：${esc(kit.text)}` : ''}</li>${finTox(r.c) ? '' : `<li>傷害＝這 ${n} 張打出來的加起來 × ${pctT(a)}（現在約 ${finAbout(r.us, r.c, ms)}）</li><li>${b > a ? `再接 1 張${F.cn} → ${pctT(b)}` : '串越長，收尾越痛'}</li>`}`);
   },
   // 停在「多一下」「大招」標籤、扣環上寫的
   aaInfo(k) {
@@ -73,13 +73,13 @@ const FinUI = {
   chain(el) { const us = el ? el.dataset.us.split(',') : []; for (const q of document.querySelectorAll('#panel [data-zone="left"] .qs')) q.classList.toggle('chain', us.includes((q.querySelector('.bc') || { dataset: {} }).dataset.bu)); },
   // 放下去串會變怎樣：[{ t 字, ok 變好 }]
   changes(rw, rw2) {
-    const by = R => { const m = {}; for (const r of finChains(R.left.filter(c => !isBoost(c)))) (m[r.c] = m[r.c] || []).push(r.n); return m; }, A = by(rw), B = by(rw2), out = [];
-    const about = (R, c, n) => finOf(finChains(R.left.filter(x => !isBoost(x))).find(r => r.c === c && r.n === n).us, c, R.left);
+    const by = R => { const m = {}; for (const r of finChains(R.left.filter(c => !isBoost(c)))) (m[r.c] = m[r.c] || []).push(r.us.length); return m; }, A = by(rw), B = by(rw2), out = [];
+    const about = (R, c, n) => finOf(finChains(R.left.filter(x => !isBoost(x))).find(r => r.c === c && r.us.length === n).us, c, R.left);
     const minus = (x, y) => { const q = y.slice(); return x.filter(v => { const i = q.indexOf(v); if (i >= 0) q.splice(i, 1); return i < 0; }); };
     for (const c in FIN_COLS) {
       const gone = minus(A[c] || [], B[c] || []), add = minus(B[c] || [], A[c] || []), F = FIN_COLS[c]; if (!gone.length && !add.length) continue;
       const x = Math.max(0, ...gone), y = Math.max(0, ...add), px = finPct(x, c), py = finPct(y, c); if (!px && !py && y <= x) continue;
-      const len = add.length > gone.length && y < x ? `${F.cn}串斷成 ${add.join('＋')} 種` : `${F.cn}串 ${x}→${y} 種`;
+      const len = add.length > gone.length && y < x ? `${F.cn}串斷成 ${add.join('＋')} 張` : `${F.cn}串 ${x}→${y} 張`;
       out.push({ ok: y > x, t: `${len}${finTox(c) && px && py ? '' : !px ? (py ? `・${F.name} ${about(rw2, c, y)}` : '') : !py ? `・沒有${F.name}了` : y > x ? `・${F.name} ${about(rw, c, x)}→${about(rw2, c, y).slice(2)}` : `・${F.name}變小`}` });
     }
     const most = R => { const m = {}, L = R.left.filter(c => !isBoost(c)); aaCount(L).forEach((n, i) => { m[L[i].id] = Math.max(m[L[i].id] || 0, n); }); return m; }, P = most(rw), Q = most(rw2);
@@ -136,15 +136,15 @@ const FinUI = {
     const same = isBoost(c) ? 0 : ms.concat(Run.rows[Net.mySlot].bag).filter(x => x.id === c.id).length, AL = same && same < CFG.FINISH.aa.max ? line(`<span class="cl">${AA_CLASP}</span>`, `跟你的 ${CARDS[c.id].name} 排一起`, `→ 第 ${same + 1} 張${same > 1 ? '變' : ''}${AA_NAME[same]}`) : '';   // 連放
     const box = (k, a, b) => wrap(k, line(finImg(k), a, b) + AL);
     if (isBoost(c)) {   // 建議插在最長那串的最後一張（插滿的跳過）
-      const r = finRuns(ms).sort((a, b) => b.n - a.n).find(q => finGroups(L).find(g => g.m && g.m.u === q.us[q.us.length - 1]).b.length < CFG.BOOST.eat); if (!r) return '';
+      const r = finRuns(ms).sort((a, b) => b.us.length - a.us.length).find(q => finGroups(L).find(g => g.m && g.m.u === q.us[q.us.length - 1]).b.length < CFG.BOOST.eat); if (!r) return '';
       const F = FIN_COLS[r.c]; return box(r.c, `建議插 ${CARDS[ms.find(m => m.u === r.us[r.us.length - 1]).id].name}`, `${F.cn}串最後一張，${F.name}也吃到`);
     }
     const k = CARD_COL[c.id], F = FIN_COLS[k]; if (!F) return wrap(null, AL);
-    const r = finChains(ms).filter(q => q.c === k).sort((a, b) => b.n - a.n)[0], n = r ? r.n : 0, dup = r && r.ids.has(c.id), n2 = dup ? n : n + 1, w = finPct(n2, k);   // dup：這串已經有這招，不多算一種
-    const at = r ? L.findIndex(x => x.u === r.us[r.us.length - 1]) + 1 : 0, L2 = [...L.slice(0, at), c, ...L.slice(at)], us2 = r ? [...r.us, c.u] : [], hurt = finTox(k) ? '' : ' 傷害';   // 接在那串後面的樣子
-    if (n >= min) return box(k, dup ? `接上你的${F.cn}串（同一招，還是 ${n} 種）` : `接上你的${F.cn}串 → ${n2} 種`, finTox(k) ? `${F.name} ${finOf(us2, k, L2)}` : `${F.name} ${finOf(r.us, k, L)}→${finAbout(us2, k, L2)}${hurt}`);
+    const r = finChains(ms).filter(q => q.c === k).sort((a, b) => b.us.length - a.us.length)[0], n = r ? r.us.length : 0, w = finPct(n + 1, k);
+    const at = r ? L.findIndex(x => x.u === r.us[n - 1]) + 1 : 0, L2 = [...L.slice(0, at), c, ...L.slice(at)], us2 = r ? [...r.us, c.u] : [], hurt = finTox(k) ? '' : ' 傷害';   // 接在那串後面的樣子
+    if (n >= min) return box(k, `接上你的${F.cn}串 → ${n + 1} 張`, finTox(k) ? `${F.name} ${finOf(us2, k, L2)}` : `${F.name} ${finOf(r.us, k, L)}→${finAbout(us2, k, L2)}${hurt}`);
     if (n && w) return box(k, `跟 ${CARDS[ms.find(m => m.u === r.us[0]).id].name} 連成新的一串`, `${F.name} ${finOf(us2, k, L2)}${hurt}`);
-    return box(k, dup ? '同一招不多算' : '新的一串', `再 ${min - n2} 張不同的${F.cn} → 多放${F.name}`);
+    return box(k, '新的一串', `再 ${min - n - 1} 張${F.cn} → 多放${F.name}`);
   },
 
   // ---------- 戰鬥中 ----------
@@ -163,7 +163,7 @@ const FinUI = {
   // 小圖那張（first）在哪一串：{ c, left 連這張還要幾張, last 這張打完就放 }；沒有串 null。串中間夾的基本牌不算張數
   state(me, first) {
     const s = finSpot(me.slot, first.u), K = me.strk, base = !CARD_COL[first.id], r = base ? K && finSpot(me.slot, K.u0) : s && (!s.i || (K && K.u0 === s.run.us[0] && K.next === s.i)) ? s : null; if (!r) return null;
-    const left = r.len - (base ? K.next : s.i); return { c: r.run.c, left, last: left === 1 && !base };
+    const left = r.n - (base ? K.next : s.i); return { c: r.run.c, left, last: left === 1 && !base };
   },
   // 第一張小圖底下一行字（render.js drawNextCards 已經 upright；x、y＝小圖左下角）：「再 2 張 放衝」，數字連這張算；最後一張寫「這張打完」。斷了寫為什麼
   pips(ctx, me, first, x, y) {

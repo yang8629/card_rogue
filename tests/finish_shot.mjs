@@ -33,7 +33,7 @@ if (want.includes('deck')) {
   const B = await box('#panel .ov-bag'), clip = { x: B.x, y: B.y, width: Math.min(B.width, 1440 - B.x), height: Math.min(B.height, 620) };
   await shot('deck', clip);
   const T = await text('#panel .qfin'); ok('牌組：收尾牌子', T.length === 2 && /砸\s*約\s*\d+\s*傷害/.test(T[0]) && /衝\s*約\s*\d+\s*傷害/.test(T[1]), T.join('｜'));
-  ok('牌組：差一張的寫還要幾張', (await text('#panel .need')).join() === '再 1 張不同的黃 → 多放掃', (await text('#panel .need')).join());
+  ok('牌組：差一張的寫還要幾張', (await text('#panel .need')).join() === '再 1 張黃 → 多放掃', (await text('#panel .need')).join());
   ok('牌組：沒有左右色條', await p.evaluate(() => !document.querySelector('#panel .bc .be')));
   const at = async (sel, n = 0, fx = 0.5, fy = 0.4) => p.evaluate((sel, n, fx, fy) => { const r = document.querySelectorAll(sel)[n].getBoundingClientRect(); return [r.x + r.width * fx, r.y + r.height * fy]; }, sel, n, fx, fy);
   const drag = async (from, to, name, drop) => {
@@ -43,7 +43,7 @@ if (want.includes('deck')) {
     return say;
   };
   const L = '#panel [data-zone="left"] .bc', G = '#panel .bbag .bc';
-  let s = await drag(await at(G, 0), await at(L, 6, 0.95), 'join'); ok('拖牌：接上寫變好', /^黃串 1→2 種・掃 約 \d+$/.test(s), s);
+  let s = await drag(await at(G, 0), await at(L, 6, 0.95), 'join'); ok('拖牌：接上寫變好', /^黃串 1→2 張・掃 約 \d+$/.test(s), s);
   s = await drag(await at(L, 4), await at(L, 1, 0.05), 'cut'); ok('拖牌：斷開寫變差', s.includes('紅串斷成') && s.includes('砸變小'), s);
   s = await drag(await at(G, 2), await at(L, 2), 'boost'); ok('拖強化：串尾寫收尾也吃到', s === '插在 上挑・紅串最後一張：砸也吃到', s);
   s = await drag(await at(G, 2), await at(L, 0)); ok('拖強化：串中間寫收尾吃不到', s.includes('收尾吃不到'), s);
@@ -68,7 +68,7 @@ if (want.includes('deck')) {
 if (want.includes('offer')) {
   await p.evaluate(() => { ROW('storm zap+vuln@1 upper+quake@2 dagger pounce chasecut+fast@1 whirl'); Run.offers[1] = [{ k: 'card', list: ['arcslash', 'parry', 'toss'].map(makeCard) }]; Run.changed(); RoomUI.open(null); }); await wait(600);
   await shot('offer', { x: 0, y: 0, width: 1440, height: 760 }); const T = await text('#panel .otag');
-  ok('三選一：石板寫接上會怎樣', /^接上你的紅串 → 4 種 砸 約 \d+→\d+ 傷害$/.test(T[0]) && /^接上你的藍串 → 3 種 衝 約 \d+→\d+ 傷害$/.test(T[1]) && T[2].startsWith('跟 迴旋 連成新的一串'), T.join('｜'));
+  ok('三選一：石板寫接上會怎樣', /^接上你的紅串 → 4 張 砸 約 \d+→\d+ 傷害$/.test(T[0]) && /^接上你的藍串 → 3 張 衝 約 \d+→\d+ 傷害$/.test(T[1]) && T[2].startsWith('跟 迴旋 連成新的一串'), T.join('｜'));
   await p.evaluate(() => { ROW('zap zap dagger pounce chasecut'); Run.rows[1].bag = []; Run.offers[1] = [{ k: 'card', list: ['dagger', 'chasecut', 'zap'].map(makeCard) }]; Run.changed(); }); await wait(400); await shot('offeraa', { x: 0, y: 0, width: 1440, height: 760 }); const T2 = await text('#panel .otag');
   ok('三選一：連放那行', T2[0].includes('跟你的 短刀 排一起 → 第 2 張多一下') && T2[1].includes('接上你的藍串') && T2[1].includes('第 2 張多一下') && T2[2].includes('第 3 張變大招'), T2.join('｜'));
   await p.evaluate(() => { Run.offers[1] = [{ k: 'boost', list: ['again', 'big', 'fly'].map(id => makeBoost(id, 1)) }]; Run.changed(); }); await wait(300); await shot('offerb', { x: 0, y: 0, width: 720, height: 760 });
@@ -101,7 +101,7 @@ if (want.includes('fight')) {
   const HIT = "until(p => p.act && /^f/.test(p.act.key)); step(2);", H2 = "Input.lmb = Input.down = false; for (let i = 0; i < 40; i++) { step(1); const a = Fx.anims.find(a => /^f/.test(a.key)), d = a && moveDef(playerBySlot(1), a.key); if (a && a.t >= (d.rush ? d.dur + 0.01 : d.hitAt + 0.05)) break; } return (W.stats[1].fin || {}).n;";
   for (const [k, row, fo, dx] of [['R', 'storm storm upper dagger', FO, 40], ['B', 'pounce swat dagger', [[60, 0], [130, 8], [100, 90]], 60], ['Y', 'whirl toss whirl toss dagger', [[70, 0], [-20, 60], [60, -70]], 40]]) { await run(`${k}0`, [row, fo], HIT, dx); const n = await run(`${k}1`, null, H2, dx); ok(`收尾 ${k}：有出、有打中`, n >= 1 && await p.evaluate(k => (W.stats[1].fin[k] || 0) > 0, k), String(n)); }
   await p.close();
-  for (const [ch, row] of [['guard', 'wrath crush'], ['digger', 'spade smash'], ['medic', 'smite judge'], ['gunner', 'volley aimshot'], ['alch', 'signal primer']]) {   // 鈍器、遠程的砸
+  for (const [ch, row] of [['guard', 'wrath crush'], ['digger', 'spade smash'], ['medic', 'smite judge'], ['gunner', 'aimshot aimshot'], ['alch', 'primer primer']]) {   // 鈍器、遠程的砸
     await prep(ch); const rr = await p.evaluate(r => `${r} ${CHARS[playerBySlot(1).char].basic}`, row), far = ch === 'gunner' || ch === 'alch';
     await run(`${ch}_a`, [rr, [[far ? 170 : 70, 0]]], HIT.replace('step(2)', 'step(5)'), far ? 90 : 40); const n = await run(`${ch}_b`, null, H2.replace('0.05)', '0.03)'), far ? 90 : 40); ok(`${ch} 的砸：有出`, n >= 1, String(n)); await p.close();
   }

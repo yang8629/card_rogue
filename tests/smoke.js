@@ -169,7 +169,7 @@ for (let g = 0; g < N; g++) {
     const r = G.vm('longestRun')(p.slot), k = r ? r.c : '無', w = W.result && W.result.win, D = FN.dmg[p.char] = FN.dmg[p.char] || { n: 0, all: 0 }, f = W.stats[p.slot].fin || {};
     for (const t of w ? ['all', 'win'] : ['all']) { const C = FN.col[t][p.char] = FN.col[t][p.char] || {}; C[k] = (C[k] || 0) + 1; }
     { const n = new Set(G.vm('deckOf')(p.slot).map(x => G.vm('CARD_COL')[x.id]).filter(Boolean)).size, M = FN.mix[p.char] = FN.mix[p.char] || [0, 0, 0, 0]; M[n]++; const L = Run.rows[p.slot].left, b = L.filter(c => c.k === 'b').length; FN.row[p.char] = (FN.row[p.char] || 0) + L.length - b; FN.bst[p.char] = (FN.bst[p.char] || 0) + b; }   // 結束時左鍵排有幾種顏色
-    (FN.len[p.char] = FN.len[p.char] || []).push(r ? r.c + r.n : '0'); for (const x of [...FCOLS, 'n', 'tox']) D[x] = (D[x] || 0) + (f[x] || 0); D.all += W.stats[p.slot].dmg;
+    (FN.len[p.char] = FN.len[p.char] || []).push(r ? r.c + r.us.length : '0'); for (const x of [...FCOLS, 'n', 'tox']) D[x] = (D[x] || 0) + (f[x] || 0); D.all += W.stats[p.slot].dmg;
   }
   if (W.result && W.result.win) wins++;
   else if (W.boss) bossLeft.push(Math.round(100 * W.boss.hp / W.boss.maxhp) + '%');

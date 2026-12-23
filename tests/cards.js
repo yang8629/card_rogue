@@ -873,12 +873,10 @@ const UP_TESTS = {
 // ---------- 同色連成一串，打完放收尾（js/finish.js） ----------
 { const J = JSON.stringify, F = loadGame().CFG.FINISH, WALL = loadGame().vm('A').w;
   // 左鍵排寫成「zap zap+again@1」（+ 後面是插在上面的強化）；按住左鍵到打完一輪，回傳每隻掉的血、放了哪些收尾
-  // 串只算不同的招：同一個名字寫第二次＝一張數字一樣的分身（zap_2），排得出 2 種；same＝真的同一招
-  const row = (G, s, same) => s.split(' ').flatMap((x, i, L) => { const [id0, ...b] = x.split('+'), k = same ? 0 : L.slice(0, i).filter(y => y.split('+')[0] === id0).length, id = k ? `${id0}_${k + 1}` : id0;
-    if (k && !G.CARDS[id]) { G.CARDS[id] = G.CARDS[id0]; if (G.vm('CARD_COL')[id0]) G.vm('CARD_COL')[id] = G.vm('CARD_COL')[id0]; } return [card(G, id), ...b.map(q => { const [k, lv] = q.split('@'); return G.vm('makeBoost')(k, +lv); })]; });
+  const row = (G, s) => s.split(' ').flatMap(x => { const [id, ...b] = x.split('+'); return [card(G, id), ...b.map(q => { const [k, lv] = q.split('@'); return G.vm('makeBoost')(k, +lv); })]; });
   const lap = (ch, s, o = {}) => {
     const S = arena(o.net ? ['blade', ch] : [ch], G => { if (o.aa) G.CFG.FINISH.aa.max = F.aa.max; if (o.zero) for (const X of Object.values(G.vm('FIN_COLS'))) X.pct = [0]; }), { G, W, Run } = S, p = W.players[o.net ? 1 : 0], log = [];
-    Run.rows[p.slot].left = row(G, s, o.same || o.aa); G.vm('syncDeck')(p.slot); if (o.net) { S.W.players[0].x = 200; const A = G.vm('applyAct'); W.report = (q, m) => { if (m.k === 'play') log.push(m.key); A(q, JSON.parse(J(m))); }; }
+    Run.rows[p.slot].left = row(G, s); G.vm('syncDeck')(p.slot); if (o.net) { S.W.players[0].x = 200; const A = G.vm('applyAct'); W.report = (q, m) => { if (m.k === 'play') log.push(m.key); A(q, JSON.parse(J(m))); }; }
     else { const A = G.vm('applyAct'); W.report = (q, m) => { if (m.k === 'play') log.push(m.key); A(q, m); }; }
     Object.assign(p, { x: 600, y: 500 }, o.at); const es = (o.es || [[650, 500]]).map(([x, y]) => foe(G, x, y)), n = Run.decks[p.slot].length, inv = []; let c0 = 0, t = 0, from = null, to = null, one = [];
     for (let i = 0; i < 600; i++) {
@@ -895,15 +893,13 @@ const UP_TESTS = {
   const near = (a, b, t = 1.01) => Math.abs(a - b) <= t;
   { const G = loadGame(), C = G.vm('CARD_COL'), miss = G.CHAR_IDS.flatMap(c => G.CHARS[c].pool.filter(id => (id === G.CHARS[c].basic) === !!C[id]));
     ok('收尾：每張招式一色、基本牌沒有', !miss.length && Object.keys(C).every(id => G.CARDS[id]), miss.join()); }
-  { const G = loadGame(), R = s => G.vm('finRuns')(s.split(' ').map((id, u) => ({ id, u }))).map(r => r.c + r.n).join();
-    ok('收尾：2 種同色才算一串，異色切斷、基本牌不切斷也不算，排尾不接排頭', R('zap upper') === 'R2' && R('zap whirl upper') === '' && R('zap dagger upper') === 'R2' && R('dagger dagger') === '' && R('zap upper toss whirl thrust') === 'R2,Y3' && R('zap toss whirl upper') === 'Y2');
-    ok('收尾：同一招重複不斷串、不多算一種', R('zap zap zap zap zap') === '' && R('zap zap upper') === 'R2' && R('zap upper zap storm') === 'R3');
-    const v = lap('blade', 'zap zap', { same: 1 }), w = lap('blade', 'zap zap upper', { same: 1 }); ok('收尾：同一招 2 張不放收尾；兩種 3 張，3 張的傷害都算進去 ×30%', v.fin === 0 && w.fin === 1 && near(w.dmg[0] - w.before[0], w.before[0] * G.vm('FIN_COLS').R.pct[0]), `${v.log} ${w.before}→${w.dmg}`); }
+  { const G = loadGame(), R = s => G.vm('finRuns')(s.split(' ').map((id, u) => ({ id, u }))).map(r => r.c + r.us.length).join();
+    ok('收尾：2 張同色才算一串，異色切斷、基本牌不切斷也不算，排尾不接排頭', R('zap zap') === 'R2' && R('zap whirl zap') === '' && R('zap dagger zap') === 'R2' && R('dagger dagger') === '' && R('zap upper toss whirl thrust') === 'R2,Y3' && R('zap toss whirl zap') === 'Y2'); }
   // 有／沒有
   const a = lap('blade', 'zap zap'), z = lap('blade', 'zap zap', { zero: 1 });
   ok('收尾：打完兩張馬上出一次，比例 0 就沒有', a.fin === 1 && z.fin === 0 && a.dmg[0] > z.dmg[0], `${a.dmg} / ${z.dmg}`);
   const PC = loadGame().vm('FIN_COLS'), pct = (n, id, c) => { const r = lap('blade', Array(n).fill(id).join(' ')); return { r, got: r.dmg[0] - r.before[0], want: r.before[0] * PC[c].pct[Math.min(n - 2, PC[c].pct.length - 1)] }; };
-  for (const [n, id, c] of [[2, 'zap', 'R'], [3, 'zap', 'R'], [4, 'zap', 'R'], [5, 'zap', 'R'], [2, 'swat', 'B'], [3, 'swat', 'B']]) { const q = pct(n, id, c); ok(`收尾：${PC[c].cn} ${n} 種＝這串傷害的 ${Math.round(PC[c].pct[Math.min(n - 2, PC[c].pct.length - 1)] * 100)}%`, near(q.got, q.want), `${q.got} 要 ${q.want}`); }
+  for (const [n, id, c] of [[2, 'zap', 'R'], [3, 'zap', 'R'], [4, 'zap', 'R'], [5, 'zap', 'R'], [2, 'swat', 'B'], [3, 'swat', 'B']]) { const q = pct(n, id, c); ok(`收尾：${PC[c].cn} ${n} 張＝這串傷害的 ${Math.round(PC[c].pct[Math.min(n - 2, PC[c].pct.length - 1)] * 100)}%`, near(q.got, q.want), `${q.got} 要 ${q.want}`); }
   // 三種
   const red = lap('great', 'allin allin', { es: [[640, 500], [655, 520]] }); ok('收尾：紅砸只打最近一隻', red.dmg[0] > red.before[0] && red.dmg[1] === red.before[1], J([red.before, red.dmg]));
   const yel = lap('medic', 'scan scan', { es: [[650, 500], [555, 500], [600, 590], [600, 690]] }), hit = yel.dmg.map((d, i) => d > yel.before[i]);
@@ -921,7 +917,7 @@ const UP_TESTS = {
   { const G = loadGame(), id = G.CHARS.blade.pool.find(i => G.vm('CARD_COL')[i] === 'R' && G.CARDS[i].shock), k = (s, u) => { const S = arena(['blade']); S.Run.rows[1].left = row(S.G, s); S.G.vm('syncDeck')(1); return S.G.vm('finDef')(1, 'blade', S.Run.decks[1][u].u, 100); };
     const st = (ch, a, b, f) => { const X = arena([ch]); X.Run.rows[1].left = row(X.G, `${a} ${b}`); X.G.vm('syncDeck')(1); return X.G.vm('finDef')(1, ch, X.Run.decks[1][1].u, 100)[f] || 0; }; ok('收尾：帶這串最後一張的狀態', st('great', 'allin', 'heavy', 'vuln') > 0 && st('great', 'heavy', 'allin', 'vuln') === 0);
     ok('顏色倍率：CHAR 的 col 乘那個顏色的牌，別色和沒給角色的不變', (() => { const C = G.CFG.CHAR.digger, f = (id, ch) => G.vm('cardDef')({ id, tr: [] }, ch).dmg, m = C.dmg || 1; return f('spade', 'digger') === Math.round(f('spade') * m * C.col.R) && f('stomp', 'digger') === Math.round(f('stomp') * m * C.col.Y) && C.col.Y !== C.col.R; })());
-    ok('重箭：只有這串最後一張兩倍（自己一張也算），畫面寫的跟打出去的一樣', (() => { const X = arena(['gunner']), hv = r => { X.Run.rows[1].left = row(X.G, r, 1); X.G.vm('syncDeck')(1); X.p.pile = []; return X.G.vm('peekCards')(X.p, X.Run.decks[1].length).map(q => [q.card.id === 'aimshot' ? (q.hv ? 1 : 0) : '-', X.G.vm('realDmg')(q.card, X.p) === X.G.moveDef(X.p, q.key).dmg ? '' : '不一樣'].join('')).join(); }; const r = [hv('shot aimshot'), hv('aimshot aimshot'), hv('aimshot shot aimshot')]; return r[0].endsWith('1') && r[1] === '0,1' && r[2].startsWith('0') && r[2].endsWith('1') && !r.join().includes('不一樣'); })());
+    ok('重箭：只有這串最後一張兩倍（自己一張也算），畫面寫的跟打出去的一樣', (() => { const X = arena(['gunner']), hv = r => { X.Run.rows[1].left = row(X.G, r); X.G.vm('syncDeck')(1); X.p.pile = []; return X.G.vm('peekCards')(X.p, X.Run.decks[1].length).map(q => [q.card.id === 'aimshot' ? (q.hv ? 1 : 0) : '-', X.G.vm('realDmg')(q.card, X.p) === X.G.moveDef(X.p, q.key).dmg ? '' : '不一樣'].join('')).join(); }; const r = [hv('shot aimshot'), hv('aimshot aimshot'), hv('aimshot shot aimshot')]; return r[0].endsWith('1') && r[1] === '0,1' && r[2].startsWith('0') && r[2].endsWith('1') && !r.join().includes('不一樣'); })());
     ok('收尾：只有最後一張有收尾', k('upper upper', 0) === null && k('upper upper', 1).dmg === Math.round(100 * G.vm('FIN_COLS').R.pct[0])); }
   { const b = lap('blade', 'zap zap+again@1'), c = lap('blade', 'zap+again@1 zap'); ok('收尾：吃到插在最後一張的強化，插在前面的不算', b.log.length === 3 && b.p.slot === 1 && b.S.G.vm('finDef')(1, 'blade', b.S.Run.decks[1][1].u, 100).parts.length === 1 && c.S.G.vm('finDef')(1, 'blade', c.S.Run.decks[1][1].u, 100).parts.length === 0); }
   // 裂地晚炸的不算進這串；瓶子等落地才出收尾；毒＝層數×引爆每層
@@ -975,7 +971,7 @@ const UP_TESTS = {
       const y = lap('digger', 'stomp stomp', { es: [[650, 500], [560, 500]] }); ok('收尾：掘墓人黃，身邊的往外推', y.es[0].x > 690 && y.es[1].x < 520, y.es.map(e => e.x | 0).join()); }
   }
   // 同一招連放（AA）
-  { const K = F.aa, mk = (ch, s, o = 1) => { const S = arena([ch], G => { if (o) G.CFG.FINISH.aa.max = K.max; }); S.Run.rows[1].left = row(S.G, s, 1); S.G.vm('syncDeck')(1); return S.Run.decks[1].map(c => S.G.moveDef(S.W.players[0], 'c' + c.u)); };
+  { const K = F.aa, mk = (ch, s, o = 1) => { const S = arena([ch], G => { if (o) G.CFG.FINISH.aa.max = K.max; }); S.Run.rows[1].left = row(S.G, s); S.G.vm('syncDeck')(1); return S.Run.decks[1].map(c => S.G.moveDef(S.W.players[0], 'c' + c.u)); };
     const [a1, a2, a3, a4, a5] = mk('great', 'slash slash slash slash slash'), base = a1;
     ok('連放：第 2 張多打一下 50%', !a1.parts.length && a2.parts.length === 1 && a2.parts[0].dmg === Math.round(base.dmg * K.part) && a2.range === base.range);
     ok('連放：第 3 張範圍 +40%、暈 0.3 秒，傷害不變', a3.range === Math.round(base.range * (1 + K.big)) && a3.stun >= K.stun && a3.dmg === base.dmg && !a3.parts.length, `${a3.range} ${a3.stun}`);

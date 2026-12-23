@@ -57,7 +57,7 @@ function makeBuild(G, mode, color, { mix: mixed, mix2, one } = {}) {
   }
   // 單體和打 4 隻的數字差很多：各自除以開局牌組的分數再各算一半（最後乘回開局的單體，單位跟右鍵每秒一樣）
   const BASE = {}, base = slot => BASE[slot] || (BASE[slot] = F.deckLap(slot, hitsOf)), mix = (slot, lap) => (lap.dps + lap.dps4 * base(slot).dps / base(slot).dps4) / 2;
-  const colMul = slot => { if (!color) return 1; const L = V('finChains')(V('deckOf')(slot)), n = c => Math.max(0, ...L.filter(r => r.c === c).map(r => r.n)), me = n(color); return me < 1 || COLS.some(c => c !== color && n(c) > me) ? 1 : me > 1 ? 3 : 1.5; };
+  const colMul = slot => { if (!color) return 1; const L = V('finChains')(V('deckOf')(slot)), n = c => Math.max(0, ...L.filter(r => r.c === c).map(r => r.us.length)), me = n(color); return me < 1 || COLS.some(c => c !== color && n(c) > me) ? 1 : me > 1 ? 3 : 1.5; };
   const mixMul = slot => { if (!mix2) return 1; const L = V('deckOf')(slot).map(c => V('CARD_COL')[c.id]), n = c => L.filter(x => x === c).length, k = COLS.filter(n).length; return k > 1 && COLS.every(c => n(c) <= L.length / 2) ? 1 : k > 1 ? 0.1 : 0.01; };
   function bscore(slot, rows, style) {
     base(slot);
