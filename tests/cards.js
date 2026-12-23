@@ -9,7 +9,7 @@ const DT = 1 / 60;
 // 開一局、進一間戰鬥房（不放蟲、不會清完），玩家站在中間朝右
 function arena(team = ['blade'], pre) {
   const G = loadGame(), { W, Run } = G;
-  G.CFG.CHAR = {}; G.CFG.FINISH.finChar = {}; G.CFG.FINISH.aa.max = 1;   // 牌的數字照沒有角色倍率比，倍率、連放（aa）另外測
+  G.CFG.CHAR = {}; G.CFG.CARD.moveMul = 1; G.CFG.FINISH.finChar = {}; G.CFG.FINISH.aa.max = 1;   // 牌的數字照沒有角色倍率比，倍率、連放（aa）另外測
   if (pre) pre(G);   // 開局前改設定
   G.worldStart(team.map((c, i) => ({ slot: i + 1, name: c, char: c })));
   const r = Run.rooms.find(x => x.kind === 'fight');
@@ -645,7 +645,7 @@ const UP_TESTS = {
 }
 
 // 電腦玩家估牌組：搭箭在齊射前面，一輪每秒比沒搭箭高
-{ const G = loadGame(); G.CFG.CHAR = {}; for (const X of Object.values(G.vm('FIN_COLS'))) X.pct = [0]; G.worldStart([{ slot: 1, name: 'a', char: 'gunner' }]);   // 收尾另外測
+{ const G = loadGame(); G.CFG.CHAR = {}; G.CFG.CARD.moveMul = 1; for (const X of Object.values(G.vm('FIN_COLS'))) X.pct = [0]; G.worldStart([{ slot: 1, name: 'a', char: 'gunner' }]);   // 收尾另外測
   const own = id => card(G, id, G.CARDS[id].tr.slice()), lap = ids => { G.Run.decks[1] = ids.map(own); return G.vm('deckLap')(1); };
   const withN = lap(['nockcard', 'nockcard', 'volley', 'shot']), without = lap(['shot', 'volley', 'shot']);
   const V = G.CARDS.volley.dmg, Sd = G.CARDS.shot.dmg;
@@ -679,7 +679,7 @@ const UP_TESTS = {
   const cs = W.stats[1].crit; ok('爆擊：統計分一般房／王戰、照來源', cs.room.crit > 0 && cs.room.src.stun > 0 && cs.room.src.rec > 0 && cs.boss.src.rest === 20 * M, JSON.stringify(cs)); }
 
 // ---------- 招式牌＋強化牌（規則：docs/設計方向.md） ----------
-{ const duo = () => { const G = loadGame(); G.CFG.CHAR = {}; G.worldStart([{ slot: 1, name: 'a', char: 'blade' }, { slot: 2, name: 'b', char: 'digger' }]); return G; };
+{ const duo = () => { const G = loadGame(); G.CFG.CHAR = {}; G.CFG.CARD.moveMul = 1; G.worldStart([{ slot: 1, name: 'a', char: 'blade' }, { slot: 2, name: 'b', char: 'digger' }]); return G; };
   const G = duo(), { Run, CHARS } = G, B = G.CFG.BOOST, eatOf = G.vm('eatOf'), boostSum = G.vm('boostSum'), BOOSTS = G.vm('BOOSTS'), R = () => Run.rows[2], J = JSON.stringify;
   const row = s => s.split(' ').map(id => (id[0] === 'b' ? { u: id, k: 'b', id: 'again', lv: 1 } : { u: id, id: 'dig', tr: [] }));   // 小寫 b 開頭＝強化
   const eat = (s, ups = 0, right = '') => eatOf({ left: s ? row(s) : [], right: right ? row(right) : [], bag: [] }, ups);
@@ -769,7 +769,7 @@ const UP_TESTS = {
     Object.assign(q, { x: 600, y: 500, aim: 0 }); W.players[0].x = 300;
     const e = foe(G, 680, 500), far = foe(G, 650, 580);
     for (let i = 0; i < 120; i++) { G.stepPlayer(q, { mx: 0, my: 0, lmb: i < 5, lmbP: i < 5, aim: 0, ax: 800, ay: 500 }, DT); G.worldUpdate(DT); }
-    const M = loadGame(); M.CFG.CHAR = {}; M.CFG.FINISH.aa.max = 1; M.worldStart([{ slot: 1, name: 'a', char: 'blade' }, { slot: 2, name: 'b', char: 'digger' }]); M.Run.unpack(JSON.parse(J(Run.pack())));
+    const M = loadGame(); M.CFG.CHAR = {}; M.CFG.CARD.moveMul = 1; M.CFG.FINISH.aa.max = 1; M.worldStart([{ slot: 1, name: 'a', char: 'blade' }, { slot: 2, name: 'b', char: 'digger' }]); M.Run.unpack(JSON.parse(J(Run.pack())));
     const u = Run.decks[2][0].u, keys = [`c${u}`, `c${u}.p0`, `c${u}.q`, `c${u}.p0.q`], same = keys.every(k => G.moveDef(q, k) && J(G.moveDef(q, k)) === J(M.moveDef(M.playerBySlot(2), k)));
     ok('強化左鍵：隊友的再一次、裂地，房主和隊友查到的一樣', same, keys.join(' '));
     ok('強化左鍵：隊友的吸引、裂地打得到（訊息走網路格式）', sent.includes('pull') && dmgOf(far) > 0 && dmgOf(e) === 22 + Math.round(22 * K.again) + Math.round(22 * 0.5) + Math.round(Math.round(22 * K.again) * 0.5), `${sent.join(',')}；${Math.round(dmgOf(e))}／${Math.round(dmgOf(far))}`);
@@ -867,7 +867,7 @@ const UP_TESTS = {
   ok('角色倍率：房主用隊友的 slot 查出來跟隊友自己算的一樣', J(G.moveDef({ slot: 1 }, 'c901')) === J(A));
   ok('角色倍率：引爆每層照倍率', G.vm('rmbDef')(pa).per === G.CHARS.alch.rmb.per * 1.5, String(G.vm('rmbDef')(pa).per));
   ok('角色倍率：血量上限照表，沒寫的不變', pa.maxhp === G.CHARS.alch.hp + 30 && pa.hp === pa.maxhp && pg.maxhp === G.CHARS.guard.hp, `${pa.maxhp} ${pg.maxhp}`);
-  G.CFG.CHAR = {}; const Z = G.moveDef(pa, 'c901'); G.vm('syncMaxHp')(pa);
+  G.CFG.CHAR = {}; G.CFG.CARD.moveMul = 1; const Z = G.moveDef(pa, 'c901'); G.vm('syncMaxHp')(pa);
   ok('角色倍率：表拿掉就回到原本的', Z.dmg === B.dmg && Z.poison === B.poison && pa.maxhp === G.CHARS.alch.hp && G.vm('rmbDef')(pa).per === G.CHARS.alch.rmb.per, `${Z.dmg} ${pa.maxhp}`); }
 
 // ---------- 同色連成一串，打完放收尾（js/finish.js） ----------
@@ -920,7 +920,8 @@ const UP_TESTS = {
   // 帶最後一張的狀態、強化
   { const G = loadGame(), id = G.CHARS.blade.pool.find(i => G.vm('CARD_COL')[i] === 'R' && G.CARDS[i].shock), k = (s, u) => { const S = arena(['blade']); S.Run.rows[1].left = row(S.G, s); S.G.vm('syncDeck')(1); return S.G.vm('finDef')(1, 'blade', S.Run.decks[1][u].u, 100); };
     const st = (ch, a, b, f) => { const X = arena([ch]); X.Run.rows[1].left = row(X.G, `${a} ${b}`); X.G.vm('syncDeck')(1); return X.G.vm('finDef')(1, ch, X.Run.decks[1][1].u, 100)[f] || 0; }; ok('收尾：帶這串最後一張的狀態', st('great', 'allin', 'heavy', 'vuln') > 0 && st('great', 'heavy', 'allin', 'vuln') === 0);
-    ok('顏色倍率：CHAR 的 col 乘那個顏色的牌，別色和沒給角色的不變', (() => { const C = G.CFG.CHAR.digger, f = (id, ch) => G.vm('cardDef')({ id, tr: [] }, ch).dmg, m = C.dmg || 1; return f('spade', 'digger') === Math.round(f('spade') * m * C.col.R) && f('stomp', 'digger') === Math.round(f('stomp') * m * C.col.Y) && C.col.Y !== C.col.R; })());
+    ok('招式牌都乘 moveMul，基本牌不乘', (() => { const f = id => G.vm('cardDef')({ id, tr: [] }).dmg, b = id => G.CARDS[id].dmg; return f('spade') === Math.round(b('spade') * G.CFG.CARD.moveMul) && f('dig') === b('dig'); })());
+    ok('顏色倍率：CHAR 的 col 乘那個顏色的牌，別色和沒給角色的不變', (() => { const C = G.CFG.CHAR.digger, f = (id, ch) => G.vm('cardDef')({ id, tr: [] }, ch).dmg, m = (C.dmg || 1) * G.CFG.CARD.moveMul, b = id => G.CARDS[id].dmg; return f('spade', 'digger') === Math.round(b('spade') * m * C.col.R) && f('stomp', 'digger') === Math.round(b('stomp') * m * C.col.Y) && C.col.Y !== C.col.R; })());
     ok('重箭：只有這串最後一張兩倍（自己一張也算），畫面寫的跟打出去的一樣', (() => { const X = arena(['gunner']), hv = r => { X.Run.rows[1].left = row(X.G, r, 1); X.G.vm('syncDeck')(1); X.p.pile = []; return X.G.vm('peekCards')(X.p, X.Run.decks[1].length).map(q => [q.card.id === 'aimshot' ? (q.hv ? 1 : 0) : '-', X.G.vm('realDmg')(q.card, X.p) === X.G.moveDef(X.p, q.key).dmg ? '' : '不一樣'].join('')).join(); }; const r = [hv('shot aimshot'), hv('aimshot aimshot'), hv('aimshot shot aimshot')]; return r[0].endsWith('1') && r[1] === '0,1' && r[2].startsWith('0') && r[2].endsWith('1') && !r.join().includes('不一樣'); })());
     ok('收尾：只有最後一張有收尾', k('upper upper', 0) === null && k('upper upper', 1).dmg === Math.round(100 * G.vm('FIN_COLS').R.pct[0])); }
   { const b = lap('blade', 'zap zap+again@1'), c = lap('blade', 'zap+again@1 zap'); ok('收尾：吃到插在最後一張的強化，插在前面的不算', b.log.length === 3 && b.p.slot === 1 && b.S.G.vm('finDef')(1, 'blade', b.S.Run.decks[1][1].u, 100).parts.length === 1 && c.S.G.vm('finDef')(1, 'blade', c.S.Run.decks[1][1].u, 100).parts.length === 0); }
@@ -977,7 +978,7 @@ const UP_TESTS = {
   // 同一招連放（AA）
   { const K = F.aa, mk = (ch, s, o = 1) => { const S = arena([ch], G => { if (o) G.CFG.FINISH.aa.max = K.max; }); S.Run.rows[1].left = row(S.G, s, 1); S.G.vm('syncDeck')(1); return S.Run.decks[1].map(c => S.G.moveDef(S.W.players[0], 'c' + c.u)); };
     const [a1, a2, a3, a4, a5] = mk('great', 'slash slash slash slash slash'), base = a1;
-    ok('連放：第 2 張多打一下 50%', !a1.parts.length && a2.parts.length === 1 && a2.parts[0].dmg === Math.round(base.dmg * K.part) && a2.range === base.range);
+    ok('連放：第 2 張多打一下 30%', !a1.parts.length && a2.parts.length === 1 && a2.parts[0].dmg === Math.round(base.dmg * K.part) && a2.range === base.range);
     ok('連放：第 3 張範圍 +40%、暈 0.3 秒，傷害不變', a3.range === Math.round(base.range * (1 + K.big)) && a3.stun >= K.stun && a3.dmg === base.dmg && !a3.parts.length, `${a3.range} ${a3.stun}`);
     ok('連放：第 4 張重新算', !a4.parts.length && a4.range === base.range && a5.parts.length === 1);
     const m = mk('great', 'slash heavy slash slash+big@1'); ok('連放：中間隔別的牌不算，插著強化不影響', !m[2].parts.length && m[3].parts.length === 1);

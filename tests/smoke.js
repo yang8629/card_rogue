@@ -53,7 +53,7 @@ const KEY_MOD = { '!': '收尾', '%': '架勢反擊', '^': '先手', '*': '重�
 const LOSS = {}, HURT = {}, ARMOR = {}, RALLY = {}, BOSSMV = {}, BUR = [];   // BUR：巨蟲鑽地打中的每一次 [圈出現時離圈心, 打中時離圈心, 那時衝刺還在冷卻嗎]   // BOSSMV[王][招] 全隊被打掉的血   // HURT[角色][怪] 扣的血；ARMOR[角色] 護甲吃掉的；RALLY[給的人角色] = { given, used }
 const GROW = {}, growAt = {};   // --growth：GROW[角色][第幾次升級] = [整副牌每秒傷害…]（0＝開局）；growAt[slot]＝這局升級幾次了
 const SMASH = { boss: [], elite: [] }, smashNow = { boss: {}, elite: {} };   // 每間王房／精英房碎掉幾個障礙物（層 → 個數）
-const eliteRec = {};
+const eliteRec = {}, eliteLost = {};   // eliteLost：輸給牠的每局 [進房時自己剩幾 %, 牠剩幾 %, 打幾秒]
 // 招式牌＋強化牌：每種來源拿了幾次、拿到的最後有沒有放上場；每局最後強化格用幾格、備用區剩幾張、強化幾張
 const BST = { got: {}, used: {}, cells: [], cap: [], bag: [], n: [] }, bstGot = {};   // 精英：[打贏, 死在牠手上]
 for (let g = 0; g < N; g++) {
@@ -159,10 +159,10 @@ for (let g = 0; g < N; g++) {
       for (const q of G.vm('fighters')()) { FIELD.near += es.filter(e => G.dist(e, q) < 250).length; FIELD.pf++; } } }
     if (W.boss && W.boss.m && W.boss.m !== MV.cur) { MV.cur = W.boss.m; MV.list.push([G.BOSSES[W.boss.kind].name, W.boss.m]); }
     const er = Run.rooms.find(r => r.kind === 'elite');
-    if (er && W.room === er.id) eliteNow = [Run.floor, er.list[0][0]];
+    if (er && W.room === er.id) eliteNow = eliteNow && eliteNow[1] === er.list[0][0] ? eliteNow : [Run.floor, er.list[0][0], Math.round(100 * W.players.reduce((a, p) => a + p.hp / p.maxhp, 0) / W.players.length), t];
     else if (eliteNow && G.flowDone(Run.rooms.find(r => r.kind === 'elite') || {})) { (eliteRec[eliteNow[1]] = eliteRec[eliteNow[1]] || [0, 0])[0]++; eliteNow = null; }
   }
-  if (eliteNow && !(W.result && W.result.win)) { (eliteRec[eliteNow[1]] = eliteRec[eliteNow[1]] || [0, 0])[1]++; eliteNow = null; }
+  if (eliteNow && !(W.result && W.result.win)) { const e = W.enemies.find(x => x.type === eliteNow[1]); (eliteLost[eliteNow[1]] = eliteLost[eliteNow[1]] || []).push(`${eliteNow[2]}/${e ? Math.round(100 * e.hp / e.maxhp) : 0}/${Math.round(t - eliteNow[3])}`); (eliteRec[eliteNow[1]] = eliteRec[eliteNow[1]] || [0, 0])[1]++; eliteNow = null; }
   { const Q = G.vm('__par'); FN.par[0] += Q[0]; FN.par[1] += Q[1]; }
   for (const p of W.players) {
     if (COLOR && FN.own[g]) FN.own[g].splice(3, 1, G.vm('deckOf')(p.slot).filter(x => G.vm('CARD_COL')[x.id] === COLOR).length, Run.rows[p.slot].bag.filter(x => G.vm('CARD_COL')[x.id] === COLOR).length, Run.floor + 1, G.vm('longestRun')(p.slot) ? 1 : 0);
@@ -219,6 +219,7 @@ if (PROBE) { const H = {}; for (const [bn, m] of MV.list) { const k = `${bn}・$
 if (fightAll.length) console.log(`戰鬥房：${fightAll.length} 間，平均 ${(fightAll.reduce((a, b) => a + b, 0) / fightAll.length).toFixed(0)} 秒，最久 ${Math.max(...fightAll).toFixed(0)} 秒`);
 console.log('碎掉的障礙物（每間）：' + Object.entries({ boss: '王房', elite: '精英房' }).map(([k, n]) => `${n} 平均 ${(SMASH[k].reduce((a, b) => a + b, 0) / Math.max(1, SMASH[k].length)).toFixed(1)}（${SMASH[k].join(' ')}）`).join('；'));
 if (Object.keys(eliteRec).length) console.log('精英：' + Object.entries(eliteRec).map(([k, [w, l]]) => `${G0.ENEMIES[k].name} 贏 ${w} 輸 ${l}`).join('、'));
+if (Object.keys(eliteLost).length) console.log('輸給精英的（進房時自己剩幾 %／精英剩幾 %／打幾秒）：' + Object.entries(eliteLost).map(([k, L]) => `${G0.ENEMIES[k].name} ${L.join(' ')}`).join('、'));
 console.log(`最後升到：${levels.join(' ')}；1P 最後幾張牌：${deckN.join(' ')}`);
 if (BST.cells.length) { const av = L => (L.reduce((a, b) => a + b, 0) / L.length).toFixed(1);
   console.log(`招式牌＋強化牌（每人每局）：強化格用 ${av(BST.cells)}／${av(BST.cap)}、備用區剩 ${av(BST.bag)} 張、強化 ${av(BST.n)} 張；拿了幾次（最後在場上）：${Object.keys(BST.got).map(k => `${k} ${BST.got[k]}（${BST.used[k] || 0}）`).join('、')}`); }

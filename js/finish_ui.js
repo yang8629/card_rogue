@@ -69,11 +69,11 @@ const FinUI = {
   // 停在收尾牌子上寫的：做什麼、多痛、再接一張變多少。ms＝這排招式
   finInfo(r, ms) {
     const F = FIN_COLS[r.c], n = r.n, m = r.us.length, kit = (FIN_KIT[finCh()] || {})[r.c], a = finShow(n, r.c), b = finShow(n + 1, r.c);
-    return infoHTML(`收尾・${F.name}`, `${F.cn}串`, `<li>打完這串${F.cn}，自動多放一招${kit ? `：${esc(kit.text)}` : ''}</li>${finTox(r.c) ? '' : `<li>傷害＝這 ${m} 張打出來的加起來 × ${pctT(a)}</li><li>${b > a ? `再多 1 招${F.cn} → ${pctT(b)}` : '4 招以上，比例到頂了'}</li>`}`);
+    return infoHTML(`收尾・${F.name}`, `${F.cn}串`, `<li>打完這串${F.cn}，自動多放一招${kit ? `：${esc(kit.text)}` : ''}</li>${finTox(r.c) ? '' : `<li>傷害＝這 ${m} 張打出來的加起來 × ${pctT(a)}</li><li>${b > a ? `再多 1 招${F.cn} → ${pctT(b)}` : `${CFG.FINISH.min + F.pct.length - 1} 招以上，比例到頂了`}</li>`}`);
   },
   // 停在「多一下」「大招」標籤、扣環上寫的
   aaInfo(k) {
-    const A = CFG.FINISH.aa, li = L => L.map(t => `<li>${t}</li>`).join(''), part = A.part === 0.5 ? '一半' : pctT(A.part);
+    const A = CFG.FINISH.aa, li = L => L.map(t => `<li>${t}</li>`).join(''), part = A.part === 0.5 ? '一半' : ' ' + pctT(A.part);
     return infoHTML(AA_NAME[k], '連放', k === 1 ? li([`同一招連著排，第 2 張多打一下，傷害${part}`, '再接 1 張同一招 → 第 3 張變大招']) : li([`第 3 張範圍大 ${pctT(A.big)}、把怪打暈 ${A.stun} 秒`, '第 4 張重新算']));
   },
   // 停在收尾牌子上：這一串的牌都框起來
