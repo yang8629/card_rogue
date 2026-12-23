@@ -9,7 +9,7 @@
 <style>
   /* 樣式：墓穴（暖褐色的底、斜角的框 clip-path、亮色的邊）；牌是真的卡片（js/card_art.js 畫圖） */
   * { box-sizing: border-box; }
-  :root { --cut: 14px; --bg1: #31261d; --bg2: #1c150f; --line: #5a4939; --txt: #f5efe9; --dim: #9e9287; --gold: #ffd84d; --accent: #e6b450; --blood: #c8303a; }   /* accent：一般強調（框、焦點）；blood：最主要的按鈕、危險 */
+  :root { --cut: 14px; --bg1: #31261d; --bg2: #1c150f; --line: #6e5b4a; --txt: #f5efe9; --dim: #9e9287; --gold: #ffd84d; --accent: #e6b450; --blood: #c8303a; }   /* accent：一般強調（框、焦點）；blood：最主要的按鈕、危險 */
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0a07; color: var(--txt); font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif; user-select: none; }
   #cv { position: fixed; inset: 0; cursor: none; }
   .screen { position: fixed; inset: 0; display: none; overflow: auto; padding: 28px; background: radial-gradient(ellipse at 50% 40%, rgba(60,45,32, 0.35), rgba(9,6,5, 0.85)); }
@@ -27,11 +27,11 @@
   .btn.main, #go { font-family: "Noto Serif TC", serif; background: linear-gradient(180deg, #d8463c, #7a1418); box-shadow: inset 0 0 0 2px #f0a070, 0 0 24px #c8303a55; font-size: 20px; padding: 14px 30px; }
   .ghost { background: transparent; box-shadow: inset 0 0 0 2px #6e5b4a; font-weight: 700; padding: 8px 18px; color: #cbbeb3; }
   .ghost.on { box-shadow: inset 0 0 0 2px var(--gold); color: var(--gold); }
-  input { font: inherit; font-weight: 700; color: #fff; background: #1d1610; border: 0; box-shadow: inset 0 0 0 2px #605041; padding: 12px 14px; outline: none; --cut: 8px;
+  input { font: inherit; font-weight: 700; color: #fff; background: #1d1610; border: 0; box-shadow: inset 0 0 0 2px #6e5b4a; padding: 12px 14px; outline: none; --cut: 8px;
     clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
   input:focus { box-shadow: inset 0 0 0 2px var(--accent); }
   .key { display: inline-block; min-width: 26px; padding: 3px 7px; margin: 0 2px; text-align: center; font-size: 13px; font-weight: 900; color: #fff;
-    background: linear-gradient(180deg, #564637, #3c2f24); border-radius: 5px; box-shadow: 0 3px 0 #1c150f, inset 0 0 0 1px #836e5c; }
+    background: linear-gradient(180deg, #564637, #3c2f24);  box-shadow: 0 3px 0 #1c150f, inset 0 0 0 1px #6e5b4a; }
 
   /* ---------- 選單 ---------- */
   #menu { align-items: center; justify-content: center; }
@@ -77,7 +77,7 @@
   .m-foot { left: 0; right: 0; top: 788px; display: flex; gap: 16px; justify-content: center; } .m-foot .btn { min-width: 130px; }
   #lobby { background: radial-gradient(ellipse 900px 700px at 36% 40%, #2c1f15 0%, #140e0a 55%, #0a0705 100%); }
   .l-head { left: 40px; top: 26px; display: flex; gap: 18px; align-items: baseline; } .l-head h2 { margin: 0; font-family: "Noto Serif TC", serif; font-size: 40px; letter-spacing: 6px; color: #f3e6cc; }
-  #roomCode { font-size: 16px; color: #9e9287; } #roomCode b { font-size: 26px; color: #f3e6cc; letter-spacing: 6px; margin-left: 6px; }
+  #roomCode { font-size: 16px; color: #9e9287; } #roomCode b { font-size: 28px; color: #f3e6cc; letter-spacing: 6px; margin-left: 6px; }
   #roomCode .copy { margin-left: 10px; padding: 4px 10px; font-size: 13px; --cut: 6px; vertical-align: 4px; min-width: 64px; }   /* 一般按鈕的小尺寸 */
   #netStatus { font-size: 13px; color: #9e9287; }
   .l-boss { right: 40px; top: 34px; font-size: 16px; color: #9e9287; } .l-boss b { font-family: "Noto Serif TC", serif; font-size: 24px; color: #f3e6cc; margin-left: 6px; }   /* 開局就公開這層的王 */
@@ -111,21 +111,21 @@
   .cs-pool { font-size: 14px; color: #9e9287; } .cs-pool b { font-size: 16px; color: #f3e6cc; }
   .l-foot { left: 40px; right: 40px; top: 812px; display: flex; justify-content: space-between; align-items: center; }
   #team { display: flex; gap: 10px; }
-  .mate { width: 220px; padding: 10px 14px; background: linear-gradient(180deg, #31261d, #1c150f); box-shadow: inset 4px 0 0 var(--mc), inset 0 0 0 1px #473b30; }   /* 左邊色條＝玩家顏色 */
+  .mate { width: 220px; padding: 10px 14px; background: linear-gradient(180deg, #31261d, #1c150f); box-shadow: inset 4px 0 0 var(--mc), inset 0 0 0 1px #4a3e32; }   /* 左邊色條＝玩家顏色 */
   .mate b { color: var(--mc); } .mate span { margin-left: 8px; color: #f3e6cc; } .mate i { display: block; margin-top: 2px; font-size: 12px; font-style: normal; color: #9e9287; } .mate i.ok { color: #6bff8f; }
   .mate.wait { width: 170px; height: 58px; display: flex; align-items: center; justify-content: center; color: #6e5b4a; background: none; box-shadow: inset 0 0 0 2px #2e251d; }
   .l-foot .btn.main { min-width: 200px; font-size: 24px; }
   #code { text-transform: uppercase; letter-spacing: 6px; }
   #menuMsg { color: #ff8098; min-height: 1.2em; font-weight: 700; }
   /* 左上角的設定按鈕（選單、遊戲裡都在）；設定畫面蓋在最上面 */
-  #setBtn { position: fixed; left: 14px; top: 12px; z-index: 30; padding: 6px 12px; font-size: 12px; font-weight: 700; background: rgba(24,18,13, 0.85); border: 1px solid #77604d; color: #dacdc2; cursor: pointer; }
+  #setBtn { position: fixed; left: 14px; top: 12px; z-index: 30; padding: 6px 12px; font-size: 12px; font-weight: 700; background: rgba(24,18,13, 0.85); border: 1px solid #6e5b4a; color: #dacdc2; cursor: pointer; }
   #setBtn:hover { color: #fff; border-color: var(--accent); }
   #settings { display: none; position: fixed; inset: 0; z-index: 50; align-items: center; justify-content: center; background: rgba(6,4,3, 0.8); backdrop-filter: blur(4px); }
   #settings.on { display: flex; }
   #codex { display: none; position: fixed; inset: 0; z-index: 48; align-items: center; justify-content: center; background: rgba(6,4,3, 0.85); }
   #codex.on { display: flex; }
   .codex-box { width: min(1500px, 94vw); height: 88vh; display: flex; flex-direction: column; gap: 14px; padding: 20px 26px; background: linear-gradient(180deg, #31261d, #1c150f); box-shadow: inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c, 0 20px 50px #000c; }
-  .codex-top { display: flex; align-items: center; gap: 18px; } .codex-top h2 { margin: 0; font-family: "Noto Serif TC", serif; font-size: 26px; letter-spacing: 6px; color: #f3e6cc; }
+  .codex-top { display: flex; align-items: center; gap: 18px; } .codex-top h2 { margin: 0; font-family: "Noto Serif TC", serif; font-size: 28px; letter-spacing: 6px; color: #f3e6cc; }
   .codex-tabs { flex: 1; min-width: 0; display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 4px; }   /* 角色多了左右捲；遺物分頁在外面、固定最右 */
   .cx-av, .cx-tab { flex: none; padding: 0; background: none; box-shadow: none; clip-path: none; color: #9e9287; }
   .cx-av { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; } .cx-av.on { color: #f3e6cc; }
@@ -143,13 +143,13 @@
   .set-box h2 { margin: 0; text-align: center; font-family: "Noto Serif TC", serif; font-size: 28px; letter-spacing: 8px; color: #f3e6cc; }
   .set-box .sep { width: 100%; height: 2px; margin: 2px 0; border: 0; background: #16100c; box-shadow: 0 1px 0 #4a3e32; } .btn.quit { background: #1c150f; box-shadow: inset 0 0 0 2px #7a1418; color: #ece0d6; }   /* 結束這局：分隔線下面、暗紅框 */
   .set-row { display: flex; justify-content: space-between; align-items: center; font-size: 16px; font-weight: 700; color: #dacdc2; }
-  .set-opts { display: flex; gap: 6px; } .set-opts button { min-width: 64px; padding: 6px 12px; font-weight: 900; background: #1c150f; border: 1px solid #5a4734; color: var(--dim); cursor: pointer; }
+  .set-opts { display: flex; gap: 6px; } .set-opts button { min-width: 64px; padding: 6px 12px; font-weight: 900; background: #1c150f; border: 1px solid #6e5b4a; color: var(--dim); cursor: pointer; }
   .set-opts button.on { background: var(--gold); border-color: var(--gold); color: #0d0a07; }
   .set-box .ghost { align-self: center; min-width: 140px; }
 
   /* ---------- 大廳（選角色） ---------- */
   .card .c-dmg.up { background: #ffd84d; }
-  .card .c-why { font-size: 10px; font-weight: 700; color: #ffd84d; white-space: nowrap; margin-right: auto; margin-left: 5px; }   /* 數字跟說明不一樣的原因：底數＋連擊、最後一張… */
+  .card .c-why { font-size: 11px; font-weight: 700; color: #ffd84d; white-space: nowrap; margin-right: auto; margin-left: 5px; }   /* 數字跟說明不一樣的原因：底數＋連擊、最後一張… */
   .bar { display: flex; gap: 12px; justify-content: flex-end; align-items: center; }
 
   /* ---------- 結算 ---------- */
@@ -158,7 +158,7 @@
   #resTitle { font-family: "Noto Serif TC", serif; font-size: 72px; font-weight: 900; letter-spacing: 16px; text-align: center; color: #f3e6cc; }
   #resSub { font-size: 16px; color: #ece0d6; text-align: center; }
   #resTable { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
-  .rp { --cut: 10px; box-sizing: border-box; width: 380px; padding: 18px 18px 16px; display: grid; gap: 6px; background: linear-gradient(180deg, #31261d, #1c150f); box-shadow: inset 0 4px 0 var(--mc), inset 0 0 0 1px #473b30, inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c;
+  .rp { --cut: 10px; box-sizing: border-box; width: 380px; padding: 18px 18px 16px; display: grid; gap: 6px; background: linear-gradient(180deg, #31261d, #1c150f); box-shadow: inset 0 4px 0 var(--mc), inset 0 0 0 1px #4a3e32, inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c;
     clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut)); }   /* 四個角一樣切；玩家顏色那條左右對稱 */
   .rp .nm { font-family: "Noto Serif TC", serif; font-size: 20px; font-weight: 900; color: #f3e6cc; } .rp .nm small { color: var(--dim); font-size: 13px; margin-left: 6px; }
   .rp .big { font-size: 40px; font-weight: 900; color: #f3e6cc; } .rp .big small { font-size: 13px; color: var(--dim); margin-left: 4px; }
@@ -171,7 +171,7 @@
   @media (max-height: 760px) { #result { gap: 12px; } #resTitle { font-size: 48px; line-height: 1.2; } }
   @media (max-height: 640px) {   /* 矮視窗：名字和傷害放同一行、行距縮小，10 張牌、4 個人都放得下 */
     #result { gap: 8px; } #resTitle { font-size: 40px; line-height: 1.1; } #resSub { font-size: 14px; }
-    .rp { grid-template-columns: 1fr auto; padding: 12px 18px 10px; gap: 2px 8px; align-content: start; } .rp > * { grid-column: 1 / -1; } .rp .nm { grid-column: 1; align-self: center; white-space: nowrap; font-size: 17px; } .rp .big { grid-column: 2; font-size: 28px; line-height: 1.2; }
+    .rp { grid-template-columns: 1fr auto; padding: 12px 18px 10px; gap: 2px 8px; align-content: start; } .rp > * { grid-column: 1 / -1; } .rp .nm { grid-column: 1; align-self: center; white-space: nowrap; font-size: 18px; } .rp .big { grid-column: 2; font-size: 28px; line-height: 1.2; }
     .rp .ln { line-height: 18px; } .res-note { font-size: 11px; } #result .btn { padding-top: 8px; padding-bottom: 8px; }
   }
 
@@ -182,7 +182,7 @@
     clip-path: polygon(0 var(--cut), var(--s) var(--cut), var(--s) calc(var(--s) * 2), calc(var(--s) * 2) calc(var(--s) * 2), calc(var(--s) * 2) var(--s), var(--cut) var(--s), var(--cut) 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% calc(100% - var(--cut)), calc(100% - var(--s)) calc(100% - var(--cut)), calc(100% - var(--s)) calc(100% - var(--s) * 2), calc(100% - var(--s) * 2) calc(100% - var(--s) * 2), calc(100% - var(--s) * 2) calc(100% - var(--s)), calc(100% - var(--cut)) calc(100% - var(--s)), calc(100% - var(--cut)) 100%, 4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px)); transition: transform 0.12s; }
   .card.rc { box-shadow: inset 0 0 0 2px var(--gold), inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c; }
   .card .c-top { display: flex; justify-content: space-between; align-items: center; }
-  .card .c-dmg { min-width: 30px; height: 24px; padding: 0 6px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 900; color: #0d0a07;
+  .card .c-dmg { min-width: 30px; height: 24px; padding: 0 6px; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 900; color: #0d0a07;
     background: #f3e6cc; box-shadow: inset 0 -2px 0 #9e9287; }
   .card .c-shape { font-size: 11px; font-weight: 900; color: #9e9287; letter-spacing: 1px; }
   /* 牌圖 54×36 格放大整數倍（--ak：大牌 3、其他 2），外面一圈凹進去的框（上左暗、下右亮） */
@@ -196,21 +196,21 @@
   .fuse-how ol { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.7; color: #eee; }
   .fuse-how small { display: block; flex-basis: 100%; }
   .fuse-how { flex-wrap: wrap; } .fuse-how small { font-size: 12px; color: #bbb; }
-  .card .c-var { display: inline-block; margin-left: 5px; padding: 0 4px; font-size: 10px; letter-spacing: 0; vertical-align: middle; color: #1a110a; background: #d8ccb4; border-radius: 3px; }
+  .card .c-var { display: inline-block; margin-left: 5px; padding: 0 4px; font-size: 11px; letter-spacing: 0; vertical-align: middle; color: #1a110a; background: #d8ccb4;  }
   .card .c-tr { display: flex; flex-wrap: nowrap; gap: 4px; justify-content: center; min-height: 20px; } .card .tr.more { --tc: #9e9287; padding: 1px 5px; }
   .card .c-up { font-style: normal; font-size: .62em; color: #ff8a3d; margin-left: 2px; }   /* 有加成：算式寫在說明框 */
   .card .c-foot { display: flex; align-items: center; gap: 3px; height: 16px; margin-top: auto; } .card .c-foot .cg { width: 16px; height: 16px; image-rendering: pixelated; } .card.l .c-foot { display: none; }   /* 牌腳；大卡沒東西放，留給兩行說明（牌高才會都是 284）、遺物影響、這間限定 */
   .card .cf { width: 12px; height: 12px; font-style: normal; font-size: 9px; font-weight: 900; line-height: 12px; text-align: center; color: #0d0a07; background: #f3e6cc; }
-  .card .tr { display: inline-flex; align-items: center; gap: 2px; padding: 1px 6px 1px 3px; font-size: 11px; font-weight: 900; color: var(--tc); background: rgba(17,12,9, 0.7); box-shadow: inset 0 0 0 1px var(--tc); border-radius: 3px; }
+  .card .tr { display: inline-flex; align-items: center; gap: 2px; padding: 1px 6px 1px 3px; font-size: 11px; font-weight: 900; color: var(--tc); background: rgba(17,12,9, 0.7); box-shadow: inset 0 0 0 1px var(--tc);  }
   .card .tr img { width: 16px; height: 16px; image-rendering: pixelated; }
   .card .c-desc { display: none; font-size: 11px; color: #cabdb2; line-height: 1.45; }
   .card.l { --ak: 3; width: 192px; min-height: 284px; padding: 9px; gap: 7px; } .card.l .c-name { font-size: 24px; } .card.l .c-feel { display: block; } .card.l .c-dmg { font-size: 18px; height: 28px; }
   .card.s { width: 136px; padding: 5px; gap: 3px; --cut: 9px; } .card.s .c-name { font-size: 14px; letter-spacing: 1px; } .card.s .c-shape { display: none; } .card.s .c-dmg { font-size: 12px; height: 19px; min-width: 24px; }
-  .card.s .tr { font-size: 10px; padding: 0 4px 0 2px; } .card.s .tr img { width: 16px; height: 16px; }
+  .card.s .tr { font-size: 11px; padding: 0 4px 0 2px; } .card.s .tr img { width: 16px; height: 16px; }
   /* 面板右邊的牌組：說明直接寫在牌上 */
   .card.h { width: 100%; padding: 6px; gap: 4px; --cut: 9px; }
   .card.h .c-name { font-size: 16px; letter-spacing: 1px; } .card.h .c-dmg { font-size: 13px; height: 21px; }
-  .card.h .tr { font-size: 10px; padding: 0 4px 0 2px; } .card.h .tr img { width: 16px; height: 16px; }
+  .card.h .tr { font-size: 11px; padding: 0 4px 0 2px; } .card.h .tr img { width: 16px; height: 16px; }
   .card, .card.h, .card.l { padding-left: 13px; padding-right: 13px; } .card.s { padding-left: 10px; padding-right: 10px; }
   .card[data-pick], .card[data-buy], .card.pickable, .slot .card[data-card] { cursor: pointer; }
   .pick:hover > .card[data-pick], .ware:hover > .card[data-buy]:not(.dis), .slotw:hover > .card.pickable { transform: translateY(-6px);   /* 看外層的滑過：牌上移後滑鼠還在外層裡，不會停在邊緣一直上下跳 */
@@ -221,7 +221,7 @@
   .card .c-tag { position: absolute; top: 34%; left: 50%; transform: translate(-50%, -50%); padding: 6px 12px; font-size: 20px; font-weight: 900; color: #0d0a07; background: var(--gold); text-align: center; line-height: 1.2; }
   .card .c-tag.warn { font-size: 13px; background: #ff5470; color: #fff; }
   #tip { position: fixed; display: none; z-index: 20; max-width: 280px; padding: 8px 12px; font-size: 13px; line-height: 1.5; color: #f5efe9; pointer-events: none;
-    background: rgba(24,18,13, 0.96); box-shadow: inset 0 0 0 1px #836e5c, 0 6px 20px #000a; }
+    background: rgba(24,18,13, 0.96); box-shadow: inset 0 0 0 1px #6e5b4a, 0 6px 20px #000a; }
 
   /* ---------- 整理牌組的畫面（room_ui.js） ---------- */
   #panel { display: none; position: fixed; inset: 0; z-index: 10; flex-direction: column; align-items: center;
@@ -229,7 +229,7 @@
   .ov-top { width: 100%; padding: 22px 28px 0; text-align: center; position: relative; }
   .ov-title { font-family: "Noto Serif TC", serif; font-size: 40px; font-weight: 900; letter-spacing: 8px; color: #f3e6cc; }   /* 面板標題一律骨白宋體 */
   .ov-title::after { content: ''; display: block; width: 220px; height: 2px; margin: 6px auto 0; background: #4a3e32; }
-  .ov-sub { color: #cbbeb3; font-size: 15px; margin-top: 6px; min-height: 1.3em; }
+  .ov-sub { color: #cbbeb3; font-size: 16px; margin-top: 6px; min-height: 1.3em; }
   .ov-info { position: absolute; right: 28px; top: 22px; display: flex; gap: 18px; align-items: center; font-size: 14px; color: var(--dim); font-weight: 700; }
   .ov-info .gold { color: var(--gold); font-size: 22px; font-weight: 900; }
   .ov-stage { flex: 1; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 22px; padding: 10px 24px; min-height: 0; overflow-y: auto; }
@@ -237,8 +237,8 @@
   .ov-body { flex: 1; min-height: 0; width: 100%; display: grid; grid-template-columns: minmax(640px, 48fr) minmax(0, 52fr); margin-top: 14px; }   /* 左邊至少放得下三張 192 的大卡 */
   .ov-body > .ov-stage { width: auto; padding: 10px 16px; }
   .ov-body .picks { gap: 16px; } .ov-body .relic.big { width: clamp(160px, 12.5vw, 240px); }
-  .ov-bag { min-height: 0; display: flex; flex-direction: column; padding: 16px 22px 12px; background: linear-gradient(180deg, #241b13, #17110c); box-shadow: inset 1px 0 0 #5a4734, -12px 0 30px #0009; }
-  .hand-title { font-size: 13px; color: #cbbeb3; font-weight: 700; margin-bottom: 8px; text-align: center; } .hand-title b { color: #fff; font-size: 17px; }
+  .ov-bag { min-height: 0; display: flex; flex-direction: column; padding: 16px 22px 12px; background: linear-gradient(180deg, #241b13, #17110c); box-shadow: inset 1px 0 0 #6e5b4a, -12px 0 30px #0009; }
+  .hand-title { font-size: 13px; color: #cbbeb3; font-weight: 700; margin-bottom: 8px; text-align: center; } .hand-title b { color: #fff; font-size: 18px; }
   .hand-title .hint { color: var(--gold); margin-left: 14px; } .hand-title .tip { margin-left: 14px; font-weight: 400; color: #9e9287; } .hand-title .tip b { color: #ece0d6; font-size: 13px; }
   /* 寶石欄（牌組下面、說明框上面）：一顆 32×32、間距 6、一排放不下左右捲；最右邊敲碎台 */
   .gem-bar { flex: none; display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 4px 6px; } .gem-bar.hov { box-shadow: 0 0 0 2px #ffd84d; }
@@ -253,28 +253,28 @@
   .relic-bar { flex: none; display: flex; align-items: center; gap: 10px; margin-top: 6px; padding: 4px 6px; } .relic-bar .gb-t { flex: none; font-size: 12px; color: #f3e6cc; }
   .relic-bar .rb-list { flex: 1; min-width: 0; display: flex; gap: 8px; align-items: center; overflow-x: auto; padding: 3px 3px 5px; min-height: 48px; } .relic-bar .rb-list::-webkit-scrollbar { height: 3px; } .relic-bar .rb-list::-webkit-scrollbar-thumb { background: #f3e6cc; } .relic-bar .dim { font-size: 12px; }
   .r48 { flex: none; position: relative; width: 48px; height: 48px; background: linear-gradient(160deg, #31261d, #1c150f); cursor: help; } .r48 img { width: 48px; height: 48px; image-rendering: pixelated; display: block; }
-  .r48::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 -3px 0 var(--rc), inset 0 0 0 1px #473b30; pointer-events: none; }   /* 邊和色條蓋在圖上面（圖有自己的底色） */
-  .r48.new { box-shadow: 0 0 0 2px #ffd84d; } .rb-div { flex: none; width: 1px; height: 32px; background: #3a2e24; margin: 0 4px; }
+  .r48::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 -3px 0 var(--rc), inset 0 0 0 1px #4a3e32; pointer-events: none; }   /* 邊和色條蓋在圖上面（圖有自己的底色） */
+  .r48.new { box-shadow: 0 0 0 2px #ffd84d; } .rb-div { flex: none; width: 1px; height: 32px; background: #4a3e32; margin: 0 4px; }
   /* 數值面板（Tab 牌組畫面左邊） */
   .ov-stage:has(> .bag.top) { justify-content: flex-start; }   /* 數值面板靠上；左右照 .bag 置中 */
-  .st-panel { --cut: 10px; width: 400px; box-sizing: border-box; padding: 16px 20px 14px; background: linear-gradient(160deg, #31261d, #1c150f); box-shadow: inset 0 0 0 1px #473b30, inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c; clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut)); }
-  .st-head { display: flex; align-items: center; gap: 12px; padding-bottom: 10px; margin-bottom: 6px; box-shadow: 0 1px 0 #3a2e24; } .st-head canvas { width: 48px; height: 48px; background: #1e1813; box-shadow: inset 0 0 0 1px #4a3e32; }
+  .st-panel { --cut: 10px; width: 400px; box-sizing: border-box; padding: 16px 20px 14px; background: linear-gradient(160deg, #31261d, #1c150f); box-shadow: inset 0 0 0 1px #4a3e32, inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c; clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut)); }
+  .st-head { display: flex; align-items: center; gap: 12px; padding-bottom: 10px; margin-bottom: 6px; box-shadow: 0 1px 0 #4a3e32; } .st-head canvas { width: 48px; height: 48px; background: #1e1813; box-shadow: inset 0 0 0 1px #4a3e32; }
   .st-head b { font-family: "Noto Serif TC", serif; font-weight: 900; font-size: 20px; color: #f3e6cc; } .st-head small { font-size: 13px; font-weight: 700; color: #9e9287; margin-left: 8px; }
-  .st-g { padding: 5px 0; box-shadow: 0 1px 0 #3a2e24; } .st-g:last-child { box-shadow: none; }
+  .st-g { padding: 5px 0; box-shadow: 0 1px 0 #4a3e32; } .st-g:last-child { box-shadow: none; }
   .st-r { display: flex; align-items: center; gap: 10px; height: 26px; font-size: 14px; color: #ece0d6; } .st-r img { width: 16px; height: 16px; image-rendering: pixelated; flex: none; }
   .st-r span { flex: 1; } .st-r em { font-style: normal; font-weight: 900; font-size: 16px; color: #9e9287; font-variant-numeric: tabular-nums; }
-  .st-r.up em { color: #f3e6cc; } .st-r.up em::after { content: '▲'; color: #ff8a3d; font-size: 10px; margin-left: 3px; vertical-align: 3px; }
+  .st-r.up em { color: #f3e6cc; } .st-r.up em::after { content: '▲'; color: #ff8a3d; font-size: 11px; margin-left: 3px; vertical-align: 3px; }
   .st-r.prev { box-shadow: inset 0 0 0 1px #ffd84d; margin: 0 -6px; padding: 0 6px; } .st-r.prev em { color: #ff8a3d; } .st-r.prev em .old { font-style: normal; color: #9e9287; }
   .st-c { display: flex; align-items: center; gap: 10px; min-height: 24px; font-size: 13px; color: #ece0d6; } .st-c img { width: 16px; height: 16px; image-rendering: pixelated; flex: none; } .st-t { font-size: 12px; color: #f3e6cc; margin: 2px 0; }
   .st-note { margin-top: 4px; font-size: 13px; color: #ff8a3d; }
   .gemslab { display: flex; cursor: pointer; padding: 16px 0; --cut: 10px; } .gemslab:hover { box-shadow: inset 0 0 0 2px #9F7F63; }   /* 精英的寶石：一整塊，滑鼠停著整塊銅框（不是金框） */
-  .gemslab .gs { width: 168px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px 14px; text-align: center; } .gemslab .gs + .gs { border-left: 1px solid #3A2E24; }
+  .gemslab .gs { width: 168px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px 14px; text-align: center; } .gemslab .gs + .gs { border-left: 1px solid #4a3e32; }
   .gemslab .gs i { display: grid; place-items: center; width: 76px; height: 76px; background: #16100c; box-shadow: inset 2px 2px 0 #0a0705, inset -2px -2px 0 #4a3e32; } .gemslab .gs img { image-rendering: pixelated; display: block; }
   .gemslab .gs b { font-family: "Noto Serif TC", serif; font-size: 20px; font-weight: 900; color: #f3e6cc; letter-spacing: 2px; } .gemslab .gs span { font-size: 12px; color: #9e9287; line-height: 1.4; }
   .gem-in { position: fixed; z-index: 1001; pointer-events: none; transform: translateX(-50%); font-size: 12px; font-weight: 900; color: #0d0a07; background: #f3e6cc; padding: 0 8px; height: 18px; line-height: 18px; }   /* 寶石自動嵌進孔：那張牌上方 0.8 秒 */
   .gem-fly { position: fixed; z-index: 1000; pointer-events: none; image-rendering: pixelated; transition: left .2s ease-out, top .2s ease-out, width .2s, height .2s; }   /* 飛回寶石欄、飛回原位 */
   .gem-bit { position: fixed; z-index: 1000; width: 6px; height: 6px; pointer-events: none; box-shadow: 0 0 0 1px #0a0705; transition: transform .35s steps(4), opacity .35s steps(4); }   /* 敲碎的碎塊 */
-  .diff .gpair { display: inline-flex; align-items: center; gap: 6px; } .diff .gpair img { width: 32px; height: 32px; image-rendering: pixelated; } .diff .gpair b { font-size: 15px; color: #f3e6cc; } .diff .gpair img:nth-of-type(3) { margin-right: 6px; }   /* 合成預覽：一排三顆 32×32，＋ → 骨白 15px */
+  .diff .gpair { display: inline-flex; align-items: center; gap: 6px; } .diff .gpair img { width: 32px; height: 32px; image-rendering: pixelated; } .diff .gpair b { font-size: 16px; color: #f3e6cc; } .diff .gpair img:nth-of-type(3) { margin-right: 6px; }   /* 合成預覽：一排三顆 32×32，＋ → 骨白 15px */
   /* 步驟 5：升級三選一的類型小標、寶石／強化／牌的大卡、強化選牌、商店的商品格、賣寶石 */
   .picks .pick { position: relative; } .picks.lvl .pick { cursor: pointer; }
   .pick .ttag { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); z-index: 3; padding: 0 8px; font-size: 12px; font-weight: 900; font-style: normal; line-height: 18px; color: #0d0a07; background: #f3e6cc; white-space: nowrap; }
@@ -290,14 +290,14 @@
   .good .by { position: absolute; left: 6px; top: 6px; width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 1px #0a0705; }   /* 別人賣的寶石：誰賣的 */
   .sell-zone { display: flex; align-items: center; gap: 10px; width: 200px; height: 56px; box-sizing: border-box; padding: 0 12px; border: 1px dashed rgba(243,230,204,.5); font-size: 13px; color: #cbbeb3; } .sell-zone img { width: 24px; height: 24px; image-rendering: pixelated; }
   .mine-row { display: flex; gap: 16px; align-items: flex-start; } .shop-ops.col { flex-direction: column; align-items: stretch; gap: 10px; } .shop-ops.col .sell-zone { width: 150px; height: 88px; flex-direction: column; justify-content: center; text-align: center; gap: 4px; padding: 0 8px; }
-  .ov-stage:has(.shop-mine) { gap: 10px; justify-content: flex-start; } .ov-stage:has(.shop-mine) .ware { gap: 2px; } .ov-stage:has(.shop-mine) .price { font-size: 15px; } .ov-stage:has(.shop-mine) .shelf .ware { gap: 4px; }   /* 商店：整頁放得下（賣寶石要拖得到） */
+  .ov-stage:has(.shop-mine) { gap: 10px; justify-content: flex-start; } .ov-stage:has(.shop-mine) .ware { gap: 2px; } .ov-stage:has(.shop-mine) .price { font-size: 16px; } .ov-stage:has(.shop-mine) .shelf .ware { gap: 4px; }   /* 商店：整頁放得下（賣寶石要拖得到） */
   .sell-zone.hov { border: 1px solid #ffd84d; color: #f3e6cc; }
-  .gtag { display: inline-block; padding: 1px 6px; font-size: 11px; font-weight: 900; color: var(--tc); background: rgba(17,12,9, 0.7); box-shadow: inset 0 0 0 1px var(--tc); border-radius: 3px; }
+  .gtag { display: inline-block; padding: 1px 6px; font-size: 11px; font-weight: 900; color: var(--tc); background: rgba(17,12,9, 0.7); box-shadow: inset 0 0 0 1px var(--tc);  }
   /* 左邊的東西（三選一、遺物、商店、休息…）的說明：浮在那一個的正上方，尖角指著它 */
   #ltip { position: fixed; z-index: 30; width: 320px; box-sizing: border-box; padding: 12px 16px; font-size: 14px; line-height: 1.7; color: #ece0d6; background: #1e1813; box-shadow: 0 0 0 2px #f3e6cc, 0 0 0 3px #0a0705, 0 10px 24px #000a; pointer-events: none; }
   #ltip::after { content: ''; position: absolute; left: var(--nx); bottom: -12px; width: 20px; height: 10px; margin-left: -10px; background: #f3e6cc; clip-path: polygon(0 0, 100% 0, 50% 100%); }
   #ltip.under::after { bottom: auto; top: -12px; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
-  .hand-info .gtag { align-self: center; padding: 1px 6px; font-size: 11px; font-weight: 900; color: var(--tc); background: rgba(17,12,9, 0.7); box-shadow: inset 0 0 0 1px var(--tc); border-radius: 3px; }   /* 寶石類別小標（跟牌上特性小標同一種） */
+  .hand-info .gtag { align-self: center; padding: 1px 6px; font-size: 11px; font-weight: 900; color: var(--tc); background: rgba(17,12,9, 0.7); box-shadow: inset 0 0 0 1px var(--tc);  }   /* 寶石類別小標（跟牌上特性小標同一種） */
   .gem-bar + .hand-info { margin-top: 10px; }
   .info-slot { flex: 1 1 0; min-height: 48px; margin-top: 22px; } .info-slot > .hand-info { margin-top: 0; }   /* 說明框的位置佔掉剩下的高度、不看內容：滑過換說明不會擠牌組那排（擠了會冒捲動條、整排跟著動） */
   .hand-info { flex: none; margin-top: 22px; padding: 12px 16px; font-size: 14px; line-height: 1.7; color: #ece0d6; background: #1e1813; box-shadow: inset 2px 2px 0 #16100c, inset -2px -2px 0 #4a3e32; }   /* 牌的說明：牌組正下方、不跟著捲 */
@@ -335,7 +335,7 @@
   /* 串框：左鍵排下面一塊凹石板，一串一格、一行 3 格，最底下一句固定的小字 */
   .finbox { flex: none; margin: 0 0 14px; padding: 6px 12px 7px; background: #1e1813; box-shadow: inset 2px 2px 0 #16100c, inset -2px -2px 0 #4a3e32; }
   .fgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); grid-auto-rows: 28px; gap: 0 10px; } .finbox > small { display: block; font-size: 12px; line-height: 16px; color: #9e9287; }
-  .fbc { display: flex; align-items: center; min-width: 0; font-size: 15px; font-weight: 900; color: #f3e6cc; white-space: pre; } .fbc::before { content: ''; flex: none; width: 4px; height: 18px; margin-right: 9px; background: var(--cc); box-shadow: 0 0 0 1px #0a0705; }
+  .fbc { display: flex; align-items: center; min-width: 0; font-size: 16px; font-weight: 900; color: #f3e6cc; white-space: pre; } .fbc::before { content: ''; flex: none; width: 4px; height: 18px; margin-right: 9px; background: var(--cc); box-shadow: 0 0 0 1px #0a0705; }
   .fbc i { margin: 0 3px 0 6px; font-style: normal; color: #ff8a3d; } .fbc .bi { width: 16px; height: 16px; margin-right: 2px; } .fbc .bi.new { outline: 1px dashed #ff8a3d; outline-offset: 1px; }
   .fbc.up { color: #ff8a3d; } .fbc.dn { color: #9e9287; } .fbc.none { font-size: 13px; font-weight: 500; color: #9e9287; } .fbc.none::before { display: none; }
   /* 牌底下 */
@@ -353,7 +353,7 @@
   .brow[data-zone="left"] { margin-bottom: 14px; }
   .bslot { display: flex; flex: none; }
   .bcards { position: relative; display: flex; flex-wrap: wrap; row-gap: 10px; align-items: flex-start; }
-  .brow.bbag { padding: 8px; box-shadow: inset 0 0 0 1px #3a2e24; background: repeating-linear-gradient(135deg, #00000000 0 6px, #0d0a0740 6px 12px); }
+  .brow.bbag { padding: 8px; box-shadow: inset 0 0 0 1px #4a3e32; background: repeating-linear-gradient(135deg, #00000000 0 6px, #0d0a0740 6px 12px); }
   .brow.bbag .bcards { gap: 8px; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; scrollbar-color: #f3e6cc #0000; }
   .brow.bbag .empty { font-size: 12px; color: #9e9287; padding: 52px 0; }
   .rb-line { display: flex; gap: 18px; align-items: flex-start; } .rb-line > .rcol { flex: none; } .rb-line > .bcol { flex: 1; min-width: 0; }
@@ -368,13 +368,13 @@
   .bc .top { display: flex; justify-content: space-between; align-items: center; height: 16px; }
   .bc .dmg { min-width: 22px; height: 16px; padding: 0 4px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 900; color: #0d0a07; background: #f3e6cc; box-shadow: inset 0 -2px 0 #9e9287; }
   .bc .dmg .up { font-style: normal; font-size: 8px; color: #ff8a3d; }
-  .bc .trs { display: flex; align-items: center; gap: 2px; font-size: 10px; font-weight: 900; color: #9e9287; } .bc .trs img { width: 16px; height: 16px; }
+  .bc .trs { display: flex; align-items: center; gap: 2px; font-size: 11px; font-weight: 900; color: #9e9287; } .bc .trs img { width: 16px; height: 16px; }
   .bc .art { flex: none; width: 84px; height: 60px; margin: 3px auto 0; background-size: 108px 72px; background-position: -12px -9px; image-rendering: pixelated; box-shadow: -1px -1px 0 #16100c, 1px 1px 0 #4a3e32; }
   .bc.m .nm, .bc.r .nm { margin-top: 3px; font-size: 14px; line-height: 18px; letter-spacing: 1px; }
   .bc .eat { display: flex; justify-content: center; gap: 3px; height: 18px; margin-top: 3px; }
-  .bchip { position: relative; width: 24px; height: 18px; flex: none; background: #16100c; box-shadow: inset 1px 1px 0 #0a0705, inset -1px -1px 0 #3a2e24; }
+  .bchip { position: relative; width: 24px; height: 18px; flex: none; background: #16100c; box-shadow: inset 1px 1px 0 #0a0705, inset -1px -1px 0 #4a3e32; }
   .bchip img { position: absolute; left: 1px; top: 2px; width: 14px; height: 14px; }
-  .bchip b { position: absolute; right: 2px; bottom: 0; font-size: 10px; line-height: 12px; font-weight: 900; color: #f3e6cc; text-shadow: 1px 1px 0 #0a0705; }
+  .bchip b { position: absolute; right: 2px; bottom: 0; font-size: 11px; line-height: 12px; font-weight: 900; color: #f3e6cc; text-shadow: 1px 1px 0 #0a0705; }
   
   .bchip.new { box-shadow: inset 0 0 0 1px #ff8a3d; animation: bblink .6s steps(1) infinite alternate; }
   .bchip.gone img, .bchip.gone b { opacity: .3; } .bchip.gone::after { content: ''; position: absolute; left: 3px; right: 3px; top: 8px; height: 2px; background: #9e9287; transform: rotate(-30deg); }
@@ -388,7 +388,7 @@
     clip-path: polygon(var(--c) 0, calc(100% - var(--c)) 0, calc(100% - var(--c)) 2px, calc(100% - 2px) 2px, calc(100% - 2px) var(--c), 100% var(--c), 100% calc(100% - var(--c)), calc(100% - 2px) calc(100% - var(--c)), calc(100% - 2px) calc(100% - 2px), calc(100% - var(--c)) calc(100% - 2px), calc(100% - var(--c)) 100%, var(--c) 100%, var(--c) calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - var(--c)), 0 calc(100% - var(--c)), 0 var(--c), 2px var(--c), 2px 2px, var(--c) 2px); }
   .med img { width: 42px; height: 42px; }
   .bc.b .nm { margin-top: 4px; font-size: 13px; line-height: 16px; }
-  .bc.b .val { font-size: 10px; line-height: 14px; color: #ece0d6; text-align: center; white-space: nowrap; overflow: hidden; }
+  .bc.b .val { font-size: 11px; line-height: 14px; color: #ece0d6; text-align: center; white-space: nowrap; overflow: hidden; }
   .bc .give { position: relative; height: 16px; margin-top: 3px; display: flex; justify-content: space-between; align-items: center; padding: 0 1px; }
   .bc .give i { width: 6px; height: 10px; background: #ff8a3d; } .bc .give i.l { clip-path: polygon(100% 0, 0 50%, 100% 100%); } .bc .give i.r { clip-path: polygon(0 0, 100% 50%, 0 100%); margin-left: auto; }
   .bc .give span { position: absolute; inset: 0; text-align: center; font-size: 11px; line-height: 16px; color: #9e9287; white-space: nowrap; }
@@ -396,7 +396,7 @@
   /* 右鍵卡：右鍵排最前面、不能拖，2px 銅框 */
   .bc.r { cursor: default; box-shadow: inset 0 0 0 2px #9f7f63, inset 3px 3px 0 #4a3e32; }
   .bc .dmg img { width: 14px; height: 14px; margin-left: -2px; }
-  .bc.r .pin { font-size: 10px; color: #9e9287; }
+  .bc.r .pin { font-size: 11px; color: #9e9287; }
   .bj { position: relative; flex: none; width: 8px; height: 128px; }
   @keyframes bblink2 { from { opacity: 1; } to { opacity: .25; } }
   #bdrop { position: fixed; z-index: 59; display: none; width: 4px; background: #ffd84d; box-shadow: 0 0 0 1px #0a0705; pointer-events: none; }
@@ -439,7 +439,7 @@
   .slotw.drag { cursor: grab; } .slotw img { -webkit-user-drag: none; }
   /* 拿起來的那張：原位留一個虛線空位，牌本身浮在滑鼠上（.drag-ghost） */
   .slotw.lift > .card { opacity: 0.12; filter: grayscale(1); }
-  .slotw.lift::after { content: ''; position: absolute; left: 0; right: 0; top: 22px; bottom: 0; border: 2px dashed var(--gold); border-radius: 4px; box-shadow: inset 0 0 18px #ffd84d33; }
+  .slotw.lift::after { content: ''; position: absolute; left: 0; right: 0; top: 22px; bottom: 0; border: 2px dashed var(--gold);  box-shadow: inset 0 0 18px #ffd84d33; }
   .drag-ghost { position: fixed; z-index: 40; pointer-events: none; transform: rotate(-4deg) scale(1.08); filter: drop-shadow(0 16px 24px #000d) drop-shadow(0 0 12px #ffd84d88); }
   .drag-ghost > .card, .drag-ghost > .card.h { width: 100%; box-shadow: inset 0 0 0 3px var(--gold); }
   body.dragging, body.dragging * { cursor: grabbing !important; }
@@ -456,7 +456,7 @@
   .altar { display: flex; align-items: center; gap: 16px; }
   .slot { display: flex; flex-direction: column; align-items: center; gap: 8px; } .slot[data-aslot] .card[data-card] { cursor: grab; } .slot.hot { outline: 2px dashed #f3e6cc; outline-offset: 4px; }   /* 融合台：拖牌經過的那一格 */
   .s-label { font-size: 18px; font-weight: 900; color: #fff; text-align: center; letter-spacing: 2px; } .s-label small { display: block; font-size: 12px; color: var(--dim); letter-spacing: 0; font-weight: 700; }
-  .s-empty { width: 150px; height: 214px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 13px; color: var(--dim); border: 2px dashed #605041; }
+  .s-empty { width: 150px; height: 214px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 13px; color: var(--dim); border: 2px dashed #6e5b4a; }
   .s-empty.bad { color: #ff5470; border-color: #ff547088; font-size: 18px; font-weight: 900; }
   .slot.res .s-empty { font-size: 40px; color: #9e9287; }
   .fcols { display: flex; flex-direction: column; gap: 8px; margin-top: 30px; } .fcols.rc { width: 72px; font-size: 12px; color: #f3e6cc; text-align: center; }   /* 融合的接法：直排三顆 */
@@ -476,7 +476,7 @@
   .map .map-cv { position: absolute; left: 0; top: 0; }
   .map-wrap { display: flex; gap: 28px; align-items: flex-start; } .map-legend { width: 250px; display: flex; flex-direction: column; gap: 12px; }   /* 右邊圖例：名字＋會發生什麼 */
   .map-legend .lg { display: grid; grid-template-columns: 28px 1fr; column-gap: 10px; align-items: center; } .map-legend .lg > :first-child { grid-row: span 2; justify-self: center; }
-  .map-legend img { width: 28px; height: 28px; image-rendering: pixelated; } .map-legend b { font-family: "Noto Serif TC", serif; font-size: 15px; color: #f3e6cc; } .map-legend span { font-size: 12px; color: #9e9287; }
+  .map-legend img { width: 28px; height: 28px; image-rendering: pixelated; } .map-legend b { font-family: "Noto Serif TC", serif; font-size: 16px; color: #f3e6cc; } .map-legend span { font-size: 12px; color: #9e9287; }
   .map-legend .un-box { width: 22px; height: 16px; box-sizing: border-box; border: 2px dashed #6e5b4a; }
   .map-legend .me-dot { width: 12px; height: 12px; border-radius: 50%; background: #f3e6cc; box-shadow: 0 0 0 2px #0a0705; }
   .choice { --cut: 16px; width: 200px; height: 240px; box-sizing: border-box; padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; cursor: pointer; transition: transform 0.12s;
@@ -494,14 +494,14 @@
   .price { font-weight: 900; color: var(--gold); font-size: 18px; } .price.no { color: #e5484d; }
   .shelf.wares { flex-wrap: wrap; gap: 14px; align-items: flex-start; } .shelf.wares .relic.chip { width: 250px; cursor: pointer; } .relic.chip.dis { opacity: 0.55; cursor: default; }
   .sold.sm { width: 250px; height: 76px; } .price .why { font-size: 12px; color: #ff8a8a; }
-  .sold { width: 150px; height: 214px; display: flex; align-items: center; justify-content: center; color: var(--dim); font-weight: 900; border: 2px dashed #473b30; }
+  .sold { width: 150px; height: 214px; display: flex; align-items: center; justify-content: center; color: var(--dim); font-weight: 900; border: 2px dashed #4a3e32; }
   .sec { font-size: 14px; font-weight: 900; letter-spacing: 3px; color: #cbbeb3; display: flex; gap: 14px; align-items: center; } .sec small { font-size: 12px; font-weight: 400; letter-spacing: 0; color: #9e9287; margin-left: -6px; }
-  .sec::before, .sec::after { content: ''; width: 90px; height: 1px; background: linear-gradient(90deg, transparent, #836e5c); } .sec::after { transform: scaleX(-1); }
+  .sec::before, .sec::after { content: ''; width: 90px; height: 1px; background: linear-gradient(90deg, transparent, #6e5b4a); } .sec::after { transform: scaleX(-1); }
   .relics { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; max-width: 1240px; }
   .relic.chip { --cut: 10px; width: 280px; flex-direction: row; align-items: flex-start; gap: 12px; padding: 12px 14px; text-align: left; background: linear-gradient(160deg, #31261d, #1c150f);
-    box-shadow: inset 3px 0 0 var(--rc), inset 0 0 0 1px #473b30; clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
+    box-shadow: inset 3px 0 0 var(--rc), inset 0 0 0 1px #4a3e32; clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
   .relic.chip .r-art { width: 48px; height: 48px; filter: none; }
-  .relic.chip > div:last-child { display: flex; flex-direction: column; gap: 3px; } .relic.chip b { font-size: 15px; }
+  .relic.chip > div:last-child { display: flex; flex-direction: column; gap: 3px; } .relic.chip b { font-size: 16px; }
   .relic { width: 170px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
   .relic b { font-family: "Noto Serif TC", serif; color: #f3e6cc; font-size: 16px; }   /* 名字骨白，遺物的顏色只留在圖示 */ .relic span { font-size: 12px; color: #cbbeb3; line-height: 1.5; }
   /* 遺物、右鍵升級的大牌：跟牌一樣的石板牌身（不發光） */
@@ -509,15 +509,15 @@
     background: #2b231c; box-shadow: inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c;
     clip-path: polygon(0 var(--cut), var(--s) var(--cut), var(--s) calc(var(--s) * 2), calc(var(--s) * 2) calc(var(--s) * 2), calc(var(--s) * 2) var(--s), var(--cut) var(--s), var(--cut) 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% calc(100% - var(--cut)), calc(100% - var(--s)) calc(100% - var(--cut)), calc(100% - var(--s)) calc(100% - var(--s) * 2), calc(100% - var(--s) * 2) calc(100% - var(--s) * 2), calc(100% - var(--s) * 2) calc(100% - var(--s)), calc(100% - var(--cut)) calc(100% - var(--s)), calc(100% - var(--cut)) 100%, 4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px)); }
   .relic.big:hover { transform: translateY(-6px); box-shadow: inset 0 0 0 2px #9f7f63, inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c; } .relic.big.on { transform: translateY(-12px); box-shadow: inset 0 0 0 3px var(--gold); }
-  .relic.big > span { width: 100%; flex: 1; margin-top: 6px; padding: 12px 14px; font-size: 14px; color: #ece0d6; line-height: 1.65; text-align: left; background: rgba(0,0,0, 0.3); box-shadow: inset 0 0 0 1px #3a2e24; }
+  .relic.big > span { width: 100%; flex: 1; margin-top: 6px; padding: 12px 14px; font-size: 14px; color: #ece0d6; line-height: 1.65; text-align: left; background: rgba(0,0,0, 0.3); box-shadow: inset 0 0 0 1px #4a3e32; }
   .relic small { font-size: 11px; color: #a89887; margin-top: -4px; }
   .relic .r-art { width: 72px; height: 72px; display: block; flex: none; image-rendering: pixelated; }
   .relic.big .r-art { width: 120px; height: 120px; margin-bottom: 4px; }
   .relic.big b { font-size: 24px; letter-spacing: 3px; }
   .mates { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
-  .mate-card { --cut: 10px; min-width: 200px; padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; background: linear-gradient(160deg, #31261d, #1c150f); box-shadow: inset 3px 0 0 var(--mc), inset 0 0 0 1px #473b30;
+  .mate-card { --cut: 10px; min-width: 200px; padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; background: linear-gradient(160deg, #31261d, #1c150f); box-shadow: inset 3px 0 0 var(--mc), inset 0 0 0 1px #4a3e32;
     clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
-  .mate-card b { color: var(--mc); font-size: 17px; } .mate-card span { font-size: 12px; color: var(--dim); }
+  .mate-card b { color: var(--mc); font-size: 18px; } .mate-card span { font-size: 12px; color: var(--dim); }
   /* 訓練場面板：左邊（拿東西）。右邊牌組照現在的牌組畫面，只多兩顆按鈕 */
   .tr-stage { width: 100%; height: 100%; display: flex; flex-direction: column; gap: 10px; }
   .ov-stage:has(.tr-stage) { justify-content: flex-start; padding: 0 16px 14px; }
@@ -534,9 +534,9 @@
   .tr-stage .bc { cursor: pointer; } .tr-stage .bc:hover { box-shadow: 0 0 0 2px #f3e6cc; }
   .tr-stage .bc.m .eat { display: none; } .tr-stage .bc.m { height: 108px; }   /* 左邊只是拿：沒有插強化的牌腳，矮一點放得下三排 */
   .tr-stage .bc.b .give { display: none; } .tr-stage .bc.b { height: 112px; }
-  .tr-seg { display: inline-flex; box-shadow: 0 0 0 1px #5a4939; } .tr-seg button { all: unset; cursor: pointer; min-width: 30px; height: 24px; line-height: 24px; text-align: center; font-size: 13px; font-weight: 900; color: #cbbeb3; background: #1c150f; }
+  .tr-seg { display: inline-flex; box-shadow: 0 0 0 1px #6e5b4a; } .tr-seg button { all: unset; cursor: pointer; min-width: 30px; height: 24px; line-height: 24px; text-align: center; font-size: 13px; font-weight: 900; color: #cbbeb3; background: #1c150f; }
   .tr-seg .on { background: #ffd84d; color: #0d0a07; }
-  .tr-ups { display: flex; gap: 8px; flex-wrap: wrap; } .tr-ups button { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; font-size: 13px; font-weight: 700; color: #ece0d6; background: #1c150f; box-shadow: inset 0 0 0 1px #5a4939; }
+  .tr-ups { display: flex; gap: 8px; flex-wrap: wrap; } .tr-ups button { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; font-size: 13px; font-weight: 700; color: #ece0d6; background: #1c150f; box-shadow: inset 0 0 0 1px #6e5b4a; }
   .tr-ups .on { box-shadow: inset 0 0 0 2px #ffd84d; color: #f3e6cc; }
   .tr-acts { display: flex; gap: 8px; margin: -2px 0 -2px auto; } .tr-acts .btn { --cut: 4px; box-sizing: border-box; height: 24px; margin: 0; padding: 0 10px; font-size: 13px; line-height: 24px; letter-spacing: 0; }
   /* 視窗高 800 以下：牌不縮，省空白。標題縮小、說明那句跟「左鍵 N 招」同一行、框的小字移到右邊、各段的空隙減半 */
@@ -552,8 +552,54 @@
     .fbc { font-size: 14px; } .ov-bag.bmode .hand-title { margin-bottom: 4px; }
     .brow.bbag { padding: 4px 8px; }
     .relic-bar { margin-top: 0; padding: 0 6px; } .ov-bag.bmode > .info-slot { margin-top: 8px; }
-    .finrow:has(.qs:nth-child(11)) .bcards { zoom: .8; } .finrow:has(.qs:nth-child(11)) .bc .nm { font-size: 17px; }   /* 11 招以上才縮：不然要三行 */
+    .finrow:has(.qs:nth-child(11)) .bcards { zoom: .8; } .finrow:has(.qs:nth-child(11)) .bc .nm { font-size: 18px; }   /* 11 招以上才縮：不然要三行 */
   }
+
+  /* ---------- 主要風格收齊（畫面規範最上面那段）：石板＝左上右下斜切、牌＝四角階梯、小標小格＝方的，都不用圓角 ---------- */
+  /* 按鈕：切掉的兩個角補上框線（本來斷掉）*/
+  button, .btn { --fr: #9f7f63; --face: linear-gradient(180deg, #534232, #3b2e22); }
+  button, .btn, .ghost, .btn.main, .btn.quit, #go, #setBtn {
+    background: linear-gradient(135deg, var(--fr) calc(var(--cut) * .707 + 2px), transparent 0) 0 0 / 20px 20px no-repeat, linear-gradient(-45deg, var(--fr) calc(var(--cut) * .707 + 2px), transparent 0) 100% 100% / 20px 20px no-repeat, var(--face); }
+  .btn.main, #go { --fr: #f0a070; --face: linear-gradient(180deg, #d8463c, #7a1418); } .ghost { --fr: #6e5b4a; --face: linear-gradient(#0000, #0000); } .btn.quit { --fr: #7a1418; --face: linear-gradient(#1c150f, #1c150f); }
+  #setBtn { --fr: #6e5b4a; --face: linear-gradient(#1c150f, #1c150f); --cut: 8px; border: 0; box-shadow: inset 0 0 0 2px #6e5b4a; font-size: 13px; }
+  .cx-av, .cx-tab, .fcol { background: none; }
+  .btn.ghost { padding: 10px 22px; font-weight: 700; } .btn .key, .ghost .key { margin-right: 6px; font-family: "PingFang TC", "Microsoft JhengHei", sans-serif; vertical-align: 2px; }
+  /* 按鍵小標：全部跟戰鬥畫面那排同一種（方的、銅細框）*/
+  .key { min-width: 24px; padding: 1px 7px; line-height: 18px; font-size: 12px; color: #ece0d6; background: #2b231c; box-shadow: inset 0 0 0 1px #9f7f63; } .pick > .key { opacity: 1; }
+  .t-press .kc { box-shadow: none; }
+  /* 面板最上面一條：左邊提示、中間標題、右邊錢和關閉；每個面板一樣高 */
+  .ov-top { padding: 14px 28px 0; } .ov-title { font-size: 28px; line-height: 34px; letter-spacing: 8px; } .ov-title::after { width: 150px; margin-top: 4px; }
+  .ov-sub { margin: 2px 0 0; min-height: 18px; font-size: 14px; line-height: 18px; color: #cbbeb3; } .ov-info { top: 18px; } .ov-body { margin-top: 8px; }   /* 標題正下方一行提示；沒有也留著位置，換畫面不會跳 */
+  .codex-top h2, .set-box h2 { font-size: 28px; letter-spacing: 8px; } .l-head h2 { font-size: 36px; letter-spacing: 8px; }
+  #pause, #settings, #codex { background: rgba(6,4,3,.84); backdrop-filter: blur(4px); }
+  /* 石板：數值、結算、圖鑑、商品、列表、訊息都是左上右下斜切 */
+  .st-panel, .rp, .codex-box { --cut: 14px; clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); } .good, .crow, .cs-info .skill, .mate { --cut: 8px; clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
+  .st-panel, .rp, .good, .relic.chip { background: linear-gradient(180deg, #31261d, #1c150f); }
+  .relic.chip { box-shadow: inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c; } .relic.chip b { font-size: 16px; }   /* 左邊色條只留給玩家顏色 */
+  .good { box-shadow: inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c; } .good:hover:not(.dis):not(.sold) { box-shadow: inset 0 0 0 2px #9f7f63; }
+  /* 牌：遺物、休息、加格台、選單的大牌跟招式牌同一種（192×284、四角階梯）*/
+  .relic.big, .choice { --s: calc(var(--cut) / 3); background: #2b231c; box-shadow: inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c; clip-path: polygon(0 var(--cut), var(--s) var(--cut), var(--s) calc(var(--s) * 2), calc(var(--s) * 2) calc(var(--s) * 2), calc(var(--s) * 2) var(--s), var(--cut) var(--s), var(--cut) 0, calc(100% - var(--cut)) 0, calc(100% - var(--cut)) var(--s), calc(100% - var(--s) * 2) var(--s), calc(100% - var(--s) * 2) calc(var(--s) * 2), calc(100% - var(--s)) calc(var(--s) * 2), calc(100% - var(--s)) var(--cut), 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--s)) calc(100% - var(--cut)), calc(100% - var(--s)) calc(100% - var(--s) * 2), calc(100% - var(--s) * 2) calc(100% - var(--s) * 2), calc(100% - var(--s) * 2) calc(100% - var(--s)), calc(100% - var(--cut)) calc(100% - var(--s)), calc(100% - var(--cut)) 100%, var(--cut) 100%, var(--cut) calc(100% - var(--s)), calc(var(--s) * 2) calc(100% - var(--s)), calc(var(--s) * 2) calc(100% - var(--s) * 2), var(--s) calc(100% - var(--s) * 2), var(--s) calc(100% - var(--cut)), 0 calc(100% - var(--cut))); }
+  .relic.big, .choice { --cut: 12px; }
+  .relic.big, .ov-body .relic.big { width: 192px; min-height: 284px; padding: 24px 16px 16px; } .relic.big b { font-size: 24px; letter-spacing: 2px; }
+  .relic.big > span { margin: 0; padding: 0; background: none; box-shadow: none; text-align: center; text-wrap: balance; font-size: 14px; }
+  .choice { width: 192px; height: 284px; padding: 40px 16px 16px; gap: 12px; } .choice b { font-size: 24px; letter-spacing: 2px; } .choice span { font-size: 14px; }
+  /* 選中：金框 2px；兩三個選一個的小格＝連在一起、選中的金底黑字（設定、訓練場的級數同一種）*/
+  .set-opts { gap: 0; box-shadow: 0 0 0 1px #6e5b4a; } .set-opts button { min-width: 52px; height: 28px; padding: 0 12px; font-size: 14px; border: 0; background: #1c150f; color: #cbbeb3; box-shadow: none; clip-path: none; } .set-opts button.on { background: var(--gold); color: #0d0a07; }
+  .crow.on, .tr-chars .on, .st-r.prev { box-shadow: inset 0 0 0 2px var(--gold); }
+  /* 圖鑑：牌之間留空 */
+  .cx-cards .hand-row { gap: 12px; }
+  /* 會換內容的說明框：高度固定（照最長的內容），短的留白；內容排兩欄 */
+  .hand-info, #ltip { box-sizing: border-box; min-height: 137px; line-height: 1.6; } .hand-info ul { columns: 2; column-gap: 20px; } .hand-info li { break-inside: avoid; } #ltip { width: 480px; }
+  .cs-info .hand-info { height: 137px; min-height: 137px; } .cs-info .role { min-height: 26px; } .cs-info .role + .stat + .stat + .skill { min-height: 102px; }
+  .ov-bag.bmode > .info-slot { min-height: 0; container-type: size; } @container (max-height: 136px) { .info-slot > .hand-info { visibility: hidden; } }   /* 放不下整個框就收起來，說明改浮在牌上方 */
+  /* 圖鑑：說明框在牌下面；人物整隻放進格子 */
+  .cx-char { grid-template-rows: minmax(0, 1fr) auto; gap: 14px 24px; } .cx-side { grid-row: 1 / 3; } .cx-char > .hand-info { margin: 0; height: 137px; }
+  .cx-side .cx-hero { flex: none; width: 150px; height: 148px; } .cx-side .relics { flex: none; } .cx-av canvas { width: 48px; height: 52px; }
+  .price .own { color: #9e9287; } .relic.chip .r-art { padding: 0; }
+  @media (max-height: 800px) { .codex-box { height: 95vh; padding: 14px 26px; gap: 10px; } .cx-cards { gap: 8px; } }
+  #ltip.below { width: 400px; min-height: 0; } #ltip.below ul { columns: 1; } #ltip.below::after { display: none; }   /* 數值面板的說明：面板正下方 */
+  .cx-scroll.more, .cx-cards.more { mask-image: linear-gradient(#000 calc(100% - 56px), transparent); }   /* 下面還有：淡出 */
+  .cx-scroll, .cx-cards { scrollbar-width: thin; scrollbar-color: #9e9287 #0000; }
 </style>
 </head>
 <body>
@@ -592,7 +638,7 @@
   <div class="l-head"><h2>選擇角色</h2><span id="roomCode"></span><span id="netStatus"></span></div>
   <div id="bossInfo" class="l-boss"></div>
   <div id="chars"></div>
-  <div class="l-foot"><div id="team"></div><div class="bar"><button id="back" class="btn">離開</button><button id="go" class="btn main">出發</button></div></div>
+  <div class="l-foot"><div id="team"></div><div class="bar"><button id="back" class="btn ghost">離開</button><button id="go" class="btn main">出發</button></div></div>
 </div></div>
 
 <div id="result" class="screen">
@@ -600,7 +646,7 @@
   <div id="resSub"></div>
   <div id="resTable"></div>
   <div id="resNote" class="res-note">幫隊友多打：你上的易傷、你給的力量，讓隊友多打出來的傷害</div>
-  <div class="bar"><button id="resMenu" class="btn">回選單</button><span id="resWait" class="dim">等房主按「再打一次」</span><button id="again" class="btn main">再打一次</button></div>
+  <div class="bar"><button id="resMenu" class="btn ghost">回選單</button><span id="resWait" class="dim">等房主按「再打一次」</span><button id="again" class="btn main">再打一次</button></div>
 </div>
 
 <div id="panel"></div>

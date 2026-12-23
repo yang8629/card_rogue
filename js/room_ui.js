@@ -42,11 +42,17 @@ const UP_COL = '#ffb14a';
 // 左邊的東西（三選一、商店、休息…）的說明：浮在那一個的正上方（畫面規範「說明」）；placeTip(null) 收掉
 // 參考實作：e＝滑鼠停著的那個（有 data-info）。左右夾在畫面裡、尖角照樣指著它的中間
 // below：優先放下面（收尾牌子：放上面會蓋住亮框的那幾張牌）
+function infoFit(box, list) { const keep = box.innerHTML; let h = 0; box.style.height = ''; for (const c of list) { box.innerHTML = c.dataset.info; h = Math.max(h, box.offsetHeight); } box.innerHTML = keep; box.style.height = h ? h + 'px' : ''; }
 function placeTip(e, html, below) {
   let d = document.getElementById('ltip'); if (!e) { if (d) d.remove(); return; }
   if (!d) { d = document.createElement('div'); d.id = 'ltip'; d.className = 'hand-info'; d.style.margin = 0; document.body.appendChild(d); }
-  d.innerHTML = html; const r = e.getBoundingClientRect(); let w = 320, up = true;
-  for (w of [320, 420]) { d.style.width = w + 'px'; up = r.top - d.offsetHeight - 12 >= 0 && !(below && r.bottom + 12 + d.offsetHeight <= innerHeight); if (up) break; }   // 上面放不下先加寬，還是不行才放下面
+  if (d.childNodes.length === 0) infoFit(d, (e.closest('.ov-stage, .ov-bag') || document).querySelectorAll('[data-info]'));
+  d.innerHTML = html; const r = e.getBoundingClientRect(), w = d.offsetWidth;
+  const st = e.closest('.st-panel'); d.classList.toggle('below', !!st);
+  if (st) {   // 數值面板：說明放在整塊面板下面（不蓋到別行），高度照這幾行裡最長的
+    infoFit(d, st.querySelectorAll('[data-info]')); const q = st.getBoundingClientRect(); d.style.left = Math.round(q.left) + 'px'; d.style.top = Math.round(q.bottom + 12) + 'px'; return;
+  }
+  const up = r.top - d.offsetHeight - 12 >= 0 && !(below && r.bottom + 12 + d.offsetHeight <= innerHeight);   // 上面放不下才放下面
   const h = d.offsetHeight, x = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2));
   d.classList.toggle('under', !up); d.style.left = Math.round(x) + 'px'; d.style.top = Math.round(up ? r.top - h - 12 : r.bottom + 12) + 'px'; d.style.setProperty('--nx', Math.round(r.left + r.width / 2 - x) + 'px');
 }
@@ -170,6 +176,7 @@ const RoomUI = {
     $('panel').onmouseover = e => {   // 遺物寫名字和效果
       if (!info) return; if (BoostUI.drag && BoostUI.drag.on) { placeTip(null); return; }   // 拖著牌：說明框不跳出來蓋住
       const at = e.target.closest('.pick'), find = q => e.target.closest(q) || (at && at.querySelector(q)), r = find('[data-relic]'), c = find('[data-info]');   // 三選一：停在牌底下的石板、數字鍵也寫那張
+      if (!info.dataset.fit && info.offsetHeight) { info.dataset.fit = 1; infoFit(info, document.querySelectorAll('#panel .ov-bag [data-info]')); }
       const html = r ? infoHTML(RELICS[r.dataset.relic].name, '遺物', `<li>${esc(RELICS[r.dataset.relic].text())}</li>`) : c ? c.dataset.info : '', left = e.target.closest('.ov-stage');
       info.innerHTML = !left && html || PANEL_EMPTY; const low = !left && html && info.offsetHeight > info.parentNode.clientHeight;   // 右邊：下面那格放不下（視窗矮）就跟左邊一樣浮在牌的上方，不然會被底邊切掉
       if (low) info.innerHTML = PANEL_EMPTY; placeTip(html && (left || low) ? r || c : null, html, c && c.classList.contains('qfin')); FinUI.chain(e.target.closest('.qfin, .fbc[data-us]'));
@@ -234,15 +241,15 @@ const RoomUI = {
     const key = i => `<span class="key">${i + 1}</span>`;
     if (o.k === 'boost') {   // 招式牌＋強化牌：強化三選一（拿了進備用區）
       const items = o.list.map((c, i) => `<div class="pick" data-pick="0,${i}">${boostTile(c, '')}${FinUI.offerTag(c)}${key(i)}</div>`).join('');
-      return ['選一張強化', more.trim() || '拿了先放備用區', '', `<div class="picks">${items}</div><button class="btn" data-pick="0,-1">都不要</button>`];
+      return ['選一張強化', more.trim() || '拿了先放備用區', '', `<div class="picks">${items}</div><button class="btn ghost" data-pick="0,-1">都不要</button>`];
     }
     const items = o.list.map((c, i) => c.up
       ? `<div class="pick" data-pick="0,${i}">${upTile(c.up, playerBySlot(me), '')}<span class="key">${i + 1}</span></div>`
       : o.k === 'card'
       ? `<div class="pick">${cardHTML(c, 'l', `data-pick="0,${i}"`, '', '', { where: '選牌', ch: Run.chars[Net.mySlot] })}${FinUI.offerTag(c)}<span class="key">${i + 1}</span></div>`
-      : `<div class="pick"><div class="relic big" style="--rc:${RELICS[c].col}" data-pick="0,${i}" data-relic="${c}"><img class="r-art" src="${relicArtURL(c)}" alt=""><b>${RELICS[c].name}</b><span>${esc(RELICS[c].text())}</span></div><span class="key">${i + 1}</span></div>`).join('');
+      : `<div class="pick"><div class="relic big" style="--rc:${RELICS[c].col}" data-pick="0,${i}" data-relic="${c}"><img class="r-art" src="${relicArtURL(c)}" alt=""><b>${RELICS[c].name}</b><span>${esc(shortLine(RELICS[c].text()))}</span></div><span class="key">${i + 1}</span></div>`).join('');
     return [o.k === 'up' ? '選一個右鍵升級' : o.k === 'card' ? '選一張招式' : '選一個遺物', more.trim() || (o.k === 'card' ? '拿了先放備用區' : ''), '',
-      `<div class="picks">${items}</div><button class="btn" data-pick="0,-1">都不要</button>`];
+      `<div class="picks">${items}</div><button class="btn ghost" data-pick="0,-1">都不要</button>`];
   },
   shopStage(me, room, gold) {
     const S = Run.shops[room.id] || { cards: {}, goods: {}, wares: [] };
