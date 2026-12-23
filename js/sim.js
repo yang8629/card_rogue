@@ -178,9 +178,10 @@ const RELEASE = {
     for (const o of [e, ...foesNear(e, CFG.CARD.shatterR)]) hitEnemy(o, n * CFG.CARD.shatterPer, slot, SPLASH);
   } },
 };
-// 撞牆：被衝撞推出去的怪撞到牆、柱子（連環撞：別的怪）；王推不動，直接當撞上去
+// 撞牆：被衝撞推出去的怪撞到牆、柱子（連環撞：別的怪）；王推不動，直接當撞上去。同一隻 wallGap 秒內只會被撞暈一次（傷害照吃），不能一直把牠撞牆暈住
 function slamHit(e, dmg, stun, by) {
   emitFx({ k: 'wallslam', x: Math.round(e.x), y: Math.round(e.y) });
+  if (stun && W.t - (e.wallAt == null ? -99 : e.wallAt) < CFG.CARD.wallGap) stun = 0; else if (stun) e.wallAt = W.t;
   return hitEnemy(e, dmg, by, { stun, heavy: 1, ignoreShield: 1 });
 }
 // hitWall：{ x, y } 哪個方向撞到牆。s.land：右鍵拋出去的，撞到或停下來就落地（rmbSmash）；s.go：撞完繼續飛（got 撞過的不再撞）；s.chain：撞死了右鍵馬上好

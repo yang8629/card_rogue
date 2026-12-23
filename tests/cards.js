@@ -386,6 +386,9 @@ const RELIC_TESTS = {
 // ---------- 5a. 守墓騎士的地形：裂地在盡頭冒出墓碑（擋怪、擋子彈）；衝撞自己撞到牆、柱子、墓碑就震一圈、墓碑碎掉 ----------
 {
   const K = loadGame().CFG.CARD, R1 = loadGame().CHARS.guard.rmb;
+  // 同一隻 2 秒內只被撞牆暈一次，傷害照吃
+  { const G = loadGame(); G.worldStart([{ slot: 1, name: 'a', char: 'guard' }]); const { W } = G, e = G.vm('spawnEnemy')('charger', 900, 500); Object.assign(e, { spawnT: 0, hp: 9999, maxhp: 9999 }); const r = [0, 1, 2.1].map(t => { W.t = 100 + t; e.stun = 0; const h = e.hp; G.vm('slamHit')(e, 30, 0.6, 1); return [e.stun, h - e.hp > 0]; });
+    ok('撞牆：同一隻 2 秒內只暈一次，傷害照吃', r[0][0] === 0.6 && r[1][0] === 0 && r[2][0] === 0.6 && r.every(x => x[1]), JSON.stringify(r)); }
   // 怪被推去撞墓碑＝撞牆；騎士自己也撞上墓碑 → 再震一圈、墓碑碎掉
   const ramInto = withStone => { const S = arena(['guard']), { G, W, p } = S; p.x = 300; const e = foe(G, 340, 500);
     if (withStone) W.stones.push({ id: 5000, slot: 1, rm: p.room, x: 560, y: 500, r: K.stoneR, t: 0, life: 9 });
@@ -979,7 +982,7 @@ const UP_TESTS = {
   { const K = F.aa, mk = (ch, s, o = 1) => { const S = arena([ch], G => { if (o) G.CFG.FINISH.aa.max = K.max; }); S.Run.rows[1].left = row(S.G, s, 1); S.G.vm('syncDeck')(1); return S.Run.decks[1].map(c => S.G.moveDef(S.W.players[0], 'c' + c.u)); };
     const [a1, a2, a3, a4, a5] = mk('great', 'slash slash slash slash slash'), base = a1;
     ok('連放：第 2 張多打一下 30%', !a1.parts.length && a2.parts.length === 1 && a2.parts[0].dmg === Math.round(base.dmg * K.part) && a2.range === base.range);
-    ok('連放：第 3 張範圍 +40%、暈 0.3 秒，傷害不變', a3.range === Math.round(base.range * (1 + K.big)) && a3.stun >= K.stun && a3.dmg === base.dmg && !a3.parts.length, `${a3.range} ${a3.stun}`);
+    ok('連放：第 3 張範圍 +40%、暈 0.15 秒，傷害不變', a3.range === Math.round(base.range * (1 + K.big)) && a3.stun >= K.stun && a3.dmg === base.dmg && !a3.parts.length, `${a3.range} ${a3.stun}`);
     ok('連放：第 4 張重新算', !a4.parts.length && a4.range === base.range && a5.parts.length === 1);
     const m = mk('great', 'slash heavy slash slash+big@1'); ok('連放：中間隔別的牌不算，插著強化不影響', !m[2].parts.length && m[3].parts.length === 1);
     const t = mk('blade', 'flurry flurry+again@1')[1], at = t.parts.map(x => x.at); ok('連放：跟多打一次、再一次的時間錯開', at.length === 3 && new Set(at.map(x => x.toFixed(3))).size === 3, at.join());
