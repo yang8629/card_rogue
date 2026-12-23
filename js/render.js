@@ -2036,6 +2036,8 @@ function mapEdge(ctx, r, M, toMap, k, i0, j0) {
 // ---------- HUD ----------
 // 王、精英的血條：剛扣掉的那段先留骨白再退；half＝刻一條線的位置（王一半發狂）
 const HP_TRAIL = { key: '', v: 1, trail: 1, hold: 0, t: 0 };
+// 上方中間血條的寬：一律置中，視窗窄就縮到外框（16）離左上角色面板（右緣 336）8
+const topBarW = (w, max, part) => Math.max(320, Math.min(max, w * part, 2 * (w / 2 - 336 - 24)));
 function hpBar(ctx, w, name, hp, max, bw, key, col, half) {
   const H = HP_TRAIL, now = performance.now() / 1000, dt = Math.min(0.1, now - (H.t || now)), k = clamp(hp / max, 0, 1); H.t = now;
   if (H.key !== key) Object.assign(H, { key, v: k, trail: k, hold: 0 });
@@ -2059,13 +2061,13 @@ function drawHud(ctx, me) {
   // 上方中間：王戰是王的血條、精英房是精英的血條，其他是房間牌（這間是什麼・還剩什麼）
   if (iFight() && b && b.hp > 0 || W.result && W.result.win) {
     const BB = BOSSES[b ? b.kind : 'mother'] || BOSSES.mother;
-    hpBar(ctx, w, BB.name + (b && b.under ? '・地下' : ''), b ? Math.max(0, b.hp) : 0, b ? b.maxhp : 1, Math.min(680, w * 0.55), 'boss', UI_C.blood, BB.phase2);
-    if (b) drawStatusIcons(ctx, b, (w - Math.min(680, w * 0.55)) / 2, 64, 16, 8);   // 王身上的狀態：血條左下
+    hpBar(ctx, w, BB.name + (b && b.under ? '・地下' : ''), b ? Math.max(0, b.hp) : 0, b ? b.maxhp : 1, topBarW(w, 680, 0.55), 'boss', UI_C.blood, BB.phase2);
+    if (b) drawStatusIcons(ctx, b, (w - topBarW(w, 680, 0.55)) / 2, 64, 16, 8);   // 王身上的狀態：血條左下
   } else {
     const wv = myRoom(), T = wv && ROOM_KINDS[wv.kind], left = W.enemies.length + (W.pending ? W.pending.length : 0);
     const el = wv && W.room === wv.id && W.enemies.find(e => ENEMIES[e.type].elite && e.spawnT <= 0);
-    if (el) hpBar(ctx, w, ENEMIES[el.type].name, el.hp, el.maxhp, Math.min(520, w * 0.42), 'e' + el.id, el.open > 0 ? '#ff8a3d' : UI_C.blood);   // 殼打開時變火光＝現在打最痛
-    if (el) drawStatusIcons(ctx, el, (w - Math.min(520, w * 0.42)) / 2, 64, 16, 8);
+    if (el) hpBar(ctx, w, ENEMIES[el.type].name, el.hp, el.maxhp, topBarW(w, 520, 0.42), 'e' + el.id, el.open > 0 ? '#ff8a3d' : UI_C.blood);   // 殼打開時變火光＝現在打最痛
+    if (el) drawStatusIcons(ctx, el, (w - topBarW(w, 520, 0.42)) / 2, 64, 16, 8);
     else if (T) {
       const go = me && me.go, other = W.room != null && W.room !== wv.id && Run.rooms[W.room];
       const sub = go ? `${go.to === 'down' ? '往下一層' : '移動中'}… ${Math.max(0, go.t).toFixed(1)}` : !roomCalm(wv) ? (T.boss ? (W.boss ? '' : '王要來了…') : left ? `剩 ${left} 隻` : '') : wv.stairs ? '跳進中間的洞去下一層' : other ? `隊友在${ROOM_KINDS[other.kind].name}房打架` : Run.train ? '打不死，隨便試' : '走進門去下一間';
