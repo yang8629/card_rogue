@@ -299,7 +299,7 @@ function renderFight(dt) {
   if (me) deckOf(me.slot).forEach(cardArtImage);   // 先載好整排的牌圖，換到下一張時不會空一格
   if (me && !me.down) { ctx.save(); upright(ctx, me.x, me.y); drawNextCards(ctx, me); ctx.restore(); }
   if (fightOn) for (const e of W.enemies.concat(W.boss && W.boss.hp > 0 ? [W.boss] : [])) { const v = viewPos(e); ctx.save(); upright(ctx, v.x, v.y); drawEnemyStatus(ctx, e); ctx.restore(); }
-  for (const d of W.dummies) if (near.some(r => r.id === d.room)) { const v = R.ease.get('e' + d.id) || d; ctx.save(); upright(ctx, v.x, v.y); drawEnemyStatus(ctx, d); drawDpsPlate(ctx, d, v, me); ctx.restore(); }
+  for (const d of W.dummies) if (near.some(r => r.id === d.room)) { const v = R.ease.get('e' + d.id) || d; ctx.save(); upright(ctx, v.x, v.y); drawEnemyStatus(ctx, d); if (!Run.train) drawDpsPlate(ctx, d, v, me); ctx.restore(); }
   if (fightOn) Notice.drawSelf(ctx, me);
   FinUI.drawNames(ctx); FinFx.drawStars(ctx); drawNums(ctx); Notice.drawWords(ctx);
   ctx.restore();
@@ -321,6 +321,7 @@ function drawRoomGround(ctx, room, me) {
 function drawMarks(ctx, fightOn, dt) {
   for (const p of W.players) if (!p.gone && !p.down) for (const an of Fx.anims) if (an.s === p.slot) drawSlash(ctx, p, an.part ? an : p.slot !== Net.mySlot && R.ease.get('p' + p.slot) || p, an, true);
   for (const q of Fx.waves) drawWave(ctx, q);
+  if (Run.train) for (const d of W.dummies) drawDummyTele(ctx, d);
   if (fightOn) {
     for (const c of W.tele) drawTele(ctx, c);
     for (const e of W.enemies) drawEnemyTelegraph(ctx, e, dt);
@@ -358,7 +359,7 @@ function drawStanding(ctx, near, fightOn, me, dt) {
   for (const [, f] of stand) f();
   drawOccluded(ctx, near);
   for (const o of W.orbs || []) drawOrb(ctx, o);
-  if (fightOn) drawBullets(ctx);
+  if (fightOn || Run.train) drawBullets(ctx);
   for (const o of W.lobs) drawLob(ctx, o);
 }
 // ---------- 地面：每間房（連同周圍半段空隙）一次畫好存起來（GROUND），之後每幀貼上 ----------
@@ -1410,10 +1411,11 @@ const DUMMY_ART = {
 function drawDummy(ctx, d, dt) {
   const K = DUMMY_ART, P = CFG.VIEW.worldPx, v = R.eased('e' + d.id, d.x, d.y, dt), ago = W.t - d.hitT;
   const lean = (K.lean[Math.floor(ago / K.leanT)] || 0) * (d.hitDir || 1), fl = ago < K.flashT ? 1 : 0, lift = d.held && !d.held.pin ? d.r * 0.6 : 0;
-  const spr = spriteOf(`dummy|${lean}|${fl}`, 32, g => {
+  const cart = Run.train && Run.train.walk, wh = cart ? dummyCart(d) : 0, rows = cart ? DUMMY_CART[wh] : K.px;
+  const spr = spriteOf(`dummy|${lean}|${fl}|${cart ? 'c' + wh : ''}`, 32, g => {
     const px = (x, y) => g.fillRect((x - K.foot[0]) / P, (y - K.foot[1]) / P, 1 / P, 1 / P);
     g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(-9 / P, -2 / P, 18 / P, 3 / P);   // 平的像素影子
-    K.px.forEach((row, y) => [...row].forEach((ch, x) => {
+    rows.forEach((row, y) => [...row].forEach((ch, x) => {
       if (ch === '.') return;
       g.fillStyle = fl && ch !== 'K' && ch !== 'E' ? '#ffffff' : K.pal[ch];
       px(x + (y < K.body ? Math.round(lean * (K.body - y) / K.body) : 0), y);
@@ -1424,6 +1426,7 @@ function drawDummy(ctx, d, dt) {
   if (d.buried > 0) drawMound(ctx, v, d.r);
   if (d.frozen > 0) drawIce(ctx, v, d.r);
   ctx.restore();
+  drawDummyArms(ctx, d, v, playerBySlot(Net.mySlot));
 }
 // 每秒傷害牌：放腳下（頭上是傷害數字往上飄的路），只顯示自己打的
 function drawDpsPlate(ctx, d, v, me) {
@@ -1982,7 +1985,7 @@ function drawHud(ctx, me) {
     if (el) drawStatusIcons(ctx, el, (w - Math.min(520, w * 0.42)) / 2, 64, 16, 8);
     else if (T) {
       const go = me && me.go, other = W.room != null && W.room !== wv.id && Run.rooms[W.room];
-      const sub = go ? `${go.to === 'down' ? '往下一層' : '移動中'}… ${Math.max(0, go.t).toFixed(1)}` : !roomCalm(wv) ? (T.boss ? (W.boss ? '' : '王要來了…') : left ? `剩 ${left} 隻` : '') : wv.stairs ? '跳進中間的洞去下一層' : other ? `隊友在${ROOM_KINDS[other.kind].name}房打架` : '走進門去下一間';
+      const sub = go ? `${go.to === 'down' ? '往下一層' : '移動中'}… ${Math.max(0, go.t).toFixed(1)}` : !roomCalm(wv) ? (T.boss ? (W.boss ? '' : '王要來了…') : left ? `剩 ${left} 隻` : '') : wv.stairs ? '跳進中間的洞去下一層' : other ? `隊友在${ROOM_KINDS[other.kind].name}房打架` : Run.train ? '打不死，隨便試' : '走進門去下一間';
       ctx.font = `900 20px ${SERIF_FONT}`; const tw = ctx.measureText(T.name).width; ctx.font = '700 15px ' + GAME_FONT; const sw = sub ? ctx.measureText('・' + sub).width : 0;
       const pw = tw + sw + 44, px = (w - pw) / 2;
       plate(ctx, px, 14, pw, 40, null, 10);
@@ -1991,9 +1994,10 @@ function drawHud(ctx, me) {
     }
   }
   // 右上：小地圖，下面一行第幾層・王・時間
-  const mh = drawMinimap(ctx, w - 22, 22);
+  if (Run.train) drawTrainPanel(ctx);
+  else { const mh = drawMinimap(ctx, w - 22, 22);
   ctx.font = '700 13px ' + GAME_FONT; ctx.textAlign = 'right'; ctx.fillStyle = '#9e9287';
-  ctx.fillText(`第 ${Run.floor + 1}／${CFG.FLOORS.length} 層・王：${BOSSES[CFG.FLOORS[Run.floor].boss].name}・${fmtTime(W.t)}`, w - 22, 22 + mh + 22);
+  ctx.fillText(`第 ${Run.floor + 1}／${CFG.FLOORS.length} 層・王：${BOSSES[CFG.FLOORS[Run.floor].boss].name}・${fmtTime(W.t)}`, w - 22, 22 + mh + 22); }
   // 左上：自己的面板＋狀態列；隊友在下面一人一行（顏色點、職業名、細血條、小狀態圖示）
   let ty = 16 + MY_PANEL_H + 8 + STATUS_S + 12;
   for (const p of W.players) {
@@ -2063,7 +2067,7 @@ const Hint = {
 };
 function drawHint(ctx, me, w) {
   const now = performance.now() / 1000, dt = Math.min(0.1, now - (Hint.last || now)); Hint.last = now;
-  if (RoomUI.on || W.mode !== 'fight' || me.down) return;
+  if (RoomUI.on || W.mode !== 'fight' || me.down || Run.train) return;
   if (!Hint.cur) { Hint.cur = HINTS.find(h => !Hint.seen.has(h.id) && h.when(me)) || null; Hint.s = { t: 0, moved: 0, lmb: false, rmb: false, dash: false }; }
   const H = Hint.cur; if (!H) return;
   const s = Hint.s; s.t += dt;
@@ -2101,12 +2105,14 @@ function drawMyPanel(ctx, me) {
   ctx.strokeStyle = '#4a3e32'; ctx.beginPath(); ctx.moveTo(x + 85, y + 11); ctx.lineTo(x + 85, y + 85); ctx.lineTo(x + 11, y + 85); ctx.stroke();
   const bx = x + 100, bw = 206;
   ctx.textAlign = 'left'; ctx.font = `900 17px ${SERIF_FONT}`; ctx.fillStyle = '#f3e6cc'; ctx.fillText(C.name, bx, y + 22);
-  { const nw = ctx.measureText(C.name).width; ctx.font = '700 13px ' + GAME_FONT; ctx.fillStyle = '#9e9287'; ctx.fillText(`Lv ${Run.lv + 1}`, bx + nw + 8, y + 22); }
+  if (!Run.train) { const nw = ctx.measureText(C.name).width; ctx.font = '700 13px ' + GAME_FONT; ctx.fillStyle = '#9e9287'; ctx.fillText(`Lv ${Run.lv + 1}`, bx + nw + 8, y + 22); }
   ctx.textAlign = 'right'; ctx.font = '700 14px ' + GAME_FONT; ctx.fillStyle = '#ece0d6'; ctx.fillText(`${Math.ceil(me.hp)} / ${me.maxhp}`, bx + bw, y + 22);
   const hy = y + 34, hh = 14, k = clamp(me.hp / me.maxhp, 0, 1);
   ctx.fillStyle = '#16100c'; ctx.fillRect(bx, hy, bw, hh);
   ctx.fillStyle = '#3fbf5f'; ctx.fillRect(bx, hy, bw * k, hh); ctx.fillStyle = '#8ff0a0'; ctx.fillRect(bx, hy, bw * k, 2);
   ctx.fillStyle = '#16100c'; for (let i = 1; i < 10; i++) ctx.fillRect(bx + bw * i / 10 - 1, hy, 2, hh);
+  ctx.textAlign = 'left'; ctx.font = '700 13px ' + GAME_FONT;
+  if (Run.train) { if (!RoomUI.on) { ctx.fillStyle = '#9e9287'; ctx.fillText('E 換角色、拿牌', bx, y + 70); } return; }   // 訓練場：沒有等級、經驗、金幣
   ctx.fillStyle = '#16100c'; ctx.fillRect(bx, hy + hh + 4, bw, 3);   // 經驗（全隊一條）：滿了升級
   ctx.fillStyle = XP_C; ctx.fillRect(bx, hy + hh + 4, bw * clamp(Run.xp / xpNeed(Run.lv), 0, 1), 3);
   ctx.textAlign = 'left'; ctx.font = '700 13px ' + GAME_FONT;
@@ -2221,6 +2227,7 @@ function drawActionBar(ctx, me, w, h) {
   } else ab(cx + 70, rd.name, '右鍵', me.cd, rd.cd);
   ab(cx + 160, '衝刺', 'Space', me.dashCd, CFG.PLAYER.dash.cd);
   drawStacks(ctx, me, { card: { x: kx + kw / 2, y }, rmb: { x: cx + 70, y: by - 38 } });
+  if (Run.train) { ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; return; }   // 訓練場沒有紅水瓶
   // 紅水瓶：跟右鍵、衝刺同一種石板圓鈕；右下角骨白小數字牌是剩幾瓶；用完瓶子變空、整顆壓暗
   const pn = (Run.potions && Run.potions[me.slot]) || 0, qx = cx + 250;
   disc(qx); drawFlask(ctx, qx, by, 2, pn > 0);

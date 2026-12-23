@@ -511,6 +511,27 @@
   .mate-card { --cut: 10px; min-width: 200px; padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; background: linear-gradient(160deg, #31261d, #1c150f); box-shadow: inset 3px 0 0 var(--mc), inset 0 0 0 1px #473b30;
     clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
   .mate-card b { color: var(--mc); font-size: 17px; } .mate-card span { font-size: 12px; color: var(--dim); }
+  /* 訓練場面板：左邊（拿東西）。右邊牌組照現在的牌組畫面，只多兩顆按鈕 */
+  .tr-stage { width: 100%; height: 100%; display: flex; flex-direction: column; gap: 10px; }
+  .ov-stage:has(.tr-stage) { justify-content: flex-start; padding: 0 16px 14px; }
+  .tr-chars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; flex: none; }
+  .tr-chars button { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0 6px; background: linear-gradient(180deg, #31261d, #1c150f); box-shadow: inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c; }
+  .tr-chars canvas { width: 48px; height: 48px; background: #211b16; box-shadow: inset 2px 2px 0 #16100c, inset -2px -2px 0 #4a3e32; }
+  .tr-chars b { font-family: "Noto Serif TC", serif; font-size: 14px; color: #f3e6cc; }
+  .tr-chars .on { box-shadow: inset 0 0 0 3px #ffd84d; }
+  .tr-sec { flex: none; display: flex; align-items: center; gap: 12px; font-size: 13px; color: #9e9287; }
+  .tr-sec b { font-family: "Noto Serif TC", serif; font-size: 18px; color: #f3e6cc; }
+  .tr-moves { flex: 0 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 10px 12px; padding: 3px; }
+  .tr-moves::-webkit-scrollbar { width: 3px; } .tr-moves::-webkit-scrollbar-thumb { background: #f3e6cc; }
+  .tr-row { flex: none; display: flex; gap: clamp(2px, calc(1.9vw - 22px), 8px); padding: 3px 0; } .tr-row .bc.b { flex: 0 1 auto; min-width: 0; }
+  .tr-stage .bc { cursor: pointer; } .tr-stage .bc:hover { box-shadow: 0 0 0 2px #f3e6cc; }
+  .tr-stage .bc.m .eat { display: none; } .tr-stage .bc.m { height: 108px; }   /* 左邊只是拿：沒有插強化的牌腳，矮一點放得下三排 */
+  .tr-stage .bc.b .give { display: none; } .tr-stage .bc.b { height: 112px; }
+  .tr-seg { display: inline-flex; box-shadow: 0 0 0 1px #5a4939; } .tr-seg button { all: unset; cursor: pointer; min-width: 30px; height: 24px; line-height: 24px; text-align: center; font-size: 13px; font-weight: 900; color: #cbbeb3; background: #1c150f; }
+  .tr-seg .on { background: #ffd84d; color: #0d0a07; }
+  .tr-ups { display: flex; gap: 8px; flex-wrap: wrap; } .tr-ups button { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; font-size: 13px; font-weight: 700; color: #ece0d6; background: #1c150f; box-shadow: inset 0 0 0 1px #5a4939; }
+  .tr-ups .on { box-shadow: inset 0 0 0 2px #ffd84d; color: #f3e6cc; }
+  .tr-acts { display: flex; gap: 10px; margin-top: 14px; } .tr-acts .btn { font-size: 14px; padding: 9px 18px; }
 </style>
 </head>
 <body>
@@ -542,7 +563,7 @@
       <span class="m-or">或輸入朋友給的房號</span><div class="join"><input id="code" maxlength="4" placeholder="房號"><button id="joinBtn" class="btn">加入</button></div></div>
   </div>
   <div id="menuMsg"></div>
-  <div class="m-foot"><button id="codexBtn" class="btn">圖鑑</button><button id="menuSet" class="btn">設定</button><button id="toTitle" class="btn ghost">回標題</button></div>
+  <div class="m-foot"><button id="train" class="btn">訓練場</button><button id="codexBtn" class="btn">圖鑑</button><button id="menuSet" class="btn">設定</button><button id="toTitle" class="btn ghost">回標題</button></div>
 </div></div>
 
 <div id="lobby" class="screen"><div class="stage">
@@ -593,6 +614,7 @@
 <script src="js/card_art.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/room_ui.js"></script>
+<script src="js/train_ui.js"></script>
 <script src="js/boost_ui.js"></script>
 <script src="js/notice_fx.js"></script>
 <script src="js/finish_ui.js"></script>

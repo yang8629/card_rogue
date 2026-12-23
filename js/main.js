@@ -48,7 +48,7 @@ function pump(now, draw) {
   if (App.screen === 'fight' || App.screen === 'result') {
     if (App.screen === 'fight' && !RoomUI.on && Input.take('escQ')) GameMenu.open();
     RoomUI.sync();
-    const paused = GameMenu.paused();
+    const paused = GameMenu.paused() || (RoomUI.on && !!Run.train);   // 訓練場開著面板也停
     if (!paused) runSteps(App.clock, real, draw ? CFG.SIM.maxLag : CFG.SIM.bgLag, dt => {
       if (draw) Lerp.save();
       const me = playerBySlot(Net.mySlot);

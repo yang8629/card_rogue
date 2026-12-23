@@ -803,11 +803,16 @@ function eliteRoom(team = ['blade']) {
     return a && got && ups && p().char === ch && Run.rows[1].left.length === cards.length + 2 && Run.ups[1].length === V('trainUps')(ch).length && Run.uid > n; });
   ok('訓練場：七個角色都能換，每張牌、每個右鍵升級都拿得到', all.length === 7 && all.every(Boolean), J(all));
   op({ v: 'char', ch: 'blade' }); ok('訓練場：換角色牌組回開局、升級清空', left() === 'dagger,zap' && !Run.ups[1].length && Run.rows[1].cap === G.CFG.TRAIN.cap);
-  const bs = Object.keys(V('BOOSTS')).every(id => op({ v: 'boost', id, lv: 3 })), n3 = V('finGroups')(Run.rows[1].left).map(g => g.b.length).join(); ok('訓練場：強化都拿得到、可選等級，插最後那張、滿了放備用區', bs && n3 === '0,3' && Run.rows[1].bag.length === 5 && Run.rows[1].bag.every(c => c.lv === 3), n3);
+  const bs = Object.keys(V('BOOSTS')).every(id => op({ v: 'boost', id, lv: 3 })), n3 = V('finGroups')(Run.rows[1].left).map(g => g.b.length).join(); ok('訓練場：強化都拿得到、可選等級，插到最後一張有空格的、都滿了放備用區，格數沒有上限', bs && n3 === '3,3' && Run.rows[1].bag.length === 2 && Run.rows[1].bag.every(c => c.lv === 3), n3);
   const no = [op({ v: 'card', id: 'slash' }), op({ v: 'boost', id: 'fast', lv: 4 }), op({ v: 'up', id: 'farleap' }), op({ v: 'char', ch: 'x' }), op({ v: 'constructor' }), op({ v: 'set', set: 'nine' })]; ok('訓練場：別的角色的牌、沒有的東西拿不到', no.every(x => !x), J(no));
   op({ v: 'clear' }); ok('訓練場：一鍵清空', !Run.rows[1].left.length && !Run.rows[1].bag.length); op({ v: 'boost', id: 'fast', lv: 1 }); op({ v: 'reset' }); ok('訓練場：回開局牌組', left() === 'dagger,zap' && !Run.rows[1].bag.length);
   const sizes = ['one', 'three', 'five'].map(set => op({ v: 'set', set }) && W.dummies.length); ok('訓練場：假人三種擺法 1／3／5 隻', J(sizes) === '[1,3,5]', J(sizes));
   op({ v: 'walk' }); op({ v: 'set', set: 'one' }); const d = W.dummies[0]; step(G, 2); const m = Math.hypot(d.x - d.ox, d.y - d.oy); op({ v: 'walk' }); step(G, 1); ok('訓練場：會走動繞圈、關掉回原位', Math.abs(m - G.CFG.TRAIN.walkR) < 5 && d.x === d.ox && d.y === d.oy, m.toFixed(1));
+  // 反擊：近戰 2 秒一次、遠程 2.5 秒一次，打得到人；站遠近戰打不到；弄暈就斷；兩個都關就不打
+  { const cnt = (sec, at, each) => { let h = 0, sh = 0, hurt = 0; const f0 = W.onFx; W.onFx = e => { if (e.k === 'eswing') h++; if (e.k === 'hurt') hurt++; }; const n0 = new Set(); for (let i = 0; i < sec * 60; i++) { p().inv = 0; p().hp = 100; p().x = d.x + at; p().y = d.y; if (each) each(i); G.worldUpdate(DT); W.eb.forEach(b => n0.add(b)); } sh = n0.size; W.onFx = f0; return [h, sh, hurt]; };
+    const T = G.CFG.TRAIN; op({ v: 'melee' }); const a = cnt(10, 60), b = cnt(6, 200), c = cnt(6, 60, () => { d.stun = 0.2; }); op({ v: 'melee' }); op({ v: 'shot' }); const e = cnt(10, 200); op({ v: 'melee' }); const both = cnt(10, 60); op({ v: 'melee' }); op({ v: 'shot' }); step(G, 4); const off = cnt(5, 60);
+    ok('訓練場：假人反擊（近戰約 2 秒、遠程約 2.5 秒一次、打得到、暈了不打、關掉就停）', a[0] >= 4 && a[0] <= 5 && a[2] === a[0] && b[0] >= 2 && b[2] === 0 && c[0] === 0 && e[0] === 0 && e[1] >= 3 && e[1] <= 5 && e[2] >= 3 && both[0] >= 3 && both[1] >= 3 && !off.some(Boolean), J([a, b, c, e, both, off]));
+    ok('訓練場：沒有紅水瓶', Run.potions[1] === 0); p().hp = p().maxhp; }
   // 清空後空手按左鍵不會壞；排紅串打：總傷害＝數字加總，收尾算得到，打超過血量狀態還在
   op({ v: 'clear' }); const hold1 = sec => { for (let i = 0; i < sec * 60; i++) { Object.assign(p(), { x: d.x - 45, y: d.y }); G.stepPlayer(p(), { mx: 0, my: 0, lmb: true, lmbP: i === 0, aim: 0, ax: d.x, ay: d.y }, DT); G.worldUpdate(DT); } };
   op({ v: 'zero' }); hold1(1); const none = W.train.dmg; for (const id of ['zap', 'flurry', 'storm']) op({ v: 'card', id });

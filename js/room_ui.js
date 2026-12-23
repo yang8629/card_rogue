@@ -130,7 +130,7 @@ const RoomUI = {
     if (this.want) { this.want = false; if (n) { this.auto = false; if (!this.on || this.obj === 'map') this.open(null); return; } }
     if (esc && this.on && this.pickMode) { this.pickMode = null; BoostUI.reset(); this.refresh(); }   // 賣強化選到一半：退回
     else if (esc && this.on) this.close();
-    else if (map) { if (this.on && this.obj === 'map') this.close(); else this.open('map'); }
+    else if (map && !Run.train) { if (this.on && this.obj === 'map') this.close(); else this.open('map'); }
     else if (tab && this.on && now - this.autoT < 500) { /* 正要按 Tab 拿獎勵，它剛好自己跳出來 */ }
     else if (tab) { if (this.on) this.close(); else this.open(nearObj(me)); }
     else if (use) { const o = nearObj(me); if (this.on && (!o || o === this.obj)) this.close(); else this.open(o); }
@@ -157,13 +157,14 @@ const RoomUI = {
     const fresh = this.relicFresh(me);
     $('panel').innerHTML = `
       <div class="ov-top"><div class="ov-title">${title}</div><div class="ov-sub">${sub}</div>
-        <div class="ov-info"><span class="gold">◆ ${gold}</span><span>第 ${Run.floor + 1}／${CFG.FLOORS.length} 層</span><span><span class="key">Esc</span> 關閉</span></div></div>
+        <div class="ov-info">${Run.train ? '<span><span class="key">E</span> 關閉</span>' : `<span class="gold">◆ ${gold}</span><span>第 ${Run.floor + 1}／${CFG.FLOORS.length} 層</span><span><span class="key">Esc</span> 關閉</span>`}</div></div>
       ${map ? `<div class="ov-stage">${stage}</div>` : `<div class="ov-body"><div class="ov-stage">${stage}</div>
         <div class="ov-bag bmode">${BoostUI.bagHTML(me, hint)}
-        ${this.relicBarHTML(me)}
-        <div class="info-slot"><div class="hand-info">${PANEL_EMPTY}</div></div></div></div>`}`; placeTip(null);
+        ${Run.train ? '' : this.relicBarHTML(me)}
+        <div class="info-slot"><div class="hand-info">${PANEL_EMPTY}</div>${Run.train ? TrainUI.acts() : ''}</div></div></div>`}`; placeTip(null);
     this.relicLand(fresh);
     const sp = document.querySelector('#panel .st-panel'); if (sp) paintPortraits(sp, () => (playerBySlot(me) || {}).color || '#c8b898');
+    if (Run.train) paintPortraits($('panel'), () => (playerBySlot(me) || {}).color || '#c8b898');
     const info = document.querySelector('#panel .hand-info');   // 說明框：滑鼠停在哪張寫哪張
     $('panel').onmouseover = e => {   // 遺物寫名字和效果
       if (!info) return;
@@ -260,6 +261,7 @@ const RoomUI = {
 
   // 牌組總覽（Tab）：數值、隊友（看得到幾招、幾個遺物；不能送牌）
   deckStage(me) {
+    if (Run.train) return TrainUI.stage(me);
     let side = statsPanelHTML(me);
     const mates = W.players.filter(p => p.slot !== me && !p.gone);
     if (mates.length) {
@@ -275,6 +277,7 @@ const RoomUI = {
   click(b) {
     const d = b.dataset, me = Net.mySlot;
     const r = BoostUI.click(b); if (r !== undefined) return r;
+    if (d.tr) return TrainUI.click(d.tr);   // 訓練場的面板
     if (d.pick) { const [n, c] = d.pick.split(',').map(Number); runDo({ k: 'pick', n, c }); }
     else if (d.good) runDo({ k: 'buy', g: +d.good });
     else if (d.buy) runDo({ k: 'buy', n: +d.buy });
@@ -285,7 +288,7 @@ const RoomUI = {
   },
 
   init() {
-    const SEL = '[data-pick],[data-buy],[data-ware],[data-rest],[data-warp],[data-good],[data-cell],[data-bu],[data-bmode]';
+    const SEL = '[data-pick],[data-buy],[data-ware],[data-rest],[data-warp],[data-good],[data-cell],[data-bu],[data-bmode],[data-tr]';
     $('panel').addEventListener('click', e => {
       const b = e.target.closest(SEL);
       if (!b || b.disabled || b.classList.contains('dis') || this.dragged) return;

@@ -11,7 +11,7 @@ const CFG = {
   // 練習木樁（起點房間）：r 打中範圍、hp 打到 0 原地補滿、at 放在房間的哪（房間座標，挑最近站得下的地方）、win 每秒傷害看最近幾秒、every 幾秒更新一次、back 控制結束彈回原位的速度
   DUMMY: { r: 16, hp: 1000, at: [560, 330], win: 5, every: 0.25, back: 900 },
   // 訓練場（train.js）：cap 強化格、sets 假人擺法（離房間中間多遠）、walkR／walkT 會走動時繞多大的圈、幾秒一圈
-  TRAIN: { cap: 5, sets: { one: [[0, 0]], three: [[-90, 0], [0, 0], [90, 0]], five: [[0, 0], [-55, -20], [55, -20], [-32, 45], [32, 45]] }, walkR: 90, walkT: 8 },
+  TRAIN: { cap: 99, melee: { every: 2, wind: 0.6, r: 70, arc: 1.8, dmg: 10 }, shot: { every: 2.5, wind: 0.5, speed: 260, dmg: 8 }, hitT: 0.18, lock: 0.7, sets: { one: [[0, 0]], three: [[-90, 0], [0, 0], [90, 0]], five: [[0, 0], [-55, -20], [55, -20], [-32, 45], [32, 45]] }, walkR: 90, walkT: 8 },
   PILLARS: [[380, 300], [1220, 300], [380, 700], [1220, 700]],   // 王房大柱的位置 [x, y]（房間座標）：擋人、擋子彈
   SMASH: { bossRec: 1 },   // 王的衝撞撞碎障礙物：收招段多幾秒（破綻）
   NET: { rate: 1 / 30, prefix: 'bossdump-proto-v3-', codeChars: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', codeLen: 4 },

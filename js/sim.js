@@ -288,7 +288,7 @@ function checkDeath(e, boom) {
 const passiveOf = p => CHARS[p.char].passive || {};
 const rmbCd = p => rmbDef(p).cd * (passiveOf(p).cdMul || 1);   // 右鍵真正的冷卻（祕術師的被動算進去）
 // 怪和王的名字：foeKind 給代號（事件、統計記的），foeName 換成名字
-const foeKind = e => (e ? (e.type === 'boss' ? e.kind : e.type) : undefined), foeName = k => (ENEMIES[k] || BOSSES[k] || {}).name || '';
+const foeKind = e => (e ? (e.type === 'boss' ? e.kind : e.type) : undefined), foeName = k => (ENEMIES[k] || BOSSES[k] || {}).name || (k === 'dummy' ? '假人' : '');
 // by：誰打的（怪的代號）；怪可能已經死了（爆屍、飛出去的子彈），所以預兆、子彈自己記著
 function hurtPlayer(p, dmg, src, by = foeKind(src)) {
   if (!p || p.down || p.gone) return false;
@@ -1304,7 +1304,7 @@ function dummyReset(e) {
 function updateDummies(dt) {
   const K = CFG.DUMMY;
   for (const e of W.dummies) {
-    if (Run.train) trainWalk(e);
+    if (Run.train) { trainWalk(e); trainAtk(e, dt); }
     e.bumped = false; const back = { x: e.x, y: e.y };
     if (e.held) holdStep(e, dt); else if (e.buried > 0) buriedStep(e, dt); else if (e.stun > 0) e.stun -= dt;
     e.x += e.kx * dt; e.y += e.ky * dt; const k = decay(0.01, dt); e.kx *= k; e.ky *= k;
@@ -1442,7 +1442,7 @@ function updateBullets(dt) {
     if (b.life <= 0 || outOfRoom(b, 20) || inPillar(b.x, b.y, b.r * 0.5)) { b.dead = true; continue; }
     const shield = W.enemies.find(e => e.held && !e.held.pin && Math.hypot(e.x - b.x, e.y - b.y) < e.r + b.r);   // 鏟子上的怪替人擋子彈（牠照樣扣血）
     if (shield) { b.dead = true; hitEnemy(shield, b.dmg, 0, { ignoreShield: 1 }); continue; }
-    for (const p of fighters()) {
+    for (const p of Run.train ? W.players : fighters()) {
       if (Math.hypot(p.x - b.x, p.y - b.y) > p.r * 0.8 + b.r) continue;
       // 守墓騎士的盾：正面飛來的子彈擋掉
       const C = CHARS[p.char];

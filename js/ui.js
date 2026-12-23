@@ -223,6 +223,7 @@ const UI = {
 
   init() {
     $('name').addEventListener('input', e => { Lobby.myName = e.target.value.trim().slice(0, 10) || '玩家'; store.set('name', Lobby.myName); });
+    $('train').onclick = () => App.startTrain();
     $('codexBtn').onclick = () => Codex.open();
     $('menuSet').onclick = () => Settings.open();
     $('toTitle').onclick = () => this.title();
