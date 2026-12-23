@@ -576,6 +576,7 @@ function eliteRoom(team = ['blade']) {
   };
   const done = cast(false), cut = cast(true);
   ok('屍巫：唸完圈裡爬出骷髏；唸到一半被打斷就沒有', done.n === 2 && cut.n === 0, `${done.n} / ${cut.n}`);
+  { const { S, e, S: { G } } = done, T = G.ENEMIES.lich; let most = 0; for (let i = 0; i < 40; i++) { S.run(0.5); most = Math.max(most, S.kids(e).length); } ok('屍巫的骷髏同時最多 cap 隻', most === T.cap, `${most}／${T.cap}`); }
   const { S, e } = done; e.hp = 1; S.G.vm('hitEnemy')(e, 99, 1, {}); S.run(0.05);
   ok('屍巫死了，牠叫出來的骷髏一起死', S.kids(e).length === 0 && !S.W.enemies.some(m => m.type === 'bones'));
   // 瞬移
@@ -622,7 +623,7 @@ function eliteRoom(team = ['blade']) {
   };
   const G = loadGame(), three = ['blade', 'blade', 'blade'], full = (k, n) => Math.round(G.ENEMIES[k].hp * n * G.CFG.WAVES.hp * (1 + G.CFG.WAVES.hpPerDepth * 3) * (G.ROOM_KINDS.elite.hp || 1));
   const cast = G.ENEMIES.lich.idle + G.ENEMIES.lich.cast + 1, b1 = hpOf(['blade'], 'lich', 'bones', { t: 0, shot: 1 }, cast), b3 = hpOf(three, 'lich', 'bones', { t: 0, shot: 1 }, cast), g1 = hpOf(['blade'], 'brood', 'egg', { lay: 0 }, 0.8), g3 = hpOf(three, 'brood', 'egg', { lay: 0 }, 0.8);
-  ok('屍巫的骷髏兵三人跟單人同血（深度照加）；孵化母蟲叫的照人數加', b1 === full('bones', 1) && b3 === b1 && g1 === full('egg', 1) && g3 === full('egg', G.CFG.HP_N[2]) && g3 > g1, `骷髏兵 ${b1}／${b3}、卵 ${g1}／${g3}`);
+  ok('屍巫的骷髏兵三人跟單人同血，只照深度（不乘怪血倍率）；孵化母蟲叫的照人數加', b1 === Math.round(G.ENEMIES.bones.hp * (1 + G.CFG.WAVES.hpPerDepth * 3)) && b3 === b1 && g1 === full('egg', 1) && g3 === full('egg', G.CFG.HP_N[2]) && g3 > g1, `骷髏兵 ${b1}／${b3}、卵 ${g1}／${g3}`);
 }
 {
   // 站穩：精英被弄暈後，暈的時間＋FIRM.keep 秒內不會再暈、出招不斷、擊退打折；太短的暈不算；傷害和狀態照吃。小怪沒有
