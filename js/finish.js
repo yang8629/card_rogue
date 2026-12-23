@@ -17,6 +17,7 @@ const FIN_COLS = {
 };
 // 每個角色三色的收尾各帶那個流派的招牌（docs/開發規劃.md「各角色的流派＝顏色」；數字 CFG.FINISH.kit）。傷害照舊＝這串 × 比例
 //   mod(d 收尾的招式, S 這串記到的 { sum 傷害, pois 毒幾層, arm 護甲幾點 }, K 數字)：改形狀、狀態、掛效果（FIN_FX、CARD_FX 的名字）
+//   name：收尾的名字（一個字；沒寫＝顏色表的砸／衝／掃），一律用 finName 拿
 //   tox：沒有傷害、只給毒（畫面不寫 %）
 //   d 的欄位：self 從自己身上打出去（朝要打的那隻）、leap 跳過去落地打一圈、flip 往後翻再打、spot 起跳前記住這串最後一下打中的地方（留一瓶），落地那一下打那裡、ret 打完跳回原位、push 一路頂著怪
 const FIN_KIT = {
@@ -32,7 +33,7 @@ const FIN_KIT = {
   },
   alch: {
     R: { tox: 1, text: '這串上的毒再加一次在那隻身上，沒有傷害', mod(d, S) { d.dmg = 0; d.poison = Math.round(S.pois || 0); } },
-    B: { text: '最後打中的地方留一瓶，自己往後跳；瓶子炸一圈，把怪拉近，這串上的毒再上一次', mod(d, S, K) { Object.assign(d, { flip: 1, spot: 1, dist: K.hop, shape: 'ring', arc: RING, range: K.vortR, kb: 0, poison: Math.round(S.pois || 0) }); d.fx.push('fvort'); } },
+    B: { name: '拉', text: '最後打中的地方留一瓶，自己往後跳；瓶子炸一圈，把怪拉近，這串上的毒再上一次', mod(d, S, K) { Object.assign(d, { flip: 1, spot: 1, dist: K.hop, shape: 'ring', arc: RING, range: K.vortR, kb: 0, poison: Math.round(S.pois || 0) }); d.fx.push('fvort'); } },
     Y: { text: '那隻身上的毒分一半給旁邊的怪', mod(d) { d.fx.push('fspread'); } },
   },
   guard: {
@@ -42,7 +43,7 @@ const FIN_KIT = {
   },
   gunner: {
     R: { text: '一支重箭，搭著的箭一起射', mod(d, S, K) { Object.assign(d, { self: 1, one: 0, shape: 'line', shot: 1, range: K.arrow, width: K.arrowW }); d.fx.push('volley'); } },
-    B: { text: '往後翻一段，回頭射一箭', mod(d, S, K) { Object.assign(d, { flip: 1, shot: 1, dist: K.flip, range: K.arrow, width: K.arrowW }); } },
+    B: { name: '翻', text: '往後翻一段，回頭射一箭', mod(d, S, K) { Object.assign(d, { flip: 1, shot: 1, dist: K.flip, range: K.arrow, width: K.arrowW }); } },
     Y: { text: '落點一圈冰', mod(d, S, K) { d.chill = (d.chill || 0) + K.chill; } },
   },
   medic: {
@@ -93,6 +94,7 @@ Object.assign(CARD_FX, FIN_FX);
 const runEnd = (L, c) => { const r = CARD_COL[c.id] && finChains(L).find(q => q.us.includes(c.u)); return !r || r.us[r.us.length - 1] === c.u; };
 const CARD_COL = {};   // 招式 → 顏色；基本牌沒有（不算張數、也不切斷串）
 for (const c in FIN_COLS) for (const id of FIN_COLS[c].ids.split(' ')) CARD_COL[id] = c;
+const finName = (c, ch) => ((FIN_KIT[ch] || {})[c] || {}).name || FIN_COLS[c].name;   // 這個角色這色的收尾叫什麼
 const finPct = (n, c) => { const P = FIN_COLS[c].pct; return n < CFG.FINISH.min ? 0 : P[Math.min(n - CFG.FINISH.min, P.length - 1)]; };
 
 // 招式照順序排好 → 串：[{ c 顏色, us: [招式編號…], ids 有哪些招, n 幾種 }]，只列夠長的（看 n，不看幾張）。排尾不接回排頭

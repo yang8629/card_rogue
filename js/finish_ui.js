@@ -35,7 +35,7 @@ const FinUI = {
       let rail = '<div class="qrail none"></div>';
       if (S && S.n >= min) {
         const w = O[c.u], next = S.r.us[S.i + 1], old = !rw2 || S.last ? true : w && w.r.us[w.i + 1] === next, had = w && w.n >= min, q = rows.find(x => x.b && x.b.us[0] === S.r.us[0]);
-        const fin = S.last ? `<span class="qfin${q.ok > 0 ? ' new' : q.ok < 0 ? ' dn' : ''}" data-us="${S.r.us.join()}" data-info="${esc(this.finInfo(S.r, ms))}">${finImg(S.r.c)}<b>${F.name}</b><b>${finTox(S.r.c) ? '毒' : q.db}</b></span>` : '';
+        const fin = S.last ? `<span class="qfin${q.ok > 0 ? ' new' : q.ok < 0 ? ' dn' : ''}" data-us="${S.r.us.join()}" data-info="${esc(this.finInfo(S.r, ms))}">${finImg(S.r.c)}<b>${finName(S.r.c, finCh())}</b><b>${finTox(S.r.c) ? '毒' : q.db}</b></span>` : '';
         rail = `<div class="qrail${S.rep ? ' rep' : ''}${S.last ? ' end' : row ? '' : ' wrap'}${rw2 && (!old || !had) ? ' prev' : ''}" style="--cc:${F.col}">${fin}</div>`;
       } else if (S) rail = `<div class="qrail one${rw2 && O[c.u] && O[c.u].n >= min ? ' lost' : ''}" style="--cc:${F.col}"></div>`;
       const T = !S && thru(i); if (T) rail = `<div class="qrail thru${row ? '' : ' wrap'}" style="--cc:${T.col}"></div>`;
@@ -61,7 +61,7 @@ const FinUI = {
     const min = CFG.FINISH.min;
     box.innerHTML = `<div class="fgrid">${rows.map(q => {
       const F = FIN_COLS[q.c], ch = q.ok !== 0, tox = finTox(q.c), n = ch && q.na !== q.nb ? `${q.na}→${q.nb}` : q.nb;
-      const hurt = q.nb < min ? `沒有${F.name}了` : tox ? `${F.name} 整串的毒` : `${F.name} ${ch && q.da && q.da !== q.db ? `${q.da}→${q.db}` : `約 ${q.db}`}`;
+      const hurt = q.nb < min ? `沒有${finName(q.c, finCh())}了` : tox ? `${finName(q.c, finCh())} 整串的毒` : `${finName(q.c, finCh())} ${ch && q.da && q.da !== q.db ? `${q.da}→${q.db}` : `約 ${q.db}`}`;
       const bs = q.nb >= min && q.bs.length ? `<i>＋</i>${q.bs.map(b => `<img class="px bi${ch && q.newB.some(x => x.u === b.u) ? ' new' : ''}" src="${boostIconURL(b.id)}" alt="">`).join('')}` : '';
       return `<div class="fbc${q.ok > 0 ? ' up' : q.ok < 0 ? ' dn' : ''}" style="--cc:${F.col}"${q.b && q.nb >= min ? ` data-us="${q.b.us.join()}" data-info="${esc(this.finInfo(q.b, ms))}"` : ''}>${F.cn}串 ${n} 招${ch ? '　' : ' → '}${hurt}${bs}</div>`;
     }).join('') || '<div class="fbc none">還沒有串</div>'}</div><small>同一招不重複計算</small>`;
@@ -69,7 +69,7 @@ const FinUI = {
   // 停在收尾牌子上寫的：做什麼、多痛、再接一張變多少。ms＝這排招式
   finInfo(r, ms) {
     const F = FIN_COLS[r.c], n = r.n, m = r.us.length, kit = (FIN_KIT[finCh()] || {})[r.c], a = finShow(n, r.c), b = finShow(n + 1, r.c);
-    return infoHTML(`收尾・${F.name}`, `${F.cn}串`, `<li>打完這串${F.cn}，自動多放一招${kit ? `：${esc(kit.text)}` : ''}</li>${finTox(r.c) ? '' : `<li>傷害＝這 ${m} 張打出來的加起來 × ${pctT(a)}</li><li>${b > a ? `再多 1 招${F.cn} → ${pctT(b)}` : `${CFG.FINISH.min + F.pct.length - 1} 招以上，比例到頂了`}</li>`}`);
+    return infoHTML(`收尾・${finName(r.c, finCh())}`, `${F.cn}串`, `<li>打完這串${F.cn}，自動多放一招${kit ? `：${esc(kit.text)}` : ''}</li>${finTox(r.c) ? '' : `<li>傷害＝這 ${m} 張打出來的加起來 × ${pctT(a)}</li><li>${b > a ? `再多 1 招${F.cn} → ${pctT(b)}` : `${CFG.FINISH.min + F.pct.length - 1} 招以上，比例到頂了`}</li>`}`);
   },
   // 停在「多一下」「大招」標籤、扣環上寫的
   aaInfo(k) {
@@ -134,12 +134,12 @@ const FinUI = {
     const s = finSpot(me.slot, first.u), K = me.strk, base = !CARD_COL[first.id], r = base ? K && finSpot(me.slot, K.u0) : s && (!s.i || (K && K.u0 === s.run.us[0] && K.next === s.i)) ? s : null; if (!r) return null;
     const left = r.len - (base ? K.next : s.i); return { c: r.run.c, left, last: left === 1 && !base };
   },
-  // 第一張小圖底下一行字（render.js drawNextCards 已經 upright；x、y＝小圖左下角）：「再 2 張 放衝」，數字連這張算；最後一張寫「這張打完」。斷了寫為什麼
+  // 第一張小圖底下一行字（render.js drawNextCards 已經 upright；x、y＝小圖左下角）：「再 2 招 放衝」，數字連這張算；最後一張寫「這張打完」。斷了寫為什麼
   pips(ctx, me, first, x, y) {
     const G = 1 / CFG.VIEW.worldPx, at = L => [x + 40, y + 13 * G, L], B = this.brk;
     if (B) { wordLine(ctx, ...at([{ t: `斷了・${B.why}`, h: 10, c: '#9e9287' }]), Math.max(0, 1 - B.t / 0.7), 1); return; }
     const S = this.state(me, first); if (!S) return; const F = FIN_COLS[S.c];
-    wordLine(ctx, ...at([S.last ? { t: '這張打完', h: 10, c: '#f3e6cc' } : { t: `再 ${S.left} 張`, h: 10, c: '#cbbeb3' }, { t: `放${F.name}`, h: 10, c: F.col }]), 1, 1);
+    wordLine(ctx, ...at([S.last ? { t: '這張打完', h: 10, c: '#f3e6cc' } : { t: `再 ${S.left} 招`, h: 10, c: '#cbbeb3' }, { t: `放${finName(S.c, me.char)}`, h: 10, c: F.col }]), 1, 1);
   },
   // 下一招小圖上緣的骨白小標籤（連放的第 2、3 張）
   aaChip(ctx, x, y, t) {
@@ -156,7 +156,7 @@ const FinUI = {
       ctx.save(); upright(ctx, v.x, v.y); ctx.globalAlpha = (x < 0.5 ? 1 : 2 - 2 * x) * (mate ? 0.6 : 1); ctx.translate(v.x, v.y - ((n.up || 56) + 10 * x) * G); ctx.lineJoin = 'round'; ctx.textBaseline = 'middle'; ctx.strokeStyle = INK; ctx.lineWidth = 2 * G;
       const word = (t, f, a, tx, ty, c) => { ctx.font = f; ctx.textAlign = a; ctx.strokeText(t, tx, ty); ctx.fillStyle = c; ctx.fillText(t, tx, ty); };
       if (n.aa) word(AA_NAME[2], `900 ${11 * k * G}px ${SERIF_FONT}`, 'center', 0, 0, '#f3e6cc');
-      else word(F.name, `900 ${15 * k * G}px ${SERIF_FONT}`, 'center', 0, 0, F.col);
+      else word(finName(n.c, p.char), `900 ${15 * k * G}px ${SERIF_FONT}`, 'center', 0, 0, F.col);
       ctx.restore();
     }
     ctx.globalAlpha = 1; ctx.textBaseline = 'alphabetic';
