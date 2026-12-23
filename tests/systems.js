@@ -570,12 +570,13 @@ function eliteRoom(team = ['blade']) {
     const S = eliteRoom(), { G, W } = S, p = W.players[0]; S.put(p, 1100, 500); p.inv = 99;
     const e = spawnAt(G, 'lich', 500, 500); Object.assign(e, { spawnT: 0, st: 'move', t: 0, shot: 1 });
     for (let i = 0; i < 200 && e.st !== 'wind'; i++) S.run(1 / 60);
-    if (cut) G.vm('hitEnemy')(e, e.maxhp * 0.1, 1, {});
+    let stun = 0, at = [e.x, e.y]; if (cut) { G.vm('hitEnemy')(e, e.maxhp * 0.1, 1, {}); S.run(0.05); stun = e.stun; at = [e.x, e.y]; S.run(1.8); stun = stun > 1.8 && e.x === at[0] && e.y === at[1]; }
     S.run(G.ENEMIES.lich.cast + 0.1);
-    return { n: S.kids(e).length, S, e };
+    return { n: S.kids(e).length, S, e, stun };
   };
   const done = cast(false), cut = cast(true);
   ok('屍巫：唸完圈裡爬出骷髏；唸到一半被打斷就沒有', done.n === 2 && cut.n === 0, `${done.n} / ${cut.n}`);
+  ok('屍巫唸到一半被打斷：暈 2 秒，這段時間不會瞬移走', cut.stun === true);
   { const { S, e, S: { G } } = done, T = G.ENEMIES.lich; let most = 0; for (let i = 0; i < 40; i++) { S.run(0.5); most = Math.max(most, S.kids(e).length); } ok('屍巫的骷髏同時最多 cap 隻', most === T.cap, `${most}／${T.cap}`); }
   const { S, e } = done; e.hp = 1; S.G.vm('hitEnemy')(e, 99, 1, {}); S.run(0.05);
   ok('屍巫死了，牠叫出來的骷髏一起死', S.kids(e).length === 0 && !S.W.enemies.some(m => m.type === 'bones'));
