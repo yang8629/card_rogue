@@ -38,7 +38,7 @@ const CFG = {
   REVIVE: { r: 70, time: 2.2, hp: 0.4, inv: 1.5 },
   HP_N: [1, 1.5, 3, 4],              // 小怪、精英的血照全隊人數乘幾倍（1～4 人；王的在 BOSSES 的 hp）。三、四人會互相救，跳得比較多
   // 房間裡的蟲：點數 budget＋budgetPer×深度，人越多隻數越多（每多一人 ×perPlayer）；場上最多 perHead×人數 隻，少於就每 gap／人數 秒補一隻（每個人身邊一直有怪）
-  WAVES: { hp: 2, perPlayer: 1.5, budget: 6, budgetPer: 2.2, perHead: 3, gap: 0.4, hpPerDepth: 0.12 },
+  WAVES: { hp: 2.2, perPlayer: 1.5, budget: 6, budgetPer: 2.2, perHead: 3, gap: 0.4, hpPerDepth: 0.12 },
   // 王的招照人數（n＝隊伍人數，單人跟以前一樣）：蟲母連撲 n 次、撲之間收招 pounceGap 秒；橫掃、甩尾的半徑和出招距離每多一人 +rPer；
   //   生蟲隻數 ×(1＋broodPer×(n−1))、能生的上限每多一人 +capPer；連續衝撞至少 chargeMin 次；鑽地第 1 階段最多 burrowMax 次（第 2 階段再 +1）
   BOSS_N: { pounceGap: 0.3, rPer: 40, broodPer: 0.5, capPer: 4, chargeMin: 3, burrowMax: 3 },
@@ -55,10 +55,10 @@ const CFG = {
     burst: { r: 60, dmg: { dashslash: 26, ram: 20, leap: 24, roll: 20, repair: 16, detonate: 20 } } },
   // 同色連成一串、打完放收尾（js/finish.js）：min 幾張算一串（收尾的比例每色一行，在 finish.js FIN_COLS 的 pct：這串每一下打中最痛那隻的傷害加總 × 它）
   //   dash／dashW 藍衝多遠、多寬；spinR 黃掃半徑；redR 紅砸的半徑（只打最近一隻）；front 最後一下沒打中怪時，打在身前多遠；near 要打的那隻死了，改打離那裡多近的一隻；aa 同名牌連著放：第 2 張多打一下（part 傷害）、第 3 張範圍 +big 又暈 stun 秒，最多算 max 張；finChar 只乘收尾的傷害；kit 每個角色收尾的招牌（finish.js FIN_KIT）：竊影者 shock 帶電幾秒、wave 刀光飛多遠、ret 跳回幾秒；葬劍士 hold 集氣最久幾秒、holdMul 滿了幾倍、leapR／leapStun 落地那圈、vuln；祕術師 hop 往後跳多遠、vortR 炸的那圈多大、vortD 往中心拉多遠、vortT 幾秒拉完；守墓騎士 pushKb、wallStun、parry 擋幾秒；遊俠 arrow／arrowW 箭多遠多粗、flip 往後翻多遠、chill；神官 hammerR、weak；掘墓人 spade／spadeR 重鏟、outKb；char 開著時的角色傷害倍率（取代下面 CHAR 的 dmg，沒寫的照舊）；lap 排尾接回排頭停幾秒（換色、基本牌照 BOOST.gap）；time 每種收尾的動作時間
-  FINISH: { passMax: 0.1, min: 2, dash: 160, dashW: 30, spinR: 110, redR: 50, front: 60, near: 150, lap: 0.5, aa: { max: 3, part: 0.3, big: 0.4, stun: 0.3, wind: 0.08, stop: [0.035, 0.09] }, kit: { shock: 5, wave: 160, ret: 0.14, hold: 1, holdMul: 1.6, leapR: 80, leapStun: 0.3, vuln: 3, hop: 160, vortR: 110, vortD: 60, vortT: 0.2, pushKb: 1200, wallStun: 1, parry: 0.3, parryMul: 1.5, armOut: 0.7, arrow: 400, arrowW: 16, flip: 130, chill: 2, hammerR: 62, weak: 3, spade: 75, spadeR: 60, outKb: 380 }, finChar: { digger: 0.8, gunner: 0.85 },
+  FINISH: { passMax: 0.1, min: 2, dash: 160, dashW: 30, spinR: 110, redR: 50, front: 60, near: 150, lap: 0.5, aa: { max: 3, part: 0.2, big: 0.25, stun: 0.3, wind: 0.08, stop: [0.035, 0.09] }, kit: { shock: 5, wave: 160, ret: 0.14, hold: 1, holdMul: 1.6, leapR: 80, leapStun: 0.3, vuln: 3, hop: 160, vortR: 110, vortD: 60, vortT: 0.2, pushKb: 1200, wallStun: 1, parry: 0.3, parryMul: 1.5, armOut: 0.7, arrow: 400, arrowW: 16, flip: 130, chill: 2, hammerR: 62, weak: 3, spade: 75, spadeR: 60, outKb: 380 }, finChar: { digger: 0.8, gunner: 0.85 },
     time: { R: { hitAt: 0.14, cancel: 0.3, dur: 0.4, hitStop: 0.08 }, B: { hitAt: 0, cancel: 0.2, dur: 0.2, hitStop: 0.05 }, Y: { hitAt: 0.12, cancel: 0.28, dur: 0.38, hitStop: 0.05 } } },
   // 角色倍率（chars.js charDmg／charHp）：dmg 左鍵牌的傷害、毒的層數、引爆每層的傷害（右鍵其他的傷害看 BOOST.rmbMul）；hp 血量上限多多少；col 那個顏色的牌再乘多少（傷害、毒）；沒寫的 ×1／+0
-  CHAR: { blade: { dmg: 1.35, col: { R: 1.2, B: 1.32 } }, great: { dmg: 0.9, col: { R: 1.1, B: 1.5, Y: 0.9 } }, alch: { dmg: 0.85, hp: 20 }, guard: { dmg: 0.9, col: { R: 1.2, B: 0.7 } }, gunner: { dmg: 0.72, hp: -20, col: { R: 0.7, B: 1.15, Y: 1.35 } }, medic: { dmg: 0.82, col: { R: 1.35 } }, digger: { col: { R: 0.9, B: 1.38, Y: 1.45 } } },
+  CHAR: { blade: { dmg: 1.35, col: { R: 1.2, B: 1.32 } }, great: { dmg: 0.9, col: { R: 1.1, B: 1.5, Y: 0.9 } }, alch: { dmg: 0.85, hp: 20 }, guard: { dmg: 0.9, col: { R: 1.2, B: 0.7 } }, gunner: { dmg: 0.72, hp: -20, col: { R: 0.7, B: 1.15, Y: 1.35 } }, medic: { dmg: 0.82, col: { R: 1.35, B: 0.85 } }, digger: { col: { R: 0.9, B: 1.38, Y: 1.45 } } },
   // 連擊（特性）：chainMax 最多存幾層、chainDmg 用掉時每層加幾點傷害
   // 光球：一刀最多掉 orbMax 顆；orbPick 內撿到回 orbHeal（滿血撿不起來）；orbLife 秒消失；一間最多 orbCap 顆
   // 給隊友（接力）：giftR 給多遠內的隊友（連擊一次給 1 層）

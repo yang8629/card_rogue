@@ -987,8 +987,8 @@ const UP_TESTS = {
     ok('聖光彈：一直線上只打最近那隻', h.join() === 'false,true,false' && S.G.vm('hasFx')(d, 'orb'), h.join()); }
   { const K = F.aa, mk = (ch, s, o = 1) => { const S = arena([ch], G => { if (o) G.CFG.FINISH.aa.max = K.max; }); S.Run.rows[1].left = row(S.G, s, 1); S.G.vm('syncDeck')(1); return S.Run.decks[1].map(c => S.G.moveDef(S.W.players[0], 'c' + c.u)); };
     const [a1, a2, a3, a4, a5] = mk('great', 'slash slash slash slash slash'), base = a1;
-    ok('連放：第 2 張多打一下 30%', !a1.parts.length && a2.parts.length === 1 && a2.parts[0].dmg === Math.round(base.dmg * K.part) && a2.range === base.range);
-    ok('連放：第 3 張範圍 +40%、暈 0.3 秒，傷害不變', a3.range === Math.round(base.range * (1 + K.big)) && a3.stun >= K.stun && a3.dmg === base.dmg && !a3.parts.length, `${a3.range} ${a3.stun}`);
+    ok('連放：第 2 張多打一下 20%', !a1.parts.length && a2.parts.length === 1 && a2.parts[0].dmg === Math.round(base.dmg * K.part) && a2.range === base.range);
+    ok('連放：第 3 張範圍 +25%、暈 0.3 秒，傷害不變', a3.range === Math.round(base.range * (1 + K.big)) && a3.stun >= K.stun && a3.dmg === base.dmg && !a3.parts.length, `${a3.range} ${a3.stun}`);
     ok('連放：第 4 張重新算', !a4.parts.length && a4.range === base.range && a5.parts.length === 1);
     const m = mk('great', 'slash heavy slash slash+big@1'); ok('連放：中間隔別的牌不算，插著強化不影響', !m[2].parts.length && m[3].parts.length === 1);
     const t = mk('blade', 'flurry flurry+again@1')[1], at = t.parts.map(x => x.at); ok('連放：跟多打一次、再一次的時間錯開', at.length === 3 && new Set(at.map(x => x.toFixed(3))).size === 3, at.join());

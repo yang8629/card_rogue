@@ -1345,7 +1345,7 @@ const sweep = (ctx, e, e0, anim, def) => { const sw = swingInfo(anim, def), R1 =
 // 毒鏢：一支 15 格的小鏢（鋼尖沾毒、毒綠尾羽、1 格黑邊），後面細毒綠尾巴（尾巴不帶 k：存 32 毫秒會落後鏢身一截）；飛過的路上滴毒，0.22 秒滴完
 const DART = ['KKKK.....KKK...', 'KGGKKKKKKKSSKK.', '.KLWWWWWWKSLLLK', 'KGGKKKKKKKSSKK.', 'KKKK.....KKK...'], DART_C = { K: INK, G: '#4a9a2a', L: '#c8ff9a', W: '#a8977f', S: '#dccfb8' };
 function drawDart(ctx, e, a, L, k, late, def, id) {   // k 飛了幾成、late 到底之後幾秒
-  const G = 1 / CFG.VIEW.worldPx, h = Math.max(Math.min(14, L), L * k), big = def.aa === 2 ? 1.4 : def.twin ? 0.8 : 1, f = clamp(1 - Math.max(0, late) / 0.12, 0, 1);
+  const G = 1 / CFG.VIEW.worldPx, h = Math.max(Math.min(14, L), L * k), big = def.aa === 2 ? 1 + CFG.FINISH.aa.big : def.twin ? 0.8 : 1, f = clamp(1 - Math.max(0, late) / 0.12, 0, 1);
   if (f > 0) pxStreak(ctx, e.x, e.y, a, Math.max(8, h - 120), h - 6, 2.6 * big, 'poison', f);
   for (let d = 34, i = 0; d < h - 14; d += 30, i++) {   // 滴毒：鏢過去才往下掉
     const t = late > 0 ? late + (1 - d / L) * 0.06 : (h - d) / L * 0.08; if (t > 0.22) continue;
