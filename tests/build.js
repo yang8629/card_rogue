@@ -6,7 +6,7 @@ const COLS = ['R', 'B', 'Y'];
 
 //   color（smoke.js --color=紅|藍|黃）：招式三選一有那色就拿那色、最長那串要是那色（分數 ×3，只有 1 張時 ×1.5），其他照分數
 //   mixed（smoke.js --mix）：招式三選一隨機拿一張，不看顏色；其他照 mode 排
-//   mix2（smoke.js --mix2）：真的混色——左鍵排至少 2 色、每色不超過全部招式的一半（手上只有一色時不管），其他照 good 排
+//   mix2（smoke.js --mix2）：混色——左鍵排相鄰不同色（紅藍紅藍…，不成串、不放收尾），其他照 good 排
 //   one（smoke.js --one）：只用開局有顏色的那一招：三選一、商店有同名的才拿，全部排成一整排，強化都插在上面
 function makeBuild(G, mode, color, { mix: mixed, mix2, one } = {}) {
   const { Run, RUN_OPS: O } = G, F = {};
@@ -58,7 +58,8 @@ function makeBuild(G, mode, color, { mix: mixed, mix2, one } = {}) {
   // 單體和打 4 隻的數字差很多：各自除以開局牌組的分數再各算一半（最後乘回開局的單體，單位跟右鍵每秒一樣）
   const BASE = {}, base = slot => BASE[slot] || (BASE[slot] = F.deckLap(slot, hitsOf)), mix = (slot, lap) => (lap.dps + lap.dps4 * base(slot).dps / base(slot).dps4) / 2;
   const colMul = slot => { if (!color) return 1; const L = V('finChains')(V('deckOf')(slot)), n = c => Math.max(0, ...L.filter(r => r.c === c).map(r => r.n)), me = n(color); return me < 1 || COLS.some(c => c !== color && n(c) > me) ? 1 : me > 1 ? 3 : 1.5; };
-  const mixMul = slot => { if (!mix2) return 1; const L = V('deckOf')(slot).map(c => V('CARD_COL')[c.id]), n = c => L.filter(x => x === c).length, k = COLS.filter(n).length; return k > 1 && COLS.every(c => n(c) <= L.length / 2) ? 1 : k > 1 ? 0.1 : 0.01; };
+  // 混色：相鄰（基本牌不算）每多一張同色 ×0.1；整排只有一色 ×0.5
+  const mixMul = slot => { if (!mix2) return 1; const L = V('finChains')(V('deckOf')(slot)); return 0.1 ** L.reduce((a, r) => a + r.us.length - 1, 0) * (new Set(L.map(r => r.c)).size > 1 ? 1 : 0.5); };
   function bscore(slot, rows, style) {
     base(slot);
     const real = Run.rows[slot]; Run.rows[slot] = rows; V('syncDeck')(slot);
@@ -91,10 +92,12 @@ function makeBuild(G, mode, color, { mix: mixed, mix2, one } = {}) {
       const one = run.map(g => ({ g, v: bscore(slot, Object.assign({}, rw, { left: [g.m] }), style) })).sort((x, y) => y.v - x.v).map(x => x.g), loose = join(G0).filter(isB);
       for (const n of [2, 3, 4]) { if (one.length < n) break; const L = one.slice(0, n).map(g => g.m).reverse(), at = new Set(L); starts.push(Object.assign({}, rw, { left: [...L, ...loose.slice(0, G.CFG.BOOST.eat)], bag: rw.bag.filter(x => !at.has(x)).concat(G0.map(g => g.m).filter(m => !at.has(m)), loose.slice(G.CFG.BOOST.eat)) })); }
     }
-    // 混色：兩色各拿最好的 1～2 張（強化先拿下來，再慢慢插）
+    // 混色：兩色、三色輪流排（各拿最好的 1～3 張；強化先拿下來，再慢慢插）
     if (mix2) {
       const ms = G0.map(g => g.m).concat(pool), best = c => ms.filter(m => col[m.id] === c).map(m => ({ m, v: bscore(slot, Object.assign({}, rw, { left: [m] }), style) })).sort((x, y) => y.v - x.v).map(x => x.m), loose = finL(G0).filter(isB);
-      for (const a of COLS) for (const b of COLS) for (const n of [1, 2]) { const A = best(a), B = best(b); if (a === b || A.length < n || B.length < n) continue; const L = [...A.slice(0, n), ...B.slice(0, n)], S = new Set(L); starts.push(Object.assign({}, rw, { left: L, bag: rw.bag.filter(x => !S.has(x)).concat(G0.map(g => g.m).filter(m => !S.has(m)), loose) })); }
+      const SETS = [];
+      for (const a of COLS) for (const b of COLS) if (a !== b) { SETS.push([a, b]); for (const c of COLS) if (c !== a && c !== b) SETS.push([a, b, c]); }
+      for (const K of SETS) for (const n of [1, 2, 3]) { const H = K.map(best); if (H.some(h => h.length < n)) continue; const L = []; for (let t = 0; t < n; t++) for (const h of H) L.push(h[t]); const S = new Set(L); starts.push(Object.assign({}, rw, { left: L, bag: rw.bag.filter(x => !S.has(x)).concat(G0.map(g => g.m).filter(m => !S.has(m)), loose) })); }
     }
     // 同一招連放（AA）：有兩張以上同名的，試試排在一起（場上的、手上的）
     const all = G0.map(g => g.m).concat(pool);
