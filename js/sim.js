@@ -107,9 +107,9 @@ function hitEnemy(e, base, slot, mods = {}) {
     if (!boss && e.chill >= C.max) { e.chill = 0; if (stagger(e, C.freeze, 1)) { e.frozen = C.freeze; emitFx({ k: 'freeze', x: Math.round(e.x), y: Math.round(e.y) }); } }
   }
   if (!boss) {
-    if (mods.stun) stagger(e, mods.stun);
+    if (mods.stun) stagger(e, mods.stun, mods.fin || mods.free);
     if (mods.kb && mods.from) knockBack(e, mods.kb, mods.from, mods.kbA);
-    if (mods.wallDmg || mods.wallStun) e.slam = { t: CFG.CARD.slamT, by: slot, dmg: mods.wallDmg || 0, stun: mods.wallStun, pile: mods.pile };
+    if (mods.wallDmg || mods.wallStun) e.slam = { t: CFG.CARD.slamT, by: slot, dmg: mods.wallDmg || 0, stun: mods.wallStun, pile: mods.pile, free: mods.fin };
   }
   checkDeath(e);
   return dmg;
@@ -132,15 +132,15 @@ function critStat(st, dmg, gap) {
 // 放掉弱化（特性 放電／擴散／碎冰）：打中身上有那種弱化的怪，用掉它、換成一個動作；波及的傷害不再觸發（shared）
 const SPLASH = { shared: 1, noStr: 1, ignoreShield: 1 };
 // 玩家弄暈怪（打暈、凍住、擊飛、撞牆、埋進坑）都走這裡，回傳有沒有暈到。精英暈過一次就「站穩」（e.firm，CFG.FIRM）：暈的時間＋keep 秒內不會再暈、出招不被打斷；太短的暈不算
-// 小怪暈完 stunRest 秒內不會再被暈（e.rest，updateStatuses 數；傷害、擊退照吃），不能一直把牠暈住；ice 凍住、埋進坑（要先疊層、挖坑）不算
+// 小怪暈完 stunRest 秒內不會再被暈（e.rest，updateStatuses 數；傷害、擊退照吃），不能一直把牠暈住；free＝不受這條管：收尾（一串只出一次）、凍住、埋進坑（要先疊層、挖坑）
 //   牠自己造成的暈（甲蟲撞牆、屍巫唸咒被打斷）、掘墓人撬翻直接寫 e.stun，不走這裡
 const isElite = e => !!(ENEMIES[e.type] && ENEMIES[e.type].elite);
-function stagger(e, sec, ice) {
+function stagger(e, sec, free) {
   if (isElite(e)) {
     if (sec < CFG.FIRM.min) return false;
     if (e.firm > 0) { firmFx(e); return false; }
     e.firm = sec + CFG.FIRM.keep;
-  } else if (!ice && e.rest > 0 && !(e.stun > 0)) return false;
+  } else if (!free && e.rest > 0 && !(e.stun > 0)) return false;
   e.stun = Math.max(e.stun, sec); e.st = 'move'; e.t = 0;
   return true;
 }
@@ -180,9 +180,9 @@ const RELEASE = {
   } },
 };
 // 撞牆：被衝撞推出去的怪撞到牆、柱子（連環撞：別的怪）；王推不動，直接當撞上去
-function slamHit(e, dmg, stun, by) {
+function slamHit(e, dmg, stun, by, free) {
   emitFx({ k: 'wallslam', x: Math.round(e.x), y: Math.round(e.y) });
-  return hitEnemy(e, dmg, by, { stun, heavy: 1, ignoreShield: 1 });
+  return hitEnemy(e, dmg, by, { stun, free, heavy: 1, ignoreShield: 1 });
 }
 // hitWall：{ x, y } 哪個方向撞到牆。s.land：右鍵拋出去的，撞到或停下來就落地（rmbSmash）；s.go：撞完繼續飛（got 撞過的不再撞）；s.chain：撞死了右鍵馬上好
 function slamCheck(e, hitWall, dt) {
@@ -195,13 +195,13 @@ function slamCheck(e, hitWall, dt) {
     if (s.go) { slamGo(e, s, other, hitWall); return; }
     e.slam = null; e.kx = e.ky = 0;
     if (s.land) { rmbLand(e, s, other, hitWall); return; }
-    for (const q of other ? [e, other] : [e]) slamHit(q, s.dmg, s.stun, s.by);
+    for (const q of other ? [e, other] : [e]) slamHit(q, s.dmg, s.stun, s.by, s.free);
   } else if (s.t <= 0 || (s.land && !fast)) { e.slam = null; if (s.land) rmbLand(e, s, null, null); }
 }
 function slamGo(e, s, other, wall) {
   if (other) s.got.push(other.id);
   if (wall) { if (wall.x) e.kx *= -0.7; if (wall.y) e.ky *= -0.7; } else if (!other) { e.kx *= -0.7; e.ky *= -0.7; }
-  for (const q of other ? [e, other] : [e]) { const h = q.hp; if (slamHit(q, s.dmg, s.stun, s.by) >= h && s.chain) rmbReady(s.by, q); }
+  for (const q of other ? [e, other] : [e]) { const h = q.hp; if (slamHit(q, s.dmg, s.stun, s.by, s.free) >= h && s.chain) rmbReady(s.by, q); }
 }
 // 飛出去：撞到牆、別隻怪兩邊都受傷（擊飛強化、右鍵落地後）；slam 照 slamCheck
 function launchFoe(e, a, slam) {
