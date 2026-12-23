@@ -12,7 +12,7 @@ const K = CFG.CARD, RING = Math.PI * 2;
 // ---------- 形狀 ----------
 const SHAPES = {
   fan: { name: '扇形', col: '#5ab8ff', text: d => `扇形 ${d.range}` },
-  line: { name: '直線', col: '#ffcf4d', text: d => `${d.dirs && d.dirs.length > 1 ? `${d.dirs.length} 道` : ''}直線 ${d.range}` },
+  line: { name: '直線', col: '#ffcf4d', text: d => `${d.dirs && d.dirs.length > 1 ? `${d.dirs.length} 道` : ''}直線 ${d.range}${d.one ? '，只打第一隻' : ''}` },
   ring: { name: '一圈', col: '#c58cff', round: 1, fix: { arc: RING }, text: d => `一圈 ${d.range}` },
   lob: { name: '丟', col: '#8cff5a', thrown: 1, text: d => `丟到準星，最遠 ${d.range}，炸開 ${d.r}` },
   fly: { name: '刀光', col: '#e8f4ff', text: d => `刀光飛 ${d.range}` },   // 只出現在「飛出去」那段
@@ -164,6 +164,7 @@ const CARDS = {
   // 驅魔神官
   judge: { name: '審判', mode: 'hold', shape: 'ring', dmg: 46, range: 120, dur: 0.88, hitAt: 0.29, cancel: 0.76, cd: 0.63, kb: 120, weak: 3, hitStop: 0.08, tr: [], feel: '蓄滿放出聖光，上虛弱' },
   ward: { name: '驅散', shape: 'fan', dmg: 21, range: 96, arc: 2.6, dur: 0.59, hitAt: 0.15, cancel: 0.42, kb: 40, hitStop: 0.03, tr: ['deflect', 'orb'], feel: '把子彈驅散、掉光球' },
+  holybolt: { name: '聖光彈', shape: 'line', shot: 1, one: 1, dmg: 18, range: 300, width: 16, dur: 0.45, hitAt: 0.08, cancel: 0.35, hitStop: 0.03, tr: ['orb'], feel: '遠遠射一顆光彈，打中掉光球' },
   wrench: { name: '杖擊', shape: 'fan', dmg: 23, range: 80, arc: 2.0, dur: 0.59, hitAt: 0.17, cancel: 0.42, kb: 40, hitStop: 0.045, tr: ['orb'], feel: '基本，打中掉光球' },
   clamp: { name: '聖印', team: 1, shape: 'fan', dmg: 27, range: 80, arc: 1.8, dur: 0.63, hitAt: 0.19, cancel: 0.5, kb: 30, hitStop: 0.04, tr: [], feel: '隊友的右鍵快點好' },
   bigwrench: { name: '重杖', shape: 'fan', dmg: 63, range: 92, arc: 2.4, dur: 0.92, hitAt: 0.32, cancel: 0.71, cd: 0.32, hitStop: 0.09, heavy: 1, tr: ['knock'], feel: '慢、痛、推開' },

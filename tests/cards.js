@@ -981,6 +981,10 @@ const UP_TESTS = {
       const y = lap('digger', 'stomp stomp', { es: [[650, 500], [560, 500]] }); ok('收尾：掘墓人黃，身邊的往外推', y.es[0].x > 690 && y.es[1].x < 520, y.es.map(e => e.x | 0).join()); }
   }
   // 同一招連放（AA）
+  // 聖光彈：一直線上只打第一隻，打中掉光球
+  { const S = arena(['medic']), p = S.W.players[0]; Object.assign(p, { x: 600, y: 500 }); S.Run.rows[1].left = row(S.G, 'holybolt'); S.G.vm('syncDeck')(1); const L = [[850, 500], [720, 500], [640, 700]].map(([x, y]) => Object.assign(S.G.vm('spawnEnemy')('charger', x, y), { spawnT: 0, stun: 99, hp: 900, maxhp: 900 })); S.W.enemies = L;
+    const key = 'c' + S.Run.rows[1].left[0].u, d = S.G.moveDef(p, key); S.G.vm('cardHit')(p, key, d, 0, true); const h = L.map(e => 900 - e.hp > 0);
+    ok('聖光彈：一直線上只打最近那隻', h.join() === 'false,true,false' && S.G.vm('hasFx')(d, 'orb'), h.join()); }
   { const K = F.aa, mk = (ch, s, o = 1) => { const S = arena([ch], G => { if (o) G.CFG.FINISH.aa.max = K.max; }); S.Run.rows[1].left = row(S.G, s, 1); S.G.vm('syncDeck')(1); return S.Run.decks[1].map(c => S.G.moveDef(S.W.players[0], 'c' + c.u)); };
     const [a1, a2, a3, a4, a5] = mk('great', 'slash slash slash slash slash'), base = a1;
     ok('連放：第 2 張多打一下 30%', !a1.parts.length && a2.parts.length === 1 && a2.parts[0].dmg === Math.round(base.dmg * K.part) && a2.range === base.range);

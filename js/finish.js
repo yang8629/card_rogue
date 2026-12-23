@@ -10,7 +10,7 @@ const FIN_COLS = {
     ids: 'zap flurry storm arcslash upper heavy bigcharge allin primer signal thickvial dart wall crush wrath nockcard volley aimshot quickdraw twinshot bigwrench smite judge spade dspade swing smash' },
   B: { cn: '藍', name: '衝', col: '#4FA3FF', body: '#333F4E', act: 'rush', pct: [0.35, 0.6], form: F => ({ shape: 'line', range: F.dash, dist: F.dash, width: F.dashW, rush: 1 }),
     icon: ['WW...WW..', '.WW...WW.', '..WW...WW', '...WW...W', '..WW...WW', '.WW...WW.', 'WW...WW..'],
-    ids: 'pounce parry swat chasecut loadcut gload gchase gleap knife chaseknife pullvial toxmine shove charge chasebash loadbash backshot bowcharge pinshot chaseshot loadshot ward clamp callwr loadstaff dirt trench lspade cspade' },
+    ids: 'pounce parry swat chasecut loadcut gload gchase gleap knife chaseknife pullvial toxmine shove charge chasebash loadbash backshot bowcharge pinshot chaseshot loadshot ward holybolt clamp callwr loadstaff dirt trench lspade cspade' },
   Y: { cn: '黃', name: '掃', col: '#FFC93D', body: '#5A4723', act: 'spin', pct: [0.35, 0.6], form: F => ({ shape: 'ring', arc: RING, range: F.spinR }),
     icon: ['..WWWWW..', '.WW...WW.', 'WW.....W.', 'W.......W', 'W.......W', 'WW.....WW', '.WW...WW.', '..WWW.WWW', '.....WWW.'],
     ids: 'toss whirl thrust double stepcut relay quake tricut gspin bigvial fog plague shieldup spinshield maul call rift frost icicle icebloom frostring icebreak scatter relayshot bind scan sanct pitdig pitline stomp' },
