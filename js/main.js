@@ -9,9 +9,12 @@ const App = {
     Net.startFight(roster);
     this.startFight(roster);
   },
-  startFight(roster) {
+  startFight(roster) { this.enter(() => worldStart(roster)); },
+  // 訓練場：主選單直接進，不經過選角；角色用上次玩的（沒有就竊影者），在裡面換
+  startTrain() { Net.leave(); Net.mySlot = 1; this.enter(() => trainStart(Lobby.myChar)); },
+  enter(start) {
     Fx.reset(); R.ease.clear(); Input.clear(); App.clock.acc = 0; Lerp.prev.clear();
-    worldStart(roster);
+    start();
     App.screen = 'fight'; App.endT = 0; UI.show('none');
   },
 };
