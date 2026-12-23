@@ -790,9 +790,9 @@ function drawBossTelegraph(ctx, b) {
     tele(ctx, k, 0.6 - m.t, teleRect(ctx, 720, b.r));
     ctx.restore();
   }
-  if (m.id === 'spew' && m.st === 'wind') {
-    const S = BOSSES.mother.moves.spew;
-    for (const a of m.as || []) { ctx.save(); ctx.translate(v.x, v.y); ctx.rotate(a); tele(ctx, clamp(m.t / S.wind, 0, 1), S.wind - m.t, teleRect(ctx, S.len, S.wide / 2)); ctx.restore(); }
+  if (m.id === 'jet' && m.st === 'wind') {
+    const S = BOSSES.mother.moves.jet;
+    for (const a of m.as || []) { ctx.save(); ctx.translate(v.x, v.y); ctx.rotate(a); ctx.translate(b.r, 0); tele(ctx, clamp(m.t / S.wind, 0, 1), S.wind - m.t, teleRect(ctx, S.len, S.wide / 2)); ctx.restore(); }
   }
 }
 

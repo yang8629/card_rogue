@@ -8,8 +8,8 @@ const bossHit = k => Math.floor(CFG.HIT.unit * CFG.HIT.boss[k]);
 // 人數（跟王血一樣算）；照人數變大的半徑、出招距離
 const bossN = () => W.players.length;
 const grow = base => base + CFG.BOSS_N.rPer * (bossN() - 1);
-// p 碰不碰得到從 b 往 a 的一道直線（長 len、半寬 half）
-const inBeam = (b, a, len, half, p) => { const dx = p.x - b.x, dy = p.y - b.y, f = dx * Math.cos(a) + dy * Math.sin(a), s = -dx * Math.sin(a) + dy * Math.cos(a); return f > 0 && f < len + p.r && Math.abs(s) < half + p.r; };
+// p 碰不碰得到從 b 的身體邊緣往 a 的一道直線（長 len、半寬 half）
+const inBeam = (b, a, len, half, p) => { const dx = p.x - b.x, dy = p.y - b.y, f = dx * Math.cos(a) + dy * Math.sin(a), s = -dx * Math.sin(a) + dy * Math.cos(a); return f > b.r - p.r && f < b.r + len + p.r && Math.abs(s) < half + p.r; };
 // 還沒打過的人裡最近的（連撲、鑽地換人）
 const nextVictim = (b, done) => fighters().filter(p => !done[p.slot]).sort((p, q) => dist(p, b) - dist(q, b))[0] || null;
 
@@ -65,9 +65,9 @@ const BOSSES = {
           return m.n >= 3 && m.t >= 1.5;
         },
       },
-      // 酸液長噴：嘴巴集氣 wind 秒（前 lock 秒跟著人轉、之後鎖定），往每個人各噴一道直線（長 len、寬 w，從王的中心算）；一次最多中一道
+      // 酸液長噴：嘴巴集氣 wind 秒（前 lock 秒跟著人轉、之後鎖定），往每個人各噴一道直線（長 len、寬 w，從身體邊緣 b.r 起算）；一次最多中一道
       //   as：每道的方向（照 slots 的順序），隊友照它畫預告（net.js 有送）
-      spew: {
+      jet: {
         from: 1, w: 2, wind: 1, lock: 0.6, rec: 0.8, len: 420, wide: 50,
         start(b, t) { const F = fighters(), ps = F.length ? F : [t]; return { st: 'wind', t: 0, a: angTo(b, t), slots: ps.map(p => p.slot), as: ps.map(p => angTo(b, p)) }; },
         update(b, m) {
@@ -77,7 +77,7 @@ const BOSSES = {
           if (m.t < this.wind) return false;
           m.st = 'rec'; m.t = 0;
           for (const p of fighters()) if (m.as.some(a => inBeam(b, a, this.len, this.wide / 2, p))) hurtPlayer(p, bossHit('big'), b);
-          emitFx({ k: 'spew', x: Math.round(b.x), y: Math.round(b.y), as: m.as.map(a => +a.toFixed(2)) });
+          emitFx({ k: 'jet', x: Math.round(b.x), y: Math.round(b.y), as: m.as.map(a => +a.toFixed(2)) });
           return false;
         },
       },

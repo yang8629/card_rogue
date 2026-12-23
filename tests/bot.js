@@ -94,7 +94,7 @@ function makeBots(G, opt = {}) {
       const B = BOSSES[b.kind], m = b.m, big = G.vm('bossHit("big")');
       if (!(m && m.id === 'pounce' && m.st !== 'rec')) fly(b, b.a, m ? 0 : B.speed, b.r + R + 4, 0, 1, B.touch, -9);   // 身體碰到
       if (m && m.id === 'sweep' && m.st === 'wind') add({ k: 'f', id: 'sweep' + (now - m.t).toFixed(1), mk: windOf(b, now - m.t), x: b.x, y: b.y, R: m.r + R + 8, a: m.a, half: m.arc / 2 + 0.1, turn: 0, T: 0.8 - m.t, dmg: big, at: now - m.t });
-      if (m && m.id === 'spew' && m.st === 'wind') { const S = BOSSES.mother.moves.spew; m.as.forEach((a, i) => add({ k: 'l', id: 'spew' + i + (now - m.t).toFixed(1), mk: windOf(b, now - m.t), x: b.x, y: b.y, a, R: S.len + R + 8, half: S.wide / 2 + R + 6, T: S.wind - m.t, dmg: big * (m.t >= S.lock ? 1 : 0.35), at: now - m.t })); }
+      if (m && m.id === 'jet' && m.st === 'wind') { const S = BOSSES.mother.moves.jet; m.as.forEach((a, i) => add({ k: 'l', id: 'jet' + i + (now - m.t).toFixed(1), mk: windOf(b, now - m.t), x: b.x, y: b.y, a, R: b.r + S.len + R + 8, half: S.wide / 2 + R + 6, T: S.wind - m.t, dmg: big * (m.t >= S.lock ? 1 : 0.35), at: now - m.t })); }
       if (m && m.id === 'charge') {
         const body = b.r + R + 12, len = Math.min(720, wallDist(b.x, b.y, m.a, 720)) / 950;
         if (m.st === 'wind') fly(b, m.a, 950, body, 0.6 - m.t, 0.6 - m.t + len, big, now - m.t, { id: 'charge' + (now - m.t).toFixed(1), mk: windOf(b, now - m.t), w: m.t >= 0.35 ? 1 : 0.35 });
