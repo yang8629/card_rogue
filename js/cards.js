@@ -156,7 +156,7 @@ const CARDS = {
   knife: { name: '毒刃', shape: 'fan', dmg: 10, range: 72, arc: 1.8, poison: 3, dur: 0.33, hitAt: 0.09, cancel: 0.25, hitStop: 0.03, tr: ['knock'], feel: '被貼身時砍一刀推開' },
   primer: { name: '蓄爆瓶', shape: 'lob', dmg: 6, range: 320, r: 62, poison: 4, fly: 0.32, dur: 0.4, hitAt: 0.03, cancel: 0.63, tr: ['prime'], feel: '下一次引爆更痛' },
   thickvial: { name: '濃毒瓶', shape: 'lob', dmg: 5, range: 300, r: 56, poison: 6, fly: 0.34, dur: 0.45, hitAt: 0.03, cancel: 0.7, tr: [], feel: '一次疊很多毒' },
-  dart: { name: '毒鏢', shape: 'line', shot: 1, dmg: 6, range: 320, width: 12, poison: 2, dur: 0.28, hitAt: 0.05, cancel: 0.23, hitStop: 0.02, tr: [], feel: '快，一直線射過去' },
+  dart: { name: '毒鏢', shape: 'line', shot: 1, dmg: 6, range: 320, width: 12, poison: 3, dur: 0.28, hitAt: 0.05, cancel: 0.23, hitStop: 0.02, tr: [], feel: '快，一直線射過去' },
   plague: { name: '擴散瓶', shape: 'lob', dmg: 5, range: 320, r: 60, fly: 0.32, dur: 0.4, hitAt: 0.03, cancel: 0.63, tr: ['spread'], feel: '把一隻的毒分給旁邊，再一次引爆' },
   signal: { name: '信號瓶', team: 1, shape: 'lob', dmg: 5, range: 340, r: 72, poison: 4, fly: 0.34, dur: 0.4, hitAt: 0.03, cancel: 0.63, tr: [], feel: '丟到隊友身邊的怪，隊友的右鍵快點好' },
   chaseknife: { name: '追身刃', shape: 'fan', dmg: 10, range: 76, arc: 2.0, poison: 3, dur: 0.33, hitAt: 0.09, cancel: 0.25, hitStop: 0.03, tr: ['chase'], feel: '衝進去自動劃一刀上毒' },
