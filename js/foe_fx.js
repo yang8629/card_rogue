@@ -1,4 +1,4 @@
-// DECKSTRIKE · mother_fx.js：蟲母動作的特效（只管畫）：撲擊和衝撞的塵土、殘影，酸液長噴的水，吐酸的酸彈從嘴巴出來。圖和姿勢在 char_art.js、怎麼打在 boss.js
+// DECKSTRIKE · foe_fx.js：王和怪出招動作的特效（只管畫）：蟲母撲擊和衝撞的塵土、殘影，酸液長噴的水，吐酸的酸彈從嘴巴出來；甲蟲衝、蜘蛛跳的塵土和殘影。圖和姿勢在 char_art.js、怎麼打在 boss.js、enemies.js
 //   樣子照 docs/畫面規範.md「蟲母的腳和動作」；只看快照有的欄位（b.m 的 id、st、t、a、as），隊友那邊畫的一樣
 'use strict';
 
@@ -49,4 +49,16 @@ function shotDraw(e) {
   const v = viewPos(b), d = Math.hypot(e.x - v.x, e.y - v.y) - b.r; if (d > MOUTH_FALL) return e;
   const q = Math.atan2(e.vy, e.vx), k = 1 - clamp(d / MOUTH_FALL, 0, 1), P = CFG.VIEW.worldPx, M = broodMouth(broodAct0(b)), f = Math.cos(b.m.a != null ? b.m.a : b.a) < 0 ? -1 : 1;
   return Object.assign({}, e, { x: e.x + (v.x + f * M[0] / P - v.x - Math.cos(q) * b.r) * k, y: e.y - Math.sin(q) * b.r * k + M[1] / P / CFG.VIEW.tilt * k * (2 - k) });
+}
+// 甲蟲衝、蜘蛛跳：塵和殘影（記在 Feel.of(e)，怪沒了跟著清）。leapUp 蜘蛛跳多高（畫面，像素圖外框 JUMP 要夠大）
+const MOB_FX = { leapUp: 62, col: '#3a2c30' };
+function mobFx(e, v, spr, face, lift, dt) {   // 換段落的那一刻放一次；衝的時候一路放
+  if (!MOB_ACT[e.type]) return;
+  const o = Feel.of(e), big = !!ENEMIES[e.type].elite, was = o.act, bx = v.x - Math.cos(e.a) * e.r, by = v.y - Math.sin(e.a) * e.r; o.act = e.st; o.actK = (o.actK || 0) - dt;
+  if (e.st === 'wind' && e.t > 0.12 && o.actK <= 0) { o.actK = big ? 0.06 : 0.09; Feel.puff(bx, by + 2, big ? 4 : 2, big ? 9 : 5); }
+  if (e.st === 'act' && was === 'wind') { if (big) PFX.add('kick', bx, by); for (const k of [0.6, 1.2]) Feel.puff(bx, by, big ? 14 : 8, e.r * k); }
+  if (e.st === 'act' && e.type !== 'leaper' && o.actK <= 0) { o.actK = 0.03; Feel.puff(bx, by, big ? 6 : 3, e.r * 0.5); }
+  if (e.type === 'leaper' && e.st === 'rec' && was === 'act') for (const k of [0.9, 1.5]) Feel.puff(v.x, v.y, 10, e.r * k);
+  const L = o.leap = (o.leap || []).filter(q => W.t >= q.t && W.t - q.t < LEAP.gap * (LEAP.a.length + 1)), l = L[L.length - 1];
+  if (e.st === 'act' && (!l || W.t - l.t >= LEAP.gap - 1e-6)) L.push({ x: v.x, y: v.y, up: lift, spr, face, t: W.t });
 }

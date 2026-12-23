@@ -118,6 +118,7 @@ const Feel = {
   },
   drawGhosts(ctx, e) {
     const K = FEEL.ghost;
+    for (const q of this.of(e).leap || []) { const a = LEAP.a[Math.floor((W.t - q.t) / LEAP.gap + 1e-6) - 1]; if (!a) continue; ctx.save(); upright(ctx, q.x, q.y); ctx.translate(q.x, q.y - q.up); ctx.scale(q.face, 1); ctx.globalAlpha = a; blitLean(ctx, q.spr, 0, 0, MOB_FX.col); ctx.restore(); }   // 衝、跳的殘影
     for (const g of this.of(e).ghosts) {
       const a = K.a[Math.floor((this.t - g.t) / K.gap + 1e-6) - 1]; if (!a) continue;   // 剛留下的還疊在身上，不畫
       ctx.save(); upright(ctx, g.x, g.y); ctx.translate(g.x, g.y); ctx.scale(g.face, 1); ctx.globalAlpha = a; blitLean(ctx, g.spr, 0, 0, K.col); ctx.restore();

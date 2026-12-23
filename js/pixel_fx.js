@@ -38,7 +38,7 @@ const PFX_KIND = {
   charge: { fx: 'arcane/spell-charge', pal: 'danger', layer: 'act', actor: 1, keep: 1, hand: [18, -22] },
 };
 // 一直掛著的狀態：哪個欄位有值就掛（怪、王都看快照有的欄位）
-const PFX_KEEP = { shock: e => e.shock > 0, poison: e => e.poison > 0, charge: e => e === W.boss && !!e.m && (e.kind === 'mother' ? motherCharge(e.m) : e.m.st === 'wind') };
+const PFX_KEEP = { shock: e => e.shock > 0, poison: e => e.poison > 0, charge: e => e === W.boss && !!e.m && (e.kind === 'mother' ? motherCharge(e.m) : e.m.st === 'wind' && e.m.id !== 'slam') };   // 巨蟲甩尾用身體，不集氣
 // 蟲母的集氣球只給用嘴巴的招：吐酸（三波吐完為止）、長噴、酸雨。前腳打的看舉手，身體撞的看壓低刨土，生蟲看抬頭
 const motherCharge = m => (m.id === 'spit' && m.t < 1.14) || (m.id === 'jet' && m.st === 'wind') || (m.id === 'rain' && m.t < 0.35);
 

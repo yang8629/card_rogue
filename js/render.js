@@ -347,7 +347,7 @@ function drawZone(ctx, z) {
 // 站著的東西照前後排（下面的蓋住上面的）；鑽地巨蟲是趴在地上的長條，不拉高
 function drawStanding(ctx, near, fightOn, me, dt) {
   const stand = [], boss = fightOn && W.boss && W.boss.hp > 0;
-  if (fightOn) for (const e of W.enemies) stand.push([viewPos(e).y, () => { const v = R.eased('e' + e.id, e.x, e.y, dt); spawnRing(ctx, e, v); Feel.drawGhosts(ctx, e); PFX.drawOn(ctx, 'e' + e.id, 'back', v); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'e' + e.id, v, monBox(e.type), g => drawEnemy(g, e), 1, Notice.rim(e)); if (e.buried > 0) drawMound(ctx, v, e.r, e); if (e.frozen > 0) drawIce(ctx, v, e.r, e); ctx.restore(); PFX.drawOn(ctx, 'e' + e.id, 'front', v); }]);
+  if (fightOn) for (const e of W.enemies) stand.push([viewPos(e).y, () => { const v = R.eased('e' + e.id, e.x, e.y, dt); spawnRing(ctx, e, v); Feel.drawGhosts(ctx, e); PFX.drawOn(ctx, 'e' + e.id, 'back', v); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'e' + e.id, v, monBox(e.type), g => drawEnemy(g, e, dt), 1, Notice.rim(e)); if (e.buried > 0) drawMound(ctx, v, e.r, e); if (e.frozen > 0) drawIce(ctx, v, e.r, e); ctx.restore(); PFX.drawOn(ctx, 'e' + e.id, 'front', v); }]);
   if (boss) stand.push([W.boss.y, () => { const B = W.boss, flat = B.kind === 'worm', v = R.eased('b' + B.id, B.x, B.y, dt); ctx.save(); if (flat) { if (B.under) drawBoss(ctx, B, dt); else drawOutlined(ctx, 'boss', v, WORM_BOX, g => drawBoss(g, B, dt), 1, Notice.rim(B)); } else { drawLeapTrail(ctx); PFX.drawOn(ctx, 'e' + B.id, 'back', v); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'boss', v, BOSS_BOX, g => drawBoss(g, B, dt), 1, Notice.rim(B)); ctx.restore(); PFX.drawOn(ctx, 'e' + B.id, 'front', v); } ctx.restore(); }]);   // 鑽地巨蟲是貼地的長條：小圖開大、腳底放中間；鑽在地下只有土堆，不描
   for (const d of W.dummies) if (near.some(r => r.id === d.room)) stand.push([viewPos(d).y, () => drawDummy(ctx, d, dt)]);
   for (const p of W.players) if (!p.gone) stand.push([p.y, () => drawPlayer(ctx, p, p === me, dt)]);
@@ -879,11 +879,11 @@ function drawBust(ctx, p, x, y, size) {
 //   會動的東西照「第幾格」做圖（animF：一秒幾格、幾格一輪），不照連續的時間
 // 圖的大小標準（遊戲畫面的像素，16 一單位；地板一格 32×24）：先訂框，圖畫在框裡，超出記進 SPR_OVER（tests/frames.mjs 擋）
 //   身體的框：玩家和一般的怪 normal、精英 elite、王 boss，腳踩在框底往上 1/12 的中間；武器另外一張，握把在框的正中間（會繞著手轉）
-const FRAME = { normal: 48, elite: 80, boss: 200, weapon: 96 };
+const FRAME = { normal: 48, lunge: 36, elite: 80, boss: 200, weapon: 96 };
 const frameBox = n => [n / 2, n / 2, n - Math.round(n / 12), Math.round(n / 12)];   // 從腳（錨點）往左、右、上、下各幾格
-const monFrame = type => (ENEMIES[type].elite ? FRAME.elite : FRAME.normal);
+const monFrame = type => (ENEMIES[type].elite ? FRAME.elite : FRAME.normal) + (MOB_ACT[type] ? FRAME.lunge : 0);   // 會衝、會跳的身體伸得比較長
 // 白邊用的暫時小圖（drawOutlined）也照框開，不照半徑算：玩家＝身體的框四邊再加半個武器框（握把在身體框裡任何地方都放得下）；怪多留跳起來的高度、被打歪和沉下去的幾格
-const HERO_BOX = frameBox(FRAME.normal).map(v => v + FRAME.weapon / 2), JUMP = 32, WORM_BOX = [240, 240, 240, 240];   // 鑽地巨蟲是貼地的長條，頭在中間
+const HERO_BOX = frameBox(FRAME.normal).map(v => v + FRAME.weapon / 2), JUMP = 50, WORM_BOX = [240, 240, 240, 240];   // 鑽地巨蟲是貼地的長條，頭在中間
 const monBox = type => { const b = frameBox(monFrame(type)); b[2] += JUMP; b[0] += FEEL.daze[0]; b[1] += FEEL.daze[0]; b[3] += FEEL.sink; return b; };
 const BOSS_BOX = frameBox(FRAME.boss); BOSS_BOX[3] += FEEL.boss.drop + 14;   // 腳下的影子比框低
 const SPR_OVER = new Map();
@@ -1363,20 +1363,20 @@ function spawnRing(ctx, e, v) {   // 怪冒出來：土被頂開（一圈碎裂�
 // 怪的一張圖（kq：動作）；key 不給＝站著那張（pixel_fx.js 拿來當外形）
 const MON_STAND = { t: 0, age: 0, fl: false, wind: false, stun: false, open: false, hook: false, slash: false, walk: 0 };
 // 怪：位置用這一幀已經平滑過的（drawStanding 先算，白邊的小圖跟圖才會對齊）
-function drawEnemy(ctx, e) {
+function drawEnemy(ctx, e, dt = 0) {
   const v0 = viewPos(e), L = MON_LOOK[e.type], r = e.r;
   const v = FinFx.carried(e, v0) || (e.held && !e.held.pin ? { x: v0.x, y: v0.y - r * 0.6 } : v0);   // 鏟子上的怪：被舉起來
   if (e.spawnT > 0) ctx.globalAlpha = (1 - e.spawnT / 0.8) * 0.6;
-  const shake = e.st === 'wind' && (e.type === 'charger' || e.type === 'bomber') ? rand(-2, 2) : 0;
-  const lift = e.type === 'leaper' && e.st === 'act' ? Math.sin(clamp(e.t / ENEMIES.leaper.air, 0, 1) * Math.PI) * 40 : 0;
+  const shake = e.st === 'wind' && (e.type === 'charger' || e.type === 'bomber') ? rand(-1, 1) : 0, act = !(e.stun > 0) && MOB_ACT[e.type] ? MOB_ACT[e.type](e, ENEMIES[e.type]) : '';   // act：出招的動作
+  const lift = e.type === 'leaper' && e.st === 'act' ? Math.sin(clamp(e.t / ENEMIES.leaper.air, 0, 1) * Math.PI) * MOB_FX.leapUp : 0, sh = 1 - lift / MOB_FX.leapUp * 0.35;   // 跳起來影子縮小
   const face = Math.cos(e.a) < 0 ? -1 : 1, still = e.stun > 0 || e.spawnT > 0;
   const st = { t: W.t + e.id, age: e.t, fl: e.flash > 0, wind: e.st === 'wind', stun: e.stun > 0, open: e.open > 0, hook: e.st === 'hook', slash: e.st === 'slash', walk: still ? 0 : Math.sin(W.t * 14 + e.id) };
-  pxShadow(ctx, v.x, v.y, r * 1.1 * L.size, r * 0.55 * L.size);
+  pxShadow(ctx, v.x, v.y, r * 1.1 * L.size * sh, r * 0.55 * L.size * sh);
   // 用圖：動作切成一秒 8 格、2 秒一輪（每隻錯開），同一格同一張圖
-  const fr = (Math.floor(W.t * 8) + e.id * 3) % 16, kq = Object.assign({}, st, { t: fr / 8, walk: Math.round(st.walk * 2) / 2, age: Math.min(4, Math.floor(st.age * 8) / 8) });
-  const key = `m|${e.type}|${r}|${kq.fl ? 1 : 0}${kq.wind ? 1 : 0}${kq.stun ? 1 : 0}${kq.open ? 1 : 0}${kq.hook ? 1 : 0}${kq.slash ? 1 : 0}|${kq.walk}|${fr}|${e.type === 'egg' ? kq.age : 0}|${still ? 1 : 0}`;
+  const fr = (Math.floor(W.t * 8) + e.id * 3) % (act ? 2 : 16), kq = Object.assign({}, st, { t: fr / 8, walk: Math.round(st.walk * 2) / 2, age: Math.min(4, Math.floor(st.age * 8) / 8), act });
+  const key = `m|${e.type}|${r}|${kq.fl ? 1 : 0}${kq.wind ? 1 : 0}${kq.stun ? 1 : 0}${kq.open ? 1 : 0}${kq.hook ? 1 : 0}${kq.slash ? 1 : 0}|${kq.walk}|${fr}|${e.type === 'egg' ? kq.age : 0}|${still ? 1 : 0}|${act}`;
   const spr = monSprite(e.type, r, kq, key, still);
-  const F = Feel.pose(e), G = 1 / CFG.VIEW.worldPx; Feel.saw(e, v, spr, face);
+  const F = Feel.pose(e), G = 1 / CFG.VIEW.worldPx; Feel.saw(e, v, spr, face); mobFx(e, v, spr, face, lift, dt);
   ctx.save(); ctx.translate(v.x + shake, v.y - lift + F.sink * G); ctx.scale(face, 1);
   if (FinFx.flat.has(e.id)) ctx.scale(1.25, 0.55);   // 被掄下去壓扁
   blitLean(ctx, spr, F.up * face, F.mid * face);
