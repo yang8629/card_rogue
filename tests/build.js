@@ -74,7 +74,7 @@ function makeBuild(G, mode, color, { mix: mixed, one } = {}) {
   }
   // 排：每次試全部的放法，有變強就照做再重試（最多 12 次）
   function barrange(slot, style, rw = Run.rows[slot]) {
-    if (one) {   // 同一招全部排成一整排，只試強化怎麼插
+    if (one && oneOf(slot)) {   // 同一招全部排成一整排，只試強化怎麼插
       const all = [...rw.left, ...rw.bag], id = oneOf(slot), L = all.filter(c => !isB(c) && c.id === id), B = r => bops(r).filter(([, op]) => op.z !== 'right' && isB([...r.left, ...r.bag].find(c => c.u === op.u) || {}));
       const inL = V('finGroups')(rw.left).filter(g => g.m.id === id), S = new Set(inL.flatMap(g => [g.m, ...g.b])), more = L.filter(c => !S.has(c));
       return climb(slot, style, Object.assign({}, rw, { left: [...inL.flatMap(g => [g.m, ...g.b]), ...more], bag: all.filter(c => !S.has(c) && !more.includes(c)) }), B);
@@ -110,7 +110,7 @@ function makeBuild(G, mode, color, { mix: mixed, one } = {}) {
     }
     return { v, rw };
   }
-  const oneOf = slot => G.CHARS[Run.chars[slot]].start.find(id => V('CARD_COL')[id]);
+  const oneId = {}, oneOf = slot => oneId[slot] || (oneId[slot] = ([...Run.rows[slot].left, ...Run.rows[slot].bag].find(c => V('CARD_COL')[c.id]) || {}).id);   // 看開局真的拿到的；沒有顏色牌（單人神官：杖擊兩張）就等拿到第一張有顏色的
   const withBag = (rw, c) => Object.assign({}, rw, { bag: rw.bag.concat(c) });
   const bset = (slot, rw) => { Run.rows[slot] = rw; V('syncDeck')(slot); };
   function boostGood(slot, p, r, style) {
@@ -118,7 +118,7 @@ function makeBuild(G, mode, color, { mix: mixed, one } = {}) {
     const picks = () => { for (let k = 0; k < 40 && Run.offers[slot].length; k++) {
       const o = Run.offers[slot][0], L = o.list || [];
       let c = 0;
-      if (one && o.k === 'card') { O.pick(slot, { n: 0, c: L.findIndex(x => x.id === oneOf(slot)) }); continue; }
+      if (one && o.k === 'card') { O.pick(slot, { n: 0, c: L.findIndex(x => (oneOf(slot) ? x.id === oneOf(slot) : V('CARD_COL')[x.id])) }); continue; }
       if (o.k === 'relic' || (mixed && o.k === 'card')) c = Math.floor(Math.random() * L.length);
       else if (o.k === 'boost' || o.k === 'card') { const vs = L.map(x => barrange(slot, style, withBag(Run.rows[slot], x)).v); const own = o.k === 'card' && color ? L.map(x => V('CARD_COL')[x.id] === color) : null; if (own && own.some(Boolean)) own.forEach((y, i) => { if (!y) vs[i] = -1; }); c = vs.indexOf(Math.max(...vs)); }
       if (!O.pick(slot, { n: 0, c })) O.pick(slot, { n: 0, c: -1 });
@@ -131,7 +131,7 @@ function makeBuild(G, mode, color, { mix: mixed, one } = {}) {
       for (let k = 0; k < 8; k++) {
         const v0 = barrange(slot, style).v, can = [], put = (v, cost, run) => { if (v > v0 * 1.005) can.push({ v: (v - v0) / cost, run }); };
         S.goods[slot].forEach((it, g) => { if (!it || !F.canBuy(slot, it)) return; put(barrange(slot, style, withBag(Run.rows[slot], it.c)).v, it.cost, () => O.buy(slot, { g })); });
-        S.cards[slot].forEach((it, n) => { if (it && (!one || it.c.id === oneOf(slot)) && F.canBuy(slot, it)) put(barrange(slot, style, withBag(Run.rows[slot], it.c)).v, it.cost, () => O.buy(slot, { n })); });
+        S.cards[slot].forEach((it, n) => { if (it && (!one || (oneOf(slot) ? it.c.id === oneOf(slot) : V('CARD_COL')[it.c.id])) && F.canBuy(slot, it)) put(barrange(slot, style, withBag(Run.rows[slot], it.c)).v, it.cost, () => O.buy(slot, { n })); });
         S.wares.forEach((it, w) => { if (it && it.k === 'relic' && F.canBuy(slot, it)) put(v0 * 1.06, it.cost, () => O.buy(slot, { w })); });
         const b = top(can); if (!b || !b.run()) break;
       }

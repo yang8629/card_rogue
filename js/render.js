@@ -782,13 +782,17 @@ function drawBossTelegraph(ctx, b) {
   if (!m) return;
   if (m.id === 'sweep' && m.st === 'wind') {
     const k = clamp(m.t / 0.8, 0, 1);
-    tele(ctx, k, 0.8 - m.t, q => wedge(ctx, v.x, v.y, m.a, 175 * q, 3.4));
+    tele(ctx, k, 0.8 - m.t, q => wedge(ctx, v.x, v.y, m.a, grow(175) * q, 3.4));
   }
   if (m.id === 'charge' && m.st === 'wind') {
     const k = clamp(m.t / 0.6, 0, 1);
     ctx.save(); ctx.translate(v.x, v.y); ctx.rotate(m.a);
     tele(ctx, k, 0.6 - m.t, teleRect(ctx, 720, b.r));
     ctx.restore();
+  }
+  if (m.id === 'spew' && m.st === 'wind') {
+    const S = BOSSES.mother.moves.spew;
+    for (const a of m.as || []) { ctx.save(); ctx.translate(v.x, v.y); ctx.rotate(a); tele(ctx, clamp(m.t / S.wind, 0, 1), S.wind - m.t, teleRect(ctx, S.len, S.wide / 2)); ctx.restore(); }
   }
 }
 

@@ -129,7 +129,7 @@ function packSnap(fx) {
     p: W.players.map(p => [p.slot, r1(p.x), r1(p.y), r2(p.aim), Math.ceil(p.hp), p.down ? 1 : 0, r2(p.rev), p.gone ? 1 : 0, r2(p.inv), p.str, r2(p.strT), Math.round(p.armor), p.room, p.go ? [p.go.to, p.go.d || '', r2(p.go.t)] : 0, p.prime || 0, p.dashing ? 1 : 0]),
     e: W.enemies.map(packEnemy),
     dm: W.dummies.map(d => packEnemy(d).concat([d.room, r2(d.hitT), d.hitDir, d.dps, d.hx, d.hy])),   // 練習木樁：在哪間、上次被打（晃）、每人的每秒傷害
-    b: b ? packEnemy(b).concat([b.phase, b.m ? b.m.id : '', b.m ? b.m.st : '', b.m ? r2(b.m.t) : 0, b.m && b.m.a != null ? r2(b.m.a) : 0, b.kind, b.under ? 1 : 0, r2(b.cd || 0)]) : null,
+    b: b ? packEnemy(b).concat([b.phase, b.m ? b.m.id : '', b.m ? b.m.st : '', b.m ? r2(b.m.t) : 0, b.m && b.m.a != null ? r2(b.m.a) : 0, b.kind, b.under ? 1 : 0, r2(b.cd || 0), b.m && b.m.as ? b.m.as.map(r2) : 0]) : null,
     eb: W.eb.map(e => [r1(e.x), r1(e.y), r1(e.vx), r1(e.vy), e.r]),
     ob: W.orbs.map(o => [o.id, r1(o.x), r1(o.y), o.rm, r2(o.t)]),   // 隊友要畫、要判斷能不能祈禱
     sn: W.stones.map(s => [s.id, r1(s.x), r1(s.y), s.rm, s.r, r2(s.t), s.life]),   // 隊友自己電腦算走路要被擋
@@ -160,7 +160,7 @@ function applySnap(s) {
   if (s.b) {
     const b = unpackEnemy(s.b);
     const o = s.b.length - 8;   // 王多的 8 欄接在 packEnemy 後面（cd：休息還剩幾秒，畫破綻記號）
-    b.phase = s.b[o]; b.m = s.b[o + 1] ? { id: s.b[o + 1], st: s.b[o + 2], t: s.b[o + 3], a: s.b[o + 4] } : null;
+    b.phase = s.b[o]; b.m = s.b[o + 1] ? { id: s.b[o + 1], st: s.b[o + 2], t: s.b[o + 3], a: s.b[o + 4], as: s.b[o + 8] || null } : null;
     b.kind = s.b[o + 5]; b.under = !!s.b[o + 6]; b.cd = s.b[o + 7]; b.r = BOSSES[b.kind].r;
     W.boss = b;
   } else W.boss = null;
