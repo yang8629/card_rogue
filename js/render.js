@@ -347,7 +347,7 @@ function drawZone(ctx, z) {
 function drawStanding(ctx, near, fightOn, me, dt) {
   const stand = [], boss = fightOn && W.boss && W.boss.hp > 0;
   if (fightOn) for (const e of W.enemies) stand.push([viewPos(e).y, () => { const v = R.eased('e' + e.id, e.x, e.y, dt); spawnRing(ctx, e, v); Feel.drawGhosts(ctx, e); PFX.drawOn(ctx, 'e' + e.id, 'back', v); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'e' + e.id, v, monBox(e.type), g => drawEnemy(g, e), 1, Notice.rim(e)); if (e.buried > 0) drawMound(ctx, v, e.r, e); if (e.frozen > 0) drawIce(ctx, v, e.r, e); ctx.restore(); PFX.drawOn(ctx, 'e' + e.id, 'front', v); }]);
-  if (boss) stand.push([W.boss.y, () => { const B = W.boss, flat = B.kind === 'worm'; ctx.save(); if (flat) { if (B.under) drawBoss(ctx, B, dt); else drawOutlined(ctx, 'boss', B, WORM_BOX, g => drawBoss(g, B, dt), 1, Notice.rim(B)); } else { const v = viewPos(B); PFX.drawOn(ctx, 'e' + B.id, 'back', v); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'boss', v, BOSS_BOX, g => drawBoss(g, B, dt), 1, Notice.rim(B)); ctx.restore(); PFX.drawOn(ctx, 'e' + B.id, 'front', v); } ctx.restore(); }]);   // 鑽地巨蟲是貼地的長條：小圖開大、腳底放中間；鑽在地下只有土堆，不描
+  if (boss) stand.push([W.boss.y, () => { const B = W.boss, flat = B.kind === 'worm', v = R.eased('b' + B.id, B.x, B.y, dt); ctx.save(); if (flat) { if (B.under) drawBoss(ctx, B); else drawOutlined(ctx, 'boss', v, WORM_BOX, g => drawBoss(g, B), 1, Notice.rim(B)); } else { PFX.drawOn(ctx, 'e' + B.id, 'back', v); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'boss', v, BOSS_BOX, g => drawBoss(g, B), 1, Notice.rim(B)); ctx.restore(); PFX.drawOn(ctx, 'e' + B.id, 'front', v); } ctx.restore(); }]);   // 鑽地巨蟲是貼地的長條：小圖開大、腳底放中間；鑽在地下只有土堆，不描
   for (const d of W.dummies) if (near.some(r => r.id === d.room)) stand.push([viewPos(d).y, () => drawDummy(ctx, d, dt)]);
   for (const p of W.players) if (!p.gone) stand.push([p.y, () => drawPlayer(ctx, p, p === me, dt)]);
   for (const r of near) (terrain().obs[r.id] || []).forEach((o, i) => { if (!(r.broke || []).includes(i)) stand.push([o.y, () => drawObstacle(ctx, o)]); });
@@ -1516,9 +1516,10 @@ function popScale(t, over = NUM_ANIM.over) {
 
 // 蟲母：屍蟲的母親——後面拖著一大袋卵，前面立起來的上身、大顎；第 2 階段卵袋發紅光
 const bossSprite = (r, phase, fl, wind, fr, down) => spriteOf(`B|${r}|${phase}|${fl ? 1 : 0}${wind ? 1 : 0}${down ? 1 : 0}|${fr}`, r * 2.2, g => broodBody(g, r, phase, fl, wind, fr / 8, down), { frame: frameBox(FRAME.boss) });
-function drawBoss(ctx, b, dt) {
-  if (b.kind === 'worm') return drawWorm(ctx, b, dt);
-  const v = R.eased('b' + b.id, b.x, b.y, dt), r = b.r;
+// 位置用這一幀已經平滑過的（drawStanding 先算，跟小怪一樣）：不然衝很快時白邊的小圖停在上一幀，頭會被切掉
+function drawBoss(ctx, b) {
+  if (b.kind === 'worm') return drawWorm(ctx, b);
+  const v = viewPos(b), r = b.r;
   const air = b.m && b.m.id === 'pounce' && b.m.st === 'air', lift = air ? Math.sin(clamp(b.m.t / 0.55, 0, 1) * Math.PI) * 50 : 0;
   const face = Math.cos(b.a) < 0 ? -1 : 1, fl = b.flash > 0, F = Feel.bossPose(b), wind = !F.down && !!(b.m && b.m.st === 'wind'), fr = F.down ? 0 : animF(8, 16);   // 翻倒：腳停住、眼睛暗掉
   pxShadow(ctx, v.x - r * 0.2, v.y, r * 1.6, r * 0.62);

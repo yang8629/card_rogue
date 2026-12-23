@@ -94,6 +94,9 @@ for (const when of ['門還沒開就按', '自己跳出來的同一瞬間按']) 
   ok(`拿獎勵按 Tab：${when}，選牌畫面開著`, await q.evaluate(() => RoomUI.on && Run.offers[1].length > 0)); await q.close(); }
 await p.bringToFront();
 
+// 王衝很快：白邊的小圖要跟著這一幀的位置（不然頭被切掉）
+for (const kind of ['mother', 'worm']) { const d = await p.evaluate(kind => { const me = playerBySlot(1); W.enemies = []; spawnBoss(kind); const B = W.boss, D0 = drawOutlined; Object.assign(B, { x: me.x + 60, y: me.y - 40 }); renderFight(1 / 60); let at = null; drawOutlined = function (c, k, v, ...a) { if (k === 'boss') at = { x: v.x, y: v.y }; return D0(c, k, v, ...a); }; B.x += 60; renderFight(1 / 60); drawOutlined = D0; const v = viewPos(B), r = at && Math.hypot(at.x - v.x, at.y - v.y); W.boss = null; return r; }, kind); ok(`王的白邊跟得上：${kind}`, d != null && d < 0.01, String(d)); }
+
 // 5. 結算
 await p.evaluate(() => { const me = playerBySlot(1); me.inv = 0; me.dInv = 0; hurtPlayer(me, 9999, FOE('charger', 40)); }); await wait(4500);
 t = await p.evaluate(() => document.body.innerText); ok('結算：打倒你的', /打倒你的\s*\S+/.test(t), (t.match(/打倒你的\s*\S+/) || [''])[0].replace(/\s+/, ' ')); await shot('end');
