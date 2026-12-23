@@ -6,7 +6,7 @@ const COLS = ['R', 'B', 'Y'];
 
 //   color（smoke.js --color=紅|藍|黃）：招式三選一有那色就拿那色、最長那串要是那色（分數 ×3，只有 1 張時 ×1.5），其他照分數
 //   mixed（smoke.js --mix）：招式三選一隨機拿一張，不看顏色；其他照 mode 排
-//   one（smoke.js --one）：只用開局牌組裡的一招，不拿新招式（三選一跳過、商店不買），強化全插在那一招上
+//   one（smoke.js --one）：只用開局有顏色的那一招：三選一、商店有同名的才拿，全部排成一整排，強化都插在上面
 function makeBuild(G, mode, color, { mix: mixed, one } = {}) {
   const { Run, RUN_OPS: O } = G, F = {};
   for (const k of ['deckLap', 'canBuy', 'myObj']) F[k] = G.vm(k);
@@ -74,9 +74,10 @@ function makeBuild(G, mode, color, { mix: mixed, one } = {}) {
   }
   // 排：每次試全部的放法，有變強就照做再重試（最多 12 次）
   function barrange(slot, style, rw = Run.rows[slot]) {
-    if (one) {   // 每一招都試試單獨放、強化怎麼插最好
-      const all = [...rw.left, ...rw.bag], B = r => bops(r).filter(([, op]) => op.z !== 'right' && isB(all.find(c => c.u === op.u) || {}));
-      return all.filter(c => !isB(c)).map(m => climb(slot, style, Object.assign({}, rw, { left: [m], bag: all.filter(c => c !== m) }), B)).reduce((a, b) => (b.v > a.v ? b : a));
+    if (one) {   // 同一招全部排成一整排，只試強化怎麼插
+      const all = [...rw.left, ...rw.bag], id = oneOf(slot), L = all.filter(c => !isB(c) && c.id === id), B = r => bops(r).filter(([, op]) => op.z !== 'right' && isB([...r.left, ...r.bag].find(c => c.u === op.u) || {}));
+      const inL = V('finGroups')(rw.left).filter(g => g.m.id === id), S = new Set(inL.flatMap(g => [g.m, ...g.b])), more = L.filter(c => !S.has(c));
+      return climb(slot, style, Object.assign({}, rw, { left: [...inL.flatMap(g => [g.m, ...g.b]), ...more], bag: all.filter(c => !S.has(c) && !more.includes(c)) }), B);
     }
     // 一次只換一張排不出長串：每個顏色先試「手上那色全部排在一起」（其他的照舊放後面），跟現在的排法比，最好的再慢慢改
     const col = V('CARD_COL'), starts = [rw], G0 = V('finGroups')(rw.left), pool = rw.bag.filter(c => !isB(c));
@@ -109,6 +110,7 @@ function makeBuild(G, mode, color, { mix: mixed, one } = {}) {
     }
     return { v, rw };
   }
+  const oneOf = slot => G.CHARS[Run.chars[slot]].start.find(id => V('CARD_COL')[id]);
   const withBag = (rw, c) => Object.assign({}, rw, { bag: rw.bag.concat(c) });
   const bset = (slot, rw) => { Run.rows[slot] = rw; V('syncDeck')(slot); };
   function boostGood(slot, p, r, style) {
@@ -116,7 +118,7 @@ function makeBuild(G, mode, color, { mix: mixed, one } = {}) {
     const picks = () => { for (let k = 0; k < 40 && Run.offers[slot].length; k++) {
       const o = Run.offers[slot][0], L = o.list || [];
       let c = 0;
-      if (one && o.k === 'card') { O.pick(slot, { n: 0, c: -1 }); continue; }
+      if (one && o.k === 'card') { O.pick(slot, { n: 0, c: L.findIndex(x => x.id === oneOf(slot)) }); continue; }
       if (o.k === 'relic' || (mixed && o.k === 'card')) c = Math.floor(Math.random() * L.length);
       else if (o.k === 'boost' || o.k === 'card') { const vs = L.map(x => barrange(slot, style, withBag(Run.rows[slot], x)).v); const own = o.k === 'card' && color ? L.map(x => V('CARD_COL')[x.id] === color) : null; if (own && own.some(Boolean)) own.forEach((y, i) => { if (!y) vs[i] = -1; }); c = vs.indexOf(Math.max(...vs)); }
       if (!O.pick(slot, { n: 0, c })) O.pick(slot, { n: 0, c: -1 });
@@ -129,7 +131,7 @@ function makeBuild(G, mode, color, { mix: mixed, one } = {}) {
       for (let k = 0; k < 8; k++) {
         const v0 = barrange(slot, style).v, can = [], put = (v, cost, run) => { if (v > v0 * 1.005) can.push({ v: (v - v0) / cost, run }); };
         S.goods[slot].forEach((it, g) => { if (!it || !F.canBuy(slot, it)) return; put(barrange(slot, style, withBag(Run.rows[slot], it.c)).v, it.cost, () => O.buy(slot, { g })); });
-        if (!one) S.cards[slot].forEach((it, n) => { if (it && F.canBuy(slot, it)) put(barrange(slot, style, withBag(Run.rows[slot], it.c)).v, it.cost, () => O.buy(slot, { n })); });
+        S.cards[slot].forEach((it, n) => { if (it && (!one || it.c.id === oneOf(slot)) && F.canBuy(slot, it)) put(barrange(slot, style, withBag(Run.rows[slot], it.c)).v, it.cost, () => O.buy(slot, { n })); });
         S.wares.forEach((it, w) => { if (it && it.k === 'relic' && F.canBuy(slot, it)) put(v0 * 1.06, it.cost, () => O.buy(slot, { w })); });
         const b = top(can); if (!b || !b.run()) break;
       }
