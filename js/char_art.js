@@ -201,17 +201,27 @@ function monSprite(type, r, kq, key = `m|${type}|${r}|000000|0|0|0|0`, still = f
 // 蟲母：卵袋一節一節、裡面的卵亮著；胸甲一片一片；兩支分開的大顎；六隻有關節的腳
 function broodBody(g, r, phase, fl, wind, t, down) {
   const q = new Pix(84, 150, 14), S = r * CFG.VIEW.worldPx, C = h => tone(h, fl), u = v => v * S, walk = Math.round(Math.sin(t * 6) * 3), sac = C(phase === 2 ? '#a8645c' : '#b4a488'), p2 = phase === 2, beat = 0.5 + 0.5 * Math.sin(t * (p2 ? 12 : 4)); q.dx = 5;
-  const leg = (i, back) => { const x = u(-0.02 + i * 0.3) + (back ? -4 : 2), o = i - 1, s = (i % 2 ? walk : -walk) * (back ? -1 : 1), y0 = back ? -3 : 0; q.limb([[x, u(-0.75), 4.6], [x + o * u(0.42) + (o ? 0 : 3), u(-1.12) + y0, 4.2], [x + o * u(0.58) + s + (o ? 0 : 5), u(-0.45) + y0, 3], [x + o * u(0.7) + s, y0, 1.3]], C(back ? '#33261f' : '#5a4438')); q.ell(x + o * u(0.42) + (o ? 0 : 3), u(-1.12) + y0, 4.6, 4.2, C(back ? '#3e2f28' : '#6e5444')); if (!back) for (let j = 0; j < 3; j++) q.px(x + o * u(0.5) + s * 0.5 + (o >= 0 ? 4 : -5), u(-0.9) + j * 7, 2, 1, C('#8a6e58')[3]); };
+  // 腳根藏在胸甲底下：六隻腳都比胸甲先畫，胸甲蓋住腳根，看到的是從下緣伸出來的部分；不畫圓關節，彎的地方在身體輪廓外面。遠側三隻（back）連卵袋都先蓋掉，腳底高 9 格、往前錯開、暗一階
+  //   LEG：腳根、膝蓋、小腿中間、腳尖（x、y 都是身體半徑的幾倍）
+  const LEG = [[[0.14, -0.82], [-0.02, -0.46], [-0.1, -0.26], [-0.14, 0]], [[0.34, -0.8], [0.4, -0.44], [0.42, -0.24], [0.38, 0]], [[0.58, -0.86], [0.95, -0.84], [1.05, -0.46], [1.1, 0]]];
+  const leg = (i, back) => { const s = (i % 2 ? walk : -walk) * (back ? -1 : 1), ox = back ? 8 : 0, oy = back ? -9 : 0, W = [4.8, 4.2, 3.2, 1.4], c = C(back ? '#43332a' : '#5a4438'), P = LEG[i].map(([x, y], j) => [u(x) + ox + s * [0, 0.25, 0.65, 1][j], u(y) + oy + (j === 3 ? -1 : 0) - (j && Math.abs(s) > 2 && s > 0 ? [0, 1, 2, 2][j] : 0), W[j]]);
+    q.limb(P, c); if (!back) for (let j = 0; j < 3; j++) { const k = 0.25 + j * 0.25, x = P[2][0] + (P[3][0] - P[2][0]) * k, y = P[2][1] + (P[3][1] - P[2][1]) * k; q.px(Math.round(x + (i === 2 ? 2 : -4)), Math.round(y), 2, 1, C('#8a6e58')[3]); } };
   for (let i = 0; i < 3; i++) leg(i, 1);
-  // 卵袋：五節
-  for (let i = 4; i >= 0; i--) { const k = i / 4, x = u(-0.18 - k * 1.32), h = u(0.76 - 0.36 * Math.pow(k, 1.8)) * (1 + 0.02 * Math.sin(t * 4 - i)), w = u(0.52 - 0.1 * k), y = u(-0.76) + (i > 2 ? (i - 2) * 3 : 0);
-    q.ell(x, y, w, h, sac, { n: 0.16, tex: (a, b) => (a > 0.55 ? -0.16 : 0) + (Math.abs(Math.sin(b * 7 + a * 3 + i)) < 0.08 ? -0.14 : 0), paint: (a, b, X, Y) => { if (fl || a * a + b * b > 0.7) return 0; const I = Math.floor((X + 200) / 11), J = Math.floor((Y + (I & 1) * 6) / 12), cx = mod(X + 200, 11) - 5.5, cy = mod(Y + (I & 1) * 6, 12) - 6, d = Math.hypot(cx, cy * 0.8), hh = hash2(I, J, 11); if (hh < 0.42 || b < -0.62) return 0; const lit = hh > 0.74 ? beat : 0.15;
-      if (d < 1.6) return cHex(lit > 0.5 ? (p2 ? '#ff8a6a' : '#e8e08a') : p2 ? '#c8504a' : '#a8a45a'); if (d < 3) return cHex(p2 ? '#8a2e30' : '#7a7a40'); if (d < 4.2) return cHex(p2 ? '#5a2228' : '#5e5a3c'); return 0; } }); }
+  // 卵袋：五節，從尾巴往前疊
+  const seg = (i, z = 1) => { const k = i / 4; return { x: u(-0.24 - k * 1.26), y: u(-0.76) + (i > 2 ? (i - 2) * 3 : 0), w: u(0.52 - 0.1 * k), h: u(0.76 - 0.36 * Math.pow(k, 1.8)) * (1 + 0.02 * z * Math.sin(t * 4 - i)) }; };
+  for (let i = 4; i >= 0; i--) { const e = seg(i); q.ell(e.x, e.y, e.w, e.h, sac, { n: 0.16, tex: (a, b) => (a > 0.55 ? -0.16 : 0) + (Math.abs(Math.sin(b * 7 + a * 3 + i)) < 0.08 ? -0.14 : 0) }); }
+  // 卵：每節疊完才畫，放在那節露出來的那一條正中間（左緣到前一節左緣），一顆一顆完整（位置不跟著呼吸動，才不會一下有一下沒有）；露出來不夠寬、會碰到上下邊或胸甲的不放
+  const lx = (e, Y) => { const v = (Y - e.y) / e.h; return Math.abs(v) < 1 ? e.x - e.w * Math.sqrt(1 - v * v) : null; };
+  if (!fl) for (let i = 4; i >= 0; i--) { const e = seg(i, 0), f = i ? seg(i - 1, 0) : { x: u(0.25), y: u(-1.13), w: u(0.56), h: u(0.56) }, n = i > 2 ? 3 : 4;
+    for (let j = 0; j < n; j++) { const Y = e.y + e.h * (-0.52 + (j + 0.5 * (i & 1)) * 1.24 / (n - 0.5)), A0 = lx(e, Y), B0 = lx(f, Y), R1 = hash2(i, j, 11) > 0.45 ? 4.4 : 3.2; if (A0 == null) continue;
+      const lo = Math.max(A0, lx(e, Y - R1) ?? 1e9, lx(e, Y + R1) ?? 1e9), hi = Math.min(B0 ?? u(-0.3), lx(f, Y - R1) ?? 1e9, lx(f, Y + R1) ?? 1e9, u(-0.36)); if (hi - lo < R1 * 2 + 2) continue;
+      const X0 = Math.round((lo + hi) / 2), Y0 = Math.round(Y), lit = hash2(i, j, 5) > 0.55 ? beat : 0.15, K = [p2 ? '#5a2228' : '#5e5a3c', p2 ? '#8a2e30' : '#7a7a40', lit > 0.5 ? (p2 ? '#ff8a6a' : '#e8e08a') : p2 ? '#c8504a' : '#a8a45a'].map(cHex);
+      q.shape(X0 - R1, Y0 - R1 * 1.2, X0 + R1, Y0 + R1 * 1.2, (X, Y) => { const d = Math.hypot(X - X0, (Y - Y0) * 0.84) / R1; return d > 1 ? 0 : K[d > 0.74 ? 0 : d > 0.42 ? 1 : 2]; }, 0); } }
   q.px(u(-1.1), u(-1.32), 9, 1, '#efe4cc').px(u(-1.22), u(-1.28), 5, 1, '#efe4cc').px(u(-0.55), u(-1.42), 8, 1, '#efe4cc');
   // 胸：三片甲、背刺
   for (const [x, y, l] of [[-0.02, -1.62, 9], [0.22, -1.74, 11], [0.46, -1.78, 9]]) q.limb([[u(x), u(y) + 6, 3], [u(x) - 4, u(y) - l + 3, 0.8]], C('#6e4a5c'));
-  q.ell(u(0.25), u(-1.05), u(0.56), u(0.64), C('#4a2c3e'), { n: 0.18, tex: (a, b) => (mod(b * 2.4 + a * a * 0.5 + 0.2, 1) < 0.13 ? -0.42 : 0) + (mod(b * 2.4 + a * a * 0.5 + 0.2, 1) > 0.82 ? 0.14 : 0) });
-  for (let i = 0; i < 3; i++) leg(i, 0);
+  for (let i = 0; i < 3; i++) leg(i, 0);   // 近側：在卵袋前面、胸甲後面
+  q.ell(u(0.25), u(-1.13), u(0.56), u(0.56), C('#4a2c3e'), { n: 0.18, tex: (a, b) => (mod(b * 2.4 + a * a * 0.5 + 0.2, 1) < 0.13 ? -0.42 : 0) + (mod(b * 2.4 + a * a * 0.5 + 0.2, 1) > 0.82 ? 0.14 : 0) });
   // 頭、大顎（蓄力時張開）
   const jaw = Math.round(4 + Math.sin(t * 8) * 1.4 + (wind ? 7 : 0)), hx = u(0.8), hy = u(-1.55), bone = C('#c8b090');
   q.limb([[hx + u(0.2), hy - 4, 4], [hx + u(0.56), hy - 7 - jaw, 3.6], [hx + u(0.86), hy - 1 - jaw * 0.5, 1]], bone, { l: -0.15 });
