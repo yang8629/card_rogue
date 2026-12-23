@@ -293,6 +293,7 @@ function renderFight(dt) {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(R.lo, 0, 0); ctx.setTransform(R.dpr, 0, 0, R.dpr, 0, 0);
   RINGS.ctx = null;
   if (RINGS.any) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(RINGS.cv, 0, 0); ctx.restore(); }   // 白邊（原本的解析度）
+  if (App.screen === 'result') return;   // 蓋上結算：後面只留地圖、人和怪，不畫字、血條、牌、HUD
   ctx.save(); toWorld(ctx);
   for (const f of R.over) f(ctx);
   if (me) deckOf(me.slot).forEach(cardArtImage);   // 先載好整排的牌圖，換到下一張時不會空一格

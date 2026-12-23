@@ -158,17 +158,22 @@
   #resTitle { font-family: "Noto Serif TC", serif; font-size: 72px; font-weight: 900; letter-spacing: 16px; text-align: center; color: #f3e6cc; }
   #resSub { font-size: 16px; color: #ece0d6; text-align: center; }
   #resTable { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
-  .rp { --cut: 10px; box-sizing: border-box; width: 264px; padding: 18px 18px 16px; display: grid; gap: 6px; background: linear-gradient(180deg, #31261d, #1c150f); box-shadow: inset 0 4px 0 var(--mc), inset 0 0 0 1px #473b30, inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c;
+  .rp { --cut: 10px; box-sizing: border-box; width: 380px; padding: 18px 18px 16px; display: grid; gap: 6px; background: linear-gradient(180deg, #31261d, #1c150f); box-shadow: inset 0 4px 0 var(--mc), inset 0 0 0 1px #473b30, inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c;
     clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut)); }   /* 四個角一樣切；玩家顏色那條左右對稱 */
   .rp .nm { font-family: "Noto Serif TC", serif; font-size: 20px; font-weight: 900; color: #f3e6cc; } .rp .nm small { color: var(--dim); font-size: 13px; margin-left: 6px; }
   .rp .big { font-size: 40px; font-weight: 900; color: #f3e6cc; } .rp .big small { font-size: 13px; color: var(--dim); margin-left: 4px; }
   .rp .ln { display: flex; justify-content: space-between; font-size: 13px; color: #dacdc2; } .rp .ln b { color: #fff; }
   .rp .ln.as b { color: #f3e6cc; }
-  .rp .arts { display: grid; grid-template-columns: repeat(4, 54px); gap: 5px 4px; margin-top: 4px; }
+  .rp .arts { display: grid; grid-template-columns: repeat(6, 54px); gap: 5px 4px; margin-top: 4px; }   /* 一排 6 張 */
   .rp .arts img { width: 54px; height: 36px; image-rendering: pixelated; border-bottom: 3px solid var(--fc, #4a3e32); outline: 1px solid #16100c; }   /* 牌圖原寸（縮小格子會對不齊）；底下一條收尾色，基本牌石板灰 */
   .res-note { font-size: 12px; color: var(--dim); }
-  #result .bar { position: sticky; bottom: 12px; z-index: 1; }   /* 要捲的時候兩顆按鈕一直看得到 */
+  @media (max-width: 1619px) { #resTable:has(.rp:nth-child(4)) .rp { width: 264px; } #resTable:has(.rp:nth-child(4)) .arts { grid-template-columns: repeat(4, 54px); } }   /* 四個人、畫面寬不到 1620：排不下 6 張，改 4 張 */
   @media (max-height: 760px) { #result { gap: 12px; } #resTitle { font-size: 48px; line-height: 1.2; } }
+  @media (max-height: 640px) {   /* 矮視窗：名字和傷害放同一行、行距縮小，10 張牌、4 個人都放得下 */
+    #result { gap: 8px; } #resTitle { font-size: 40px; line-height: 1.1; } #resSub { font-size: 14px; }
+    .rp { grid-template-columns: 1fr auto; padding: 12px 18px 10px; gap: 2px 8px; align-content: start; } .rp > * { grid-column: 1 / -1; } .rp .nm { grid-column: 1; align-self: center; white-space: nowrap; font-size: 17px; } .rp .big { grid-column: 2; font-size: 28px; line-height: 1.2; }
+    .rp .ln { line-height: 18px; } .res-note { font-size: 11px; } #result .btn { padding-top: 8px; padding-bottom: 8px; }
+  }
 
   /* ---------- 卡片（room_ui.js 的 cardHTML） ---------- */
   /* 牌身（docs/畫面規範.md 第五節）：平塗石板、左上亮邊右下暗邊、角切成一階一階；不用漸層、不發光 */
