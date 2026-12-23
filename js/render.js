@@ -198,7 +198,7 @@ const Fx = {
       case 'dig': this.burst(ev.x, ev.y, 30, '#a07a4a', 260, 0.6, 6); this.shake = Math.max(this.shake, 6); break;
       case 'floor': { const B = BOSSES[CFG.FLOORS[ev.n].boss]; this.banner(`第 ${ev.n + 1} 層`, `這層的王：${B.name}${ev.heal ? `　每人回 ${ev.heal}% 血` : ''}`, null, 3); } break;
       case 'wave': { const w = Run.rooms[ev.id]; if (w && w.list) this.banner(ROOM_KINDS[w.kind].name, roomList(w), null, 1.8, true); } break;
-      case 'enter': { this.banners = this.banners.filter(b => !b.room); const w = Run.rooms[ev.id], T = w && ROOM_KINDS[w.kind]; if (T && !T.fight && w.kind !== 'start') this.banner(T.name, T.desc, null, 2, true); } break;
+      case 'enter': { this.banners = this.banners.filter(b => !b.room); const w = Run.rooms[ev.id], T = w && ROOM_KINDS[w.kind]; if (T && !T.fight && w.kind !== 'start' && w.kind !== 'train') this.banner(T.name, T.desc, null, 2, true); } break;
       // 王房清完不出「門開了」：要走的是中間的洞（打倒王的標題已經講了），兩個一起出會互相矛盾
       case 'clear': { const w = Run.rooms[ev.id], here = w && w.id === (myRoom() || {}).id;
         if (!here || w.kind !== 'boss') { this.banner('清完了！', (ev.gold ? `每人 +${ev.gold} 金幣` : '') + (here ? '　門開了' : ''), null, 1.6, true); this.endT = Math.max(this.endT, 0.6); } } break;   // 選牌畫面不等字演完
