@@ -25,7 +25,7 @@ const CHARS = {
     name: '祕術師', hp: 100, speed: 235, look: 'alch', group: 'ranged', sig: '#8cf06a', brief: '佈毒引爆',
     role: '遠程毒瓶疊毒，右鍵引爆',
     start: ['vial', 'knife'], basic: 'vial',
-    pool: ['vial', 'bigvial', 'knife', 'fog', 'primer', 'signal', 'toxmine', 'pullvial', 'plague', 'chaseknife'],
+    pool: ['vial', 'bigvial', 'knife', 'fog', 'primer', 'thickvial', 'dart', 'signal', 'toxmine', 'pullvial', 'plague', 'chaseknife'],
     // 引爆以自己為中心：遠程佈毒、近身收割（不能一直躲在遠處）
     rmb: { kind: 'detonate', name: '引爆', cd: 7, r: 190, per: 4 },
     rmbText: r => `引爆自己周圍 ${r.r} 內的毒，每層 ${r.per} 傷害・冷卻 ${r.cd} 秒`,
