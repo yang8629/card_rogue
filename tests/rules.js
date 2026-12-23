@@ -172,5 +172,8 @@ function scenario(frames, rawDt = false) {
   ok('世界畫在螢幕解析度（R.lo 跟畫面一樣大，貼上不縮放）', /R\.lo\.width = main\.canvas\.width/.test(r) && !/drawImage\(R\.lo(\s*,[^,)]+){3,}\)/.test(r));
 }
 
+// 量測腳本包住的規則函式多了參數、它沒跟著改：smoke 一開跑就停，提交前先擋下來
+{ let e = ''; try { require('./bot_stats').attach(loadGame()); } catch (x) { e = x.message; } ok('量測（bot_stats.js）包住的函式參數跟規則一樣', !e, e); }
+
 console.log(bad ? `沒過 ${bad} 項` : '全部通過');
 process.exit(bad ? 1 : 0);
