@@ -17,7 +17,7 @@ const FIN_COLS = {
 };
 // 每個角色三色的收尾各帶那個流派的招牌（docs/開發規劃.md「各角色的流派＝顏色」；數字 CFG.FINISH.kit）。傷害照舊＝這串 × 比例
 //   mod(d 收尾的招式, S 這串記到的 { sum 傷害, pois 毒幾層, arm 護甲幾點 }, K 數字)：改形狀、狀態、掛效果（FIN_FX、CARD_FX 的名字）
-//   name：收尾的名字（一個字；沒寫＝顏色表的砸／衝／掃），一律用 finName 拿
+//   name：收尾的名字（一個字；沒寫＝顏色表的砸／衝／掃），一律用 finName 拿；icon 自己的 9×9 圖示（沒寫＝顏色表的）
 //   tox：沒有傷害、只給毒（畫面不寫 %）
 //   d 的欄位：self 從自己身上打出去（朝要打的那隻）、leap 跳過去落地打一圈、flip 往後翻再打、spot 起跳前記住這串最後一下打中的地方（留一瓶），落地那一下打那裡、ret 打完跳回原位、push 一路頂著怪
 const FIN_KIT = {
@@ -28,13 +28,13 @@ const FIN_KIT = {
   },
   great: {
     R: { text: '按住集氣，越久越痛；被打就沒了', mod(d, S, K) { Object.assign(d, { hold: K.hold }); d.fx.push('hold'); } },
-    B: { text: '小一號的跳劈，落地震暈一圈', mod(d, S, K) { Object.assign(d, { leap: 1, shape: 'ring', arc: RING, range: K.leapR, stun: K.leapStun }); } },
+    B: { name: '劈', icon: ['.WWWW....', 'WW..WW...', 'W....W...', 'W..WWWWW.', 'W...WWW..', 'W....W...', '..W.....W', '...W...W.', 'WWWWWWWWW'], text: '小一號的跳劈，落地震暈一圈', mod(d, S, K) { Object.assign(d, { leap: 1, shape: 'ring', arc: RING, range: K.leapR, stun: K.leapStun }); } },
     Y: { text: '大劍轉一圈，打中的上易傷', mod(d, S, K) { d.vuln = Math.max(d.vuln || 0, K.vuln); } },
   },
   alch: {
-    R: { tox: 1, text: '這串上的毒再加一次在那隻身上，沒有傷害', mod(d, S) { d.dmg = 0; d.poison = Math.round(S.pois || 0); } },
-    B: { name: '拉', text: '最後打中的地方留一瓶，自己往後跳；瓶子炸一圈，把怪拉近，這串上的毒再上一次', mod(d, S, K) { Object.assign(d, { flip: 1, spot: 1, dist: K.hop, shape: 'ring', arc: RING, range: K.vortR, kb: 0, poison: Math.round(S.pois || 0) }); d.fx.push('fvort'); } },
-    Y: { text: '那隻身上的毒分一半給旁邊的怪', mod(d) { d.fx.push('fspread'); } },
+    R: { name: '疊', icon: ['....W....', '...WWW...', '..WWWWW..', '..WWWWW..', 'W..WWW..W', '.WW...WW.', 'W..WWW..W', '.WW...WW.', '...WWW...'], tox: 1, text: '這串上的毒再加一次在那隻身上，沒有傷害', mod(d, S) { d.dmg = 0; d.poison = Math.round(S.pois || 0); } },
+    B: { name: '拉', icon: ['WW.....WW', '.WW...WW.', '..WW.WW..', '...W.W...', '..WW.WW..', '.WW...WW.', 'WW.....WW'], text: '最後打中的地方留一瓶，自己往後跳；瓶子炸一圈，把怪拉近，這串上的毒再上一次', mod(d, S, K) { Object.assign(d, { flip: 1, spot: 1, dist: K.hop, shape: 'ring', arc: RING, range: K.vortR, kb: 0, poison: Math.round(S.pois || 0) }); d.fx.push('fvort'); } },
+    Y: { name: '散', icon: ['.........', '.........', '..W...W..', '.WW...WW.', 'WWW.W.WWW', '.WW...WW.', '..W...W..', '.........', '.........'], text: '那隻身上的毒分一半給旁邊的怪', mod(d) { d.fx.push('fspread'); } },
   },
   guard: {
     R: { text: `這串存的護甲 ${CFG.FINISH.kit.armOut * 100}% 砸出去`, mod(d, S, K) { d.armOut = Math.round((S.arm || 0) * K.armOut); d.fx.push('farm'); } },
@@ -42,9 +42,9 @@ const FIN_KIT = {
     Y: { text: `擋一下再掃一圈，擋到的話傷害 ×${CFG.FINISH.kit.parryMul}`, mod(d, S, K) { Object.assign(d, { stance: K.parry }); d.fx.push('stance'); } },
   },
   gunner: {
-    R: { text: '一支重箭，搭著的箭一起射', mod(d, S, K) { Object.assign(d, { self: 1, one: 0, shape: 'line', shot: 1, range: K.arrow, width: K.arrowW }); d.fx.push('volley'); } },
-    B: { name: '翻', text: '往後翻一段，回頭射一箭', mod(d, S, K) { Object.assign(d, { flip: 1, shot: 1, dist: K.flip, range: K.arrow, width: K.arrowW }); } },
-    Y: { text: '落點一圈冰', mod(d, S, K) { d.chill = (d.chill || 0) + K.chill; } },
+    R: { name: '射', icon: ['.....W...', '.....WW..', 'W.W..WWW.', 'WWWWWWWWW', 'W.W..WWW.', '.....WW..', '.....W...'], text: '一支重箭，搭著的箭一起射', mod(d, S, K) { Object.assign(d, { self: 1, one: 0, shape: 'line', shot: 1, range: K.arrow, width: K.arrowW }); d.fx.push('volley'); } },
+    B: { name: '翻', icon: ['...WWWW..', '..WW..WW.', '..W....WW', '..W.....W', 'WWWWW...W', '.WWW....W', '..W.....W', '.........', 'WWWWWWWWW'], text: '往後翻一段，回頭射一箭', mod(d, S, K) { Object.assign(d, { flip: 1, shot: 1, dist: K.flip, range: K.arrow, width: K.arrowW }); } },
+    Y: { name: '凍', icon: ['W...W...W', '.W.WWW.W.', '..W.W.W..', '.W.WWW.W.', 'WWWW.WWWW', '.W.WWW.W.', '..W.W.W..', '.W.WWW.W.', 'W...W...W'], text: '落點一圈冰', mod(d, S, K) { d.chill = (d.chill || 0) + K.chill; } },
   },
   medic: {
     R: { text: '隔一段距離砸一個聖錘', mod(d, S, K) { Object.assign(d, { one: 0, range: K.hammerR }); } },

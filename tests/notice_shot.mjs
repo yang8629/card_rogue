@@ -30,7 +30,7 @@ await p.evaluate(() => { const r = Run.rows[1]; r.left = ['dagger', 'zap', 'zap'
 for (const [n, sel, w] of [['aa_tag', '#panel .aatag', '第 2 張多打一下，傷害 30%'], ['aa_clasp', '#panel .aaclasp', '再接 1 張同一招']]) { await over(sel); const q = (await text('#ltip')) || (await text('#panel .hand-info')); ok(`${n}：停著有說明`, q.includes('多一下') && q.includes('連放') && q.includes(w), q); await shot(n, { x: 600, y: 0, width: 680, height: 720 }); }
 ok('連放的多一下算進約幾點', await p.evaluate(() => { const L = Run.rows[1].left, d = realDmg(L[1], playerBySlot(1), false, null, 'blade', L); return finAbout([L[1].u, L[2].u, L[3].u], 'R', L) === Math.round((d * 2 + Math.round(d * CFG.FINISH.aa.part) + realDmg(L[3], playerBySlot(1), false, null, 'blade', L)) * finPct(2, 'R')); }), await text('#panel .qfin'));
 const tox = await p.evaluate(() => { const at = ch => { Run.chars[1] = ch; RoomUI.refresh(); const s = document.querySelector('#panel .fbc').innerText + '｜' + document.querySelector('#panel .qfin').innerText.replace(/\s+/g, ''); Run.chars[1] = 'blade'; return s; }; return [at(CHAR_IDS.find(c => FIN_KIT[c].R.tox)), at('blade')]; });
-ok('祕術師紅寫毒，其他寫大概打幾點', /整串的毒.*｜砸毒$/.test(tox[0]) && /約 \d+.*｜砸\d+$/.test(tox[1]), tox.join('　')); await p.evaluate(() => RoomUI.refresh());
+ok('祕術師紅寫毒，其他寫大概打幾點', /整串的毒.*｜疊毒$/.test(tox[0]) && /約 \d+.*｜砸\d+$/.test(tox[1]), tox.join('　')); await p.evaluate(() => RoomUI.refresh());
 
 // 2. 左邊的說明浮在正上方
 const tip = async (n, sel, i, clip) => { const r = await over(sel, i), q = await p.evaluate(() => { const d = document.getElementById('ltip'); if (!d) return null; const r = d.getBoundingClientRect(); return { x: r.x, y: r.y, r: r.right, b: r.bottom, w: r.width, under: d.classList.contains('under') }; });

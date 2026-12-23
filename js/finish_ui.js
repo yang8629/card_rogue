@@ -10,7 +10,7 @@ const finAbout = (us, c, L) => { const p = playerBySlot(Net.mySlot), ms = L.filt
 const finColOf = c => (c && !isBoost(c) && FIN_COLS[CARD_COL[c.id]]) || null;
 const finVars = c => { const F = finColOf(c); return F ? `--cc:${F.col};--cb:${F.body}` : ''; };
 const finCls = c => (finColOf(c) ? ' fc' : ' f0');
-const finImg = (c, k = 2) => pxImg(FIN_COLS[c].icon, k);
+const finImg = (c, k = 2) => pxImg(((FIN_KIT[finCh()] || {})[c] || {}).icon || FIN_COLS[c].icon, k);
 const AA_CLASP = '<i></i><i></i>';   // 連放：兩個扣在一起的框
 const finRep = (r, ms) => { const seen = {}, L = []; for (const u of r.us) { const id = ms.find(x => x.u === u).id; if (seen[id]) L.push(u); seen[id] = 1; } return L; };   // 這串裡重複的是哪幾張
 
