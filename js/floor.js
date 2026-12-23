@@ -24,6 +24,7 @@ const ROOM_KINDS = {
   rest: { name: '休息', col: '#6bff8f', mark: '休', shapes: SMALL_ROOMS, obj: 'rest', desc: `每人選一個：回 ${Math.round(RN.restHeal * 100)}% 血、或拿一張強化` },
   shop: { name: '商店', col: '#4fd1ff', mark: '店', shapes: SMALL_ROOMS, obj: 'shop', desc: '買招式、強化，賣強化・紅水瓶、遺物全隊搶' },
   secret: { name: '密室', col: '#ff8ad8', mark: '密', shapes: ['nook'], obj: 'relic', hidden: 1, desc: '藏在牆後，打裂縫打開・每人拿一樣（遺物、強化或招式，進去前看得到是哪種）' },
+  train: { name: '訓練場', col: '#c8b898', mark: '練', shapes: ['train'], desc: '打不死的假人，隨便換牌試' },
   boss: { name: '王', col: '#e8503a', mark: '王', shapes: ['throne'], fight: 1, boss: 1, gold: 'boss', relic: 1, desc: '打倒牠往下一層・遺物三選一、強化三選一' },
 };
 const DIRS = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }, OPP = { n: 's', s: 'n', w: 'e', e: 'w' };
@@ -42,11 +43,11 @@ const doorEnd = (room, d) => { const dp = doorPos(room, d); return { x: dp.x + D
 const clampTo = (room, x, y, pad = 0, back) => { const o = roomOrg(room), p = { x: clamp(x, o.x + pad, o.x + A.w - pad), y: clamp(y, o.y + pad, o.y + A.h - pad) }; return pad < 0 ? p : keepOnFloor(room, p, pad, back); };
 
 const Run = {
-  order: [], chars: {}, decks: {}, relics: {}, ups: {}, gold: {}, potions: {}, offers: {}, shops: {}, rows: {}, floor: 0, rooms: [], uid: 1, xp: 0, lv: 0,
+  order: [], chars: {}, decks: {}, relics: {}, ups: {}, gold: {}, potions: {}, offers: {}, shops: {}, rows: {}, floor: 0, rooms: [], uid: 1, xp: 0, lv: 0, train: null,
   onChange: null,
   changed() { if (this.onChange) this.onChange(); },
   init(roster) {
-    Object.assign(this, { order: roster.map(r => r.slot), chars: {}, decks: {}, relics: {}, gold: {}, potions: {}, offers: {}, shops: {}, rows: {}, floor: 0, rooms: [], uid: 1, xp: 0, lv: 0 });
+    Object.assign(this, { order: roster.map(r => r.slot), chars: {}, decks: {}, relics: {}, gold: {}, potions: {}, offers: {}, shops: {}, rows: {}, floor: 0, rooms: [], uid: 1, xp: 0, lv: 0, train: null });
     for (const r of roster) {
       const ch = CHARS[r.char] ? r.char : 'blade';
       this.chars[r.slot] = ch; this.relics[r.slot] = []; this.ups[r.slot] = []; this.gold[r.slot] = 0; this.potions[r.slot] = RN.potion.start; this.offers[r.slot] = [];

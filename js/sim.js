@@ -21,7 +21,7 @@ const nid = () => W.nextId++;
 const byCount = (L, n) => L[clamp(n, 1, L.length) - 1];   // 照人數查的表（1 人在第一格）
 const A = CFG.ARENA, S = CFG.STATUS;
 
-function worldStart(roster) {
+function worldStart(roster, train) {   // train：訓練場（train.js），不蓋一層地圖
   const n = roster.length;
   Object.assign(W, { mode: 'fight', t: 0, enemies: [], boss: null, eb: [], lobs: [], jobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], nextId: 1, result: null, hpMul: byCount(CFG.HP_N, n), pending: [], room: null, stepOn: false, stepT: 0 });
   W.players = roster.map((r, i) => {
@@ -42,7 +42,7 @@ function worldStart(roster) {
   W.stats = {};
   for (const p of W.players) W.stats[p.slot] = { dmg: 0, assist: 0, poison: 0, taken: 0, downs: 0, heal: 0, status: { vuln: 0, weak: 0, poison: 0, chill: 0, shock: 0, str: 0 }, played: {}, crit: { room: { all: 0, crit: 0, src: {} }, boss: { all: 0, crit: 0, src: {} } } };
   Run.init(roster);
-  startFloor(0);
+  if (train) trainRoom(train); else startFloor(0);
 }
 
 const alivePlayers = () => W.players.filter(p => !p.down && !p.gone);
@@ -81,7 +81,7 @@ function hitEnemy(e, base, slot, mods = {}) {
     e.hp -= dmg; e.flash = 0.1; e.taken = (e.taken || 0) + dmg;
     if (st) { st.dmg += dmg; critStat(st, dmg, gap); }
     // 隊友加成：別人上的易傷、別人給的力量，多打出來的那部分記在他名下（slot 0＝不是玩家打的，例如爆屍炸到別的蟲，不算幫誰）
-    if (e.dummy) dummyHit(e, slot, dmg, mods.from);
+    if (e.dummy) dummyHit(e, slot, dmg, mods.from, mods.fin && 'fin');
     else if (vul > 1 && slot && e.vulnBy && e.vulnBy !== slot && W.stats[e.vulnBy]) W.stats[e.vulnBy].assist += dmg - dmg / vul;
     if (str && !e.dummy && P.strBy && P.strBy !== slot && W.stats[P.strBy]) W.stats[P.strBy].assist += str * S.str.per * vul;
     emitFx({ k: 'num', id: e.id, x: Math.round(e.x + rand(-10, 10)), y: Math.round(e.y - e.r), v: Math.round(dmg), c: vul > 1 ? '#ffb14a' : '#ffffff', big: mods.heavy || mods.big ? 1 : 0, g: mods.grp ? 1 : 0, cr: gap ? 1 : 0, fin: mods.fin, fl: mods.fin === 'R' || mods.finLast ? 1 : undefined });   // g：黃的一組（畫面合成一個數字、加底線）；fin 哪色的收尾、fl 砸或衝的最後一隻（數字再大一級）
@@ -278,7 +278,7 @@ function rmbSmash(p, R0, e, P, other, wall, a, pin) {
 // boom：爆屍自己炸掉的（畫面不放一般死亡的白煙）
 function checkDeath(e, boom) {
   if (e.hp > 0 || e.dead || e === W.boss) return;
-  if (e.dummy) return dummyReset(e);
+  if (e.dummy) { if (Run.train) e.hp = e.maxhp; else dummyReset(e); return; }   // 訓練場：直接補滿，身上的狀態留著
   e.dead = true;
   if (e.xp) gainXp(e.xp);
   for (const m of W.enemies) if (m.from === e.id && !m.dead) { m.hp = 0; checkDeath(m); }   // 精英死了，牠生的一起死
@@ -310,6 +310,7 @@ function hurtPlayer(p, dmg, src, by = foeKind(src)) {
   const absorbed = Math.min(p.armor, dmg);
   p.armor -= absorbed; dmg -= absorbed;
   p.hp -= dmg; p.inv = CFG.PLAYER.hitInv;
+  if (Run.train) p.hp = Math.max(1, p.hp);   // 訓練場不會死
   W.stats[p.slot].taken += dmg;
   emitFx({ k: 'hurt', s: p.slot, x: Math.round(p.x), y: Math.round(p.y), v: Math.round(dmg), arm: absorbed > 0 ? 1 : 0, by, e: src ? src.id : undefined });
   onMyHurt(p);   // 隊友的角色：他的電腦收到 hurt 事件再做一次（OWN_FX）
@@ -1288,8 +1289,9 @@ function makeDummy(room) {
   const at = spots.reduce((b, s) => (Math.hypot(s.x - t.x, s.y - t.y) < Math.hypot(b.x - t.x, b.y - t.y) ? s : b), spots[0]);
   return newEnemy({ type: 'dummy', dummy: 1, room: room.id, x: at.x, y: at.y, hx: at.x, hy: at.y, r: K.r, hp: K.hp, maxhp: K.hp, cd: 0, log: [], dps: {}, dpsT: 0, hitT: -9, hitDir: 1 });
 }
-function dummyHit(e, slot, dmg, from) {
+function dummyHit(e, slot, dmg, from, kind) {
   if (!slot) return;
+  if (Run.train) trainHit(dmg, kind);
   e.log.push([W.t, slot, dmg]);
   if (from) { e.hitT = W.t; e.hitDir = e.x >= from.x ? 1 : -1; }   // 上半身往打過來的反方向晃（畫面）
 }
@@ -1302,6 +1304,7 @@ function dummyReset(e) {
 function updateDummies(dt) {
   const K = CFG.DUMMY;
   for (const e of W.dummies) {
+    if (Run.train) trainWalk(e);
     e.bumped = false; const back = { x: e.x, y: e.y };
     if (e.held) holdStep(e, dt); else if (e.buried > 0) buriedStep(e, dt); else if (e.stun > 0) e.stun -= dt;
     e.x += e.kx * dt; e.y += e.ky * dt; const k = decay(0.01, dt); e.kx *= k; e.ky *= k;
@@ -1361,7 +1364,7 @@ function updateStatuses(dt) {
         e.poisonT = 0;
         const vul = e.vuln > 0 ? S.vuln.mul : 1, dmg = e.poison * vul, by = e.poisonBy;
         e.hp -= dmg;
-        if (e.dummy) dummyHit(e, by, dmg);
+        if (e.dummy) dummyHit(e, by, dmg, null, 'poison');
         else if (W.stats[by]) { W.stats[by].dmg += dmg; W.stats[by].poison += dmg; critStat(W.stats[by], dmg, null); }
         if (vul > 1 && !e.dummy && e.vulnBy && e.vulnBy !== by && W.stats[e.vulnBy]) W.stats[e.vulnBy].assist += dmg - dmg / vul;
         emitFx({ k: 'num', x: Math.round(e.x), y: Math.round(e.y - e.r - 10), v: Math.round(dmg), c: '#8cff5a' });

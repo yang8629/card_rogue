@@ -9,6 +9,7 @@ const MT = CFG.MAP.tile;
 //   fires 火盆的位置（精英、王房）、rough 邊緣要不要崩得一階一階、ring 地上畫儀式圈；正中間一定空著（房間的東西、往下一層的洞放這裡）
 const ROOM_SHAPES = {
   hall: { parts: [['rect', 3, 2, 37, 23]], pillars: [[9.5, 7.5], [30.5, 7.5], [9.5, 17.5], [30.5, 17.5], [15.5, 4.5], [24.5, 20.5]], rough: 1 },
+  train: { parts: [['rect', 3, 2, 37, 23]], pillars: [], rough: 1 },   // 訓練場：空的
   throne: { parts: [['rect', 2, 1, 38, 24], ['rect', 1, 3, 39, 22]], rough: 1, pillars: CFG.PILLARS.map(([x, y]) => [x / MT, y / MT]), grand: 1, fires: [[2.5, 2.5], [37.5, 2.5], [2.5, 22.5], [37.5, 22.5]] },
   cross: { parts: [['rect', 13, 1, 27, 24], ['rect', 2, 7, 38, 18]], pillars: [[16.5, 9.5], [23.5, 9.5], [16.5, 15.5], [23.5, 15.5]], rough: 1 },
   ell: { parts: [['rect', 3, 2, 23, 23], ['rect', 3, 12, 37, 23]], pillars: [[29.5, 17.5]], rough: 1 },

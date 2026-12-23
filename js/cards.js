@@ -412,7 +412,7 @@ const boostRText = (id, v, ch) => (CFG.BOOST.burst.dmg[CHARS[ch] && CHARS[ch].rm
 const isBoost = c => c.k === 'b';
 const makeBoost = (id, lv) => ({ u: Run.uid++, k: 'b', id, lv: lv || 1 });
 // 開局（房主做，跟著 Run.rows 同步）：起始那幾張各一張，不帶強化；單人不帶給隊友的牌
-const startRows = ch => ({ left: CHARS[ch].start.map(id => makeCard(soloRun() && teamCard(id) ? CHARS[ch].basic : id)), right: [], bag: [], cap: CFG.BOOST.cells });
+const startRows = ch => ({ left: ((soloRun() && CHARS[ch].solo) || CHARS[ch].start).map(id => makeCard(soloRun() && teamCard(id) ? CHARS[ch].basic : id)), right: [], bag: [], cap: CFG.BOOST.cells });
 const syncDeck = slot => { Run.decks[slot] = Run.rows[slot].left.filter(c => !isBoost(c)); };
 // 右鍵升級每個給右鍵排一格專用的：先用專用格，多的才佔共用的
 const cellsUsed = (rw, ups) => rw.left.filter(isBoost).length + Math.max(0, rw.right.length - ups);

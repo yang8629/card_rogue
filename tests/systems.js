@@ -737,7 +737,7 @@ function eliteRoom(team = ['blade']) {
   };
   const one = loadGame().CHAR_IDS.map(c => roll([c])), multi = roll(['guard', 'medic', 'gunner']);
   const deck = team => { const G = loadGame(); G.worldStart(team.map((c, i) => ({ slot: i + 1, name: c, char: c }))); return G.Run.decks[1].map(c => c.id).sort().join(','); };
-  ok('單人神官起始牌組：聖印換成杖擊（多人不變）', deck(['medic']) === 'wrench,wrench' && deck(['medic', 'blade']) === 'clamp,wrench', [deck(['medic']), deck(['medic', 'blade'])].join(' ／ '));
+  ok('單人神官起始牌組：杖擊＋重杖（多人照舊帶聖印）', deck(['medic']) === 'bigwrench,wrench' && deck(['medic', 'blade']) === 'clamp,wrench', [deck(['medic']), deck(['medic', 'blade'])].join(' ／ '));
   ok('單人（一個人）拿牌、商店 300 次：給隊友的牌一次都不出；多人照舊會出', one.every(r => !r.cards) && multi.cards > 0, JSON.stringify({ one, multi }));
 }
 
@@ -791,6 +791,31 @@ function eliteRoom(team = ['blade']) {
   const keep = G.ROOM_KINDS.start.dummy; G.ROOM_KINDS.start.dummy = 0; G.startFloor(0);
   ok('房間表拿掉木樁：起點就沒有、打不到東西', !W.dummies.length && !foes(p).length);
   G.ROOM_KINDS.start.dummy = keep;
+}
+
+// 訓練場：空房、不會死、假人打不死、換角色拿牌、統計
+{
+  const G = loadGame(), V = k => G.vm(k), { W, Run } = G, op = o => G.runOp(1, Object.assign({ k: 'train' }, o)), J = JSON.stringify; V('trainStart')('blade');
+  const p = () => W.players[0], left = () => Run.rows[1].left.map(c => c.id).join(), DT = 1 / 60;
+  step(G, 3); ok('訓練場：一間空房、沒有怪、沒有獎勵、一隻假人', Run.rooms.length === 1 && !W.enemies.length && !W.boss && W.room == null && !Run.offers[1].length && W.dummies.length === 1 && W.mode === 'fight');
+  p().inv = 0; p().hp = 5; V('hurtPlayer')(p(), 999, null); step(G, 1); ok('訓練場：血最少剩 1，不會倒', p().hp === 1 && !p().down && W.mode === 'fight');
+  const all = G.CHAR_IDS.map(ch => { const a = op({ v: 'char', ch }), n = Run.uid, cards = V('trainCards')(ch), got = cards.every(id => op({ v: 'card', id })), ups = V('trainUps')(ch).every(id => op({ v: 'up', id }));
+    return a && got && ups && p().char === ch && Run.rows[1].left.length === cards.length + 2 && Run.ups[1].length === V('trainUps')(ch).length && Run.uid > n; });
+  ok('訓練場：七個角色都能換，每張牌、每個右鍵升級都拿得到', all.length === 7 && all.every(Boolean), J(all));
+  op({ v: 'char', ch: 'blade' }); ok('訓練場：換角色牌組回開局、升級清空', left() === 'dagger,zap' && !Run.ups[1].length && Run.rows[1].cap === G.CFG.TRAIN.cap);
+  const bs = Object.keys(V('BOOSTS')).every(id => op({ v: 'boost', id, lv: 3 })), n3 = V('finGroups')(Run.rows[1].left).map(g => g.b.length).join(); ok('訓練場：強化都拿得到、可選等級，插最後那張、滿了放備用區', bs && n3 === '0,3' && Run.rows[1].bag.length === 5 && Run.rows[1].bag.every(c => c.lv === 3), n3);
+  const no = [op({ v: 'card', id: 'slash' }), op({ v: 'boost', id: 'fast', lv: 4 }), op({ v: 'up', id: 'farleap' }), op({ v: 'char', ch: 'x' }), op({ v: 'constructor' }), op({ v: 'set', set: 'nine' })]; ok('訓練場：別的角色的牌、沒有的東西拿不到', no.every(x => !x), J(no));
+  op({ v: 'clear' }); ok('訓練場：一鍵清空', !Run.rows[1].left.length && !Run.rows[1].bag.length); op({ v: 'boost', id: 'fast', lv: 1 }); op({ v: 'reset' }); ok('訓練場：回開局牌組', left() === 'dagger,zap' && !Run.rows[1].bag.length);
+  const sizes = ['one', 'three', 'five'].map(set => op({ v: 'set', set }) && W.dummies.length); ok('訓練場：假人三種擺法 1／3／5 隻', J(sizes) === '[1,3,5]', J(sizes));
+  op({ v: 'walk' }); op({ v: 'set', set: 'one' }); const d = W.dummies[0]; step(G, 2); const m = Math.hypot(d.x - d.ox, d.y - d.oy); op({ v: 'walk' }); step(G, 1); ok('訓練場：會走動繞圈、關掉回原位', Math.abs(m - G.CFG.TRAIN.walkR) < 5 && d.x === d.ox && d.y === d.oy, m.toFixed(1));
+  // 清空後空手按左鍵不會壞；排紅串打：總傷害＝數字加總，收尾算得到，打超過血量狀態還在
+  op({ v: 'clear' }); const hold1 = sec => { for (let i = 0; i < sec * 60; i++) { Object.assign(p(), { x: d.x - 45, y: d.y }); G.stepPlayer(p(), { mx: 0, my: 0, lmb: true, lmbP: i === 0, aim: 0, ax: d.x, ay: d.y }, DT); G.worldUpdate(DT); } };
+  op({ v: 'zero' }); hold1(1); const none = W.train.dmg; for (const id of ['zap', 'flurry', 'storm']) op({ v: 'card', id });
+  let sum = 0; const fx = W.onFx; W.onFx = e => { if (e.k === 'num') sum += e.v; if (fx) fx(e); }; hold1(20); W.onFx = fx; const T = W.train;
+  ok('訓練場統計：空手 0；總傷害跟跳出來的數字一樣、收尾有算到、每秒傷害是最近 5 秒的', !none && T.dmg > 1000 && Math.abs(sum - T.dmg) < T.dmg * 0.03 && T.fin > 0 && T.fin < T.dmg && Math.abs(V('trainDps')() - T.dmg / 20) < T.dmg / 20 * 0.25, J([sum, T.dmg, T.fin, V('trainDps')()].map(Math.round)));
+  d.poison = 5; d.poisonBy = 1; d.hp = 1; V('hitEnemy')(d, 50, 1); ok('訓練場：假人打到 0 直接補滿、毒還在', d.hp === d.maxhp && d.poison === 5); step(G, 1.5); ok('訓練場統計：毒另外算', W.train.poison > 0);
+  op({ v: 'zero' }); ok('訓練場統計：歸零', !W.train.dmg && !W.train.log.length && V('trainDps')() === 0);
+  G.worldStart([{ slot: 1, name: 'a', char: 'blade' }]); ok('離開訓練場開一局：照常蓋地圖、訓練場的操作沒用', !Run.train && Run.rooms.length > 5 && !op({ v: 'card', id: 'zap' }) && Run.rows[1].cap === G.CFG.BOOST.cells);
 }
 
 // 22. 人數難度：戰鬥房場上最多每人 perHead 隻、每 gap 秒補一隻；王的招照人數（單人跟以前一樣）
