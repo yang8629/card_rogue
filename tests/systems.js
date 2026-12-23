@@ -666,7 +666,7 @@ function eliteRoom(team = ['blade']) {
     ok(`站穩：${loadGame().ENEMIES[type].name}暈過後 ${K.FIRM.keep} 秒內不會再暈、出招不斷、擊退打折，傷害照吃`, !bad.length, bad.join('、'));
   }
   const m = seq('bones');
-  ok('站穩：小怪沒有（每次都暈、都凍、都推得動）', m.tiny.stun === 0.15 && m.again.stun === 0.9 && Math.round(m.again.v) === 200 && m.iced && m.fly.stun > 0 && m.bury, JSON.stringify(m));
+  ok('站穩：小怪沒有（推得動、凍得住、埋得了，過了 1 秒又會暈）', m.tiny.stun === 0.15 && m.again.stun === 0 && Math.round(m.again.v) === 200 && m.iced && Math.round(m.fly.v) === loadGame().CFG.BOOST.flyV && m.bury && m.later.stun === 0.5, JSON.stringify(m));
   // 牠自己造成的暈不受影響：站穩時巨角甲蟲撞牆照暈、屍巫唸咒照樣被打斷
   { const L = lab('lich'), { e, G } = L; e.firm = 99; Object.assign(e, { st: 'wind', t: 0, taken: 0, tx: e.x, ty: e.y }); G.vm('hitEnemy')(e, 1, 1, {}); e.taken = e.maxhp; L.S.run(1 / 60);
     const H = lab('horn'), h = H.e; h.firm = 99; Object.assign(h, { st: 'act', t: 0, a: 0, hit: {}, lx: null }); let hs = 0; for (let i = 0; i < 120 && !hs; i++) { H.S.run(1 / 60); hs = h.stun; }

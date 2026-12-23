@@ -104,7 +104,7 @@ function hitEnemy(e, base, slot, mods = {}) {
     const C = S.chill;
     e.chill = Math.min(C.max, (e.chill || 0) + mods.chill); e.chillT = 0;
     if (st) st.status.chill += mods.chill;
-    if (!boss && e.chill >= C.max) { e.chill = 0; if (stagger(e, C.freeze)) { e.frozen = C.freeze; emitFx({ k: 'freeze', x: Math.round(e.x), y: Math.round(e.y) }); } }
+    if (!boss && e.chill >= C.max) { e.chill = 0; if (stagger(e, C.freeze, 1)) { e.frozen = C.freeze; emitFx({ k: 'freeze', x: Math.round(e.x), y: Math.round(e.y) }); } }
   }
   if (!boss) {
     if (mods.stun) stagger(e, mods.stun);
@@ -132,14 +132,15 @@ function critStat(st, dmg, gap) {
 // 放掉弱化（特性 放電／擴散／碎冰）：打中身上有那種弱化的怪，用掉它、換成一個動作；波及的傷害不再觸發（shared）
 const SPLASH = { shared: 1, noStr: 1, ignoreShield: 1 };
 // 玩家弄暈怪（打暈、凍住、擊飛、撞牆、埋進坑）都走這裡，回傳有沒有暈到。精英暈過一次就「站穩」（e.firm，CFG.FIRM）：暈的時間＋keep 秒內不會再暈、出招不被打斷；太短的暈不算
+// 小怪暈完 stunRest 秒內不會再被暈（e.rest，updateStatuses 數；傷害、擊退照吃），不能一直把牠暈住；ice 凍住、埋進坑（要先疊層、挖坑）不算
 //   牠自己造成的暈（甲蟲撞牆、屍巫唸咒被打斷）、掘墓人撬翻直接寫 e.stun，不走這裡
 const isElite = e => !!(ENEMIES[e.type] && ENEMIES[e.type].elite);
-function stagger(e, sec) {
+function stagger(e, sec, ice) {
   if (isElite(e)) {
     if (sec < CFG.FIRM.min) return false;
     if (e.firm > 0) { firmFx(e); return false; }
     e.firm = sec + CFG.FIRM.keep;
-  }
+  } else if (!ice && e.rest > 0 && !(e.stun > 0)) return false;
   e.stun = Math.max(e.stun, sec); e.st = 'move'; e.t = 0;
   return true;
 }
@@ -178,10 +179,9 @@ const RELEASE = {
     for (const o of [e, ...foesNear(e, CFG.CARD.shatterR)]) hitEnemy(o, n * CFG.CARD.shatterPer, slot, SPLASH);
   } },
 };
-// 撞牆：被衝撞推出去的怪撞到牆、柱子（連環撞：別的怪）；王推不動，直接當撞上去。同一隻 wallGap 秒內只會被撞暈一次（傷害照吃），不能一直把牠撞牆暈住
+// 撞牆：被衝撞推出去的怪撞到牆、柱子（連環撞：別的怪）；王推不動，直接當撞上去
 function slamHit(e, dmg, stun, by) {
   emitFx({ k: 'wallslam', x: Math.round(e.x), y: Math.round(e.y) });
-  if (stun && W.t - (e.wallAt == null ? -99 : e.wallAt) < CFG.CARD.wallGap) stun = 0; else if (stun) e.wallAt = W.t;
   return hitEnemy(e, dmg, by, { stun, heavy: 1, ignoreShield: 1 });
 }
 // hitWall：{ x, y } 哪個方向撞到牆。s.land：右鍵拋出去的，撞到或停下來就落地（rmbSmash）；s.go：撞完繼續飛（got 撞過的不再撞）；s.chain：撞死了右鍵馬上好
@@ -1337,7 +1337,7 @@ function buryCheck(e) {
   const K = CFG.CARD;
   if (e.held || e.buried > 0 || Math.hypot(e.kx, e.ky) < K.buryV) return;
   const q = pitAt(e);
-  if (!q || !stagger(e, K.buryT)) return;   // 站穩的精英埋不了
+  if (!q || !stagger(e, K.buryT, 1)) return;   // 站穩的精英埋不了
   W.pits = W.pits.filter(x => x !== q);
   Object.assign(e, { x: q.x, y: q.y, kx: 0, ky: 0, slam: null, buried: K.buryT });
   emitFx({ k: 'bury', x: Math.round(e.x), y: Math.round(e.y) });
@@ -1355,7 +1355,7 @@ function holdStep(e, dt) {
 function updateStatuses(dt) {
   for (const e of (W.boss ? W.enemies.concat(W.boss) : W.enemies).concat(W.dummies)) if (e.critUsed && !gapOf(e)) e.critUsed = null;   // 破綻結束：下一個重新算（王鑽在地下不在 allEnemies，也要清）
   for (const e of allEnemies().concat(W.dummies)) {
-    e.vuln = Math.max(0, e.vuln - dt); e.weak = Math.max(0, e.weak - dt); e.taunt = Math.max(0, e.taunt - dt); e.firm = Math.max(0, (e.firm || 0) - dt);
+    e.vuln = Math.max(0, e.vuln - dt); e.weak = Math.max(0, e.weak - dt); e.taunt = Math.max(0, e.taunt - dt); e.firm = Math.max(0, (e.firm || 0) - dt); e.rest = e.stun > 0 ? CFG.CARD.stunRest : Math.max(0, (e.rest || 0) - dt);
     e.frozen = Math.max(0, (e.frozen || 0) - dt); e.shock = Math.max(0, (e.shock || 0) - dt);
     if (e.chill > 0 && (e.chillT = (e.chillT || 0) + dt) > S.chill.keep) e.chill = 0;
     e.flash = Math.max(0, (e.flash || 0) - dt);
