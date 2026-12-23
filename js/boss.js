@@ -214,7 +214,7 @@ function pounceAt(b, m, t) {
   const { x: tx, y: ty } = clampTo(fightRoom(), t.x, t.y, 80);
   W.tele.push({ id: nid(), x: tx, y: ty, r: 105, t: 0, dur: 0.95, dmg: bossHit('big') });
   if (t.slot) m.done[t.slot] = 1;
-  return Object.assign(m, { st: 'wind', t: 0, x0: b.x, y0: b.y, tx, ty });
+  return Object.assign(m, { st: 'wind', t: 0, a: Math.atan2(ty - b.y, tx - b.x), x0: b.x, y0: b.y, tx, ty });   // a：面向哪（畫面）
 }
 
 function spawnBoss(kind) {

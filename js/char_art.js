@@ -198,28 +198,115 @@ function monSprite(type, r, kq, key = `m|${type}|${r}|000000|0|0|0|0`, still = f
 }
 
 // ================= 王 =================
-// 蟲母：卵袋一節一節、裡面的卵亮著；胸甲一片一片；兩支分開的大顎；六隻有關節的腳
-function broodBody(g, r, phase, fl, wind, t, down) {
-  const q = new Pix(84, 150, 14), S = r * CFG.VIEW.worldPx, C = h => tone(h, fl), u = v => v * S, walk = Math.round(Math.sin(t * 6) * 3), sac = C(phase === 2 ? '#a8645c' : '#b4a488'), p2 = phase === 2, beat = 0.5 + 0.5 * Math.sin(t * (p2 ? 12 : 4)); q.dx = 5;
-  const leg = (i, back) => { const x = u(-0.02 + i * 0.3) + (back ? -4 : 2), o = i - 1, s = (i % 2 ? walk : -walk) * (back ? -1 : 1), y0 = back ? -3 : 0; q.limb([[x, u(-0.75), 4.6], [x + o * u(0.42) + (o ? 0 : 3), u(-1.12) + y0, 4.2], [x + o * u(0.58) + s + (o ? 0 : 5), u(-0.45) + y0, 3], [x + o * u(0.7) + s, y0, 1.3]], C(back ? '#33261f' : '#5a4438')); q.ell(x + o * u(0.42) + (o ? 0 : 3), u(-1.12) + y0, 4.6, 4.2, C(back ? '#3e2f28' : '#6e5444')); if (!back) for (let j = 0; j < 3; j++) q.px(x + o * u(0.5) + s * 0.5 + (o >= 0 ? 4 : -5), u(-0.9) + j * 7, 2, 1, C('#8a6e58')[3]); };
-  for (let i = 0; i < 3; i++) leg(i, 1);
-  // 卵袋：五節
-  for (let i = 4; i >= 0; i--) { const k = i / 4, x = u(-0.18 - k * 1.32), h = u(0.76 - 0.36 * Math.pow(k, 1.8)) * (1 + 0.02 * Math.sin(t * 4 - i)), w = u(0.52 - 0.1 * k), y = u(-0.76) + (i > 2 ? (i - 2) * 3 : 0);
-    q.ell(x, y, w, h, sac, { n: 0.16, tex: (a, b) => (a > 0.55 ? -0.16 : 0) + (Math.abs(Math.sin(b * 7 + a * 3 + i)) < 0.08 ? -0.14 : 0), paint: (a, b, X, Y) => { if (fl || a * a + b * b > 0.7) return 0; const I = Math.floor((X + 200) / 11), J = Math.floor((Y + (I & 1) * 6) / 12), cx = mod(X + 200, 11) - 5.5, cy = mod(Y + (I & 1) * 6, 12) - 6, d = Math.hypot(cx, cy * 0.8), hh = hash2(I, J, 11); if (hh < 0.42 || b < -0.62) return 0; const lit = hh > 0.74 ? beat : 0.15;
-      if (d < 1.6) return cHex(lit > 0.5 ? (p2 ? '#ff8a6a' : '#e8e08a') : p2 ? '#c8504a' : '#a8a45a'); if (d < 3) return cHex(p2 ? '#8a2e30' : '#7a7a40'); if (d < 4.2) return cHex(p2 ? '#5a2228' : '#5e5a3c'); return 0; } }); }
+// 蟲母：前腳平常收在胸前、出招才舉起來揮；中腳、後腳撐地，走路照走了多遠換腳（腳踩著的時候不在地上滑）
+// 姿勢：c 胸口（連頭、前腳）移幾格，h 頭再移幾格，s 卵袋往下幾格，j 大顎多開幾格，n／f 近側／遠側前腳的肘、中間、尖（從腳根算，身體半徑的幾倍），air 腳離地收起來 0～1
+const BROOD_POSE = {
+  rest:   { c: [0, 0],   h: [0, 0],   s: 0,  j: 0,  air: 0, n: [[0.4, -0.26], [0.47, 0.06], [0.3, 0.36]],       f: [[0.36, -0.22], [0.44, 0.06], [0.3, 0.34]] },
+  raise:  { c: [-4, -7], h: [-1, -2], s: 1,  j: 7,  air: 0, n: [[-0.34, -0.6], [-0.26, -1.14], [0.2, -1.56]],  f: [[0.46, -0.6], [0.66, -1.08], [1.08, -1.34]] },
+  cock:   { c: [-8, -8], h: [-2, -2], s: 2,  j: 9,  air: 0, n: [[-0.48, -0.5], [-0.56, -1.08], [-0.2, -1.6]],   f: [[0.3, -0.66], [0.36, -1.2], [0.76, -1.56]] },   // 揮下去前再往後拉一下
+  slash1: { c: [5, -1],  h: [4, 1],   s: 0,  j: 3,  air: 0, n: [[0.5, -0.42], [0.98, -0.44], [1.34, -0.1]],   f: [[0.46, -0.24], [0.88, -0.16], [1.14, 0.2]] },
+  slash2: { c: [6, 4],   h: [4, 3],   s: 1,  j: 2,  air: 0, n: [[0.56, -0.08], [0.86, 0.26], [0.84, 0.76]],    f: [[0.46, -0.04], [0.76, 0.28], [0.78, 0.66]] },
+  crouch: { c: [-3, 9],  h: [1, 2],   s: 4,  j: 6,  air: 0, n: [[0.46, -0.08], [0.76, -0.24], [1.06, 0]],      f: [[0.4, -0.06], [0.68, -0.18], [0.94, 0.08]] },
+  // 撲擊：壓低 → 蹬出去（身體拉長、後腳往後蹬直）→ 空中（腳收起來、前腳舉高）→ 往下撲（頭低尾高、前腳伸向落點）→ 砸地
+  coil:   { c: [-8, 12], h: [-1, 3],  s: 6,  j: 3,  air: 0, n: [[0.4, -0.16], [0.62, -0.4], [0.92, -0.3]],      f: [[0.36, -0.12], [0.58, -0.32], [0.84, -0.2]] },
+  launch: { c: [7, -11], h: [5, -4],  s: 5,  j: 8,  air: 1, n: [[0.44, -0.4], [0.86, -0.62], [1.2, -0.5]],      f: [[0.4, -0.3], [0.78, -0.46], [1.06, -0.32]], ft: [[-1.3, 0.12], [-0.08, 0.22], [0.36, 0]] },
+  fly:    { c: [3, -6],  h: [3, 0],   s: -3, j: 9,  air: 1, n: [[0.02, -0.68], [0.24, -1.2], [0.72, -1.46]],    f: [[0.46, -0.6], [0.7, -1.04], [1.12, -1.2]],  ft: [[-1.3, -0.44], [0.16, -0.24], [0.5, -0.5]] },
+  dive:   { c: [6, 6],   h: [5, 5],   s: -9, j: 9,  air: 1, n: [[0.56, -0.2], [1, -0.06], [1.24, 0.32]],        f: [[0.48, -0.12], [0.88, 0.04], [1.08, 0.38]], ft: [[-1.42, -0.8], [0, -0.34], [0.36, -0.56]] },
+  slam:   { c: [5, 12],  h: [4, 5],   s: 5,  j: 2,  air: 0, n: [[0.6, -0.04], [0.92, 0.16], [0.9, 0.56]],       f: [[0.5, -0.02], [0.8, 0.16], [0.82, 0.48]] },
+  low:    { c: [4, 7],   h: [3, 1],   s: 3,  j: 5,  air: 0, n: [[0.36, -0.3], [0.7, -0.22], [0.98, 0.02]],      f: [[0.36, -0.2], [0.66, -0.1], [0.88, 0.12]] },
+  back:   { c: [-4, -3], h: [-4, -4], s: 0,  j: 3,  air: 0, n: [[0.34, -0.3], [0.46, 0], [0.34, 0.32]],         f: [[0.32, -0.26], [0.44, 0], [0.32, 0.3]] },
+  spit:   { c: [3, 1],   h: [5, 2],   s: 0,  j: 12, air: 0, n: [[0.3, -0.34], [0.3, 0.02], [0.08, 0.28]],       f: [[0.3, -0.3], [0.32, 0.04], [0.12, 0.28]] },
+  // 酸液長噴：吸氣（胸口往後、頭仰、大顎越張越開、卵袋鼓起）→ 往前甩頭噴（兩張輪流抖）→ 垂頭喘
+  inhale: { c: [-6, -4], h: [-5, -5], s: 1,  j: 9,  air: 0, n: [[0.34, -0.3], [0.5, 0.02], [0.4, 0.36]],        f: [[0.32, -0.26], [0.48, 0.02], [0.38, 0.34]] },
+  full:   { c: [-10, -6], h: [-7, -6], s: 3, j: 14, air: 0, n: [[0.36, -0.26], [0.62, -0.02], [0.6, 0.34]],     f: [[0.34, -0.22], [0.6, 0], [0.58, 0.34]] },
+  spew:   { c: [7, 3],   h: [7, 5],   s: -2, j: 15, air: 0, n: [[0.2, -0.36], [0.06, 0.04], [-0.12, 0.36]],     f: [[0.24, -0.32], [0.14, 0.06], [-0.02, 0.36]] },
+  spew2:  { c: [5, 2],   h: [6, 4],   s: -1, j: 13, air: 0, n: [[0.2, -0.36], [0.06, 0.04], [-0.12, 0.36]],     f: [[0.24, -0.32], [0.14, 0.06], [-0.02, 0.36]] },
+  pant:   { c: [2, 6],   h: [4, 9],   s: 3,  j: 6,  air: 0, n: [[0.36, -0.12], [0.44, 0.24], [0.34, 0.6]],      f: [[0.34, -0.1], [0.42, 0.24], [0.34, 0.58]] },
+  up:     { c: [-5, -6], h: [-5, -5], s: 1,  j: 12, air: 0, n: [[0.32, -0.36], [0.6, -0.14], [0.56, 0.22]],     f: [[0.34, -0.34], [0.6, -0.12], [0.58, 0.22]] },
+};
+for (const k in BROOD_POSE) BROOD_POSE[k].ft = BROOD_POSE[k].ft || [[-1.34, -0.42], [0.18, -0.22], [0.5, -0.54]];   // 離地時後腳、中腳、遠側中腳的腳尖
+// 每招每一段（跟 BOSSES.mother.moves 的 m.st 對）：[第幾秒, 姿勢]…，中間照比例帶過去
+const BROOD_ACT = {
+  sweep:  { wind: [[0, 'rest'], [0.22, 'raise'], [0.6, 'raise'], [0.72, 'cock']], rec: [[0, 'slash1'], [0.09, 'slash2'], [0.3, 'slash2'], [0.55, 'rest']] },
+  pounce: { wind: [[0, 'rest'], [0.14, 'crouch'], [0.32, 'coil']], air: [[0, 'launch'], [0.1, 'launch'], [0.2, 'fly'], [0.34, 'fly'], [0.44, 'dive']], rec: [[0, 'slam'], [0.22, 'slam'], [0.6, 'rest']] },
+  charge: { wind: [[0, 'rest'], [0.2, 'crouch'], [0.5, 'crouch'], [0.6, 'low']], dash: [[0, 'low']], rec: [[0, 'low'], [0.35, 'rest']] },
+  spit:   { fire: [[0, 'rest'], [0.22, 'back'], [0.31, 'spit'], [0.45, 'spit'], [0.62, 'back'], [0.73, 'spit'], [0.87, 'spit'], [1.04, 'back'], [1.15, 'spit'], [1.3, 'spit'], [1.5, 'rest']] },
+  jet:    { wind: [[0, 'rest'], [0.3, 'inhale'], [0.6, 'inhale'], [0.9, 'full'], [1, 'full']], rec: [[0, 'spew'], [0.07, 'spew2'], [0.14, 'spew'], [0.21, 'spew2'], [0.28, 'spew'], [0.42, 'pant'], [0.66, 'pant'], [0.8, 'rest']] },
+  brood:  { wind: [[0, 'rest'], [0.25, 'up']] },
+  rain:   { cast: [[0, 'rest'], [0.2, 'up'], [0.8, 'up'], [1, 'rest']] },
+};
+const BROOD_FPS = 15, BROOD_STEP = 47.5;   // 出招一秒幾張；走一輪（8 張）往前多少：腳踩著的那段剛好等於身體走的
+function broodPose(id, st, k) {
+  const L = BROOD_ACT[id] && BROOD_ACT[id][st]; if (!L) return BROOD_POSE.rest;
+  const t = k / BROOD_FPS; let i = 0; while (i + 1 < L.length && L[i + 1][0] <= t + 1e-6) i++;
+  const A = BROOD_POSE[L[i][1]], N = L[i + 1]; if (!N) return A;
+  const B = BROOD_POSE[N[1]], q = (t - L[i][0]) / (N[0] - L[i][0]), mx = (a, b) => (Array.isArray(a) ? a.map((v, j) => mx(v, b[j])) : a + (b - a) * q), o = {}; for (const key in A) o[key] = mx(A[key], B[key]); return o;
+}
+// act：idle/第幾張（0～15）、walk/第幾拍（0～7）、招式/段落/第幾張（dash 是第幾拍）
+function broodBody(g, r, phase, fl, act, down) {
+  const [id, st, n] = act.split('/'), k = +(n == null ? st : n), move = id === 'walk' || st === 'dash', t = k / 8, idle = id === 'idle', P0 = n == null ? BROOD_POSE.rest : broodPose(id, st, st === 'dash' ? 0 : k), R0 = a => a.map(Math.round);
+  const q = new Pix(100, 150, 14), S = r * CFG.VIEW.worldPx, C = h => tone(h, fl), u = v => v * S, bob = move ? (k % 4 < 2 ? 0 : -1) : idle ? Math.round(Math.sin(t * Math.PI) * 0.8) : 0;
+  const K = { ...P0, c: R0([P0.c[0], P0.c[1] + bob]), h: R0(P0.h), s: Math.round(P0.s) }, sac = C(phase === 2 ? '#a8645c' : '#b4a488'), p2 = phase === 2, beat = 0.5 + 0.5 * Math.sin(t * Math.PI * (p2 ? 4 : 1)); q.dx = 5;   // 待機的動作都用 π 的整數倍，16 張接得回去
+  // 一節腳：六隻都同一個畫法（黑邊，只描在身體上面，外圈由 spriteOf 描 → 暗 → 本色 → 靠上或靠左一條亮），不管朝哪邊、後面是肚子還是地，看起來都是同一個顏色
+  const stick = (P, c) => { const [x0, y0] = P[0], [x1, y1] = P[P.length - 1], l = Math.hypot(x1 - x0, y1 - y0), k = (y0 - y1) * 0.6 + (x1 - x0) > 0 ? 1 : -1, nx = k * (y1 - y0) / l, ny = -k * (x1 - x0) / l;
+    const b0 = q.b.slice(); for (const [col, w, o, add] of [[fl ? c[0] : cHex('#1a120f'), 1, 0, 1], [c[1], 1, 0, 0], [c[2], 0.82, 0.18, 0], [c[3], 0.3, 0.5, 0]]) q.limb(P.map(([x, y, r]) => [x + nx * r * o, y + ny * r * o, r * w + add]), [col, col, col, col, col], { sep: 0 }), add && q.b.forEach((v, i) => { if (!b0[i]) q.b[i] = 0; }); };
+  // 撐地的腳：腳根跟著胸口動、腳尖踩在地上，膝蓋照兩節的長度算（取上面那個＝整隻最高點）。[腳根, 腳尖, 大腿長, 小腿長, 走路差幾拍, 粗]；遠側後腳整隻被卵袋擋住，不畫
+  const HIND = [[-0.02, -0.66], [-0.72, -1.24], [-0.92, -0.6], [-1.04, 0.02]], LEG = { hind: [HIND[0], HIND[3], 0.91, 1.3, 0.5, 4.2], mid: [[0.3, -0.7], [0.42, 0.12], 0.385, 1.17, 0, 3.8], far: [[0.6, -0.86], [0.8, -0.2], 0.4, 1, 0.5, 3.6] };
+  const KNEE = 5;   // 中腳膝蓋最多比腳根前面幾格（站著時就是這個）
+  const foot = (x, y, ph) => { if (move) { const p = (k / 8 + ph) % 1, a = 0.22, sw = p >= 0.5; x += sw ? lerp(-a, a, (p - 0.5) * 2) : lerp(a, -a, p * 2); if (sw) y -= Math.sin((p - 0.5) * 2 * Math.PI) * 0.2; } return [x, y]; };
+  const leg = key => { const back = key === 'far', [h, f, L1, L2, ph, w] = LEG[key], c = C(back ? '#43332a' : '#5a4438'), a = [u(h[0]) + K.c[0], u(h[1]) + K.c[1]], F = foot(...f, ph), T = K.ft[key === 'hind' ? 0 : back ? 2 : 1], e = [u(lerp(F[0], T[0], K.air)), u(lerp(F[1], T[1], K.air))];
+    const l1 = u(L1), l2 = u(L2), dx = e[0] - a[0], dy = e[1] - a[1], d0 = Math.hypot(dx, dy), d = clamp(d0, Math.abs(l2 - l1) + 0.5, l1 + l2 - 0.5), m = (d * d + l1 * l1 - l2 * l2) / (2 * d), v = Math.sqrt(Math.max(0, l1 * l1 - m * m)), ux = dx / d0, uy = dy / d0, pick = [1, -1].map(z => [a[0] + ux * m + z * uy * v, a[1] + uy * m - z * ux * v]), b = pick[0][1] < pick[1][1] ? pick[0] : pick[1];
+    if (key === 'mid' && !move && b[0] > a[0] + KNEE) { b[0] = a[0] + KNEE; b[1] = a[1] - Math.sqrt(l1 * l1 - KNEE * KNEE); }   // 身體抬高時膝蓋不能往前滑：會蓋住前腳根，小腿拉長一點沒關係
+    const at = z => [a[0] + (b[0] - a[0]) / l1 * z, a[1] + (b[1] - a[1]) / l1 * z], X = (p, z) => [p[0], p[1], z], j = [lerp(b[0], e[0], 0.48) + (key === 'hind' ? -2 : 1.5), lerp(b[1], e[1], 0.48)];
+    if (!back) stick([X(a, 5), X(at(6), 4.3)], C('#55364a')); stick([X(back ? a : at(6), 3.4), X(b, w)], c); stick([X(b, w - 0.3), X(j, 3.1), X(e, 1.3)], c);
+    if (!back) for (let i = 0; i < 3; i++) { const z = 0.15 + i * 0.28; q.px(Math.round(lerp(j[0], e[0], z) + (key === 'hind' ? -4 : 2)), Math.round(lerp(j[1], e[1], z)), 2, 1, C('#8a6e58')[3]); } };
+  // 前腳：腳根接在胸甲上、看得到，只有左邊一點被中腳壓著（中腳的膝蓋不能再往前，會整個蓋住），手臂畫在頭前面；遠側那隻在身體後面、暗一階
+  const arm = (back, root) => { const h = back ? [0.8, -0.93] : [0.69, -0.86], a = [u(h[0]) + K.c[0], u(h[1]) + K.c[1]], [b, m, e] = (back ? K.f : K.n).map(([x, y]) => [a[0] + u(x), a[1] + u(y)]), c = C(back ? '#43332a' : '#5a4438'), L = Math.hypot(b[0] - a[0], b[1] - a[1]), at = z => [a[0] + (b[0] - a[0]) / L * z, a[1] + (b[1] - a[1]) / L * z], X = (p, z) => [p[0], p[1], z];
+    if (root) return stick([X(a, 4.6), X(at(6), 3.9)], C('#55364a')); stick([X(back ? a : at(5), 2.8), X(b, 3.6)], c); stick([X(b, 3.4), X(m, 2.9), X(e, 0.8)], c);
+    if (!back) for (let i = 0; i < 3; i++) { const z = 0.1 + i * 0.28; q.px(Math.round(lerp(m[0], e[0], z) - 3), Math.round(lerp(m[1], e[1], z)), 2, 1, C('#8a6e58')[3]); } };
+  arm(1); leg('far');
+  // 卵袋：五節，從尾巴往前疊
+  q.dy = K.s;
+  const seg = (i, z = 1) => { const k = i / 4; return { x: u(-0.18 - k * 1.32), y: u(-0.76) + (i > 2 ? (i - 2) * 3 : 0), w: u(0.52 - 0.1 * k), h: u(0.76 - 0.36 * Math.pow(k, 1.8)) * (1 + 0.02 * z * Math.sin(t * Math.PI - i) * (move ? 0 : 1)) }; };
+  for (let i = 4; i >= 0; i--) { const e = seg(i); q.ell(e.x, e.y, e.w, e.h, sac, { n: 0.16, tex: (a, b) => (a > 0.55 ? -0.16 : 0) + (Math.abs(Math.sin(b * 7 + a * 3 + i)) < 0.08 ? -0.14 : 0) }); }
+  // 卵：每節疊完才畫，放在那節露出來的那一條正中間（左緣到前一節左緣），一顆一顆完整（位置不跟著呼吸動，才不會一下有一下沒有）；露出來不夠寬、會碰到上下邊或胸甲的不放
+  const lx = (e, Y) => { const v = (Y - e.y) / e.h; return Math.abs(v) < 1 ? e.x - e.w * Math.sqrt(1 - v * v) : null; };
+  const legD = (X, Y) => { let d = 1e9; for (let k = 0; k < 3; k++) { const [ax, ay] = HIND[k], [bx, by] = HIND[k + 1], vx = bx - ax, vy = by - ay, h = clamp(((X / S - ax) * vx + (Y / S - ay) * vy) / (vx * vx + vy * vy), 0, 1); d = Math.min(d, Math.hypot(X - u(ax + vx * h), Y - u(ay + vy * h))); } return d; };   // 離近側後腳（站著時）多遠：會被腳壓到的卵往旁邊挪，挪不開就不放
+  if (!fl) for (let i = 4; i >= 0; i--) { const e = seg(i, 0), f = i ? seg(i - 1, 0) : { x: u(0.25), y: u(-1.05), w: u(0.56), h: u(0.64) }, n = i > 2 ? 3 : 4;
+    for (let j = 0; j < n; j++) { const Y = e.y + e.h * (-0.52 + (j + 0.5 * (i & 1)) * 1.24 / (n - 0.5)), A0 = lx(e, Y), B0 = lx(f, Y), R1 = hash2(i, j, 11) > 0.45 ? 4.4 : 3.2; if (A0 == null) continue;
+      const lo = Math.max(A0, lx(e, Y - R1) ?? 1e9, lx(e, Y + R1) ?? 1e9), hi = Math.min(B0 ?? 1e9, lx(f, Y - R1) ?? 1e9, lx(f, Y + R1) ?? 1e9, u(i ? -0.36 : -0.12)); if (hi - lo < R1 * 2 + 2) continue;
+      const mid = (lo + hi) / 2, X0 = [0, -2, 2, -4, 4, -6, 6].map(o => Math.round(mid + o)).find(x => x - R1 >= lo + 1 && x + R1 <= hi - 1 && legD(x, Y) > R1 + 7); if (X0 == null) continue;
+      const Y0 = Math.round(Y), lit = hash2(i, j, 5) > 0.55 ? beat : 0.15, K = [p2 ? '#5a2228' : '#5e5a3c', p2 ? '#8a2e30' : '#7a7a40', lit > 0.5 ? (p2 ? '#ff8a6a' : '#e8e08a') : p2 ? '#c8504a' : '#a8a45a'].map(cHex);
+      q.shape(X0 - R1, Y0 - R1 * 1.2, X0 + R1, Y0 + R1 * 1.2, (X, Y) => { const d = Math.hypot(X - X0, (Y - Y0) * 0.84) / R1; return d > 1 ? 0 : K[d > 0.74 ? 0 : d > 0.42 ? 1 : 2]; }, 0); } }
   q.px(u(-1.1), u(-1.32), 9, 1, '#efe4cc').px(u(-1.22), u(-1.28), 5, 1, '#efe4cc').px(u(-0.55), u(-1.42), 8, 1, '#efe4cc');
+  q.dy = K.c[1]; q.dx = 5 + K.c[0];
   // 胸：三片甲、背刺
   for (const [x, y, l] of [[-0.02, -1.62, 9], [0.22, -1.74, 11], [0.46, -1.78, 9]]) q.limb([[u(x), u(y) + 6, 3], [u(x) - 4, u(y) - l + 3, 0.8]], C('#6e4a5c'));
   q.ell(u(0.25), u(-1.05), u(0.56), u(0.64), C('#4a2c3e'), { n: 0.18, tex: (a, b) => (mod(b * 2.4 + a * a * 0.5 + 0.2, 1) < 0.13 ? -0.42 : 0) + (mod(b * 2.4 + a * a * 0.5 + 0.2, 1) > 0.82 ? 0.14 : 0) });
-  for (let i = 0; i < 3; i++) leg(i, 0);
+  q.dy = 0; q.dx = 5; arm(0, 1); leg('mid'); leg('hind');
+  q.dy = K.c[1]; q.dx = 5 + K.c[0];
   // 頭、大顎（蓄力時張開）
-  const jaw = Math.round(4 + Math.sin(t * 8) * 1.4 + (wind ? 7 : 0)), hx = u(0.8), hy = u(-1.55), bone = C('#c8b090');
+  const jaw = Math.round(4 + (move ? 0 : Math.sin(t * Math.PI * 3) * 1.4) + K.j), hx = u(0.8) + K.h[0], hy = u(-1.55) + K.h[1], bone = C('#c8b090');
   q.limb([[hx + u(0.2), hy - 4, 4], [hx + u(0.56), hy - 7 - jaw, 3.6], [hx + u(0.86), hy - 1 - jaw * 0.5, 1]], bone, { l: -0.15 });
   q.ell(hx, hy, u(0.44), u(0.4), C('#36202e'), { n: 0.16, tex: (a, b) => (b < -0.35 && Math.abs(a) < 0.1 ? -0.3 : 0) }); q.limb([[hx - 6, hy - u(0.32), 2.2], [hx - 14, hy - u(0.46), 1.6], [hx - 26, hy - u(0.44), 0.7]], C('#5a3a4a')).limb([[hx + 4, hy - u(0.34), 2.2], [hx + 1, hy - u(0.5), 1.6], [hx - 10, hy - u(0.54), 0.7]], C('#5a3a4a'));
   q.limb([[hx + u(0.26), hy + 9, 4.4], [hx + u(0.6), hy + 13 + jaw, 3.8], [hx + u(0.88), hy + 5 + jaw * 0.5, 1]], bone); for (let i = 0; i < 3; i++) q.px(hx + u(0.46) + i * 4, hy + 8 + jaw * 0.7 - i, 2, 2, bone[4]);
   const ec = p2 ? '#ff5a4a' : '#ffd84d'; for (const [x, y, n] of [[4, -7, 3], [10, -6, 3], [15, -3, 2], [7, -1, 2], [1, -1, 2]]) q.eye(Math.round(hx + x), Math.round(hy + y), ec, n, down);
-  q.to(g);
+  q.dy = 0; q.dx = 5; arm(0, 0); q.to(g);
 }
+const bossSprite = (r, phase, fl, act, down) => spriteOf(`B|${r}|${phase}|${fl ? 1 : 0}${down ? 1 : 0}|${act}`, r * 2.2, g => broodBody(g, r, phase, fl, act, down), { frame: frameBox(FRAME.boss) });
+// 現在該畫哪一張。走路的拍子照畫面上走了多遠算（s.go），停下來就回待機
+const BroodGait = { x: null, y: 0, go: 0, still: 9 };
+function broodAct(b, v, dt, down) {
+  const G = BroodGait, far = G.x == null ? 0 : Math.hypot(v.x - G.x, v.y - G.y); G.x = v.x; G.y = v.y; if (far < 60) G.go += far; G.still = far > 0.2 ? 0 : G.still + dt;
+  const beat = Math.floor(G.go / BROOD_STEP * 8) % 8, m = b.m; if (down) return 'idle/0';
+  if (m && BROOD_ACT[m.id] && BROOD_ACT[m.id][m.st]) { const L = BROOD_ACT[m.id][m.st]; return `${m.id}/${m.st}/${m.st === 'dash' ? Math.floor(m.t * 24) % 8 : Math.min(Math.floor(m.t * BROOD_FPS + 1e-6), Math.ceil(L[L.length - 1][0] * BROOD_FPS))}`; }
+  return G.still < 0.12 ? 'walk/' + beat : 'idle/' + animF(8, 16);
+}
+// 集氣的光：在嘴巴（兩片大顎中間），跟著頭動
+const broodMouth = act => { const [id, st, n] = act.split('/'), P = n == null ? BROOD_POSE.rest : broodPose(id, st, +n), S = 54 * CFG.VIEW.worldPx; return [Math.round(1.45 * S + 5 + P.c[0] + P.h[0]), Math.round(-1.38 * S + P.c[1] + P.h[1])]; };
+const broodAct0 = b => b.m.id + '/' + b.m.st + '/' + Math.min(Math.floor(b.m.t * BROOD_FPS + 1e-6), b.m.id === 'jet' ? 12 : 22);
+// 蟲母會用到的每一張：待機 16、走路 8、每招每一段（broodAct 編的號碼）
+const BROOD_ACTS = [...Array(16).keys()].map(i => 'idle/' + i).concat([...Array(8).keys()].map(i => 'walk/' + i), Object.entries(BROOD_ACT).flatMap(([id, S]) => Object.entries(S).flatMap(([st, L]) => Array.from({ length: st === 'dash' ? 8 : Math.ceil(L[L.length - 1][0] * BROOD_FPS) + 1 }, (_, i) => `${id}/${st}/${i}`))));
 const wormTrail = [];   // 頭走過的路，身體一節一節跟著
 // 鑽地巨蟲：每節是一圈硬皮甲（轉到牠走的方向）、兩邊短刺；頭前面一張圓嘴、三圈牙；兩排小眼睛
 const wormSeg = (a16, rr, i, fl) => spriteOf(`Ws2|${rr.toFixed(1)}|${i}|${a16}|${fl ? 1 : 0}`, rr * 1.3, (q => g => {
@@ -255,7 +342,7 @@ const Warm = {
     if (kind !== this.kind) {
       this.kind = kind; this.list = [];
       if (kind === 'worm') for (let a = 0; a < 16; a++) { for (let i = 1; i < 8; i++) this.list.push(() => wormSeg(a, r * (1 - i * 0.08), i, false)); for (const o of [0.2, 0.4, 0.6, 0.8]) this.list.push(() => wormHead(a, r, false, o, false)); }
-      else for (const p of [1, 2]) for (const w of [false, true]) for (let f = 0; f < 16; f++) this.list.push(() => bossSprite(r, p, false, w, f, false));
+      else for (const fl of [false, true]) for (const p of [1, 2]) for (const a of BROOD_ACTS) this.list.push(() => bossSprite(r, p, fl, a, false));   // 被打閃白的也先做：打的時候才做會頓
     }
     if (this.list.length) this.list.shift()();
   },

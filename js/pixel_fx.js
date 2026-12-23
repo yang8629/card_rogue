@@ -4,6 +4,7 @@
 
 // 傳給 palette 的暗→亮漸層（第 5 階＝STATUS_C 那個顏色）
 const PFX_PAL = {
+  dirt: ['#1c150f', '#31261d', '#4a3a2c', '#6e6052', '#8a7a66', '#9a8c78'],   // 塵土：不發光
   hit: ['#3a1206', '#8a2a10', '#d8562a', '#FF8A3D', '#FFD84D', '#fff4c8', '#FFFFFF'],
   crit: ['#1c0f08', '#5a1a0c', '#C8303A', '#FF8A3D', '#FFD84D', '#fff4c8', '#FFFFFF', '#FFFFFF'],
   blunt: ['#1c150f', '#3a2e24', '#6e6052', '#b8a890', '#e0d4bc', '#F3E6CC', '#FFFFFF'],
@@ -33,10 +34,13 @@ const PFX_KIND = {
   shock: { fx: 'lightning/electrified', pal: 'shock', layer: 'act', actor: 1, keep: 1, opt: { sparks: ['#e8dcff', '#c8a6ff', '#b48ae0', '#9070e0'] } },
   poison: { fx: 'status/cursed', pal: 'poison', layer: 'act', actor: 1, keep: 1, pad: 24 },
   grip: { fx: 'arcane/spell-charge', pal: 'hit', layer: 'slash', lift: 22, light: 0.4 },   // 葬劍士收尾集氣：手上（finish_fx.js 跟著人移、收掉）
+  kick: { fx: 'impacts/ground-slam', pal: 'dirt', layer: 'ground', stop: 0.8, skip: 0.16, light: 0, pad: 48, opt: { stone: '#4a3a2c', wave: 0, reach: 46 } },   // 蹬地、衝出去：只有土，不發光
   charge: { fx: 'arcane/spell-charge', pal: 'danger', layer: 'act', actor: 1, keep: 1, hand: [18, -22] },
 };
 // 一直掛著的狀態：哪個欄位有值就掛（怪、王都看快照有的欄位）
-const PFX_KEEP = { shock: e => e.shock > 0, poison: e => e.poison > 0, charge: e => e === W.boss && !!e.m && e.m.st === 'wind' };
+const PFX_KEEP = { shock: e => e.shock > 0, poison: e => e.poison > 0, charge: e => e === W.boss && !!e.m && (e.kind === 'mother' ? motherCharge(e.m) : e.m.st === 'wind') };
+// 蟲母的集氣球只給用嘴巴的招：吐酸（三波吐完為止）、長噴、酸雨。前腳打的看舉手，身體撞的看壓低刨土，生蟲看抬頭
+const motherCharge = m => (m.id === 'spit' && m.t < 1.14) || (m.id === 'jet' && m.st === 'wind') || (m.id === 'rain' && m.t < 0.35);
 
 // 照離中間多近排（一次打中好幾隻：光留給最中間那隻）
 const midFirst = (L, at) => { if (L.length < 2) return L; const P = L.map(at), mx = P.reduce((s, p) => s + p.x, 0) / P.length, my = P.reduce((s, p) => s + p.y, 0) / P.length; return L.map((v, i) => [Math.hypot(P[i].x - mx, P[i].y - my), v]).sort((a, b) => a[0] - b[0]).map(q => q[1]); };
@@ -116,7 +120,7 @@ const PFX = {
   actorOf(e) {
     const boss = e === W.boss, key = boss ? `B|${e.r}|${e.phase || 1}` : `${e.type}|${e.r}`;
     let A = this.actors.get(key); if (A) return A;
-    const s = boss ? bossSprite(e.r, e.phase || 1, false, false, 0) : monSprite(e.type, e.r, MON_STAND), w = s.cv.width, h = s.cv.height;
+    const s = boss ? bossSprite(e.r, e.phase || 1, false, 'idle/0', false) : monSprite(e.type, e.r, MON_STAND), w = s.cv.width, h = s.cv.height;
     const px = new Uint32Array(s.cv.getContext('2d').getImageData(0, 0, w, h).data.buffer), data = new Uint8Array(w * h);
     for (let i = 0; i < w * h; i++) if (px[i] >>> 24) { data[i] = 1; px[i] |= 0xff000000; } else px[i] = 0;
     A = { mask: { w, h, data }, pixels: px, x: -s.ax, y: -s.ay, w, h, k: 2, head: [0, -s.ay], chest: [0, Math.round(-s.ay * 0.6)] };

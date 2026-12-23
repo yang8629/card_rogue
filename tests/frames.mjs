@@ -60,7 +60,7 @@ if (process.argv[2] !== 'size') {
   const SIZE = { mite: [37, 12], charger: [39, 18], shield: [30, 44], spitter: [44, 32], bomber: [35, 35], leaper: [39, 20], lich: [39, 60], butcher: [73, 51], brood: [74, 33], horn: [61, 33], bones: [23, 31], egg: [24, 21], mother: [158, 92], blade: [22, 38], great: [24, 41], guard: [22, 39], alch: [24, 41], gunner: [28, 40], medic: [21, 43], digger: [21, 38] }, SLACK = 2;
   const { page } = await open('guard');
   const now = await page.evaluate(() => { const o = {}, s = (k, ...L) => { o[k] = [Math.max(...L.map(q => q.ax)) + Math.max(...L.map(q => q.cv.width - q.ax)), Math.max(...L.map(q => q.ay))]; };
-    for (const t in ENEMIES) s(t, monSprite(t, ENEMIES[t].r, MON_STAND)); s('mother', bossSprite(BOSSES.mother.r, 1, false, false, 0));
+    for (const t in ENEMIES) s(t, monSprite(t, ENEMIES[t].r, MON_STAND)); s('mother', bossSprite(BOSSES.mother.r, 1, false, 'idle/0', false));
     for (const c in HERO_LOOK) { const L = HERO_LOOK[c]; s(c, spriteOf('zb' + c, 60, g => heroBody(g, L, 16, '#4fd1ff', 0, false, 0)), spriteOf('zh' + c, 60, g => heroHead(g, L, 16, 0, false, 0))); } return o; });
   for (const k of new Set([...Object.keys(SIZE), ...Object.keys(now)])) if (!SIZE[k] || !now[k] || SIZE[k].some((v, i) => Math.abs(v - now[k][i]) > SLACK)) bad.push(`${k} 的圖大小變了：表上 ${SIZE[k]}、現在 ${now[k]}`);
   await page.close();

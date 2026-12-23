@@ -330,6 +330,7 @@ function drawMarks(ctx, fightOn, dt) {
   for (const z of W.zones || []) drawZone(ctx, z);
   for (const q of W.pits || []) drawPit(ctx, q);
   Notice.drawGround(ctx); FinFx.drawGlows(ctx); PFX.draw(ctx, 'ground');
+  if (fightOn && W.boss && W.boss.hp > 0) { const v = viewPos(W.boss); drawJetGround(ctx, W.boss, v); drawJetSpout(ctx, W.boss, v, true); }
   if (fightOn) Feel.drawDust(ctx);
 }
 // 聖域：地上一片暗金的磨石光，邊上每隔一段一個小十字，光點往上飄；快消失時變淡
@@ -347,7 +348,7 @@ function drawZone(ctx, z) {
 function drawStanding(ctx, near, fightOn, me, dt) {
   const stand = [], boss = fightOn && W.boss && W.boss.hp > 0;
   if (fightOn) for (const e of W.enemies) stand.push([viewPos(e).y, () => { const v = R.eased('e' + e.id, e.x, e.y, dt); spawnRing(ctx, e, v); Feel.drawGhosts(ctx, e); PFX.drawOn(ctx, 'e' + e.id, 'back', v); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'e' + e.id, v, monBox(e.type), g => drawEnemy(g, e), 1, Notice.rim(e)); if (e.buried > 0) drawMound(ctx, v, e.r, e); if (e.frozen > 0) drawIce(ctx, v, e.r, e); ctx.restore(); PFX.drawOn(ctx, 'e' + e.id, 'front', v); }]);
-  if (boss) stand.push([W.boss.y, () => { const B = W.boss, flat = B.kind === 'worm', v = R.eased('b' + B.id, B.x, B.y, dt); ctx.save(); if (flat) { if (B.under) drawBoss(ctx, B); else drawOutlined(ctx, 'boss', v, WORM_BOX, g => drawBoss(g, B), 1, Notice.rim(B)); } else { PFX.drawOn(ctx, 'e' + B.id, 'back', v); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'boss', v, BOSS_BOX, g => drawBoss(g, B), 1, Notice.rim(B)); ctx.restore(); PFX.drawOn(ctx, 'e' + B.id, 'front', v); } ctx.restore(); }]);   // 鑽地巨蟲是貼地的長條：小圖開大、腳底放中間；鑽在地下只有土堆，不描
+  if (boss) stand.push([W.boss.y, () => { const B = W.boss, flat = B.kind === 'worm', v = R.eased('b' + B.id, B.x, B.y, dt); ctx.save(); if (flat) { if (B.under) drawBoss(ctx, B, dt); else drawOutlined(ctx, 'boss', v, WORM_BOX, g => drawBoss(g, B, dt), 1, Notice.rim(B)); } else { drawLeapTrail(ctx); PFX.drawOn(ctx, 'e' + B.id, 'back', v); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'boss', v, BOSS_BOX, g => drawBoss(g, B, dt), 1, Notice.rim(B)); ctx.restore(); PFX.drawOn(ctx, 'e' + B.id, 'front', v); } ctx.restore(); }]);   // 鑽地巨蟲是貼地的長條：小圖開大、腳底放中間；鑽在地下只有土堆，不描
   for (const d of W.dummies) if (near.some(r => r.id === d.room)) stand.push([viewPos(d).y, () => drawDummy(ctx, d, dt)]);
   for (const p of W.players) if (!p.gone) stand.push([p.y, () => drawPlayer(ctx, p, p === me, dt)]);
   for (const r of near) (terrain().obs[r.id] || []).forEach((o, i) => { if (!(r.broke || []).includes(i)) stand.push([o.y, () => drawObstacle(ctx, o)]); });
@@ -878,7 +879,7 @@ function drawBust(ctx, p, x, y, size) {
 //   會動的東西照「第幾格」做圖（animF：一秒幾格、幾格一輪），不照連續的時間
 // 圖的大小標準（遊戲畫面的像素，16 一單位；地板一格 32×24）：先訂框，圖畫在框裡，超出記進 SPR_OVER（tests/frames.mjs 擋）
 //   身體的框：玩家和一般的怪 normal、精英 elite、王 boss，腳踩在框底往上 1/12 的中間；武器另外一張，握把在框的正中間（會繞著手轉）
-const FRAME = { normal: 48, elite: 80, boss: 160, weapon: 96 };
+const FRAME = { normal: 48, elite: 80, boss: 200, weapon: 96 };
 const frameBox = n => [n / 2, n / 2, n - Math.round(n / 12), Math.round(n / 12)];   // 從腳（錨點）往左、右、上、下各幾格
 const monFrame = type => (ENEMIES[type].elite ? FRAME.elite : FRAME.normal);
 // 白邊用的暫時小圖（drawOutlined）也照框開，不照半徑算：玩家＝身體的框四邊再加半個武器框（握把在身體框裡任何地方都放得下）；怪多留跳起來的高度、被打歪和沉下去的幾格
@@ -1518,24 +1519,24 @@ function popScale(t, over = NUM_ANIM.over) {
   return t < K.pop / 2 ? 0.4 + (over - 0.4) * t / (K.pop / 2) : t < K.pop ? over + (1 - over) * (t - K.pop / 2) / (K.pop / 2) : 1;
 }
 
-// 蟲母：屍蟲的母親——後面拖著一大袋卵，前面立起來的上身、大顎；第 2 階段卵袋發紅光
-const bossSprite = (r, phase, fl, wind, fr, down) => spriteOf(`B|${r}|${phase}|${fl ? 1 : 0}${wind ? 1 : 0}${down ? 1 : 0}|${fr}`, r * 2.2, g => broodBody(g, r, phase, fl, wind, fr / 8, down), { frame: frameBox(FRAME.boss) });
 // 位置用這一幀已經平滑過的（drawStanding 先算，跟小怪一樣）：不然衝很快時白邊的小圖停在上一幀，頭會被切掉
-function drawBoss(ctx, b) {
+function drawBoss(ctx, b, dt) {
   if (b.kind === 'worm') return drawWorm(ctx, b);
-  const v = viewPos(b), r = b.r;
-  const air = b.m && b.m.id === 'pounce' && b.m.st === 'air', lift = air ? Math.sin(clamp(b.m.t / 0.55, 0, 1) * Math.PI) * 50 : 0;
-  const face = Math.cos(b.a) < 0 ? -1 : 1, fl = b.flash > 0, F = Feel.bossPose(b), wind = !F.down && !!(b.m && b.m.st === 'wind'), fr = F.down ? 0 : animF(8, 16);   // 翻倒：腳停住、眼睛暗掉
-  pxShadow(ctx, v.x - r * 0.2, v.y, r * 1.6, r * 0.62);
-  ctx.save(); ctx.translate(v.x, v.y - lift + F.sink / CFG.VIEW.worldPx); ctx.scale(face, 1);
-  blit(ctx, bossSprite(r, b.phase, fl, wind, fr, F.down), 0, 0);
-  ctx.restore();
+  const v = viewPos(b), r = b.r,
+     up = leapUp(b), lift = up * LEAP.up, sh = 1 - up * LEAP.shadow;
+  // 面向照這招瞄的方向
+  const ang = b.m && b.m.a != null ? b.m.a : b.a, face = Math.cos(ang) < 0 ? -1 : 1, fl = b.flash > 0, F = Feel.bossPose(b), act = broodAct(b, v, dt, F.down);
+  // 集氣：本來放在胸口（PFX.add 的 K.hand - chest），改成 K.hand - 嘴巴，每幀跟著頭
+  const M = broodMouth(act), ch = PFX.actorOf(b).chest; for (const q of PFX.list) if (q.kind === 'charge') { const H = q.K.hand; if (q.oy0 == null) q.oy0 = q.oy - (H[1] - ch[1]); q.hx = H[0] - M[0]; q.oy = q.oy0 + H[1] - M[1]; }
+  pxShadow(ctx, v.x - r * 0.2, v.y, r * 1.6 * sh, r * 0.62 * sh);
+  ctx.save(); ctx.translate(v.x, v.y - lift + F.sink / CFG.VIEW.worldPx); ctx.scale(face, 1); const spr = bossSprite(r, b.phase, fl, act, F.down); blit(ctx, spr, 0, 0); ctx.restore(); leapFx(b, v, spr, face, dt); jetFx(b, v);
 }
 function drawBullets(ctx) {
+  const L = W.eb.map(shotDraw);   // 蟲母吐的從嘴巴出來（只改畫的位置）
   ctx.globalCompositeOperation = 'lighter';
-  for (const e of W.eb) glow(ctx, e.x, e.y, '#ff5a3d', e.r + 3);
+  for (const e of L) glow(ctx, e.x, e.y, '#ff5a3d', e.r + 3);
   ctx.globalCompositeOperation = 'source-over';
-  for (const e of W.eb) blit(ctx, spriteOf(`eb|${e.r}`, e.r, g => { g.fillStyle = '#ffe8d0'; g.beginPath(); g.arc(0, 0, e.r * 0.55, 0, 7); g.fill(); }, { flat: true }), e.x, e.y);
+  for (const e of L) blit(ctx, spriteOf(`eb|${e.r}`, e.r, g => { g.fillStyle = '#ffe8d0'; g.beginPath(); g.arc(0, 0, e.r * 0.55, 0, 7); g.fill(); }, { flat: true }), e.x, e.y);
 }
 
 
@@ -1565,6 +1566,7 @@ function drawFx(ctx) {
   for (const b of Fx.bolts) pxBolt(ctx, b);
   for (const s of Fx.slashes) pxCut(ctx, s.x, s.y, s.a, s.len, 3.5, 'ash', s.life / s.max, { k: s });
   PFX.draw(ctx, 'slash');
+  if (fightRoom() && W.boss && W.boss.hp > 0) drawJetSpout(ctx, W.boss, viewPos(W.boss), false);
 }
 // 跳出的字：pop 秒內跳出（放大到 over 倍再縮回），再往上飛 rise（大字 riseBig），飛到 fadeAt 開始淡出
 const NUM_ANIM = { pop: 0.12, over: 1.45, overCrit: 1.7, rise: 38, riseBig: 48, fadeAt: 0.55, critMoon: 0.25, critFade: 0.1 };
