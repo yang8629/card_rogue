@@ -189,6 +189,15 @@ const ART_PIC = {
     const r = R * 0.38; for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) { const e = Math.hypot(x, y); if (e < r - 1.6) on(tip[0] + x, tip[1] + y, e > r - 3.4 ? '#4a9a2a' : '#2a5a1a'); }
     ['..WWW..', '..GGG..', '.DDDDD.', 'DGDDDLD', 'DGDDDDD', 'DDDGDDD', '.DDDDD.'].forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') top(tip[0] - 3 + i, tip[1] - 4 + j, { W: '#94702f', G: '#8cff5a', D: '#16300f', L: '#9ac8a8' }[ch]); }));
   },
+  // 聖光彈：一顆光彈拖著金色尾巴、前面十字閃光，旁邊掉一顆光球
+  bolt(on, top, O, R, tip) {
+    for (let y = -4; y < 26; y++) for (let x = -3; x <= 3; x++) on(tip[0] + x, tip[1] + y, ART_C.floor);
+    const cy = tip[1] + 5;
+    for (let y = 4; y < 18; y++) { on(tip[0], cy + y, y < 10 ? '#fff0a0' : '#d0a650'); if (y < 11) for (const x of [-1, 1]) on(tip[0] + x, cy + y, y < 7 ? '#ffe08a' : '#94702f'); }
+    for (let i = 4; i < 9; i++) for (const [x, y] of [[i, 0], [-i, 0], [0, -i]]) on(tip[0] + x, cy + y, i < 6 ? '#fff0a0' : '#d0a650');
+    ['.LLL.', 'LWWWL', 'LWWWL', 'LWWLL', '.GGG.'].forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') top(tip[0] - 2 + i, cy - 2 + j, { L: '#ffe08a', W: '#fff8e0', G: '#d0a650' }[ch]); }));
+    ['.LL.', 'LWLG', 'LLLG', '.GG.'].forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') top(tip[0] + 9 + i, cy + 8 + j, { L: '#ffe08a', W: '#fff8e0', G: '#d0a650' }[ch]); }));
+  },
   // 毒鏢：線的盡頭一支朝上的鏢，兩邊滴毒
   dart(on, top, O, R, tip) {
     for (let y = -4; y < 26; y++) for (let x = -3; x <= 3; x++) on(tip[0] + x, tip[1] + y, ART_C.floor);   // 先蓋掉直線那道白線，換成鏢＋毒綠的尾巴

@@ -16,7 +16,7 @@ const FX_RAMP = {
   lich: ['#1c1030', '#38205e', '#6a40a8', '#a878e8', '#dcc4ff'],       // 屍巫
   finR: ['#2e0c0e', '#6e1c20', '#c03a3e', '#ee9a86', '#F3E6CC'], finB: ['#0c1a30', '#1e4070', '#3f80c8', '#9ac4ee', '#F3E6CC'], finY: ['#2e2208', '#6e5214', '#c49a30', '#eed488', '#F3E6CC'],
 };
-for (const k of ['poison', 'chill', 'shock', 'vuln', 'quake']) FX_RAMP[k] = PFX_PAL[k].slice(1, 6);
+for (const k of ['poison', 'chill', 'shock', 'vuln', 'quake', 'light']) FX_RAMP[k] = PFX_PAL[k].slice(1, 6);
 const FXR = {};   // 算好的漸層：名字 → 5 個 ABGR
 const hexRGB = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 function fxRamp(c) {   // 名字（FX_RAMP）、#rrggbb、'r,g,b' 都可以；表裡沒有的自動做

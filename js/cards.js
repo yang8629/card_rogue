@@ -164,7 +164,7 @@ const CARDS = {
   // 驅魔神官
   judge: { name: '審判', mode: 'hold', shape: 'ring', dmg: 46, range: 120, dur: 0.88, hitAt: 0.29, cancel: 0.76, cd: 0.63, kb: 120, weak: 3, hitStop: 0.08, tr: [], feel: '蓄滿放出聖光，上虛弱' },
   ward: { name: '驅散', shape: 'fan', dmg: 21, range: 96, arc: 2.6, dur: 0.59, hitAt: 0.15, cancel: 0.42, kb: 40, hitStop: 0.03, tr: ['deflect', 'orb'], feel: '把子彈驅散、掉光球' },
-  holybolt: { name: '聖光彈', shape: 'line', shot: 1, one: 1, dmg: 18, range: 300, width: 16, dur: 0.45, hitAt: 0.08, cancel: 0.35, hitStop: 0.03, tr: ['orb'], feel: '遠遠射一顆光彈，打中掉光球' },
+  holybolt: { name: '聖光彈', shape: 'line', shot: 1, one: 1, dmg: 18, range: 300, width: 16, dur: 0.45, hitAt: 0.16, cancel: 0.35, hitStop: 0.05, pic: 'bolt', tr: ['orb'], feel: '遠遠射一顆光彈，打中掉光球' },
   wrench: { name: '杖擊', shape: 'fan', dmg: 23, range: 80, arc: 2.0, dur: 0.59, hitAt: 0.17, cancel: 0.42, kb: 40, hitStop: 0.045, tr: ['orb'], feel: '基本，打中掉光球' },
   clamp: { name: '聖印', team: 1, shape: 'fan', dmg: 27, range: 80, arc: 1.8, dur: 0.63, hitAt: 0.19, cancel: 0.5, kb: 30, hitStop: 0.04, tr: [], feel: '隊友的右鍵快點好' },
   bigwrench: { name: '重杖', shape: 'fan', dmg: 63, range: 92, arc: 2.4, dur: 0.92, hitAt: 0.32, cancel: 0.71, cd: 0.32, hitStop: 0.09, heavy: 1, tr: ['knock'], feel: '慢、痛、推開' },

@@ -71,7 +71,8 @@ const FinFx = {
     if (d.fin === 'R' && ch === 'alch') return;   // 大毒瓶：落地那團就是
     if (K) { PFX.spark(v, a, h, K, heavy); return; }
     const vial = d.fin === 'B' && ch === 'alch';   // 瓶子炸開：不用 crit，大斜光會蓋掉收攏的圈
-    if (heavy && !vial) PFX.add('crit', v.x, v.y, { height: h }); else PFX.add('hit', v.x, v.y, { aim: viewAng(a), height: h, pal: vial ? 'poison' : undefined });
+    if (heavy && !vial) PFX.add('crit', v.x, v.y, { height: h }); else PFX.add('hit', v.x, v.y, { aim: viewAng(a), height: h, pal: vial ? 'poison' : PIC_PAL[d.pic] });
+    if (d.pic === 'bolt') Fx.flares.push({ x: v.x, y: v.y, h, t: 0 });
     if (d.fin === 'R' && ch === 'blade') PFX.add('zap', v.x, v.y);
     if (d.fin === 'B' && ch === 'medic') PFX.add('vuln', v.x, v.y, { on: 'e' + e.id, actor: PFX.actorOf(e), pal: 'hit' });
   },

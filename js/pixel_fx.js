@@ -15,6 +15,7 @@ const PFX_PAL = {
   shock: ['#140a26', '#2e1a5a', '#5a3aa8', '#9070e0', '#b48ae0', '#c8a6ff', '#e8dcff'],
   poison: ['#0a1408', '#16300f', '#2a5a1a', '#4a9a2a', '#8cff5a', '#c8ff9a', '#efffd8', '#FFFFFF'],
   chill: ['#0a1622', '#14304a', '#2a6688', '#5aaed0', '#9ee6ff', '#d4f6ff', '#FFFFFF'],
+  light: ['#2a1e08', '#7a5a1e', '#d0a650', '#ffe08a', '#fff0a0', '#fff8e0', '#FFFFFF'],   // 聖光：跟地上的光球同一組金色
   danger: ['#1a0408', '#4a0a16', '#8a1426', '#C8203A', '#FF3C5A', '#ff9aac', '#FFFFFF'],
 };
 // 每種用哪個效果、哪層：act＝夾著那隻角色（back 在身體前一步、front 在頭後一步）；slash＝刀光那層；ground＝back 在地上的預兆那層、front 在刀光那層
@@ -44,6 +45,8 @@ const motherCharge = m => (m.id === 'spit' && m.t < 1.14) || (m.id === 'jet' && 
 
 // 照離中間多近排（一次打中好幾隻：光留給最中間那隻）
 const midFirst = (L, at) => { if (L.length < 2) return L; const P = L.map(at), mx = P.reduce((s, p) => s + p.x, 0) / P.length, my = P.reduce((s, p) => s + p.y, 0) / P.length; return L.map((v, i) => [Math.hypot(P[i].x - mx, P[i].y - my), v]).sort((a, b) => a[0] - b[0]).map(q => q[1]); };
+// 牌的 pic 欄位 → 打中的火花換哪組顏色
+const PIC_PAL = { dart: 'poison', thick: 'poison', bolt: 'light' };
 const PFX = {
   list: [], max: 24, near: 8, mateLight: 0.6, keepLight: 0.5, again: 0.35, pause: false,   // again：自己打中後幾秒內房主送來的同一隻的數字不再噴（已經噴過）；pause：tests 截圖停住
   hitAt: new Map(), critAt: new Map(), critLit: [], vulnWas: new Map(), actors: new Map(), pend: [], t: 0,
@@ -84,7 +87,8 @@ const PFX = {
     this.hitAt.set(e.id, this.t);
     this.spark(v, a, this.heightOf(e), K, heavy, false, pal);
   },
-  spark(v, a, height, K, heavy, mate, pal) {   // pal：換色盤（毒鏢噴毒綠）
+  spark(v, a, height, K, heavy, mate, pal) {   // pal：換色盤（毒鏢噴毒綠；聖光彈多一道十字閃光）
+    if (pal === 'light') Fx.flares.push({ x: v.x, y: v.y, h: height, t: 0 });
     if (!K) { this.add('hit', v.x, v.y, { aim: viewAng(a), height, mate, pal }); return; }
     this.add('blunt', v.x, v.y, { height, mate });
     if (heavy > 0) Fx.crackAt(v, K);
@@ -102,7 +106,7 @@ const PFX = {
       let by = null, bd = 1e9; for (const p of W.players) { const d = Math.hypot(p.x - v.x, p.y - v.y); if (!p.gone && d < bd) { bd = d; by = p; } }
       const an = by && Fx.anims.filter(q => q.s === by.slot).pop(), def = (an && moveDef(by, an.key)) || {};
       const hv = def.heavy || def.aa === 2;
-      this.spark(v, by ? angTo(by, v) : 0, e ? this.heightOf(e) : 20, by && bluntOf(by, def), hv && !vial, true, def.pic ? 'poison' : null);
+      this.spark(v, by ? angTo(by, v) : 0, e ? this.heightOf(e) : 20, by && bluntOf(by, def), hv && !vial, true, PIC_PAL[def.pic]);
       if (!def.fin || finFeel(cardOwner(by), def.fin).lean) Feel.hit(e, by ? angTo(by, v) : 0, def.twin ? -1 : hv);
     }
     if (ev.cr && this.t - (this.critAt.get(ev.id) ?? -9) > CFG.VIEW.numMerge) {

@@ -92,6 +92,7 @@ const STATUS_C = { vuln: '#ffb14a', weak: '#7aa8ff', poison: '#8cff5a', chill: '
 
 // ---------- 特效 ----------
 const Fx = {
+  flares: [],   // 聖光彈打中的十字閃光（drawFlare）
   splats: [],   // 濃毒瓶砸開的毒漿（drawSplat）
   waves: [],   // 地上的衝擊波、重擊的地裂（drawWave）
   parts: [], chunks: [], rings: [], nums: [], banners: [], arcs: [], slashes: [], bolts: [], shake: 0, hurtFlash: 0,
@@ -100,7 +101,7 @@ const Fx = {
   // 房間收尾的動畫還要演多久（怪死掉的爆開、王倒下、「清完了」的大字）：演完才算這間結束，選牌畫面才跳出來
   endT: 0,
   settled() { return this.endT <= 0; },   // 出招的動畫：[{ s 誰, key 招式代號, a 方向, x, y 出手的位置, t, dir 這一刀往哪邊揮 }]（一個人可以同時有好幾個：主刀＋飛出去的刀光）
-  reset() { this.splats = []; this.waves = []; this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; FinUI.reset(); FinFx.reset(); Notice.reset(); Dash.reset(); PFX.reset(); Feel.reset(); },
+  reset() { this.flares = []; this.splats = []; this.waves = []; this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; FinUI.reset(); FinFx.reset(); Notice.reset(); Dash.reset(); PFX.reset(); Feel.reset(); },
   burst(x, y, n, color, sp, life, size) { for (let i = 0; i < n; i++) { const a = rand(0, 7), v = rand(sp * 0.3, sp); this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life, max: life, size: rand(size * 0.5, size), color }); } },
   // 跳出的字（傷害、提示）：一律跳出放大 → 往上飛 → 淡出（drawNums）；life＝留多久
   num(o) { o.max = o.life; o.y0 = o.y; this.nums.push(o); },
@@ -240,6 +241,7 @@ const Fx = {
     for (const q of this.waves) q.t += dt; this.waves = this.waves.filter(q => q.t < q.up + q.out);
     for (const r of this.rings) r.life -= dt; this.rings = this.rings.filter(r => r.life > 0);
     for (const c of this.chunks) { c.t += dt; if (c.z > 0 || c.vz > 0) { c.x += c.vx * dt; c.y += c.vy * dt; c.vz -= RUBBLE.fly.g * dt; c.z = Math.max(0, c.z + c.vz * dt); if (!c.z) { c.vz = 0; c.land = c.t; } } }
+    for (const q of this.flares) q.t += dt; this.flares = this.flares.filter(q => q.t < 0.5);
     for (const q of this.splats) q.t += dt; this.splats = this.splats.filter(q => q.t < SPLAT.end);
     this.chunks = this.chunks.filter(c => c.land == null || c.t - c.land < RUBBLE.fly.stay + RUBBLE.fly.fade);
     for (const a of this.arcs) a.life -= dt; this.arcs = this.arcs.filter(a => a.life > 0);
@@ -1162,7 +1164,7 @@ function drawSlash(ctx, p, e0, anim, ground = false) {
     for (const off of def.dirs || [0]) { const q = anim.a + off, L = len(q); if (L < def.range) Fx.block(e.x + Math.cos(q) * L, e.y + Math.sin(q) * L); }
   }
   if (def.wind && anim.t < def.wind) return;
-  [anim, def] = aaShow(...V0); anim = Object.assign({}, anim, { len });
+  [anim, def] = aaShow(...V0); anim = Object.assign({}, anim, { len: def.pic === 'bolt' ? q => boltLen(p, V0[0], e0, def, q, len(q)) : len });
   if (B) bluntPx(ctx, B, e, e0, anim, def, K); else D.slash(ctx, e, e0, anim, def);
 }
 // 裂地（強化）：炸之前地上裂開、縫裡越來越亮，時間到在同一個地方用裂地色再炸一次（貼地）
@@ -1356,6 +1358,40 @@ function drawDart(ctx, e, a, L, k, late, def, id) {   // k 飛了幾成、late �
   }, { raw: true });
   ctx.save(); upright(ctx, x, y); blit(ctx, s, x, y); ctx.restore();
 }
+// 聖光彈：杖頭先亮一下（前 0.3 段），再射出一顆小光彈，剛好在打中那一刻（hitAt）飛到；打到第一隻就停
+//   停在哪：打中之前每幀找線上最近的一隻，打中之後記住（那隻死了、被推開也不會再往前飛）
+function boltLen(p, A, e0, def, q, L) {
+  const S = A.sl || (A.sl = {}), k = q.toFixed(2); if (S[k] != null && A.t > (def.hitAt || 0)) return S[k];
+  const near = segmentHits(foesOf(p), e0.x, e0.y, e0.x + Math.cos(q) * L, e0.y + Math.sin(q) * L, def.width || 10, L < def.range).map(enemyById).filter(Boolean).map(e => { const v = viewPos(e); return Math.hypot(v.x - e0.x, v.y - e0.y) - e.r * 0.3; });
+  return (S[k] = clamp(Math.min(L, ...near), 30, Math.max(30, L)));
+}
+function drawBolt(ctx, e, a, L, anim, def, id) {
+  const G = 1 / CFG.VIEW.worldPx, hit = def.hitAt || 0.2, t0 = hit * 0.3, h0 = Math.min(56, L * 0.6), big = def.aa === 2 ? 1.5 : def.twin ? 0.75 : 1, t = anim.t, k = clamp((t - t0) / (hit - t0), 0, 1), h = lerp(h0, L, k), late = t - hit, at = d => [e.x + Math.cos(a) * d, e.y + Math.sin(a) * d];
+  const star = (d, n, c) => { const [x, y] = at(d); ctx.save(); upright(ctx, x, y); ctx.fillStyle = c; ctx.fillRect(x - n * G, y - G / 2, (2 * n + 1) * G, G); ctx.fillRect(x - G / 2, y - n * G, G, (2 * n + 1) * G); ctx.restore(); };
+  if (t < t0) { const n = 2 + Math.round(5 * t / t0), [x, y] = at(h0); glow(ctx, x, y, '#ffe08a', 12, 0.5 * t / t0); ctx.globalAlpha = 1; star(h0, n, '#fff0a0'); return; }
+  const f = clamp(1 - Math.max(0, late) / 0.12, 0, 1); if (f > 0) pxStreak(ctx, e.x, e.y, a, Math.max(h0 - 8, h - 90), h, 4.2 * big, 'light', f);
+  for (let d = h0 + 16, i = 0; d < h - 8; d += 24, i++) {   // 一路留下的金色光屑：慢慢往上飄，不往下掉（跟毒鏢分得開）
+    const s = t - (t0 + (hit - t0) * (d - h0) / Math.max(1, L - h0)); if (s < 0 || s > 0.3) continue; const [x, y] = at(d), n = s < 0.15 ? 2 : 1;
+    ctx.save(); upright(ctx, x, y); ctx.fillStyle = s < 0.15 ? '#fff0a0' : '#d0a650'; ctx.fillRect(x, y + ((i % 2 ? 4 : -4) - Math.round(s * 40)) * G, n * G, n * G); ctx.restore();
+  }
+  if (late >= 0) { if (L >= def.range - 1 && late < 0.16) { const [x, y] = at(L); pxRing(ctx, x, y, 6 + 60 * late, 1 - late / 0.16, 'light', 2, 3); } return; }   // 沒打到：飛到底散掉
+  const [x, y] = at(h); glow(ctx, x, y, '#ffe08a', 16 * big, 0.6); ctx.globalAlpha = 1; star(h, (Math.floor(t * 30) % 2 ? 7 : 5) * big | 0, '#ffe08a');
+  ctx.save(); upright(ctx, x, y); ctx.translate(x, y); ctx.scale(big, big); blit(ctx, spriteOf('holybolt', 8, g => { const { R } = obsPen(g, objLook()); [[-1, 3], [-2, 5], [-2, 5], [-2, 5], [-1, 3]].forEach(([q, w], j) => R(q, j - 2, w, 1, j > 3 ? '#d0a650' : '#ffe08a')); R(-1, -1, 3, 2, '#fff8e0'); }), 0, 0); ctx.restore();
+}
+// 打中：聖光一閃——十字光芒（直的長、橫的短），0.05 秒全亮再收細，6 顆光屑往上飄
+function drawFlare(ctx, q) {
+  const G = 1 / CFG.VIEW.worldPx, k = clamp(1 - (q.t - 0.05) / 0.17, 0, 1), V = Math.round(30 * (0.4 + 0.6 * k)), H = Math.round(16 * k), cy = q.y - Math.round(q.h) * G;
+  ctx.save(); upright(ctx, q.x, q.y); const R1 = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(q.x + x * G, cy + y * G, w * G, h * G); };
+  if (k > 0) {
+    glow(ctx, q.x, cy, '#ffe08a', 28, 0.5 * k); ctx.globalAlpha = 1;
+    for (const [c, m] of [['#d0a650', 3.4], ['#ffe08a', 2.4], ['#fff8e0', 1.3]]) {
+      for (let i = -V; i <= V * 0.6; i++) { const n = Math.round(m * k * (1 - Math.abs(i) / (i > 0 ? V * 0.6 : V)) ** 1.4 * 1.2 - 0.2); if (n >= 0 && (m > 2 || Math.abs(i) < V * 0.8)) R1(-n, i, 2 * n + 1, 1, c); }
+      for (let i = -H; i <= H; i++) { const n = Math.round(m * k * (1 - Math.abs(i) / Math.max(1, H)) ** 1.4 * 1.2 - 0.2); if (n >= 0 && (m > 2 || Math.abs(i) < H * 0.8)) R1(i, -n, 1, 2 * n + 1, c); }
+    }
+  }
+  if (q.t > 0.04) for (let i = 0; i < 6; i++) { const s = q.t - 0.04 - i * 0.02; if (s < 0 || s > 0.4) continue; const x = Math.round((hash2(i, 3, 9) - 0.5) * 34), y = 8 - Math.round(hash2(i, 5, 9) * 14 + s * (50 + 20 * (i % 3))), n = s < 0.2 ? 2 : 1; R1(x, y, n, n, s < 0.2 ? '#fff0a0' : '#d0a650'); }
+  ctx.restore();
+}
 const SHAPE_DRAW = {
   fan: { slash: sweep, mark: markCone },
   ring: { slash: sweep, mark: markCone },
@@ -1363,6 +1399,7 @@ const SHAPE_DRAW = {
     const end = (def.hitAt || 0) + 0.03, k = clamp(anim.t / end, 0, 1), fade = anim.t < end ? 1 : clamp(1 - (anim.t - end) / 0.18, 0, 1), ramp = rampOf(def); if (fade <= 0) return;
     (def.dirs || [0]).forEach((off, i) => {
       const a = anim.a + off, L = animLen(anim, def, a), id = anim.px + '|' + i;
+      if (def.pic === 'bolt') { drawBolt(ctx, e, a, L, anim, def, id); return; }
       if (def.pic === 'dart') { drawDart(ctx, e, a, L, k, anim.t - end, def, id); return; }
       if (!def.shot) { pxStreak(ctx, e.x, e.y, a, Math.min(10, L), L * k, def.width * 0.62, ramp, fade, { k: id }); return; }   // 突刺：槍尖一樣的光
       const h = Math.max(Math.min(14, L), L * k); pxStreak(ctx, e.x, e.y, a, Math.max(8, h - (def.heavy ? 150 : 110)), h, def.heavy ? 6 : 3, ramp, fade, { k: id });   // 箭：細尾巴＋骨白箭頭
@@ -1614,6 +1651,7 @@ function drawFx(ctx) {
   for (const b of Fx.bolts) pxBolt(ctx, b);
   for (const s of Fx.slashes) pxCut(ctx, s.x, s.y, s.a, s.len, 3.5, 'ash', s.life / s.max, { k: s });
   PFX.draw(ctx, 'slash');
+  for (const q of Fx.flares) drawFlare(ctx, q);
   if (fightRoom() && W.boss && W.boss.hp > 0) drawJetSpout(ctx, W.boss, viewPos(W.boss), false);
 }
 // 跳出的字：pop 秒內跳出（放大到 over 倍再縮回），再往上飛 rise（大字 riseBig），飛到 fadeAt 開始淡出
