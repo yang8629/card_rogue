@@ -214,8 +214,9 @@ const UI = {
         ${s.downBy ? `<div class="ln"><span>打倒你的</span><b>${foeName(s.downBy)}</b></div>` : ''}
         <div class="ln"><span>上的狀態</span><b>${tags || '—'}</b></div>
         <div class="ln"><span>牌組</span><b>${D.length} 張</b></div>
-        <div class="arts">${D.map(c => `<img src="${cardArtURL(c)}" title="${esc(cardName(c))}">`).join('')}</div></div>`;
+        <div class="arts">${D.map(c => { const f = finColOf(c); return `<img src="${cardArtURL(c)}"${f ? ` style="--fc:${f.col}"` : ''} title="${esc(cardName(c))}">`; }).join('')}</div></div>`;
     }).join('');
+    $('resNote').style.display = W.players.length > 1 ? '' : 'none';   // 一個人沒有那一行數字
     $('again').style.display = Net.isClient() ? 'none' : '';
     $('resWait').style.display = Net.isClient() ? '' : 'none';
   },

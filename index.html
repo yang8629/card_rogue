@@ -153,18 +153,22 @@
   .bar { display: flex; gap: 12px; justify-content: flex-end; align-items: center; }
 
   /* ---------- 結算 ---------- */
-  #result { flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: rgba(6,4,3,0.72); backdrop-filter: blur(4px); }   /* 蓋在戰鬥畫面上 */
+  #result { flex-direction: column; align-items: center; justify-content: flex-start; gap: 18px; overflow-y: auto; background: rgba(6,4,3,0.72); backdrop-filter: blur(4px); }   /* 蓋在戰鬥畫面上 */
+  #result > :first-child { margin-top: auto; } #result > :last-child { margin-bottom: auto; }   /* 放得下照樣置中；視窗太矮可以往下捲，不會切掉上下 */
   #resTitle { font-family: "Noto Serif TC", serif; font-size: 72px; font-weight: 900; letter-spacing: 16px; text-align: center; color: #f3e6cc; }
   #resSub { font-size: 16px; color: #ece0d6; text-align: center; }
   #resTable { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
-  .rp { --cut: 16px; width: 260px; padding: 16px; display: grid; gap: 6px; background: linear-gradient(180deg, #31261d, #1c150f); box-shadow: inset 0 3px 0 var(--mc), inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c;
-    clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
+  .rp { --cut: 10px; box-sizing: border-box; width: 264px; padding: 18px 18px 16px; display: grid; gap: 6px; background: linear-gradient(180deg, #31261d, #1c150f); box-shadow: inset 0 4px 0 var(--mc), inset 0 0 0 1px #473b30, inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c;
+    clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut)); }   /* 四個角一樣切；玩家顏色那條左右對稱 */
   .rp .nm { font-family: "Noto Serif TC", serif; font-size: 20px; font-weight: 900; color: #f3e6cc; } .rp .nm small { color: var(--dim); font-size: 13px; margin-left: 6px; }
   .rp .big { font-size: 40px; font-weight: 900; color: #f3e6cc; } .rp .big small { font-size: 13px; color: var(--dim); margin-left: 4px; }
   .rp .ln { display: flex; justify-content: space-between; font-size: 13px; color: #dacdc2; } .rp .ln b { color: #fff; }
   .rp .ln.as b { color: #f3e6cc; }
-  .rp .arts { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; } .rp .arts img { width: 36px; height: 24px; image-rendering: pixelated; box-shadow: 0 0 0 1px #16100c; }
+  .rp .arts { display: grid; grid-template-columns: repeat(4, 54px); gap: 5px 4px; margin-top: 4px; }
+  .rp .arts img { width: 54px; height: 36px; image-rendering: pixelated; border-bottom: 3px solid var(--fc, #4a3e32); outline: 1px solid #16100c; }   /* 牌圖原寸（縮小格子會對不齊）；底下一條收尾色，基本牌石板灰 */
   .res-note { font-size: 12px; color: var(--dim); }
+  #result .bar { position: sticky; bottom: 12px; z-index: 1; }   /* 要捲的時候兩顆按鈕一直看得到 */
+  @media (max-height: 760px) { #result { gap: 12px; } #resTitle { font-size: 48px; line-height: 1.2; } }
 
   /* ---------- 卡片（room_ui.js 的 cardHTML） ---------- */
   /* 牌身（docs/畫面規範.md 第五節）：平塗石板、左上亮邊右下暗邊、角切成一階一階；不用漸層、不發光 */
@@ -547,7 +551,7 @@
   <div id="resTitle"></div>
   <div id="resSub"></div>
   <div id="resTable"></div>
-  <div class="res-note">幫隊友多打：你上的易傷、你給的力量，讓隊友多打出來的傷害</div>
+  <div id="resNote" class="res-note">幫隊友多打：你上的易傷、你給的力量，讓隊友多打出來的傷害</div>
   <div class="bar"><button id="resMenu" class="btn">回選單</button><span id="resWait" class="dim">等房主按「再打一次」</span><button id="again" class="btn main">再打一次</button></div>
 </div>
 
