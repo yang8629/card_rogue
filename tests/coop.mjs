@@ -118,6 +118,10 @@ check(e1.vulnBy === 2 && (e1.played.heavy || 0) > 0, `隊友的重斬：易傷�
   await mate.evaluate(() => { window.__brew = brewing; brewing = p => { p.brew = 7; }; }); await wait(200); const b = await host.evaluate(() => playerBySlot(2).brew); await mate.evaluate(() => { brewing = window.__brew; });
   const q = await mate.evaluate(() => W.eb.some(x => x.by === 'spike')); await host.evaluate(() => { W.eb = []; });
   check(v < -50 && Math.abs(s[0]) < 1 && b === 7 && q, `隊友走多快、要出重招，房主收得到；骨刺隊友認得：${v} ${s} ${b} ${q}`); }
+// 小怪往後跳：隊友那邊也看得到牠離地
+{ await mate.evaluate(() => { CFG.AI.hop.t = 1; }); await host.evaluate(() => { const at = inRoom(fightRoom(), 860, 450), e = spawnEnemy('mite', at.x, at.y); Object.assign(e, { hp: 1e5, maxhp: 1e5, spawnT: 0, id: 781 }); window.__hop = CFG.AI.hop.t; CFG.AI.hop.t = 1; Object.assign(e, { hopT: 1, hopA: 0 }); });
+  await wait(350); const up = await mate.evaluate(() => hopUp(enemyById(781))); await wait(1000); const down = await mate.evaluate(() => hopUp(enemyById(781)));
+  await host.evaluate(() => { CFG.AI.hop.t = window.__hop; W.enemies = W.enemies.filter(e => e.id !== 781); }); await mate.evaluate(() => { CFG.AI.hop.t = 0.25; }); check(up > 5 && down === 0, `小怪往後跳：隊友那邊看得到離地、會落地：${up.toFixed(1)} → ${down}`); }
 // 站穩：精英被打暈過，隊友的快照帶著站穩；醒來後再被暈的招打到，隊友那邊收到、記號閃
 { await host.evaluate(() => { const at = inRoom(fightRoom(), 860, 450), e = spawnEnemy('butcher', at.x, at.y); Object.assign(e, { hp: 1e5, maxhp: 1e5, spawnT: 0, id: 778, hk: 99 }); ENEMIES.butcher.speed = 0; ENEMIES.butcher.dmg = 0; hitEnemy(e, 1, 2, { stun: 0.4, ignoreShield: 1 }); });
   await mate.evaluate(() => { const set = steadyHit.set; window.__firm = 0; steadyHit.set = function (id, t) { if (id === 778) window.__firm++; return set.call(this, id, t); }; });

@@ -611,8 +611,10 @@
   .ov-body:has(.bmode) > .ov-stage:has(.tr-stage) { padding-right: 12px; } .tr-moves { gap: 10px; }
   .finbox > small { display: flex; justify-content: space-between; line-height: 18px; }
   @media (max-width: 1400px) {   /* 兩邊讓出 5% 以後，剛好放得下左邊三張大卡、右邊一排五招 */
-    #panel { --bag: 636px; } .ov-bag.bmode { padding-left: 12px; } .ov-body:has(.bmode) > .ov-stage { padding-right: 0; }
-    .ov-body .picks { gap: 8px; } .ov-body .card.l, .ov-body .bc.big, .ov-body .relic.big { width: 188px; } .otag { width: 184px; }
+    #panel { --bag: 636px; } .ov-bag.bmode { padding-left: 12px; } .ov-body:has(.bmode) > .ov-stage { padding-right: 24px; }
+  }
+  @media (max-width: 1500px) {   /* 第三張大卡跟右欄之間要留空 */
+    .ov-body .picks { gap: 8px; } .ov-body .card.l, .ov-body .bc.big, .ov-body .relic.big { width: 178px; } .otag { width: 174px; }
   }
   /* ---------- 第二批：商店、封面、彩色框的角 ---------- */
   /* 商店：貨架一排招式＋強化（同一種直的小牌、價錢在下面）、全隊搶 2×2、賣強化自己一區 */

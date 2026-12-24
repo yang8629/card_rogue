@@ -52,6 +52,11 @@ function shotDraw(e) {
 }
 // 甲蟲衝、蜘蛛跳：塵和殘影（記在 Feel.of(e)，怪沒了跟著清）。leapUp 蜘蛛跳多高（畫面，像素圖外框 JUMP 要夠大）
 const MOB_FX = { leapUp: 62, col: '#3a2c30' };
+// 小怪往後跳（躲重招）：離地一小段弧線、身體往前傾（腳先往後蹬），起跳和落地各揚一點土。只看 e.hopT（還剩幾秒）
+const HOP = { up: 20, lean: 3 };
+const hopUp = e => (e.hopT > 0 ? Math.sin(clamp(e.hopT / CFG.AI.hop.t, 0, 1) * Math.PI) * HOP.up : 0);
+const hopLean = e => (e.hopT > 0 && e.hopT > CFG.AI.hop.t * 0.3 ? HOP.lean : 0);
+function hopFx(e, v) { const o = Feel.of(e), on = e.hopT > 0; if (on !== !!o.hop) Feel.puff(v.x, v.y, on ? 6 : 9, e.r * (on ? 0.8 : 1.2)); o.hop = on; }
 function mobFx(e, v, spr, face, lift, dt) {   // 換段落的那一刻放一次；衝的時候一路放
   if (!MOB_ACT[e.type]) return;
   const roll = e.type === 'spike', WD = roll ? 'act' : 'wind', GO = roll ? 'roll' : 'act';   // 刺甲蟲：縮著瞄＝蓄力、滾＝衝

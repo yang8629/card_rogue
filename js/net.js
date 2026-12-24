@@ -119,8 +119,8 @@ const Net = {
 
 // ---------- 快照 ----------
 const r1 = v => Math.round(v), r2 = v => Math.round(v * 100) / 100;
-const packEnemy = e => [e.id, e.type, r1(e.x), r1(e.y), r2(e.a), r1(e.hp), e.maxhp, e.st, r2(e.t), r2(e.stun), r2(e.vuln), r2(e.weak), e.poison, r2(e.spawnT), r2(e.taunt), e.tauntBy || 0, e.held ? [e.held.by, e.held.pin || 0] : 0, r2(e.buried || 0), e.chill || 0, r2(e.frozen || 0), r2(e.shock || 0), r1(e.tx || 0), r1(e.ty || 0), r2(e.open || 0), r2(e.firm || 0), Math.ceil(e.armor || 0), r2(e.ward || 0), e.sham || 0];   // held：鏟子上（王是插著）
-const unpackEnemy = a => ({ id: a[0], type: a[1], x: a[2], y: a[3], a: a[4], hp: a[5], maxhp: a[6], st: a[7], t: a[8], stun: a[9], vuln: a[10], weak: a[11], poison: a[12], spawnT: a[13], taunt: a[14], tauntBy: a[15], held: a[16] ? { by: a[16][0], pin: a[16][1] } : null, buried: a[17] || 0, chill: a[18] || 0, frozen: a[19] || 0, shock: a[20] || 0, tx: a[21] || 0, ty: a[22] || 0, open: a[23] || 0, firm: a[24] || 0, armor: a[25] || 0, ward: a[26] || 0, sham: a[27] || 0, r: a[1] === 'boss' ? 40 : (ENEMIES[a[1]] || CFG.DUMMY).r });
+const packEnemy = e => [e.id, e.type, r1(e.x), r1(e.y), r2(e.a), r1(e.hp), e.maxhp, e.st, r2(e.t), r2(e.stun), r2(e.vuln), r2(e.weak), e.poison, r2(e.spawnT), r2(e.taunt), e.tauntBy || 0, e.held ? [e.held.by, e.held.pin || 0] : 0, r2(e.buried || 0), e.chill || 0, r2(e.frozen || 0), r2(e.shock || 0), r1(e.tx || 0), r1(e.ty || 0), r2(e.open || 0), r2(e.firm || 0), Math.ceil(e.armor || 0), r2(e.ward || 0), e.sham || 0, r2(Math.max(0, e.hopT || 0))];   // held：鏟子上（王是插著）
+const unpackEnemy = a => ({ id: a[0], type: a[1], x: a[2], y: a[3], a: a[4], hp: a[5], maxhp: a[6], st: a[7], t: a[8], stun: a[9], vuln: a[10], weak: a[11], poison: a[12], spawnT: a[13], taunt: a[14], tauntBy: a[15], held: a[16] ? { by: a[16][0], pin: a[16][1] } : null, buried: a[17] || 0, chill: a[18] || 0, frozen: a[19] || 0, shock: a[20] || 0, tx: a[21] || 0, ty: a[22] || 0, open: a[23] || 0, firm: a[24] || 0, armor: a[25] || 0, ward: a[26] || 0, sham: a[27] || 0, hopT: a[28] || 0, r: a[1] === 'boss' ? 40 : (ENEMIES[a[1]] || CFG.DUMMY).r });
 function packSnap(fx) {
   const b = W.boss;
   return {
@@ -188,7 +188,7 @@ function clientExtrapolate(dt) {
   for (const z of W.zones) z.t = Math.min(z.life, z.t + dt);
   for (const q of W.pits.concat(W.acids)) q.t = Math.min(q.life, q.t + dt);
   for (const c of W.tele) c.t += dt;
-  for (const e of W.enemies) e.t += dt;
+  for (const e of W.enemies) { e.t += dt; if (e.hopT > 0) e.hopT -= dt; }
   if (W.boss && W.boss.m) W.boss.m.t += dt;
   W.t += dt;
 }

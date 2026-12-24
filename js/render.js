@@ -1468,9 +1468,10 @@ function drawEnemy(ctx, e, dt = 0) {
   const v = FinFx.carried(e, v0) || (e.held && !e.held.pin ? { x: v0.x, y: v0.y - r * 0.6 } : v0);   // 鏟子上的怪：被舉起來
   if (e.spawnT > 0) ctx.globalAlpha = (1 - e.spawnT / 0.8) * 0.6;
   const shake = e.st === 'wind' && (e.type === 'charger' || e.type === 'bomber') ? rand(-1, 1) : 0, act = !(e.stun > 0) && MOB_ACT[e.type] ? MOB_ACT[e.type](e, ENEMIES[e.type]) : '';   // act：出招的動作
-  const lift = e.type === 'leaper' && e.st === 'act' ? Math.sin(clamp(e.t / ENEMIES.leaper.air, 0, 1) * Math.PI) * MOB_FX.leapUp : 0, sh = 1 - lift / MOB_FX.leapUp * 0.35;   // 跳起來影子縮小
+  const lift = e.type === 'leaper' && e.st === 'act' ? Math.sin(clamp(e.t / ENEMIES.leaper.air, 0, 1) * Math.PI) * MOB_FX.leapUp : hopUp(e), sh = 1 - lift / MOB_FX.leapUp * 0.35;   // 跳起來影子縮小
   const face = Math.cos(e.a) < 0 ? -1 : 1, still = e.stun > 0 || e.spawnT > 0;
-  const st = { t: W.t + e.id, age: e.t, fl: e.flash > 0, wind: e.st === 'wind', stun: e.stun > 0, open: e.open > 0, hook: e.st === 'hook', slash: e.st === 'slash', walk: still ? 0 : Math.sin(W.t * 14 + e.id) };
+  const st = { t: W.t + e.id, age: e.t, fl: e.flash > 0, wind: e.st === 'wind', stun: e.stun > 0, open: e.open > 0, hook: e.st === 'hook', slash: e.st === 'slash', walk: still ? 0 : e.hopT > 0 ? 1 : Math.sin(W.t * 14 + e.id) };   // 往後跳：腳張著不走
+  hopFx(e, v);
   pxShadow(ctx, v.x, v.y, r * 1.1 * L.size * sh, r * 0.55 * L.size * sh);
   // 用圖：動作切成一秒 8 格、2 秒一輪（每隻錯開），同一格同一張圖
   const fr = (Math.floor(W.t * 8) + e.id * 3) % (act ? 2 : 16), kq = Object.assign({}, st, { t: fr / 8, walk: Math.round(st.walk * 2) / 2, age: Math.min(4, Math.floor(st.age * 8) / 8), act });
@@ -1479,7 +1480,7 @@ function drawEnemy(ctx, e, dt = 0) {
   const F = Feel.pose(e), G = 1 / CFG.VIEW.worldPx; Feel.saw(e, v, spr, face); mobFx(e, v, spr, face, lift, dt);
   ctx.save(); ctx.translate(v.x + shake, v.y - lift + F.sink * G); ctx.scale(face, 1);
   if (FinFx.flat.has(e.id)) ctx.scale(1.25, 0.55);   // 被掄下去壓扁
-  blitLean(ctx, spr, F.up * face, F.mid * face);
+  blitLean(ctx, spr, F.up * face + hopLean(e), F.mid * face + hopLean(e) / 2);
   // 眼睛發光（不在圖上：光是半透明的）：看得出牠面向哪邊、還醒著（暈了就暗掉）
   if (!L.noEye && !still && spr.data) { const eye = spr.data; ctx.globalCompositeOperation = 'lighter'; glow(ctx, eye[0] * L.size + leanAt(spr, eye[1] * L.size, F.up, F.mid) * face * G, eye[1] * L.size, L.eye, (3 + r * 0.12) * F.eye, 0.3); ctx.globalCompositeOperation = 'source-over'; }
   ctx.restore();
