@@ -77,12 +77,12 @@ for (let g = 0; g < N; g++) {
   // 受傷：包一層 hurtPlayer（遊戲程式不用改；vm 裡頂層的 function 呼叫時照名字找，換掉就全部走這裡）
   G.vm('globalThis').__hurtRec = (p, src, hp0, arm0, by) => {
     const who = src ? (src.kind && G.BOSSES[src.kind] ? 'boss:' + src.kind : src.type || '其他') : by || '其他(紅圈等)';
-    if (src && src.kind && G.BOSSES[src.kind]) {   // 王每一招各打多少：蟲母照傳進來的傷害分（22 的三招再看正在出哪招）
+    if (src && src.kind && G.BOSSES[src.kind]) {   // 王每一招各打多少：蟲母照傳進來的傷害分（一樣痛的幾招再看正在出哪招）
       const raw = G.vm('globalThis').__hurtRaw, mid = src.m && src.m.id, BK = G.BOSSES[src.kind];
-      const mv = raw === BK.touch ? '碰到' : src.kind === 'mother' ? ({ 10: '酸液扇', 18: '酸雨' }[raw] || ({ pounce: '撲擊', sweep: '橫掃', charge: '連續衝撞', jet: '長噴' }[mid]) || `撲擊(落地時已換招)`) : (mid || '?') + '/' + raw;
+      const mv = raw === BK.touch ? '碰到' : src.kind === 'mother' ? ({ [G.vm('bossHit("shot")')]: '酸液扇', [G.vm('bossHit("rain")')]: '酸雨' }[raw] || ({ pounce: '撲擊', sweep: '橫掃', charge: '連續衝撞', jet: '長噴' }[mid]) || `撲擊(落地時已換招)`) : (mid || '?') + '/' + raw;
       const K = BOSSMV[BK.name] = BOSSMV[BK.name] || {}; K[mv] = (K[mv] || 0) + Math.max(0, hp0 - p.hp);
       if (PROBE) { const A = PB.bossArm[BK.name] = PB.bossArm[BK.name] || {}, R = PB.bossRaw[BK.name] = PB.bossRaw[BK.name] || {}; A[mv] = (A[mv] || 0) + Math.max(0, arm0 - p.armor); R[mv] = (R[mv] || 0) + raw; }
-      if (src.kind === 'worm' && raw === 22) { const c = W.tele.filter(x => x.r === 115).sort((u, v) => Math.hypot(u.x - p.x, u.y - p.y) - Math.hypot(v.x - p.x, v.y - p.y))[0];
+      if (src.kind === 'worm' && raw === G.vm('bossHit("big")')) { const c = W.tele.filter(x => x.r === 115).sort((u, v) => Math.hypot(u.x - p.x, u.y - p.y) - Math.hypot(v.x - p.x, v.y - p.y))[0];
         if (c && c.t >= c.dur - 0.05) BUR.push([TELE0[c.id] && TELE0[c.id][p.slot], Math.round(Math.hypot(c.x - p.x, c.y - p.y)), p.dashCd > 0 ? 1 : 0]); }
     }
     if (src && src.kind && G.BOSSES[src.kind]) { const mm = src.m || MV.cur; if (mm) (mm.__hit = mm.__hit || {})[p.slot] = 1; }   // 紅圈炸開時王可能已經換招：算給最近出的那招
