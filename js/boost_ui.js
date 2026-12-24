@@ -1,6 +1,6 @@
 // DECKSTRIKE · boost_ui.js：房間面板右邊的牌組（左鍵排、右鍵排、備用區），商店、休息、加格台的那幾塊（畫面規範「招式牌＋強化牌的牌組」）
 //   拖牌：照 cards.js 的 rowsAfter 先算放下去的樣子，吃到的變多火光框、變少灰框；放開才送 runDo（place／swap／merge）
-//   點牌的模式（RoomUI.pickMode）：'sell' 賣強化（商店）
+//   點牌的模式（RoomUI.pickMode）：'sell' 賣強化（商店）、'up' 挑一張升級（加格台）
 'use strict';
 
 // 強化牌上一行數字（說明文字在 BOOSTS 的 l／r）
@@ -26,7 +26,7 @@ const lvDots = (lv, n = BOOST_LV) => Array.from({ length: n }, (_, i) => `<i cla
 const cellDots = (n, cap, extra = '') => `<span class="bcells">${Array.from({ length: Math.max(n, cap) }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}${extra}</span>`;
 const chipHTML = x => {
   const c = x && BoostUI.byU[x.u];
-  const own = c && x.st !== 'gone', sell = own && RoomUI.pickMode === 'sell' ? (BoostUI.sellU === c.u ? ' sel' : ' pickable') : '';   // 插在招式上的強化：從那一格拖走、點它賣掉
+  const own = c && x.st !== 'gone', sell = own && RoomUI.pickMode === 'sell' ? (BoostUI.sellU === c.u ? ' sel' : ' pickable') : own && RoomUI.pickMode === 'up' && c.lv < BOOST_LV ? ' pickable' : '';   // 插在招式上的強化：從那一格拖走、點它賣掉
   return c ? `<span class="bchip${x.st ? ' ' + x.st : ''}${sell}${own ? ' own' : ''}"${own ? ` data-bu="${c.u}" data-info="${esc(boostInfo(c))}"` : ''}><img class="px" src="${boostIconURL(c.id)}" alt=""><b>${c.lv}</b></span>` : '<span class="bchip"></span>';
 };
 
@@ -67,6 +67,7 @@ function boostTile(c, attr) {
 const BoostUI = {
   drag: null,     // 正在拖的牌 { u, el, x0, y0, on, T 放下去的操作 }
   sellU: null,    // 賣強化：點第一次標起來
+  upDone: null,   // 加格台剛升的那張 { u, room, floor }：用完的畫面秀出來
   bagX: 0,        // 備用區捲到哪（面板重畫時留著）
   byU: {},
 
@@ -90,7 +91,7 @@ const BoostUI = {
     const p = playerBySlot(Net.mySlot);
     if (c.k === 'r') return rmbHTML({ attr: `data-bu="rmb" data-info="${esc(infoHTML(CHARS[p.char].rmb.name, '右鍵', `<li>${esc(CHARS[p.char].rmbText(Object.assign({}, rmbDef(p), { cd: +rmbCd(p).toFixed(1) })))}</li>`))}"` });
     if (!isBoost(c)) return moveHTML(c, { p, ch: p.char, foot: z !== 'bag', attr: `data-bu="${c.u}" data-info="${esc(infoHTML(CARDS[c.id].name, '招式', `<li>${esc(CARDS[c.id].feel || '')}</li>`))}"` });
-    const sel = mode === 'sell' ? (this.sellU === c.u ? ' sel' : ' pickable') : '';
+    const sel = mode === 'sell' ? (this.sellU === c.u ? ' sel' : ' pickable') : mode === 'up' && c.lv < BOOST_LV ? ' pickable' : '';
     const tag = sel === ' sel' ? `<span class="tag">賣 ◆${CFG.RUN.boost.sell[c.lv - 1]}<br>再點一次</span>` : '';
     return boostHTML(c, { cls: sel, extra: tag, right: z === 'right', foot: z !== 'bag', attr: `data-bu="${c.u}" data-info="${esc(boostInfo(c, z === 'bag' ? '備用區' : ''))}"` });
   },
@@ -203,7 +204,8 @@ const BoostUI = {
     });
     addEventListener('pointerup', () => this.drop(true));
     addEventListener('pointercancel', () => this.drop(false));
-    $('panel').addEventListener('pointerover', e => { if (this.drag && this.drag.on) return; this.light(e.target.closest('#panel .brow .bc')); });
+    $('panel').addEventListener('pointerover', e => { if (this.drag && this.drag.on) return; this.light(e.target.closest('#panel .brow .bc'));
+      const w = e.target.closest('#panel .uprow'); document.querySelectorAll('#panel .upat').forEach(q => q.classList.remove('upat')); if (w) document.querySelectorAll(`#panel .ov-bag [data-bu="${w.dataset.bu}"]`).forEach(q => q.classList.add('upat')); });   // 停在左邊那列：右邊牌組裡那張跟著亮
     $('panel').addEventListener('scroll', e => { if (e.target.matches && e.target.matches('.bbag .bcards')) this.bagX = e.target.scrollLeft; }, true);
     $('panel').addEventListener('wheel', e => {   // 備用區只能左右捲：滾輪往下＝往右
       const b = e.target.closest('#panel .bbag .bcards');
@@ -218,7 +220,9 @@ const BoostUI = {
     if (d.cell) { runDo({ k: 'cell' }); return true; }
     if (d.bmode) { RoomUI.pickMode = RoomUI.pickMode === d.bmode ? null : d.bmode; this.sellU = null; return true; }
     if (d.bu) {
-      const u = +d.bu; if (RoomUI.pickMode !== 'sell' || !isBoost(this.byU[u] || {})) return false;
+      const u = +d.bu;
+      if (RoomUI.pickMode === 'up') { const c = this.byU[u]; if (!c || !isBoost(c) || c.lv >= BOOST_LV) return false; this.upDone = { u, room: myRoom().id, floor: Run.floor }; runDo({ k: 'cell', u }); RoomUI.pickMode = null; return true; }   // 加格台：升級這張
+      if (RoomUI.pickMode !== 'sell' || !isBoost(this.byU[u] || {})) return false;
       if (this.sellU !== u) { this.sellU = u; return true; }
       runDo({ k: 'sellBoost', u }); this.sellU = null; return true;
     }
@@ -229,9 +233,26 @@ const BoostUI = {
   // ---------- 房間中間的東西 ----------
   cellStage(me, room) {
     const rw = Run.rows[me];
-    if (!(objLeft(room, me) > 0)) return ['加格台', '這個加格台你用過了', '#d090ff', `<div class="choices"><div class="choice used"><div class="pxbox">${pxImg(PX_CELL, 5)}</div><b>加過了</b><div class="cellbar">${cellDots(rw.cap, rw.cap)}</div><span>現在 ${rw.cap} 格<br>強化拖到右邊的招式上</span></div></div>`];
-    return ['加格台', '每人一次', '#d090ff', `<div class="choices"><div class="choice" data-cell="1"><div class="pxbox">${pxImg(PX_CELL, 5)}</div><b>強化格 +1</b>
-      <div class="cellbar">${cellDots(rw.cap, rw.cap, '<i class="nw"></i>')}</div><span>現在 ${rw.cap} 格 → ${rw.cap + 1} 格</span></div></div>`];
+    const L = this.upList(me), up = this.upDone && this.upDone.room === room.id && this.upDone.floor === Run.floor && L.find(q => q.c.u === this.upDone.u);
+    if (!(objLeft(room, me) > 0) && up) return ['加格台', '升好了', '#d090ff', `<div class="picks">${boostTile(up.c, '')}</div>`];
+    if (objLeft(room, me) > 0 && RoomUI.pickMode === 'up') return ['升級一張強化', '點一張，升一級', '#d090ff', `<div class="uplist">${L.map(q => this.upRow(q)).join('')}</div><button class="btn ghost" data-bmode="up">退回</button>`];
+    if (!(objLeft(room, me) > 0)) return ['加格台', '這個加格台你用過了', '#d090ff', `<div class="choices"><div class="choice used"><div class="pxbox">${pxImg(PX_CELL, 5)}</div><b>用過了</b><div class="cellbar">${cellDots(rw.cap, rw.cap)}</div><span>現在 ${rw.cap} 格<br>強化拖到右邊的招式上</span></div></div>`];
+    const can = L.filter(q => q.c.lv < BOOST_LV).length;
+    return ['加格台', '選一個・每人一次', '#d090ff', `<div class="choices"><div class="choice" data-cell="1"><div class="pxbox">${pxImg(PX_CELL, 5)}</div><b>強化格 +1</b>
+      <div class="cellbar">${cellDots(rw.cap, rw.cap, '<i class="nw"></i>')}</div><span>現在 ${rw.cap} 格 → ${rw.cap + 1} 格</span></div>
+      <div class="choice cup${can ? '' : ' dis'}"${can ? ' data-bmode="up"' : ''}><div class="pxbox">${pxImg(PX_UP, 5)}</div><b>升級一張強化</b><span>${can ? `從 ${can} 張裡挑一張<br>升一級` : '</span><span class="why">' + (L.length ? '強化都最高級了' : '還沒有強化')}</span></div></div>`];
+  },
+  // 我的強化：能升的排前面；at 現在在哪（插在哪一招、右鍵、備用），right 右鍵排的數字照右鍵算
+  upList(me) {
+    const rw = Run.rows[me], L = finGroups(rw.left).flatMap(g => g.b.map(c => ({ c, at: g.m ? `插在 ${CARDS[g.m.id].name}` : '左鍵' }))).concat(rw.right.map(c => ({ c, at: '右鍵', right: 1 })), rw.bag.filter(isBoost).map(c => ({ c, at: '備用' })));
+    return L.filter(q => q.c.lv < BOOST_LV).concat(L.filter(q => q.c.lv >= BOOST_LV));
+  },
+  // 挑哪張升級的一列：圖示、名字、在哪、等級（多的那顆閃）、現在的數字 → 升完的數字
+  upRow({ c, at, right }) {
+    const max = c.lv >= BOOST_LV, n = Object.assign({}, c, { lv: c.lv + 1 }), t = x => BOOST_UI[c.id](bVal(x, right), right), a = t(c), b = max ? '' : t(n), i = [...a].findIndex((ch, k) => ch !== b[k]), cut = a.search(/[−+]?[\d.]/);   // 前面一樣的字只寫一次：「範圍 +40% → +75%」
+    return `<div class="uprow${max ? ' dis' : ''}" data-bu="${c.u}"><div class="med"><img class="px" src="${boostIconURL(c.id)}" alt=""></div>
+      <div class="ut"><div><b>${BOOSTS[c.id].name}</b><small>${esc(at)}</small><span class="lvs">${Array.from({ length: BOOST_LV }, (_, k) => `<i class="${k < c.lv ? 'on' : k === c.lv ? 'nw' : ''}"></i>`).join('')}</span></div>
+      <p>${esc(a)}${max ? '<em>最高級</em>' : `<i>→</i><strong>${esc(cut > 0 && i >= cut ? b.slice(cut) : b)}</strong>`}</p></div></div>`;
   },
   restStage(me, used) {
     if (used) return ['休息', '你休息過了', '#6bff8f', `<div class="choices"><div class="choice used"><div class="pxbox">${PIX_HEART}</div><b>休息過了</b><span>每人一次</span></div></div>`];

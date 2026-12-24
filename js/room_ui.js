@@ -159,7 +159,7 @@ const RoomUI = {
     else if (this.obj === 'shop') v = this.shopStage(me, room, gold);
     else v = this.deckStage(me);
     const [title, sub, col, stage] = v;
-    const hint = { sell: '點兩次賣掉・Esc 不賣' }[this.pickMode];
+    const hint = { sell: '點兩次賣掉・Esc 不賣', up: 'Esc 退回' }[this.pickMode];
     const fresh = this.relicFresh(me);
     const old = document.querySelector('#panel .ov-bag'), top = old ? old.scrollTop : 0;   // 牌組捲到哪，重畫時留著
     $('panel').innerHTML = `

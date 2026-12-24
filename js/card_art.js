@@ -535,6 +535,18 @@ const PX_CELL = [
   'SKKKS.SKKKS.SKKKS.KXXXK',
   'SKKKS.SKKKS.SKKKS.KXXXK',
   'SSSSS.SSSSS.SSSSS.KKKKK'];
+// 升級一張強化：暗的一張 → 火光的一張（同一個十字，變大變亮）
+const PX_UP = [
+  '..............WWWWWWW',
+  'SSSSSSS.......WKKXKKW',
+  'SKKKKKS...X...WKKXKKW',
+  'SKKSKKS...XX..WKKXKKW',
+  'SKSSSKSXXXXXX.WXXXXXW',
+  'SKKSKKSXXXXXX.WXXXXXW',
+  'SKKKKKS...XX..WKKXKKW',
+  'SKKKKKS...X...WKKXKKW',
+  'SSSSSSS.......WKKXKKW',
+  '..............WWWWWWW'];
 // 強化三選一：三張並排，中間那張高 2 格、骨白框＝選中，牌面一個火光十字
 const PX_PICK3 = [
   '.......WWWWW.......',
