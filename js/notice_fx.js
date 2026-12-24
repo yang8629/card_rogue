@@ -15,7 +15,7 @@ const Notice = {
     } else if (ev.k === 'eboom' && ev.by === 'bomber') this.blasts.push({ x: ev.x, y: ev.y, r: ev.r, t: 0, id: Math.round(ev.x + ev.y) });
   },
   word(ev, open) { const e = enemyById(ev.e); if (e) this.shield.push({ id: ev.e, a: e.a, r: e.r, x: e.x, y: e.y, open, t: 0 }); },
-  rim(e) { return this.red.has(e.id) ? HURT_C : undefined; },   // 剛打到我的怪：白邊變紅（undefined＝照舊）
+  rim(e) { return this.red.has(e.id) || (ENEMIES[e.type] && curled(e)) ? HURT_C : e.armor > 0 ? PLATE.rim : undefined; },   // 剛打到我的怪：白邊變紅；縮成刺球＝紅邊（打了會痛）、有甲＝黃邊（undefined＝照舊）
   update(dt) {
     for (const L of [this.shield, this.hurts, this.blasts]) for (const q of L) q.t += dt;
     this.shield = this.shield.filter(q => q.t < (q.open ? 0.6 : 0.5)); this.hurts = this.hurts.filter(q => q.t < 1.2); hurtRows(this.hurts, dt); this.blasts = this.blasts.filter(q => q.t < 2);

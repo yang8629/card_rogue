@@ -36,7 +36,7 @@ addEventListener('keydown', e => TrainUI.key(e));
 const TRAIN_ROWS = [['4', '會走動', 'walk'], ['5', '近戰反擊', 'melee'], ['6', '遠程反擊', 'shot']];
 const TRAIN_FORM = { one: [[0, 0]], three: [[-14, 0], [0, 0], [14, 0]], five: [[0, -7], [-12, -3], [12, -3], [-7, 5], [7, 5]] };   // 擺法的小圖
 function drawTrainPanel(ctx) {
-  const T = W.train, D = Run.train, dps = trainDps(), w = 236, x = R.w - 22 - w, y = 22, h = 352, L = x + 18, Rr = x + w - 18, line = yy => { ctx.fillStyle = '#3a2e24'; ctx.fillRect(L, yy, w - 36, 1); }, n = v => Math.round(v).toLocaleString('en-US');
+  const T = W.train, D = Run.train, dps = trainDps(), w = 236, x = R.w - safeX() - w, y = safeY(), h = 352, L = x + 18, Rr = x + w - 18, line = yy => { ctx.fillStyle = '#3a2e24'; ctx.fillRect(L, yy, w - 36, 1); }, n = v => Math.round(v).toLocaleString('en-US');
   plate(ctx, x, y, w, h, null, 10); ctx.textBaseline = 'middle';
   const t = (s, X, Y, f, c, a = 'left') => { ctx.font = f + ' ' + GAME_FONT; ctx.fillStyle = c; ctx.textAlign = a; ctx.textBaseline = 'middle'; ctx.fillText(s, X, Y); };
   t('每秒傷害', L, y + 24, '700 14px', '#ece0d6'); t(`最近 ${CFG.DUMMY.win} 秒`, Rr, y + 24, '500 12px', '#9e9287', 'right');

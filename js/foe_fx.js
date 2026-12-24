@@ -62,3 +62,55 @@ function mobFx(e, v, spr, face, lift, dt) {   // 換段落的那一刻放一次�
   const L = o.leap = (o.leap || []).filter(q => W.t >= q.t && W.t - q.t < LEAP.gap * (LEAP.a.length + 1)), l = L[L.length - 1];
   if (e.st === 'act' && (!l || W.t - l.t >= LEAP.gap - 1e-6)) L.push({ x: v.x, y: v.y, up: lift, spr, face, t: W.t });
 }
+// ================= 敵人加難：骨鈴的光、酸液灘、刺球反彈、甲、假衝、王第三段的火星 =================
+const PLATE = { rim: '#e6b450', w: 2, a: 0.95, bits: ['#e6b450', '#8a5e1e', '#fff0c0'], bar: '#e6b450', barBg: '#33240c' };
+const HardFx = {
+  rings: [], thorns: [], cracks: [], poke: new Map(), rang: new Map(),
+  since(m, e) { return m.has(e.id) ? W.t - m.get(e.id) : 9; },
+  poked(e) { return this.since(this.poke, e) < 0.12; }, tolled(e) { return this.since(this.rang, e); },
+  bell(ev) { this.rings.push({ x: ev.x, y: ev.y, r: ev.r, t: 0 }); const e = W.enemies.filter(q => q.type === 'bell').sort((a, b) => dist(a, ev) - dist(b, ev))[0]; if (e) this.rang.set(e.id, W.t); },
+  // 刺球反彈：看扣血的事件（dot＋是刺甲蟲），隊友那邊畫的一樣
+  thorn(ev) { const e = ev.dot && W.enemies.find(q => q.id === ev.e), p = playerBySlot(ev.s); if (!e || !p || e.type !== 'spike') return; this.poke.set(e.id, W.t); this.thorns.push({ x: e.x, y: e.y, a: angTo(e, p), d: Math.min(dist(e, p), 150), r: e.r, t: 0, id: e.id }); },
+  crack(ev) {   // 甲破：黃片往四面噴、黃圈
+    const e = W.enemies.find(q => q.id === ev.id) || W.boss, r = e ? e.r : 14; this.cracks.push({ x: ev.x, y: ev.y, r, t: 0 });
+    for (let i = 0; i < 16; i++) Feel.bits.push({ x: ev.x + rand(-0.6, 0.6) * r, y: ev.y + rand(-0.3, 0.3) * r, a: i / 16 * TAU + rand(-0.2, 0.2), far: rand(12, 48) + r, h: rand(8, 26), hop: rand(12, 26), n: i % 3 ? 3 : 5, c: PLATE.bits[i % 3], t: 0 });
+  },
+  tick(dt) { for (const k of ['rings', 'thorns', 'cracks']) { for (const q of this[k]) q.t += dt; this[k] = this[k].filter(q => q.t < 0.5); } if (this.poke.size + this.rang.size > 200) { this.poke.clear(); this.rang.clear(); } },
+  // 假衝的線：只有兩條、不填滿、比較短；停住那一下變灰消失（off 0→1）
+  sham(ctx, e, v, off) { if (off >= 1) return; ctx.save(); ctx.translate(v.x, v.y); ctx.rotate(e.a); ctx.globalAlpha = 1 - off; ctx.strokeStyle = off ? '#9e9287' : `rgb(${TELE_RGB})`; ctx.lineWidth = 1 / CFG.VIEW.worldPx; ctx.beginPath(); for (const s of [-1, 1]) { ctx.moveTo(e.r, s * e.r); ctx.lineTo(190, s * e.r); } ctx.stroke(); ctx.restore(); },
+  // 王第三段：身上一直往上冒火星
+  rage(b, v, face) { if (Math.random() > 0.4) return; const worm = b.kind === 'worm', q = worm && wormTrail.length ? pick(wormTrail.slice(0, 32)) : null, x = q ? q.x : v.x - face * b.r * rand(0, 1.3), y = q ? q.y : v.y; Feel.bits.push({ x: x + rand(-10, 10), y, a: rand(0, TAU), far: rand(4, 26), h: worm ? 14 : rand(30, 64), hop: rand(22, 46), n: Math.random() < 0.3 ? 3 : 2, c: pick(['#ff8a4a', '#ffe0a0', '#d8502a']), t: 0 }); },
+  // 地上：酸液灘 → 鈴的範圍 → 被罩到的怪腳下一圈
+  ground(ctx, dt) {
+    this.tick(dt); drawAcids(ctx, W.acids || []);
+    for (const q of this.rings) { const k = clamp(q.t / 0.32, 0, 1), f = 1 - clamp((q.t - 0.2) / 0.3, 0, 1); pxRing(ctx, q.x, q.y, q.r * (0.15 + 0.85 * k * (2 - k)), f, 'bell', 3, 7, { k: q }); if (q.t > 0.1) pxRing(ctx, q.x, q.y, q.r * 0.75 * clamp((q.t - 0.1) / 0.3, 0, 1), f * 0.6, 'bell', 2, 9, { k: q.x + 'r2' + q.y }); }
+    for (const e of W.enemies) {
+      const v = R.ease.get('e' + e.id) || e, T = ENEMIES[e.type];
+      if (e.type === 'bell' && e.st === 'wind' && !(e.stun > 0)) {
+        const k = clamp(e.t / T.wind, 0, 1); pxDots(ctx, v.x, v.y, T.ring, 'bell', 0.4 + 0.4 * k, 7, 4, { k: 'bw' + e.id }); pxDots(ctx, v.x, v.y, T.ring * (1 - k) + 14, 'bell', 0.3 + 0.4 * k, 6, 3, { k: 'bi' + e.id });
+        for (const o of W.enemies) if (o !== e && !(o.ward > 0) && dist(o, e) < T.ring) { const u = R.ease.get('e' + o.id) || o; pxDots(ctx, u.x, u.y, o.r + 9, 'bell', 0.3 + 0.4 * k, 6, 3, { k: 'bt' + o.id }); }   // 等一下會被罩到的
+      }
+      if (e.ward > 0) pxGauge(ctx, v.x, v.y, (e.r + 9) * 1.05, clamp(e.ward / ENEMIES.bell.ward, 0, 1), 'bell', 2.4, { k: 'wd' + e.id });   // 剩多久
+    }
+  },
+  // 站著的那層：磷火往上飄、反彈的骨刺、甲破那一圈
+  over(ctx) {
+    const G = 1 / CFG.VIEW.worldPx;
+    for (const e of W.enemies) if (e.ward > 0) {
+      const v = R.ease.get('e' + e.id) || e, h = Math.max(20, monSprite(e.type, e.r, MON_STAND).ay * G); ctx.save(); upright(ctx, v.x, v.y); ctx.globalAlpha = clamp(e.ward / 0.3, 0, 1);
+      for (let i = 0; i < 6; i++) { const u = mod(W.t * 0.7 + i / 6 + e.id * 0.13, 1), a = i * 2.4 + W.t * 1.2, x = v.x + Math.round(Math.cos(a) * (e.r + 7) / G) * G, y = v.y + Math.round((Math.sin(a) * (e.r + 7) * CFG.VIEW.tilt - u * h) / G) * G, n = u > 0.7 ? 1 : 2; ctx.fillStyle = '#0e2624'; ctx.fillRect(x - G, y - G, (n + 2) * G, (n + 3) * G); ctx.fillStyle = u < 0.35 ? '#e8f4e6' : '#8fdcc8'; ctx.fillRect(x, y, n * G, (n + 1) * G); }
+      ctx.restore();
+    }
+    for (const q of this.thorns) { const f = clamp(1 - q.t / 0.2, 0, 1); if (f <= 0) continue; const go = clamp(q.t / 0.07, 0, 1); for (const o of [-0.2, 0, 0.2]) { const d1 = q.r + (q.d - q.r) * go * (o ? 0.8 : 1); ctx.save(); ctx.translate(0, -14); pxStreak(ctx, q.x, q.y, q.a + o, Math.max(q.r, d1 - 46), d1, o ? 3 : 4.4, 'danger', f, { k: q.id + 'th' + o }); pxStreak(ctx, q.x, q.y, q.a + o, Math.max(q.r, d1 - 15), d1 + 4, o ? 3 : 4, 'steel', f, { k: q.id + 'tb' + o }); ctx.restore(); } }
+    for (const q of this.cracks) { const f = clamp(1 - q.t / 0.34, 0, 1), k = clamp(q.t / 0.16, 0, 1); if (f > 0) { pxRing(ctx, q.x, q.y, q.r * (1.1 + 2 * k * (2 - k)), f, 'plate', 4, 3, { k: q }); } }
+  },
+};
+// 酸液灘：好幾灘連成一片（重疊的地方不加深），整片外緣一道亮邊＝踩到就痛的邊；裡面暗、冒泡（黃綠＝酸；危險紅只給快打過來的）；最後 0.5 秒散成點
+function drawAcids(ctx, L) {
+  const G = 1 / CFG.VIEW.worldPx, D = L.map(z => ({ x: z.x, y: z.y, R: z.r * clamp(0.4 + z.t / 0.15 * 0.6, 0, 1), f: clamp((z.life - z.t) / 0.5, 0, 1), id: z.id }));
+  D.forEach((z, i) => { const N = D.map((q, j) => ({ q, j, dx: q.x - z.x, dy: q.y - z.y })).filter(o => o.j !== i && Math.hypot(o.dx, o.dy) < z.R + o.q.R), bt = Math.floor(W.t * 6);
+    pxFx(ctx, z.x, z.y, z.R + 2, z.R + 2, 'acid', (dx, dy) => { let b = z.R - rad(dx, dy); if (b < 0) return 0; for (const o of N) { const c = o.q.R - rad(dx - o.dx, dy - o.dy); if (c >= 0) { if (o.j < i && o.q.f >= 1) return 0; if (c > b) b = c; } }
+      if (b < 1.8 * G) return 0.66 * z.f; const X = Math.floor((z.x + dx) / G), Y = Math.floor((z.y + dy) * CFG.VIEW.tilt / G), hx = Math.floor(X / 6), hy = Math.floor(Y / 5), h = hash2(hx, hy, 4), ph = mod(bt + Math.floor(h * 40), 18), px = mod(X, 6), py = mod(Y, 5);
+      if (h > 0.55 && ph < 5 && b > 5 * G) { if (ph < 3 ? px > 0 && px < 4 && py > 0 && py < 4 && !(ph === 2 && px === 2 && py === 2) : (px === 0 || px === 4) && py === 2) return (px === 1 && py === 1 ? 1 : 0.72) * z.f; }
+      return (0.36 + (noise2(X / 9 + W.t * 0.5, Y / 5, 6) - 0.5) * 0.36 + (b < 4 * G ? -0.1 : 0)) * z.f; }, { k: 'sl' + z.id }); });
+}

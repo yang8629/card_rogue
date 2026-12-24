@@ -15,6 +15,9 @@ const FX_RAMP = {
   holy: ['#3a2e14', '#6e5824', '#b0924a', '#e0c884', '#F3E6CC'],       // 聖域
   lich: ['#1c1030', '#38205e', '#6a40a8', '#a878e8', '#dcc4ff'],       // 屍巫
   finR: ['#2e0c0e', '#6e1c20', '#c03a3e', '#ee9a86', '#F3E6CC'], finB: ['#0c1a30', '#1e4070', '#3f80c8', '#9ac4ee', '#F3E6CC'], finY: ['#2e2208', '#6e5214', '#c49a30', '#eed488', '#F3E6CC'],
+  bell: ['#0e2624', '#1e524a', '#4aa694', '#8fdcc8', '#e8f4e6'],       // 骨鈴（跟毒的黃綠、冰的藍分開）
+  acid: ['#20260a', '#4c5a14', '#93a82a', '#d4e45a', '#f6f8c8'],       // 地上的酸（比毒黃）
+  plate: ['#2e2008', '#6e4e16', '#c8922e', '#e6b450', '#fff0c0'],      // 甲
 };
 for (const k of ['poison', 'chill', 'shock', 'vuln', 'quake', 'light']) FX_RAMP[k] = PFX_PAL[k].slice(1, 6);
 const FXR = {};   // 算好的漸層：名字 → 5 個 ABGR

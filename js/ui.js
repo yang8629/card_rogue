@@ -183,13 +183,14 @@ const UI = {
     // 一張一張排（第幾張＝左鍵翻的順序），照開局的左鍵排（startRows）
     const D = startRows(Lobby.myChar).left.filter(x => !isBoost(x)).map((x, i) => Object.assign(x, { u: i + 1 }));
     const deck = D.map((x, i) => `<div class="slotw" data-slot="${x.u}"><span class="ord">${i ? i + 1 : '第 1 招'}</span>${cardHTML(x, 'h', '', '', '', { row: D, where: `第 ${i + 1} 招`, ch: Lobby.myChar })}</div>`).join('');
+    const lines = s => s.replace('・冷卻', '；冷卻').split(/[；。]/).filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('');   // 一句一行
     $('chars').innerHTML = `<div class="cs-list">${list}</div>
       <div class="cs-stage" style="--sig:${c.sig}"><div class="nm">${c.name}</div><div class="br">${CHAR_GROUPS[c.group]}・${esc(c.brief)}</div><div class="light"></div><div class="plat"></div><canvas class="hero" data-portrait="${Lobby.myChar}" data-zoom="1.4" data-foot="-0.06"></canvas></div>
-      <div class="cs-info"><div class="role">${esc(c.role)}</div>${stat('血量', charHp(Lobby.myChar), maxHp, '#3fbf5f')}${stat('速度', c.speed, maxSp, '#9e9287')}
-        <div class="skill"><span class="tg">右鍵</span><b>${c.rmb.name}</b><p>${esc(c.rmbText(rmbDef({ char: Lobby.myChar, slot: 0 })))}</p></div>
-        <div class="skill"><span class="tg o">被動</span><p>${esc(c.passive.text())}</p></div>
-        <div class="cs-sec"><b>起始牌組</b><span>左鍵照這個順序翻，翻完回到第一招</span></div><div class="hand-row cs-hand">${deck}</div><div class="hand-info">${INFO_EMPTY}</div>
-        <div class="cs-pool">牌池 <b>${CHARS[Lobby.myChar].pool.length}</b> 招：寶箱、商店、密室從這裡拿（全部在圖鑑）</div></div>`;
+      <div class="cs-info"><div class="role">${lines(c.role)}</div>${stat('血量', charHp(Lobby.myChar), maxHp, '#3fbf5f')}${stat('速度', c.speed, maxSp, '#9e9287')}
+        <div class="skill"><span class="tg">右鍵</span><b>${c.rmb.name}</b><p class="two">${lines(c.rmbText(rmbDef({ char: Lobby.myChar, slot: 0 })))}</p></div>
+        <div class="skill one"><span class="tg o">被動</span><p>${esc(c.passive.text())}</p></div>
+        <div class="cs-sec"><b>起始牌組</b><span>左鍵照這個順序翻，翻完回到第一招</span></div><div class="cs-start"><div class="hand-row cs-hand">${deck}</div><div class="hand-info">${INFO_EMPTY}</div></div>
+        <div class="cs-pool">牌池 <b>${CHARS[Lobby.myChar].pool.length}</b> 招，全部在圖鑑</div></div>`;
     paintPortraits($('chars'), id => id === Lobby.myChar ? '#ffd84d' : '#c8b898');   // 選中的是金色版
   },
   renderLobby() {

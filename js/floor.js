@@ -18,7 +18,7 @@ const SMALL_ROOMS = ['nook', 'den', 'alcove'];   // 只有一樣東西的房間�
 const ROOM_KINDS = {
   start: { name: '起點', col: '#c8b898', mark: '起', shapes: ['hall', 'round'], dummy: 1, desc: '從這裡出發' },
   fight: { name: '戰鬥', col: '#c8b898', mark: '戰', fight: 1, budget: 1, gold: 'fight', desc: '關門，打完才開・掉金幣' },
-  elite: { name: '精英', col: '#ff8a3d', mark: '精', shapes: ['arena'], fight: 1, solo: 1, hp: 1.1, gold: 'elite', ups: 1, desc: '一隻精英，會生小怪・打完拿右鍵升級（拿完了給強化）' },
+  elite: { name: '精英', col: '#ff8a3d', mark: '精', shapes: ['arena'], fight: 1, solo: 1, hp: 1.1, gold: 'elite', ups: 1, desc: '比較硬・打完拿右鍵升級，拿完給強化' },
   chest: { name: '寶箱', col: '#ffd84d', mark: '寶', shapes: SMALL_ROOMS, obj: 'chest', desc: '每人三選一拿招式' },
   cell: { name: '加格台', col: '#d090ff', mark: '格', shapes: SMALL_ROOMS, obj: 'cell', desc: '強化格 +1' },
   rest: { name: '休息', col: '#6bff8f', mark: '休', shapes: SMALL_ROOMS, obj: 'rest', desc: `每人選一個：回 ${Math.round(RN.restHeal * 100)}% 血、或拿一張強化` },

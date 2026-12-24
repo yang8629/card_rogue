@@ -40,7 +40,7 @@ const Feel = {
     s.hv = 1; this.spray(e, s.a, FEEL.bits.heavy - FEEL.bits.n);
   },
   spray(e, a, n) {
-    const B = FEEL.bits, v = viewPos(e), boss = e.type === 'boss', L = MON_LOOK[e.type], cols = boss ? FEEL.bossBits[e.kind] || FEEL.bossBits.mother : [L.body, L.dark];
+    const B = FEEL.bits, v = viewPos(e), boss = e.type === 'boss', L = MON_LOOK[e.type], cols = e.armor > 0 ? PLATE.bits : boss ? FEEL.bossBits[e.kind] || FEEL.bossBits.mother : [L.body, L.dark];
     const h = boss && e.kind === 'worm' ? 10 : PFX.heightOf(e);
     for (let i = 0; i < n * (boss ? B.boss : 1); i++) this.bits.push({ x: v.x + rand(-0.5, 0.5) * e.r, y: v.y + rand(-0.3, 0.3) * e.r, a: a + rand(-B.spread, B.spread), far: rand(...B.far), h, hop: rand(...B.hop), n: Math.round(rand(...B.size)), c: cols[i % 2], t: 0 });
     if (this.bits.length > 300) this.bits.splice(0, this.bits.length - 300);
@@ -107,8 +107,9 @@ const Feel = {
     return P;
   },
   bossPose(b) {
-    const s = this.of(b), K = FEEL.boss, d = this.t - s.downAt;
-    if (!s.down) return { down: false, sink: 0, eye: this.t - s.upAt < K.eyeT ? K.eye : 1 };
+    const s = this.of(b), K = FEEL.boss, out = b.stun > 0; if (!out) s.outAt = null; else if (s.outAt == null) s.outAt = this.t;   // out：甲被打破停住
+    const d = this.t - (s.down ? s.downAt : s.outAt);
+    if (!s.down && !out) return { down: false, sink: 0, eye: this.t - s.upAt < K.eyeT ? K.eye : 1 };
     return { down: true, sink: d < K.dropT ? K.drop : K.rest + ((d - K.dropT) % K.breath >= K.breath / 2 ? 1 : 0), eye: 0 };
   },
   // 怪畫完記一張：被推得快時每 gap 秒留一個殘影

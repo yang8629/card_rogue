@@ -108,14 +108,20 @@ const skull = (q, C, x, y, s, k, eye, L) => {   // 骷髏頭：s 半寬
 // 出招的動作（畫面規範「其他怪的出招動作」）：站著走路不變。brace 蓄力（身體往後縮、頭壓低、後腳刨地）、dash 衝（壓低、腳往後掃）；coil 壓低、launch 蹬、air 空中縮腳、dive 前腳往下伸、land 砸地
 const MOB_ACT = {
   charger: e => (e.st === 'wind' ? 'brace' : e.st === 'act' ? 'dash' : ''),
-  horn: e => (e.st === 'wind' ? 'brace' : e.st === 'act' ? 'dash' : ''),
-  spike: e => (e.st === 'wind' || e.st === 'act' ? 'ball' : ''),
+  horn: e => (e.st === 'wind' ? (e.sham ? 'feint' : 'brace') : e.st === 'fake' ? 'feint' : e.st === 'act' ? 'dash' : ''),
+  // 骨鈴祭司 lift 舉起來、toll 鈴左右甩；刺甲蟲 tuck 縮、ball 刺球、poke 刺球被打（刺伸長）、open 翻肚子
+  bell: (e, T) => (e.st === 'wind' ? (e.t < 0.12 ? 'lift0' : 'lift') : HardFx.tolled(e) < 0.48 ? 'toll' + Math.floor(HardFx.tolled(e) / 0.08) : ''),
+  spike: e => (e.st === 'wind' ? (e.t < 0.1 ? 'tuck0' : 'tuck') : e.st === 'act' ? (HardFx.poked(e) ? 'poke' : 'ball') : e.st === 'rec' ? 'open' : ''),
+  slug: () => '',   // 沒有出招動作，只是身體長，要寬的框（monFrame）
   leaper: (e, T) => (e.st === 'wind' ? (e.t > 0.12 ? 'coil' : '') : e.st === 'act' ? (e.t < 0.09 ? 'launch' : e.t < T.air * 0.62 ? 'air' : 'dive') : e.st === 'rec' && e.t < 0.28 ? 'land' : ''),
 };
 // 甲蟲的腳：sw 腳尖往後掃幾格、up 離地幾格、cy 身體往下幾格
 const bugLegs = (q, C, col, xs, y, len, k, back, P = {}) => xs.forEach((x, i) => { const s = Math.round(k.walk * (i % 2 ? 2 : -2)), o = (i - (xs.length - 1) / 2) * len * 0.35, h = back ? -1 : 0, sw = P.sw || 0, up = (P.up || 0) * (i % 2 ? 1 : 0.3), cy = P.cy || 0, dg = P.dig && !i ? P.dig : 0; q.limb([[x + (P.cx || 0), y + cy, 1.4], [x + o + s * 0.5 + (o < 0 ? -1.5 : 1.5) - sw * 0.4, y + h - len * 0.18 + cy * 0.5, 1.3], [x + o * 1.5 + s - sw - dg, h - up, 0.7]], C(col), { l: back ? -0.25 : 0 }); });
 // 身體怎麼擺：cx、cy 整個身體，hx、hy 頭和角再多移的
-const BUG_POSE = (k, z) => k.act === 'brace' ? { cx: -2 * z, cy: 1.6 * z, hx: -0.5 * z, hy: 2 * z, sw: -1.5 * z, dig: (Math.floor(k.t * 8) % 2 ? 4 : -1) * z } : k.act === 'dash' ? { cx: 2 * z, cy: 1.4 * z, hx: 1.5 * z, hy: 2 * z, sw: (Math.floor(k.t * 8) % 2 ? 8 : 4) * z, up: 2 * z } : { cx: 0, cy: 0, hx: 0, hy: 0 };
+//   feint 假衝：頭抬著往後仰、不刨地
+const BUG_POSE = (k, z) => k.act === 'feint' ? { cx: -1.5 * z, cy: -0.5 * z, hx: -1.5 * z, hy: -1.5 * z } : k.act === 'brace' ? { cx: -2 * z, cy: 1.6 * z, hx: -0.5 * z, hy: 2 * z, sw: -1.5 * z, dig: (Math.floor(k.t * 8) % 2 ? 4 : -1) * z } : k.act === 'dash' ? { cx: 2 * z, cy: 1.4 * z, hx: 1.5 * z, hy: 2 * z, sw: (Math.floor(k.t * 8) % 2 ? 8 : 4) * z, up: 2 * z } : { cx: 0, cy: 0, hx: 0, hy: 0 };
+// 一塊形狀轉 a 弧度、移到 (x, y)（鈴）
+const rotP = (P, x, y, a) => P.map(([u, v, w]) => [x + u * Math.cos(a) - v * Math.sin(a), y + u * Math.sin(a) + v * Math.cos(a), w]);
 const PIX_MON = {
   mite(q, C, k) {   // 屍蟲：一節一節的白蛆，前三對小腳，頭是硬殼
     const b = C('#cbbd9e'), wv = i => Math.sin(k.t * 14 - i * 1.1) * 1.3; for (let i = 0; i < 3; i++) q.px(1 + i * 4, -2, 1, 2, k.fl ? '#d8ccb8' : '#6a4e38');
@@ -149,13 +155,57 @@ const PIX_MON = {
     const tail = k.act === 'launch' ? 2 : k.act === 'dive' ? -3 : 0; legs('#2e222e', -2, -2); q.dy = by + tail; q.ell(-7, -10.5, 8.6, 7.4, C('#54404f'), { n: 0.3, tex: (u, v) => (v < -0.6 ? 0.1 : 0) }); const m = k.fl ? '#ffffff' : '#b02c3c'; q.px(-12, -14, 5, 1, m).px(-11, -13, 3, 1, m).px(-10, -12, 1, 2, m).px(-11, -10, 3, 1, m).px(-12, -9, 5, 1, m);
     q.dy = by; q.ell(4, -8.6, 5.4, 4.8, C('#42323f'), { n: 0.2 }); q.dy = 0; legs('#5e485a', 1, 0); q.dy = by; const f = k.act && k.act !== 'land' ? 2 : 0; q.px(8, -5, 1, 3 + f, '#c8b48e').px(6, -5, 1, 2 + f, '#c8b48e'); q.px(3, -11, 1, 1, '#d83a4c').px(5, -12, 1, 1, '#d83a4c'); return [7, -10, 2];
   },
-  // 三隻新怪暫時借別隻的身體（等遊戲視覺的圖）
-  bell(q, C, k, L) { const e = skel(q, C, k, L, 1.16), y = -22 - (k.wind ? 5 : 0); q.limb([[11, -4, 1], [11, y, 1]], C('#5a4030')); q.ell(11, y - 3, 3.6, 3.6, C('#d8a83c')); q.px(10, y + 1, 2, 2, '#6a4a1a'); return e; },
-  slug(q, C, k, L) { const e = PIX_MON.mite(q, h => C(h === '#cbbd9e' ? '#8fa84a' : '#5c6e2c'), k, L); q.px(12, -13, 1, 5, '#8fa84a').px(9, -13, 1, 5, '#8fa84a'); return e; },
-  spike(q, C, k, L) {   // 縮起來：一顆長刺的球
-    const thorns = (cx, cy, r, n, a0, a1) => { for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * i / (n - 1); q.limb([[cx + Math.cos(a) * r * 0.8, cy + Math.sin(a) * r * 0.8, 1.6], [cx + Math.cos(a) * (r + 6), cy + Math.sin(a) * (r + 6), 0.5]], C('#d8c8a0')); } };
-    if (k.act === 'ball') { thorns(0, -11, 10, 14, 0, Math.PI * 2 * 13 / 14); q.ell(0, -11, 10.5, 10.5, C('#6a4a5a'), { n: 0.2 }); return [5, -12, 2]; }
-    const e = PIX_MON.charger(q, C, k, L); thorns(-3, -9, 10, 7, -Math.PI * 0.95, -Math.PI * 0.15); return e;
+  bell(q, C, k, L) {   // 瘦高的骷髏：頭上一圈指骨冠、破屍布披肩、長袍；手上彎頭杖掛一口大銅鈴
+    const act = k.act || '', up = act === 'lift' ? 6 : act === 'lift0' ? 3 : act.startsWith('toll') ? 4 : 0, n = act.startsWith('toll') ? +act[4] : -1, s = Math.round(k.walk * 1.5), b = C('#c8bb9c'), robe = C('#4a3c34'), wrap = C('#988868'), bz = C('#b0843c'), lean = up ? -1 : 0;
+    const swing = n >= 0 ? [0.75, -0.7, 0.6, -0.5, 0.35, -0.2][n] : act === 'lift' ? -0.35 : Math.sin(k.t * 3.14) * 0.1;
+    for (const [x, d] of [[-3, -s], [2, s]]) q.limb([[x, -8, 1.3], [x + d, -1, 1.1]], b).px(x + d - 1, -1, 4, 1, b[2]);
+    q.shape(-10, -26, 10, 0, (X, Y) => { const v = (Y + 25) / 23, w = 4.6 + v * 3.6, h = -2 - mod(Math.floor(X) * 5, 4) + Math.sin(X * 0.7 + k.t * 3) * 0.8; if (v < 0 || Math.abs(X + v * 1.2) > w || Y > h) return 0; const u = (X + v * 1.2) / w; return robe[cIdx(0.62 + 0.24 * Math.sin(u * 7 + 1) - 0.2 * u - 0.16 * v)]; });
+    q.poly([[-1.5, -24], [2.6, -24], [3.4, -8], [1.6, -5.5], [-1, -8]], wrap, { tex: (u, v) => stripes(v, 6, 0.22, -0.3) });   // 胸前垂一條屍布
+    q.limb([[-5, -23, 1.6], [-7.4, -17, 1.3], [-4.4, -13, 1]], b, { l: -0.2 });
+    q.poly([[-6.6 + lean, -26], [6 + lean, -26], [8.4, -20.5], [4, -21.5], [1, -18.5], [-3, -21], [-6, -18], [-9, -20]], wrap, { n: 0.24 });
+    const hy = -31.4, hx = 0.6 + lean; for (const [a, l] of [[-0.95, 6], [-0.5, 8], [0, 9.4], [0.5, 8], [0.95, 6]]) { const c = Math.sin(a), d = -Math.cos(a); q.limb([[hx + c * 4, hy + d * 4, 1], [hx + c * (4 + l * 0.55), hy + d * (4 + l * 0.55) , 1.1], [hx + c * (3 + l) + (a ? Math.sign(a) * -0.6 : 0), hy + d * (4 + l), 0.6]], b, { l: a < 0 ? 0.05 : -0.12 }); }
+    const e = skull(q, C, hx, hy, 5, k, 0, { body: '#c8bb9c' }); q.px(hx - 4, hy - 4, 9, 1, k.fl ? '#ffffff' : '#8a6e34').px(hx - 4, hy - 4, 4, 1, k.fl ? '#ffffff' : '#c8a04a');
+    // 杖：頭往前彎，下面掛鈴
+    const x = 11, y = -34 - up, w = C('#5a4030'); q.limb([[x - (up ? 1 : 0), up ? -5 : -0.6, 1.1], [x, y, 1.1], [x + 1.6, y - 4.4, 1.1], [x + 5.4, y - 5.8, 1.1], [x + 8.6, y - 3.6, 0.9]], w); q.px(x - 1, y + 6, 3, 1, '#8a6e34').px(x - 1, y + 14, 3, 1, '#8a6e34');
+    const bx = x + 8.6, by = y - 2.4, P = rotP([[-1.6, 0], [1.6, 0], [3.4, 2.6], [4, 7], [6, 10], [-6, 10], [-4, 7], [-3.4, 2.6]], bx, by, swing), cl = rotP([[0, 11, 0]], bx, by, swing * 1.5)[0];
+    q.ell(cl[0], cl[1], 1.6, 1.5, C('#6a4a24')); q.poly(P, bz, { n: 0.1, tex: (u, v) => (v > 0.68 && v < 0.78 ? -0.34 : v > 0.9 ? 0.16 : 0) + (Math.abs(u + 0.4) < 0.16 && v > 0.15 && v < 0.62 ? 0.34 : 0) });
+    q.limb([[4.6, -23.5, 1.8], [8.4, -21.5 - up * 0.6, 1.4], [x, y + 11, 1.2]], b); q.px(x - 1, y + 9, 4, 3, b[3]).px(x - 1, y + 11, 4, 1, b[1]);
+    return [e[0], e[1], 2];
+  },
+  slug(q, C, k) {   // 大蛞蝓：貼地一片腹足、尾巴拖著腐液，背上爛開的大洞（黃綠腐液、泡），黏著半顆頭骨；前面抬起來兩根眼柄
+    const p = k.t * Math.PI, w = Math.sin(p) * 1.2, b = C('#94705e'), b2 = C('#7a5648'), red = k.fl ? '#ffffff' : '#a8bc34', h = Math.sin(p) * 0.7;
+    q.ell(-4, -1.6, 23 + w, 2.6, C('#5a6420'), { n: 0.4 });
+    q.ell(-3, -2.6, 21.4 + w, 3.2, b2, { tex: (u) => stripes(u + 1 + k.t * 0.25, 7, 0.24, -0.26) });
+    q.ell(-17 - w, -5, 9, 4.2, b, { rot: -0.18 }); q.ell(-5, -9 - h * 0.6, 15.4, 9 + h * 0.6, b, { n: 0.2, tex: (u, v) => (rough(u * 20, v * 14, 11) > 0.28 ? -0.2 : 0) + (v > 0.5 ? -0.1 : 0) });
+    q.ell(-7, -14 - h, 11.4, 5.4, C('#4e5222'), { n: 0.26, paint: (u, v, X, Y) => { if (k.fl) return 0; const d = u * u + v * v; if (d > 0.74 + 0.16 * Math.sin(X * 1.3)) return 0; const f = hash2(Math.floor(X / 3), Math.floor((Y + k.t * 2) / 2), 3); return cHex(f > 0.86 ? '#e4f08a' : f > 0.5 ? '#a8bc34' : '#5e7018'); } });
+    { const sx = -13, sy = -20.4 - h; q.ell(sx, sy, 5, 4.6, C('#c8bb9c'), { n: 0.12 }); q.px(sx + 1, sy - 1, 2, 2, '#1e1612').px(sx - 3, sy - 1, 2, 2, '#1e1612').px(sx, sy + 2, 1, 1, '#1e1612').px(sx - 5, sy + 3, 10, 2, red).px(sx - 2, sy + 2, 1, 1, red).px(sx + 3, sy + 2, 2, 1, red); }   // 黏在背上的頭骨，下巴陷在腐液裡
+    for (const [x, l] of [[-15, 5], [-9, 7], [-1, 6]]) q.px(x, -11 - h, 2, l + Math.round(w), red).px(x, -11 - h, 1, l + Math.round(w) - 1, k.fl ? '#ffffff' : '#e4f08a');   // 流下來
+    q.px(-9, -19 - h, 4, 1, '#f6f8c8').px(1, -15 - h, 2, 1, '#f6f8c8');
+    const hx = 15 + w * 0.7, hy = -14 + h; q.limb([[6, -7, 7], [12 + w * 0.4, -10, 6.2], [hx, hy, 5.2]], b, { n: 0.16 }); q.limb([[10, -3.4, 2.6], [14 + w * 0.4, -5.8, 2.6], [hx + 2, hy + 4, 2]], C('#b8927a'), { sep: 0 });
+    q.px(hx + 1, hy + 2, 5, 2, '#2c3010').px(hx + 3, hy + 4, 1, 2 + (h > 0 ? 1 : 0), red);
+    q.limb([[hx - 1.6, hy - 3, 1.2], [hx - 2.6 + h, hy - 9, 1], [hx - 1.4 + h, hy - 11, 1.6]], b2); q.limb([[hx + 2, hy - 3, 1.3], [hx + 3.6 + h, hy - 8, 1.1], [hx + 5.6 + h, hy - 9.6, 1.9]], b); q.px(Math.round(hx - 2 + h), hy - 12, 2, 2, k.fl ? '#ffffff' : '#ffb08a');
+    return [Math.round(hx + 5 + h), Math.round(hy - 11), 2];
+  },
+  spike(q, C, k) {   // 刺甲蟲：圓拱的灰綠殼一節一節，背上一排骨刺；縮起來＝一顆刺球；張開＝翻過來露軟肚子
+    const act = k.act || '', sh = C('#56605a'), bn = C('#d0c4a4'), spike = (cx, cy, rx, ry, a, l, w = 1.7) => { const c = Math.cos(a), s = Math.sin(a); q.limb([[cx + c * (rx - 1.5), cy + s * (ry - 1.5), w], [cx + c * (rx + l * 0.5), cy + s * (ry + l * 0.5), w * 0.7], [cx + c * (rx + l), cy + s * (ry + l), 0.35]], bn, { l: c > 0.4 ? -0.1 : 0.04 }); };
+    if (act === 'ball' || act === 'poke' || act === 'tuck') {
+      const l = act === 'poke' ? 8.6 : act === 'ball' ? 6.4 : 4.4, y = act === 'poke' ? -15 : -13, R1 = act === 'tuck' ? 10.6 : 10, j = act === 'poke' ? 1 : 0, N = 13, o = 0.14;
+      for (let i = 0; i < N; i++) spike(0, y + j, R1, R1, i / N * TAU + o, l, 2);
+      q.ell(0, y + j, R1, R1, sh, { n: 0.14, tex: (u, v) => { const r = Math.hypot(u + 0.25, v - 0.2); return (mod(r * 3.1, 1) < 0.2 ? -0.42 : 0) + (r < 0.2 ? -0.3 : 0); } });
+      for (const [a, r] of [[-2.2, 5.4], [-1.1, 6], [0.1, 6], [2.4, 5.6], [1.3, 6.2]]) { const c = Math.cos(a) * r, s = Math.sin(a) * r; q.limb([[c, y + j + s, 1.9], [c * 1.55 + (act === 'poke' ? c * 0.4 : 0), y + j + s * 1.55 + (act === 'poke' ? s * 0.4 : 0), 0.4]], bn); }
+      if (act === 'tuck') q.px(7, -9, 2, 2, '#1e1612'); return null;
+    }
+    if (act === 'open') {   // 翻肚子：殼在下面當碗，腳朝天亂踢
+      const f = Math.floor(k.t * 8) % 2 ? 1 : -1; for (const a of [2.6, 3.05, 0.1, 0.55]) spike(0, -6, 13, 6, a, 4.4); q.ell(0, -6.4, 14, 6.4, sh, { tex: (u, v) => (stripes(u + 1, 4, 0.18, -0.34)) });
+      q.ell(0, -9.6, 11.8, 4.6, C('#c0746a'), { n: 0.1, tex: (u, v) => stripes(u + 1, 4.4, 0.24, -0.26) });
+      [-7, -2.4, 2.4, 7].forEach((x, i) => { const s = (i % 2 ? f : -f) * 1.8; q.limb([[x, -11.5, 1.4], [x * 1.25 + s, -17, 1.2], [x * 1.1 + s * 1.8, -20.5, 0.6]], C('#7a6a5a')); });
+      q.ell(13.4, -8, 4.4, 4, C('#3a423e')); q.limb([[16, -6, 0.9], [19, -8.4, 0.5]], bn); return [14, -8, 2];
+    }
+    const t0 = act === 'tuck0' ? 1 : 0, dy = t0 * -1.5; if (!t0) { bugLegs(q, C, '#262c2a', [-7, 0, 6], -5, 8, k, 1); bugLegs(q, C, '#4a4238', [-6, 1, 7], -5, 8, k, 0); } q.dy = dy;
+    for (const a of [-2.75, -2.3, -1.85, -1.4, -0.95]) spike(-1, -7.4, 12, 8, a, t0 ? 7 : 6.4, 1.8);
+    q.ell(-1, -7.6, 12.4, 8.2, sh, { n: 0.14, tex: (u, v) => (mod(u * 2.6 + v * v * 0.5 + 3, 1) < 0.16 ? -0.4 : 0) + (v > 0.62 ? -0.16 : 0) });
+    for (const [x, y] of [[-8, -9.4], [-3.4, -11], [1.4, -10.6]]) q.limb([[x, y, 1.9], [x - 1.8, y - 5.6, 0.4]], bn);
+    const hx = t0 ? 9 : 11.6, hy = t0 ? -4 : -5.4; q.ell(hx, hy, 4.4, 4, C('#3a423e')); q.limb([[hx + 2.6, hy + 1.4, 1], [hx + 6, hy + 0.6, 0.5]], bn); q.limb([[hx + 1.6, hy + 2.6, 1], [hx + 4.6, hy + 3, 0.5]], bn); q.dy = 0; return [hx + 1, Math.round(hy - 1.6 + dy), 2];
   },
   egg(q, C, k) {   // 蟲卵：黏在地上，半透明看得到裡面的蟲越來越大
     const near = clamp(k.age / ENEMIES.egg.hatch, 0, 1), w = near > 0.6 ? Math.round(Math.sin(k.t * (10 + near * 30)) * near * 1.6) : 0; q.ell(0, -1.8, 11, 2.8, C('#6a6440'), { n: 0.5 });
@@ -192,7 +242,7 @@ const PIX_MON = {
     if (k.open) { q.ell(-2, -14, 19.4, 9.6, C('#b8685c'), { n: 0.3, tex: (u) => stripes(u + 1, 3.6, 0.26, -0.26) }); for (const s of [-1, 1]) q.ell(-2 + s * 13, -26, 6.6, 12.4, sh, { rot: s * 0.75, tex: (u) => (Math.abs(u) < 0.1 ? -0.3 : 0) }); }
     else q.ell(-3, -14.5, 21.6, 12.4, sh, { n: 0.14, tex: (u, v) => (Math.abs(v + 0.12 - u * u * 0.34) < 0.07 ? -0.4 : 0) + (v < -0.12 ? stripes(u + 1 + v * 0.2, 4, 0.14, -0.2) : 0) + (v < -0.4 && v > -0.62 && Math.abs(u + 0.1) < 0.5 ? 0.2 : 0) + (v > 0.35 ? stripes(u + 1, 5, 0.2, -0.24) : 0) });
     q.dx = q.dy = 0; bugLegs(q, C, '#5c4028', [-12, 1, 11], -8, 14, k, 0, P); q.dx = P.cx + P.hx; q.dy = P.cy + P.hy * 0.5; q.ell(12, -13, 7, 9.4, C('#4c3222'), { tex: (u) => (u > 0.4 ? -0.15 : 0.05) }); q.dy = P.cy + P.hy; q.ell(18.5, -10.5, 7.2, 6.6, C('#3e2c20'));
-    q.limb(k.act ? [[20, -13, 3], [28, -11.5, 2.6], [34, -14, 2], [38.5, -21, 0.7]] : [[20, -14, 3], [28, -16, 2.6], [32, -22, 2], [31.5, -31, 0.7]], C('#b8a27c')); q.limb([[14, -20, 2.2], [19, -26, 0.6]], C('#b8a27c')); q.limb([[24, -8, 1.4], [28.5, -6, 0.7]], C('#b8a27c')); return [21, -12, 2];
+    q.limb(k.act && k.act !== 'feint' ? [[20, -13, 3], [28, -11.5, 2.6], [34, -14, 2], [38.5, -21, 0.7]] : [[20, -14, 3], [28, -16, 2.6], [32, -22, 2], [31.5, -31, 0.7]], C('#b8a27c')); q.limb([[14, -20, 2.2], [19, -26, 0.6]], C('#b8a27c')); q.limb([[24, -8, 1.4], [28.5, -6, 0.7]], C('#b8a27c')); return [21, -12, 2];
   },
 };
 // 骷髏：S＝1 骷髏兵（空手伸爪）、1.42 盾兵（木圓盾、破披肩）
@@ -208,13 +258,13 @@ function skel(q, C, k, L, S) {
   return [e[0], e[1], big ? 2 : 1];
 }
 // 圖是照這個 size 畫的；MON_LOOK.size 改了就照比例放大縮小
-const PIX_SIZE = { mite: 1.44, charger: 1, shield: 1.14, spitter: 1.33, bell: 1.35, slug: 1.7, spike: 1, bomber: 1.6, leaper: 1, bones: 1.35, egg: 1.4, lich: 1.55, butcher: 1.21, brood: 1.06, horn: 1 };
+const PIX_SIZE = { mite: 1.44, charger: 1, shield: 1.14, spitter: 1.33, bell: 1.1, slug: 1.1, spike: 1.12, bomber: 1.6, leaper: 1, bones: 1.35, egg: 1.4, lich: 1.55, butcher: 1.21, brood: 1.06, horn: 1 };
 // 怪的一張圖（kq：動作）；key 不給＝站著那張（pixel_fx.js 拿來當外形）
 function monSprite(type, r, kq, key = `m|${type}|${r}|000000|0|0|0|0`, still = false) {
   const L = MON_LOOK[type], big = ENEMIES[type].elite; let q = null, eye = null;
   return spriteOf(key, r * L.size * 2.2, g => {
     if (!q) { q = new Pix(big ? 50 : 30, big ? 76 : 48, 8); q.s = L.size / PIX_SIZE[type]; eye = PIX_MON[type](q, h => tone(h, kq.fl), kq, L); if (eye) q.eye(eye[0], eye[1], L.eye, eye[2], still); }
-    q.to(g); const K = CFG.VIEW.worldPx * L.size / q.s; return eye ? [(eye[0] + eye[2] / 2) / K, (eye[1] + eye[2] / 2) / K] : [0, 0];
+    q.to(g); const K = CFG.VIEW.worldPx * L.size / q.s; return eye ? [(eye[0] + eye[2] / 2) / K, (eye[1] + eye[2] / 2) / K] : null;
   }, { frame: frameBox(monFrame(type)) });
 }
 
@@ -223,6 +273,7 @@ function monSprite(type, r, kq, key = `m|${type}|${r}|000000|0|0|0|0`, still = f
 // 姿勢：c 胸口（連頭、前腳）移幾格，h 頭再移幾格，s 卵袋往下幾格，j 大顎多開幾格，n／f 近側／遠側前腳的肘、中間、尖（從腳根算，身體半徑的幾倍），air 腳離地收起來 0～1
 const BROOD_POSE = {
   rest:   { c: [0, 0],   h: [0, 0],   s: 0,  j: 0,  air: 0, n: [[0.4, -0.26], [0.47, 0.06], [0.3, 0.36]],       f: [[0.36, -0.22], [0.44, 0.06], [0.3, 0.34]] },
+  rage:   { c: [2, 3],   h: [3, -1],  s: 3,  j: 8,  air: 0, n: [[0.2, -0.56], [0.66, -0.92], [1.1, -0.72]],     f: [[0.36, -0.5], [0.76, -0.8], [1.16, -0.52]] },   // 第三段的待機、走路：前腳一直舉著、大顎張開
   raise:  { c: [-4, -7], h: [-1, -2], s: 1,  j: 7,  air: 0, n: [[-0.34, -0.6], [-0.26, -1.14], [0.2, -1.56]],  f: [[0.46, -0.6], [0.66, -1.08], [1.08, -1.34]] },
   cock:   { c: [-8, -8], h: [-2, -2], s: 2,  j: 9,  air: 0, n: [[-0.48, -0.5], [-0.56, -1.08], [-0.2, -1.6]],   f: [[0.3, -0.66], [0.36, -1.2], [0.76, -1.56]] },   // 揮下去前再往後拉一下
   slash1: { c: [5, -1],  h: [4, 1],   s: 0,  j: 3,  air: 0, n: [[0.5, -0.42], [0.98, -0.44], [1.34, -0.1]],   f: [[0.46, -0.24], [0.88, -0.16], [1.14, 0.2]] },
@@ -264,10 +315,12 @@ function broodPose(id, st, k) {
   const B = BROOD_POSE[N[1]], q = (t - L[i][0]) / (N[0] - L[i][0]), mx = (a, b) => (Array.isArray(a) ? a.map((v, j) => mx(v, b[j])) : a + (b - a) * q), o = {}; for (const key in A) o[key] = mx(A[key], B[key]); return o;
 }
 // act：idle/第幾張（0～15）、walk/第幾拍（0～7）、招式/段落/第幾張（dash 是第幾拍）
+// 第三段：卵袋每節裂開一道，裡面透出火光（中間最亮，跟著心跳一明一暗）
+const broodRip = (a, b, i, beat) => { const c = Math.abs(a + 0.42 + 0.14 * Math.sin(b * 9 + i * 2) + 0.05 * Math.sin(b * 23)), w = 0.13 * (1 - b * b) * (0.8 + 0.3 * beat); return b < -0.72 || b > 0.66 || c > w * 1.9 ? 0 : cHex(c > w ? '#2a0c10' : c > w * 0.5 ? '#d8502a' : beat > 0.5 ? '#ffe0a0' : '#ff9a4a'); };
 function broodBody(g, r, phase, fl, act, down) {
-  const [id, st, n] = act.split('/'), k = +(n == null ? st : n), move = id === 'walk' || st === 'dash', t = k / 8, idle = id === 'idle', P0 = n == null ? BROOD_POSE.rest : broodPose(id, st, st === 'dash' ? 0 : k), R0 = a => a.map(Math.round);
+  const [id, st, n] = act.split('/'), k = +(n == null ? st : n), move = id === 'walk' || st === 'dash', t = k / 8, idle = id === 'idle', P0 = n == null ? phase > 2 ? BROOD_POSE.rage : BROOD_POSE.rest : broodPose(id, st, st === 'dash' ? 0 : k), R0 = a => a.map(Math.round);
   const q = new Pix(100, 150, 14), S = r * CFG.VIEW.worldPx, C = h => tone(h, fl), u = v => v * S, bob = move ? (k % 4 < 2 ? 0 : -1) : idle ? Math.round(Math.sin(t * Math.PI) * 0.8) : 0;
-  const K = { ...P0, c: R0([P0.c[0], P0.c[1] + bob]), h: R0(P0.h), s: Math.round(P0.s) }, sac = C(phase >= 2 ? '#a8645c' : '#b4a488'), p2 = phase >= 2, beat = 0.5 + 0.5 * Math.sin(t * Math.PI * (p2 ? 4 : 1)); q.dx = 5;   // 待機的動作都用 π 的整數倍，16 張接得回去
+  const K = { ...P0, c: R0([P0.c[0], P0.c[1] + bob]), h: R0(P0.h), s: Math.round(P0.s) }, p3 = phase > 2, p2 = phase > 1, sac = C(p3 ? '#5e2428' : p2 ? '#a8645c' : '#b4a488'), beat = 0.5 + 0.5 * Math.sin(t * Math.PI * (p3 ? 6 : p2 ? 4 : 1)); q.dx = 5;   // 待機的動作都用 π 的整數倍，16 張接得回去
   // 一節腳：六隻都同一個畫法（黑邊，只描在身體上面，外圈由 spriteOf 描 → 暗 → 本色 → 靠上或靠左一條亮），不管朝哪邊、後面是肚子還是地，看起來都是同一個顏色
   const stick = (P, c) => { const [x0, y0] = P[0], [x1, y1] = P[P.length - 1], l = Math.hypot(x1 - x0, y1 - y0), k = (y0 - y1) * 0.6 + (x1 - x0) > 0 ? 1 : -1, nx = k * (y1 - y0) / l, ny = -k * (x1 - x0) / l;
     const b0 = q.b.slice(); for (const [col, w, o, add] of [[fl ? c[0] : cHex('#1a120f'), 1, 0, 1], [c[1], 1, 0, 0], [c[2], 0.82, 0.18, 0], [c[3], 0.3, 0.5, 0]]) q.limb(P.map(([x, y, r]) => [x + nx * r * o, y + ny * r * o, r * w + add]), [col, col, col, col, col], { sep: 0 }), add && q.b.forEach((v, i) => { if (!b0[i]) q.b[i] = 0; }); };
@@ -289,7 +342,7 @@ function broodBody(g, r, phase, fl, act, down) {
   // 卵袋：五節，從尾巴往前疊
   q.dy = K.s;
   const seg = (i, z = 1) => { const k = i / 4; return { x: u(-0.18 - k * 1.32), y: u(-0.76) + (i > 2 ? (i - 2) * 3 : 0), w: u(0.52 - 0.1 * k), h: u(0.76 - 0.36 * Math.pow(k, 1.8)) * (1 + 0.02 * z * Math.sin(t * Math.PI - i) * (move ? 0 : 1)) }; };
-  for (let i = 4; i >= 0; i--) { const e = seg(i); q.ell(e.x, e.y, e.w, e.h, sac, { n: 0.16, tex: (a, b) => (a > 0.55 ? -0.16 : 0) + (Math.abs(Math.sin(b * 7 + a * 3 + i)) < 0.08 ? -0.14 : 0) }); }
+  for (let i = 4; i >= 0; i--) { const e = seg(i); q.ell(e.x, e.y, e.w, e.h, sac, { n: 0.16, paint: p3 && !fl ? (a, b) => broodRip(a, b, i, beat) : null, tex: (a, b) => (a > 0.55 ? -0.16 : 0) + (Math.abs(Math.sin(b * 7 + a * 3 + i)) < 0.08 ? -0.14 : 0) }); }
   // 卵：每節疊完才畫，放在那節露出來的那一條正中間（左緣到前一節左緣），一顆一顆完整（位置不跟著呼吸動，才不會一下有一下沒有）；露出來不夠寬、會碰到上下邊或胸甲的不放
   const lx = (e, Y) => { const v = (Y - e.y) / e.h; return Math.abs(v) < 1 ? e.x - e.w * Math.sqrt(1 - v * v) : null; };
   const legD = (X, Y) => { let d = 1e9; for (let k = 0; k < 3; k++) { const [ax, ay] = HIND[k], [bx, by] = HIND[k + 1], vx = bx - ax, vy = by - ay, h = clamp(((X / S - ax) * vx + (Y / S - ay) * vy) / (vx * vx + vy * vy), 0, 1); d = Math.min(d, Math.hypot(X - u(ax + vx * h), Y - u(ay + vy * h))); } return d; };   // 離近側後腳（站著時）多遠：會被腳壓到的卵往旁邊挪，挪不開就不放
@@ -303,15 +356,15 @@ function broodBody(g, r, phase, fl, act, down) {
   q.dy = K.c[1]; q.dx = 5 + K.c[0];
   // 胸：三片甲、背刺
   for (const [x, y, l] of [[-0.02, -1.62, 9], [0.22, -1.74, 11], [0.46, -1.78, 9]]) q.limb([[u(x), u(y) + 6, 3], [u(x) - 4, u(y) - l + 3, 0.8]], C('#6e4a5c'));
-  q.ell(u(0.25), u(-1.05), u(0.56), u(0.64), C('#4a2c3e'), { n: 0.18, tex: (a, b) => (mod(b * 2.4 + a * a * 0.5 + 0.2, 1) < 0.13 ? -0.42 : 0) + (mod(b * 2.4 + a * a * 0.5 + 0.2, 1) > 0.82 ? 0.14 : 0) });
+  q.ell(u(0.25), u(-1.05), u(0.56), u(0.64), C(p3 ? '#34161e' : '#4a2c3e'), { n: 0.18, paint: p3 && !fl ? (a, b) => (mod(b * 2.4 + a * a * 0.5 + 0.2, 1) < 0.11 ? cHex(beat > 0.5 ? '#ff8a4a' : '#c8402a') : 0) : null, tex: (a, b) => (mod(b * 2.4 + a * a * 0.5 + 0.2, 1) < 0.13 ? -0.42 : 0) + (mod(b * 2.4 + a * a * 0.5 + 0.2, 1) > 0.82 ? 0.14 : 0) });
   q.dy = 0; q.dx = 5; arm(0, 1); leg('mid'); leg('hind');
   q.dy = K.c[1]; q.dx = 5 + K.c[0];
   // 頭、大顎（蓄力時張開）
   const jaw = Math.round(4 + (move ? 0 : Math.sin(t * Math.PI * 3) * 1.4) + K.j), hx = u(0.8) + K.h[0], hy = u(-1.55) + K.h[1], bone = C('#c8b090');
   q.limb([[hx + u(0.2), hy - 4, 4], [hx + u(0.56), hy - 7 - jaw, 3.6], [hx + u(0.86), hy - 1 - jaw * 0.5, 1]], bone, { l: -0.15 });
-  q.ell(hx, hy, u(0.44), u(0.4), C('#36202e'), { n: 0.16, tex: (a, b) => (b < -0.35 && Math.abs(a) < 0.1 ? -0.3 : 0) }); q.limb([[hx - 6, hy - u(0.32), 2.2], [hx - 14, hy - u(0.46), 1.6], [hx - 26, hy - u(0.44), 0.7]], C('#5a3a4a')).limb([[hx + 4, hy - u(0.34), 2.2], [hx + 1, hy - u(0.5), 1.6], [hx - 10, hy - u(0.54), 0.7]], C('#5a3a4a'));
+  q.ell(hx, hy, u(0.44), u(0.4), C(p3 ? '#2a121a' : '#36202e'), { n: 0.16, tex: (a, b) => (b < -0.35 && Math.abs(a) < 0.1 ? -0.3 : 0) }); q.limb([[hx - 6, hy - u(0.32), 2.2], [hx - 14, hy - u(0.46), 1.6], [hx - 26, hy - u(0.44), 0.7]], C('#5a3a4a')).limb([[hx + 4, hy - u(0.34), 2.2], [hx + 1, hy - u(0.5), 1.6], [hx - 10, hy - u(0.54), 0.7]], C('#5a3a4a'));
   q.limb([[hx + u(0.26), hy + 9, 4.4], [hx + u(0.6), hy + 13 + jaw, 3.8], [hx + u(0.88), hy + 5 + jaw * 0.5, 1]], bone); for (let i = 0; i < 3; i++) q.px(hx + u(0.46) + i * 4, hy + 8 + jaw * 0.7 - i, 2, 2, bone[4]);
-  const ec = p2 ? '#ff5a4a' : '#ffd84d'; for (const [x, y, n] of [[4, -7, 3], [10, -6, 3], [15, -3, 2], [7, -1, 2], [1, -1, 2]]) q.eye(Math.round(hx + x), Math.round(hy + y), ec, n, down);
+  const ec = p3 ? '#fff0c8' : p2 ? '#ff5a4a' : '#ffd84d'; for (const [x, y, n] of [[4, -7, 3], [10, -6, 3], [15, -3, 2], [7, -1, 2], [1, -1, 2]]) q.eye(Math.round(hx + x), Math.round(hy + y), ec, n, down);
   q.dy = 0; q.dx = 5; arm(0, 0); q.to(g);
 }
 const bossSprite = (r, phase, fl, act, down) => spriteOf(`B|${r}|${phase}|${fl ? 1 : 0}${down ? 1 : 0}|${act}`, r * 2.2, g => broodBody(g, r, phase, fl, act, down), { frame: frameBox(FRAME.boss) });
@@ -330,24 +383,25 @@ const broodAct0 = b => b.m.id + '/' + b.m.st + '/' + Math.min(Math.floor(b.m.t *
 const BROOD_ACTS = [...Array(16).keys()].map(i => 'idle/' + i).concat([...Array(8).keys()].map(i => 'walk/' + i), Object.entries(BROOD_ACT).flatMap(([id, S]) => Object.entries(S).flatMap(([st, L]) => Array.from({ length: st === 'dash' ? 8 : Math.ceil(L[L.length - 1][0] * BROOD_FPS) + 1 }, (_, i) => `${id}/${st}/${i}`))));
 const wormTrail = [];   // 頭走過的路，身體一節一節跟著
 // 鑽地巨蟲：每節是一圈硬皮甲（轉到牠走的方向）、兩邊短刺；頭前面一張圓嘴、三圈牙；兩排小眼睛
-const wormSeg = (a16, rr, i, fl) => spriteOf(`Ws2|${rr.toFixed(1)}|${i}|${a16}|${fl ? 1 : 0}`, rr * 1.3, (q => g => {
-  if (!q) { const R1 = rr * CFG.VIEW.worldPx, T = CFG.VIEW.tilt, a = a16 / 16 * TAU, c = Math.cos(a), s = Math.sin(a), C = tone(i % 2 ? '#8a7458' : '#9c8666', fl), D = tone('#5a4634', fl), H = 7; q = new Pix(Math.ceil(R1 * 1.3) + 3, Math.ceil(R1 * 1.3) + H + 3, Math.ceil(R1 * 1.3) + 3);
-    for (const sd of [-1, 1]) for (const f of [-0.35, 0.35]) { const bx = c * f - s * sd * 0.86, by = s * f + c * sd * 0.86, ex = bx - s * sd * 0.36 - c * 0.22, ey = by + c * sd * 0.36 - s * 0.22; q.limb([[bx * R1, by * R1 * T - H * 0.4, 3], [ex * R1, ey * R1 * T - H * 0.4, 0.8]], tone('#c8b490', fl)); }
-    q.shape(-R1, -R1 * T - H, R1, R1 * T, (X, Y) => { let best = 0; for (let h = H; h >= 0; h -= H) { const x = X / R1, y = (Y + h) / (R1 * T), d = x * x + y * y; if (d > 1) continue; if (h === 0) return D[cIdx(0.4 - 0.22 * x + rough(X, Y, 70) * 0.5)]; const u = x * c + y * s, v = -x * s + y * c, z = Math.sqrt(1 - d); let l = 0.42 - 0.34 * y - 0.1 * x + 0.32 * z + rough(X * 0.75, Y * 0.75, i * 13) * 0.36; if (Math.abs(mod(u * 1.8 + v * v * 0.5 + 0.1, 1) - 0.5) < 0.07) l -= 0.4; if (Math.abs(v) < 0.09) l += 0.16; if (Math.abs(Math.abs(v) - 0.46) < 0.05) l -= 0.14; return C[cIdx(l)]; } return 0; }); }
+const wormSeg = (a16, rr, i, fl, p3) => spriteOf(`Ws2|${rr.toFixed(1)}|${i}|${a16}|${fl ? 1 : 0}${p3 ? 1 : 0}`, rr * (p3 ? 1.7 : 1.3), (q => g => {
+  if (!q) { const R1 = rr * CFG.VIEW.worldPx, T = CFG.VIEW.tilt, a = a16 / 16 * TAU, c = Math.cos(a), s = Math.sin(a), C = tone(p3 ? (i % 2 ? '#5a3228' : '#6a3c2e') : i % 2 ? '#8a7458' : '#9c8666', fl), D = tone(p3 ? '#34201a' : '#5a4634', fl), H = 7, Z = p3 ? 1.7 : 1.3; q = new Pix(Math.ceil(R1 * Z) + 3, Math.ceil(R1 * Z) + H + 3, Math.ceil(R1 * Z) + 3);
+    for (const sd of [-1, 1]) for (const f of [-0.35, 0.35]) { const bx = c * f - s * sd * 0.86, by = s * f + c * sd * 0.86, sp = p3 ? 0.66 : 0.36, ex = bx - s * sd * sp - c * 0.22, ey = by + c * sd * sp - s * 0.22; q.limb([[bx * R1, by * R1 * T - H * 0.4, 3], [ex * R1, ey * R1 * T - H * 0.4, 0.8]], tone('#c8b490', fl)); }
+    q.shape(-R1, -R1 * T - H, R1, R1 * T, (X, Y) => { let best = 0; for (let h = H; h >= 0; h -= H) { const x = X / R1, y = (Y + h) / (R1 * T), d = x * x + y * y; if (d > 1) continue; if (h === 0) return D[cIdx(0.4 - 0.22 * x + rough(X, Y, 70) * 0.5)]; const u = x * c + y * s, v = -x * s + y * c, z = Math.sqrt(1 - d); if (p3 && !fl && h) { const k = Math.abs(mod(u * 1.8 + v * v * 0.5 + 0.1 + 0.05 * Math.sin(v * 17), 1) - 0.5); if (k < 0.1 && Math.abs(v) < 0.86) return cHex(k < 0.045 ? '#ffb05a' : '#d8502a'); } let l = 0.42 - 0.34 * y - 0.1 * x + 0.32 * z + rough(X * 0.75, Y * 0.75, i * 13) * 0.36; if (Math.abs(mod(u * 1.8 + v * v * 0.5 + 0.1, 1) - 0.5) < 0.07) l -= 0.4; if (Math.abs(v) < 0.09) l += 0.16; if (Math.abs(Math.abs(v) - 0.46) < 0.05) l -= 0.14; return C[cIdx(l)]; } return 0; }); }
   q.to(g, true); })(null), { flat: true });
-const wormHead = (a16, r, fl, open, p2) => spriteOf(`Wh2|${r}|${a16}|${fl ? 1 : 0}|${open}|${p2 ? 1 : 0}`, r * 1.6, (q => g => {
-  if (!q) { const R1 = r * CFG.VIEW.worldPx, T = CFG.VIEW.tilt, a = a16 / 16 * TAU, c = Math.cos(a), s = Math.sin(a), C = tone('#a8906c', fl), D = tone('#5a4634', fl), M = tone('#5a201c', fl), B = tone('#d8c6a0', fl), H = 10; q = new Pix(Math.ceil(R1 * 1.5) + 3, Math.ceil(R1 * 1.5) + H + 3, Math.ceil(R1 * 1.5) + 3);
+const wormHead = (a16, r, fl, open, ph, out) => spriteOf(`Wh2|${r}|${a16}|${fl ? 1 : 0}|${open}|${ph}${out ? 'x' : ''}`, r * 1.6, (q => g => {
+  if (!q) { const R1 = r * CFG.VIEW.worldPx, T = CFG.VIEW.tilt, a = a16 / 16 * TAU, c = Math.cos(a), s = Math.sin(a), p3 = ph > 2, C = tone(p3 ? '#74422f' : '#a8906c', fl), D = tone(p3 ? '#34201a' : '#5a4634', fl), M = tone(p3 ? '#d8502a' : '#5a201c', fl), B = tone('#d8c6a0', fl), H = 10; q = new Pix(Math.ceil(R1 * 1.5) + 3, Math.ceil(R1 * 1.5) + H + 3, Math.ceil(R1 * 1.5) + 3);
     for (const [da, l] of [[-2.2, 0.4], [-1.75, 0.44], [1.75, 0.44], [2.2, 0.4], [-1.25, 0.34], [1.25, 0.34]]) { const x = Math.cos(a + da), y = Math.sin(a + da); q.limb([[x * R1 * 0.85, y * R1 * T * 0.85 - H * 0.5, 4], [(x * (1 + l) - c * 0.2) * R1, (y * (1 + l) - s * 0.2) * R1 * T - H * 0.6, 0.8]], B); }
     q.shape(-R1, -R1 * T - H, R1, R1 * T, (X, Y) => { for (const h of [H, 0]) { const x = X / R1, y = (Y + h) / (R1 * T), d = x * x + y * y; if (d > 1) continue; if (!h) return D[cIdx(0.4 - 0.22 * x + rough(X, Y, 70) * 0.5)]; const u = x * c + y * s, v = -x * s + y * c, z = Math.sqrt(1 - d); let l = 0.42 - 0.34 * y - 0.1 * x + 0.3 * z + rough(X * 0.75, Y * 0.75, 90) * 0.4; const pl = mod(u * 2 + v * v * 0.6 + 0.35, 1); if (u < 0.3 && pl < 0.12) l -= 0.42; if (Math.abs(v) < 0.07 && u < 0.2) l += 0.18; return C[cIdx(l)]; } return 0; });
     // 嘴：在頭的前端，越張越大
     const mo = 0.4 + open * 0.34, mx = c * 0.54 * R1, my = s * 0.54 * R1 * T - H; q.shape(mx - R1 * mo, my - R1 * mo, mx + R1 * mo, my + R1 * mo, (X, Y) => { const x = (X - mx) / R1, y = (Y - my) / (R1 * T), d = Math.hypot(x, y) / mo, w = Math.atan2(y, x); if (d > 1) return 0; if (d > 0.86) return D[y < 0 ? 3 : 2]; const ring = d > 0.56 ? 0 : d > 0.28 ? 1 : 2, n = [15, 11, 0][ring], lo = [0.56, 0.28, 0][ring], hi = [0.86, 0.56, 0.28][ring]; if (n) { const q1 = Math.abs(mod(w / TAU * n + ring * 0.5, 1) - 0.5) * 2, k = (hi - d) / (hi - lo); if (q1 < 0.8 * (1 - k)) return B[ring ? (k < 0.4 ? 2 : 1) : k < 0.35 ? 2 : y < 0 ? 4 : 3]; } return M[ring === 2 ? 0 : ring ? 1 : d > 0.8 ? 2 : 1]; });
-    for (const sd of [-1, 1]) for (let i = 0; i < 3; i++) { const u = 0.05 - i * 0.24, v = sd * (0.5 + i * 0.05); q.eye(Math.round((c * u - s * v) * R1), Math.round((s * u + c * v) * R1 * T - H), p2 ? '#ff5a4a' : '#ffae4a', i ? 2 : 3); } }
+    for (const sd of [-1, 1]) for (let i = 0; i < 3; i++) { const u = 0.05 - i * 0.24, v = sd * (0.5 + i * 0.05); q.eye(Math.round((c * u - s * v) * R1), Math.round((s * u + c * v) * R1 * T - H), p3 ? '#fff0c8' : ph > 1 ? '#ff5a4a' : '#ffae4a', i ? 2 : 3, out); } }
   q.to(g, true); })(null), { flat: true });
 const WORM_WHIP = { reach: 172 };   // 甩尾甩到多遠（有紅圈就照紅圈）
 // 地刺鑽進去的洞：front 0 整個（深色的洞＋一圈翻起來的土）、1 只有前面那圈土（蓋在頭前面）
 const wormHole = (R, front) => spriteOf('Whole|' + R + '|' + front, R * 1.4, g => { const R1 = R * CFG.VIEW.worldPx, T = CFG.VIEW.tilt, n0 = Math.ceil(R1 * 1.3) + 3, q = new Pix(n0, n0, n0), C = tone('#6b5236'), H = cHex('#120c09');
   q.shape(-R1 * 1.25, -R1 * 1.25, R1 * 1.25, R1 * 1.25, (X, Y) => { const d = Math.hypot(X / R1, Y / (R1 * T)), n = noise2(X / 4 + 50, Y / 4 + 50, 3) - 0.5; if (d > 1.05 + n * 0.35) return 0; if (d < 0.82 + n * 0.12) return front ? 0 : H; return front && Y < 0 ? 0 : C[cIdx(0.45 - 0.3 * Y / R1 + n * 0.9)]; }, 0); q.to(g, true); }, { flat: true });
 function drawWorm(ctx, b) {
+  if (b.phase > 2 && !b.under && !(b.stun > 0)) HardFx.rage(b, viewPos(b), 1);
   const v = viewPos(b), r = b.r, fl = b.flash > 0, last = wormTrail[0], dir = (x, y) => mod(Math.round(Math.atan2(y, x) / TAU * 16), 16), at = i => wormTrail[Math.min(wormTrail.length - 1, i)] || v;
   if (!last || Math.hypot(last.x - v.x, last.y - v.y) > 6) { wormTrail.unshift({ x: v.x, y: v.y }); if (wormTrail.length > 60) wormTrail.pop(); }
   if (b.under) {   // 鑽在地下：一串翻起來的土＋一圈像素點
@@ -360,12 +414,12 @@ function drawWorm(ctx, b) {
     const back = b.a + Math.PI, coil = ez(slam / 0.6), go = clamp((slam - 0.8) / 0.24, 0, 1), rel = ez((slam - 1.1) / 0.4), out = ez((slam - 0.76) / 0.14), th = back - 1.1 * coil + go * TAU * 1.08, a = th + i * (0.62 * (1 - out)) - i * 0.11 * out * (1 - go * 0.6), d = lerp(r * 0.75 + i * r * 0.17, reach * i / 7, out), X = v.x + Math.cos(a) * d, Y = v.y + Math.sin(a) * d, w = coil * (1 - rel); return { x: lerp(q.x, X, w), y: lerp(q.y, Y, w) }; };
   const down = spk < 0 ? 0 : ez(spk / 0.3) * (1 - ez((spk - 1.35) / 0.3)), L = []; for (let i = 7; i >= 1; i--) L.push(i);
   if (slam >= 0) L.sort((i, j) => pos(i).y - pos(j).y);   // 尾巴轉到前面時蓋在頭前面
-  const seg = i => { const q = pos(i), f = pos(i - 1), rr = r * (1 - i * 0.08), wag = spk >= 0 && i > 3 ? Math.sin(spk * 16 - i) * 7 * (i - 3) / 4 * down : 0, nx = f.y - q.y, ny = q.x - f.x, l = Math.hypot(nx, ny) || 1, x = q.x + nx / l * wag, y = q.y + ny / l * wag; pxShadow(ctx, x, y + rr * 0.35, rr * 1.08, rr); blit(ctx, wormSeg(dir(f.x - q.x || 1, f.y - q.y), rr, i, fl), x, y); };
+  const seg = i => { const q = pos(i), f = pos(i - 1), rr = r * (1 - i * 0.08), wag = spk >= 0 && i > 3 ? Math.sin(spk * 16 - i) * 7 * (i - 3) / 4 * down : 0, nx = f.y - q.y, ny = q.x - f.x, l = Math.hypot(nx, ny) || 1, x = q.x + nx / l * wag, y = q.y + ny / l * wag; pxShadow(ctx, x, y + rr * 0.35, rr * 1.08, rr); blit(ctx, wormSeg(dir(f.x - q.x || 1, f.y - q.y), rr, i, fl, b.phase > 2), x, y); };
   for (const i of L) if (slam < 0 || pos(i).y <= v.y) seg(i);
   if (slam > 0.78 && slam < 1.1) { const q = pos(7); for (let k = 0; k < 3; k++) Feel.puff(q.x, q.y + 6, 5, 8 + k * 8); }
   if (slam >= 0.98 && slam < 1.03) for (const k of [0.6, 0.85, 1]) Feel.puff(v.x, v.y, 26, WORM_WHIP.reach * k);
   const hx = v.x + Math.cos(b.a) * r * 0.3, hy = v.y + r * 0.15, HR = Math.round(r * (0.7 + 0.45 * Math.round(Math.min(1, down * 1.6) * 5) / 5)); if (down > 0.04) blit(ctx, wormHole(HR, 0), hx, hy);
-  if (down < 0.98) { pxShadow(ctx, v.x, v.y + r * 0.35, r * 1.05 * (1 - down * 0.4), r * (1 - down * 0.4)); const open = Math.round((0.3 + Math.sin(W.t * 7) * 0.12 + (b.m ? 0.4 : 0)) * 5) / 5; ctx.save(); if (down) { ctx.beginPath(); ctx.rect(v.x - r * 2, v.y - r * 3, r * 4, r * 3 + hy - v.y); ctx.ellipse(hx, hy, HR * 0.86, HR * 0.86, 0, 0, 7); ctx.clip(); } blit(ctx, wormHead(dir(Math.cos(b.a), Math.sin(b.a)), r, fl, open, b.phase === 2), v.x, v.y + down * r * 1.5); ctx.restore(); }
+  if (down < 0.98) { pxShadow(ctx, v.x, v.y + r * 0.35, r * 1.05 * (1 - down * 0.4), r * (1 - down * 0.4)); const open = Math.round((0.3 + Math.sin(W.t * 7) * 0.12 + (b.m || b.phase > 2 ? 0.4 : 0)) * 5) / 5; ctx.save(); if (down) { ctx.beginPath(); ctx.rect(v.x - r * 2, v.y - r * 3, r * 4, r * 3 + hy - v.y); ctx.ellipse(hx, hy, HR * 0.86, HR * 0.86, 0, 0, 7); ctx.clip(); } blit(ctx, wormHead(dir(Math.cos(b.a), Math.sin(b.a)), r, fl, b.stun > 0 ? 0.2 : open, b.phase, b.stun > 0), v.x, v.y + down * r * 1.5); ctx.restore(); }
   if (down > 0.04) { blit(ctx, wormHole(HR, 1), hx, hy);
     for (let i = 0; i < 7; i++) { const u = mod(W.t * 1.8 + i * 0.37, 1), a = i * 2.4; bluntBit(ctx, hx + Math.cos(a) * HR * (0.8 + 0.4 * u), hy + Math.sin(a) * HR * (0.8 + 0.4 * u), Math.sin(Math.PI * u) * 16, u > 0.7 ? 1 : i % 3 ? 2 : 3, i % 2 ? '#6b5236' : '#40301f', 1, 1); } ctx.globalAlpha = 1; }
   if (spk > 0.2) for (const c of W.tele) if (c.r < 60 && c.dur - c.t < 0.22 && Math.random() < 0.5) Feel.puff(c.x, c.y, 3, 14);   // 土從牠那邊一路拱過去
@@ -380,8 +434,8 @@ const Warm = {
     const kind = CFG.FLOORS[Run.floor].boss, r = BOSSES[kind].r;
     if (kind !== this.kind) {
       this.kind = kind; this.list = [];
-      if (kind === 'worm') for (let a = 0; a < 16; a++) { for (let i = 1; i < 8; i++) this.list.push(() => wormSeg(a, r * (1 - i * 0.08), i, false)); for (const o of [0.2, 0.4, 0.6, 0.8]) this.list.push(() => wormHead(a, r, false, o, false)); }
-      else for (const fl of [false, true]) for (const p of [1, 2]) for (const a of BROOD_ACTS) this.list.push(() => bossSprite(r, p, fl, a, false));   // 被打閃白的也先做：打的時候才做會頓
+      if (kind === 'worm') for (let a = 0; a < 16; a++) { for (let i = 1; i < 8; i++) for (const p3 of [false, true]) this.list.push(() => wormSeg(a, r * (1 - i * 0.08), i, false, p3)); for (const o of [0.2, 0.4, 0.6, 0.8]) for (const p of [1, 2, 3]) this.list.push(() => wormHead(a, r, false, o, p)); }
+      else for (const fl of [false, true]) for (const p of [1, 2, 3]) for (const a of BROOD_ACTS) this.list.push(() => bossSprite(r, p, fl, a, false));   // 被打閃白的也先做：打的時候才做會頓
     }
     if (this.list.length) this.list.shift()();
   },
