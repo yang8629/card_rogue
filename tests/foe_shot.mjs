@@ -29,6 +29,7 @@ await p.evaluate(() => {
   };
 });
 const grab = async n => { const u = await p.evaluate(() => { const k = R.ctx.canvas, c = newCv(800, 500), g = c.getContext('2d'), q = window.at; g.drawImage(k, q.x - 400, q.y - 290, 800, 500, 0, 0, 800, 500); return c.toDataURL(); }); fs.writeFileSync(path.join(OUT, `foe_${n}.png`), Buffer.from(u.split(',')[1], 'base64')); };
+await p.evaluate(() => { ENEMIES.horn.fake = 0; });   // 不假衝
 const T = await p.evaluate(() => ({ c: ENEMIES.charger.wind, h: ENEMIES.horn.aimT, l: ENEMIES.leaper.wind, air: ENEMIES.leaper.air }));
 for (const [n, type, id, t, dx, want, client] of [['屍甲蟲蓄力', 'charger', '', T.c * 0.7, 220, 'brace'], ['屍甲蟲衝', 'charger', '', T.c + 0.14, 220, 'dash'], ['屍甲蟲衝_隊友', 'charger', '', T.c + 0.14, -220, 'dash', 1], ['巨角蓄力', 'horn', '', T.h * 0.7, 280, 'brace'], ['巨角衝', 'horn', '', T.h + 0.14, 280, 'dash'],
   ['蜘蛛壓低', 'leaper', '', T.l * 0.7, 200, 'coil'], ['蜘蛛空中', 'leaper', '', T.l + T.air * 0.45, 200, 'air'], ['蜘蛛落下', 'leaper', '', T.l + T.air * 0.8, 200, 'dive'], ['蜘蛛砸地', 'leaper', '', T.l + T.air + 0.12, 200, 'land'],

@@ -188,7 +188,7 @@ function makeFloor(fl) {
   for (const r of rooms) Object.assign(r, { shape: pick(ROOM_KINDS[r.kind].shapes || ROOM_SHAPE_POOL), fx: Math.random() < 0.5 ? 1 : 0, fy: Math.random() < 0.5 ? 1 : 0, seed: 1 + Math.floor(Math.random() * 2e9) });
   for (const r of rooms) {
     r.depth = depth[r.id] + fl * CFG.FLOOR.depthPer;
-    if (isFight(r) && !ROOM_KINDS[r.kind].boss) r.list = roomEnemies(r.kind, r.depth, fl);
+    if (isFight(r) && !ROOM_KINDS[r.kind].boss) Object.assign(r, roomEnemies(r.kind, r.depth, fl));
   }
   return rooms;
 }
@@ -225,7 +225,7 @@ function enterRoom(p, id, from, walked) {
 // 這間開始走流程：打架用的世界清乾淨
 function beginFlow(room) {
   W.room = room.id; room.step = room.step || 0;
-  Object.assign(W, { eb: [], lobs: [], jobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], pending: [], enemies: [], boss: null, stepOn: false, stepT: 0 });
+  Object.assign(W, { eb: [], lobs: [], jobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], acids: [], pending: [], enemies: [], boss: null, stepOn: false, stepT: 0 });
 }
 // 每幀（房主）：每個人的走門倒數、正在打的那間的流程
 function updateRoom(dt) {

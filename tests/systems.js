@@ -527,7 +527,7 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
 // 20. 經驗：全隊一條；打死房間的怪拿經驗，滿了升級、每人排一個三選一拿牌
 //   有／沒有：房間的怪有經驗、王生的沒有；人多怪多，但一間給的經驗一樣（照人數攤）
 {
-  const xpOfRoom = team => { const { G, Run } = start(team), r = goto(G, 'fight'); r.list = [['mite', 6], ['charger', 2]]; step(G, 1.5); const hit = G.vm('hitEnemy'); for (let i = 0; i < 1200 && G.W.room != null; i++) { for (const e of G.W.enemies) hit(e, 1e6, 1, { ignoreShield: 1 }); G.worldUpdate(1 / 60); } return +(Run.xp + [...Array(Run.lv).keys()].reduce((t, l) => t + G.vm('xpNeed')(l), 0)).toFixed(2); };
+  const xpOfRoom = team => { const { G, Run } = start(team), r = goto(G, 'fight'); r.packs = null; r.list = [['mite', 6], ['charger', 2]]; step(G, 1.5); const hit = G.vm('hitEnemy'); for (let i = 0; i < 1200 && G.W.room != null; i++) { for (const e of G.W.enemies) hit(e, 1e6, 1, { ignoreShield: 1 }); G.worldUpdate(1 / 60); } return +(Run.xp + [...Array(Run.lv).keys()].reduce((t, l) => t + G.vm('xpNeed')(l), 0)).toFixed(2); };
   const one = xpOfRoom(['blade']), three = xpOfRoom(['blade', 'alch', 'guard']);
   ok('打完一間拿經驗（屍蟲 ×6＋屍甲蟲 ×2＝12）；三人怪比較多、拿到的一樣', Math.abs(one - 12) < 0.01 && Math.abs(three - 12) < 0.6, `${one} / ${three}`);
   const { G, W, Run } = start(['blade', 'alch']), need = G.vm('xpNeed');
@@ -537,7 +537,7 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   kill(e0);
   ok('王生的蟲（不是房間的）打死沒有經驗', Run.xp === 0);
   // 一隻屍蟲的經驗照人數攤（WAVES.perPlayer 越大越少）：經驗只差一點點
-  Run.xp = need(0) - 0.05; W.pending = ['mite']; G.vm('spawnQueued')(); kill(W.enemies[W.enemies.length - 1]);
+  Run.xp = need(0) - 0.05; W.pending = [{ type: 'mite' }]; G.vm('spawnQueued')(); kill(W.enemies[W.enemies.length - 1]);
   ok('經驗滿了升級：每人排一個強化三選一、經驗扣掉這級要的', Run.lv === 1 && Run.offers[1].filter(o => o.k === 'boost').length === 1 && Run.offers[2].filter(o => o.k === 'boost').length === 1 && Run.xp < need(1), `Lv ${Run.lv} 經驗 ${Run.xp.toFixed(2)}`);
   ok('下一級要的經驗比較多', need(1) > need(0));
 }
@@ -676,7 +676,7 @@ function eliteRoom(team = ['blade']) {
   // 巨角甲蟲：衝去撞牆 → 暈、殼打開、受到兩倍傷害；沒撞到就不會
   const ram = maxT => {
     const S = eliteRoom(), { G, W } = S, p = W.players[0]; S.put(p, 400, 300); p.inv = 99;
-    const H = G.ENEMIES.horn, keep = H.ramMax; H.ramMax = maxT;
+    const H = G.ENEMIES.horn, keep = H.ramMax; H.ramMax = maxT; H.fake = 0;
     const e = spawnAt(G, 'horn', 800, 300); Object.assign(e, { spawnT: 0, cd: 0 });
     S.run(H.aimT + 0.05); S.put(p, 1100, 700); S.run(1.05); H.ramMax = keep;   // 衝出去後人閃開（不然站在線上的人會被擠在甲蟲和牆中間）
     const hp = e.hp; G.vm('hitEnemy')(e, 10, 1, {});
@@ -717,7 +717,7 @@ function eliteRoom(team = ['blade']) {
   ok('蟲母衝撞沒撞到柱子：沒有碎、收招 0.35 秒接下一衝', !miss.broke.length && miss.n === 1 && Math.abs(miss.rec - 0.35) < 0.05, JSON.stringify(miss));
   const ram = py => {
     const S = eliteRoom(), { G, W } = S, p = W.players[0], r = G.fightRoom(); S.put(p, 1300, py); p.inv = 99;
-    const H = G.ENEMIES.horn, e = spawnAt(G, 'horn', 700, py); Object.assign(e, { spawnT: 0, cd: 0 });
+    const H = G.ENEMIES.horn, e = spawnAt(G, 'horn', 700, py); H.fake = 0; Object.assign(e, { spawnT: 0, cd: 0 });
     S.run(H.aimT + 0.05); S.put(p, 1300, 900); S.run(1);
     return { broke: (r.broke || []).length, want: obsNear(G, 1040, 380), got: (r.broke || [])[0], stun: e.stun > 0 };
   };
@@ -827,7 +827,7 @@ function eliteRoom(team = ['blade']) {
 
 // 22. 人數難度：戰鬥房場上最多每人 perHead 隻、每 gap 秒補一隻；王的招照人數（單人跟以前一樣）
 {
-  const field = n => { const { G, W } = start(Array(n).fill('blade')), r = goto(G, 'fight'); r.list = [['mite', 30]];
+  const field = n => { const { G, W } = start(Array(n).fill('blade')), r = goto(G, 'fight'); r.packs = null; r.list = [['mite', 30]];
     for (const p of W.players) Object.assign(p, { inv: 999, hp: 9999, maxhp: 9999 });
     step(G, G.CFG.RUN.intro + 0.02); const first = W.enemies.length; step(G, 0.3); const early = W.enemies.length; step(G, 6); return { first, early, full: W.enemies.length }; };
   const f1 = field(1), f2 = field(2), K = loadGame().CFG.WAVES;
@@ -905,6 +905,81 @@ function eliteRoom(team = ['blade']) {
     ok('拿牌：遺物 每種都出得到', G.RELIC_IDS.every(id => got.has(id)), [...got].join());
     const p = W.players[0], hp0 = p.maxhp; Run.relics[1].push('coffin'); G.vm('syncMaxHp')(p);
     ok('拿牌：遺物 厚棺 血量上限 +25', p.maxhp === hp0 + 25, `${hp0} → ${p.maxhp}`); }
+}
+// ---------- 敵人加難：成組出怪、甲、骨鈴祭司、腐液蛞蝓、刺甲蟲、精英假動作 ----------
+{
+  const got = [new Set(), new Set()], K0 = loadGame(), PK = K0.vm('ENEMY_PACKS'); let bad = 0;
+  for (let i = 0; i < 12; i++) for (const fl of [0, 1]) {
+    const { G, Run } = start(); if (fl) G.vm('startFloor')(1);
+    for (const r of Run.rooms) if (r.packs) {
+      const n = {}; for (const k of r.packs) { got[fl].add(k); if (!PK[fl][k]) bad++; else for (const [t, c] of PK[fl][k].list) n[t] = (n[t] || 0) + c; }
+      if (!r.packs.length || JSON.stringify(Object.entries(n).sort()) !== JSON.stringify(r.list.slice().sort())) bad++;
+    }
+  }
+  ok('戰鬥房的怪從這層的組合抽，三組都抽得到，隻數等於各組加起來', !bad && got.every((s, i) => s.size === Object.keys(PK[i]).length), got.map(s => [...s].join()).join(' / '));
+  // 一組接一組、同一組從附近出來；包夾分兩邊
+  const { G, W, Run } = start(), r = goto(G, 'fight'); r.packs = ['wall', 'swarm']; W.players[0].inv = 999;
+  const q = G.vm('roomQueue')(r); ok('一組出完才換下一組', q.map(x => x.g).join('') === '11122222' && q[0].type === 'shield');
+  hold(G); W.pending = q; for (let i = 0; i < 3; i++) G.vm('spawnQueued')();
+  const [a, b, c] = W.enemies, far = Math.max(G.dist(a, b), G.dist(a, c), G.dist(b, c)); ok('同一組從同一個地方出來', far < 262, Math.round(far));
+  W.enemies = []; r.packs = ['pincer']; W.pending = G.vm('roomQueue')(r); for (let i = 0; i < 4; i++) G.vm('spawnQueued')();
+  const L = W.enemies, d = Math.max(...L.flatMap(x => L.map(y => G.dist(x, y)))); ok('包夾分兩邊出來', d > 330, Math.round(d));
+  ok('第 1 層一般的怪沒有甲', L.every(e => !e.armor));
+}
+{
+  // 盾牆：盾兵站到吐酸蟲和玩家中間；吐酸蟲死了就自己上
+  const S = eliteRoom(), { G, W } = S, p = W.players[0]; S.put(p, 1200, 500); p.inv = 999;
+  const sp = spawnAt(G, 'spitter', 600, 500), sh = spawnAt(G, 'shield', 560, 620); Object.assign(sp, { spawnT: 0, stun: 99, g: 1 }); Object.assign(sh, { spawnT: 0, g: 1, a: 0 });
+  S.run(4); const d0 = G.dist(sh, p), mid = G.dist(sh, p) < G.dist(sp, p) - 60 && G.dist(sh, sp) < 160; sp.dead = true; S.run(3);
+  ok('盾兵擋在吐酸蟲前面；吐酸蟲死了才往前走', mid && G.dist(sh, p) < d0 - 100, `${Math.round(d0)} → ${Math.round(G.dist(sh, p))}`);
+}
+{
+  // 甲
+  const S = eliteRoom(), { G, W, Run } = S, p = W.players[0], hit = G.vm('hitEnemy'), K = G.CFG.ARMOR; S.put(p, 1300, 700); p.inv = 999; Run.floor = 1;
+  W.pending = [{ type: 'mite' }]; G.vm('spawnQueued')(); const m = W.enemies[0], kid = G.vm('spawnMinion')('mite', m.x, m.y, m);
+  ok('第 2 層的怪帶甲＝血量 40%，精英生的沒有', m.armor === Math.round(m.maxhp * K.part) && !kid.armor);
+  Run.floor = 0; W.enemies = []; W.pending = [{ type: 'butcher' }]; G.vm('spawnQueued')(); ok('第 1 層的精英也有甲', W.enemies[0].armor > 0);
+  W.enemies = []; const e = spawnAt(G, 'charger', 700, 500), set = o => Object.assign(e, { spawnT: 0, hp: 1000, maxhp: 1000, armor: 100, ward: 0, stun: 0, rest: 0, frozen: 0, chill: 0, kx: 0, ky: 0, pull: null, critUsed: null, st: 'move' }, o);
+  const from = { x: e.x - 50, y: e.y };
+  set(); hit(e, 30, 0, {}); ok('傷害先扣甲', e.armor === 70 && e.hp === 1000);
+  set(); hit(e, 30, 0, { stun: 1, kb: 300, from }); ok('會暈、會推的招打甲 ×2；有甲暈不了、推不動', e.armor === 40 && e.hp === 1000 && !(e.stun > 0) && !e.kx, `${e.armor} ${e.stun} ${e.kx}`);
+  set({ pull: { x: e.x + 200, y: e.y, t: 0.2 } }); const x0 = e.x; e.st = 'rec'; e.t = -9; G.worldUpdate(1 / 60); ok('有甲拉不動', Math.abs(e.x - x0) < 3 && !e.pull);
+  set({ armor: 40 }); const lost = hit(e, 60, 0, {}); ok('甲打破：多的扣血、暈 2 秒，之後暈得了', e.armor === 0 && e.hp === 980 && lost === 20 && e.stun === K.stun);
+  set({ armor: 0 }); hit(e, 10, 0, { stun: 1, kb: 300, from }); ok('沒甲：照常暈、推', e.stun === 1 && e.kx > 0 && e.hp === 990);
+  set({ armor: 100 }); hit(e, 1, 0, { chill: 99 }); const ice = e.frozen; e.armor = 0; hit(e, 1, 0, { chill: 1 }); ok('有甲凍不住，層數留著，甲破了再打一下就凍', !ice && e.frozen > 0);
+  set({ poison: 10, poisonT: 99 }); G.vm('updateStatuses')(1 / 60); ok('中毒也先扣甲', e.armor === 90 && e.hp === 1000);
+}
+{
+  // 骨鈴祭司
+  const S = eliteRoom(), { G, W } = S, p = W.players[0], hit = G.vm('hitEnemy'); S.put(p, 1250, 500); p.inv = 999;
+  const run = cut => { W.enemies = []; const b = spawnAt(G, 'bell', 700, 500), m = spawnAt(G, 'charger', 700, 600), f = spawnAt(G, 'charger', 250, 250); for (const e of [b, m, f]) Object.assign(e, { spawnT: 0, cd: 99 }); b.cd = 0; S.run(0.2); if (cut) hit(b, 1, 0, { stun: 1 }); S.run(0.55); return { b, m, f }; };
+  const A = run(), C = run(1);
+  ok('骨鈴祭司搖鈴：範圍內的怪罩住，遠的、自己沒有', A.m.ward > 2 && !A.f.ward && !A.b.ward);
+  hit(A.m, 1, 0, { stun: 1 }); ok('罩住的怪暈不了', !(A.m.stun > 0)); S.run(3.1); A.b.dead = true; S.run(3.1);
+  ok('搖鈴前打暈牠就沒罩到；祭司死了過 3 秒就沒了', !C.m.ward && !A.m.ward);
+}
+{
+  // 腐液蛞蝓：走過留酸，站上去每 0.5 秒扣 4，不給無敵
+  const S = eliteRoom(), { G, W } = S, p = W.players[0]; S.put(p, 1200, 500); p.inv = 0;
+  const e = spawnAt(G, 'slug', 600, 500); e.spawnT = 0; S.run(2.05); const n = W.acids.length; e.dead = true; ok('腐液蛞蝓每 0.5 秒留一灘酸', n >= 4 && n <= 5, n);
+  const c = W.acids[n - 1]; W.acids = [Object.assign(c, { t: 0, dmg: 4 })]; Object.assign(p, { x: c.x, y: c.y }); const h = p.hp; S.run(1.2); const lost = h - p.hp;
+  ok('站在酸上每 0.5 秒痛一次，不給被打的無敵', lost > 0 && Math.abs(lost - 3 * 4 * (G.CHARS.blade.passive.hurtMul || 1)) < 0.01 && !(p.inv > 0), lost); S.run(3); ok('酸 4 秒後不見', !W.acids.length);
+}
+{
+  // 刺甲蟲：1.5 秒內 3 下就縮；縮著傷害 ×0.2、反彈；張開後有破綻
+  const S = eliteRoom(), { G, W } = S, p = W.players[0], hit = G.vm('hitEnemy'), T = G.ENEMIES.spike; S.put(p, 1200, 500); p.inv = 0;
+  const e = spawnAt(G, 'spike', 600, 500); Object.assign(e, { spawnT: 0, hp: 5000, maxhp: 5000 });
+  hit(e, 10, 1, {}); hit(e, 10, 1, {}); S.run(0.1); const two = e.st; hit(e, 10, 1, {}); S.run(0.05); const three = e.st; S.run(T.wind); const ball = e.st, h = e.hp, ph = p.hp;
+  hit(e, 100, 1, {}); ok('刺甲蟲被打 3 下縮成刺球（2 下不會）：傷害 ×0.2、打牠的人扣血', two === 'move' && three === 'wind' && ball === 'act' && Math.abs(h - e.hp - 20) < 0.01 && p.hp < ph && !(p.inv > 0), `${two} ${three} ${ball} ${h - e.hp} ${ph - p.hp}`);
+  const G5 = p.hp; hit(e, 10, 1, { grp: 77 }); hit(e, 10, 1, { grp: 77 }); const one = G5 - p.hp; ok('同一組的好幾下只反彈一次', Math.abs(one - (ph - G5)) < 0.01, one);
+  S.run(T.curl); ok('張開後 1 秒破綻（會被爆擊）', e.st === 'rec' && !!G.vm('gapOf')(e)); S.run(T.rec); ok('之後照常追人', e.st === 'move');
+}
+{
+  // 精英：巨角甲蟲假衝、屍巫瞬移完馬上射 5 發、孵化母蟲吐酸
+  const ram = fake => { const S = eliteRoom(), { G, W } = S, p = W.players[0]; G.ENEMIES.horn.fake = fake; S.put(p, 1200, 500); p.inv = 999; const e = spawnAt(G, 'horn', 700, 500); Object.assign(e, { spawnT: 0, cd: 0 }); const L = []; for (let i = 0; i < 240 && e.st !== 'act'; i++) { S.run(1 / 60); if (L[L.length - 1] !== e.st) L.push(e.st); } return L.filter(s => s !== 'move').join('>'); };
+  const real = ram(0), sham = ram(1); ok('巨角甲蟲假衝：瞄到一半停住、重新瞄，再真的衝', real === 'wind>act' && sham === 'wind>fake>wind>act', real + ' ／ ' + sham);
+  { const S = eliteRoom(), { G, W } = S, p = W.players[0]; S.put(p, 1100, 500); p.inv = 999; const e = spawnAt(G, 'lich', 500, 500); Object.assign(e, { spawnT: 0, st: 'rec', t: 9 }); S.run(0.02); W.eb = []; S.run(0.3); ok('屍巫瞬移完馬上射 5 發扇形', W.eb.length === 5, W.eb.length); }
+  { const S = eliteRoom(), { G, W } = S, p = W.players[0], T = G.ENEMIES.brood; S.put(p, 1350, 500); p.inv = 999; const e = spawnAt(G, 'brood', 500, 500); Object.assign(e, { spawnT: 0, lay: 0 }); S.run(0.7); e.lay = 99; let shots = 0, was = 0; S.run(G.ENEMIES.egg.hatch - T.spitAt - 0.5); const early = W.eb.length; for (let i = 0; i < 120; i++) { S.run(1 / 60); if (W.eb.length > was) shots += W.eb.length - was; was = W.eb.length; } ok('孵化母蟲：卵快孵出來時往玩家吐酸（一批卵一次）', !early && shots === T.spitN, `${early} ${shots}`); }
 }
 console.log(bad ? `沒過 ${bad} 項` : '全部通過');
 process.exit(bad ? 1 : 0);

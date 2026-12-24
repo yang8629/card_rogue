@@ -182,6 +182,8 @@ const Fx = {
       case 'crack': this.ring(ev.x, ev.y, ev.r, ev.r, ev.t, 'quake', 2); break;   // 右鍵落地的裂痕，時間到才炸
       case 'stop': Feel.flip(ev); this.num({ x: ev.x, y: ev.y - 70, v: '停住', c: '#ffb14a', life: 0.9, big: 1 }); break;
       case 'guardbreak': this.shake = Math.max(this.shake, 3); break;   // 「盾開了」＋木屑在 notice_fx.js
+      case 'armorbreak': this.num({ x: ev.x, y: ev.y - 30, v: '甲破了', c: '#ffd24a', life: 0.8 }); this.shake = Math.max(this.shake, 3); break;
+      case 'bell': this.ring(ev.x, ev.y, 10, ev.r, 0.4, '#ffd75a', 4); break;
       case 'interrupt': this.num({ x: ev.x, y: ev.y - 30, v: '打斷了', c: '#f3e6cc', life: 1, big: 1 }); this.shake = Math.max(this.shake, 6); break;   // 屍巫唸到一半被打斷
       case 'hurt': this.burst(ev.x, ev.y, 10, ev.arm ? '#ece1d8' : '#ff5470', 200, 0.35, 4); if (ev.s === me) { this.hurtFlash = ev.arm && !ev.v ? 0.12 : 0.35; this.shake = Math.max(this.shake, 7); } break;
       case 'down': this.ring(ev.x, ev.y, 10, 90, 0.6, '#ff5470', 5); { const p = pl(ev.s); this.banner((p ? p.name : '') + ' 倒地', W.players.length > 1 ? '靠近他就能救起來' : '', null, 1.8); } break;
@@ -343,6 +345,7 @@ function drawMarks(ctx, fightOn, dt) {
   for (const o of W.lobs) drawLobShadow(ctx, o);
   for (const z of W.zones || []) drawZone(ctx, z);
   for (const q of W.pits || []) drawPit(ctx, q);
+  for (const c of W.acids || []) drawAcid(ctx, c);
   Notice.drawGround(ctx); FinFx.drawGlows(ctx); PFX.draw(ctx, 'ground');
   if (fightOn && W.boss && W.boss.hp > 0) { const v = viewPos(W.boss); drawJetGround(ctx, W.boss, v); drawJetSpout(ctx, W.boss, v, true); }
   if (fightOn) Feel.drawDust(ctx);
@@ -753,10 +756,18 @@ function drawTele(ctx, c) {
 }
 function wedge(ctx, x, y, a, r, arc) { ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, r, a - arc / 2, a + arc / 2); ctx.closePath(); }
 
+// 暫時的圖（等遊戲視覺）：骨鈴的金圈、地上的酸
+function tempRing(ctx, x, y, r, a) { ctx.strokeStyle = `rgba(255,215,90,${a})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke(); }
+function drawAcid(ctx, c) {
+  const f = clamp((c.life - c.t) / 0.6, 0, 1), k = clamp(c.t / 0.15, 0.4, 1);
+  ctx.fillStyle = `rgba(110,150,40,${0.6 * f})`; ctx.beginPath(); ctx.arc(c.x, c.y, c.r * k, 0, 7); ctx.fill();
+  ctx.strokeStyle = `rgba(200,236,110,${0.8 * f})`; ctx.lineWidth = 1.5; ctx.stroke();
+}
 // 小怪蓄力的預兆
 function drawEnemyTelegraph(ctx, e) {
   // 骷髏盾兵：正面擋得住的範圍畫在地上（看得出要繞到哪邊打）
   if (e.type === 'shield' && e.spawnT <= 0 && e.stun <= 0) { const v = R.ease.get('e' + e.id) || e, A0 = ENEMIES.shield.arc / 2; pxFront(ctx, v.x, v.y, e.r * 1.75, e.a, A0, 3.5, 'ash', 0.85, { k: 'sh' + e.id }); }
+  if (e.ward > 0 && e.spawnT <= 0) { const v = R.ease.get('e' + e.id) || e; tempRing(ctx, v.x, v.y, e.r + 7, 0.45 + 0.45 * Math.min(1, e.ward)); }
   if (ELITE_TELE[e.type] && e.spawnT <= 0) return void ELITE_TELE[e.type](ctx, e, R.ease.get('e' + e.id) || e, ENEMIES[e.type]);
   if (e.spawnT > 0 || e.stun > 0 || e.st !== 'wind') return;
   const T = ENEMIES[e.type], v = R.ease.get('e' + e.id) || e, k = clamp(e.t / T.wind, 0, 1);
@@ -767,6 +778,7 @@ function drawEnemyTelegraph(ctx, e) {
     ctx.restore();
   } else if (e.type === 'shield') {
     tele(ctx, k, T.wind - e.t, s => wedge(ctx, v.x, v.y, e.a, (T.reach + 16) * s, T.swing));
+  } else if (e.type === 'bell') { tempRing(ctx, v.x, v.y, T.ring * k, 0.25 + 0.5 * k);
   } else if (e.type === 'spitter') {
     teleLine(ctx, k, T.wind - e.t, v.x, v.y, e.a, 700);
   }
@@ -804,6 +816,7 @@ const ELITE_TELE = {
     tele(ctx, k, T.aimT - e.t, teleRect(ctx, L, e.r));
     ctx.restore();
   },
+  brood(ctx, e, v, T) { if (e.st === 'aim' && !(e.stun > 0)) teleLine(ctx, clamp(e.t / T.spitWind, 0, 1), T.spitWind - e.t, v.x, v.y, e.a, 600); },
   egg(ctx, e, v, T) {   // 快孵出來：地上一圈越來越亮
     const k = clamp(e.t / T.hatch, 0, 1); if (k < 0.5) return;
     ctx.strokeStyle = `rgba(182,255,92,${(k - 0.5) * 1.4})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(v.x, v.y, e.r + 10, (e.r + 10) * CFG.VIEW.tilt, 0, 0, 7); ctx.stroke();
@@ -1428,6 +1441,10 @@ const MON_LOOK = {
   shield: { size: 1.14, body: '#e3d9c6', dark: '#8f8470', eye: '#7fd8c0' },   // 骷髏盾兵
   spitter: { size: 1.6, body: '#8c9c56', dark: '#4a5a2a', eye: '#ffd84d' },   // 吐酸蟲：立起來的幼蟲，背上一包酸
   bomber: { size: 1.6, body: '#8f9a7a', dark: '#4a553c', eye: '#ff4a3d' },    // 爆屍：脹起來的屍體
+  // 這三隻先借別隻的身體改顏色（char_art.js），等遊戲視覺的圖
+  bell: { size: 1.35, body: '#e3d9c6', dark: '#8f8470', eye: '#ffd75a' },
+  slug: { size: 1.7, body: '#8fa84a', dark: '#4a5a2a', eye: '#d8ec8a' },
+  spike: { size: 1, body: '#6a4a5a', dark: '#2e1e28', eye: '#ff6a5a' },
   leaper: { size: 1, body: '#5e4a5c', dark: '#3a2c38', eye: '#ff3d5c' },   // 墓穴蜘蛛
   lich: { size: 1.55, body: '#3c2a52', dark: '#22182e', eye: '#d6a8ff' },     // 屍巫：紫袍、骷髏臉、法杖
   butcher: { size: 1.21, body: '#b88a78', dark: '#6a4a40', eye: '#ffcf4a' },   // 縫屍屠夫：縫起來的大塊頭、圍裙、肉鉤
@@ -1535,6 +1552,7 @@ function drawEnemyStatus(ctx, e) {
     ctx.fillStyle = '#2a0a12'; ctx.fillRect(v.x - e.r, top + 4, e.r * 2, 4);
     ctx.fillStyle = '#ff5470'; ctx.fillRect(v.x - e.r, top + 4, e.r * 2 * clamp(e.hp / e.maxhp, 0, 1), 4);
   }
+  if (e.armor > 0) { ctx.fillStyle = '#2a200a'; ctx.fillRect(v.x - e.r, top - 1, e.r * 2, 4); ctx.fillStyle = '#ffd24a'; ctx.fillRect(v.x - e.r, top - 1, e.r * 2 * clamp(e.armor / (e.maxhp * CFG.ARMOR.part), 0, 1), 4); }   // 甲（暫時的圖）
   const tags = [];
   if (e.poison > 0) tags.push(['毒' + e.poison, STATUS_C.poison]);
   if (e.chill > 0 && !(e.frozen > 0)) tags.push(['冰' + e.chill, STATUS_C.chill]);   // 暈、凍住由破綻記號表示

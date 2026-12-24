@@ -120,6 +120,11 @@ check(e1.vulnBy === 2 && (e1.played.heavy || 0) > 0, `隊友的重斬：易傷�
   const f1 = await mate.evaluate(() => ({ stun: enemyById(778).stun, hit: window.__firm }));
   check(f0.firm > 0 && !(f0.stun > 0) && f0.seen && f0.hit === 0 && !(f1.stun > 0) && f1.hit === 1, `站穩：隊友那邊也畫記號、擋掉暈那一下也閃：${JSON.stringify(f0)}／${JSON.stringify(f1)}`);
   await host.evaluate(() => { W.enemies = W.enemies.filter(e => e.id !== 778); }); await wait(200); }
+// 甲、骨鈴的圈、地上的酸：隊友那邊看得到；隊友站在酸上：扣血、不給無敵
+{ await host.evaluate(() => { const at = inRoom(fightRoom(), 860, 450), e = spawnEnemy('charger', at.x, at.y), q = playerBySlot(2); Object.assign(e, { hp: 1e5, maxhp: 1e5, spawnT: 0, id: 779, armor: 500, ward: 9, stun: 9 }); window.__hp2 = q.hp; q.inv = 0; W.acids.push({ id: nid(), x: q.x, y: q.y, r: 22, t: 0, life: 4, dmg: 4, src: 779, by: 'slug' }); });
+  await wait(300); const f = await mate.evaluate(() => { const e = enemyById(779); return { armor: e.armor, ward: e.ward > 0, acid: W.acids.length }; }), h = await host.evaluate(() => ({ lost: window.__hp2 - playerBySlot(2).hp, inv: playerBySlot(2).inv }));
+  check(f.armor === 500 && f.ward && f.acid === 1 && h.lost > 0 && !(h.inv > 0), `甲、骨鈴的圈、酸：隊友那邊都有，踩到酸扣血：${JSON.stringify(f)}／${JSON.stringify(h)}`);
+  await host.evaluate(() => { W.enemies = W.enemies.filter(e => e.id !== 779); W.acids = []; playerBySlot(2).hp = window.__hp2; playerBySlot(2).inv = 99; }); await wait(200); }
 // 鈍器：房主（盾）打重擊，隊友那邊畫得出盾的揮擊、鈍器的打中和怪腳下的地裂（都算隊友的、畫淡）；怪離房主近，才會算成房主的武器
 {
   const keep = await host.evaluate(() => { const d = Run.decks[1]; Run.decks[1] = [makeCard('shove')]; Run.changed(); const e = Object.assign(enemyById(777), inRoom(fightRoom(), 860, 600)); e.hp = 3000; Object.assign(playerBySlot(1), inRoom(fightRoom(), 800, 600)); window.__deck1 = d; return d.length; });

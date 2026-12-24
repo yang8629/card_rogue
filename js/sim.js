@@ -6,7 +6,7 @@
 
 const W = {
   mode: 'idle',      // 'fight'（在房間裡，打仗或整理）| 'end'
-  t: 0, players: [], enemies: [], boss: null, eb: [], lobs: [], jobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [],
+  t: 0, players: [], enemies: [], boss: null, eb: [], lobs: [], jobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], acids: [], packAt: {},
   waveT: 0, started: false, pending: [], hpMul: 1, nextId: 1, stats: {}, result: null,
   dummies: [],       // 練習木樁（起點房間；不在 enemies：不鎖門、不給經驗、電腦玩家不理）
   room: null,        // 正在打架（走流程）的房間；同時只有一間。怪、子彈、預兆都屬於這間
@@ -23,7 +23,7 @@ const A = CFG.ARENA, S = CFG.STATUS;
 
 function worldStart(roster, train) {   // train：訓練場（train.js），不蓋一層地圖
   const n = roster.length;
-  Object.assign(W, { mode: 'fight', t: 0, enemies: [], boss: null, eb: [], lobs: [], jobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], nextId: 1, result: null, hpMul: byCount(CFG.HP_N, n), pending: [], room: null, stepOn: false, stepT: 0 });
+  Object.assign(W, { mode: 'fight', t: 0, enemies: [], boss: null, eb: [], lobs: [], jobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], acids: [], nextId: 1, result: null, hpMul: byCount(CFG.HP_N, n), pending: [], room: null, stepOn: false, stepT: 0 });
   W.players = roster.map((r, i) => {
     const ch = CHARS[r.char] ? r.char : 'blade', C = CHARS[ch];
     return {
@@ -68,7 +68,7 @@ function shieldBlocks(e, from) {
 function hitEnemy(e, base, slot, mods = {}) {
   if (!e || e.dead || e.hp <= 0) return 0;
   const P = playerBySlot(slot), st = e.dummy ? null : W.stats[slot], boss = e === W.boss;   // 木樁不算進任何統計，只算它自己的每秒傷害
-  if (!mods.ignoreShield && shieldBlocks(e, mods.from)) {
+  if (!mods.ignoreShield && shieldBlocks(e, mods.from) && !(mods.breakShield && braced(e))) {   // 有甲的盾兵：破盾撬不開，直接打在甲上
     emitFx({ k: 'block', e: e.id, s: slot || undefined, x: Math.round(e.x + Math.cos(e.a) * e.r), y: Math.round(e.y + Math.sin(e.a) * e.r) });
     if (mods.breakShield) { e.stun = mods.stun || 1; e.st = 'move'; e.t = 0; emitFx({ k: 'guardbreak', e: e.id, x: Math.round(e.x), y: Math.round(e.y) }); }
     return 0;
@@ -76,15 +76,24 @@ function hitEnemy(e, base, slot, mods = {}) {
   const str = P && P.str > 0 && !mods.noStr ? P.str : 0;
   const vul = e.vuln > 0 ? S.vuln.mul : 1, open = e.open > 0 ? ENEMIES[e.type].openMul : 1;   // open：巨角甲蟲撞牆殼打開
   const gap = base > 0 && !mods.shared ? critGap(e, slot, mods.grp) : null, crit = gap ? CFG.CRIT.mul : 1;   // 波及（帶電分出去、碎冰）不算「被打到那一下」
-  const dmg = (base + str * S.str.per) * vul * open * crit;
+  const T = ENEMIES[e.type], ball = curled(e), fresh = !!slot && !mods.shared && (!mods.grp || mods.grp !== e.lastGrp);   // fresh：黃的一組、波及不重複算（刺甲蟲數被打幾下）
+  const dmg = (base + str * S.str.per) * vul * open * crit * (ball ? T.curlMul : 1);
+  let lost = dmg;
   if (dmg > 0) {
-    e.hp -= dmg; e.flash = 0.1; e.taken = (e.taken || 0) + dmg;
+    const arm0 = e.armor || 0; lost = wearDown(e, dmg, mods.stun || mods.kb || mods.wallStun || mods.breakShield);
+    const shown = lost + arm0 - (e.armor || 0);
+    e.flash = 0.1; e.taken = (e.taken || 0) + dmg;
+    if (fresh) {
+      e.lastGrp = mods.grp;
+      if (T && T.curlN) (e.hitAt = (e.hitAt || []).filter(q => W.t - q < T.curlIn)).push(W.t);
+      if (ball) hurtPlayer(P, T.thorn, e, undefined, 1);
+    }
     if (st) { st.dmg += dmg; critStat(st, dmg, gap); }
     // 隊友加成：別人上的易傷、別人給的力量，多打出來的那部分記在他名下（slot 0＝不是玩家打的，例如爆屍炸到別的蟲，不算幫誰）
     if (e.dummy) dummyHit(e, slot, dmg, mods.from, mods.fin && 'fin');
     else if (vul > 1 && slot && e.vulnBy && e.vulnBy !== slot && W.stats[e.vulnBy]) W.stats[e.vulnBy].assist += dmg - dmg / vul;
     if (str && !e.dummy && P.strBy && P.strBy !== slot && W.stats[P.strBy]) W.stats[P.strBy].assist += str * S.str.per * vul;
-    emitFx({ k: 'num', id: e.id, x: Math.round(e.x + rand(-10, 10)), y: Math.round(e.y - e.r), v: Math.round(dmg), c: vul > 1 ? '#ffb14a' : '#ffffff', big: mods.heavy || mods.big ? 1 : 0, g: mods.grp ? 1 : 0, cr: gap ? 1 : 0, fin: mods.fin, fl: mods.fin === 'R' || mods.finLast ? 1 : undefined });   // g：黃的一組（畫面合成一個數字、加底線）；fin 哪色的收尾、fl 砸或衝的最後一隻（數字再大一級）
+    emitFx({ k: 'num', id: e.id, x: Math.round(e.x + rand(-10, 10)), y: Math.round(e.y - e.r), v: Math.round(shown), c: vul > 1 ? '#ffb14a' : '#ffffff', big: mods.heavy || mods.big ? 1 : 0, g: mods.grp ? 1 : 0, cr: gap ? 1 : 0, fin: mods.fin, fl: mods.fin === 'R' || mods.finLast ? 1 : undefined });   // g：黃的一組（畫面合成一個數字、加底線）；fin 哪色的收尾、fl 砸或衝的最後一隻（數字再大一級）
   }
   if (mods.release && !mods.shared && RELEASE[mods.release].has(e)) RELEASE[mods.release].go(e, dmg, slot);
   if (mods.vuln) { e.vuln = Math.max(e.vuln, mods.vuln); e.vulnBy = slot; if (st) st.status.vuln++; }
@@ -104,7 +113,7 @@ function hitEnemy(e, base, slot, mods = {}) {
     const C = S.chill;
     e.chill = Math.min(C.max, (e.chill || 0) + mods.chill); e.chillT = 0;
     if (st) st.status.chill += mods.chill;
-    if (!boss && e.chill >= C.max) { e.chill = 0; if (stagger(e, C.freeze, 1)) { e.frozen = C.freeze; emitFx({ k: 'freeze', x: Math.round(e.x), y: Math.round(e.y) }); } }
+    if (!boss && e.chill >= C.max && !braced(e)) { e.chill = 0; if (stagger(e, C.freeze, 1)) { e.frozen = C.freeze; emitFx({ k: 'freeze', x: Math.round(e.x), y: Math.round(e.y) }); } }   // 有甲凍不住：層數留著，甲破了再疊一下就凍
   }
   if (!boss) {
     if (mods.stun) stagger(e, mods.stun, mods.fin || mods.free);
@@ -112,7 +121,19 @@ function hitEnemy(e, base, slot, mods = {}) {
     if (mods.wallDmg || mods.wallStun) e.slam = { t: CFG.CARD.slamT, by: slot, dmg: mods.wallDmg || 0, stun: mods.wallStun, pile: mods.pile, free: mods.fin };
   }
   checkDeath(e);
-  return dmg;
+  return lost;   // 扣到血的（打在甲上的不算）
+}
+// 站得住：有甲、或被骨鈴罩著，暈不了、推不動、拉不動
+const braced = e => e.armor > 0 || e.ward > 0;
+// 扣血：先扣甲（brk：會暈、會推的招打甲 ×breakMul），打破暈一下；回傳扣到多少血
+function wearDown(e, dmg, brk) {
+  const K = CFG.ARMOR, k = brk ? K.breakMul : 1, off = Math.min(e.armor || 0, dmg * k), left = dmg - off / k;
+  e.hp -= left;
+  if (off > 0) {
+    e.armor -= off;
+    if (e.armor < 0.01) { Object.assign(e, { armor: 0, stun: Math.max(e.stun, K.stun), st: 'move', t: 0 }); if (isElite(e)) e.firm = K.stun + CFG.FIRM.keep; emitFx({ k: 'armorbreak', id: e.id, x: Math.round(e.x), y: Math.round(e.y) }); }
+  }
+  return left;
 }
 // 一個破綻每人只爆 perOpen 下（打完就要等下一個破綻：大招排到破綻上才划算）；同一下（grp）算一下。記號照畫（隊友還能用）
 function critGap(e, slot, grp) {
@@ -136,6 +157,7 @@ const SPLASH = { shared: 1, noStr: 1, ignoreShield: 1 };
 //   牠自己造成的暈（甲蟲撞牆、屍巫唸咒被打斷）、掘墓人撬翻直接寫 e.stun，不走這裡
 const isElite = e => !!(ENEMIES[e.type] && ENEMIES[e.type].elite);
 function stagger(e, sec, free) {
+  if (braced(e)) { firmFx(e); return false; }
   if (isElite(e)) {
     if (sec < CFG.FIRM.min) return false;
     if (e.firm > 0) { firmFx(e); return false; }
@@ -150,6 +172,7 @@ function firmFx(e) { if (e.stun > 0 || W.t - (e.firmAt == null ? -9 : e.firmAt) 
 const firmKb = e => (e.firm > 0 && !(e.stun > 0) ? CFG.FIRM.kb : 1);
 // 擊退：從 from 往外推（kbA：照這個方向推）
 function knockBack(e, kb0, from, kbA) {
+  if (braced(e)) { firmFx(e); return; }
   if (firmKb(e) < 1 && Math.abs(kb0) >= CFG.FIRM.show) firmFx(e);
   const kb = kb0 * firmKb(e), a = kbA != null ? kbA : angTo(from, e); e.kx += Math.cos(a) * kb; e.ky += Math.sin(a) * kb;
 }
@@ -206,6 +229,7 @@ function slamGo(e, s, other, wall) {
 // 飛出去：撞到牆、別隻怪兩邊都受傷（擊飛強化、右鍵落地後）；slam 照 slamCheck
 function launchFoe(e, a, slam) {
   const B = CFG.BOOST;
+  if (braced(e)) { hitEnemy(e, slam.dmg, slam.by, { stun: B.slamStun, heavy: 1, ignoreShield: 1 }); return; }   // 推不動：跟王一樣直接吃那一下
   stagger(e, B.flyStun);
   const v = B.flyV * firmKb(e);
   e.kx = Math.cos(a) * v; e.ky = Math.sin(a) * v; e.pull = null;
@@ -269,7 +293,7 @@ function rmbSmash(p, R0, e, P, other, wall, a, pin) {
   };
   beat(1, 0);
   for (let i = 1; i <= B.again; i++) job(K.hop * i, () => beat(K.again, i));
-  if (B.again && !pin) e.stun = Math.max(e.stun, K.hop * B.again + 0.3);
+  if (B.again && !pin && !braced(e)) e.stun = Math.max(e.stun, K.hop * B.again + 0.3);
   job(K.hop * B.again + (B.quake ? K.quakeT : 0) + 0.001, () => {
     if (pin) { if (B.fly) hit(e, dmg * B.fly, 0); return; }
     if (B.fly && live(e)) { let b = a; if (wall && wall.x) b = Math.PI - b; if (wall && wall.y) b = -b; launchFoe(e, b, { by: slot, dmg: Math.round(dmg * B.fly), go: 1, got: first.map(o => o.id), grp, chain: R0.chainUp }); }
@@ -291,10 +315,11 @@ const rmbCd = p => rmbDef(p).cd * (passiveOf(p).cdMul || 1);   // 右鍵真正�
 // 怪和王的名字：foeKind 給代號（事件、統計記的），foeName 換成名字
 const foeKind = e => (e ? (e.type === 'boss' ? e.kind : e.type) : undefined), foeName = k => (ENEMIES[k] || BOSSES[k] || {}).name || (k === 'dummy' ? '假人' : '');
 // by：誰打的（怪的代號）；怪可能已經死了（爆屍、飛出去的子彈），所以預兆、子彈自己記著
-function hurtPlayer(p, dmg, src, by = foeKind(src)) {
+// dot：地上的酸、刺球反彈：只扣血，不給被打後的無敵、不打斷集氣、架勢不反擊
+function hurtPlayer(p, dmg, src, by = foeKind(src), dot = 0) {
   if (!p || p.down || p.gone) return false;
   // 架勢（出招方式）：擺架勢時被打到 → 不扣血、馬上反擊（房主這邊的角色直接改；隊友的角色由他的電腦收到 counter 事件再做，OWN_FX）
-  if (p.stance) {
+  if (p.stance && !dot) {
     if (p.act && p.act.kind === 'stance') p.act.hit = 1;
     if (!(W.t - (p.cntT || -9) < 0.5)) { p.cntT = W.t; emitFx({ k: 'counter', s: p.slot, x: Math.round(p.x), y: Math.round(p.y) }); }
     return false;
@@ -310,11 +335,11 @@ function hurtPlayer(p, dmg, src, by = foeKind(src)) {
   dmg *= haste(relicStats(p.slot).def);   // 骨甲（遺物）：×100/(100+防禦)
   const absorbed = Math.min(p.armor, dmg);
   p.armor -= absorbed; dmg -= absorbed;
-  p.hp -= dmg; p.inv = CFG.PLAYER.hitInv;
+  p.hp -= dmg; if (!dot) p.inv = CFG.PLAYER.hitInv;
   if (Run.train) p.hp = Math.max(1, p.hp);   // 訓練場不會死
   W.stats[p.slot].taken += dmg;
-  emitFx({ k: 'hurt', s: p.slot, x: Math.round(p.x), y: Math.round(p.y), v: Math.round(dmg), arm: absorbed > 0 ? 1 : 0, by, e: src ? src.id : undefined });
-  onMyHurt(p);   // 隊友的角色：他的電腦收到 hurt 事件再做一次（OWN_FX）
+  emitFx({ k: 'hurt', s: p.slot, x: Math.round(p.x), y: Math.round(p.y), v: Math.round(dmg), arm: absorbed > 0 ? 1 : 0, by, e: src ? src.id : undefined, dot: dot || undefined });
+  if (!dot) onMyHurt(p);   // 隊友的角色：他的電腦收到 hurt 事件再做一次（OWN_FX）
   if (p.hp <= 0) {
     p.hp = 0; p.down = true; p.rev = 0; p.act = null; W.stats[p.slot].downs++; W.stats[p.slot].downBy = by;
     emitFx({ k: 'down', s: p.slot, x: Math.round(p.x), y: Math.round(p.y) });
@@ -602,7 +627,7 @@ const ACT_APPLY = {
     if (!R0 || R0.kind !== 'scoop' || !e || e.dead || e.held || dist(e, p) > R0.reach + e.r + p.r + 60) return;
     p.hold = e.id;
     if (R0.bst && R0.bst.guard) p.armor = Math.min(S.armor.max, p.armor + R0.bst.guard);   // 護身（強化）
-    e.held = { by: p.slot, t: 0, life: R0.hold + 0.5, pin: e === W.boss || ENEMIES[e.type].elite ? 1 : 0 };   // 王、精英拿不起來：插進去撬
+    e.held = { by: p.slot, t: 0, life: R0.hold + 0.5, pin: e === W.boss || isElite(e) || braced(e) ? 1 : 0 };   // 王、精英、有甲或被骨鈴罩著的拿不起來：插進去撬
     if (e.held.pin) return;
     e.kx = e.ky = 0; e.slam = null;
     hitEnemy(e, R0.dmg, p.slot, { ignoreShield: 1, stun: R0.hold + 0.5 });
@@ -620,7 +645,7 @@ const ACT_APPLY = {
       rmbSmash(p, R0, e, { x: e.x, y: e.y }, null, null, a, 1);
       if (R0.flipUp && !(p.flipAt > W.t)) {   // 撬翻（右鍵升級）：王停住
         const K = CFG.BOOST; p.flipAt = W.t + K.flipCd;
-        if (e === W.boss) e.stopT = K.flipT; else e.stun = Math.max(e.stun, K.flipT);
+        if (e === W.boss) e.stopT = K.flipT; else if (braced(e)) firmFx(e); else e.stun = Math.max(e.stun, K.flipT);
         emitFx({ k: 'stop', x: Math.round(e.x), y: Math.round(e.y) });
       }
       return;
@@ -769,7 +794,7 @@ const OWN_FX = {
     if (!at) return;
     [p.x, p.y] = at; p.act = null; p.later = []; p.kx = p.ky = 0; p.inv = Math.max(p.inv, 1); p.askT = 1; p.chain = 0; p.nock = 0; p.load = 0;
   },
-  hurt(p, ev) { if (ev.s === p.slot) onMyHurt(p); },
+  hurt(p, ev) { if (ev.s === p.slot && !ev.dot) onMyHurt(p); },
   reap(p, ev) { if (ev.s === p.slot) p.cd = 0; },
   counter(p, ev) { if (ev.s === p.slot && p.act && p.act.kind === 'stance') p.act.hit = 1; },
   // 隊友給我的東西裡，在我自己電腦算的（連擊）
@@ -1040,7 +1065,7 @@ function recastRmb(p, mx, my) {
 }
 function rollAct(p, R0, mx, my, key) { rushAct(p, 'roll', R0, Math.hypot(mx, my) > 0.1 ? Math.atan2(my, mx) : p.aim + Math.PI, R0.dist, R0.dur, null, key); }
 // 鏟起這隻（右鍵、掘墓人藍收尾）
-function grabFoe(p, R0, e, key) { p.recast = { t: R0.hold, hold0: R0.hold, rm: p.room, scoop: e.id, boss: e === W.boss ? 1 : 0, key }; report(p, { k: 'scoop', key, id: e.id }); }
+function grabFoe(p, R0, e, key) { p.recast = { t: R0.hold, hold0: R0.hold, rm: p.room, scoop: e.id, boss: e === W.boss || braced(e) ? 1 : 0, key }; report(p, { k: 'scoop', key, id: e.id }); }
 // 每種右鍵怎麼出手（自己電腦）；ok：現在能不能放（不能放就不進冷卻）
 const RMB_START = {
   dashslash: { go(p, R0, a, mx, my, key) { rushAct(p, 'dashslash', R0, a, R0.dist, R0.dur, null, key); } },
@@ -1254,9 +1279,11 @@ function worldUpdate(dt) {
   updateStatuses(dt);
   for (const e of W.enemies) if (!e.dead) {
     e.bumped = false; e.air = false; const back = { x: e.x, y: e.y };
-    if (e.held) holdStep(e, dt); else if (e.buried > 0) buriedStep(e, dt); else updateEnemy(e, dt);
+    const act = e.held ? e.held.pin && braced(e) : !(e.buried > 0);   // 鏟子插著也站得住的：照樣動
+    if (e.held) holdStep(e, dt); else if (e.buried > 0) buriedStep(e, dt);
+    if (act) updateEnemy(e, dt);
     e.x += e.kx * dt; e.y += e.ky * dt; const k = decay(0.01, dt); e.kx *= k; e.ky *= k;
-    if (e.pull) pullStep(e, dt);
+    if (e.pull) { if (braced(e)) e.pull = null; else pullStep(e, dt); }
     if (!e.air) {   // 在空中（跳躍）飛過石頭、柱子不算撞到：落點出招前就夾在地板上了
       const c = clampTo(fightRoom(), e.x, e.y, e.r, back), wall = (c.x !== e.x || c.y !== e.y) && { x: c.x !== e.x, y: c.y !== e.y };
       e.x = c.x; e.y = c.y;
@@ -1272,6 +1299,7 @@ function worldUpdate(dt) {
   W.enemies = W.enemies.filter(e => !e.dead);
   updateLobs(dt);
   updateZones(dt);
+  updateAcids(dt);
   for (const q of W.pits) q.t += dt;
   W.pits = W.pits.filter(q => q.t < q.life);
   updateOrbs(dt);
@@ -1355,7 +1383,7 @@ function holdStep(e, dt) {
 function updateStatuses(dt) {
   for (const e of (W.boss ? W.enemies.concat(W.boss) : W.enemies).concat(W.dummies)) if (e.critUsed && !gapOf(e)) e.critUsed = null;   // 破綻結束：下一個重新算（王鑽在地下不在 allEnemies，也要清）
   for (const e of allEnemies().concat(W.dummies)) {
-    e.vuln = Math.max(0, e.vuln - dt); e.weak = Math.max(0, e.weak - dt); e.taunt = Math.max(0, e.taunt - dt); e.firm = Math.max(0, (e.firm || 0) - dt); e.rest = e.stun > 0 ? CFG.CARD.stunRest : Math.max(0, (e.rest || 0) - dt);
+    e.vuln = Math.max(0, e.vuln - dt); e.weak = Math.max(0, e.weak - dt); e.taunt = Math.max(0, e.taunt - dt); e.firm = Math.max(0, (e.firm || 0) - dt); e.ward = Math.max(0, (e.ward || 0) - dt); e.rest = e.stun > 0 ? CFG.CARD.stunRest : Math.max(0, (e.rest || 0) - dt);
     e.frozen = Math.max(0, (e.frozen || 0) - dt); e.shock = Math.max(0, (e.shock || 0) - dt);
     if (e.chill > 0 && (e.chillT = (e.chillT || 0) + dt) > S.chill.keep) e.chill = 0;
     e.flash = Math.max(0, (e.flash || 0) - dt);
@@ -1364,7 +1392,7 @@ function updateStatuses(dt) {
       if (e.poisonT >= S.poison.every) {
         e.poisonT = 0;
         const vul = e.vuln > 0 ? S.vuln.mul : 1, dmg = e.poison * vul, by = e.poisonBy;
-        e.hp -= dmg;
+        if (e.dummy) e.hp -= dmg; else wearDown(e, curled(e) ? dmg * ENEMIES[e.type].curlMul : dmg);
         if (e.dummy) dummyHit(e, by, dmg, null, 'poison');
         else if (W.stats[by]) { W.stats[by].dmg += dmg; W.stats[by].poison += dmg; critStat(W.stats[by], dmg, null); }
         if (vul > 1 && !e.dummy && e.vulnBy && e.vulnBy !== by && W.stats[e.vulnBy]) W.stats[e.vulnBy].assist += dmg - dmg / vul;

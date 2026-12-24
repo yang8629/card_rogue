@@ -53,7 +53,7 @@ function shotDraw(e) {
 // 甲蟲衝、蜘蛛跳：塵和殘影（記在 Feel.of(e)，怪沒了跟著清）。leapUp 蜘蛛跳多高（畫面，像素圖外框 JUMP 要夠大）
 const MOB_FX = { leapUp: 62, col: '#3a2c30' };
 function mobFx(e, v, spr, face, lift, dt) {   // 換段落的那一刻放一次；衝的時候一路放
-  if (!MOB_ACT[e.type]) return;
+  if (!MOB_ACT[e.type] || ENEMIES[e.type].curlMul) return;   // 縮成球的不是衝，沒有塵土、殘影
   const o = Feel.of(e), big = !!ENEMIES[e.type].elite, was = o.act, bx = v.x - Math.cos(e.a) * e.r, by = v.y - Math.sin(e.a) * e.r; o.act = e.st; o.actK = (o.actK || 0) - dt;
   if (e.st === 'wind' && e.t > 0.12 && o.actK <= 0) { o.actK = big ? 0.06 : 0.09; Feel.puff(bx, by + 2, big ? 4 : 2, big ? 9 : 5); }
   if (e.st === 'act' && was === 'wind') { if (big) PFX.add('kick', bx, by); for (const k of [0.6, 1.2]) Feel.puff(bx, by, big ? 14 : 8, e.r * k); }

@@ -67,6 +67,7 @@ function makeBots(G, opt = {}) {
       if (!v) { const sp = Math.hypot(b.vx, b.vy), a = Math.atan2(b.vy, b.vx); let d = 0; while (d < 700 && F.floorAt(b.x + Math.cos(a) * d, b.y + Math.sin(a) * d)) d += 20; const from = b.from && W.enemies.find(e => e.id === b.from); born.set(b, v = { at: now, end: now + d / sp, id: 'b' + now.toFixed(2), mk: from && winds.has(from) ? windOf(from) : null }); }   // 同一批子彈算同一次反應
       add({ k: 'm', id: v.id, mk: v.mk, x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: b.r + R * 0.8 + 5, t0: 0, t1: Math.min(b.life, v.end - now), dmg: b.dmg, at: v.at, bul: 1 });
     }
+    for (const c of W.acids) add({ k: 'm', id: 'ac' + c.id, x: c.x, y: c.y, vx: 0, vy: 0, r: c.r + R * 0.5 + 4, t0: 0, t1: c.life - c.t, dmg: c.dmg, at: now - c.t, w: 0.6 });   // 地上的酸：繞開，不為了它衝刺
     for (const e of G.allEnemies()) {
       if (e === W.boss || e.stun > 0 || (e.held && !e.held.pin)) continue;
       const T = ENEMIES[e.type], at = now - e.t, id = e.id + ':' + at.toFixed(1), body = e.r + R + 5, mk = ['wind', 'aim', 'slash'].includes(e.st) ? windOf(e, at) : winds.has(e) ? windOf(e) : null;
@@ -87,6 +88,7 @@ function makeBots(G, opt = {}) {
         else if (e.st === 'hook' && e.tx) hook({ x: e.tx, y: e.ty }, 0, { mk, at: -9, los: 1 });
         else if (e.st === 'slash') add({ k: 'f', id, mk, x: e.x, y: e.y, R: T.slashR + R + 8, a: e.a, half: T.swing / 2 + 0.1, turn: 0, T: T.slashWind - e.t, dmg: T.slash, at });
       }
+      if (T.ai === 'brood' && e.st === 'aim') for (let i = 0; i < T.spitN; i++) fly(e, e.a + (i - (T.spitN - 1) / 2) * T.spitGap, T.bulletSpeed, 7 + R * 0.8 + 5, T.spitWind - e.t, 9, T.spitDmg, at, { id: id + i, mk, w: e.t >= T.spitWind * 0.7 ? 1 : 0.35, bul: 1 });
       if ((T.ai === 'hook' || T.ai === 'brood') && e.st === 'move' && e.cd < 0.3) fly(e, 0, 0, body + 3, Math.max(0, e.cd), 1, T.dmg, -9, { w: 0.6 });   // 碰到就痛的精英
     }
     const b = W.boss;
@@ -189,9 +191,11 @@ function makeBots(G, opt = {}) {
   const ahead = (e, t) => { const v = vOf(e); return { x: e.x + v.vx * t, y: e.y + v.vy * t, r: e.r }; };
   // 盾擋得住這一刀嗎（把牠轉過來的時間也算進去）
   const shielded = (p, e, n) => e.type === 'shield' && !(e.stun > 0) && !n.pierce && Math.abs(angDiff(e.a, angTo(e, p))) < ENEMIES.shield.arc / 2 + (e.st === 'move' ? ENEMIES.shield.turn : ENEMIES.shield.atkTurn) * n.hitAt;
+  const balled = e => !!ENEMIES[e.type]?.curlMul && !(e.stun > 0) && (e.st === 'wind' || e.st === 'act');   // 刺甲蟲縮成球：停手等牠張開
   // 現在出手，打中的那一刻打得到這隻嗎；ext：蓄力先開始蓄，算蓄滿時
   function canHit(p, e, n, far) {
     if (n.only) return true;
+    if (balled(e)) return false;
     const lead = n.hitAt + (n.hold || 0) + (n.stance ? 0.4 : 0) + (n.lob ? n.fly : 0), v = vOf(e), d0 = dist(e, p);
     if (Math.hypot(v.vx, v.vy) > 300) return false;   // 正在衝的：打到的時候早就不在那裡了
     if (n.hold && d0 - e.r > n.reach + 40) return false;
@@ -210,6 +214,8 @@ function makeBots(G, opt = {}) {
       if ((far || n.seg) && !open(p, e, n)) v += 200;
       if (shielded(p, e, n)) v += 120;
       if (e.type === 'lich' && e.st === 'wind') v -= 300;
+      if (e.type === 'bell') v -= 150;   // 骨鈴祭司先打
+      if (balled(e)) v += 250;
       if (e.id === b.tgt) v -= 40;
       if (v < bv) { bv = v; best = e; }
     }

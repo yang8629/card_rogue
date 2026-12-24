@@ -54,7 +54,7 @@ function attach(G) {
     for (const e of G.allEnemies()) if (e.poison > 0 && e.poisonT + dt >= G.CFG.STATUS.poison.every && e.vuln - dt > 0 && e.vulnBy && e.vulnBy !== e.poisonBy) { const p = bySlot(e.poisonBy); if (p) rec(p).recv += e.poison * (G.CFG.STATUS.vuln.mul - 1); }
     return o(dt);
   });
-  wrap('hurtPlayer', o => function (p, dmg, src) { const r = o(p, dmg, src); if (r && p) { const R = rec(p); R.hurt++; if (W.t - (p.__dashT == null ? -9 : p.__dashT) < 0.6) { R.dashHurt++; p.__dashT = -9; } } return r; });
+  wrap('hurtPlayer', o => function (p, dmg, src, by, dot) { const r = o(p, dmg, src, by, dot); if (r && p) { const R = rec(p); R.hurt++; if (W.t - (p.__dashT == null ? -9 : p.__dashT) < 0.6) { R.dashHurt++; p.__dashT = -9; } } return r; });
   // 右鍵：冷卻好了到按下去等了多久（打架中才算）；再按一次的（衝回去、連滾、拋）不算
   wrap('startRmb', o => function (p, mx, my) { const again = !!p.recast, cd0 = p.cd; o(p, mx, my); if (!again && p.cd > cd0 && inFight(p)) { const R = rec(p); R.rmb++; R.wait += p.__rdy || 0; p.__rdy = 0;
     const held = p.recast && p.recast.scoop && G.allEnemies().find(e => e.id === p.recast.scoop);

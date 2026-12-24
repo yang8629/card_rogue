@@ -109,6 +109,7 @@ const skull = (q, C, x, y, s, k, eye, L) => {   // 骷髏頭：s 半寬
 const MOB_ACT = {
   charger: e => (e.st === 'wind' ? 'brace' : e.st === 'act' ? 'dash' : ''),
   horn: e => (e.st === 'wind' ? 'brace' : e.st === 'act' ? 'dash' : ''),
+  spike: e => (e.st === 'wind' || e.st === 'act' ? 'ball' : ''),
   leaper: (e, T) => (e.st === 'wind' ? (e.t > 0.12 ? 'coil' : '') : e.st === 'act' ? (e.t < 0.09 ? 'launch' : e.t < T.air * 0.62 ? 'air' : 'dive') : e.st === 'rec' && e.t < 0.28 ? 'land' : ''),
 };
 // 甲蟲的腳：sw 腳尖往後掃幾格、up 離地幾格、cy 身體往下幾格
@@ -147,6 +148,14 @@ const PIX_MON = {
     const legs = (col, o, y0) => { for (let i = 0; i < 4; i++) { const p = i - 1.5, s = k.act ? 0 : Math.round(k.walk * (i % 2 ? 2 : -2)), x = p * 2.6 + 2 + o, X = x + p * kx + sx * 0.3, Y = ky + Math.abs(p) * 1.4 + y0; q.limb([[x, -8 + by, 1.3], [X, Y, 1.3], [x + p * fx + s + sx, y0 + (i > 1 ? fy : hy), 0.6]], C(col)); q.px(X - 1, Y - 1, 2, 1, k.fl ? '#ffffff' : '#8a7086'); } };
     const tail = k.act === 'launch' ? 2 : k.act === 'dive' ? -3 : 0; legs('#2e222e', -2, -2); q.dy = by + tail; q.ell(-7, -10.5, 8.6, 7.4, C('#54404f'), { n: 0.3, tex: (u, v) => (v < -0.6 ? 0.1 : 0) }); const m = k.fl ? '#ffffff' : '#b02c3c'; q.px(-12, -14, 5, 1, m).px(-11, -13, 3, 1, m).px(-10, -12, 1, 2, m).px(-11, -10, 3, 1, m).px(-12, -9, 5, 1, m);
     q.dy = by; q.ell(4, -8.6, 5.4, 4.8, C('#42323f'), { n: 0.2 }); q.dy = 0; legs('#5e485a', 1, 0); q.dy = by; const f = k.act && k.act !== 'land' ? 2 : 0; q.px(8, -5, 1, 3 + f, '#c8b48e').px(6, -5, 1, 2 + f, '#c8b48e'); q.px(3, -11, 1, 1, '#d83a4c').px(5, -12, 1, 1, '#d83a4c'); return [7, -10, 2];
+  },
+  // 三隻新怪暫時借別隻的身體（等遊戲視覺的圖）
+  bell(q, C, k, L) { const e = skel(q, C, k, L, 1.16), y = -22 - (k.wind ? 5 : 0); q.limb([[11, -4, 1], [11, y, 1]], C('#5a4030')); q.ell(11, y - 3, 3.6, 3.6, C('#d8a83c')); q.px(10, y + 1, 2, 2, '#6a4a1a'); return e; },
+  slug(q, C, k, L) { const e = PIX_MON.mite(q, h => C(h === '#cbbd9e' ? '#8fa84a' : '#5c6e2c'), k, L); q.px(12, -13, 1, 5, '#8fa84a').px(9, -13, 1, 5, '#8fa84a'); return e; },
+  spike(q, C, k, L) {   // 縮起來：一顆長刺的球
+    const thorns = (cx, cy, r, n, a0, a1) => { for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * i / (n - 1); q.limb([[cx + Math.cos(a) * r * 0.8, cy + Math.sin(a) * r * 0.8, 1.6], [cx + Math.cos(a) * (r + 6), cy + Math.sin(a) * (r + 6), 0.5]], C('#d8c8a0')); } };
+    if (k.act === 'ball') { thorns(0, -11, 10, 14, 0, Math.PI * 2 * 13 / 14); q.ell(0, -11, 10.5, 10.5, C('#6a4a5a'), { n: 0.2 }); return [5, -12, 2]; }
+    const e = PIX_MON.charger(q, C, k, L); thorns(-3, -9, 10, 7, -Math.PI * 0.95, -Math.PI * 0.15); return e;
   },
   egg(q, C, k) {   // 蟲卵：黏在地上，半透明看得到裡面的蟲越來越大
     const near = clamp(k.age / ENEMIES.egg.hatch, 0, 1), w = near > 0.6 ? Math.round(Math.sin(k.t * (10 + near * 30)) * near * 1.6) : 0; q.ell(0, -1.8, 11, 2.8, C('#6a6440'), { n: 0.5 });
@@ -199,7 +208,7 @@ function skel(q, C, k, L, S) {
   return [e[0], e[1], big ? 2 : 1];
 }
 // 圖是照這個 size 畫的；MON_LOOK.size 改了就照比例放大縮小
-const PIX_SIZE = { mite: 1.44, charger: 1, shield: 1.14, spitter: 1.33, bomber: 1.6, leaper: 1, bones: 1.35, egg: 1.4, lich: 1.55, butcher: 1.21, brood: 1.06, horn: 1 };
+const PIX_SIZE = { mite: 1.44, charger: 1, shield: 1.14, spitter: 1.33, bell: 1.35, slug: 1.7, spike: 1, bomber: 1.6, leaper: 1, bones: 1.35, egg: 1.4, lich: 1.55, butcher: 1.21, brood: 1.06, horn: 1 };
 // 怪的一張圖（kq：動作）；key 不給＝站著那張（pixel_fx.js 拿來當外形）
 function monSprite(type, r, kq, key = `m|${type}|${r}|000000|0|0|0|0`, still = false) {
   const L = MON_LOOK[type], big = ENEMIES[type].elite; let q = null, eye = null;

@@ -119,8 +119,8 @@ const Net = {
 
 // ---------- 快照 ----------
 const r1 = v => Math.round(v), r2 = v => Math.round(v * 100) / 100;
-const packEnemy = e => [e.id, e.type, r1(e.x), r1(e.y), r2(e.a), r1(e.hp), e.maxhp, e.st, r2(e.t), r2(e.stun), r2(e.vuln), r2(e.weak), e.poison, r2(e.spawnT), r2(e.taunt), e.tauntBy || 0, e.held ? [e.held.by, e.held.pin || 0] : 0, r2(e.buried || 0), e.chill || 0, r2(e.frozen || 0), r2(e.shock || 0), r1(e.tx || 0), r1(e.ty || 0), r2(e.open || 0), r2(e.firm || 0)];   // held：鏟子上（王是插著）
-const unpackEnemy = a => ({ id: a[0], type: a[1], x: a[2], y: a[3], a: a[4], hp: a[5], maxhp: a[6], st: a[7], t: a[8], stun: a[9], vuln: a[10], weak: a[11], poison: a[12], spawnT: a[13], taunt: a[14], tauntBy: a[15], held: a[16] ? { by: a[16][0], pin: a[16][1] } : null, buried: a[17] || 0, chill: a[18] || 0, frozen: a[19] || 0, shock: a[20] || 0, tx: a[21] || 0, ty: a[22] || 0, open: a[23] || 0, firm: a[24] || 0, r: a[1] === 'boss' ? 40 : (ENEMIES[a[1]] || CFG.DUMMY).r });
+const packEnemy = e => [e.id, e.type, r1(e.x), r1(e.y), r2(e.a), r1(e.hp), e.maxhp, e.st, r2(e.t), r2(e.stun), r2(e.vuln), r2(e.weak), e.poison, r2(e.spawnT), r2(e.taunt), e.tauntBy || 0, e.held ? [e.held.by, e.held.pin || 0] : 0, r2(e.buried || 0), e.chill || 0, r2(e.frozen || 0), r2(e.shock || 0), r1(e.tx || 0), r1(e.ty || 0), r2(e.open || 0), r2(e.firm || 0), Math.ceil(e.armor || 0), r2(e.ward || 0)];   // held：鏟子上（王是插著）
+const unpackEnemy = a => ({ id: a[0], type: a[1], x: a[2], y: a[3], a: a[4], hp: a[5], maxhp: a[6], st: a[7], t: a[8], stun: a[9], vuln: a[10], weak: a[11], poison: a[12], spawnT: a[13], taunt: a[14], tauntBy: a[15], held: a[16] ? { by: a[16][0], pin: a[16][1] } : null, buried: a[17] || 0, chill: a[18] || 0, frozen: a[19] || 0, shock: a[20] || 0, tx: a[21] || 0, ty: a[22] || 0, open: a[23] || 0, firm: a[24] || 0, armor: a[25] || 0, ward: a[26] || 0, r: a[1] === 'boss' ? 40 : (ENEMIES[a[1]] || CFG.DUMMY).r });
 function packSnap(fx) {
   const b = W.boss;
   return {
@@ -135,6 +135,7 @@ function packSnap(fx) {
     sn: W.stones.map(s => [s.id, r1(s.x), r1(s.y), s.rm, s.r, r2(s.t), s.life]),   // 隊友自己電腦算走路要被擋
     zn: W.zones.map(z => [z.id, r1(z.x), r1(z.y), z.r, r2(z.t), z.life]),   // 聖域：隊友要畫
     pt: W.pits.map(q => [q.id, r1(q.x), r1(q.y), q.r, r2(q.t), q.life]),   // 坑
+    ac: W.acids.map(c => [c.id, r1(c.x), r1(c.y), c.r, r2(c.t), c.life]),   // 地上的酸
     lo: W.lobs.map(o => [o.id, r1(o.x0), r1(o.y0), r1(o.x1), r1(o.y1), r2(o.t), r2(o.dur), o.slot, o.key, r2(o.fz || 0)]),
     tg: W.tele.map(c => [c.id, r1(c.x), r1(c.y), c.r, r2(c.t), c.dur]),
     st: W.mode === 'end' ? W.stats : undefined,
@@ -169,6 +170,7 @@ function applySnap(s) {
   W.stones = (s.sn || []).map(a => ({ id: a[0], x: a[1], y: a[2], rm: a[3], r: a[4], t: a[5], life: a[6] }));
   W.zones = (s.zn || []).map(a => ({ id: a[0], x: a[1], y: a[2], r: a[3], t: a[4], life: a[5] }));
   W.pits = (s.pt || []).map(a => ({ id: a[0], x: a[1], y: a[2], r: a[3], t: a[4], life: a[5] }));
+  W.acids = (s.ac || []).map(a => ({ id: a[0], x: a[1], y: a[2], r: a[3], t: a[4], life: a[5] }));
   W.lobs = (s.lo || []).map(a => ({ id: a[0], x0: a[1], y0: a[2], x1: a[3], y1: a[4], t: a[5], dur: a[6], slot: a[7], key: a[8], fz: +a[9] || 0 }));
   W.tele = s.tg.map(a => ({ id: a[0], x: a[1], y: a[2], r: a[3], t: a[4], dur: a[5] }));
   if (s.st) W.stats = s.st;
@@ -184,7 +186,7 @@ function clientExtrapolate(dt) {
   for (const e of W.eb) { e.x += e.vx * dt; e.y += e.vy * dt; }
   for (const o of W.lobs) o.t = Math.min(o.dur + (o.fz || 0), o.t + dt);
   for (const z of W.zones) z.t = Math.min(z.life, z.t + dt);
-  for (const q of W.pits) q.t = Math.min(q.life, q.t + dt);
+  for (const q of W.pits.concat(W.acids)) q.t = Math.min(q.life, q.t + dt);
   for (const c of W.tele) c.t += dt;
   for (const e of W.enemies) e.t += dt;
   if (W.boss && W.boss.m) W.boss.m.t += dt;
