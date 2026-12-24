@@ -36,9 +36,19 @@ const SETTINGS = [
 ];
 // 角色像素圖：畫布照螢幕點開、每格整數點（不縮放，像素才不糊）；畫布比寬高，高帽子、往上舉的武器才不會頂到上緣
 //   data-foot：腳在畫布下緣往下多少；data-zoom：再放大幾倍；data-bust：小頭像（照 BUST 對齊眼睛裁、不畫武器）
+// 整隻放進格子（圖鑑）：先畫一次量出實際大小（帽子、武器都算），放大到放得下的整數倍（data-max 是上限：同一格換人時身體一樣大），大的縮小，不裁；左右置中、腳踩在底
+function fitPortrait(cv, draw) {
+  const d = devicePixelRatio || 1, n = Math.round(cv.clientWidth * d), m = Math.round(cv.clientHeight * d), pad = 2 * d, u = CFG.VIEW.worldPx, big = newCv(320, 320), g = big.getContext('2d');
+  g.setTransform(u, 0, 0, u, 0, 0); draw(g, 160 / u, 200 / u);
+  const q = g.getImageData(0, 0, 320, 320).data; let x0 = 320, y0 = 320, x1 = 0, y1 = 0;
+  for (let i = 0; i < 320 * 320; i++) if (q[i * 4 + 3] > 200) { const x = i % 320, y = i / 320 | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, z = Math.min((n - pad * 2) / w, (m - pad * 2) / h), k = z >= 1 ? Math.min(+(cv.dataset.max || 9), Math.floor(z)) : z;
+  cv.width = n; cv.height = m; const ctx = cv.getContext('2d'); ctx.setTransform(u * k, 0, 0, u * k, Math.round((n - w * k) / 2 - x0 * k), Math.round(m - pad - (y1 + 1) * k)); draw(ctx, 160 / u, 200 / u);
+}
 function paintPortraits(root, colOf) {
   for (const cv of root.querySelectorAll('[data-portrait]')) {
     const id = cv.dataset.portrait, d = devicePixelRatio || 1, n = Math.round(cv.clientWidth * d) || 192, m = Math.round(cv.clientHeight * d) || 256, bust = !!cv.dataset.bust;
+    if (cv.dataset.fit) { fitPortrait(cv, (g, x, y) => drawHero(g, { aim: 0.5, color: colOf(id), char: id, r: 16, bare: cv.dataset.fit === 'bare' ? 1 : 0 }, x, y, true, null)); continue; }
     const k = bust ? Math.max(1, Math.round(n / (CFG.VIEW.worldPx * BUST.span * 16))) : Math.max(1, Math.floor(n / 64 * +(cv.dataset.zoom || 1))), s = CFG.VIEW.worldPx * k, L = n / s;
     cv.width = n; cv.height = m; const ctx = cv.getContext('2d'); ctx.setTransform(s, 0, 0, s, 0, 0);
     const p = { aim: 0.5, color: colOf(id), char: id, r: 16, bare: bust ? 1 : 0 };
@@ -64,7 +74,7 @@ const Settings = {
   close() { this.on = false; $('settings').classList.remove('on'); },
   draw() {
     const rows = SETTINGS.map((S, i) => `<div class="set-row"><span>${S.name}</span><div class="set-opts">${S.opts.map(([t, v]) => `<button class="${S.get() === v ? 'on' : ''}" data-set="${i}" data-v="${v}">${t}</button>`).join('')}</div></div>`).join('');
-    $('settings').innerHTML = `<div class="set-box"><h2>設定</h2>${rows}<button class="ghost" data-close>關閉</button></div>`;
+    $('settings').innerHTML = `<div class="set-box"><h2>設定</h2>${rows}<button class="ghost" data-close><span class="key">Esc</span> 關閉</button></div>`;
   },
 };
 // 圖鑑（Esc 選單裡）：每個角色一頁（右鍵、右鍵升級、被動、全部的牌），最後一頁遺物；開著時 Esc 回到選單
@@ -73,12 +83,12 @@ const codexChar = ch => {
   const c = CHARS[ch], ids = [...new Set(c.start.concat(c.pool))];
   const ups = Object.values(RMB_UPS).filter(u => u.ch === ch);
   // 左：角色像素圖、右鍵、被動、右鍵升級、滑鼠停著那張的說明；右：招式用牌組小牌排開（張數不限，往下捲）
-  return `<div class="cx-char"><div class="cx-side"><div class="cx-scroll"><canvas class="cx-hero" data-portrait="${ch}"></canvas>
-    <div class="sec">右鍵、被動</div><div class="relics">${chip(UP_COL, relicArtURL('_up'), '右鍵 ' + c.rmb.name, c.rmbText(rmbDef({ char: ch, slot: 0 })))}${chip('#cfe4ff', relicArtURL('_up'), '被動', c.passive.text())}</div>
+  return `<div class="cx-char"><div class="cx-side"><div class="cx-scroll"><canvas class="cx-hero" data-portrait="${ch}" data-fit="1" data-max="2"></canvas>
+    <div class="sec">右鍵、被動</div><div class="relics">${chip(UP_COL, relicArtURL('_up'), '右鍵 ' + c.rmb.name, c.rmbText(rmbDef({ char: ch, slot: 0 })))}${chip('#cfe4ff', relicArtURL('_pas'), '被動', c.passive.text())}</div>
     ${ups.length ? `<div class="sec">右鍵升級</div><div class="relics">${ups.map(u => chip(UP_COL, relicArtURL('_up'), u.name, u.text(c.rmb))).join('')}</div>` : ''}
-    <div class="sec">強化（1 級的數字）</div><div class="relics">${Object.keys(BOOSTS).map(id => chip('#e6b450', relicArtURL('_up'), BOOSTS[id].name, `左鍵：${BOOSTS[id].l(BOOSTS[id].v[0])}；右鍵：${BOOSTS[id].r((BOOSTS[id].rv || BOOSTS[id].v)[0])}（掘墓人）、${BOOSTS[id].rb((BOOSTS[id].rv || BOOSTS[id].v)[0])}（其他）`)).join('')}</div>
-    </div><div class="hand-info">${INFO_EMPTY}</div></div>
-    <div class="cx-cards"><div class="sec">招式 ${ids.length} 張</div><div class="hand-row">${ids.map(id => cardHTML(baseCard(id), 'h', '', '', '', { ch })).join('')}</div></div></div>`;
+    <div class="sec">強化<small>1 級的數字</small></div><div class="relics">${Object.keys(BOOSTS).map(id => chip('#e6b450', boostIconURL(id), BOOSTS[id].name, `左鍵：${BOOSTS[id].l(BOOSTS[id].v[0])}；右鍵：${BOOSTS[id].r((BOOSTS[id].rv || BOOSTS[id].v)[0])}（掘墓人）、${BOOSTS[id].rb((BOOSTS[id].rv || BOOSTS[id].v)[0])}（其他）`)).join('')}</div>
+    </div></div>
+    <div class="cx-cards"><div class="sec">${ids.length} 招</div><div class="hand-row">${ids.map(id => cardHTML(baseCard(id), 'h', '', '', '', { ch })).join('')}</div></div><div class="hand-info">${INFO_EMPTY}</div></div>`;
 };
 const CODEX_TABS = Object.assign(
   Object.fromEntries(CHAR_IDS.map(ch => [ch, { html: () => codexChar(ch) }])),
@@ -99,9 +109,10 @@ const Codex = {
   close() { this.on = false; $('codex').classList.remove('on'); },
   draw() {
     // 角色分頁＝一排 40×40 頭像（多了左右捲），「遺物」固定最右
-    const av = CHAR_IDS.map(ch => `<button class="cx-av${ch === this.tab ? ' on' : ''}" data-tab="${ch}"><canvas data-portrait="${ch}" data-bust="1"></canvas><span>${CHARS[ch].name}</span></button>`).join('');
-    $('codex').innerHTML = `<div class="codex-box"><div class="codex-top"><h2>圖鑑</h2><div class="codex-tabs">${av}</div><button class="cx-tab${this.tab === 'relics' ? ' on' : ''}" data-tab="relics">遺物</button><button class="ghost" data-close>關閉（Esc）</button></div><div class="codex-body">${CODEX_TABS[this.tab].html()}</div></div>`;
+    const av = CHAR_IDS.map(ch => `<button class="cx-av${ch === this.tab ? ' on' : ''}" data-tab="${ch}"><canvas data-portrait="${ch}" data-fit="bare"></canvas><span>${CHARS[ch].name}</span></button>`).join('');
+    $('codex').innerHTML = `<div class="codex-box"><div class="codex-top"><h2>圖鑑</h2><div class="codex-tabs">${av}</div><button class="cx-tab${this.tab === 'relics' ? ' on' : ''}" data-tab="relics">遺物</button><button class="ghost" data-close><span class="key">Esc</span> 關閉</button></div><div class="codex-body">${CODEX_TABS[this.tab].html()}</div></div>`;
     paintPortraits($('codex'), () => '#c8b898');
+    for (const e of $('codex').querySelectorAll('.cx-scroll, .cx-cards')) { const f = () => e.classList.toggle('more', e.scrollTop + e.clientHeight < e.scrollHeight - 4); e.onscroll = f; f(); }   // 下面還有：下緣淡出
   },
 };
 // Esc 選單（戰鬥中、沒開牌組畫面時）：單人時整個遊戲停住（main.js 的 pump 不推模擬）；多人照跑、自己的角色站著
@@ -122,7 +133,7 @@ const GameMenu = {
   open() {
     this.on = true; Input.clear(); Input.keys = {}; Input.lmb = false;
     $('pause').innerHTML = `<div class="set-box"><h2>${Net.active() ? '選單' : '暫停'}</h2>${Net.active() ? '<p class="dim">多人時遊戲不會停</p>' : ''}
-      <button class="btn main" data-go="resume">繼續（Esc）</button><button class="btn" data-go="codex">圖鑑</button><button class="btn" data-go="settings">設定</button>
+      <button class="btn main" data-go="resume"><span class="key">Esc</span> 繼續</button><button class="btn" data-go="codex">圖鑑</button><button class="btn" data-go="settings">設定</button>
       <hr class="sep">${Net.isClient() ? '<p class="dim">只有房主能結束這局</p>' : `<button class="btn quit" data-go="quit">結束這局${Net.active() ? '（全隊）' : ''}</button>`}</div>`;
     $('pause').classList.add('on');
   },
@@ -142,13 +153,13 @@ const UI = {
     App.screen = 'title'; W.mode = 'idle';
     this.show('title');
     $('titleCard').innerHTML = cardHTML(baseCard(CHARS[CHAR_IDS[0]].basic), 'h');
-    $('titleHeroes').innerHTML = TITLE_HEROES.map(([x, y], i) => `<i class="t-shadow" style="left:${x - 2}px;top:${y - 14}px"></i><canvas data-portrait="${CHAR_IDS[i]}" data-zoom="2.2" style="left:${x}px;top:${y - 202}px"></canvas>`).join('');
+    $('titleHeroes').innerHTML = TITLE_HEROES.map(([x, y], i) => `<i class="t-shadow" style="left:${x - 2}px;top:${y - 14}px"></i><canvas data-portrait="${CHAR_IDS[i]}" data-zoom="1.8" data-foot="-0.1023" style="left:${x - 13}px;top:${y - 202}px"></canvas>`).join('');
     paintPortraits($('titleHeroes'), () => '#c8b898');
   },
 
   menu(msg) {
     App.screen = 'menu'; W.mode = 'idle';
-    this.show('menu');
+    this.show('menu'); paintPortraits($('menu'), () => '#c8b898');
     $('name').value = Lobby.myName;
     $('menuMsg').textContent = msg || '';
   },
@@ -171,14 +182,14 @@ const UI = {
     const stat = (n, v, max, col) => `<div class="stat"><span>${n}</span><i style="--v:${Math.round(v / max * 100)}%;--c:${col}"></i><b>${v}</b></div>`;
     // 一張一張排（第幾張＝左鍵翻的順序），照開局的左鍵排（startRows）
     const D = startRows(Lobby.myChar).left.filter(x => !isBoost(x)).map((x, i) => Object.assign(x, { u: i + 1 }));
-    const deck = D.map((x, i) => `<div class="slotw" data-slot="${x.u}"><span class="ord">${i ? i + 1 : '第 1 張'}</span>${cardHTML(x, 'h', '', '', '', { row: D, where: `第 ${i + 1} 張`, ch: Lobby.myChar })}</div>`).join('');
+    const deck = D.map((x, i) => `<div class="slotw" data-slot="${x.u}"><span class="ord">${i ? i + 1 : '第 1 招'}</span>${cardHTML(x, 'h', '', '', '', { row: D, where: `第 ${i + 1} 招`, ch: Lobby.myChar })}</div>`).join('');
     $('chars').innerHTML = `<div class="cs-list">${list}</div>
       <div class="cs-stage" style="--sig:${c.sig}"><div class="nm">${c.name}</div><div class="br">${CHAR_GROUPS[c.group]}・${esc(c.brief)}</div><div class="light"></div><div class="plat"></div><canvas class="hero" data-portrait="${Lobby.myChar}" data-zoom="1.4" data-foot="-0.06"></canvas></div>
       <div class="cs-info"><div class="role">${esc(c.role)}</div>${stat('血量', charHp(Lobby.myChar), maxHp, '#3fbf5f')}${stat('速度', c.speed, maxSp, '#9e9287')}
         <div class="skill"><span class="tg">右鍵</span><b>${c.rmb.name}</b><p>${esc(c.rmbText(rmbDef({ char: Lobby.myChar, slot: 0 })))}</p></div>
         <div class="skill"><span class="tg o">被動</span><p>${esc(c.passive.text())}</p></div>
-        <div class="cs-sec"><b>起始牌組</b><span>左鍵照這個順序翻，翻完回到第一張</span></div><div class="hand-row cs-hand">${deck}</div><div class="hand-info">${INFO_EMPTY}</div>
-        <div class="cs-pool">牌池 <b>${CHARS[Lobby.myChar].pool.length}</b> 張：寶箱、商店、密室從這裡拿（全部在圖鑑）</div></div>`;
+        <div class="cs-sec"><b>起始牌組</b><span>左鍵照這個順序翻，翻完回到第一招</span></div><div class="hand-row cs-hand">${deck}</div><div class="hand-info">${INFO_EMPTY}</div>
+        <div class="cs-pool">牌池 <b>${CHARS[Lobby.myChar].pool.length}</b> 招：寶箱、商店、密室從這裡拿（全部在圖鑑）</div></div>`;
     paintPortraits($('chars'), id => id === Lobby.myChar ? '#ffd84d' : '#c8b898');   // 選中的是金色版
   },
   renderLobby() {
@@ -213,7 +224,7 @@ const UI = {
         <div class="ln"><span>被打／倒地</span><b>${Math.round(s.taken)}／${s.downs}</b></div>
         ${s.downBy ? `<div class="ln"><span>打倒你的</span><b>${foeName(s.downBy)}</b></div>` : ''}
         <div class="ln"><span>上的狀態</span><b>${tags || '—'}</b></div>
-        <div class="ln"><span>牌組</span><b>${D.length} 張</b></div>
+        <div class="ln"><span>牌組</span><b>${D.length} 招</b></div>
         <div class="arts">${D.map(c => { const f = finColOf(c); return `<img src="${cardArtURL(c)}"${f ? ` style="--fc:${f.col}"` : ''} title="${esc(cardName(c))}">`; }).join('')}</div></div>`;
     }).join('');
     $('resNote').style.display = W.players.length > 1 ? '' : 'none';   // 一個人沒有那一行數字
@@ -229,7 +240,7 @@ const UI = {
     $('toTitle').onclick = () => this.title();
     $('title').onclick = () => this.menu();
     addEventListener('keydown', e => { if (App.screen === 'title' && !e.repeat) this.menu(); });
-    $('mCols').innerHTML = CFG.COLORS.slice(0, CFG.MAX_PLAYERS).map(c => `<i style="--c:${c}"></i>`).join('') + `最多 ${CFG.MAX_PLAYERS} 人`; $('tMax').textContent = CFG.MAX_PLAYERS;
+    $('mCols').textContent = `最多 ${CFG.MAX_PLAYERS} 人一起打`; $('tMax').textContent = CFG.MAX_PLAYERS;
     const fit = () => document.documentElement.style.setProperty('--ts', Math.min(innerWidth / 1600, innerHeight / 900));   // 標題、選模式、選角照 1600×900 排，整塊縮放
     fit(); addEventListener('resize', fit);
     $('solo').onclick = () => { Net.leave(); Net.mySlot = 1; this.lobby(); };
