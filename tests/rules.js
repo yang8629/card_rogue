@@ -18,6 +18,7 @@ const code = f => src(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '
 // 一段固定的操作：往右走、按住左鍵、中途衝刺；照「模擬時間」給輸入（不是照幀）
 function scenario(frames, rawDt = false) {
   const G = loadGame(), { W, Run } = G;
+  let sd = 7; G.vm('Math').random = () => (sd = (sd * 16807) % 2147483647) / 2147483647;   // 四次比對用同一張地圖（各抽各的，剛好有障礙就會被推開幾格）
   G.worldStart([{ slot: 1, name: 'a', char: 'blade' }]);
   const r = Run.rooms.find(x => x.kind === 'fight');
   for (const q of W.players) G.enterRoom(q, r.id, null);

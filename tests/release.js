@@ -55,11 +55,11 @@ try {
     PRIVATE.push([new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), '本機私人字詞']);
 } catch (e) { console.log('（沒有 tests/private_words.txt：只掃 email、磁碟路徑、使用者資料夾）'); }
 git('add', '-A');
-const files = git('ls-files', '--cached').split('\n').filter(f => f && !/package-lock\.json$|\.png$/.test(f));
+const files = git('ls-files', '--cached', '-z').split('\0').filter(f => f && !/package-lock\.json$|\.(png|gif)$/.test(f));   // -z：不加的話中文檔名會變成跳脫字，讀不到檔、整個 docs/ 都沒掃
 const hits = [];
 for (const f of files) {
   let txt = '';
-  try { txt = fs.readFileSync(path.join(REPO, f), 'utf8'); } catch (e) { continue; }
+  try { txt = fs.readFileSync(path.join(REPO, f), 'utf8'); } catch (e) { if (fs.existsSync(path.join(REPO, f)) || git('ls-files', '--deleted', '-z').split('\0').indexOf(f) < 0) hits.push(`${f}（讀不到，沒掃）`); continue; }
   txt.split('\n').forEach((l, i) => { for (const [re, label] of PRIVATE) if (re.test(l)) hits.push(`${f}:${i + 1}（${label}）：${l.trim().slice(0, 100)}`); });
 }
 // 提交訊息和提交者：掃還沒上傳的提交（GitHub 上已經有的不用再擋）
