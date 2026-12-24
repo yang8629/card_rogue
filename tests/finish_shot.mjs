@@ -59,9 +59,9 @@ if (want.includes('deck')) {
   await p.evaluate(() => { ROW('zap storm upper flurry storm arcslash zap+again@1 whirl stepcut toss dagger'); Run.changed(); }); await wait(200); await shot('wrap', clip);
   ok('牌組：一串跨行有接續記號、牌子只有一個', await p.evaluate(() => document.querySelectorAll('#panel .qrail.wrap').length === 1 && document.querySelectorAll('#panel .qfin').length === 2));
   // 同一招連放：標籤、扣環、線穿過基本牌
-  await p.evaluate(() => { ROW('zap zap zap dagger upper+quake@1 pounce pounce chasecut'); Run.rows[1].bag = [makeCard('chasecut'), makeCard('gleap'), makeCard('gspin')]; Run.changed(); }); await wait(250); await shot('aa', clip);
+  await p.evaluate(() => { ROW('zap zap dagger upper+quake@1 pounce pounce pounce chasecut'); Run.rows[1].bag = [makeCard('chasecut'), makeCard('gleap'), makeCard('gspin')]; Run.changed(); }); await wait(250); await shot('aa', clip);
   const AA = await p.evaluate(() => [[...document.querySelectorAll('#panel .aatag')].map(e => e.innerText).join(), document.querySelectorAll('#panel .aaclasp').length, document.querySelectorAll('#panel .qrail.thru').length, document.querySelectorAll('#panel .qcut').length, document.querySelectorAll('#panel .qfin').length].join('｜'));
-  ok('連放：標籤、扣環、線穿過基本牌、只在換色畫斷口', AA.startsWith('多一下,大招,多一下｜') && AA.endsWith('｜1｜1｜2'), AA);
+  ok('連放：標籤、扣環、線穿過基本牌、只在換色畫斷口', AA.startsWith('多一下,多一下,大招｜') && AA.endsWith('｜1｜1｜2'), AA);
   s = await drag(await at(G, 0), await at(L, 7, 0.95), 'aa'); ok('連放：拖一樣的招，招數不變、變痛', /藍串 2 招 衝 \d+→\d+/.test(s), s);
   s = await drag(await at(L, 3), await at(L, 1, 0.05), 'aacut'); ok('連放：拆開，框裡照樣寫得出來', /紅串/.test(s) && !/undefined|NaN/.test(s), s);
   // 牌多排成兩行、1280×720

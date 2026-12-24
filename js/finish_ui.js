@@ -20,8 +20,7 @@ const FinUI = {
 
   // ---------- 牌組：左鍵排 ----------
   title(rw, used, hint) {
-    return `<div class="hand-title">左鍵 <b>${rw.left.filter(c => !isBoost(c)).length}</b> 招<small>・</small>強化 <small>${Run.train ? used : `${used}／${rw.cap}`}</small>${hint ? `<span class="hint">${hint}</span>` : ''}</div>
-      <div class="bhow"><div><span>同色 ${CFG.FINISH.min} 招以上連在一起，打完多放一招收尾</span></div></div>`;
+    return `<div class="hand-title">左鍵 <b>${rw.left.filter(c => !isBoost(c)).length}</b> 招<small>・</small>強化 <small>${Run.train ? used : `${used}／${rw.cap}`}</small>${hint ? `<span class="hint">${hint}</span>` : ''}</div>`;
   },
   // 畫左鍵排。rw2：拖牌中放下去之後的樣子，跟現在的比：新接上的線淡＋虛線框、斷掉的灰虛線、收尾牌子 ▲▼；u：拖著的那張
   drawRow(rw, rw2, u) {
@@ -64,7 +63,7 @@ const FinUI = {
       const hurt = q.nb < min ? `沒有${finName(q.c, finCh())}了` : tox ? `${finName(q.c, finCh())} 整串的毒` : `${finName(q.c, finCh())} ${ch && q.da && q.da !== q.db ? `${q.da}→${q.db}` : `約 ${q.db}`}`;
       const bs = q.nb >= min && q.bs.length ? `<i>＋</i>${q.bs.map(b => `<img class="px bi${ch && q.newB.some(x => x.u === b.u) ? ' new' : ''}" src="${boostIconURL(b.id)}" alt="">`).join('')}` : '';
       return `<div class="fbc${q.ok > 0 ? ' up' : q.ok < 0 ? ' dn' : ''}" style="--cc:${F.col}"${q.b && q.nb >= min ? ` data-us="${q.b.us.join()}" data-info="${esc(this.finInfo(q.b, ms))}"` : ''}>${F.cn}串 ${n} 招${ch ? '　' : ' → '}${hurt}${bs}</div>`;
-    }).join('') || '<div class="fbc none">還沒有串</div>'}</div><small>同一招不重複計算</small>`;
+    }).join('') || '<div class="fbc none">還沒有串</div>'}</div><small><span>同色連 ${min} 招以上，打完多放一招收尾</span><span>同一招不重複計算</span></small>`;
   },
   // 停在收尾牌子上寫的：做什麼、多痛、再接一張變多少。ms＝這排招式
   finInfo(r, ms) {

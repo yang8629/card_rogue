@@ -159,7 +159,7 @@ const RoomUI = {
     else if (this.obj === 'shop') v = this.shopStage(me, room, gold);
     else v = this.deckStage(me);
     const [title, sub, col, stage] = v;
-    const hint = { sell: '點一張強化，再點一次賣掉　Esc：不賣了' }[this.pickMode];
+    const hint = { sell: '點兩次賣掉・Esc 不賣' }[this.pickMode];
     const fresh = this.relicFresh(me);
     const old = document.querySelector('#panel .ov-bag'), top = old ? old.scrollTop : 0;   // 牌組捲到哪，重畫時留著
     $('panel').innerHTML = `
@@ -222,7 +222,7 @@ const RoomUI = {
     const i0 = Math.min(...box.map(b => b[0])), j0 = Math.min(...box.map(b => b[1])), wT = Math.max(...box.map(b => b[2])) - i0, hT = Math.max(...box.map(b => b[3])) - j0;
     const k = Math.min(16, (innerWidth - 360) / wT, (innerHeight - 150) / hT), W0 = Math.round(wT * k), H0 = Math.round(hT * k);   // 整個畫面放得下多大就多大
     this.mapView = { i0, j0, k, go: rooms.filter(r => r.seen && r.id !== cur && canEnter(r)).map(r => r.id), hover: null };
-    const sub = '點去過的房間＝直接過去・沒去過的要自己走進門';
+    const sub = '點去過的房間，直接過去';
     const kinds = [...new Set(mapRooms().map(r => r.kind))].filter(k => ROOM_ICON[k]);   // 圖例：這層知道的房間種類＋會發生什麼
     const legend = kinds.map(k => `<div class="lg"><img src="${iconCanvas(k).toDataURL()}" alt=""><b>${ROOM_KINDS[k].name}</b><span>${esc(ROOM_KINDS[k].desc || '')}</span></div>`).join('');
     const st = newCv(28, 28); drawStep(st.getContext('2d'), 14, 14, 2, '#f3e6cc', 1);
