@@ -196,7 +196,7 @@ await wait(200);
 s = await toScreen(host, mp.x, mp.y); await host.mouse.move(s.x, s.y);
 await host.mouse.down({ button: 'right' }); await host.mouse.up({ button: 'right' }); await wait(500);
 const str = await mate.evaluate(() => playerBySlot(2).str);
-check(str >= 2, `守墓騎士衝撞＋戰吼升級 → 隊友那邊看到自己有力量 ${str}`);
+check(str >= 2, `守墓騎士衝撞＋戰吼升級 → 隊友那邊看到自己有力量 ${str}${str >= 2 ? '' : '　' + JSON.stringify(await host.evaluate(() => { const p = playerBySlot(1), q = playerBySlot(2); return { d: Math.round(dist(p, q)), rooms: [p.room, q.room], cd: p.cd, act: p.act && p.act.kind, recast: !!p.recast, up: Run.ups[1], hostStr: q.str, screen: App.screen, open: RoomUI.kind, offers: Run.offers[1].length }; }))}`);
 // 房主盾擊吃到隊友上的易傷 → 隊友的「幫隊友多打」增加
 const ep = await host.evaluate(() => { const e = enemyById(777); e.vuln = 3; e.vulnBy = 2; const p = playerBySlot(1); p.x = e.x - 40; p.y = e.y; return { x: e.x, y: e.y }; });
 await wait(100);

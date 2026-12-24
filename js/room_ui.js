@@ -196,7 +196,7 @@ const RoomUI = {
     const cell = (key, col, art, attr) => `<i class="r48${nw[key] && performance.now() - nw[key] < 600 ? ' new' : ''}" style="--rc:${col}" data-rkey="${key}" ${attr}><img src="${art}" alt=""></i>`;
     const list = rel.map(id => cell('r:' + id, RELICS[id].col, relicArtURL(id, 48), `data-relic="${id}"`)).join('');
     const up = ups.map(id => { const U = RMB_UPS[id]; return cell('u:' + id, UP_COL, relicArtURL('_up', 48), `data-info="${esc(infoHTML(U.name, '右鍵升級', `<li>${esc(U.text(p0 && p0.char === U.ch ? rmbDef(p0) : CHARS[U.ch].rmb))}</li>`))}"`); }).join('');
-    return `<div class="relic-bar"><span class="gb-t">遺物 ${rel.length}</span><div class="rb-list">${list || '<span class="dim">還沒有遺物：密室、精英房、王會給</span>'}${ups.length ? `<i class="rb-div"></i><span class="gb-t">右鍵升級</span>${up}` : ''}</div></div>`;
+    return `<div class="relic-bar"><span class="gb-t">遺物 ${rel.length}</span><div class="rb-list">${list || '<span class="dim">還沒有遺物：密室、王會給</span>'}${ups.length ? `<i class="rb-div"></i><span class="gb-t">右鍵升級</span>${up}` : ''}</div></div>`;
   },
   // 剛拿到的遺物、右鍵升級：記下大卡上的圖在哪（重畫前），重畫後飛進遺物列那一格、金框亮 0.6 秒
   relicFresh(me) {

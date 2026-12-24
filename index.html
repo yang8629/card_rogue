@@ -616,6 +616,13 @@
   @media (max-width: 1500px) {   /* 第三張大卡跟右欄之間要留空 */
     .ov-body .picks { gap: 8px; } .ov-body .card.l, .ov-body .bc.big, .ov-body .relic.big { width: 178px; } .otag { width: 174px; }
   }
+  @media (max-width: 1279px) {   /* 比 1280 窄：大卡縮窄（牌圖 ×2），第三張才不會被右欄切到 */
+    .ov-body .card.l, .ov-body .bc.big, .ov-body .relic.big { width: 148px; } .ov-body .card.l { --ak: 2; } .ov-body .bc.big, .ov-body .relic.big { padding-left: 10px; padding-right: 10px; } .otag { width: 144px; font-size: 12px; gap: 5px; padding: 0 4px; }
+    .ov-body .bc.big .med { width: 108px; } .ov-stage .shelf.wares:has(.good) { grid-template-columns: repeat(2, 228px); } .ov-stage .wares .good { width: 228px; }
+  }
+  @media (max-width: 1180px) {   /* 再窄：右欄一排改四招 */
+    #panel { --bag: 522px; } .ov-body:has(.bmode) > .ov-stage { padding-left: 16px; padding-right: 16px; }
+  }
   /* ---------- 第二批：商店、封面、彩色框的角 ---------- */
   /* 商店：貨架一排招式＋強化（同一種直的小牌、價錢在下面）、全隊搶 2×2、賣強化自己一區 */
   .shop-mine { flex-direction: row; gap: 16px; align-items: flex-start; } .shop-mine .shelf, .goods { display: flex; gap: 16px; }

@@ -1011,6 +1011,14 @@ const UP_TESTS = {
   { const S = arena(['blade']), { G, Run } = S; Run.rows[1].left = row(G, 'storm whirl toss'); G.vm('syncDeck')(1);
     ok('收尾：招式三選一至少一張是最長那串的顏色', Array.from({ length: 60 }, () => G.vm('cardChoices')(1, 3)).every(L => L.length === 3 && new Set(L.map(c => c.id)).size === 3 && L.some(c => G.vm('CARD_COL')[c.id] === 'Y')));
     { const col = c => G.vm('CARD_COL')[c.id] || '－', L = Array.from({ length: 300 }, () => G.vm('cardChoices')(1, 3, true).map(col)); ok('招式三選一：三張各一色，出基本牌也不換掉最長那串的顏色', L.every(x => x.length === 3 && new Set(x).size === 3 && x.includes('Y')) && L.some(x => x.includes('－'))); }
+    // 保底：第一次三選一一定湊得出一串（手上那色、還沒有的招）；基本牌不會換掉那張；那色全拿過了照舊
+    { const bad = []; for (const team of [[0], [0, 1]]) for (const ch of Object.keys(G.CHARS)) { const g = loadGame(); g.worldStart(team.map(i => ({ slot: i + 1, name: ch, char: i ? 'blade' : ch }))); const C = g.vm('CARD_COL'), own = g.Run.rows[1].left.filter(c => C[c.id]).map(c => c.id);
+        for (let i = 0; i < 300; i++) if (!g.vm('cardChoices')(1, 3, true).some(c => own.some(o => o !== c.id && C[o] === C[c.id]))) { bad.push(ch + team.length); break; } }
+      ok('招式三選一：每個角色第一次就一定湊得出一串', !bad.length, bad.join());
+      const Y = S.G.CHARS.blade.pool.filter(id => G.vm('CARD_COL')[id] === 'Y'), have = Y.slice(1); Run.rows[1].left = row(G, 'storm'); Run.rows[1].bag = have.filter(id => id !== 'storm').map(id => G.makeCard(id)); G.vm('syncDeck')(1); const mine = new Set(['storm', ...have]), left = Y.filter(id => !mine.has(id));
+      const got = Array.from({ length: 200 }, () => G.vm('cardChoices')(1, 3, true).find(c => G.vm('CARD_COL')[c.id] === 'Y')); ok('招式三選一：那色出手上（含備用區）還沒有的招', left.length > 0 && got.every(c => c && left.includes(c.id)), left.join());
+      Run.rows[1].bag.push(...left.map(id => G.makeCard(id))); ok('招式三選一：那色全拿過了照樣出得了', Array.from({ length: 50 }, () => G.vm('cardChoices')(1, 3, true)).every(L => L.length === 3 && L.some(c => G.vm('CARD_COL')[c.id] === 'Y')));
+      Run.rows[1].left = row(G, 'storm whirl toss'); Run.rows[1].bag = []; G.vm('syncDeck')(1); }
     const r = Run.rooms.find(x => x.kind === 'rest'); if (r) { G.enterRoom(S.p, r.id, null); Run.offers[1] = []; const no = G.RUN_OPS.rest(1, { v: 'x' }), yes = G.RUN_OPS.rest(1, { v: 'boost' }); ok('休息：強化三選一，亂寫的不行', !no && yes && Run.offers[1].length === 1 && Run.offers[1][0].k === 'boost'); } else ok('收尾：有休息房可以測', false); }
 }
 

@@ -210,7 +210,7 @@ const UI = {
     this.show('result');
     const r = W.result || { win: false, t: W.t, bossLeft: 1, wave: 0 };
     const lastBoss = BOSSES[CFG.FLOORS[CFG.FLOORS.length - 1].boss].name;
-    $('resTitle').textContent = r.win ? '通關' : '全滅';
+    $('resTitle').textContent = r.win ? '通關' : W.players.length > 1 ? '全滅' : '倒下了';
     const rm = Run.rooms[r.room], where = r.win ? '' : rm && ROOM_KINDS[rm.kind].boss ? `王還剩 ${Math.round(r.bossLeft * 100)}% 血` : `倒在${rm ? ROOM_KINDS[rm.kind].name + '房' : '起點'}`;
     $('resSub').textContent = `${r.win ? `打倒${lastBoss}` : where}・第 ${(r.floor || 0) + 1}／${CFG.FLOORS.length} 層・${fmtTime(r.t)}`;
     // 每個人一塊：傷害、幫隊友多打、被打、倒地、上的狀態、最後的牌組（牌圖）
