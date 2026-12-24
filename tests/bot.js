@@ -6,6 +6,8 @@
 const REACT = [0.2, 0.35];          // 看到危險後幾秒才反應
 const DS = 0.05, NS = 20;           // 往後看 1 秒，每 0.05 秒一格
 const THINK = 3;                    // 走位每幾步重想一次
+const NEAR = 45, BITE = 0.8;        // 追著人咬的小怪（屍蟲、骷髏兵）：離身體多近才算危險；一口看輕一點，才敢繼續出手
+const RING = 150, PULL = 8;         // 近身：這麼近的怪算進「有沒有被圍」；被圍時往人少那邊退的分數
 const TAU = Math.PI * 2, HALF = Math.PI / 2;
 const DIRS = Array.from({ length: 16 }, (_, i) => i * TAU / 16);
 
@@ -23,7 +25,7 @@ function makeBots(G, opt = {}) {
   const { W, CFG, CHARS, ENEMIES, BOSSES, dist, angTo, angDiff } = G;
   const F = {}; for (const k of ['tileHit', 'floorAt', 'pillarsIn', 'pathAngle', 'roomOrg', 'peekCards', 'rmbDef', 'relicStats', 'nearOrbs', 'solids', 'deckOf', 'breathing', 'rooted', 'rayLen', 'roomOf']) F[k] = G.vm(k);
   const SIM = G.vm('SHAPE_SIM'), A = CFG.ARENA, D = CFG.PLAYER.dash, K = CFG.CARD, rnd = (a, b) => a + Math.random() * (b - a);
-  const mem = {}, vel = new WeakMap(), born = new WeakMap(), grids = {}, winds = new WeakMap();
+  const mem = {}, vel = new WeakMap(), born = new WeakMap(), close = new WeakMap(), grids = {}, winds = new WeakMap();
   // 同一招的編號：準備時發一個，衝出去、射出去還是同一個（沒注意到就整招沒注意到）
   let windN = 0;
   const windOf = (e, at) => { let v = winds.get(e); if (!v || (at != null && Math.abs(v.at - at) > 0.06)) winds.set(e, v = { at, k: 'w' + ++windN }); return v.k; };
@@ -55,6 +57,7 @@ function makeBots(G, opt = {}) {
 
   // ---------- 看危險 ----------
   // 全部換成三種：c 圈（T 秒後這個圓裡會痛）、f 扇形（T 秒後）、m 會動的圓（t0～t1 秒，從 x, y 用 vx, vy 飛）
+  //   h 追著人咬的（貼到身邊才算）：每秒 v 追過來，咬得到的距離 r，每 every 秒咬一口
   //   at：什麼時候看得到的（反應時間從這裡算）；w：還沒鎖定方向的先看輕一點；bul 子彈（守墓騎士的盾擋得掉）
   function threats() {
     if (frameT === W.t) return FT;
@@ -71,7 +74,11 @@ function makeBots(G, opt = {}) {
     for (const e of G.allEnemies()) {
       if (e === W.boss || e.stun > 0 || (e.held && !e.held.pin)) continue;
       const T = ENEMIES[e.type], at = now - e.t, id = e.id + ':' + at.toFixed(1), body = e.r + R + 5, mk = ['wind', 'aim', 'slash'].includes(e.st) ? windOf(e, at) : winds.has(e) ? windOf(e) : null;
-      if (T.ai === 'charge') {
+      if (T.ai === 'chase') {
+        const q = W.players.filter(p => !p.down && !p.gone && p.room === W.room).sort((x, y) => dist(x, e) - dist(y, e))[0];
+        if (!q || dist(q, e) > e.r + R + NEAR) close.delete(e);
+        else { if (!close.has(e)) close.set(e, now); add({ k: 'h', id: 'n' + e.id + ':' + close.get(e).toFixed(2), x: e.x, y: e.y, v: T.speed, r: e.r + R + 2, t0: Math.max(0, e.cd), every: T.every, dmg: T.dmg, w: BITE, at: close.get(e) }); }
+      } else if (T.ai === 'charge') {
         if (e.st === 'wind') fly(e, e.a, T.dashSpeed, body, T.wind - e.t, T.wind - e.t + T.dashTime, T.dmg, at, { id, mk, w: e.t >= T.wind * 0.7 ? 1 : 0.35 });
         else if (e.st === 'act') fly(e, e.a, T.dashSpeed, body, 0, T.dashTime - e.t, T.dmg, -9, { mk });
       } else if (T.ai === 'ram') {
@@ -144,6 +151,11 @@ function makeBots(G, opt = {}) {
     for (const th of L) {
       if (th.k === 'm') {
         for (let i = 0; i < NS; i++) { const t = (i + 1) * DS; if (t < th.t0 || t <= inv) continue; if (t > th.t1) break; if (Math.hypot(th.x + th.vx * (t - th.t0) - px[i], th.y + th.vy * (t - th.t0) - py[i]) < th.r) { hits.push([t, th.dmg * (th.w || 1)]); break; } }
+        continue;
+      }
+      if (th.k === 'h') {
+        let x = th.x, y = th.y, next = Math.max(th.t0, inv);
+        for (let i = 0; i < NS; i++) { const t = (i + 1) * DS, dx = px[i] - x, dy = py[i] - y, d = Math.hypot(dx, dy), go = Math.min(th.v * DS, Math.max(0, d - th.r)); if (d > 0) { x += dx / d * go; y += dy / d * go; } if (t >= next && d - go <= th.r + 1) { hits.push([t, th.dmg * th.w]); next = t + th.every; } }
         continue;
       }
       if (th.T <= inv) continue;
@@ -372,6 +384,10 @@ function makeBots(G, opt = {}) {
       const d0 = at ? dist(p, at) : 0;
       if (at && (d0 > want + 130 || !(at === t ? open(p, at, n) : clear(p.x, p.y, at.x, at.y)))) { head = F.pathAngle(p, G.fightRoom(), at.x, at.y); at = null; }
       if (Math.random() < 0.02) b.side *= -1;
+      // 近身被圍（2 隻以上、不在同一邊）：0＝全在同一邊、1＝四面都是。往人少的那邊退，把怪拉到同一側再打
+      const ringed = far || mate ? [] : es.filter(e => e !== holding && dist(e, p) - e.r < RING);
+      const around = (x, y) => { let sx = 0, sy = 0; for (const e of ringed) { const d = Math.hypot(e.x - x, e.y - y) || 1; sx += (e.x - x) / d; sy += (e.y - y) / d; } return 1 - Math.hypot(sx, sy) / ringed.length; };
+      const crowd = ringed.length > 1 && around(p.x, p.y) > 0.15;
       // 這個方向好不好（分數跟扣血比：一點血 = 3 分）
       const good = a => {
         const x = px[6], y = py[6], mv = Math.hypot(x - p.x, y - p.y); let s = -stuck * 0.25;
@@ -382,6 +398,7 @@ function makeBots(G, opt = {}) {
           let open = 0; for (let i = 0; i < 16; i += 2) if (free(x + Math.cos(DIRS[i]) * 110, y + Math.sin(DIRS[i]) * 110)) open++;
           s += open * 0.8;
         }
+        if (crowd) s -= PULL * around(x, y);
         return s;
       };
       const tryAll = (sp, slowT) => { let m = null; for (const a of [null, ...DIRS]) { trace(p, a, v, sp, slowT); const k = risk(L, inv), s = good(a) - k.r * 3; if (!m || s > m.s) m = { a, s, r: k.r, t: k.t }; } return m; };
