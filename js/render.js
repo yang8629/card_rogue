@@ -2062,8 +2062,8 @@ function mapEdge(ctx, r, M, toMap, k, i0, j0) {
 // ---------- HUD ----------
 // 王、精英的血條：剛扣掉的那段先留骨白再退；half＝刻一條線的位置（王一半發狂）
 const HP_TRAIL = { key: '', v: 1, trail: 1, hold: 0, t: 0 };
-// 上方中間血條的寬：一律置中，視窗窄就縮到外框（16）離左上角色面板（右緣 336）8
-const topBarW = (w, max, part) => Math.max(320, Math.min(max, w * part, 2 * (w / 2 - 336 - 24)));
+// 上方中間血條的寬：一律置中，視窗窄就縮到外框（16）離左上角色面板（左緣 safeX、寬 320）8
+const topBarW = (w, max, part) => Math.max(320, Math.min(max, w * part, 2 * (w / 2 - safeX() - 320 - 24)));
 function hpBar(ctx, w, name, hp, max, bw, key, col, armor, half) {
   const H = HP_TRAIL, now = performance.now() / 1000, dt = Math.min(0.1, now - (H.t || now)), k = clamp(hp / max, 0, 1); H.t = now;
   if (H.key !== key) Object.assign(H, { key, v: k, trail: k, hold: 0 });

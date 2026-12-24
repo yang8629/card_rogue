@@ -258,7 +258,7 @@ Object.assign(ENEMY_AI, {
     e.drip = T.drip;
     W.acids.push(Object.assign({ id: nid(), x: e.x - Math.cos(e.a) * e.r, y: e.y - Math.sin(e.a) * e.r, t: 0, src: e.id, by: e.type }, T.acid));
   },
-  // 刺甲蟲：st 'claw' 舉鐮刀腳 → 'swipe' 揮完停一下；'wind' 要縮 → 'act' 縮著瞄 → 'roll' 滾 → 'rec' 張開喘（破綻）。縮著、滾著都算 curled（傷害、反彈在 sim.js hitEnemy；扣了多少血記在 e.hurtL，wearDown）
+  // 刺甲蟲：st 'claw' 舉鐮刀腳 → 'swipe' 揮完停一下；'wind' 要縮 → 'act' 縮著瞄 → 'roll' 滾 → 'rec' 張開喘（破綻）。縮著、滾著都算 curled（傷害、反彈在 sim.js hitEnemy；被打掉多少血記在 e.hurtL；毒自己扣的不算）
   spike(e, T, t, dt) {
     const go = st => { e.st = st; e.t = 0; };
     if (e.st === 'move' || e.st === 'swipe') {

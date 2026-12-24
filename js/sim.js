@@ -83,6 +83,7 @@ function hitEnemy(e, base, slot, mods = {}) {
     const arm0 = e.armor || 0; lost = wearDown(e, dmg, mods.stun || mods.kb || mods.wallStun || mods.breakShield);
     const shown = lost + arm0 - (e.armor || 0);
     e.flash = 0.1; e.taken = (e.taken || 0) + dmg;
+    if (T && T.curlIn) (e.hurtL = e.hurtL || []).push([W.t, shown]);   // 刺甲蟲：一小段時間被打掉太多就縮（毒自己扣的不算）
     if (fresh) {
       e.lastGrp = mods.grp;
       if (ball) hurtPlayer(P, T.thorn, e, undefined, 1);
@@ -128,7 +129,6 @@ const braced = e => e.armor > 0 || e.ward > 0;
 function wearDown(e, dmg, brk) {
   const K = CFG.ARMOR, k = brk ? K.breakMul : 1, off = Math.min(e.armor || 0, dmg * k), left = dmg - off / k;
   e.hp -= left;
-  if (ENEMIES[e.type] && ENEMIES[e.type].curlIn) (e.hurtL = e.hurtL || []).push([W.t, left + off]);   // 刺甲蟲：一小段時間扣太多就縮
   if (off > 0) {
     e.armor -= off;
     if (e.armor < 0.01) { Object.assign(e, { armor: 0, stun: Math.max(e.stun, K.stun), st: 'move', t: 0 }); if (isElite(e)) e.firm = K.stun + CFG.FIRM.keep; if (e === W.boss) Object.assign(e, { stopT: K.stun, m: null }); emitFx({ k: 'armorbreak', id: e.id, x: Math.round(e.x), y: Math.round(e.y) }); }

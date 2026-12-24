@@ -972,6 +972,7 @@ function eliteRoom(team = ['blade']) {
   const e = spawnAt(G, 'spike', 600, 500); Object.assign(e, { spawnT: 0, hp: 5000, maxhp: 5000 });
   for (let i = 0; i < 6; i++) hit(e, 40, 1, {}); S.run(0.1); const few = e.st; hit(e, 40, 1, {}); S.run(0.05); const lots = e.st; S.run(T.wind); const ball = e.st, h = e.hp, ph = p.hp;
   hit(e, 100, 1, {}); ok('刺甲蟲 1.5 秒內扣掉 5% 血縮成刺球（不到不會）：傷害 ×0.2、打牠的人扣血', few === 'move' && lots === 'wind' && ball === 'act' && Math.abs(h - e.hp - 20) < 0.01 && p.hp < ph && !(p.inv > 0), `${few} ${lots} ${ball} ${h - e.hp} ${ph - p.hp}`);
+  { const S = eliteRoom(), e = spawnAt(S.G, 'spike', 600, 500); S.put(S.W.players[0], 1200, 500); Object.assign(e, { spawnT: 0, hp: 5000, maxhp: 5000 }); let st = ''; for (let i = 0; i < 3; i++) { Object.assign(e, { poison: 400, poisonT: 99 }); S.run(0.1); st += e.st + ' '; } ok('毒扣的血不會讓刺甲蟲縮起來', e.hp < 4000 && st === 'move move move ', `${e.hp} ${st}`); }
   const G5 = p.hp; hit(e, 10, 1, { grp: 77 }); hit(e, 10, 1, { grp: 77 }); const one = G5 - p.hp; ok('同一組的好幾下只反彈一次', Math.abs(one - (ph - G5)) < 0.01, one);
   const x0 = e.x; W.eb = []; let n = 0, rolled = 0; for (let i = 0; i < 60 * 3 && e.st !== 'rec'; i++) { S.run(1 / 60); if (e.st === 'roll') rolled = 1; } n = W.eb.length;
   ok('縮著瞄完滾過來約 500、張開射 8 根刺', rolled && n === 8 && Math.abs(Math.abs(e.x - x0) - T.rollLen) < 40, `${Math.round(e.x - x0)} ${n}`);
