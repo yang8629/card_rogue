@@ -1702,8 +1702,9 @@ function drawNums(ctx) {
     }
     if (al <= 0) continue;
     ctx.globalAlpha = al;
-    ctx.save(); upright(ctx, n.x, y); ctx.translate(n.x, y); ctx.scale(s, s);
     const num = typeof n.v !== 'string', fh = (n.lg ? 24 : num && n.fl ? (n.cr ? 36 : 28) : num && n.cr ? (n.big ? 32 : 24) : n.big && num ? 24 : 15) / CFG.VIEW.worldPx; ctx.font = `900 ${fh}px ${GAME_FONT}`;   // 15／24 格高，爆擊大一級 24／32（docs/畫面規範.md 第六節）
+    const nx = n.x + (me && !me.down && n.s !== me.slot ? dodgeSelf(n, n.x, y, ctx.measureText(n.v).width / 2 * Math.max(1, s), fh / 2 / CFG.VIEW.tilt, me) : 0);
+    ctx.save(); upright(ctx, nx, y); ctx.translate(nx, y); ctx.scale(s, s);
     if (num && n.cr && t < K.critMoon + K.critFade) {   // 爆擊：字後面一道白月牙刀光，0.25 秒後淡掉
       const a = ctx.globalAlpha; ctx.globalAlpha = a * clamp(1 - (t - K.critMoon) / K.critFade, 0, 1);
       moonPath(ctx, ctx.measureText(n.v).width * 2 + 24 / CFG.VIEW.worldPx, fh * 0.3); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.globalAlpha = a;
@@ -2110,7 +2111,7 @@ function drawHud(ctx, me) {
   if (Run.train) drawTrainPanel(ctx);
   else { const mh = drawMinimap(ctx, w - SX - 6, SY + 6);
   ctx.font = '700 13px ' + GAME_FONT; ctx.textAlign = 'right'; ctx.fillStyle = '#9e9287';
-  ctx.fillText(`第 ${Run.floor + 1}／${CFG.FLOORS.length} 層・王：${BOSSES[CFG.FLOORS[Run.floor].boss].name}・${fmtTime(W.t)}`, w - SX, SY + 6 + mh + 22); }
+  ctx.fillText(`第 ${Run.floor + 1}／${CFG.FLOORS.length} 層・王：${BOSSES[CFG.FLOORS[Run.floor].boss].name}・${fmtTime(W.t)}`, w - SX, SY + 6 + mh + 22); if (me && !me.down) drawMapTip(ctx, w - SX, SY + 6 + mh + 34, mh + 12); }
   // 左上：自己的面板＋狀態列；隊友在下面一人一行（顏色點、職業名、細血條、小狀態圖示）
   let ty = SY + MY_PANEL_H + 8 + STATUS_S + 12;
   for (const p of W.players) {
@@ -2234,7 +2235,18 @@ function drawMyPanel(ctx, me) {
   ctx.fillStyle = '#ffd84d'; ctx.fillText(`◆ ${Run.gold[me.slot] || 0}`, bx, y + 68);
   const off = (Run.offers[me.slot] || []).length, calm = roomCalm(myRoom());
   if (off) { ctx.fillStyle = calm ? '#ffd84d' : '#9e9287'; ctx.fillText(calm ? `有 ${off} 個獎勵：按 Tab 選` : `有 ${off} 個獎勵：打完再選`, bx, y + 86); }
-  else if (calm && !RoomUI.on) { ctx.fillStyle = '#9e9287'; ctx.fillText('Tab 牌組　M 地圖', bx, y + 86); }
+  else if (calm && !RoomUI.on) { ctx.fillStyle = '#9e9287'; ctx.fillText('Tab 牌組', bx, y + 86); }
+}
+// 小地圖下面：打完、有別間走過時，一塊石板寫 M 可以傳送。剛打完的 4 秒字是燭光金、框一閃一閃
+const MapTip = { on: false, at: -9 };
+function drawMapTip(ctx, x1, y, mw) {
+  const room = myRoom(), on = !!room && roomCalm(room) && !RoomUI.on && Run.rooms.filter(r => r.seen).length >= 2, now = performance.now() / 1000;
+  if (on !== MapTip.on) { MapTip.on = on; if (on && ROOM_KINDS[room.kind].fight) MapTip.at = now; }
+  if (!on) return;
+  const t = now - MapTip.at, hot = t < 4, x0 = x1 - mw, txt = '傳送到走過的房間';
+  plate(ctx, x0, y, mw, 34, hot && Math.floor(t * 2.5) % 2 === 0 ? '#ffd84d' : null, 6);
+  ctx.font = '700 14px ' + GAME_FONT; const tw = ctx.measureText(txt).width, kx = x0 + (mw - tw - 32) / 2;
+  keyCap(ctx, kx + 12, y + 17, 'M'); ctx.font = '700 14px ' + GAME_FONT; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = hot ? '#ffd84d' : '#ece0d6'; ctx.fillText(txt, kx + 32, y + 18); ctx.textBaseline = 'alphabetic';
 }
 // 狀態列：每種加成、弱化一個像素圖示（圖示照狀態的顏色，底一律石板），右下角疊幾層、有時間的底下一條倒數；新狀態加一列就好
 //   n：層數（沒有就只看時間）；t：剩幾秒（沒有就不畫倒數）；px：8×8 圖示

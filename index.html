@@ -53,7 +53,7 @@
   .t-logo h1 { margin: 0; font-family: "Noto Serif TC", serif; font-size: 112px; font-weight: 900; letter-spacing: 14px; line-height: 1; color: #f3e6cc; text-shadow: 0 4px 0 #2a140c; }
   .t-candle { top: 520px; width: 20px; height: 110px; background: linear-gradient(90deg, #d8cbb0, #9e8f74); box-shadow: 0 0 0 3px #3a2c20; } .t-candle.l { left: 330px; } .t-candle.r { left: 1250px; }
   .t-candle::before { content: ''; position: absolute; left: 0; top: -24px; width: 20px; height: 26px; border-radius: 50% 50% 40% 40%; background: radial-gradient(circle at 50% 70%, #fff6c8, #ffb02e 55%, #ff6a1a); box-shadow: 0 0 40px 18px #ff8a3d55; }
-  #titleHeroes { inset: 0; pointer-events: none; } #titleHeroes canvas { position: absolute; width: 176px; height: 220px; } #titleHeroes .t-shadow { position: absolute; width: 120px; height: 28px; border-radius: 50%; background: #000a; }
+  #titleHeroes { inset: 0; pointer-events: none; } #titleHeroes canvas { position: absolute; width: 240px; height: 220px; } #titleHeroes .t-shadow { position: absolute; width: 120px; height: 28px; border-radius: 50%; background: #000a; }
   .t-press { left: 0; right: 0; top: 838px; display: flex; gap: 12px; justify-content: center; align-items: center; font-size: 18px; font-weight: 700; color: #f3e6cc; animation: tpress 1.2s steps(2) infinite; }
   .t-press .kc { padding: 2px 10px; font-size: 16px; font-weight: 900; color: #0d0a07; background: var(--gold); box-shadow: 0 3px 0 #8a6a12; }
   @keyframes tpress { 50% { opacity: 0.45; } }
@@ -399,6 +399,11 @@
   .bj { position: relative; flex: none; width: 8px; height: 128px; }
   @keyframes bblink2 { from { opacity: 1; } to { opacity: .25; } }
   #bdrop { position: fixed; z-index: 59; display: none; width: 4px; background: #ffd84d; box-shadow: 0 0 0 1px #0a0705; pointer-events: none; }
+  #bdrop:not(.sw)::before, #bdrop:not(.sw)::after { content: ''; position: absolute; left: -6px; width: 16px; height: 8px; background: #ffd84d; clip-path: polygon(0 0, 100% 0, 50% 100%); top: -8px; } #bdrop:not(.sw)::after { top: auto; bottom: -8px; transform: scaleY(-1); }
+  /* 換掉：整張框起來（骨白虛線）、左邊一塊骨白底的兩個箭頭（右邊有拖著的牌） */
+  #bdrop.sw { box-sizing: border-box; background: #0a070566; border: 3px dashed #f3e6cc; box-shadow: 0 0 0 1px #0a0705; }
+  #bdrop.sw::before { content: ''; position: absolute; left: 28%; top: 50%; width: 40px; height: 32px; margin: -16px 0 0 -20px; background: #f3e6cc; box-shadow: 0 0 0 2px #0a0705; }
+  #bdrop.sw::after { content: ''; position: absolute; left: 28%; top: 50%; width: 28px; height: 22px; margin: -11px 0 0 -14px; background: #0d0a07; clip-path: polygon(0 24%, 64% 24%, 64% 0, 100% 34%, 64% 48%, 64% 44%, 0 44%, 0 62%, 0 66%, 36% 52%, 36% 56%, 100% 56%, 100% 76%, 36% 76%, 36% 100%, 0 66%, 0 44%); }
   /* 狀態 */
   .bc.hov, .bc.lit { box-shadow: inset 0 0 0 2px #f3e6cc; }
   .bc.up { box-shadow: inset 0 0 0 2px #ff8a3d; } .bc.down { box-shadow: inset 0 0 0 2px #9e9287; }
@@ -409,7 +414,7 @@
   #bghost { position: fixed; z-index: 60; display: none; pointer-events: none; flex-direction: column; align-items: flex-start; gap: 4px; }
   #bghost .bc { zoom: .75; box-shadow: inset 0 0 0 3px #ffd84d, 0 10px 18px #000a; opacity: 1; }
   #bghost .say { padding: 3px 8px; font-size: 12px; font-weight: 900; white-space: nowrap; background: #2b231c; box-shadow: inset 1px 1px 0 #4a3e32, inset -1px -1px 0 #16100c, 0 0 0 1px #0a0705; color: #ff8a3d; } #bghost .say:empty { display: none; }
-  #bghost .say.bad { color: #9e9287; }
+  #bghost .say.bad { color: #9e9287; } #bghost .say.sw { padding: 5px 10px; font-size: 15px; color: #0d0a07; background: #f3e6cc; box-shadow: 0 0 0 2px #0a0705; }
   /* 三選一的大張強化 192×284 */
   .bc.big { --cut: 12px; --s: 4px; width: 192px; height: 284px; padding: 10px 16px 0; cursor: pointer; }
   .bc.big .kind { align-self: center; padding: 1px 10px; font-size: 12px; font-weight: 900; color: #0d0a07; background: #f3e6cc; }

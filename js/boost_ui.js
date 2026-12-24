@@ -128,9 +128,20 @@ const BoostUI = {
   },
 
   // ---------- 拖牌 ----------
+  // 換掉時寫的字：從備用拖上去＝換下那張；左鍵排的兩張＝對調；從左鍵排拖到備用的牌上＝換上那張
+  swapWho(T) {
+    const rw = Run.rows[Net.mySlot], mine = rw.left.some(c => c.u === T.op.u), his = rw.left.some(c => c.u === T.op.v), n = CARDS[this.byU[T.op.v].id].name;
+    return { up: mine && !his, t: mine && his ? `對調：${n}` : mine ? `換上：${n}` : `換下：${n}` };
+  },
   // 放下去的位置：那條接縫中間一條燭光金直線（上下各多 6）
   dropLine(T) {
-    const L = $('bdrop'); L.style.display = 'none';
+    const L = $('bdrop'); L.style.display = 'none'; L.className = '';
+    if (T && T.k === 'swap') {   // 換掉：整張框起來（虛線）＋中間兩個箭頭，跟插入的直線分得出來
+      const at = u => { const q = document.querySelector(`#panel .brow .bc[data-bu="${u}"]`); return q && q.getBoundingClientRect(); }, r = this.swapWho(T).up ? at(T.op.v) : at(T.op.u);
+      if (r) { L.className = 'sw'; Object.assign(L.style, { display: 'block', left: r.left - 4 + 'px', top: r.top - 4 + 'px', width: r.width + 8 + 'px', height: r.height + 8 + 'px' }); }
+      return;
+    }
+    L.style.width = '';
     if (!T || T.k !== 'place' || T.op.z === 'bag') return;
     if (T.op.z === 'left') {   // 預覽已經把牌排進去了：線畫在那張左邊；強化不畫線（那張招式亮框）
       const e = isBoost(this.byU[T.op.u]) ? null : document.querySelector(`#panel [data-zone="left"] .bc[data-bu="${T.op.u}"]`), r = e && e.getBoundingClientRect();
@@ -151,11 +162,12 @@ const BoostUI = {
     FinUI.drawRow(Run.rows[me], pv, d.u);
     this.paint(pv);
     this.dropLine(d.T);
-    let t = '', bad = false;   // 只寫不能放的原因、合成；放下去會怎樣看串框
+    let t = '', bad = false, sw = false;   // 只寫不能放的原因、合成、換掉哪張；放下去會怎樣看串框
     if (T && T.err) { t = T.err; bad = true; }
     else if (res && res.err) { t = { full: T.op.on != null && finGroups(Run.rows[me].left).some(g => g.m && g.m.u === T.op.on && g.b.length >= CFG.BOOST.eat) ? '這張插滿了' : '強化格滿了', last: '左鍵至少留 1 招' }[res.err] || '不能這樣放'; bad = true; }
     else if (T && T.k === 'merge') { document.querySelector(`#panel [data-bu="${T.op.v}"]`).classList.add('mg'); t = `合成 ${c.lv + 1} 級`; }
-    const say = G.querySelector('.say'); say.textContent = t; say.classList.toggle('bad', bad);
+    else if (d.T && T.k === 'swap') { t = this.swapWho(T).t; sw = true; }
+    const say = G.querySelector('.say'); say.textContent = t; say.classList.toggle('bad', bad); say.classList.toggle('sw', sw);
     // 牌畫在滑鼠右上（牌的左下角在滑鼠 +12、−12），不蓋住滑鼠底下的接縫和牌
     const w = G.offsetWidth, h = G.offsetHeight, ch = G.firstElementChild.getBoundingClientRect().height;
     G.style.left = clamp(x + 12, 0, innerWidth - w - 4) + 'px'; G.style.top = clamp(y - 12 - ch, 0, innerHeight - h) + 'px';

@@ -153,7 +153,7 @@ const UI = {
     App.screen = 'title'; W.mode = 'idle';
     this.show('title');
     $('titleCard').innerHTML = cardHTML(baseCard(CHARS[CHAR_IDS[0]].basic), 'h');
-    $('titleHeroes').innerHTML = TITLE_HEROES.map(([x, y], i) => `<i class="t-shadow" style="left:${x - 2}px;top:${y - 14}px"></i><canvas data-portrait="${CHAR_IDS[i]}" data-zoom="1.8" data-foot="-0.1023" style="left:${x - 13}px;top:${y - 202}px"></canvas>`).join('');
+    $('titleHeroes').innerHTML = TITLE_HEROES.map(([x, y], i) => `<i class="t-shadow" style="left:${x - 2}px;top:${y - 14}px"></i><canvas data-portrait="${CHAR_IDS[i]}" data-zoom="1.32" data-foot="-0.075" style="left:${x - 39}px;top:${y - 202}px"></canvas>`).join('');
     paintPortraits($('titleHeroes'), () => '#c8b898');
   },
 

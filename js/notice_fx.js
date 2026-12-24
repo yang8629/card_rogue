@@ -26,13 +26,13 @@ const Notice = {
   clear() { const n = this.hurts.length; return n ? (52 * CFG.VIEW.tilt + 13 + 19 * CFG.VIEW.tilt * (n - 1) + 10) / CFG.VIEW.worldPx : 0; },
   eachBack(f) { for (const [id, t] of this.backs) { const e = enemyById(id); if (e && !e.dead && !(e.stun > 0)) f(viewPos(e), e, t); } },
   drawGround(ctx) { this.eachBack((v, e, t) => drawShieldBack(ctx, v, e, t)); for (const b of this.blasts) drawBlast(ctx, b.x, b.y, b.r, b.t, b.id); },
-  // 2 隻以上貼著我、或有一隻蓋到我：自己再畫一次在最上面（怪頭上的字條畫完之後）
+  // 2 隻以上貼著我、有一隻蓋到我、我正在放收尾、或旁邊有怪我正在出招（打中的特效會蓋住人）：自己再畫一次在最上面（怪頭上的字條畫完之後）
   drawSelf(ctx, me) {
     if (!me || me.down || me.gone) return;
     const L = W.enemies.concat(W.boss || []).filter(e => !e.dead && !e.under && !(e.spawnT > 0)), now = performance.now() / 1000;
     const hides = e => { const v = viewPos(e), d = v.y - me.y; return d > 0 && Math.abs(v.x - me.x) < e.r + me.r && (e === W.boss ? bossTop(e) : headUp(e)) - d * CFG.VIEW.tilt > 16; };   // 畫在我前面、蓋到我（只碰到腳邊不算）
-    if (L.filter(e => dist(viewPos(e), me) < e.r + 30).length >= 2 || L.some(hides)) this.selfT = now;
-    if (!(now - this.selfT < 0.3)) return;   // 停了再留 0.3 秒，不會一閃一閃
+    if (L.filter(e => dist(viewPos(e), me) < e.r + 30).length >= 2 || L.some(hides) || Fx.anims.some(a => a.s === me.slot && (String(a.key).includes('@') || L.some(e => dist(viewPos(e), me) < e.r + 100)))) this.selfT = now;
+    if (!(now - this.selfT < 0.6)) return;   // 停了再留 0.6 秒：打中的電、火光還沒散，也不會一閃一閃
     const an = Fx.anims.filter(a => a.s === me.slot && !a.part).pop() || null; drawSelfTop(ctx, me, an, FinFx.liftOf(me, an));
   },
   drawWords(ctx) {
@@ -60,6 +60,14 @@ function drawSelfTop(ctx, me, anim, lift = 0) {
   const tint = (cv, col) => { const q = cv.getContext('2d'); q.globalCompositeOperation = 'copy'; q.drawImage(a, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = col; q.fillRect(0, 0, S, S); };
   const ring = (cv, n) => { for (let x = -n; x <= n; x++) for (let y = -n; y <= n; y++) if (Math.abs(x) + Math.abs(y) <= n) put(cv, x, y); }, put = (cv, x, y, al = 1) => { ctx.globalAlpha = al; ctx.drawImage(cv, me.x + (x - ox) * G, me.y + (y - oy) * G, S * G, S * G); };
   tint(b, me.color); tint(c, '#0a0705'); ctx.save(); upright(ctx, me.x, me.y); ctx.imageSmoothingEnabled = false; ring(c, 3); ring(b, 2); put(a, 0, 0); ctx.restore();
+}
+//   d. 傷害數字、跳字不疊在自己身上：碰到身體那塊（腳下 6 到頭上 50 格）就往旁邊讓，讓到字的邊離身體 14 格；離開那塊的高度慢慢滑回來。回傳要移多少
+const SELF_BOX = { up: 50, dn: 6, w: 14, ease: 10 };
+function dodgeSelf(n, x, y, hw, hh, me) {
+  const G = 1 / CFG.VIEW.worldPx, V = G / CFG.VIEW.tilt, B = SELF_BOX, out = Math.max(0, (me.y - B.up * V) - (y + hh), (y - hh) - (me.y + B.dn * V)), k = clamp(1 - out / (B.ease * V), 0, 1), need = B.w * G + hw;
+  if (k <= 0 || Math.abs(x - me.x) >= need) return 0;
+  if (!n.side) n.side = x < me.x ? -1 : 1;
+  return (me.x + n.side * need - x) * k;
 }
 //   c. 怪頭上的字條（毒3、電…）蓋到我頭上那塊（左右 40、腳上面 90 到腳下 10）：淡到 0.3；血條、破綻記號不淡
 const tagDim = (me, x, top) => (Math.abs(x - me.x) < 40 && top - 14 < me.y + 10 && top > me.y - 90 ? 0.3 : 1);
