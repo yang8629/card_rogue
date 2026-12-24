@@ -90,7 +90,7 @@ const roomScreen = (pg, x, y) => pg.evaluate((x, y) => { const at = inRoom(fight
 // 衝刺：隊友按空白鍵衝，房主那邊看得到（揚塵、速度線、傾）；只算一次、起點終點跟隊友自己的一樣；換房主衝也一樣
 for (const [who, me, see, slot] of [['隊友', mate, host, 2], ['房主', host, mate, 1]]) {
   await see.evaluate(slot => { const f = Dash.draw, L = window.__dash = []; Dash.draw = function (c, p, e, mine, dt) { f.call(this, c, p, e, mine, dt); if (p.slot !== slot) return; const D = this.m.get(slot); if (D.out < 0.3) { L.push({ n: D.n, out: D.out, x0: D.x0, x: D.x, y: D.y, lean: this.lean(p, null) }); if (D.on && D.T > 0.1 && !window.__shot) { window.__shot = 1; window.__need = 1; } } }; }, slot);
-  const from = await me.evaluate(s => { const p = playerBySlot(s); Object.assign(p, inRoom(fightRoom(), 600, 700)); p.dashCd = 0; return Math.round(p.x); }, slot); await wait(500);
+  const from = await me.evaluate(s => { const p = playerBySlot(s); const r = fightRoom(), at = [700, 600, 500, 400, 800, 300].map(y => inRoom(r, 600, y)).find(q => clearLine(q, r, q.x + 320, q.y, p.r + 4)) || inRoom(r, 600, 700); Object.assign(p, at); p.dashCd = 0; return Math.round(p.x); }, slot); await wait(500);
   await see.evaluate(() => { window.__dash.length = 0; });
   await me.keyboard.down('d'); await me.keyboard.press('Space', { delay: 50 }); await wait(120); await see.screenshot({ path: path.join(OUT, `coop_衝刺_${who}.png`) }); await me.keyboard.up('d'); await wait(700);
   const L = await see.evaluate(() => window.__dash), last = L[L.length - 1];
@@ -112,6 +112,12 @@ check(e1.hp < 3000, `隊友在自己電腦翻牌出招，房主那邊的怪掉�
 check(e1.vulnBy === 2 && (e1.played.heavy || 0) > 0, `隊友的重斬：易傷算隊友上的、房主記到翻了幾張：${JSON.stringify(e1.played)}`);
 { const fh = await host.evaluate(() => window.__pfx), fm = await mate.evaluate(() => window.__pfx);
   check(fh['hit(隊友)'] > 0 && fh.vuln > 0 && fm.hit > 0 && !fm['hit(隊友)'] && fm.vuln > 0, `隊友打中：房主畫隊友的打中火花（淡）、兩邊都閃易傷；隊友自己的火花不重複：${JSON.stringify(fh)}／${JSON.stringify(fm)}`); }
+// 隊友走路的速度、要出重招：房主那邊收得到（怪的預判、往後跳用）；刺甲蟲的骨刺：隊友那邊認得出來
+{ await mate.keyboard.down('a'); await wait(300); const v = await host.evaluate(() => (playerBySlot(2).mv || [])[0]); await mate.keyboard.up('a'); await wait(200);
+  const s = await host.evaluate(() => { const q = playerBySlot(2), e = { x: q.x - 300, y: q.y - 200, r: 24, id: 780, type: 'spike' }; enemyShoot(e, -1.5, 5, 0, 6); return playerBySlot(2).mv; }); await wait(200);
+  await mate.evaluate(() => { window.__brew = brewing; brewing = p => { p.brew = 7; }; }); await wait(200); const b = await host.evaluate(() => playerBySlot(2).brew); await mate.evaluate(() => { brewing = window.__brew; });
+  const q = await mate.evaluate(() => W.eb.some(x => x.by === 'spike')); await host.evaluate(() => { W.eb = []; });
+  check(v < -50 && Math.abs(s[0]) < 1 && b === 7 && q, `隊友走多快、要出重招，房主收得到；骨刺隊友認得：${v} ${s} ${b} ${q}`); }
 // 站穩：精英被打暈過，隊友的快照帶著站穩；醒來後再被暈的招打到，隊友那邊收到、記號閃
 { await host.evaluate(() => { const at = inRoom(fightRoom(), 860, 450), e = spawnEnemy('butcher', at.x, at.y); Object.assign(e, { hp: 1e5, maxhp: 1e5, spawnT: 0, id: 778, hk: 99 }); ENEMIES.butcher.speed = 0; ENEMIES.butcher.dmg = 0; hitEnemy(e, 1, 2, { stun: 0.4, ignoreShield: 1 }); });
   await mate.evaluate(() => { const set = steadyHit.set; window.__firm = 0; steadyHit.set = function (id, t) { if (id === 778) window.__firm++; return set.call(this, id, t); }; });

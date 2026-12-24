@@ -4,17 +4,16 @@
 'use strict';
 
 const ENEMIES = {
-  mite: { name: '屍蟲', hp: 22, r: 10, speed: 185, dmg: 6, ai: 'chase', every: 0.8 },
+  mite: { name: '屍蟲', hp: 22, r: 10, speed: 185, dmg: 6, ai: 'chase', every: 0.8, surround: 1, hop: 1 },
   charger: { name: '屍甲蟲', aim: 'far', hp: 70, r: 16, speed: 105, dmg: 16, ai: 'charge', reach: 290, wind: 0.65, dashSpeed: 640, dashTime: 0.4, rec: 0.72, rest: 0.96, gap: 1 },
   shield: { name: '骷髏盾兵', hp: 110, r: 18, speed: 78, dmg: 14, ai: 'shield', guard: ['spitter', 'bell'], guardAt: 110, turn: 2.0, atkTurn: 1.0, arc: 2.2, reach: 74, wind: 0.55, swing: 1.9, rec: 0.6, rest: 0.48 },
   spitter: { name: '吐酸蟲', aim: 'swap', hp: 45, r: 14, speed: 120, dmg: 9, ai: 'spit', keep: 340, every: 2.08, rec: 0.4, wind: 0.8, shots: 3, bulletSpeed: 470 },
   // 爆屍：衝到身邊停下來閃紅圈，時間到就炸（炸到別的蟲也會痛）；在炸之前打死就不會炸
-  bomber: { name: '爆屍', hp: 26, r: 11, speed: 215, dmg: 20, ai: 'bomb', reach: 60, wind: 0.8, blast: 80, friendly: 25 },
+  bomber: { name: '爆屍', hp: 26, r: 11, speed: 215, dmg: 20, ai: 'bomb', reach: 60, wind: 0.8, blast: 80, friendly: 25, surround: 1, hop: 1 },
   // 墓穴蜘蛛：專跳最遠的玩家（後排），落點先出紅圈
-  // 骨鈴祭司：躲在後面搖鈴，ring 內的怪 ward 秒暈不了、推不動、拉不動（自己沒有：打暈牠就斷）；腐液蛞蝓：走過的地方留酸；刺甲蟲：被連打就縮成刺球（傷害變少、打牠會被反彈），張開後喘一下
+  // 骨鈴祭司：躲在後面搖鈴，ring 內的怪 ward 秒暈不了、推不動、拉不動（自己沒有：打暈牠就斷）；腐液蛞蝓：走過的地方留酸。surround：跟同伴分開角度圍上來；hop：玩家要出重招時可能往後跳
   bell: { name: '骨鈴祭司', hp: 50, r: 14, speed: 90, dmg: 0, ai: 'bell', keep: 300, every: 3, wind: 0.6, ring: 260, ward: 3 },
-  slug: { name: '腐液蛞蝓', hp: 90, r: 15, speed: 55, dmg: 8, ai: 'slug', every: 0.8, drip: 0.5, acid: { r: 22, life: 4, dmg: 4 } },
-  spike: { name: '刺甲蟲', hp: 60, r: 14, speed: 120, dmg: 10, ai: 'spike', every: 1, curlN: 3, curlIn: 1.5, wind: 0.2, curl: 1.5, curlMul: 0.2, thorn: 4, rec: 1, gap: 1 },
+  slug: { name: '腐液蛞蝓', hp: 90, r: 15, speed: 55, dmg: 8, ai: 'slug', every: 0.8, drip: 0.5, acid: { r: 22, life: 4, dmg: 4 }, surround: 1 },
   leaper: { name: '墓穴蜘蛛', aim: 'far', hp: 55, r: 13, speed: 150, dmg: 15, ai: 'leap', reach: 420, wind: 0.55, air: 0.5, rec: 0.8, rest: 1.2, blast: 66, gap: 1 },
   // 精英：精英房只有一隻（這層的 CFG.FLOORS[n].elites 抽一隻），小怪是牠自己生的（打死沒經驗；牠死了一起死）；cost＝打死拿的經驗
   // 屍巫：一直瞬移，一出現就射 bolts 發扇形；站定後在玩家附近畫紫圈，唸完圈裡爬出骷髏；唸的時候被打夠痛（breakDmg×最大血）就斷掉、圈消失
@@ -25,13 +24,15 @@ const ENEMIES = {
   brood: { name: '孵化母蟲', elite: 1, cost: 18, hp: 700, r: 28, speed: 26, dmg: 14, ai: 'brood', every: 1.2, lay: 3.4, wind: 0.6, eggs: 2, layR: [110, 280], cap: 6, spitAt: 1.2, spitWind: 0.5, spitN: 3, spitDmg: 9, spitGap: 0.2, bulletSpeed: 420 },
   // 巨角甲蟲：瞄準後直線衝到底；fake 的機率先假裝：瞄 fakeAt 秒停一下、重新瞄；撞到牆或柱子暈 stun 秒、殼打開，這段時間受到 openMul 倍傷害；沒撞到就只是停下來喘
   horn: { name: '巨角甲蟲', elite: 1, cost: 18, hp: 600, r: 24, speed: 85, dmg: 22, ai: 'ram', every: 1.04, reach: 700, aimT: 1.0, lock: 0.75, fake: 0.3, fakeAt: 0.5, fakeRest: 0.3, ramSpeed: 820, ramMax: 1.5, stun: 2, openMul: 2, rec: 0.8 },
+  // 刺甲蟲：揮鐮刀腳；curlIn 秒內扣掉 curlPart×最大血就縮成刺球（傷害 ×curlMul、打牠會被刺），縮著瞄一下就滾過去，張開時射一圈刺、喘 rec 秒（破綻），張開後 curlCd 秒內不再縮
+  spike: { name: '刺甲蟲', elite: 1, cost: 18, hp: 620, r: 24, speed: 90, dmg: 16, ai: 'spike', every: 1, clawWind: 0.5, clawR: 80, clawArc: 125 * Math.PI / 180, swipe: 0.35, curlIn: 1.5, curlPart: 0.05, curlCd: 4, wind: 0.2, curlMul: 0.2, thorn: 6, aimT: 0.8, lock: 0.75, rollLen: 500, rollSpeed: 640, roll: 20, quills: 8, quillDmg: 8, bulletSpeed: 300, rec: 1.5, gap: 1 },
   // 精英生的
-  bones: { name: '骷髏兵', hp: 20, r: 11, speed: 150, dmg: 7, ai: 'chase', every: 0.9 },
+  bones: { name: '骷髏兵', hp: 20, r: 11, speed: 150, dmg: 7, ai: 'chase', every: 0.9, surround: 1, hop: 1 },
   egg: { name: '蟲卵', hp: 18, r: 11, speed: 0, dmg: 0, ai: 'egg', hatch: 4.5, into: ['mite', 'mite'] },
 };
 
 // 每種蟲幾點（決定一間放幾組，也是打死拿的經驗）
-const ENEMY_COST = { mite: 1, spitter: 2.5, charger: 3, shield: 3.5, bomber: 1.5, leaper: 3, bell: 3, slug: 3, spike: 3 };
+const ENEMY_COST = { mite: 1, spitter: 2.5, charger: 3, shield: 3.5, bomber: 1.5, leaper: 3, bell: 3, slug: 3 };
 // 怪一組一組出來、互相掩護：每層只抽自己的幾組。同一組從同一個地方出來；split 的分兩邊夾
 const ENEMY_PACKS = [
   {
@@ -42,7 +43,7 @@ const ENEMY_PACKS = [
   {
     bells: { name: '鈴隊', list: [['shield', 1], ['charger', 1], ['bell', 1]] },
     acid: { name: '酸地', list: [['slug', 2], ['spitter', 1], ['leaper', 1]] },
-    thorns: { name: '刺陣', list: [['spike', 2], ['bomber', 2]] },
+    press: { name: '逼位', list: [['shield', 1], ['slug', 1], ['bomber', 2]] },
   },
 ];
 const packOf = k => ENEMY_PACKS.map(F => F[k]).find(Boolean);
@@ -92,6 +93,60 @@ function walk(e, a, sp, dt) {
   e.x += Math.cos(a) * sp * dt; e.y += Math.sin(a) * sp * dt;
 }
 
+// 瞄玩家 CFG.AI.lead 秒後會走到的地方（照現在走的速度；衝刺只算走路那麼快）：站著、一直線跑都會被打中，要變向才閃得掉。range＝打多遠，超過就拉回來
+function leadAim(e, t, range = Infinity) {
+  const [vx, vy] = t.mv || [0, 0], v = Math.hypot(vx, vy), k = CFG.AI.lead * (v > CHARS[t.char].speed * 1.3 ? CHARS[t.char].speed / v : 1);
+  const c = clampTo(fightRoom(), t.x + vx * k, t.y + vy * k, t.r), d = Math.hypot(c.x - e.x, c.y - e.y);
+  return d > range ? { x: e.x + (c.x - e.x) * range / d, y: e.y + (c.y - e.y) * range / d } : c;
+}
+// 圍上來：盯著同一個人的近戰小怪（surround）平分一圈，照現在站的方向依序分，不互相穿過去。同一步只算一次
+const SURR = { at: -1, room: null, m: new Map() };
+function ringAngle(e, t) {
+  if (SURR.at !== W.t || SURR.room !== W.room || !SURR.m.has(e.id)) {
+    Object.assign(SURR, { at: W.t, room: W.room, m: new Map() });
+    const by = new Map();
+    for (const o of W.enemies) if (!o.dead && ENEMIES[o.type].surround && !o.held && !(o.buried > 0)) { const p = o === e ? t : enemyTarget(o); if (p) by.set(p, [...(by.get(p) || []), o]); }
+    for (const [p, L] of by) {
+      const n = L.length, A = L.map(o => ({ o, a: angTo(p, o) })).sort((x, y) => x.a - y.a || x.o.id - y.o.id);
+      const off = Math.atan2(A.reduce((s, x, i) => s + Math.sin(x.a - i / n * (Math.PI * 2)), 0), A.reduce((s, x, i) => s + Math.cos(x.a - i / n * (Math.PI * 2)), 0));
+      A.forEach((x, i) => SURR.m.set(x.o.id, n > 1 ? off + i / n * (Math.PI * 2) : null));
+    }
+  }
+  return SURR.m.get(e.id);
+}
+// 近戰小怪走過去：先沿著圈繞到自己的角度，到了（或繞太久、那邊站不了）才貼上去；貼上去時前面有同伴擋著就往旁邊繞
+function closeIn(e, T, t, dt) {
+  const K = CFG.AI, d = dist(e, t), R = Math.max(e.r + t.r + K.ring, (T.reach || 0) + t.r + 12), to = T.surround ? ringAngle(e, t) : null;
+  if (d > R + 80) { e.near = 0; e.ringT = 0; } else e.ringT = (e.ringT || 0) + dt;
+  if (to != null && !e.near) {
+    const cur = angTo(t, e), off = angDiff(cur, to), a = cur + clamp(off, -0.7, 0.7), q = { x: t.x + Math.cos(a) * R, y: t.y + Math.sin(a) * R };
+    if (d < R + 15 && Math.abs(off) < 0.35 || e.ringT > K.ringT || eliteBlocked(q.x, q.y, e.r)) e.near = 1;
+    else { e.goal = q; walk(e, angTo(e, q), T.speed, dt); return; }
+  }
+  let a = angTo(e, t);
+  const w = W.enemies.find(o => o !== e && !o.dead && dist(o, t) < d && dist(o, e) < e.r + o.r + 4 && Math.abs(angDiff(a, angTo(e, o))) < 0.8);
+  if (w) { a += angDiff(a, angTo(e, w)) > 0 ? -1.2 : 1.2; e.goal = null; }
+  walk(e, a, T.speed, dt);
+}
+// 往後退：正後面被擋住就挑旁邊沒擋住的
+function backOff(e, T, t, dt) {
+  const a = angTo(t, e), k = [0, 0.6, -0.6, 1.2, -1.2, 1.7, -1.7].find(o => !eliteBlocked(e.x + Math.cos(a + o) * 40, e.y + Math.sin(a + o) * 40, e.r));
+  e.goal = null; walk(e, a + (k || 0), T.speed, dt);
+}
+// 玩家要出重招（p.brew，sim.js stepPlayer）：近的近戰小怪有機會往後跳；同一次每隻只想一次
+function hopBack(e, dt) {
+  const K = CFG.AI.hop;
+  if (!(e.hopT > 0) && e.st === 'move') for (const p of fighters()) {
+    if (!p.brew || dist(p, e) > K.near || e.saw && e.saw[p.slot] === p.brew) continue;
+    (e.saw = e.saw || {})[p.slot] = p.brew;
+    if (Math.random() < K.odds) { e.hopT = K.t; e.hopA = angTo(p, e); break; }
+  }
+  if (!(e.hopT > 0)) return false;
+  const k = Math.min(dt, e.hopT); e.hopT -= dt;
+  e.x += Math.cos(e.hopA) * K.dist / K.t * k; e.y += Math.sin(e.hopA) * K.dist / K.t * k;
+  return true;
+}
+
 // 破綻：怪不能還手的時候被打到那一下爆擊（CFG.CRIT）。只看快照裡有的欄位，隊友那邊算得一樣
 //   暈（含冰凍、撞牆、鏟起…都寫成 stun）／怪自己出完招在喘（ENEMIES 的 gap）／王：沒在出招（休息）或收招段
 function gapOf(e) {
@@ -110,7 +165,7 @@ function gapOf(e) {
 const ENEMY_AI = {
   chase(e, T, t, dt) {
     const a = angTo(e, t); e.a = a;
-    if (dist(e, t) > e.r + t.r + 2) walk(e, a, T.speed, dt);
+    if (dist(e, t) > e.r + t.r + 2) closeIn(e, T, t, dt);
     else if (e.cd <= 0) { e.cd = T.every; hurtPlayer(t, T.dmg, e); }
   },
   charge(e, T, t, dt) {
@@ -118,7 +173,7 @@ const ENEMY_AI = {
       e.a = angTo(e, t); walk(e, e.a, T.speed, dt);
       if (dist(e, t) < T.reach && e.cd <= 0) { e.st = 'wind'; e.t = 0; e.hit = {}; }
     } else if (e.st === 'wind') {
-      if (e.t < T.wind * 0.7) e.a = angTo(e, t);   // 最後 30% 鎖定方向，留時間給玩家閃
+      if (e.t < T.wind * 0.7) e.a = angTo(e, leadAim(e, t));   // 最後 30% 鎖定方向，留時間給玩家閃
       if (e.t >= T.wind) { e.st = 'act'; e.t = 0; }
     } else if (e.st === 'act') {
       walk(e, e.a, T.dashSpeed, dt);
@@ -149,7 +204,7 @@ const ENEMY_AI = {
   },
   bomb(e, T, t, dt) {
     if (e.st === 'move') {
-      e.a = angTo(e, t); walk(e, e.a, T.speed, dt);
+      e.a = angTo(e, t); closeIn(e, T, t, dt);
       if (dist(e, t) < T.reach + t.r) { e.st = 'wind'; e.t = 0; W.tele.push({ id: nid(), x: e.x, y: e.y, r: T.blast, t: 0, dur: T.wind, dmg: T.dmg, src: e.id, by: e.type, boom: e.id }); }
     }
   },
@@ -158,7 +213,7 @@ const ENEMY_AI = {
       e.a = angTo(e, t);
       if (dist(e, t) > T.reach * 0.6) walk(e, e.a, T.speed, dt);
       if (dist(e, t) < T.reach && e.cd <= 0) {
-        const { x: tx, y: ty } = clampTo(fightRoom(), t.x, t.y, 50);
+        const L = leadAim(e, t, T.reach), { x: tx, y: ty } = clampTo(fightRoom(), L.x, L.y, 50);
         Object.assign(e, { st: 'wind', t: 0, x0: e.x, y0: e.y, tx, ty });
         W.tele.push({ id: nid(), x: tx, y: ty, r: T.blast, t: 0, dur: T.wind + T.air, dmg: T.dmg, src: e.id, by: e.type });
       }
@@ -170,12 +225,13 @@ const ENEMY_AI = {
     const d = dist(e, t), a = angTo(e, t);
     if (e.st === 'move') {
       e.a = a;
+      if (!clearLine(e, fightRoom(), t.x, t.y, 6)) { walk(e, a, T.speed, dt); return; }   // 被牆、柱子擋住：照路走到看得到的地方再射
       const fwd = d > T.keep + 60 ? 1 : d < T.keep - 60 ? -1 : 0;
       e.side = e.side || (Math.random() < 0.5 ? 1 : -1);
-      walk(e, a + (fwd === 0 ? Math.PI / 2 * e.side : fwd < 0 ? Math.PI : 0), T.speed * (fwd === 0 ? 0.5 : 1), dt);
+      if (fwd < 0) backOff(e, T, t, dt); else walk(e, a + (fwd ? 0 : Math.PI / 2 * e.side), T.speed * (fwd ? 1 : 0.5), dt);
       if (e.cd <= 0 && d < T.keep + 220) { e.st = 'wind'; e.t = 0; e.shot = 0; }
     } else if (e.st === 'wind') {
-      if (e.t < T.wind * 0.75) e.a = a;      // 瞄準線跟著玩家，最後一段鎖定
+      if (e.t < T.wind * 0.75) e.a = angTo(e, leadAim(e, t));      // 瞄準線跟著玩家，最後一段鎖定
       if (e.t >= T.wind) { e.st = 'act'; e.t = 0; }
     } else if (e.st === 'act') {
       if (e.t >= e.shot * 0.1 && e.shot < T.shots) { enemyShoot(e, e.a, T.bulletSpeed, T.dmg, 6); e.shot++; }
@@ -188,7 +244,7 @@ Object.assign(ENEMY_AI, {
   bell(e, T, t, dt) {
     if (e.st === 'move') {
       const d = dist(e, t); e.a = angTo(e, t);
-      if (d < T.keep) walk(e, e.a + Math.PI, T.speed, dt); else if (d > T.keep + 120) walk(e, e.a, T.speed, dt);
+      if (d < T.keep) backOff(e, T, t, dt); else if (d > T.keep + 120) walk(e, e.a, T.speed, dt);
       if (e.cd <= 0) { e.st = 'wind'; e.t = 0; }
     } else if (e.t >= T.wind) {
       for (const o of allEnemies()) if (o !== e && o !== W.boss && !o.held && dist(o, e) < T.ring + o.r) o.ward = T.ward;
@@ -202,18 +258,39 @@ Object.assign(ENEMY_AI, {
     e.drip = T.drip;
     W.acids.push(Object.assign({ id: nid(), x: e.x - Math.cos(e.a) * e.r, y: e.y - Math.sin(e.a) * e.r, t: 0, src: e.id, by: e.type }, T.acid));
   },
-  // 刺球：st 'wind' 要縮 → 'act' 縮著（curled，傷害、反彈在 sim.js hitEnemy）→ 'rec' 張開喘（破綻）
+  // 刺甲蟲：st 'claw' 舉鐮刀腳 → 'swipe' 揮完停一下；'wind' 要縮 → 'act' 縮著瞄 → 'roll' 滾 → 'rec' 張開喘（破綻）。縮著、滾著都算 curled（傷害、反彈在 sim.js hitEnemy；扣了多少血記在 e.hurtL，wearDown）
   spike(e, T, t, dt) {
+    const go = st => { e.st = st; e.t = 0; };
+    if (e.st === 'move' || e.st === 'swipe') {
+      e.hurtL = (e.hurtL || []).filter(q => W.t - q[0] < T.curlIn);
+      if (!(e.noCurl > W.t) && e.hurtL.reduce((s, q) => s + q[1], 0) >= T.curlPart * e.maxhp) return go('wind');
+    }
     if (e.st === 'move') {
-      if ((e.hitAt || []).filter(q => W.t - q < T.curlIn).length >= T.curlN) { Object.assign(e, { st: 'wind', t: 0, hitAt: [] }); return; }
-      ENEMY_AI.chase(e, T, t, dt);
-    } else if (e.st === 'wind') { if (e.t >= T.wind) { e.st = 'act'; e.t = 0; } }
-    else if (e.st === 'act') { if (e.t >= T.curl) { e.st = 'rec'; e.t = 0; } }
-    else if (e.t >= T.rec) Object.assign(e, { st: 'move', t: 0, hitAt: [] });
+      e.a = angTo(e, t);
+      if (dist(e, t) > e.r + t.r + 16) walk(e, e.a, T.speed, dt);
+      if (e.cd <= 0 && dist(e, t) < T.clawR + t.r - 14) go('claw');
+    } else if (e.st === 'claw') {
+      if (e.t < T.clawWind) return;
+      for (const p of fighters()) if (dist(p, e) < T.clawR + p.r && Math.abs(angDiff(e.a, angTo(e, p))) < T.clawArc / 2) hurtPlayer(p, T.dmg, e);
+      emitFx({ k: 'eswing', x: Math.round(e.x), y: Math.round(e.y), a: +e.a.toFixed(2), r: T.clawR, arc: T.clawArc }); go('swipe');
+    } else if (e.st === 'swipe') { if (e.t >= T.swipe) { go('move'); e.cd = T.every; } }
+    else if (e.st === 'wind') { if (e.t >= T.wind) go('act'); }
+    else if (e.st === 'act') {
+      if (e.t < T.aimT * T.lock) e.a = angTo(e, leadAim(e, t));
+      if (e.t >= T.aimT) { go('roll'); e.hit = {}; }
+    } else if (e.st === 'roll') {
+      const nx = e.x + Math.cos(e.a) * T.rollSpeed * dt, ny = e.y + Math.sin(e.a) * T.rollSpeed * dt, wall = eliteBlocked(nx, ny, e.r * 0.7);
+      if (!wall) { e.x = nx; e.y = ny; }
+      for (const p of fighters()) if (!e.hit[p.slot] && dist(p, e) < p.r + e.r && hurtPlayer(p, T.roll, e)) { e.hit[p.slot] = 1; pushPlayer(p, e.x, e.y, 420); }
+      if (wall || e.t * T.rollSpeed >= T.rollLen) {   // 張開：往外射一圈刺
+        go('rec'); Object.assign(e, { noCurl: W.t + T.curlCd, hurtL: [] });
+        for (let i = 0; i < T.quills; i++) enemyShoot(e, e.a + i / T.quills * (Math.PI * 2), T.bulletSpeed, T.quillDmg, 6);
+      }
+    } else if (e.t >= T.rec) { go('move'); e.cd = 0.4; }
   },
 });
 // 縮成刺球（傷害 ×curlMul、打牠會被刺）
-const curled = e => !!(ENEMIES[e.type] && ENEMIES[e.type].curlMul) && e.st === 'act' && !(e.stun > 0);
+const curled = e => !!(ENEMIES[e.type] && ENEMIES[e.type].curlMul) && (e.st === 'act' || e.st === 'roll') && !(e.stun > 0);
 // 腐液蛞蝓留的酸：站在上面每 CFG.ACID.every 秒痛一次（好幾灘疊著也只算一次）
 function updateAcids(dt) {
   for (const c of W.acids) c.t += dt;
@@ -333,7 +410,7 @@ Object.assign(ENEMY_AI, {
     } else if (e.st === 'fake') { e.a = angTo(e, t); if (e.t >= T.fakeRest) { e.st = 'wind'; e.t = 0; } }   // 假衝完停一下，重新瞄（這次是真的）
     else if (e.st === 'wind') {
       if (e.sham && e.t >= T.fakeAt) { e.st = 'fake'; e.t = 0; e.sham = 0; return; }
-      if (e.t < T.aimT * T.lock) e.a = angTo(e, t);
+      if (e.t < T.aimT * T.lock) e.a = angTo(e, leadAim(e, t));
       if (e.t >= T.aimT) { e.st = 'act'; e.t = 0; e.hit = {}; e.lx = null; }
     } else if (e.st === 'act') {
       const nx = e.x + Math.cos(e.a) * T.ramSpeed * dt, ny = e.y + Math.sin(e.a) * T.ramSpeed * dt;
@@ -403,7 +480,8 @@ function updateEnemy(e, dt) {
   const T = ENEMIES[e.type];
   e.t += dt; e.cd -= dt; if (e.open > 0) e.open -= dt;
   if (e.spawnT > 0) { e.spawnT -= dt; return; }
-  if (e.stun > 0) { e.stun -= dt; return; }
+  if (e.stun > 0) { e.stun -= dt; e.hopT = 0; return; }
+  if (T.hop && hopBack(e, dt)) return;
   const t = enemyTarget(e);
   if (!t) return;
   e.goal = t;

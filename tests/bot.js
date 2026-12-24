@@ -78,6 +78,11 @@ function makeBots(G, opt = {}) {
         const len = () => Math.min(T.ramMax, wallDist(e.x, e.y, e.a, 1300) / T.ramSpeed);
         if (e.st === 'wind') fly(e, e.a, T.ramSpeed, body, T.aimT - e.t, T.aimT - e.t + len(), T.dmg, at, { id, mk, w: e.t >= T.aimT * T.lock ? 1 : 0.35 });
         else if (e.st === 'act') fly(e, e.a, T.ramSpeed, body, 0, len(), T.dmg, -9, { mk });
+      } else if (T.ai === 'spike') {
+        const len = () => Math.min(T.rollLen, wallDist(e.x, e.y, e.a, T.rollLen)) / T.rollSpeed;
+        if (e.st === 'claw') add({ k: 'f', id, mk, x: e.x, y: e.y, R: T.clawR + R + 8, a: e.a, half: T.clawArc / 2 + 0.1, turn: 0, T: T.clawWind - e.t, dmg: T.dmg, at });
+        else if (e.st === 'act') fly(e, e.a, T.rollSpeed, body, T.aimT - e.t, T.aimT - e.t + len(), T.roll, at, { id, mk, w: e.t >= T.aimT * T.lock ? 1 : 0.35 });
+        else if (e.st === 'roll') fly(e, e.a, T.rollSpeed, body, 0, T.rollLen / T.rollSpeed - e.t, T.roll, -9, { mk });
       } else if (T.ai === 'spit') {
         if (e.st === 'wind') for (const k of [0, 0.2]) fly(e, e.a, T.bulletSpeed, 6 + R * 0.8 + 5, T.wind - e.t + k, 9, T.dmg, at, { id, mk, w: e.t >= T.wind * 0.75 ? 1 : 0.35, bul: 1 });
       } else if (T.ai === 'shield') {
@@ -191,7 +196,7 @@ function makeBots(G, opt = {}) {
   const ahead = (e, t) => { const v = vOf(e); return { x: e.x + v.vx * t, y: e.y + v.vy * t, r: e.r }; };
   // 盾擋得住這一刀嗎（把牠轉過來的時間也算進去）
   const shielded = (p, e, n) => e.type === 'shield' && !(e.stun > 0) && !n.pierce && Math.abs(angDiff(e.a, angTo(e, p))) < ENEMIES.shield.arc / 2 + (e.st === 'move' ? ENEMIES.shield.turn : ENEMIES.shield.atkTurn) * n.hitAt;
-  const balled = e => !!ENEMIES[e.type]?.curlMul && !(e.stun > 0) && (e.st === 'wind' || e.st === 'act');   // 刺甲蟲縮成球：停手等牠張開
+  const balled = e => !!ENEMIES[e.type]?.curlMul && !(e.stun > 0) && (e.st === 'wind' || e.st === 'act' || e.st === 'roll');   // 刺甲蟲縮成球：停手等牠張開
   // 現在出手，打中的那一刻打得到這隻嗎；ext：蓄力先開始蓄，算蓄滿時
   function canHit(p, e, n, far) {
     if (n.only) return true;

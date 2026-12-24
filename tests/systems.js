@@ -553,7 +553,7 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
     if (el.list.length !== 1 || el.list[0][1] !== 1) many++;
     got[fl].add(el.list[0][0]);
   }
-  ok('精英房只有一隻精英；第 1 層屍巫／縫屍屠夫、第 2 層孵化母蟲／巨角甲蟲都抽得到', !many && [...got[0]].sort().join() === 'butcher,lich' && [...got[1]].sort().join() === 'brood,horn', [...got[0]] + ' / ' + [...got[1]]);
+  ok('精英房只有一隻精英；第 1 層屍巫／縫屍屠夫、第 2 層孵化母蟲／巨角甲蟲／刺甲蟲都抽得到', !many && [...got[0]].sort().join() === 'butcher,lich' && [...got[1]].sort().join() === 'brood,horn,spike', [...got[0]] + ' / ' + [...got[1]]);
 }
 // 精英測試場：精英房、流程停住、人站好不會死；每幀房主算＋人自己動（被推、被拉）
 function eliteRoom(team = ['blade']) {
@@ -967,13 +967,54 @@ function eliteRoom(team = ['blade']) {
   ok('站在酸上每 0.5 秒痛一次，不給被打的無敵', lost > 0 && Math.abs(lost - 3 * 4 * (G.CHARS.blade.passive.hurtMul || 1)) < 0.01 && !(p.inv > 0), lost); S.run(3); ok('酸 4 秒後不見', !W.acids.length);
 }
 {
-  // 刺甲蟲：1.5 秒內 3 下就縮；縮著傷害 ×0.2、反彈；張開後有破綻
+  // 刺甲蟲（精英）：1.5 秒內扣掉 5% 血就縮；縮著傷害 ×0.2、反彈；瞄完滾過來、張開射 8 根刺、有破綻；張開後 4 秒不再縮
   const S = eliteRoom(), { G, W } = S, p = W.players[0], hit = G.vm('hitEnemy'), T = G.ENEMIES.spike; S.put(p, 1200, 500); p.inv = 0;
   const e = spawnAt(G, 'spike', 600, 500); Object.assign(e, { spawnT: 0, hp: 5000, maxhp: 5000 });
-  hit(e, 10, 1, {}); hit(e, 10, 1, {}); S.run(0.1); const two = e.st; hit(e, 10, 1, {}); S.run(0.05); const three = e.st; S.run(T.wind); const ball = e.st, h = e.hp, ph = p.hp;
-  hit(e, 100, 1, {}); ok('刺甲蟲被打 3 下縮成刺球（2 下不會）：傷害 ×0.2、打牠的人扣血', two === 'move' && three === 'wind' && ball === 'act' && Math.abs(h - e.hp - 20) < 0.01 && p.hp < ph && !(p.inv > 0), `${two} ${three} ${ball} ${h - e.hp} ${ph - p.hp}`);
+  for (let i = 0; i < 6; i++) hit(e, 40, 1, {}); S.run(0.1); const few = e.st; hit(e, 40, 1, {}); S.run(0.05); const lots = e.st; S.run(T.wind); const ball = e.st, h = e.hp, ph = p.hp;
+  hit(e, 100, 1, {}); ok('刺甲蟲 1.5 秒內扣掉 5% 血縮成刺球（不到不會）：傷害 ×0.2、打牠的人扣血', few === 'move' && lots === 'wind' && ball === 'act' && Math.abs(h - e.hp - 20) < 0.01 && p.hp < ph && !(p.inv > 0), `${few} ${lots} ${ball} ${h - e.hp} ${ph - p.hp}`);
   const G5 = p.hp; hit(e, 10, 1, { grp: 77 }); hit(e, 10, 1, { grp: 77 }); const one = G5 - p.hp; ok('同一組的好幾下只反彈一次', Math.abs(one - (ph - G5)) < 0.01, one);
-  S.run(T.curl); ok('張開後 1 秒破綻（會被爆擊）', e.st === 'rec' && !!G.vm('gapOf')(e)); S.run(T.rec); ok('之後照常追人', e.st === 'move');
+  const x0 = e.x; W.eb = []; let n = 0, rolled = 0; for (let i = 0; i < 60 * 3 && e.st !== 'rec'; i++) { S.run(1 / 60); if (e.st === 'roll') rolled = 1; } n = W.eb.length;
+  ok('縮著瞄完滾過來約 500、張開射 8 根刺', rolled && n === 8 && Math.abs(Math.abs(e.x - x0) - T.rollLen) < 40, `${Math.round(e.x - x0)} ${n}`);
+  ok('張開後 1.5 秒破綻（會被爆擊）', !!G.vm('gapOf')(e)); W.eb = []; S.put(p, 100, 100); e.cd = 99; S.run(T.rec + 0.05); const back = e.st; hit(e, 400, 1, {}); S.run(0.1); const no = e.st; S.run(4); e.cd = 99; hit(e, 400, 1, {}); S.run(0.1);
+  ok('之後照常追人；張開 4 秒內不再縮，過了又會', back === 'move' && no === 'move' && ['wind', 'act'].includes(e.st), `${back} ${no} ${e.st}`);
+}
+{
+  // 刺甲蟲：爪擊前面一片，後面打不到；滾過去撞到人扣 20
+  const S = eliteRoom(), { G, W } = S, p = W.players[0]; const claw = back => { W.enemies = []; S.put(p, 1000, 500); p.inv = 0; p.hp = p.maxhp; const e = spawnAt(G, 'spike', 940, 500); Object.assign(e, { spawnT: 0, cd: 0, a: 0 }); S.run(0.2); const st = e.st; if (back) S.put(p, 880, 500); S.run(0.4); return [st, p.maxhp - p.hp]; };
+  const f = claw(), b = claw(1); ok('刺甲蟲爪擊：前面打得到、繞到後面打不到', f[0] === 'claw' && f[1] > 0 && b[1] === 0, JSON.stringify([f, b]));
+  W.enemies = []; S.put(p, 1000, 500); p.inv = 0; p.hp = p.maxhp; const e = spawnAt(G, 'spike', 700, 500); Object.assign(e, { spawnT: 0, st: 'act', t: 0 }); let hits = 0, was = p.hp; for (let i = 0; i < 90 && e.st !== 'rec'; i++) { S.run(1 / 60); if (p.hp < was) hits++; was = p.hp; } ok('刺球滾過去撞到人，只痛一次', hits === 1, hits);
+}
+{
+  // 包圍：同一邊來的 4 隻散開到四面；貼得到人、照樣咬
+  const S = eliteRoom(), { G, W } = S, p = W.players[0]; S.put(p, 1000, 500); p.inv = 0;
+  for (let i = 0; i < 4; i++) Object.assign(spawnAt(G, 'mite', 600, 440 + i * 40), { spawnT: 0 });
+  const at = () => W.enemies.map(e => G.angTo(p, e)).sort((a, b) => a - b), gap = L => Math.max(...L.map((a, i) => (i ? a - L[i - 1] : a - L[L.length - 1] + Math.PI * 2))); const g0 = gap(at()), h = p.hp; S.run(4.5); const g1 = gap(at());
+  ok('近戰小怪從四面圍上來，不排在同一邊', g0 > 5 && g1 < 2.6 && p.hp < h, `最大空檔 ${g0.toFixed(1)} → ${g1.toFixed(1)}`);
+  W.enemies = []; S.put(p, 1000, 500); const one = spawnAt(G, 'mite', 700, 500); one.spawnT = 0; S.run(1); ok('只有一隻：直接走過來', Math.abs(one.y - p.y) < 5 && p.x - one.x < 150, `${Math.round(p.x - one.x)}`);
+}
+{
+  // 預判：瞄 0.4 秒後會走到的地方；站著就瞄人；衝刺只算走路那麼快
+  const S = eliteRoom(), { G, W } = S, p = W.players[0], L = G.vm('leadAim'), v = G.CHARS[p.char].speed; S.put(p, 1000, 500); const e = spawnAt(G, 'spitter', 700, 500); e.spawnT = 0;
+  const at = mv => { p.mv = mv; const q = L(e, p); return [q.x - p.x, q.y - p.y].map(Math.round).join(); }, near = (p.mv = [v, 0], L(e, p, 200));
+  ok('怪瞄你 0.4 秒後會走到的地方，超過射程就拉回來', at([0, 0]) === '0,0' && at([0, v]) === `0,${Math.round(v * 0.4)}` && at([0, v * 5]) === `0,${Math.round(v * 0.4)}` && Math.abs(G.dist(near, e) - 200) < 0.01, at([0, v * 5]));
+  Object.assign(e, { st: 'wind', t: 0 }); p.mv = [0, v]; for (let i = 0; i < 6; i++) G.worldUpdate(1 / 60); ok('吐酸蟲的瞄準線照預判畫', Math.abs(e.a - Math.atan2(p.y + v * 0.4 - e.y, p.x - e.x)) < 0.02, e.a.toFixed(3));
+}
+{
+  // 吐酸蟲：被擋住就走到看得到的地方、不對著柱子射；靠近就後退
+  const S = eliteRoom(), { G, W } = S, p = W.players[0], see = e => G.vm('clearLine')(e, G.vm('fightRoom')(), p.x, p.y, 6); S.put(p, 1100, 500); p.inv = 999;
+  const o = G.vm('roomOrg')(G.vm('fightRoom')()), real = G.vm('pillarsIn'); G.vm('(f => { pillarsIn = f; })')(r => real(r).concat([[o.x + 900, o.y + 500, 60]]));
+  const e = spawnAt(G, 'spitter', 760, 500); Object.assign(e, { spawnT: 0, cd: 0 }); const b0 = see(e); let blind = 0; W.eb = []; for (let i = 0; i < 180 && !W.eb.length; i++) { S.run(1 / 60); if (e.st === 'wind' && e.t < 0.02 && !see(e)) blind++; }
+  ok('吐酸蟲被擋住：走到看得到的地方才射', !b0 && W.eb.length > 0 && !blind, `${b0} ${W.eb.length} ${blind}`);
+  W.enemies = []; W.eb = []; const c = spawnAt(G, 'spitter', 950, 300); S.put(p, 1100, 300); Object.assign(c, { spawnT: 0, cd: 99 }); const d0 = G.dist(c, p); S.run(1); ok('吐酸蟲被靠近就往後退', G.dist(c, p) > d0 + 80, `${Math.round(d0)} → ${Math.round(G.dist(c, p))}`);
+}
+{
+  // 往後跳：玩家要出重招時，120 內的近戰小怪一半機率跳開 60，同一次只想一次
+  const S = eliteRoom(), { G, W } = S, p = W.players[0]; p.inv = 999; let jump = 0, twice = 0, far = 0; const N = 80;
+  for (let i = 0; i < N; i++) { W.enemies = []; S.put(p, 1000, 500); const e = spawnAt(G, 'mite', 920, 500); Object.assign(e, { spawnT: 0 }); const f = spawnAt(G, 'mite', 700, 500); f.spawnT = 0; G.ENEMIES.mite.speed = 0; p.brew = i + 1; S.run(0.3); const m = G.dist(e, p); if (m > 130) jump++; S.run(0.6); if (G.dist(e, p) > m + 5) twice++; if (Math.abs(G.dist(f, p) - 300) > 1) far++; }
+  ok('玩家要出重招：近的小怪約一半往後跳 60，同一次不跳第二次；遠的不動', jump > N * 0.3 && jump < N * 0.7 && !twice && !far, `${jump}/${N} ${twice} ${far}`);
+  const S2 = start(['blade']), q = S2.W.players[0], g = S2.G; goto(g, 'fight'); const brew = ids => { g.Run.decks[1] = ids.map(x => g.makeCard(x)); g.vm('resetPile')(q); step(g, 0.05); g.stepPlayer(q, { mx: 0, my: 0, aim: 0, ax: q.x + 50, ay: q.y }, 1 / 60); return q.brew; };
+  const light = brew(['dagger', 'zap']), a = brew(['quake', 'zap']), b = brew(['bigcharge', 'zap']); g.stepPlayer(q, { mx: 0, my: 0, lmb: true, lmbP: true, aim: 0, ax: q.x + 50, ay: q.y }, 1 / 60); g.stepPlayer(q, { mx: 0, my: 0, lmb: true, aim: 0, ax: q.x + 50, ay: q.y }, 1 / 60);
+  ok('重招才算：輕的不算、震地排到就算、蓄力要按住才算', !light && a > 0 && !b && q.brew > a, JSON.stringify([light, a, b, q.brew]));
 }
 {
   // 王第三段：血 30%，一招打完馬上接下一招、兩招休息一次；第 2 層的王有甲，打破停 2 秒

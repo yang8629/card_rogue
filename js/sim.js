@@ -76,7 +76,7 @@ function hitEnemy(e, base, slot, mods = {}) {
   const str = P && P.str > 0 && !mods.noStr ? P.str : 0;
   const vul = e.vuln > 0 ? S.vuln.mul : 1, open = e.open > 0 ? ENEMIES[e.type].openMul : 1;   // open：巨角甲蟲撞牆殼打開
   const gap = base > 0 && !mods.shared ? critGap(e, slot, mods.grp) : null, crit = gap ? CFG.CRIT.mul : 1;   // 波及（帶電分出去、碎冰）不算「被打到那一下」
-  const T = ENEMIES[e.type], ball = curled(e), fresh = !!slot && !mods.shared && (!mods.grp || mods.grp !== e.lastGrp);   // fresh：黃的一組、波及不重複算（刺甲蟲數被打幾下）
+  const T = ENEMIES[e.type], ball = curled(e), fresh = !!slot && !mods.shared && (!mods.grp || mods.grp !== e.lastGrp);   // fresh：黃的一組、波及不重複算（刺甲蟲反彈）
   const dmg = (base + str * S.str.per) * vul * open * crit * (ball ? T.curlMul : 1);
   let lost = dmg;
   if (dmg > 0) {
@@ -85,7 +85,6 @@ function hitEnemy(e, base, slot, mods = {}) {
     e.flash = 0.1; e.taken = (e.taken || 0) + dmg;
     if (fresh) {
       e.lastGrp = mods.grp;
-      if (T && T.curlN) (e.hitAt = (e.hitAt || []).filter(q => W.t - q < T.curlIn)).push(W.t);
       if (ball) hurtPlayer(P, T.thorn, e, undefined, 1);
     }
     if (st) { st.dmg += dmg; critStat(st, dmg, gap); }
@@ -129,6 +128,7 @@ const braced = e => e.armor > 0 || e.ward > 0;
 function wearDown(e, dmg, brk) {
   const K = CFG.ARMOR, k = brk ? K.breakMul : 1, off = Math.min(e.armor || 0, dmg * k), left = dmg - off / k;
   e.hp -= left;
+  if (ENEMIES[e.type] && ENEMIES[e.type].curlIn) (e.hurtL = e.hurtL || []).push([W.t, left + off]);   // 刺甲蟲：一小段時間扣太多就縮
   if (off > 0) {
     e.armor -= off;
     if (e.armor < 0.01) { Object.assign(e, { armor: 0, stun: Math.max(e.stun, K.stun), st: 'move', t: 0 }); if (isElite(e)) e.firm = K.stun + CFG.FIRM.keep; if (e === W.boss) Object.assign(e, { stopT: K.stun, m: null }); emitFx({ k: 'armorbreak', id: e.id, x: Math.round(e.x), y: Math.round(e.y) }); }
@@ -804,6 +804,13 @@ function applyOwnFx(p, ev) { if (p && OWN_FX[ev.k]) OWN_FX[ev.k](p, ev); }
 
 // ---------- 自己的角色：移動、衝刺、翻牌出招（在自己的電腦算） ----------
 // inp = { mx, my, dash, lmb（按住）, lmbP（這幀按下）, rmb（這幀按下）, potion（這幀按下 Q）, aim, ax, ay（準星的世界座標） }
+// 要出重招了：開始蓄力，或下一張出手要 CFG.AI.hop.slow 秒以上 → p.brew＝第幾次（0＝沒有）。怪看到會往後跳（enemies.js hopBack）；送給房主。收尾、右鍵、衝刺不算
+function brewing(p) {
+  const act = p.act && p.act.kind === 'hold' && !p.act.due ? p.act : null, nx = p.pile[0], K = p.brewK || (p.brewK = { n: 0 });
+  if (!nx || nx !== K.nx) { const c = peekCards(p, 1)[0], d = c && c.key && moveDef(p, c.key); K.nx = p.pile[0]; K.slow = !!d && (d.hitAt || 0) >= CFG.AI.hop.slow; if (K.slow) K.n++; }
+  if (act !== K.act) { K.act = act; if (act) K.n++; }
+  p.brew = act || K.slow ? K.n : 0;
+}
 function stepPlayer(p, inp, dt) {
   const P = CFG.PLAYER, D = P.dash, C = CHARS[p.char];
   const dashing = p.dashT > 0;
@@ -867,7 +874,8 @@ function stepPlayer(p, inp, dt) {
   }
   else if (p.act && p.act.moveT && p.act.t < p.act.moveT) { const k = stop ? 0 : 1; vx = p.act.vx * k; vy = p.act.vy * k; }
   else { const slow = p.act && !(C.passive && C.passive.noSlow) ;  const sp = rooted(p) ? 0 : C.speed * (1 + relicStats(p.slot).speed) * (slow ? P.actSlow : 1); vx = mx * sp; vy = my * sp; }   // 盜墓遊俠（被動）出招不減速；祈禱、架勢、硬直時不能動
-  p.vx = vx; p.vy = vy;
+  p.vx = vx; p.vy = vy; p.mv = [vx, vy];   // mv：怪拿來猜你會走到哪；送給房主
+  brewing(p);
   p.dashing = p.dashT > 0 || (p.act && p.act.lockAim && p.act.kind !== 'leap' && !p.act.def.fin && p.act.t < p.act.moveT) ? 1 : 0;   // 正在衝（衝刺、衝過去的右鍵；跳劈、收尾不算，它們自己畫）：只拿來畫，送給別人（net.js）
   p.stance = p.act && p.act.kind === 'stance' ? 1 : 0;   // 架勢：送給房主（net.js 的 in），被打到時房主才知道要反擊
   p.charging = p.act && p.act.kind === 'hold' ? 1 : 0;   // 蓄力中：一樣送給房主（葬劍士的被動）

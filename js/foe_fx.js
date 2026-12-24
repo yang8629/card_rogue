@@ -53,14 +53,16 @@ function shotDraw(e) {
 // 甲蟲衝、蜘蛛跳：塵和殘影（記在 Feel.of(e)，怪沒了跟著清）。leapUp 蜘蛛跳多高（畫面，像素圖外框 JUMP 要夠大）
 const MOB_FX = { leapUp: 62, col: '#3a2c30' };
 function mobFx(e, v, spr, face, lift, dt) {   // 換段落的那一刻放一次；衝的時候一路放
-  if (!MOB_ACT[e.type] || ENEMIES[e.type].curlMul) return;   // 縮成球的不是衝，沒有塵土、殘影
+  if (!MOB_ACT[e.type]) return;
+  const roll = e.type === 'spike', WD = roll ? 'act' : 'wind', GO = roll ? 'roll' : 'act';   // 刺甲蟲：縮著瞄＝蓄力、滾＝衝
   const o = Feel.of(e), big = !!ENEMIES[e.type].elite, was = o.act, bx = v.x - Math.cos(e.a) * e.r, by = v.y - Math.sin(e.a) * e.r; o.act = e.st; o.actK = (o.actK || 0) - dt;
-  if (e.st === 'wind' && e.t > 0.12 && o.actK <= 0) { o.actK = big ? 0.06 : 0.09; Feel.puff(bx, by + 2, big ? 4 : 2, big ? 9 : 5); }
-  if (e.st === 'act' && was === 'wind') { if (big) PFX.add('kick', bx, by); for (const k of [0.6, 1.2]) Feel.puff(bx, by, big ? 14 : 8, e.r * k); }
-  if (e.st === 'act' && e.type !== 'leaper' && o.actK <= 0) { o.actK = 0.03; Feel.puff(bx, by, big ? 6 : 3, e.r * 0.5); }
+  if (roll && e.st === 'rec' && was && was !== 'rec') { for (const k of [0.8, 1.4]) Feel.puff(v.x, v.y, 12, e.r * k); for (let i = 0; i < 14; i++) Feel.bits.push({ x: v.x, y: v.y, a: i / 14 * TAU + rand(-0.2, 0.2), far: rand(20, 56), h: rand(10, 28), hop: rand(12, 26), n: i % 3 ? 2 : 4, c: ['#d0c4a4', '#56605a', '#8a7a5c'][i % 3], t: 0 }); }
+  if (e.st === WD && e.t > 0.12 && o.actK <= 0) { o.actK = big ? 0.06 : 0.09; Feel.puff(bx, by + 2, big ? 4 : 2, big ? 9 : 5); }
+  if (e.st === GO && was === WD) { if (big) PFX.add('kick', bx, by); for (const k of [0.6, 1.2]) Feel.puff(bx, by, big ? 14 : 8, e.r * k); }
+  if (e.st === GO && e.type !== 'leaper' && o.actK <= 0) { o.actK = 0.03; Feel.puff(bx, by, big ? 6 : 3, e.r * 0.5); }
   if (e.type === 'leaper' && e.st === 'rec' && was === 'act') for (const k of [0.9, 1.5]) Feel.puff(v.x, v.y, 10, e.r * k);
   const L = o.leap = (o.leap || []).filter(q => W.t >= q.t && W.t - q.t < LEAP.gap * (LEAP.a.length + 1)), l = L[L.length - 1];
-  if (e.st === 'act' && (!l || W.t - l.t >= LEAP.gap - 1e-6)) L.push({ x: v.x, y: v.y, up: lift, spr, face, t: W.t });
+  if (e.st === GO && (!l || W.t - l.t >= LEAP.gap - 1e-6)) L.push({ x: v.x, y: v.y, up: lift, spr, face, t: W.t });
 }
 // ================= 敵人加難：骨鈴的光、酸液灘、刺球反彈、甲、假衝、王第三段的火星 =================
 const PLATE = { rim: '#e6b450', w: 2, a: 0.95, bits: ['#e6b450', '#8a5e1e', '#fff0c0'], bar: '#e6b450', barBg: '#33240c' };
@@ -101,7 +103,7 @@ const HardFx = {
       for (let i = 0; i < 6; i++) { const u = mod(W.t * 0.7 + i / 6 + e.id * 0.13, 1), a = i * 2.4 + W.t * 1.2, x = v.x + Math.round(Math.cos(a) * (e.r + 7) / G) * G, y = v.y + Math.round((Math.sin(a) * (e.r + 7) * CFG.VIEW.tilt - u * h) / G) * G, n = u > 0.7 ? 1 : 2; ctx.fillStyle = '#0e2624'; ctx.fillRect(x - G, y - G, (n + 2) * G, (n + 3) * G); ctx.fillStyle = u < 0.35 ? '#e8f4e6' : '#8fdcc8'; ctx.fillRect(x, y, n * G, (n + 1) * G); }
       ctx.restore();
     }
-    for (const q of this.thorns) { const f = clamp(1 - q.t / 0.2, 0, 1); if (f <= 0) continue; const go = clamp(q.t / 0.07, 0, 1); for (const o of [-0.2, 0, 0.2]) { const d1 = q.r + (q.d - q.r) * go * (o ? 0.8 : 1); ctx.save(); ctx.translate(0, -14); pxStreak(ctx, q.x, q.y, q.a + o, Math.max(q.r, d1 - 46), d1, o ? 3 : 4.4, 'danger', f, { k: q.id + 'th' + o }); pxStreak(ctx, q.x, q.y, q.a + o, Math.max(q.r, d1 - 15), d1 + 4, o ? 3 : 4, 'steel', f, { k: q.id + 'tb' + o }); ctx.restore(); } }
+    for (const q of this.thorns) { const f = clamp(1 - q.t / 0.2, 0, 1); if (f <= 0) continue; const go = clamp(q.t / 0.07, 0, 1); for (const o of [-0.2, 0, 0.2]) { const d1 = q.r + (q.d - q.r) * go * (o ? 0.8 : 1); ctx.save(); ctx.translate(0, -24); pxStreak(ctx, q.x, q.y, q.a + o, Math.max(q.r, d1 - 46), d1, o ? 3 : 4.4, 'danger', f, { k: q.id + 'th' + o }); pxStreak(ctx, q.x, q.y, q.a + o, Math.max(q.r, d1 - 15), d1 + 4, o ? 3 : 4, 'steel', f, { k: q.id + 'tb' + o }); ctx.restore(); } }
     for (const q of this.cracks) { const f = clamp(1 - q.t / 0.34, 0, 1), k = clamp(q.t / 0.16, 0, 1); if (f > 0) { pxRing(ctx, q.x, q.y, q.r * (1.1 + 2 * k * (2 - k)), f, 'plate', 4, 3, { k: q }); } }
   },
 };

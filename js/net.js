@@ -80,7 +80,7 @@ const Net = {
     if (!p || W.mode !== 'fight') return;
     if (m.t === 'in') {
       if (!p.down && (m.rm == null || m.rm === p.room)) Object.assign(p, clampTo(roomOf(p), +m.x || 0, +m.y || 0, -(CFG.RUN.hall + 80)));
-      p.aim = +m.a || 0; p.dInv = +m.di || 0; p.stance = m.st ? 1 : 0; p.charging = m.ch ? 1 : 0; p.dashing = m.ds ? 1 : 0;
+      p.aim = +m.a || 0; p.dInv = +m.di || 0; p.stance = m.st ? 1 : 0; p.charging = m.ch ? 1 : 0; p.dashing = m.ds ? 1 : 0; p.brew = +m.bw || 0; p.mv = Array.isArray(m.mv) ? [+m.mv[0] || 0, +m.mv[1] || 0] : null;
     } else if (m.t === 'act') applyAct(p, m.m);           // 隊友的招打中誰
     else if (m.t === 'prep') emitFx({ k: 'prep', s: p.slot, m: m.m === 'stance' ? 'stance' : 'hold', x: +m.x || p.x, y: +m.y || p.y });   // 隊友開始蓄力／擺架勢：轉給其他人畫
     else if (m.t === 'anim') emitFx(Object.assign({ k: 'act', s: p.slot, key: String(m.key), a: +m.a || 0, x: +m.x || p.x, y: +m.y || p.y, at: m.at ? 1 : 0 }, m.sx != null ? { sx: +m.sx || p.x, sy: +m.sy || p.y } : null));   // 隊友出招的動作：轉給其他人畫（at：接在串裡的，畫在它出手的地方；sx、sy：祕術師藍收尾的瓶子）
@@ -111,7 +111,7 @@ const Net = {
     if (this.role === 'host') { const s = packSnap(this.fxBuf); this.fxBuf = []; this.broadcast(s); }
     else {
       const p = playerBySlot(this.mySlot);
-      if (p) this.send({ t: 'in', rm: p.room, x: Math.round(p.x), y: Math.round(p.y), a: +p.aim.toFixed(3), di: +(p.dInv || 0).toFixed(2), st: p.stance ? 1 : 0, ch: p.charging ? 1 : 0, ds: p.dashing ? 1 : 0 });
+      if (p) this.send({ t: 'in', rm: p.room, x: Math.round(p.x), y: Math.round(p.y), a: +p.aim.toFixed(3), di: +(p.dInv || 0).toFixed(2), st: p.stance ? 1 : 0, ch: p.charging ? 1 : 0, ds: p.dashing ? 1 : 0, bw: p.brew || 0, mv: (p.mv || [0, 0]).map(Math.round) });
     }
   },
   queueFx(ev) { if (this.role === 'host' && this.peers.length && this.fxBuf.length < 300) this.fxBuf.push(ev); },
@@ -130,7 +130,7 @@ function packSnap(fx) {
     e: W.enemies.map(packEnemy),
     dm: W.dummies.map(d => packEnemy(d).concat([d.room, r2(d.hitT), d.hitDir, d.dps, d.hx, d.hy])),   // 練習木樁：在哪間、上次被打（晃）、每人的每秒傷害
     b: b ? packEnemy(b).concat([b.phase, b.m ? b.m.id : '', b.m ? b.m.st : '', b.m ? r2(b.m.t) : 0, b.m && b.m.a != null ? r2(b.m.a) : null, b.kind, b.under ? 1 : 0, r2(b.cd || 0), b.m && b.m.as ? b.m.as.map(r2) : 0]) : null,
-    eb: W.eb.map(e => [r1(e.x), r1(e.y), r1(e.vx), r1(e.vy), e.r]),
+    eb: W.eb.map(e => (e.by === 'spike' ? [r1(e.x), r1(e.y), r1(e.vx), r1(e.vy), e.r, 1] : [r1(e.x), r1(e.y), r1(e.vx), r1(e.vy), e.r])),
     ob: W.orbs.map(o => [o.id, r1(o.x), r1(o.y), o.rm, r2(o.t)]),   // 隊友要畫、要判斷能不能祈禱
     sn: W.stones.map(s => [s.id, r1(s.x), r1(s.y), s.rm, s.r, r2(s.t), s.life]),   // 隊友自己電腦算走路要被擋
     zn: W.zones.map(z => [z.id, r1(z.x), r1(z.y), z.r, r2(z.t), z.life]),   // 聖域：隊友要畫
@@ -165,7 +165,7 @@ function applySnap(s) {
     b.kind = s.b[o + 5]; b.under = !!s.b[o + 6]; b.cd = s.b[o + 7]; b.r = BOSSES[b.kind].r;
     W.boss = b;
   } else W.boss = null;
-  W.eb = s.eb.map(a => ({ x: a[0], y: a[1], vx: a[2], vy: a[3], r: a[4] }));
+  W.eb = s.eb.map(a => ({ x: a[0], y: a[1], vx: a[2], vy: a[3], r: a[4], by: a[5] ? 'spike' : '' }));
   W.orbs = (s.ob || []).map(a => ({ id: a[0], x: a[1], y: a[2], rm: a[3], t: a[4] }));
   W.stones = (s.sn || []).map(a => ({ id: a[0], x: a[1], y: a[2], rm: a[3], r: a[4], t: a[5], life: a[6] }));
   W.zones = (s.zn || []).map(a => ({ id: a[0], x: a[1], y: a[2], r: a[3], t: a[4], life: a[5] }));

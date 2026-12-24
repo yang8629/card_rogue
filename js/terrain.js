@@ -265,12 +265,16 @@ function flowTo(room, tx, ty) {
   if (keys.length > 24) delete T.flow[keys[0]];
   return (T.flow[key] = { D, CW, CH, o });
 }
+// 從 e 到 (tx, ty) 中間有沒有石頭、柱子擋著；r＝過去的東西多大（走路用身體，子彈用子彈）
+function clearLine(e, room, tx, ty, r) {
+  const n = Math.ceil(Math.hypot(tx - e.x, ty - e.y) / 20), P = pillarsIn(room);
+  for (let k = 1; k <= n; k++) { const x = e.x + (tx - e.x) * k / n, y = e.y + (ty - e.y) * k / n; if (tileHit(x, y, r) || P.some(([px, py, pr]) => Math.hypot(x - px, y - py) < pr + r)) return false; }
+  return true;
+}
 // 往目標走的方向：看得到目標（中間沒有石頭、柱子）就直走，看不到就照 flowTo 走到隔壁比較近的那一格
 function pathAngle(e, room, tx, ty) {
-  const a = Math.atan2(ty - e.y, tx - e.x), d = Math.hypot(tx - e.x, ty - e.y), n = Math.ceil(d / 20);
-  let clear = true; const P = pillarsIn(room);
-  for (let k = 1; k <= n && clear; k++) { const x = e.x + (tx - e.x) * k / n, y = e.y + (ty - e.y) * k / n; if (tileHit(x, y, e.r * 0.8) || P.some(([px, py, pr]) => Math.hypot(x - px, y - py) < pr + e.r * 0.8)) clear = false; }
-  if (clear) return a;
+  const a = Math.atan2(ty - e.y, tx - e.x);
+  if (clearLine(e, room, tx, ty, e.r * 0.8)) return a;
   const F = flowTo(room, tx, ty), i = Math.floor((e.x - F.o.x) / MT), j = Math.floor((e.y - F.o.y) / MT), at = (u, v) => (u >= 0 && v >= 0 && u < F.CW && v < F.CH ? F.D[v * F.CW + u] : -1);
   let best = null, bv = at(i, j) < 0 ? 1e9 : at(i, j);
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {

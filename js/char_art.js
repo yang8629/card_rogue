@@ -106,12 +106,14 @@ const skull = (q, C, x, y, s, k, eye, L) => {   // 骷髏頭：s 半寬
   return [Math.round(x + s * 0.2) + (w > 2 ? 1 : 0), Math.round(y - s * 0.12) + (w > 2 ? 1 : 0)];
 };
 // 出招的動作（畫面規範「其他怪的出招動作」）：站著走路不變。brace 蓄力（身體往後縮、頭壓低、後腳刨地）、dash 衝（壓低、腳往後掃）；coil 壓低、launch 蹬、air 空中縮腳、dive 前腳往下伸、land 砸地
+const SPIKE_ROT = n => Math.floor(n) % 8;   // 刺球轉到第幾格：瞄的時候原地越轉越快，滾的時候一直轉
 const MOB_ACT = {
   charger: e => (e.st === 'wind' ? 'brace' : e.st === 'act' ? 'dash' : ''),
   horn: e => (e.st === 'wind' ? (e.sham ? 'feint' : 'brace') : e.st === 'fake' ? 'feint' : e.st === 'act' ? 'dash' : ''),
-  // 骨鈴祭司 lift 舉起來、toll 鈴左右甩；刺甲蟲 tuck 縮、ball 刺球、poke 刺球被打（刺伸長）、open 翻肚子
+  // 骨鈴祭司 lift 舉起來、toll 鈴左右甩；刺甲蟲 claw 舉鐮刀腳、swipe 揮下去、tuck 縮、spin0～7 刺球轉到哪、poke 刺球被打（刺伸長）、burst 炸開、open 翻肚子
   bell: (e, T) => (e.st === 'wind' ? (e.t < 0.12 ? 'lift0' : 'lift') : HardFx.tolled(e) < 0.48 ? 'toll' + Math.floor(HardFx.tolled(e) / 0.08) : ''),
-  spike: e => (e.st === 'wind' ? (e.t < 0.1 ? 'tuck0' : 'tuck') : e.st === 'act' ? (HardFx.poked(e) ? 'poke' : 'ball') : e.st === 'rec' ? 'open' : ''),
+  spike: (e, T) => (e.st === 'claw' ? (e.t < 0.1 ? 'claw0' : e.t > T.clawWind - 0.08 ? 'claw2' : 'claw') : e.st === 'swipe' ? (e.t < 0.05 ? 'swipe0' : 'swipe') : e.st === 'wind' ? (e.t < 0.1 ? 'tuck0' : 'tuck')
+    : e.st === 'act' ? (HardFx.poked(e) ? 'poke' : 'spin' + SPIKE_ROT(e.t * e.t * 10)) : e.st === 'roll' ? (HardFx.poked(e) ? 'poke' : 'spin' + SPIKE_ROT(e.t * 22)) : e.st === 'rec' ? (e.t < 0.1 ? 'burst' : 'open') : ''),
   slug: () => '',   // 沒有出招動作，只是身體長，要寬的框（monFrame）
   leaper: (e, T) => (e.st === 'wind' ? (e.t > 0.12 ? 'coil' : '') : e.st === 'act' ? (e.t < 0.09 ? 'launch' : e.t < T.air * 0.62 ? 'air' : 'dive') : e.st === 'rec' && e.t < 0.28 ? 'land' : ''),
 };
@@ -186,26 +188,39 @@ const PIX_MON = {
     q.limb([[hx - 1.6, hy - 3, 1.2], [hx - 2.6 + h, hy - 9, 1], [hx - 1.4 + h, hy - 11, 1.6]], b2); q.limb([[hx + 2, hy - 3, 1.3], [hx + 3.6 + h, hy - 8, 1.1], [hx + 5.6 + h, hy - 9.6, 1.9]], b); q.px(Math.round(hx - 2 + h), hy - 12, 2, 2, k.fl ? '#ffffff' : '#ffb08a');
     return [Math.round(hx + 5 + h), Math.round(hy - 11), 2];
   },
-  spike(q, C, k) {   // 刺甲蟲：圓拱的灰綠殼一節一節，背上一排骨刺；縮起來＝一顆刺球；張開＝翻過來露軟肚子
-    const act = k.act || '', sh = C('#56605a'), bn = C('#d0c4a4'), spike = (cx, cy, rx, ry, a, l, w = 1.7) => { const c = Math.cos(a), s = Math.sin(a); q.limb([[cx + c * (rx - 1.5), cy + s * (ry - 1.5), w], [cx + c * (rx + l * 0.5), cy + s * (ry + l * 0.5), w * 0.7], [cx + c * (rx + l), cy + s * (ry + l), 0.35]], bn, { l: c > 0.4 ? -0.1 : 0.04 }); };
-    if (act === 'ball' || act === 'poke' || act === 'tuck') {
-      const l = act === 'poke' ? 8.6 : act === 'ball' ? 6.4 : 4.4, y = act === 'poke' ? -15 : -13, R1 = act === 'tuck' ? 10.6 : 10, j = act === 'poke' ? 1 : 0, N = 13, o = 0.14;
-      for (let i = 0; i < N; i++) spike(0, y + j, R1, R1, i / N * TAU + o, l, 2);
-      q.ell(0, y + j, R1, R1, sh, { n: 0.14, tex: (u, v) => { const r = Math.hypot(u + 0.25, v - 0.2); return (mod(r * 3.1, 1) < 0.2 ? -0.42 : 0) + (r < 0.2 ? -0.3 : 0); } });
-      for (const [a, r] of [[-2.2, 5.4], [-1.1, 6], [0.1, 6], [2.4, 5.6], [1.3, 6.2]]) { const c = Math.cos(a) * r, s = Math.sin(a) * r; q.limb([[c, y + j + s, 1.9], [c * 1.55 + (act === 'poke' ? c * 0.4 : 0), y + j + s * 1.55 + (act === 'poke' ? s * 0.4 : 0), 0.4]], bn); }
-      if (act === 'tuck') q.px(7, -9, 2, 2, '#1e1612'); return null;
+  spike(q, C, k) {   // 刺甲蟲（精英）：圓拱的灰綠殼一節一節，背上兩排骨刺，前面一對鐮刀腳；縮起來＝一顆會轉的刺球；張開＝翻過來露軟肚子
+    const act = k.act || '', sh = C('#56605a'), dk = C('#3a423e'), bn = C('#d0c4a4'), leg = C('#5a4e40');
+    const thorn = (x, y, a, l, w = 3) => { const c = Math.cos(a), s = Math.sin(a), b = -s * 0.12; q.limb([[x - c * 2, y - s * 2, w], [x + c * l * 0.5 - b * l, y + s * l * 0.5 - Math.abs(c) * 0.5, w * 0.62], [x + c * l, y + s * l, 0.5]], bn); };
+    const rows = (u, v) => (mod(u * 2.7 + v * v * 0.6 + 3, 1) < 0.13 ? -0.44 : mod(u * 2.7 + v * v * 0.6 + 3, 1) < 0.24 ? 0.12 : 0) + (v > 0.6 ? -0.18 : 0);
+    if (act.startsWith('spin') || act === 'poke' || act === 'tuck') {
+      const poke = act === 'poke', tuck = act === 'tuck', o = act.startsWith('spin') ? +act[4] / 8 * TAU : 0, R1 = tuck ? 18.4 : 17.4, y = -20, l = poke ? 15 : tuck ? 7 : 10.5, N = 14;
+      for (let i = 0; i < N; i++) thorn(Math.cos(i / N * TAU + o) * R1, y + Math.sin(i / N * TAU + o) * R1, i / N * TAU + o, l * (i % 2 ? 1 : 0.8), 3);
+      q.ell(0, y, R1, R1, sh, { n: 0.14, tex: (u, v) => { const r = Math.hypot(u, v), t = (Math.atan2(v, u) - o) / TAU; return (mod(t * 6 + r * 0.9, 1) < 0.14 ? -0.46 : 0) + (r < 0.24 ? -0.34 : 0) + (r > 0.52 && r < 0.6 ? -0.14 : 0); } });
+      for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + o + 0.4, c = Math.cos(a), s = Math.sin(a), h = poke ? 1.95 : 1.62; q.limb([[c * 9.4, y + s * 9.4, 2.7], [c * 9.4 * (1 + h) / 2, y + s * 9.4 * (1 + h) / 2, 1.7], [c * 9.4 * h, y + s * 9.4 * h, 0.5]], bn); }
+      if (tuck) { q.limb([[13, -8, 2.2], [18, -5, 1.6], [15, -2, 0.7]], leg); q.px(11, -13, 3, 3, '#1e1612'); }
+      return null;
     }
-    if (act === 'open') {   // 翻肚子：殼在下面當碗，腳朝天亂踢
-      const f = Math.floor(k.t * 8) % 2 ? 1 : -1; for (const a of [2.6, 3.05, 0.1, 0.55]) spike(0, -6, 13, 6, a, 4.4); q.ell(0, -6.4, 14, 6.4, sh, { tex: (u, v) => (stripes(u + 1, 4, 0.18, -0.34)) });
-      q.ell(0, -9.6, 11.8, 4.6, C('#c0746a'), { n: 0.1, tex: (u, v) => stripes(u + 1, 4.4, 0.24, -0.26) });
-      [-7, -2.4, 2.4, 7].forEach((x, i) => { const s = (i % 2 ? f : -f) * 1.8; q.limb([[x, -11.5, 1.4], [x * 1.25 + s, -17, 1.2], [x * 1.1 + s * 1.8, -20.5, 0.6]], C('#7a6a5a')); });
-      q.ell(13.4, -8, 4.4, 4, C('#3a423e')); q.limb([[16, -6, 0.9], [19, -8.4, 0.5]], bn); return [14, -8, 2];
+    if (act === 'open' || act === 'burst') {   // 翻肚子：殼在下面當碗，腳朝天亂踢；剛炸開那一下肚子整個張到最大
+      const b = act === 'burst', f = Math.floor(k.t * 8) % 2 ? 1 : -1; for (const a of [2.35, 2.75, 3.12, 0.02, 0.4, 0.8]) thorn(Math.cos(a) * 21, -9 + Math.sin(a) * 9, a, b ? 3 : 7, 3);
+      q.ell(0, -10, 24, 10.4, sh, { n: 0.14, tex: rows }); q.ell(0, -15.4, 20.4, 7.6, C('#c0746a'), { n: 0.1, tex: (u, v) => stripes(u + 1, 4.4, 0.2, -0.26) + (Math.abs(v) < 0.1 ? -0.1 : 0) });
+      [-13, -5.5, 2.5, 10].forEach((x, i) => { const s = (i % 2 ? f : -f) * 2.6, w = b ? 1.5 : 1; q.limb([[x, -18, 2.4], [x * 1.25 * w + s, -28, 1.9], [x * 1.05 * w + s * 2, -34, 0.8]], leg); });
+      q.limb([[17, -17, 2.8], [26, -27 + f, 2.4], [33, -24 + f * 2, 1.6], [34, -17 + f * 2, 0.6]], bn);
+      q.ell(23, -12, 7, 6.4, dk, { n: 0.1 }); q.limb([[27, -9, 1.4], [33, -11, 0.7]], bn); q.limb([[27, -14, 1.4], [32, -17, 0.7]], bn); return [24, -13, 3];
     }
-    const t0 = act === 'tuck0' ? 1 : 0, dy = t0 * -1.5; if (!t0) { bugLegs(q, C, '#262c2a', [-7, 0, 6], -5, 8, k, 1); bugLegs(q, C, '#4a4238', [-6, 1, 7], -5, 8, k, 0); } q.dy = dy;
-    for (const a of [-2.75, -2.3, -1.85, -1.4, -0.95]) spike(-1, -7.4, 12, 8, a, t0 ? 7 : 6.4, 1.8);
-    q.ell(-1, -7.6, 12.4, 8.2, sh, { n: 0.14, tex: (u, v) => (mod(u * 2.6 + v * v * 0.5 + 3, 1) < 0.16 ? -0.4 : 0) + (v > 0.62 ? -0.16 : 0) });
-    for (const [x, y] of [[-8, -9.4], [-3.4, -11], [1.4, -10.6]]) q.limb([[x, y, 1.9], [x - 1.8, y - 5.6, 0.4]], bn);
-    const hx = t0 ? 9 : 11.6, hy = t0 ? -4 : -5.4; q.ell(hx, hy, 4.4, 4, C('#3a423e')); q.limb([[hx + 2.6, hy + 1.4, 1], [hx + 6, hy + 0.6, 0.5]], bn); q.limb([[hx + 1.6, hy + 2.6, 1], [hx + 4.6, hy + 3, 0.5]], bn); q.dy = 0; return [hx + 1, Math.round(hy - 1.6 + dy), 2];
+    // 站著、走、爪擊
+    const t0 = act === 'tuck0', up = act.startsWith('claw'), hi = act === 'claw2', lo = act === 'claw0', cut = act === 'swipe', mid = act === 'swipe0', cx = up ? (hi ? -5 : lo ? -1 : -3) : cut || mid ? 5 : 0, cy = t0 ? 3 : up ? -1 : cut ? 2 : 0;
+    // 遠側的鐮刀腳
+    const sickle = (P, far) => { const m = far ? C('#a89c80') : bn, L = far ? C('#463c32') : leg; q.limb([[P[0], P[1], 3], [P[2], P[3], 2.5]], L); q.ell(P[2], P[3], 2.8, 2.8, L); q.limb([[P[2], P[3], 2.8], [P[4], P[5], 2.6], [P[6], P[7], 1.6], [P[8], P[9], 0.5]], m); };
+    const arm = up ? (hi ? [11, -13, 10, -33, 18, -43, 28, -45, 36, -39] : lo ? [13, -11, 20, -25, 28, -30, 34, -27, 36, -20] : [12, -13, 13, -31, 22, -39, 31, -39, 37, -32]) : mid ? [18, -14, 31, -24, 40, -22, 46, -13, 47, -5] : cut ? [15, -5, 29, -5, 39, -6, 46, -1, 43, 4] : [12, -11, 17, -25, 26, -30, 35, -23, 36, -12];
+    if (!t0) { sickle(arm.map((v, i) => v + (i % 2 ? (up ? 3 : -3) : up ? 6 : 4)), 1); bugLegs(q, C, '#332c26', [-15, -4, 8], -10, 15, k, 1); }
+    q.dx = cx; q.dy = cy;
+    for (const [a, l] of [[-2.95, 8], [-2.62, 10], [-2.24, 12], [-1.86, 12.5], [-1.48, 12], [-1.08, 10.5]]) thorn(-3 + Math.cos(a) * 20, -14 + Math.sin(a) * 13, a, t0 ? l * 1.1 : l, 3.2);
+    q.ell(-2, -7, 19, 5, C('#4a4238')); q.ell(-3, -14.4, 21.6, 13.4, sh, { n: 0.14, tex: rows });
+    if (!t0) { q.dx = q.dy = 0; bugLegs(q, C, '#6a5c4a', [-14, -2, 9], -9, 15, k, 0); q.dx = cx; q.dy = cy; }
+    for (const [x, y, l] of [[-15, -15, 7], [-8.6, -18.4, 9], [-1.4, -19.4, 9.6], [5.8, -17.8, 8.6]]) q.limb([[x, y, 3], [x - 1.6, y - l * 0.55, 1.9], [x - 3.4, y - l, 0.5]], bn);
+    const hx = t0 ? 15 : 19, hy = t0 ? -7 : up ? -13 : -10; q.ell(hx, hy, 7.6, 7, dk, { n: 0.1, tex: (u, v) => (v < -0.35 ? 0.1 : 0) + (Math.abs(u + 0.3) < 0.08 ? -0.3 : 0) });
+    q.limb([[hx - 1, hy - 5, 2], [hx + 3, hy - 9, 1.2], [hx + 8, hy - 11, 0.5]], bn); for (const s of [0, 1]) q.limb([[hx + 4, hy + 2 + s * 2.4, 1.7], [hx + 9 - s, hy + (up ? 0 : 2) + s * 4, 1.1], [hx + 11 - s * 3, hy + 3 + s * 3, 0.5]], bn);
+    if (!t0) { q.dy = 0; sickle(arm.map((v, i) => (i % 2 ? v : v - cx * 0.3)), 0); q.dy = cy; } const e = [hx + 2 + cx, hy - 2 + cy, 3]; q.dx = q.dy = 0; return e;
   },
   egg(q, C, k) {   // 蟲卵：黏在地上，半透明看得到裡面的蟲越來越大
     const near = clamp(k.age / ENEMIES.egg.hatch, 0, 1), w = near > 0.6 ? Math.round(Math.sin(k.t * (10 + near * 30)) * near * 1.6) : 0; q.ell(0, -1.8, 11, 2.8, C('#6a6440'), { n: 0.5 });
@@ -258,7 +273,7 @@ function skel(q, C, k, L, S) {
   return [e[0], e[1], big ? 2 : 1];
 }
 // 圖是照這個 size 畫的；MON_LOOK.size 改了就照比例放大縮小
-const PIX_SIZE = { mite: 1.44, charger: 1, shield: 1.14, spitter: 1.33, bell: 1.1, slug: 1.1, spike: 1.12, bomber: 1.6, leaper: 1, bones: 1.35, egg: 1.4, lich: 1.55, butcher: 1.21, brood: 1.06, horn: 1 };
+const PIX_SIZE = { mite: 1.44, charger: 1, shield: 1.14, spitter: 1.33, bell: 1.1, slug: 1.1, spike: 1, bomber: 1.6, leaper: 1, bones: 1.35, egg: 1.4, lich: 1.55, butcher: 1.21, brood: 1.06, horn: 1 };
 // 怪的一張圖（kq：動作）；key 不給＝站著那張（pixel_fx.js 拿來當外形）
 function monSprite(type, r, kq, key = `m|${type}|${r}|000000|0|0|0|0`, still = false) {
   const L = MON_LOOK[type], big = ENEMIES[type].elite; let q = null, eye = null;

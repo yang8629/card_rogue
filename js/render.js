@@ -810,6 +810,13 @@ const ELITE_TELE = {
     tele(ctx, k, T.aimT - e.t, teleRect(ctx, L, e.r));
     ctx.restore();
   },
+  spike(ctx, e, v, T) {   // 爪擊的扇形；縮著瞄的時候一條滾過來的路
+    if (e.stun > 0) return;
+    if (e.st === 'claw') return void tele(ctx, clamp(e.t / T.clawWind, 0, 1), T.clawWind - e.t, q => wedge(ctx, v.x, v.y, e.a, (T.clawR + 16) * q, T.clawArc));
+    if (e.st !== 'act') return;
+    const c = Math.cos(e.a), s = Math.sin(e.a); let L = e.r; while (L < T.rollLen && !eliteBlocked(v.x + c * L, v.y + s * L, e.r * 0.7)) L += 10;
+    ctx.save(); ctx.translate(v.x, v.y); ctx.rotate(e.a); tele(ctx, clamp(e.t / T.aimT, 0, 1), T.aimT - e.t, teleRect(ctx, L + e.r, e.r)); ctx.restore();
+  },
   brood(ctx, e, v, T) { if (e.st === 'aim' && !(e.stun > 0)) teleLine(ctx, clamp(e.t / T.spitWind, 0, 1), T.spitWind - e.t, v.x, v.y, e.a, 600); },
   egg(ctx, e, v, T) {   // 快孵出來：地上一圈越來越亮
     const k = clamp(e.t / T.hatch, 0, 1); if (k < 0.5) return;
@@ -1437,7 +1444,7 @@ const MON_LOOK = {
   bomber: { size: 1.6, body: '#8f9a7a', dark: '#4a553c', eye: '#ff4a3d' },    // 爆屍：脹起來的屍體
   bell: { size: 1.1, body: '#c8bb9c', dark: '#4a3c34', eye: '#8fdcc8' },    // 骨鈴祭司：瘦高的骷髏，掛著大鈴的杖
   slug: { size: 1.1, body: '#94705e', dark: '#7a8a28', eye: '#ffb08a' },    // 腐液蛞蝓：背上潰爛流黃綠色腐液，黏著一顆頭骨
-  spike: { size: 1.12, body: '#56605a', dark: '#262c2a', eye: '#ff8a3d' },   // 刺甲蟲：灰綠硬殼、一排骨刺
+  spike: { size: 1, body: '#56605a', dark: '#262c2a', eye: '#ff8a3d' },   // 刺甲蟲（精英）：灰綠硬殼、兩排骨刺、一對鐮刀腳
   leaper: { size: 1, body: '#5e4a5c', dark: '#3a2c38', eye: '#ff3d5c' },   // 墓穴蜘蛛
   lich: { size: 1.55, body: '#3c2a52', dark: '#22182e', eye: '#d6a8ff' },     // 屍巫：紫袍、骷髏臉、法杖
   butcher: { size: 1.21, body: '#b88a78', dark: '#6a4a40', eye: '#ffcf4a' },   // 縫屍屠夫：縫起來的大塊頭、圍裙、肉鉤
@@ -1536,7 +1543,7 @@ function drawDpsPlate(ctx, d, v, me) {
 // 頭上的東西（血條、字條、破綻記號、秤砣）從離腳多高開始：圖比 r 高很多的（骷髏、屍巫、屠夫…）照站著那張圖的頂端，血條底在頭上 1 格；矮的蟲照 r
 function headUp(e) {
   const G = 1 / CFG.VIEW.worldPx, low = e.r + 14; if (!MON_LOOK[e.type]) return low;
-  if (e.type === 'spike') return 50;   // 刺球比站著高
+  if (e.type === 'spike') return 66;   // 刺球比站著高
   const h = monSprite(e.type, e.r, MON_STAND).ay * G; return h > low ? h + G + (e.type === 'leaper' ? 14 : 8) : low;   // 蜘蛛的膝蓋會抬高
 }
 function drawEnemyStatus(ctx, e) {
@@ -1629,12 +1636,18 @@ function drawBoss(ctx, b, dt) {
   pxShadow(ctx, v.x - r * 0.2, v.y, r * 1.6 * sh, r * 0.62 * sh);
   ctx.save(); ctx.translate(v.x, v.y - lift + F.sink / CFG.VIEW.worldPx); ctx.scale(face, 1); const spr = bossSprite(r, b.phase, fl, act, F.down); blit(ctx, spr, 0, 0); ctx.restore(); if (b.phase > 2 && !(b.stun > 0)) HardFx.rage(b, v, face); leapFx(b, v, spr, face, dt); jetFx(b, v);
 }
+// 刺甲蟲張開時射出來的骨刺：一根尖的骨頭朝飛的方向，外面 1 格黑邊
+function quill(ctx, e) {
+  const G = 1 / CFG.VIEW.worldPx, T = CFG.VIEW.tilt, X = e.vx, Y = e.vy * T, N = Math.hypot(X, Y) || 1, c = X / N, s = Y / N; ctx.save(); upright(ctx, e.x, e.y);
+  for (const p of [1, 0]) for (let i = -9; i <= 9; i++) { const w = (i > 5 ? 1 : i > -2 ? 2 : i > -7 ? 3 : 2) + p * 2, x = e.x + Math.round(c * i - w / 2) * G, y = e.y + Math.round(s * i - w / 2) * G; ctx.fillStyle = p ? INK : i > 5 ? '#fff6e0' : i > -4 ? '#d0c4a4' : '#8a7a5c'; ctx.fillRect(x, y, w * G, w * G); }
+  ctx.restore();
+}
 function drawBullets(ctx) {
   const L = W.eb.map(shotDraw);   // 蟲母吐的從嘴巴出來（只改畫的位置）
   ctx.globalCompositeOperation = 'lighter';
   for (const e of L) glow(ctx, e.x, e.y, '#ff5a3d', e.r + 3);
   ctx.globalCompositeOperation = 'source-over';
-  for (const e of L) blit(ctx, spriteOf(`eb|${e.r}`, e.r, g => { g.fillStyle = '#ffe8d0'; g.beginPath(); g.arc(0, 0, e.r * 0.55, 0, 7); g.fill(); }, { flat: true }), e.x, e.y);
+  for (const e of L) if (e.by === 'spike') quill(ctx, e); else blit(ctx, spriteOf(`eb|${e.r}`, e.r, g => { g.fillStyle = '#ffe8d0'; g.beginPath(); g.arc(0, 0, e.r * 0.55, 0, 7); g.fill(); }, { flat: true }), e.x, e.y);
 }
 
 

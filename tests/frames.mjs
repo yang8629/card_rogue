@@ -57,7 +57,7 @@ if (process.argv[2] !== 'size') {
 }
 // 人物只換圖：怪、角色站著的圖（左右共寬、多高）跟這張表差不到 SLACK 格。要改大小先改這張表（畫面規範「人物怎麼畫」）
 {
-  const SIZE = { mite: [37, 12], charger: [39, 18], shield: [30, 44], spitter: [44, 32], bomber: [35, 35], leaper: [39, 20], lich: [39, 60], butcher: [73, 51], brood: [74, 33], horn: [61, 33], bones: [23, 31], egg: [24, 21], bell: [37, 46], slug: [52, 28], spike: [38, 23], mother: [158, 92], blade: [22, 38], great: [24, 41], guard: [22, 39], alch: [24, 41], gunner: [28, 40], medic: [21, 43], digger: [21, 38] }, SLACK = 2;
+  const SIZE = { mite: [37, 12], charger: [39, 18], shield: [30, 44], spitter: [44, 32], bomber: [35, 35], leaper: [39, 20], lich: [39, 60], butcher: [73, 51], brood: [74, 33], horn: [61, 33], bones: [23, 31], egg: [24, 21], bell: [37, 46], slug: [52, 28], spike: [74, 40], mother: [158, 92], blade: [22, 38], great: [24, 41], guard: [22, 39], alch: [24, 41], gunner: [28, 40], medic: [21, 43], digger: [21, 38] }, SLACK = 2;
   const { page } = await open('guard');
   const now = await page.evaluate(() => { const o = {}, s = (k, ...L) => { o[k] = [Math.max(...L.map(q => q.ax)) + Math.max(...L.map(q => q.cv.width - q.ax)), Math.max(...L.map(q => q.ay))]; };
     for (const t in ENEMIES) s(t, monSprite(t, ENEMIES[t].r, MON_STAND)); s('mother', bossSprite(BOSSES.mother.r, 1, false, 'idle/0', false));

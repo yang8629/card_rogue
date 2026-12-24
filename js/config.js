@@ -36,6 +36,9 @@ const CFG = {
   // 站穩（只有精英，sim.js stagger）：被玩家弄暈一次後，暈的時間＋keep 秒內不會再暈，擊退力道 ×kb；短於 min 秒的暈對精英不算；show：擋掉多大力的擊退記號才閃（斬的 45 這種小推不閃）
   // 甲：第 from 層（0 起算）以後的怪、所有精英、第 from 層以後的王出來時帶著血量 part 的甲。有甲時暈不了、推不動、拉不動，傷害先扣甲；會暈、會推的招打甲 ×breakMul；打破暈 stun 秒，不會再長回來
   ARMOR: { from: 1, part: 0.4, breakMul: 2, stun: 2 },
+  // 怪的走位：lead 瞄玩家幾秒後會走到的地方；ring 近戰小怪先站到離身體多遠再貼上去、ringT 繞太久就直接上；
+  //   hop 玩家蓄力或下一張出手 ≥ slow 秒時，near 內的近戰小怪有 odds 的機率往後跳 dist（花 t 秒）
+  AI: { lead: 0.4, ring: 40, ringT: 4, hop: { slow: 0.45, near: 120, odds: 0.5, dist: 60, t: 0.25 } },
   ACID: { every: 0.5 },   // 地上的酸每幾秒痛一次
   FIRM: { keep: 3, kb: 0.25, min: 0.2, show: 100 },
   REVIVE: { r: 70, time: 2.2, hp: 0.4, inv: 1.5 },
@@ -88,7 +91,7 @@ const CFG = {
   },
   // 地圖（floor.js）：每層有哪些房間各幾間（另外有起點、王房、一間密室）；depthPer：每下一層，蟲的強度算深幾間
   FLOOR: { rooms: { fight: 4, elite: 1, chest: 1, cell: 1, rest: 1, shop: 1 }, depthPer: 5, eliteMin: [5, 1] },   // eliteMin：每層的精英房離起點至少幾間（隔壁＝1）
-  FLOORS: [{ boss: 'mother', elites: ['lich', 'butcher'] }, { boss: 'worm', elites: ['brood', 'horn'] }],
+  FLOORS: [{ boss: 'mother', elites: ['lich', 'butcher'] }, { boss: 'worm', elites: ['brood', 'horn', 'spike'] }],
   // 一局：offer 拿招式幾選一、relicOffer 遺物幾選一（密室；bossRelicOffer 王）；gold 打完房間每人拿多少金幣；price 商店全隊貨架的價錢；shopPotions／shopRelics 全隊貨架幾樣；
   //   secret 密室抽哪種獎勵的機率；
   //   restHeal 休息回幾成血；floorHeal 往下一層時每人回幾成血（倒地的也站起來）；clearRevive 清完房間倒地的人站起來時的血；doorWait 精英／王房把全隊拉進來、往下一層的倒數；soloWait 一個人玩跳洞的倒數；clearWait 最後一隻死掉後多久算清完；endWait 整局結束多久跳結算；intro 進戰鬥房幾秒後出怪；
@@ -101,7 +104,7 @@ const CFG = {
     xp: { base: 18, grow: 2 },
     // 招式牌＋強化牌（floor.js）：moveEvery 每幾級給招式（其他級給強化）；offer 強化幾選一；shopBoosts／shopMoves 商店每人幾張；price 價錢；sell 賣強化 1／2／3 級
     boost: { moveEvery: 3, offer: 3, shopBoosts: 3, shopMoves: 1, price: { boost: 25, move: 25 }, sell: [12, 24, 48] },
-    restHeal: 0.2, floorHeal: 0.5, clearRevive: 0.3, doorWait: 2.5, soloWait: 0.4, clearWait: 0.6, endWait: 1.2, intro: 1.2, hall: 240, objR: 110, crackR: 150,
+    restHeal: 0.2, floorHeal: 0.3, clearRevive: 0.3, doorWait: 2.5, soloWait: 0.4, clearWait: 0.6, endWait: 1.2, intro: 1.2, hall: 240, objR: 110, crackR: 150,
   },
 };
 
