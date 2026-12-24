@@ -319,7 +319,7 @@ const BUY_GOT = {
 // ---------- 操作（房主算；隊友送 rop 過來） ----------
 //   都只能在平靜的房間做（戰鬥中不讀牌）
 //   open：打開房間中間的東西（寶箱、遺物台）　pick {n 第幾個獎勵, c 選第幾個（-1 不拿）}
-//   cell：加格台　rest {v: 'heal'|'boost'}　buy {n|g|w}　sellBoost {u}；排牌 place／swap／merge（多人之間不能送牌）
+//   cell {u?}：加格台（沒 u＝強化格 +1，有 u＝升級那張強化）　rest {v: 'heal'|'boost'}　buy {n|g|w}　sellBoost {u}；排牌 place／swap／merge（多人之間不能送牌）
 const roomOfSlot = slot => roomOf(playerBySlot(slot));
 // 房間中間的東西每人用一次
 const objLeft = (r, slot) => 1 - (r.used[slot] || 0);
@@ -359,11 +359,16 @@ const RUN_OPS = {
     L.splice(op.n, 1);
     return true;
   },
-  // 加格台：強化格 +1，每人一次
-  cell(slot) {
+  // 加格台：每人一次，二選一：強化格 +1；有 u＝升級自己那張強化（插著的、備用區的都行）
+  cell(slot, op) {
     const table = myObj(slot, 'cell');
     if (!table) return false;
-    Run.rows[slot].cap++; table.used[slot] = 1;
+    if (op && op.u != null) {
+      const c = cellUps(slot).find(c => c.u === op.u);
+      if (!c) return false;
+      c.lv++; syncDeck(slot);
+    } else Run.rows[slot].cap++;
+    table.used[slot] = 1;
     return true;
   },
   // 賣強化（商店）：左右鍵排、備用區的一張換金幣
@@ -392,6 +397,8 @@ const RUN_OPS = {
     return true;
   },
 };
+// 加格台能升級的強化（一張都沒有＝「升級」那張灰掉）
+const cellUps = slot => ROWS.flatMap(z => Run.rows[slot][z]).filter(c => isBoost(c) && c.lv < BOOST_LV);
 function runOp(slot, op) {
   if (W.mode !== 'fight' || !op || !RUN_OPS[op.k] || !roomCalm(roomOfSlot(slot)) || !Run.rows[slot]) return false;
   const ok = RUN_OPS[op.k](slot, op);
@@ -406,7 +413,7 @@ function runAuto(slot) {
   if (!r || !roomCalm(r) || !p) return;
   RUN_OPS.open(slot);
   for (let k = 0; k < 40 && Run.offers[slot].length; k++) if (!RUN_OPS.pick(slot, { n: 0, c: 0 })) RUN_OPS.pick(slot, { n: 0, c: -1 });
-  RUN_OPS.cell(slot);
+  const up2 = cellUps(slot).find(c => c.lv >= 2); RUN_OPS.cell(slot, up2 ? { u: up2.u } : null);   // 有 2 級的就升級，不然拿格子
   if (myObj(slot, 'rest')) RUN_OPS.rest(slot, { v: 'heal' });
   const ups = upsOf(slot).length;
   for (const b of Run.rows[slot].bag.filter(isBoost)) for (let i = 0; i <= Run.rows[slot].left.length; i++) {

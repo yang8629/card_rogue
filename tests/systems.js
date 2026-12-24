@@ -890,6 +890,13 @@ function eliteRoom(team = ['blade']) {
     const a = G.runOp(1, { k: 'cell' }), cap1 = Run.rows[1].cap, again = G.runOp(1, { k: 'cell' });
     G.startFloor(1); goto(G, 'cell'); G.runOp(1, { k: 'cell' });
     ok('拿牌：加格台 強化格 +1、只能用一次、兩層後 5 格', a && cap1 === 4 && !again && Run.rows[1].cap === 5, J([a, cap1, again, Run.rows[1].cap])); }
+  { const { G, Run } = mk(), B = (id, lv) => G.vm('makeBoost')(id, lv), rw = Run.rows[1], cap = rw.cap, on = B('big', 2), bag = B('fast', 1), top = B('fly', 3), his = B('guard', 1);   // 加格台二選一：升級一張強化
+    rw.left.splice(1, 0, on); rw.bag.push(bag, top); Run.rows[2].bag.push(his); G.vm('syncDeck')(1); goto(G, 'cell'); const op = u => G.runOp(1, { k: 'cell', u });
+    ok('加格台：能升的＝插著的、備用的，最高級的不算', J(G.vm('cellUps')(1).map(c => c.u).sort()) === J([on.u, bag.u].sort()));
+    const no = [op(top.u), op(his.u), op(rw.left[0].u), op(99999), op('x')], still = !G.vm('roomOfSlot')(1).used[1];
+    ok('加格台：最高級的、別人的、招式牌、亂給的都不行，也不算用過', no.every(x => !x) && still && top.lv === 3 && his.lv === 1, J(no));
+    const yes = op(on.u); ok('加格台：升級插著的那張，格子不變、只能選一次', yes && on.lv === 3 && rw.cap === cap && !G.runOp(1, { k: 'cell' }) && !op(bag.u) && bag.lv === 1, J([yes, on.lv, rw.cap, bag.lv]));
+    G.startFloor(1); goto(G, 'cell'); ok('加格台：升級備用區的也行', op(bag.u) && bag.lv === 2); }
   { const { G, Run } = mk(), r = goto(G, 'shop'), S = Run.shops[r.id]; Run.gold[1] = Run.gold[2] = 200;
     const kinds = S.goods[1].map(it => it.k).join(','), bi = S.goods[1].findIndex(it => it.k === 'boost');
     ok('拿牌：商店 每人 3 張強化＋1 張招式', kinds === 'boost,boost,boost' && S.cards[1].length === 1, kinds);

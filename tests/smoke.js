@@ -2,7 +2,7 @@
 //   平靜的房間：電腦把能做的都做掉（runAuto：拿牌、遺物、融合、休息、商店），然後選一個門走（autoDoor：先走沒去過的，都去過就去王房）
 //   一半的機會去打開密室的裂牆
 //   印出：通關幾局、打多久、走過的房間、升到幾級、每人最後的牌組和遺物、每種牌翻到幾次、一招的統計（幾張、紅藍黃、斷招、打完一輪）
-//   node smoke.js [--n=5] [--team=blade,alch,guard] [--elite=lich] [--probe] [--growth] [--build=good|random|rmb] [--mix 招式三選一隨機拿] [--mix2 左鍵排相鄰不同色，不放收尾] [--one 只拿開局那一招的同名牌、強化全插它] [--react=0.3,0.5] [--miss=0.25]（--build：有湊 build／隨便選，見 build.js；--react：幾秒後才反應；--miss：每個危險有多少機會沒注意到；--elite：每層的精英都換成這一隻，看打不打得過；--growth：每次升級選完印整副牌每秒傷害表）
+//   node smoke.js [--n=5] [--team=blade,alch,guard] [--elite=lich] [--probe] [--growth] [--build=good|random|rmb] [--mix 招式三選一隨機拿] [--mix2 左鍵排相鄰不同色，不放收尾] [--one 只拿開局那一招的同名牌、強化全插它] [--cell=old 加格台都拿格子] [--react=0.3,0.5] [--miss=0.25]（--build：有湊 build／隨便選，見 build.js；--react：幾秒後才反應；--miss：每個危險有多少機會沒注意到；--elite：每層的精英都換成這一隻，看打不打得過；--growth：每次升級選完印整副牌每秒傷害表）
 //   電腦玩家怎麼打在 bot.js、打得怎樣的數字在 bot_stats.js
 'use strict';
 const { loadGame } = require('./load'), { makeBots } = require('./bot'), { makeBuild } = require('./build'), STAT = require('./bot_stats');
@@ -37,7 +37,7 @@ const FIGHT_KINDS = ['fight', 'elite', 'boss'];
 // 寶石：每人拿到（寶石欄＋孔裡）／嵌上／亮的顆數、寶石欄剩幾顆、敲碎幾顆（每局最後算）
 // 經濟（步驟 5）：升級幾次、升級出了／選了哪種、強化幾次、買了什麼、賣幾顆、花了多少、最後剩多少金幣、遺物幾個
 const EC = { lv: [], buy: {}, sell: 0, spent: 0, gold: [], relics: [], prize: {} };
-const FZ = { heal: 0, boost: 0 };
+const FZ = { heal: 0, boost: 0 }, CELL = [0, 0];   // CELL：加格台拿格子幾次、升級強化幾次
 let wins = 0; const times = [], ends = [], dmg = {}, assist = {}, taken = {}, heal = {}, downs = {}, played = {}, routes = [], bossLeft = [], levels = [], deckN = [], crit = {};
 let lastDecks = '', deckJson = {};
 const fightT = {}, HARD = { boss: [], elite: [] }, hardNow = { boss: [0, 0], elite: [0, 0] };   // 王房／精英房：每局打幾秒、全隊掉多少血   // 每間戰鬥房開打到清完幾秒（層:房）；每局清空前併進 fightAll
@@ -70,7 +70,7 @@ for (let g = 0; g < N; g++) {
     O.sellBoost = (slot, op) => { const ok = sl(slot, op); if (ok) EC.sell++; return ok; };
     O.rest = (slot, op) => { const ok = rs(slot, op); if (ok) FZ[op.v]++; return ok; }; }
   if (args.elite) for (const F of G.CFG.FLOORS) F.elites = [args.elite];
-  G.__build = BUILD ? makeBuild(G, BUILD, COLOR, args) : G.runAuto;
+  G.__build = BUILD ? makeBuild(G, BUILD, COLOR, args) : G.runAuto; if (G.__build.cell) G.__build.cell = CELL;
   G.worldStart(TEAM.map((c, i) => ({ slot: i + 1, name: c, char: c })));
   if (GROWTH) for (const p of W.players) { growAt[p.slot] = 0; growRec(G, p.slot, 0); }
   for (const k in TELE0) delete TELE0[k];
@@ -203,6 +203,7 @@ for (let g = 0; g < N; g++) {
   const bn = c => (c.k === 'b' ? G.vm('BOOSTS')[c.id].name + c.lv : G.cardName(c)) + (c.k === 'b' ? '' : ':' + (G.vm('CARD_COL')[c.id] || '－'));
   lastDecks = W.players.map(p => Run.rows && Run.rows[p.slot] ? `${p.char}（${Run.gold[p.slot]} 金）：左鍵 ${Run.rows[p.slot].left.map(bn).join(' ')}｜右鍵 ${Run.rows[p.slot].right.map(bn).join(' ') || '無'}｜備用 ${Run.rows[p.slot].bag.map(bn).join(' ') || '無'}｜遺物 ${Run.relics[p.slot].map(id => G.RELICS[id].name).join('、') || '無'}｜右鍵升級 ${Run.ups[p.slot].map(id => G.vm('RMB_UPS')[id].name).join('、') || '無'}` : `${p.char}（${Run.gold[p.slot]} 金）：${Run.decks[p.slot].map(c => G.cardName(c) + (c.tr.length ? '[' + c.tr.map(t => G.TRAITS[t].name).join('・') + ']' : '')).join('、')}｜遺物 ${Run.relics[p.slot].map(id => G.RELICS[id].name).join('、') || '無'}｜右鍵升級 ${Run.ups[p.slot].map(id => G.vm('RMB_UPS')[id].name).join('、') || '無'}`).join('\n');
 }
+if (CELL[0] + CELL[1]) console.log(`加格台：拿格子 ${CELL[0]}、升級強化 ${CELL[1]}`);
 console.log(`隊伍：${TEAM.join('＋')}，${N} 局：通關 ${wins}；平均 ${(times.reduce((a, b) => a + b, 0) / N).toFixed(0)} 秒；結束在：${ends.join(',')}`);
 {
   if (FN.par[1]) console.log(`守墓騎士黃的收尾：擋到 ${FN.par[0]}／總共 ${FN.par[1]} 次`);

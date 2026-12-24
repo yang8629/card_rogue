@@ -8,7 +8,8 @@ const COLS = ['R', 'B', 'Y'];
 //   mixed（smoke.js --mix）：招式三選一隨機拿一張，不看顏色；其他照 mode 排
 //   mix2（smoke.js --mix2）：混色——左鍵排相鄰不同色（紅藍紅藍…，不成串、不放收尾），其他照 good 排
 //   one（smoke.js --one）：只用開局有顏色的那一招：三選一、商店有同名的才拿，全部排成一整排，強化都插在上面
-function makeBuild(G, mode, color, { mix: mixed, mix2, one } = {}) {
+function makeBuild(G, mode, color, { mix: mixed, mix2, one, cell } = {}) {
+  const cellOld = cell === 'old';
   const { Run, RUN_OPS: O } = G, F = {};
   for (const k of ['deckLap', 'canBuy', 'myObj']) F[k] = G.vm(k);
   const any = L => L[Math.floor(Math.random() * L.length)];
@@ -133,7 +134,11 @@ function makeBuild(G, mode, color, { mix: mixed, mix2, one } = {}) {
       else if (o.k === 'boost' || o.k === 'card') { const vs = L.map(x => barrange(slot, style, withBag(Run.rows[slot], x)).v); const own = o.k === 'card' && color ? L.map(x => V('CARD_COL')[x.id] === color) : null; if (own && own.some(Boolean)) own.forEach((y, i) => { if (!y) vs[i] = -1; }); c = vs.indexOf(Math.max(...vs)); }
       if (!O.pick(slot, { n: 0, c })) O.pick(slot, { n: 0, c: -1 });
     } };
-    picks(); O.cell(slot);
+    picks();
+    if (F.myObj(slot, 'cell')) {   // 加格台：有 2 級的強化就升級（挑升了整副牌最強的那張），不然拿格子；--cell=old 都拿格子
+      const rw = Run.rows[slot], ups = cellOld ? [] : V('cellUps')(slot).filter(c => c.lv >= 2), at = c => { c.lv++; const v = barrange(slot, style, rw).v; c.lv--; return v; };
+      const b = top(ups.map(c => ({ v: at(c), u: c.u }))); O.cell(slot, b ? { u: b.u } : null); go.cell[b ? 1 : 0]++;
+    }
     if (F.myObj(slot, 'rest')) { if (p.hp < p.maxhp * 0.5) O.rest(slot, { v: 'heal' }); else { O.rest(slot, { v: 'boost' }); picks(); } }
     if (r.kind === 'shop') {
       const S = Run.shops[r.id];
@@ -151,7 +156,7 @@ function makeBuild(G, mode, color, { mix: mixed, mix2, one } = {}) {
   function boostRandom(slot, p, r) {
     O.open(slot);
     for (let k = 0; k < 40 && Run.offers[slot].length; k++) { const L = Run.offers[slot][0].list || [0]; if (!O.pick(slot, { n: 0, c: Math.floor(Math.random() * L.length) })) O.pick(slot, { n: 0, c: -1 }); }
-    O.cell(slot);
+    { const c = cellOld || Math.random() < 0.5 ? null : any(V('cellUps')(slot)); if (F.myObj(slot, 'cell')) { O.cell(slot, c ? { u: c.u } : null); go.cell[c ? 1 : 0]++; } }
     if (F.myObj(slot, 'rest')) { if (p.hp < p.maxhp * 0.5 || Math.random() < 0.5 || !O.rest(slot, { v: 'boost' })) O.rest(slot, { v: 'heal' }); }
     if (r.kind === 'shop') { const S = Run.shops[r.id]; for (let k = 0; k < 8; k++) { const L = [...S.wares.map((it, w) => [it, { w }]), ...S.cards[slot].map((it, n) => [it, { n }]), ...S.goods[slot].map((it, g) => [it, { g }])].filter(([it]) => it && F.canBuy(slot, it)); if (!L.length) break; const [, op] = any(L); O.buy(slot, op); } }
     // 備用區的牌隨便放：強化插到左右鍵排隨便一個位置，招式三分之一跟左鍵排的換、三分之一插進左鍵排；同名同級隨便合
@@ -165,6 +170,6 @@ function makeBuild(G, mode, color, { mix: mixed, mix2, one } = {}) {
   const play = { good: (s, p, r) => boostGood(s, p, r, 'good'), rmb: (s, p, r) => boostGood(s, p, r, 'rmb'), random: boostRandom }[mode];
   if (!play) throw new Error(`--build 只有 good、random、rmb（給的是 ${mode}）`);
   const go = slot => { const p = G.playerBySlot(slot), r = p && G.roomOf(p); if (!r || !G.roomCalm(r)) return; play(slot, p, r); Run.changed(); };
-  go.arrange = barrange; go.climb = climb; go.hitsOf = hitsOf; go.base = base; go.score = bscore; return go;
+  go.cell = [0, 0]; go.arrange = barrange; go.climb = climb; go.hitsOf = hitsOf; go.base = base; go.score = bscore; return go;
 }
 module.exports = { makeBuild };
