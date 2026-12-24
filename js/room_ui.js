@@ -258,13 +258,13 @@ const RoomUI = {
     const ware = (it, w) => {
       if (!it) return '<div class="ware"><div class="sold sm">賣掉了</div></div>';
       const pot = it.k === 'potion', col = pot ? POTION_COL : RELICS[it.id].col, no = !canBuy(me, it);
-      const why = gold < it.cost ? `還差 ◆ ${it.cost - gold}` : pot && no ? `最多帶 ${CFG.RUN.potion.max} 瓶` : no ? '已經有了' : '';
+      const why = gold < it.cost ? '' : pot && no ? '帶滿了' : no ? '已經有了' : '';
       const name = pot ? '紅水瓶' : RELICS[it.id].name, text = pot ? `Q 喝，回 ${Math.round(CFG.RUN.potion.heal * 100)}% 血` : RELICS[it.id].text();
-      return `<div class="ware"><div class="good${no ? ' dis' : ''}" style="--rc:${col}" data-ware="${w}" data-info="${esc(infoHTML(name, pot ? '水瓶' : '遺物', `<li>${esc(text)}</li>`))}"><img class="r-art" src="${relicArtURL(pot ? '_potion' : it.id)}" alt=""><div><b>${name}</b><span>${esc(shortLine(text))}</span></div></div><div class="price${no ? ' no' : ''}">◆ ${it.cost}${why ? `<small class="why"> ${why}</small>` : ''}</div></div>`;
+      return `<div class="ware"><div class="good${no ? ' dis' : ''}" style="--rc:${col}" data-ware="${w}" data-info="${esc(infoHTML(name, pot ? '水瓶' : '遺物', `<li>${esc(text)}</li>`))}"><img class="r-art" src="${relicArtURL(pot ? '_potion' : it.id)}" alt=""><div><b>${name}</b><span>${esc(shortLine(text))}</span></div></div><div class="price${no ? ' no' : ''}">${why ? `<span class="own">${why}</span>` : '◆ ' + it.cost}</div></div>`;
     };
     const goods = `<div class="goods">${(S.goods[me] || []).map((it, g) => BoostUI.good(it, g, gold)).join('')}</div>`;
     const shared = `<div class="sec">全隊搶<small>被買走就沒了</small></div><div class="shelf wares">${S.wares.map(ware).join('')}</div>`;
-    return ['商店', '', '', `<div class="sec">只賣給你</div><div class="shop-mine"><div class="shelf">${shelf}</div><div class="mine-row">${goods}<div class="shop-ops col">${BoostUI.shopOps()}</div></div></div>${shared}`];
+    return ['商店', '', '', `<div class="sec">只賣給你</div><div class="shop-mine"><div class="shelf">${shelf}</div>${goods}</div>${shared}<div class="sec">賣給商店</div><div class="shop-ops">${BoostUI.shopOps()}</div>`];
   },
 
   // 牌組總覽（Tab）：數值、隊友（看得到幾招、幾個遺物；不能送牌）

@@ -153,13 +153,13 @@ const UI = {
     App.screen = 'title'; W.mode = 'idle';
     this.show('title');
     $('titleCard').innerHTML = cardHTML(baseCard(CHARS[CHAR_IDS[0]].basic), 'h');
-    $('titleHeroes').innerHTML = TITLE_HEROES.map(([x, y], i) => `<i class="t-shadow" style="left:${x - 2}px;top:${y - 14}px"></i><canvas data-portrait="${CHAR_IDS[i]}" data-zoom="2.2" style="left:${x}px;top:${y - 202}px"></canvas>`).join('');
+    $('titleHeroes').innerHTML = TITLE_HEROES.map(([x, y], i) => `<i class="t-shadow" style="left:${x - 2}px;top:${y - 14}px"></i><canvas data-portrait="${CHAR_IDS[i]}" data-zoom="1.8" data-foot="-0.1023" style="left:${x - 13}px;top:${y - 202}px"></canvas>`).join('');
     paintPortraits($('titleHeroes'), () => '#c8b898');
   },
 
   menu(msg) {
     App.screen = 'menu'; W.mode = 'idle';
-    this.show('menu');
+    this.show('menu'); paintPortraits($('menu'), () => '#c8b898');
     $('name').value = Lobby.myName;
     $('menuMsg').textContent = msg || '';
   },
@@ -240,7 +240,7 @@ const UI = {
     $('toTitle').onclick = () => this.title();
     $('title').onclick = () => this.menu();
     addEventListener('keydown', e => { if (App.screen === 'title' && !e.repeat) this.menu(); });
-    $('mCols').innerHTML = CFG.COLORS.slice(0, CFG.MAX_PLAYERS).map(c => `<i style="--c:${c}"></i>`).join('') + `最多 ${CFG.MAX_PLAYERS} 人`; $('tMax').textContent = CFG.MAX_PLAYERS;
+    $('mCols').textContent = `最多 ${CFG.MAX_PLAYERS} 人一起打`; $('tMax').textContent = CFG.MAX_PLAYERS;
     const fit = () => document.documentElement.style.setProperty('--ts', Math.min(innerWidth / 1600, innerHeight / 900));   // 標題、選模式、選角照 1600×900 排，整塊縮放
     fit(); addEventListener('resize', fit);
     $('solo').onclick = () => { Net.leave(); Net.mySlot = 1; this.lobby(); };

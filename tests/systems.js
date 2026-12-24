@@ -173,7 +173,8 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
  const a = dir(); G.stepPlayer(p, { mx: Math.cos(a), my: Math.sin(a), aim: 0, ax: p.x, ay: p.y }, 1 / 60); G.worldUpdate(1 / 60); } };
   walk();
   const opp = { n: 's', s: 'n', w: 'e', e: 'w' }[d], ep = G.doorPos(G.Run.rooms[to], opp);
-  ok('往門外一直走：走過走道就到隔壁、站在對面的門口；隊友還在原本那間', p.room === to && q.room === r0.id && !p.go && Math.hypot(p.x - ep.x, p.y - ep.y) < 80, `${p.room}/${q.room} 離門口 ${Math.round(Math.hypot(p.x - ep.x, p.y - ep.y))}`);
+  const along = Math.abs((p.x - ep.x) * dx + (p.y - ep.y) * dy), side = Math.abs((p.x - ep.x) * dy + (p.y - ep.y) * dx);   // 通路進門的地方會往旁邊偏幾格（一格 20，量過最多 100）：看有沒有站在門線上，不看離門中間多遠
+  ok('往門外一直走：走過走道就到隔壁、站在對面的門口；隊友還在原本那間', p.room === to && q.room === r0.id && !p.go && along < 30 && side <= 120, `${p.room}/${q.room} 離門線 ${Math.round(along)}、往旁邊 ${Math.round(side)}`);
   // 門旁邊的牆走不出去
   const S3 = start(['blade']), p3 = S3.W.players[0], r3 = cur(S3.G), d3 = S3.G.openDoors(r3)[0], dp3 = S3.G.doorPos(r3, d3), [ex, ey] = S3.G.vm('DIRS')[d3];
   p3.x = dp3.x + ey * 420 - ex * 40; p3.y = dp3.y + ex * 420 - ey * 40;   // 門旁邊 420（最寬的通路也到不了）

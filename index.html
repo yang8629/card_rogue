@@ -53,7 +53,7 @@
   .t-logo h1 { margin: 0; font-family: "Noto Serif TC", serif; font-size: 112px; font-weight: 900; letter-spacing: 14px; line-height: 1; color: #f3e6cc; text-shadow: 0 4px 0 #2a140c; }
   .t-candle { top: 520px; width: 20px; height: 110px; background: linear-gradient(90deg, #d8cbb0, #9e8f74); box-shadow: 0 0 0 3px #3a2c20; } .t-candle.l { left: 330px; } .t-candle.r { left: 1250px; }
   .t-candle::before { content: ''; position: absolute; left: 0; top: -24px; width: 20px; height: 26px; border-radius: 50% 50% 40% 40%; background: radial-gradient(circle at 50% 70%, #fff6c8, #ffb02e 55%, #ff6a1a); box-shadow: 0 0 40px 18px #ff8a3d55; }
-  #titleHeroes { inset: 0; pointer-events: none; } #titleHeroes canvas { position: absolute; width: 144px; height: 220px; } #titleHeroes .t-shadow { position: absolute; width: 120px; height: 28px; border-radius: 50%; background: #000a; }
+  #titleHeroes { inset: 0; pointer-events: none; } #titleHeroes canvas { position: absolute; width: 176px; height: 220px; } #titleHeroes .t-shadow { position: absolute; width: 120px; height: 28px; border-radius: 50%; background: #000a; }
   .t-press { left: 0; right: 0; top: 838px; display: flex; gap: 12px; justify-content: center; align-items: center; font-size: 18px; font-weight: 700; color: #f3e6cc; animation: tpress 1.2s steps(2) infinite; }
   .t-press .kc { padding: 2px 10px; font-size: 16px; font-weight: 900; color: #0d0a07; background: var(--gold); box-shadow: 0 3px 0 #8a6a12; }
   @keyframes tpress { 50% { opacity: 0.45; } }
@@ -600,6 +600,37 @@
   #ltip.below { width: 400px; min-height: 0; } #ltip.below ul { columns: 1; } #ltip.below::after { display: none; }   /* 數值面板的說明：面板正下方 */
   .cx-scroll.more, .cx-cards.more { mask-image: linear-gradient(#000 calc(100% - 56px), transparent); }   /* 下面還有：淡出 */
   .cx-scroll, .cx-cards { scrollbar-width: thin; scrollbar-color: #9e9287 #0000; }
+
+  @media (max-height: 800px) { .ov-top:has(+ .ov-body .bmode) { padding-top: 8px; } .ov-top:has(+ .ov-body .bmode) .ov-title { letter-spacing: 8px; } .ov-top:has(+ .ov-body .bmode) + .ov-body { margin-top: 6px; } .ov-info { top: 14px; } }
+  /* ---------- 第二批：商店、封面、彩色框的角 ---------- */
+  /* 商店：貨架一排招式＋強化（同一種直的小牌、價錢在下面）、全隊搶 2×2、賣強化自己一區 */
+  .shop-mine { flex-direction: row; gap: 16px; align-items: flex-start; } .shop-mine .shelf, .goods { display: flex; gap: 16px; }
+  .goods .good { --cut: 9px; --s: 3px; width: 104px; height: 128px; padding: 12px 6px 6px; flex-direction: column; gap: 6px; text-align: center; background: #221a13; box-shadow: inset 1px 1px 0 #4a3e32, inset -1px -1px 0 #16100c; clip-path: polygon(0 var(--cut), var(--s) var(--cut), var(--s) calc(var(--s) * 2), calc(var(--s) * 2) calc(var(--s) * 2), calc(var(--s) * 2) var(--s), var(--cut) var(--s), var(--cut) 0, calc(100% - var(--cut)) 0, calc(100% - var(--cut)) var(--s), calc(100% - var(--s) * 2) var(--s), calc(100% - var(--s) * 2) calc(var(--s) * 2), calc(100% - var(--s)) calc(var(--s) * 2), calc(100% - var(--s)) var(--cut), 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--s)) calc(100% - var(--cut)), calc(100% - var(--s)) calc(100% - var(--s) * 2), calc(100% - var(--s) * 2) calc(100% - var(--s) * 2), calc(100% - var(--s) * 2) calc(100% - var(--s)), calc(100% - var(--cut)) calc(100% - var(--s)), calc(100% - var(--cut)) 100%, var(--cut) 100%, var(--cut) calc(100% - var(--s)), calc(var(--s) * 2) calc(100% - var(--s)), calc(var(--s) * 2) calc(100% - var(--s) * 2), var(--s) calc(100% - var(--s) * 2), var(--s) calc(100% - var(--cut)), 0 calc(100% - var(--cut))); }
+  .goods .good .lvs { justify-content: center; margin: 2px 0; } .goods .good span { font-size: 12px; }
+  .shelf.wares:has(.good) { display: grid; grid-template-columns: repeat(2, 272px); gap: 10px; } .wares .good { width: 272px; } .wares .ware { position: relative; }
+  .ov-stage:has(.shop-mine) .wares .price { position: absolute; right: 12px; top: 13px; font-size: 14px; line-height: 20px; } .good span { font-size: 13px; } .good b { line-height: 20px; }
+  .ov-stage:has(.shop-mine) .sec ~ .sec { margin-top: 6px; }
+  .ov-stage:has(.shop-mine) { gap: 16px; justify-content: safe center; }
+  .price .own { color: #9e9287; }
+  /* 有顏色的框：階梯角也接起來（外層是框的顏色，裡面一塊往內縮的牌身）*/
+  .card { --s: calc(var(--cut) / 3); clip-path: polygon(0 var(--cut), var(--s) var(--cut), var(--s) calc(var(--s) * 2), calc(var(--s) * 2) calc(var(--s) * 2), calc(var(--s) * 2) var(--s), var(--cut) var(--s), var(--cut) 0, calc(100% - var(--cut)) 0, calc(100% - var(--cut)) var(--s), calc(100% - var(--s) * 2) var(--s), calc(100% - var(--s) * 2) calc(var(--s) * 2), calc(100% - var(--s)) calc(var(--s) * 2), calc(100% - var(--s)) var(--cut), 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--s)) calc(100% - var(--cut)), calc(100% - var(--s)) calc(100% - var(--s) * 2), calc(100% - var(--s) * 2) calc(100% - var(--s) * 2), calc(100% - var(--s) * 2) calc(100% - var(--s)), calc(100% - var(--cut)) calc(100% - var(--s)), calc(100% - var(--cut)) 100%, var(--cut) 100%, var(--cut) calc(100% - var(--s)), calc(var(--s) * 2) calc(100% - var(--s)), calc(var(--s) * 2) calc(100% - var(--s) * 2), var(--s) calc(100% - var(--s) * 2), var(--s) calc(100% - var(--cut)), 0 calc(100% - var(--cut))); }
+  .card.fc, .bc.m.fc, .bc.r, .mcard, #titleCard .card, .card.on, .relic.big.on, .choice.on { isolation: isolate; }
+  .card.fc::before, .bc.m.fc::before, .bc.r::before, .mcard::before, #titleCard .card::before, .card.on::before, .relic.big.on::before, .choice.on::before { content: ''; position: absolute; z-index: -1; inset: var(--fw, 3px); background: var(--fb, #2b231c); clip-path: polygon(0 var(--cut), var(--s) var(--cut), var(--s) calc(var(--s) * 2), calc(var(--s) * 2) calc(var(--s) * 2), calc(var(--s) * 2) var(--s), var(--cut) var(--s), var(--cut) 0, calc(100% - var(--cut)) 0, calc(100% - var(--cut)) var(--s), calc(100% - var(--s) * 2) var(--s), calc(100% - var(--s) * 2) calc(var(--s) * 2), calc(100% - var(--s)) calc(var(--s) * 2), calc(100% - var(--s)) var(--cut), 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--s)) calc(100% - var(--cut)), calc(100% - var(--s)) calc(100% - var(--s) * 2), calc(100% - var(--s) * 2) calc(100% - var(--s) * 2), calc(100% - var(--s) * 2) calc(100% - var(--s)), calc(100% - var(--cut)) calc(100% - var(--s)), calc(100% - var(--cut)) 100%, var(--cut) 100%, var(--cut) calc(100% - var(--s)), calc(var(--s) * 2) calc(100% - var(--s)), calc(var(--s) * 2) calc(100% - var(--s) * 2), var(--s) calc(100% - var(--s) * 2), var(--s) calc(100% - var(--cut)), 0 calc(100% - var(--cut))); }
+  .card.fc { --fb: var(--cb); background: var(--cc); } .bc.m.fc { --fb: var(--cb); --fw: 2px; background: var(--cc); } .bc.r { --fw: 2px; background: #9f7f63; }
+  .card.fc, .pick:hover > .card.fc[data-pick], .ware:hover > .card.fc[data-buy]:not(.dis), .slotw:hover > .card.fc.pickable, .bc.m.fc, .bc.r { box-shadow: none; }
+  .bc.m.hov, .bc.m.lit, .bc.r.hov, .bc.r.lit { background: #f3e6cc; } .bc.m.up, .bc.r.up { background: #ff8a3d; } .bc.m.down, .bc.r.down { background: #9e9287; } .bc.m.mg, .bc.m.sel, .bc.m.pickable { background: #ffd84d; }
+  .bc.m.f0:is(.hov, .lit, .up, .down, .mg, .sel, .pickable) { --fw: 2px; isolation: isolate; box-shadow: none; } .bc.m.f0:is(.hov, .lit, .up, .down, .mg, .sel, .pickable)::before { content: ''; position: absolute; z-index: -1; inset: 2px; background: #2b231c; clip-path: polygon(0 var(--cut), var(--s) var(--cut), var(--s) calc(var(--s) * 2), calc(var(--s) * 2) calc(var(--s) * 2), calc(var(--s) * 2) var(--s), var(--cut) var(--s), var(--cut) 0, calc(100% - var(--cut)) 0, calc(100% - var(--cut)) var(--s), calc(100% - var(--s) * 2) var(--s), calc(100% - var(--s) * 2) calc(var(--s) * 2), calc(100% - var(--s)) calc(var(--s) * 2), calc(100% - var(--s)) var(--cut), 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--s)) calc(100% - var(--cut)), calc(100% - var(--s)) calc(100% - var(--s) * 2), calc(100% - var(--s) * 2) calc(100% - var(--s) * 2), calc(100% - var(--s) * 2) calc(100% - var(--s)), calc(100% - var(--cut)) calc(100% - var(--s)), calc(100% - var(--cut)) 100%, var(--cut) 100%, var(--cut) calc(100% - var(--s)), calc(var(--s) * 2) calc(100% - var(--s)), calc(var(--s) * 2) calc(100% - var(--s) * 2), var(--s) calc(100% - var(--s) * 2), var(--s) calc(100% - var(--cut)), 0 calc(100% - var(--cut))); }
+  .card.on, #titleCard .card, .relic.big.on, .choice.on { background: var(--gold); box-shadow: none; }
+  /* 主選單：兩張一樣大、整塊往上，上半放角色；滑鼠停在哪張哪張是金框 */
+  .m-cards { top: 168px; gap: 24px; } .m-ledge { top: 628px; } .m-foot { top: 720px; gap: 16px; } #menuMsg { top: 676px; } .m-foot .btn { min-width: 140px; font-size: 18px; }
+  .mcard, .mcard.multi { width: 340px; height: 460px; --cut: 15px; box-shadow: none; background: #4a3e32; --fw: 2px; } .mcard.on, .mcard:hover { background: var(--gold); --fw: 3px; } .m-cards:hover .mcard.on:not(:hover) { background: #4a3e32; --fw: 2px; } .mcard .num, .mcard.on .num { color: #9e9287; }
+  .mh { position: absolute; left: 0; right: 0; top: 56px; height: 96px; display: flex; justify-content: center; gap: 4px; } .mh canvas { width: 64px; height: 96px; }
+  .mcard .mt { top: 176px; } .mcard p { top: 244px; left: 20px; right: 20px; font-size: 18px; line-height: 28px; color: #cbbeb3; }
+  .mcard .btn.main { left: 36px; right: 36px; bottom: 36px; } .mops { position: absolute; left: 36px; right: 36px; bottom: 36px; display: flex; flex-direction: column; gap: 12px; } #hostBtn, .mcard .join { position: static; } .mops .btn, .mops input { height: 50px; padding: 0 18px; font-size: 18px; }
+  input { --fr: #6e5b4a; background: linear-gradient(135deg, var(--fr) calc(var(--cut) * .707 + 2px), transparent 0) 0 0 / 20px 20px no-repeat, linear-gradient(-45deg, var(--fr) calc(var(--cut) * .707 + 2px), transparent 0) 100% 100% / 20px 20px no-repeat, #1d1610; } input:focus { --fr: var(--accent); }   /* 輸入框的角也接起來 */
+  /* 標題畫面：按鍵跟別處同一種（金色只留給選中和錢）*/
+  .t-press .kc { padding: 2px 12px; font-size: 18px; color: #ece0d6; background: #2b231c; box-shadow: inset 0 0 0 1px #9f7f63; }
+  .mcard { --s: calc(var(--cut) / 3); clip-path: polygon(0 var(--cut), var(--s) var(--cut), var(--s) calc(var(--s) * 2), calc(var(--s) * 2) calc(var(--s) * 2), calc(var(--s) * 2) var(--s), var(--cut) var(--s), var(--cut) 0, calc(100% - var(--cut)) 0, calc(100% - var(--cut)) var(--s), calc(100% - var(--s) * 2) var(--s), calc(100% - var(--s) * 2) calc(var(--s) * 2), calc(100% - var(--s)) calc(var(--s) * 2), calc(100% - var(--s)) var(--cut), 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--s)) calc(100% - var(--cut)), calc(100% - var(--s)) calc(100% - var(--s) * 2), calc(100% - var(--s) * 2) calc(100% - var(--s) * 2), calc(100% - var(--s) * 2) calc(100% - var(--s)), calc(100% - var(--cut)) calc(100% - var(--s)), calc(100% - var(--cut)) 100%, var(--cut) 100%, var(--cut) calc(100% - var(--s)), calc(var(--s) * 2) calc(100% - var(--s)), calc(var(--s) * 2) calc(100% - var(--s) * 2), var(--s) calc(100% - var(--s) * 2), var(--s) calc(100% - var(--cut)), 0 calc(100% - var(--cut))); }
 </style>
 </head>
 <body>
@@ -624,14 +655,13 @@
   <label class="m-name">冒險者名字<input id="name" maxlength="10"></label>
   <div class="m-ledge"></div>
   <div class="m-cards">
-    <div class="mcard on"><span class="num">I</span><b class="mt">單人</b>
-      <p>自己一個人下墓穴，<br>先熟悉自己的牌組</p><button id="solo" class="btn main">開始</button></div>
-    <div class="mcard multi"><span class="num">II</span><b class="mt">多人遊戲</b>
-      <div id="mCols" class="m-cols"></div><button id="hostBtn" class="btn">開房間</button>
-      <span class="m-or">或輸入朋友給的房號</span><div class="join"><input id="code" maxlength="4" placeholder="房號"><button id="joinBtn" class="btn">加入</button></div></div>
+    <div class="mcard on"><span class="num">I</span><div class="mh"><canvas data-portrait="great" data-fit="bare" data-max="2"></canvas></div><b class="mt">單人</b><p>自己一個人打</p>
+      <button id="solo" class="btn main">開始</button></div>
+    <div class="mcard"><span class="num">II</span><div class="mh"><canvas data-portrait="blade" data-fit="bare" data-max="2"></canvas><canvas data-portrait="guard" data-fit="bare" data-max="2"></canvas><canvas data-portrait="medic" data-fit="bare" data-max="2"></canvas><canvas data-portrait="gunner" data-fit="bare" data-max="2"></canvas></div><b class="mt">多人</b><p id="mCols"></p>
+      <div class="mops"><button id="hostBtn" class="btn">開房間</button><div class="join"><input id="code" maxlength="4" placeholder="房號"><button id="joinBtn" class="btn">加入</button></div></div></div>
   </div>
   <div id="menuMsg"></div>
-  <div class="m-foot"><button id="train" class="btn">訓練場</button><button id="codexBtn" class="btn">圖鑑</button><button id="menuSet" class="btn">設定</button><button id="toTitle" class="btn ghost">回標題</button></div>
+  <div class="m-foot"><button id="train" class="btn">訓練場</button><button id="codexBtn" class="btn">圖鑑</button><button id="menuSet" class="btn">設定</button><button id="toTitle" class="btn">回標題</button></div>
 </div></div>
 
 <div id="lobby" class="screen"><div class="stage">
