@@ -20,7 +20,7 @@ const CFG = {
   //   分頁在背景時瀏覽器會停掉 requestAnimationFrame，改成每 bgEvery 秒推一次（跟送快照一樣快）、最多補 bgLag 秒（房主切走，隊友的世界不能停）
   SIM: { step: 1 / 60, maxLag: 0.25, bgEvery: 1 / 30, bgLag: 2 },
   COLORS: ['#4fd1ff', '#ffa94d', '#8cf06a', '#ff6bd6'],
-  PLAYER: { r: 16, hitInv: 0.5, dash: { speed: 820, time: 0.17, cd: 2, inv: 0.26 }, actSlow: 0.35, buffer: 0.3 },   // buffer：太早按的左鍵／右鍵／衝刺先記住，這麼多秒內能出就出
+  PLAYER: { r: 16, hitInv: 0.5, dash: { speed: 820, time: 0.17, cd: 3, inv: 0.26 }, actSlow: 0.35, buffer: 0.3 },   // buffer：太早按的左鍵／右鍵／衝刺先記住，這麼多秒內能出就出
   // 共用狀態
   STATUS: {
     str: { per: 3, dur: 10 },        // 力量：每層每一下 +3 傷害；每次拿到的層數各自持續 10 秒（不設上限；再拿到不會讓舊的重新計時）
@@ -34,7 +34,7 @@ const CFG = {
   HIT: { unit: 15, boss: { big: 2, rain: 1.6, spike: 1.5, shot: 1 } },   // 王打人分格：一格 unit，每招幾格（bossHit 取整數、捨去）
   CRIT: { mul: 1.5, perOpen: 1 },   // 爆擊：怪在破綻中（gapOf）被打到那一下的倍率，乘在最後；perOpen：一個破綻每人爆幾下
   // 站穩（只有精英，sim.js stagger）：被玩家弄暈一次後，暈的時間＋keep 秒內不會再暈，擊退力道 ×kb；短於 min 秒的暈對精英不算；show：擋掉多大力的擊退記號才閃（斬的 45 這種小推不閃）
-  // 甲：第 from 層（0 起算）以後的怪、所有精英出來時帶著血量 part 的甲。有甲時暈不了、推不動、拉不動，傷害先扣甲；會暈、會推的招打甲 ×breakMul；打破暈 stun 秒，不會再長回來
+  // 甲：第 from 層（0 起算）以後的怪、所有精英、第 from 層以後的王出來時帶著血量 part 的甲。有甲時暈不了、推不動、拉不動，傷害先扣甲；會暈、會推的招打甲 ×breakMul；打破暈 stun 秒，不會再長回來
   ARMOR: { from: 1, part: 0.4, breakMul: 2, stun: 2 },
   ACID: { every: 0.5 },   // 地上的酸每幾秒痛一次
   FIRM: { keep: 3, kb: 0.25, min: 0.2, show: 100 },
@@ -97,11 +97,11 @@ const CFG = {
   RUN: {
     offer: 3, relicOffer: 2, bossRelicOffer: 3, gold: { fight: 15, elite: 18, boss: 30 }, price: { potion: 20, relic: 45 }, shopPotions: 2, shopRelics: 2,
     secret: { relic: 0.4, boost: 0.4, card: 0.2 },
-    potion: { start: 2, max: 3, heal: 0.4 },   // 紅水瓶：開局幾瓶、最多帶幾瓶、一瓶回最大血量的幾成（按 Q）
+    potion: { start: 2, max: 3, heal: 0.25 },   // 紅水瓶：開局幾瓶、最多帶幾瓶、一瓶回最大血量的幾成（按 Q）
     xp: { base: 18, grow: 2 },
     // 招式牌＋強化牌（floor.js）：moveEvery 每幾級給招式（其他級給強化）；offer 強化幾選一；shopBoosts／shopMoves 商店每人幾張；price 價錢；sell 賣強化 1／2／3 級
     boost: { moveEvery: 3, offer: 3, shopBoosts: 3, shopMoves: 1, price: { boost: 25, move: 25 }, sell: [12, 24, 48] },
-    restHeal: 0.5, floorHeal: 0.5, clearRevive: 0.3, doorWait: 2.5, soloWait: 0.4, clearWait: 0.6, endWait: 1.2, intro: 1.2, hall: 240, objR: 110, crackR: 150,
+    restHeal: 0.2, floorHeal: 0.5, clearRevive: 0.3, doorWait: 2.5, soloWait: 0.4, clearWait: 0.6, endWait: 1.2, intro: 1.2, hall: 240, objR: 110, crackR: 150,
   },
 };
 

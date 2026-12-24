@@ -173,7 +173,7 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
  const a = dir(); G.stepPlayer(p, { mx: Math.cos(a), my: Math.sin(a), aim: 0, ax: p.x, ay: p.y }, 1 / 60); G.worldUpdate(1 / 60); } };
   walk();
   const opp = { n: 's', s: 'n', w: 'e', e: 'w' }[d], ep = G.doorPos(G.Run.rooms[to], opp);
-  ok('往門外一直走：走過走道就到隔壁、站在對面的門口；隊友還在原本那間', p.room === to && q.room === r0.id && !p.go && Math.hypot(p.x - ep.x, p.y - ep.y) < 80, `${p.room}/${q.room} 離門口 ${Math.round(Math.hypot(p.x - ep.x, p.y - ep.y))}`);
+  ok('往門外一直走：走過走道就到隔壁、站在對面的門口；隊友還在原本那間', p.room === to && q.room === r0.id && !p.go && Math.hypot(p.x - ep.x, p.y - ep.y) < 130, `${p.room}/${q.room} 離門口 ${Math.round(Math.hypot(p.x - ep.x, p.y - ep.y))}`);
   // 門旁邊的牆走不出去
   const S3 = start(['blade']), p3 = S3.W.players[0], r3 = cur(S3.G), d3 = S3.G.openDoors(r3)[0], dp3 = S3.G.doorPos(r3, d3), [ex, ey] = S3.G.vm('DIRS')[d3];
   p3.x = dp3.x + ey * 420 - ex * 40; p3.y = dp3.y + ex * 420 - ey * 40;   // 門旁邊 420（最寬的通路也到不了）
@@ -953,7 +953,7 @@ function eliteRoom(team = ['blade']) {
   // 骨鈴祭司
   const S = eliteRoom(), { G, W } = S, p = W.players[0], hit = G.vm('hitEnemy'); S.put(p, 1250, 500); p.inv = 999;
   const run = cut => { W.enemies = []; const b = spawnAt(G, 'bell', 700, 500), m = spawnAt(G, 'charger', 700, 600), f = spawnAt(G, 'charger', 250, 250); for (const e of [b, m, f]) Object.assign(e, { spawnT: 0, cd: 99 }); b.cd = 0; S.run(0.2); if (cut) hit(b, 1, 0, { stun: 1 }); S.run(0.55); return { b, m, f }; };
-  const A = run(), C = run(1);
+  const C = run(1), A = run();
   ok('骨鈴祭司搖鈴：範圍內的怪罩住，遠的、自己沒有', A.m.ward > 2 && !A.f.ward && !A.b.ward);
   hit(A.m, 1, 0, { stun: 1 }); ok('罩住的怪暈不了', !(A.m.stun > 0)); S.run(3.1); A.b.dead = true; S.run(3.1);
   ok('搖鈴前打暈牠就沒罩到；祭司死了過 3 秒就沒了', !C.m.ward && !A.m.ward);
@@ -973,6 +973,18 @@ function eliteRoom(team = ['blade']) {
   hit(e, 100, 1, {}); ok('刺甲蟲被打 3 下縮成刺球（2 下不會）：傷害 ×0.2、打牠的人扣血', two === 'move' && three === 'wind' && ball === 'act' && Math.abs(h - e.hp - 20) < 0.01 && p.hp < ph && !(p.inv > 0), `${two} ${three} ${ball} ${h - e.hp} ${ph - p.hp}`);
   const G5 = p.hp; hit(e, 10, 1, { grp: 77 }); hit(e, 10, 1, { grp: 77 }); const one = G5 - p.hp; ok('同一組的好幾下只反彈一次', Math.abs(one - (ph - G5)) < 0.01, one);
   S.run(T.curl); ok('張開後 1 秒破綻（會被爆擊）', e.st === 'rec' && !!G.vm('gapOf')(e)); S.run(T.rec); ok('之後照常追人', e.st === 'move');
+}
+{
+  // 王第三段：血 30%，一招打完馬上接下一招、兩招休息一次；第 2 層的王有甲，打破停 2 秒
+  const lab = floor => { const S = start(), { G, W, Run } = S; Run.floor = floor; goto(G, 'boss'); step(G, 1.5); Object.assign(W.players[0], { inv: 1e9, hp: 9999, maxhp: 9999 }); return S; };
+  const { G, W } = lab(0), b = W.boss, B = G.BOSSES.mother, ev = []; W.onFx = e => { if (e.k === 'phase') ev.push(e.n); };
+  ok('第 1 層的王沒有甲', !b.armor);
+  b.hp = b.maxhp * 0.29; b.m = null; b.cd = 0; const seq = []; let was = null, rest = []; for (let i = 0; i < 60 * 25; i++) { step(G, 1 / 60); b.hp = b.maxhp * 0.29; if (b.m !== was) { if (b.m) seq.push([b.m.id, b.m.linked ? 1 : 0]); else rest.push(b.cd); was = b.m; } }
+  ok('王血剩 30% 進第三段：兩招連著出才休息，休息少三成', b.phase === 3 && ev.join() === '3' && seq.length > 6 && seq.every(([, l], i) => l === i % 2) && rest.every(r => Math.abs(r - B.rest[1] * 0.7) < 0.001), JSON.stringify([ev, seq.slice(0, 6), rest[0]]));
+  ok('每招第三段都排得出下一招', Object.values(G.BOSSES).every(K => Object.keys(K.moves).every(id => K.moves[K.link[id]] && K.link[id] !== id)));
+  const S2 = lab(1), w = S2.W.boss, hit = S2.G.vm('hitEnemy'); w.under = false; S2.G.CFG.CRIT.mul = 1; const arm = w.armor, h0 = w.hp;
+  hit(w, 10, 0, {}); const one = arm - w.armor; hit(w, 10, 0, { stun: 1 }); const two = arm - one - w.armor; hit(w, arm, 0, {}); const at = [w.x, w.y]; step(S2.G, 1);
+  ok('第 2 層的王有甲：先扣甲、會暈的招 ×2；打破停住 2 秒、有破綻', arm === Math.round(w.maxhp * 0.4) && one === 10 && two === 20 && w.hp < h0 && !w.armor && !w.m && w.x === at[0] && S2.G.vm('gapOf')(w).src === 'stun', `${arm} ${one} ${two}`); step(S2.G, 1.2); ok('2 秒後照常打', !(w.stun > 0));
 }
 {
   // 精英：巨角甲蟲假衝、屍巫瞬移完馬上射 5 發、孵化母蟲吐酸

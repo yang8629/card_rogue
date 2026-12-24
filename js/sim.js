@@ -131,7 +131,7 @@ function wearDown(e, dmg, brk) {
   e.hp -= left;
   if (off > 0) {
     e.armor -= off;
-    if (e.armor < 0.01) { Object.assign(e, { armor: 0, stun: Math.max(e.stun, K.stun), st: 'move', t: 0 }); if (isElite(e)) e.firm = K.stun + CFG.FIRM.keep; emitFx({ k: 'armorbreak', id: e.id, x: Math.round(e.x), y: Math.round(e.y) }); }
+    if (e.armor < 0.01) { Object.assign(e, { armor: 0, stun: Math.max(e.stun, K.stun), st: 'move', t: 0 }); if (isElite(e)) e.firm = K.stun + CFG.FIRM.keep; if (e === W.boss) Object.assign(e, { stopT: K.stun, m: null }); emitFx({ k: 'armorbreak', id: e.id, x: Math.round(e.x), y: Math.round(e.y) }); }
   }
   return left;
 }
@@ -645,8 +645,8 @@ const ACT_APPLY = {
       rmbSmash(p, R0, e, { x: e.x, y: e.y }, null, null, a, 1);
       if (R0.flipUp && !(p.flipAt > W.t)) {   // 撬翻（右鍵升級）：王停住
         const K = CFG.BOOST; p.flipAt = W.t + K.flipCd;
-        if (e === W.boss) e.stopT = K.flipT; else if (braced(e)) firmFx(e); else e.stun = Math.max(e.stun, K.flipT);
-        emitFx({ k: 'stop', x: Math.round(e.x), y: Math.round(e.y) });
+        if (braced(e)) firmFx(e);
+        else { if (e === W.boss) e.stopT = K.flipT; else e.stun = Math.max(e.stun, K.flipT); emitFx({ k: 'stop', x: Math.round(e.x), y: Math.round(e.y) }); }
       }
       return;
     }
@@ -1295,7 +1295,7 @@ function worldUpdate(dt) {
   separate();
   updateDummies(dt);
   runJobs(dt);
-  if (W.boss && W.boss.hp > 0) { if (W.boss.held) holdStep(W.boss, dt); if (W.boss.stopT > 0) W.boss.stopT -= dt; else updateBoss(dt); }
+  if (W.boss && W.boss.hp > 0) { if (W.boss.held) holdStep(W.boss, dt); if (W.boss.stopT > 0) { W.boss.stopT -= dt; W.boss.stun = Math.max(0, W.boss.stun - dt); } else updateBoss(dt); }
   W.enemies = W.enemies.filter(e => !e.dead);
   updateLobs(dt);
   updateZones(dt);

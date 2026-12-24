@@ -1,5 +1,6 @@
 // DECKSTRIKE · boss.js：每層的王（近戰和子彈都有，每招都有預兆）
 //   王的差別寫在 BOSSES（數值＋招式表 moves：從第幾階段開始、權重、start、update），updateBoss 只查表
+//   第 3 階段（phase3）：一招打完馬上接 link 那一招，兩招才休息一次；rest 每個階段休息幾秒
 //   b.m = 正在出的招 { id, st, t, a, ... }；快照送 id／st／t／a，隊友照這幾個欄位畫預兆
 'use strict';
 
@@ -16,8 +17,9 @@ const nextVictim = (b, done) => fighters().filter(p => !done[p.slot]).sort((p, q
 const BOSSES = {
   // 第 1 層：蟲母
   mother: {
-    name: '蟲母', col: '#e8503a', hp: [1980, 5600, 10800, 17000], r: 54, speed: 95, phase2: 0.5, rest: [1.1, 0.8], touch: 7,
-    intro: '注意地上的紅圈和牠蓄力的方向', p2: '新招式：連續衝撞、酸雨',
+    name: '蟲母', col: '#e8503a', hp: [1980, 5600, 10800, 17000], r: 54, speed: 95, phase2: 0.5, phase3: 0.3, rest: [1.1, 0.8, 0.56], touch: 7,
+    link: { pounce: 'rain', sweep: 'jet', spit: 'pounce', jet: 'charge', brood: 'rain', charge: 'sweep', rain: 'pounce' },
+    intro: '注意地上的紅圈和牠蓄力的方向', p2: '新招式：連續衝撞、酸雨', p3: '兩招連著出，休息更短',
     moves: {
       // 撲擊：目標腳下出現紅圈，跳過去砸下來；人多連撲 n 次，每次撲一個還沒撲過的人（近的先），中間收招 pounceGap
       pounce: {
@@ -133,8 +135,9 @@ const BOSSES = {
   },
   // 第 2 層：鑽地巨蟲（鑽到地下時打不到）
   worm: {
-    name: '鑽地巨蟲', col: '#ffb14a', hp: [4550, 10000, 18000, 27500], r: 44, speed: 125, phase2: 0.5, rest: [1.0, 0.7], touch: 7,
-    intro: '牠鑽到地下時打不到：看地上的紅圈躲開，牠鑽出來後有破綻', p2: '新招式：連鑽兩次、生爆屍；酸液變三圈',
+    name: '鑽地巨蟲', col: '#ffb14a', hp: [4550, 10000, 18000, 27500], r: 44, speed: 125, phase2: 0.5, phase3: 0.3, rest: [1.0, 0.7, 0.49], touch: 7,
+    link: { burrow: 'slam', spikes: 'ring', ring: 'burrow', slam: 'spikes', brood: 'spikes' },
+    intro: '牠鑽到地下時打不到：看地上的紅圈躲開，牠鑽出來後有破綻', p2: '新招式：連鑽兩次、生爆屍；酸液變三圈', p3: '兩招連著出，休息更短',
     moves: {
       // 鑽地：鑽下去（打不到），在目標腳下鑽出來；連鑽 min(人數, burrowMax) 次、第 2 階段再多 1 次，每次換一個人（都鑽過了再從頭）
       burrow: {
@@ -221,12 +224,14 @@ function spawnBoss(kind) {
   const B = BOSSES[kind] || BOSSES.mother, hp = Math.round(byCount(B.hp, W.players.length) * CFG.WAVES.hp);
   const at = inRoom(fightRoom(), A.w / 2, 220);
   W.boss = newEnemy({ type: 'boss', kind: BOSSES[kind] ? kind : 'mother', x: at.x, y: at.y, r: B.r, hp, maxhp: hp, phase: 1, m: null, cd: 1.8, last: null, spawnT: 0, under: false });
+  if (Run.floor >= CFG.ARMOR.from) W.boss.armor = Math.round(hp * CFG.ARMOR.part);
   emitFx({ k: 'bossin', kind: W.boss.kind, x: W.boss.x, y: W.boss.y });
 }
 
-function bossPickMove(b, t) {
+function bossPickMove(b, t, want) {
   const d = t ? dist(b, t) : 999, moves = BOSSES[b.kind].moves;
   const list = Object.entries(moves).filter(([id, mv]) => b.phase >= mv.from && id !== b.last && (!mv.ok || mv.ok(b)) && (!mv.near || d < grow(mv.near)));   // 出招距離跟著半徑照人數變大
+  if (want && list.some(([id]) => id === want)) return want;
   let r = Math.random() * list.reduce((s, [, mv]) => s + mv.w, 0);
   for (const [id, mv] of list) { r -= mv.w; if (r <= 0) return id; }
   return list[0][0];
@@ -234,14 +239,18 @@ function bossPickMove(b, t) {
 
 function updateBoss(dt) {
   const b = W.boss, B = BOSSES[b.kind];
-  if (b.hp / b.maxhp < B.phase2 && b.phase === 1) { b.phase = 2; emitFx({ k: 'phase', n: 2 }); }
+  const ph = b.hp / b.maxhp < B.phase3 ? 3 : b.hp / b.maxhp < B.phase2 ? 2 : 1;
+  if (ph > b.phase) { b.phase = ph; emitFx({ k: 'phase', n: ph }); }
   const t = enemyTarget(b);
   if (t && !b.m) b.a = angTo(b, t);
   // 撞到玩家（鑽在地下時不會）
   if (!b.under) for (const p of fighters()) if (dist(p, b) < b.r + p.r) { if (hurtPlayer(p, B.touch, b)) pushPlayer(p, b.x, b.y, 380); }
   if (b.m) {
     const m = b.m; m.t += dt;
-    if (B.moves[m.id].update(b, m, t, dt)) { b.last = m.id; b.m = null; b.cd = B.rest[b.phase - 1]; }
+    if (B.moves[m.id].update(b, m, t, dt)) {
+      b.last = m.id; b.m = null; b.cd = B.rest[b.phase - 1];
+      if (b.phase >= 3 && !m.linked && t) { const id = bossPickMove(b, t, B.link[m.id]); b.m = Object.assign({ id, linked: 1 }, B.moves[id].start(b, t)); }
+    }
     return;
   }
   b.cd -= dt;

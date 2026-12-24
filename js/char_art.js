@@ -267,7 +267,7 @@ function broodPose(id, st, k) {
 function broodBody(g, r, phase, fl, act, down) {
   const [id, st, n] = act.split('/'), k = +(n == null ? st : n), move = id === 'walk' || st === 'dash', t = k / 8, idle = id === 'idle', P0 = n == null ? BROOD_POSE.rest : broodPose(id, st, st === 'dash' ? 0 : k), R0 = a => a.map(Math.round);
   const q = new Pix(100, 150, 14), S = r * CFG.VIEW.worldPx, C = h => tone(h, fl), u = v => v * S, bob = move ? (k % 4 < 2 ? 0 : -1) : idle ? Math.round(Math.sin(t * Math.PI) * 0.8) : 0;
-  const K = { ...P0, c: R0([P0.c[0], P0.c[1] + bob]), h: R0(P0.h), s: Math.round(P0.s) }, sac = C(phase === 2 ? '#a8645c' : '#b4a488'), p2 = phase === 2, beat = 0.5 + 0.5 * Math.sin(t * Math.PI * (p2 ? 4 : 1)); q.dx = 5;   // 待機的動作都用 π 的整數倍，16 張接得回去
+  const K = { ...P0, c: R0([P0.c[0], P0.c[1] + bob]), h: R0(P0.h), s: Math.round(P0.s) }, sac = C(phase >= 2 ? '#a8645c' : '#b4a488'), p2 = phase >= 2, beat = 0.5 + 0.5 * Math.sin(t * Math.PI * (p2 ? 4 : 1)); q.dx = 5;   // 待機的動作都用 π 的整數倍，16 張接得回去
   // 一節腳：六隻都同一個畫法（黑邊，只描在身體上面，外圈由 spriteOf 描 → 暗 → 本色 → 靠上或靠左一條亮），不管朝哪邊、後面是肚子還是地，看起來都是同一個顏色
   const stick = (P, c) => { const [x0, y0] = P[0], [x1, y1] = P[P.length - 1], l = Math.hypot(x1 - x0, y1 - y0), k = (y0 - y1) * 0.6 + (x1 - x0) > 0 ? 1 : -1, nx = k * (y1 - y0) / l, ny = -k * (x1 - x0) / l;
     const b0 = q.b.slice(); for (const [col, w, o, add] of [[fl ? c[0] : cHex('#1a120f'), 1, 0, 1], [c[1], 1, 0, 0], [c[2], 0.82, 0.18, 0], [c[3], 0.3, 0.5, 0]]) q.limb(P.map(([x, y, r]) => [x + nx * r * o, y + ny * r * o, r * w + add]), [col, col, col, col, col], { sep: 0 }), add && q.b.forEach((v, i) => { if (!b0[i]) q.b[i] = 0; }); };

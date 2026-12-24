@@ -206,7 +206,7 @@ const Fx = {
       case 'thud': this.shake = Math.max(this.shake, 10); this.burst(ev.x, ev.y, 16, '#b7aca3', 260, 0.5, 5); break;
       case 'brood': this.ring(ev.x, ev.y, 40, 130, 0.5, '#b6ff5c', 5); break;
       case 'bossin': { const B = BOSSES[ev.kind] || BOSSES.mother; this.banner(B.name + '出現', B.intro, UI_C.blood, 3); this.shake = 14; } break;
-      case 'phase': { const B = W.boss && BOSSES[W.boss.kind] || BOSSES.mother; this.banner(B.name + '發狂了', B.p2, UI_C.blood, 2.4); } break;
+      case 'phase': { const B = W.boss && BOSSES[W.boss.kind] || BOSSES.mother; this.banner(B.name + (ev.n === 3 ? '拼命了' : '發狂了'), B['p' + ev.n], UI_C.blood, 2.4); } break;
       case 'dig': this.burst(ev.x, ev.y, 30, '#a07a4a', 260, 0.6, 6); this.shake = Math.max(this.shake, 6); break;
       case 'floor': { const B = BOSSES[CFG.FLOORS[ev.n].boss]; this.banner(`第 ${ev.n + 1} 層`, `這層的王：${B.name}${ev.heal ? `　每人回 ${ev.heal}% 血` : ''}`, null, 3); } break;
       case 'wave': { const w = Run.rooms[ev.id]; if (w && w.list) this.banner(ROOM_KINDS[w.kind].name, roomList(w), null, 1.8, true); } break;
@@ -2056,7 +2056,7 @@ function mapEdge(ctx, r, M, toMap, k, i0, j0) {
 const HP_TRAIL = { key: '', v: 1, trail: 1, hold: 0, t: 0 };
 // 上方中間血條的寬：一律置中，視窗窄就縮到外框（16）離左上角色面板（右緣 336）8
 const topBarW = (w, max, part) => Math.max(320, Math.min(max, w * part, 2 * (w / 2 - 336 - 24)));
-function hpBar(ctx, w, name, hp, max, bw, key, col, half) {
+function hpBar(ctx, w, name, hp, max, bw, key, col, armor, half) {
   const H = HP_TRAIL, now = performance.now() / 1000, dt = Math.min(0.1, now - (H.t || now)), k = clamp(hp / max, 0, 1); H.t = now;
   if (H.key !== key) Object.assign(H, { key, v: k, trail: k, hold: 0 });
   if (k < H.v) H.hold = 0.45;
@@ -2068,7 +2068,8 @@ function hpBar(ctx, w, name, hp, max, bw, key, col, half) {
   ctx.fillStyle = '#16100c'; ctx.fillRect(bx, by + 4, bw, 14);
   ctx.fillStyle = '#f3e6cc'; ctx.fillRect(bx, by + 4, bw * H.trail, 14);
   ctx.fillStyle = col; ctx.fillRect(bx, by + 4, bw * k, 14);
-  if (half) { ctx.fillStyle = '#0d0a07'; ctx.fillRect(bx + bw * half - 1, by + 4, 2, 14); }
+  ctx.fillStyle = '#0d0a07'; for (const q of half || []) ctx.fillRect(bx + bw * q - 1, by + 4, 2, 14);
+  if (armor > 0) { ctx.fillStyle = '#ffd24a'; ctx.fillRect(bx, by, bw * clamp(armor / (max * CFG.ARMOR.part), 0, 1), 4); }   // 甲（暫時的圖）
   ctx.textAlign = 'left'; ctx.font = `900 17px ${SERIF_FONT}`; ctx.fillStyle = '#f3e6cc'; ctx.fillText(name, bx, by - 8);
   ctx.textAlign = 'right'; ctx.font = '700 13px ' + GAME_FONT; ctx.fillStyle = '#9e9287'; ctx.fillText(`${Math.ceil(hp)} / ${max}`, bx + bw, by - 8);
 }
@@ -2079,12 +2080,12 @@ function drawHud(ctx, me) {
   // 上方中間：王戰是王的血條、精英房是精英的血條，其他是房間牌（這間是什麼・還剩什麼）
   if (iFight() && b && b.hp > 0 || W.result && W.result.win) {
     const BB = BOSSES[b ? b.kind : 'mother'] || BOSSES.mother;
-    hpBar(ctx, w, BB.name + (b && b.under ? '・地下' : ''), b ? Math.max(0, b.hp) : 0, b ? b.maxhp : 1, topBarW(w, 680, 0.55), 'boss', UI_C.blood, BB.phase2);
+    hpBar(ctx, w, BB.name + (b && b.under ? '・地下' : ''), b ? Math.max(0, b.hp) : 0, b ? b.maxhp : 1, topBarW(w, 680, 0.55), 'boss', UI_C.blood, b ? b.armor : 0, [BB.phase2, BB.phase3]);
     if (b) drawStatusIcons(ctx, b, (w - topBarW(w, 680, 0.55)) / 2, 64, 16, 8);   // 王身上的狀態：血條左下
   } else {
     const wv = myRoom(), T = wv && ROOM_KINDS[wv.kind], left = W.enemies.length + (W.pending ? W.pending.length : 0);
     const el = wv && W.room === wv.id && W.enemies.find(e => ENEMIES[e.type].elite && e.spawnT <= 0);
-    if (el) hpBar(ctx, w, ENEMIES[el.type].name, el.hp, el.maxhp, topBarW(w, 520, 0.42), 'e' + el.id, el.open > 0 ? '#ff8a3d' : UI_C.blood);   // 殼打開時變火光＝現在打最痛
+    if (el) hpBar(ctx, w, ENEMIES[el.type].name, el.hp, el.maxhp, topBarW(w, 520, 0.42), 'e' + el.id, el.open > 0 ? '#ff8a3d' : UI_C.blood, el.armor);   // 殼打開時變火光＝現在打最痛
     if (el) drawStatusIcons(ctx, el, (w - topBarW(w, 520, 0.42)) / 2, 64, 16, 8);
     else if (T) {
       const go = me && me.go, other = W.room != null && W.room !== wv.id && Run.rooms[W.room];

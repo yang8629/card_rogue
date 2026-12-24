@@ -1,13 +1,13 @@
 // DECKSTRIKE · enemies.js：小怪表、行動（AI）、波次
 //   每種怪的差別寫在 ENEMIES（數值＋ai 名稱），行動寫在 ENEMY_AI；流程只查表
-//   e.st：'move' 走位 → 'wind' 蓄力（畫預兆） → 'act' 出招 → 'rec' 收招（ENEMIES 有 gap 的才算破綻）
+//   e.st：'move' 走位 → 'wind' 蓄力（畫預兆） → 'act' 出招 → 'rec' 收招 rec 秒（ENEMIES 有 gap 的才算破綻）；收完再等 rest（或 every）秒才出下一招。每隻各出各的，不排隊
 'use strict';
 
 const ENEMIES = {
   mite: { name: '屍蟲', hp: 22, r: 10, speed: 185, dmg: 6, ai: 'chase', every: 0.8 },
-  charger: { name: '屍甲蟲', aim: 'far', hp: 70, r: 16, speed: 105, dmg: 16, ai: 'charge', reach: 290, wind: 0.65, dashSpeed: 640, dashTime: 0.4, rec: 0.9, gap: 1 },
-  shield: { name: '骷髏盾兵', hp: 110, r: 18, speed: 78, dmg: 14, ai: 'shield', guard: ['spitter', 'bell'], guardAt: 110, turn: 2.0, atkTurn: 1.0, arc: 2.2, reach: 74, wind: 0.55, swing: 1.9, rec: 0.75 },
-  spitter: { name: '吐酸蟲', aim: 'swap', hp: 45, r: 14, speed: 120, dmg: 9, ai: 'spit', keep: 340, every: 2.6, wind: 0.8, shots: 3, bulletSpeed: 470 },
+  charger: { name: '屍甲蟲', aim: 'far', hp: 70, r: 16, speed: 105, dmg: 16, ai: 'charge', reach: 290, wind: 0.65, dashSpeed: 640, dashTime: 0.4, rec: 0.72, rest: 0.96, gap: 1 },
+  shield: { name: '骷髏盾兵', hp: 110, r: 18, speed: 78, dmg: 14, ai: 'shield', guard: ['spitter', 'bell'], guardAt: 110, turn: 2.0, atkTurn: 1.0, arc: 2.2, reach: 74, wind: 0.55, swing: 1.9, rec: 0.6, rest: 0.48 },
+  spitter: { name: '吐酸蟲', aim: 'swap', hp: 45, r: 14, speed: 120, dmg: 9, ai: 'spit', keep: 340, every: 2.08, rec: 0.4, wind: 0.8, shots: 3, bulletSpeed: 470 },
   // 爆屍：衝到身邊停下來閃紅圈，時間到就炸（炸到別的蟲也會痛）；在炸之前打死就不會炸
   bomber: { name: '爆屍', hp: 26, r: 11, speed: 215, dmg: 20, ai: 'bomb', reach: 60, wind: 0.8, blast: 80, friendly: 25 },
   // 墓穴蜘蛛：專跳最遠的玩家（後排），落點先出紅圈
@@ -15,16 +15,16 @@ const ENEMIES = {
   bell: { name: '骨鈴祭司', hp: 50, r: 14, speed: 90, dmg: 0, ai: 'bell', keep: 300, every: 3, wind: 0.6, ring: 260, ward: 3 },
   slug: { name: '腐液蛞蝓', hp: 90, r: 15, speed: 55, dmg: 8, ai: 'slug', every: 0.8, drip: 0.5, acid: { r: 22, life: 4, dmg: 4 } },
   spike: { name: '刺甲蟲', hp: 60, r: 14, speed: 120, dmg: 10, ai: 'spike', every: 1, curlN: 3, curlIn: 1.5, wind: 0.2, curl: 1.5, curlMul: 0.2, thorn: 4, rec: 1, gap: 1 },
-  leaper: { name: '墓穴蜘蛛', aim: 'far', hp: 55, r: 13, speed: 150, dmg: 15, ai: 'leap', reach: 420, wind: 0.55, air: 0.5, rec: 1.0, blast: 66, gap: 1 },
+  leaper: { name: '墓穴蜘蛛', aim: 'far', hp: 55, r: 13, speed: 150, dmg: 15, ai: 'leap', reach: 420, wind: 0.55, air: 0.5, rec: 0.8, rest: 1.2, blast: 66, gap: 1 },
   // 精英：精英房只有一隻（這層的 CFG.FLOORS[n].elites 抽一隻），小怪是牠自己生的（打死沒經驗；牠死了一起死）；cost＝打死拿的經驗
   // 屍巫：一直瞬移，一出現就射 bolts 發扇形；站定後在玩家附近畫紫圈，唸完圈裡爬出骷髏；唸的時候被打夠痛（breakDmg×最大血）就斷掉、圈消失
-  lich: { name: '屍巫', elite: 1, cost: 18, hp: 460, r: 16, speed: 0, dmg: 7, ai: 'lich', idle: 1.4, cast: 1.7, rec: 0.7, breakDmg: 0.05, breakStun: 2, circle: 62, summon: ['bones', 'bones'], cap: 3, minionSolo: 1, bolts: 5, boltAt: 0.25, bulletSpeed: 360, near: [180, 360], nearY: 260 },
+  lich: { name: '屍巫', elite: 1, cost: 18, hp: 460, r: 16, speed: 0, dmg: 7, ai: 'lich', idle: 1.12, cast: 1.7, rec: 0.56, breakDmg: 0.05, breakStun: 2, circle: 62, summon: ['bones', 'bones'], cap: 3, minionSolo: 1, bolts: 5, boltAt: 0.25, bulletSpeed: 360, near: [180, 360], nearY: 260 },
   // 縫屍屠夫：瞄最遠的人丟鉤子（先出紅線，柱子擋得住），鉤到拉到面前接一記大砍；血少到 tear 撕下一塊肉變屍蟲
-  butcher: { name: '縫屍屠夫', elite: 1, cost: 18, hp: 640, r: 22, speed: 72, dmg: 12, ai: 'hook', every: 1.3, hookCd: 4.5, aimT: 0.95, hookSpeed: 950, hookLen: 640, slashWind: 0.5, slash: 24, slashR: 115, swing: 2.4, rec: 1.1, tear: 0.4, tearN: 2 },
+  butcher: { name: '縫屍屠夫', elite: 1, cost: 18, hp: 640, r: 22, speed: 72, dmg: 12, ai: 'hook', every: 1.3, hookCd: 4.5, aimT: 0.95, hookSpeed: 950, hookLen: 640, slashWind: 0.5, slash: 24, slashR: 115, swing: 2.4, rec: 0.88, tear: 0.4, tearN: 2 },
   // 孵化母蟲：很肉、幾乎不動，一直在旁邊下卵（卵打得破，放著幾秒孵出屍蟲）；卵再 spitAt 秒就孵出來時往玩家吐酸（一批卵吐一次）
   brood: { name: '孵化母蟲', elite: 1, cost: 18, hp: 700, r: 28, speed: 26, dmg: 14, ai: 'brood', every: 1.2, lay: 3.4, wind: 0.6, eggs: 2, layR: [110, 280], cap: 6, spitAt: 1.2, spitWind: 0.5, spitN: 3, spitDmg: 9, spitGap: 0.2, bulletSpeed: 420 },
   // 巨角甲蟲：瞄準後直線衝到底；fake 的機率先假裝：瞄 fakeAt 秒停一下、重新瞄；撞到牆或柱子暈 stun 秒、殼打開，這段時間受到 openMul 倍傷害；沒撞到就只是停下來喘
-  horn: { name: '巨角甲蟲', elite: 1, cost: 18, hp: 600, r: 24, speed: 85, dmg: 22, ai: 'ram', every: 1.3, reach: 700, aimT: 1.0, lock: 0.75, fake: 0.3, fakeAt: 0.5, fakeRest: 0.3, ramSpeed: 820, ramMax: 1.5, stun: 2, openMul: 2, rec: 1.0 },
+  horn: { name: '巨角甲蟲', elite: 1, cost: 18, hp: 600, r: 24, speed: 85, dmg: 22, ai: 'ram', every: 1.04, reach: 700, aimT: 1.0, lock: 0.75, fake: 0.3, fakeAt: 0.5, fakeRest: 0.3, ramSpeed: 820, ramMax: 1.5, stun: 2, openMul: 2, rec: 0.8 },
   // 精英生的
   bones: { name: '骷髏兵', hp: 20, r: 11, speed: 150, dmg: 7, ai: 'chase', every: 0.9 },
   egg: { name: '蟲卵', hp: 18, r: 11, speed: 0, dmg: 0, ai: 'egg', hatch: 4.5, into: ['mite', 'mite'] },
@@ -98,6 +98,7 @@ function gapOf(e) {
   if (!e || e.dead || e.hp <= 0) return null;
   if (e.type === 'boss') {
     if (e.under) return null;
+    if (e.stun > 0) return { src: 'stun', left: e.stun };   // 甲被打破
     if (!e.m) return { src: 'rest', left: Math.max(0, e.cd || 0) };
     return e.m.st === 'rec' ? { src: 'rest', left: Infinity } : null;
   }
@@ -123,7 +124,7 @@ const ENEMY_AI = {
       walk(e, e.a, T.dashSpeed, dt);
       for (const p of fighters()) if (!e.hit[p.slot] && dist(p, e) < p.r + e.r) { if (hurtPlayer(p, T.dmg, e)) { e.hit[p.slot] = 1; pushPlayer(p, e.x, e.y, 420); } }
       if (e.t >= T.dashTime || e.bumped) { e.st = 'rec'; e.t = 0; }
-    } else if (e.t >= T.rec) { e.st = 'move'; e.cd = 1.2; }
+    } else if (e.t >= T.rec) { e.st = 'move'; e.cd = T.rest; }
   },
   shield(e, T, t, dt) {
     // 攻擊中轉一半速度：衝刺繞過去躲得掉、站著不動會被追到
@@ -144,7 +145,7 @@ const ENEMY_AI = {
         emitFx({ k: 'eswing', x: Math.round(e.x), y: Math.round(e.y), a: +e.a.toFixed(2), r: T.reach, arc: T.swing });
       }
     } else if (e.st === 'act') { if (e.t > 0.1) { e.st = 'rec'; e.t = 0; } }
-    else if (e.t >= T.rec) { e.st = 'move'; e.cd = 0.6; }
+    else if (e.t >= T.rec) { e.st = 'move'; e.cd = T.rest; }
   },
   bomb(e, T, t, dt) {
     if (e.st === 'move') {
@@ -163,7 +164,7 @@ const ENEMY_AI = {
       }
     } else if (e.st === 'wind') { if (e.t >= T.wind) { e.st = 'act'; e.t = 0; } }
     else if (e.st === 'act') { const k = clamp(e.t / T.air, 0, 1); e.x = lerp(e.x0, e.tx, k); e.y = lerp(e.y0, e.ty, k); e.air = k < 1; if (k >= 1) { e.st = 'rec'; e.t = 0; } }
-    else if (e.t >= T.rec) { e.st = 'move'; e.cd = 1.5; }
+    else if (e.t >= T.rec) { e.st = 'move'; e.cd = T.rest; }
   },
   spit(e, T, t, dt) {
     const d = dist(e, t), a = angTo(e, t);
@@ -179,7 +180,7 @@ const ENEMY_AI = {
     } else if (e.st === 'act') {
       if (e.t >= e.shot * 0.1 && e.shot < T.shots) { enemyShoot(e, e.a, T.bulletSpeed, T.dmg, 6); e.shot++; }
       if (e.shot >= T.shots) { e.st = 'rec'; e.t = 0; }
-    } else if (e.t >= 0.5) { e.st = 'move'; e.cd = T.every; e.side = -e.side; }
+    } else if (e.t >= T.rec) { e.st = 'move'; e.cd = T.every; e.side = -e.side; }
   },
 };
 
