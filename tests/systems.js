@@ -897,9 +897,9 @@ function eliteRoom(team = ['blade']) {
   { const { G, Run } = mk(), el = Run.rooms.find(r => r.kind === 'elite'), boss = { kind: 'boss' };
     G.vm('ROOM_STEPS').reward.start(el);
     const a = Run.offers[1].map(o => o.k), b = Run.offers[2].map(o => o.k);
-    ok('拿牌：精英 右鍵升級（還沒拿的全列出來選一個）', J(a) === '["up"]' && Run.offers[1][0].list.length === 3 && J(b) === '["up"]', `${J(a)}／${J(b)}`);
+    ok('拿牌：精英 先右鍵升級（還沒拿的全列出來選一個）、再招式三選一（紅藍黃各一張）', J(a) === '["up","card"]' && Run.offers[1][0].list.length === 3 && Run.offers[1][1].list.length === 3 && J(b) === '["up","card"]', `${J(a)}／${J(b)}`);
     Run.ups[1] = ['flingchain', 'knockon', 'flip']; Run.offers[1] = []; G.vm('ROOM_STEPS').reward.start(el);
-    ok('拿牌：精英 三個右鍵升級都拿了改給強化', Run.offers[1].length === 1 && Run.offers[1][0].k === 'boost');
+    ok('拿牌：精英 三個右鍵升級都拿了改給強化，招式照給', J(Run.offers[1].map(o => o.k)) === '["boost","card"]');
     Run.offers[1] = []; Run.offers[2] = []; G.vm('ROOM_STEPS').reward.start(boss);
     ok('拿牌：王 遺物三選一＋強化三選一', J(Run.offers[1].map(o => o.k)) === '["relic","boost"]', J(Run.offers[1].map(o => o.k))); }
   { const { G, Run } = mk(); goto(G, 'cell');

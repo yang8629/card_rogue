@@ -30,6 +30,8 @@ const growRec = (G, slot, i) => { const p = G.W.players.find(q => q.slot === slo
 const FN = { col: { win: {}, all: {} }, len: {}, dmg: {}, mix: {}, row: {}, bst: {}, par: [0, 0], offer: [0, 0], own: [], duo: {}, shape: {}, brk: {}, runs: 0, dz: [], cn: {} };   // 同色成串、收尾的統計
 const G0 = loadGame(); const finSet = G => { if (args.finhp) G.CFG.WAVES.hp = +args.finhp; if (args.hurt) for (const k in G.CFG.HIT.mul) G.CFG.HIT.mul[k] = +args.hurt; if (args.pry) G.CHARS.digger.rmb.pryDmg = +args.pry; if (args.finpct != null) for (const F of Object.values(G.vm('FIN_COLS'))) F.pct = [+args.finpct]; }; finSet(G0); const FT = G0.vm('FIN_COLS'), FCOLS = Object.keys(FT), COLOR = args.color ? FCOLS.find(k => k === args.color || FT[k].cn === args.color) : null; if (args.color && !COLOR) throw new Error('--color 只有 ' + FCOLS.map(k => FT[k].cn).join('、'));   // --color=紅：只走這一色（build.js）
    // --finpct=0：比例改成一個數字（0＝不出收尾）；--hurt=1.25：王、第 2 層的怪打人的倍率（CFG.HIT.mul）全改成這個；--pry=80：掘墓人撬王的傷害
+const EL = []; let elNow = null;   // EL：每場打精英 {角色, 哪隻, 第幾層, 贏了沒, 進場剩幾 %, 左鍵排幾招, 有色幾張（含備用）, 強化幾張, h 每一招扣多少血, 倒在誰, 倒在哪一招}
+const EL_MV = { 'lich/7': '骨彈', 'bones/7': '骷髏兵咬', 'butcher/12': '碰到', 'butcher/24': '大砍', 'mite/6': '屍蟲咬', 'brood/14': '碰到', 'brood/9': '吐酸', 'horn/22': '衝撞', 'spike/16': '鐮刀腳', 'spike/20': '滾', 'spike/8': '射刺', 'spike/6': '反彈' };
 const BF = [], PRY = [0, 0, 0, 0], CG = [];   // BF：每場王 {名字, 幾秒, 全隊掉血, 贏了沒}；PRY：撬王幾次、傷害、撬精英（和有甲的）幾次、傷害；CG：每人每局有色牌怎麼來的（數「第幾間」用沒去過的房間，走回頭路不算）
 for (const c of TEAM) if (!G0.CHARS[c]) throw new Error(`--team 沒有這個角色：${c}（有 ${Object.keys(G0.CHARS).join(',')}）`);
 // 一招的統計：每間打架的房打完幾輪、紅的層數進房後幾秒疊滿、黃一組打出最大的數字
@@ -64,8 +66,8 @@ for (let g = 0; g < N; g++) {
   const G = loadGame(), { W, Run } = G; PB.gi = g; finSet(G);
   const openC = {}, cg = {}, been = new Set(), cgOf = slot => cg[slot] = cg[slot] || { at: [], src: {}, seen: {} }, cgGot = (slot, c, src) => { if (!G.vm('CARD_COL')[c.id]) return; const X = cgOf(slot); X.at.push(been.size); X.src[src] = (X.src[src] || 0) + 1; };
   G.vm(`{ let src = ''; const by = (o, f) => function (...a) { const s0 = src; src = f(...a); try { return o.apply(this, a); } finally { src = s0; } };
-    const a = addCardOffer; addCardOffer = function (slot) { a(slot); const L = Run.offers[slot]; L[L.length - 1].src = src || '第一間戰鬥'; };
-    addLevelOffer = by(addLevelOffer, () => '升級'); RUN_OPS.open = by(RUN_OPS.open, slot => (myObj(slot, 'chest') ? '寶箱' : '密室')); }`);   // 三選一從哪來的
+    const a = addCardOffer; addCardOffer = function (slot) { a(slot); const L = Run.offers[slot]; L[L.length - 1].src = src || '其他'; };
+    addLevelOffer = by(addLevelOffer, () => '升級'); ROOM_STEPS.reward.start = by(ROOM_STEPS.reward.start, room => (room.kind === 'elite' ? '精英' : '第一間戰鬥')); RUN_OPS.open = by(RUN_OPS.open, slot => (myObj(slot, 'chest') ? '寶箱' : '密室')); }`);   // 三選一從哪來的
   // openC：開局選了什麼色
   { const O = G.vm('RUN_OPS'), rs = O.rest;
     const pk = O.pick, by = O.buy, sl = O.sellBoost;
@@ -106,6 +108,7 @@ for (let g = 0; g < N; g++) {
         if (c && c.t >= c.dur - 0.05) BUR.push([TELE0[c.id] && TELE0[c.id][p.slot], Math.round(Math.hypot(c.x - p.x, c.y - p.y)), p.dashCd > 0 ? 1 : 0]); }
     }
     if (src && src.kind && G.BOSSES[src.kind]) { const mm = src.m || MV.cur; if (mm) (mm.__hit = mm.__hit || {})[p.slot] = 1; }   // 紅圈炸開時王可能已經換招：算給最近出的那招
+    if (elNow) { const k0 = (by || (src && src.type) || '?') + '/' + G.vm('globalThis').__hurtRaw, k = EL_MV[k0] || k0; elNow.h[k] = (elNow.h[k] || 0) + Math.max(0, hp0 - p.hp); if (p.down) elNow.last = k; }
     const H = HURT[p.char] = HURT[p.char] || {}; H[who] = (H[who] || 0) + Math.max(0, hp0 - p.hp);
     ARMOR[p.char] = (ARMOR[p.char] || 0) + Math.max(0, arm0 - p.armor);
   };
@@ -187,7 +190,7 @@ for (let g = 0; g < N; g++) {
     { const B = p.__bot || {}, a = p.act, Y = L.why = L.why || {}, rm = p.dashT > 0 || (a && /^(rmb|roll|dash|detonate)/.test(a.key || a.kind));   // 每一幀在做什麼（同時好幾樣算前面那個）
       const w = rm ? '右鍵、衝刺' : a && a.t < (a.cancel || a.dur) ? '出招' : p.lcd > 0 ? (p.lcdWhy === 'lap' ? '一輪打完停' : p.lcdWhy === 'cd' ? '牌的冷卻' : '換色停') : a ? '收招' : B.ok === false ? '躲（站開、不敢出手）' : B.hit ? '其他' : B.wall ? '被牆擋' : B.far ? '走位（太遠）' : '目標打不到（在衝、有盾）'; Y[w] = (Y[w] || 0) + DT; }
     if (S.st === 'wind' && e.st !== 'wind') { L.cast++; L.got += e.taken || 0; if (e.taken >= 0.05 * e.maxhp) L.stop++; else if (e.stun > 0) L.stun++; } S.st = e.st; };
-  const kinds3 = p => { const C = G.vm('CARD_COL'), rw = Run.rows[p.slot]; return FCOLS.map(c => new Set([...rw.left, ...rw.bag].filter(x => C[x.id] === c).map(x => x.id)).size); }, triAt = {}, triSee = () => { for (const p of W.players) if (!triAt[p.slot] && kinds3(p).every(k => k >= 2)) triAt[p.slot] = route.replace(/[起｜]/g, '').length + 1e-9; };
+  const kinds3 = p => { const C = G.vm('CARD_COL'), rw = Run.rows[p.slot]; return FCOLS.map(c => new Set([...rw.left, ...rw.bag].filter(x => C[x.id] === c).map(x => x.id)).size); }, triAt = {}, triRoom = {}, triSee = () => { for (const p of W.players) if (!triAt[p.slot] && kinds3(p).every(k => k >= 2)) { triAt[p.slot] = route.replace(/[起｜]/g, '').length + 1e-9; triRoom[p.slot] = been.size; } };
   const ownSee = () => { for (const p of W.players) { const S = p.ownAll = p.ownAll || new Map(), rw = Run.rows[p.slot]; for (const c of [...rw.left, ...rw.bag]) if (c.k !== 'b') S.set(c.u, c.id); } };   // 這局手上有過哪幾張招式（拿幾次）
   const bf = {}; let t = 0, route = '', lastRoom = -1, lastFloor = -1, eliteNow = null;
   while (W.mode === 'fight' && t < 1500) {
@@ -214,11 +217,14 @@ for (let g = 0; g < N; g++) {
     if (W.boss && W.boss.m && W.boss.m !== MV.cur) { MV.cur = W.boss.m; MV.list.push([G.BOSSES[W.boss.kind].name, W.boss.m]); }
     const er = Run.rooms.find(r => r.kind === 'elite');
     if (er && W.room === er.id) eliteNow = eliteNow && eliteNow[1] === er.list[0][0] ? eliteNow : [Run.floor, er.list[0][0], Math.round(100 * W.players.reduce((a, p) => a + p.hp / p.maxhp, 0) / W.players.length), t];
-    else if (eliteNow && G.flowDone(Run.rooms.find(r => r.kind === 'elite') || {})) { (eliteRec[eliteNow[1]] = eliteRec[eliteNow[1]] || [0, 0])[0]++; eliteNow = null; }
+    if (eliteNow && !elNow) { const p = W.players[0], rw = Run.rows[p.slot], C = G.vm('CARD_COL'), L = [...rw.left, ...rw.right]; elNow = { ch: p.char, type: eliteNow[1], fl: Run.floor + 1, hp: Math.round(100 * p.hp / p.maxhp), row: rw.left.filter(c => c.k !== 'b').length, col: [...rw.left, ...rw.bag].filter(c => C[c.id]).length, bst: L.filter(c => c.k === 'b').length, h: {} }; EL.push(elNow); }
+    if (elNow && G.flowDone(er)) { elNow.win = 1; elNow = null; }
+    if (er && W.room === er.id); else if (eliteNow && G.flowDone(Run.rooms.find(r => r.kind === 'elite') || {})) { (eliteRec[eliteNow[1]] = eliteRec[eliteNow[1]] || [0, 0])[0]++; eliteNow = null; }
   }
+  elNow = null;
   if (eliteNow && !(W.result && W.result.win)) { const e = W.enemies.find(x => x.type === eliteNow[1]); (eliteLost[eliteNow[1]] = eliteLost[eliteNow[1]] || []).push(`${eliteNow[2]}/${e ? Math.round(100 * e.hp / e.maxhp) : 0}/${Math.round(t - eliteNow[3])}`); (eliteRec[eliteNow[1]] = eliteRec[eliteNow[1]] || [0, 0])[1]++; eliteNow = null; }
   BF.push(...Object.values(bf)); { const Q = G.vm('__pry'); Q.forEach((v, i) => { PRY[i] += v; }); }
-  for (const p of W.players) CG.push(Object.assign({ ch: p.char, all: been.size, win: W.result && W.result.win ? 1 : 0 }, cgOf(p.slot)));
+  triSee(); for (const p of W.players) CG.push(Object.assign({ ch: p.char, tri: triRoom[p.slot], all: been.size, win: W.result && W.result.win ? 1 : 0 }, cgOf(p.slot)));
   FN.dz.push(...G.vm('__dz').map(R => Object.assign({}, R, { b: null, name: G.BOSSES[R.kind].name })));
   { const Q = G.vm('__par'); FN.par[0] += Q[0]; FN.par[1] += Q[1]; }
   { const Q = G.vm('__brk'); for (const k in Q) if (k) FN.brk[k] = (FN.brk[k] || 0) + Q[k]; for (const p of W.players) FN.runs += p.finN || 0; }
@@ -308,11 +314,15 @@ console.log(`隊伍：${TEAM.join('＋')}，${N} 局：通關 ${wins}；平均 $
 for (const [ch, M] of Object.entries(MISS)) if (M[0]) console.log(`黃收尾後 1 秒內出的招（${ch}）：打空 ${(100 * M[1] / M[0]).toFixed(0)}%（${M[0]} 下）；平常打空 ${(100 * M[3] / Math.max(1, M[2])).toFixed(0)}%（${M[2]} 下）`);
 for (const [ch, L] of Object.entries(LICH)) { const n = v => (v / L.n).toFixed(0), pc = (a, b) => (100 * a / Math.max(1e-9, b)).toFixed(0), H = LHIT[ch] || [0, 0, 0]; console.log(`打屍巫（${ch}，${L.n} 場）：血＋甲 ${n(L.hp)}、一場 ${n(L.t)} 秒；進場時整副牌每秒 ${n(L.dps)}，真的每秒打屍巫 ${(H[0] / L.t).toFixed(1)}、骷髏兵 ${(H[1] / L.t).toFixed(1)}；離屍巫平均 ${(L.d / L.t).toFixed(0)}、射程內 ${pc(L.near, L.t)}%、中間沒牆 ${pc(L.clear, L.t)}%；唸 ${(L.cast / L.n).toFixed(1)} 次、打斷 ${pc(L.stop, L.cast)}%、暈斷 ${pc(L.stun, L.cast)}%，一次唸咒打牠 ${(L.got / Math.max(1, L.cast)).toFixed(0)}（打斷要 ${n(L.need)}）；場上平均 ${(L.bones / L.t).toFixed(1)} 隻骷髏兵`);  const T0 = Object.values(L.why).reduce((a, b) => a + b, 0), A = SHOT[ch] || [0, 0, 0, 0, 0, 0]; console.log(`打屍巫時在做什麼（${ch}）：${Object.entries(L.why).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${pc(v, T0)}%`).join('、')}；每一箭（瓶）打中屍巫 ${pc(A[1], A[0])}%、只打中骷髏兵 ${pc(A[2], A[0])}%、只打中別的 ${pc(A[3], A[0])}%、沒打中 ${pc(A[0] - A[1] - A[2] - A[3], A[0])}%（每場 ${(A[0] / L.n).toFixed(0)} 箭）；瞄著屍巫的 ${pc(A[4], A[0])}%，其中被別隻擋掉 ${pc(A[5], A[4])}%`); }
 for (const n of new Set(BF.map(b => b.name))) { const L = BF.filter(b => b.name === n); console.log(`打王（${n}，${L.length} 場）：贏 ${L.filter(b => b.win).length}；平均 ${(L.reduce((v, b) => v + b.t, 0) / L.length).toFixed(0)} 秒、掉 ${(L.reduce((v, b) => v + b.hurt, 0) / L.length).toFixed(0)} 血；每場（秒/掉血，* 贏）${L.map(b => `${b.win ? '*' : ''}${Math.round(b.t)}/${Math.round(b.hurt)}`).join(' ')}`); }
+for (const k of [...new Set(EL.map(e => `${e.ch} 第 ${e.fl} 層 ${e.type}`))].sort()) {   // 打精英：進場時有什麼、被哪一招打死
+  const L = EL.filter(e => `${e.ch} 第 ${e.fl} 層 ${e.type}` === k), lost = L.filter(e => !e.win), m = (a, f) => (a.length ? (a.reduce((v, e) => v + f(e), 0) / a.length).toFixed(1) : '－'), h = {}; for (const e of lost) for (const x in e.h) h[x] = (h[x] || 0) + e.h[x] / lost.length;
+  console.log(`打精英（${k.replace(L[0].type, G0.ENEMIES[L[0].type].name)}）：贏 ${L.length - lost.length} 輸 ${lost.length}；進場時 贏的／輸的 有色牌 ${m(L.filter(e => e.win), e => e.col)}／${m(lost, e => e.col)}、強化 ${m(L.filter(e => e.win), e => e.bst)}／${m(lost, e => e.bst)}${lost.length ? `；輸的每場（血%/左鍵招/有色/強化→最後一下）${lost.map(e => `${e.hp}/${e.row}/${e.col}/${e.bst}→${e.last || '超時'}`).join(' ')}；扣血 ${Object.entries(h).sort((a, b) => b[1] - a[1]).map(([x, v]) => `${x} ${v.toFixed(0)}`).join('、')}` : ''}`);
+}
 if (PRY[0] + PRY[2]) console.log(`撬（掘墓人）：王 ${PRY[0]} 次、一次 ${(PRY[1] / (PRY[0] || 1)).toFixed(0)}；精英和有甲的 ${PRY[2]} 次、一次 ${(PRY[3] / (PRY[2] || 1)).toFixed(0)}`);
 for (const ch of new Set(CG.map(x => x.ch))) {   // 有色牌怎麼來的（開局那張算第 1 張）
   const L = CG.filter(x => x.ch === ch), med = a => { a = a.slice().sort((x, y) => x - y); return a.length ? a[a.length >> 1] : '－'; }, avg = (k, s) => (L.reduce((v, x) => v + (x[k][s] || 0), 0) / L.length).toFixed(1);
-  console.log(`有色牌（${ch}）：一局走 ${L.map(x => (x.win ? '*' : '') + x.all).join(' ')} 間；第幾間拿到第 2～6 張（中位數，拿到的局數）：${[1, 2, 3, 4, 5].map(i => { const a = L.filter(x => x.at[i] != null).map(x => x.at[i]); return `第${i + 1}張 ${med(a)}（${a.length}）`; }).join('、')}；一局共 ${(L.reduce((v, x) => v + x.at.length, 0) / L.length).toFixed(1)} 張；每局拿到幾張有色／出了幾次：${['第一間戰鬥', '升級', '寶箱', '密室'].map(s => `${s} ${avg('src', s)}／${avg('seen', s)}`).join('、')}、商店買 ${avg('src', '商店')}、精英 0`);
-  console.log(`CG ${JSON.stringify(L.map(x => [x.win, x.all, x.at, x.src, x.seen]))}`);
+  console.log(`有色牌（${ch}）：一局走 ${L.map(x => (x.win ? '*' : '') + x.all).join(' ')} 間；第幾間拿到第 2～6 張（中位數，拿到的局數）：${[1, 2, 3, 4, 5].map(i => { const a = L.filter(x => x.at[i] != null).map(x => x.at[i]); return `第${i + 1}張 ${med(a)}（${a.length}）`; }).join('、')}；一局共 ${(L.reduce((v, x) => v + x.at.length, 0) / L.length).toFixed(1)} 張；每局拿到幾張有色／出了幾次：${['第一間戰鬥', '升級', '寶箱', '精英', '密室'].map(s => `${s} ${avg('src', s)}／${avg('seen', s)}`).join('、')}、商店買 ${avg('src', '商店')}；湊滿三色各 2 種（第幾間）${L.map(x => x.tri || '－').join(' ')}`);
+  console.log(`CG ${JSON.stringify(L.map(x => [x.win, x.all, x.at, x.src, x.seen, x.tri || 0]))}`);
 }
 console.log('走過的房間：' + routes.join('  '));
 for (const [ch, R] of Object.entries(DPS)) { const av = L => (L.length ? (L.reduce((a, b) => a + b, 0) / L.length).toFixed(0) : '－'); console.log(`選牌 ${BUILD || '預設'}（${ch}）：整副牌每秒傷害 最後 ${av(R.end)}、剛進第 2 層 ${av(R.f2)}（${R.f2.length} 局）；每局被打 ${STAT.hurtOf(ch, N).toFixed(1)} 下`); }
