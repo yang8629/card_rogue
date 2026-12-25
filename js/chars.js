@@ -78,7 +78,7 @@ const CHARS = {
     basic: 'dig',
     pool: ['hookspade', 'dig', 'spade', 'dirt', 'stomp', 'trench', 'dspade', 'swing', 'smash', 'pitdig', 'pitline', 'lspade', 'cspade'],
     // hold 卡幾秒、reach 鏟得到多遠；拋出去：kb 推多大力、wallDmg／wallStun 撞到牆或別隻（兩隻都痛）；pryDmg 插在王身上再按右鍵撬一下、pinR 離王多遠就拔出來
-    rmb: { kind: 'scoop', name: '鏟起', dz: 225, grow: ['hold', 'reach'], cd: 6, reach: 60, hold: 3, dmg: 8, kb: 1300, wallDmg: 30, wallStun: 1.2, pryDmg: 50, pinR: 150 },
+    rmb: { kind: 'scoop', name: '鏟起', dz: 225, grow: ['hold', 'reach'], cd: 6, reach: 60, hold: 3, dmg: 8, kb: 1300, wallDmg: 30, wallStun: 1.2, pryDmg: 80, pinR: 150 },
     rmbText: r => `鏟起面前 ${Math.round(r.reach)} 內一隻怪，最多 ${+r.hold.toFixed(1)} 秒：擋子彈、左鍵必中；再按拋向準星，撞牆撞怪兩邊 ${r.wallDmg} 傷害、暈 ${stunT(r.wallStun)} 秒。王：鏟子插上，左鍵必中、再按撬 ${r.pryDmg}，離開 ${r.pinR} 拔出・冷卻 ${r.cd} 秒`,
     passive: { holdHurt: 0.75, text: () => '鏟上有怪時受傷 −25%' },
   },

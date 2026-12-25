@@ -786,7 +786,7 @@ const UP_TESTS = {
 
 // ---------- 招式牌＋強化牌：右鍵效果（第 3 步） ----------
 // 掘墓人站 (600,500) 朝右：鏟起 650 那隻、第 10 幀拋出去，撞到 830 那隻（落地約在 809）
-{ const J = JSON.stringify, K = loadGame().CFG.BOOST, RW = 30 * K.rmbMul.digger, P = 50 * K.rmbMul.digger, RV = id => { const b = loadGame().vm('BOOSTS')[id]; return b.rv || b.v; };
+{ const J = JSON.stringify, K = loadGame().CFG.BOOST, RW = 30 * K.rmbMul.digger, P = loadGame().CHARS.digger.rmb.pryDmg * K.rmbMul.digger, RV = id => { const b = loadGame().vm('BOOSTS')[id]; return b.rv || b.v; };
   const make = (G, s) => s.split(' ').map(x => { const [b, lv] = x.split('@'); return G.vm('makeBoost')(b, +lv); });
   const LX = 809;
   const rrun = (right, at, o = {}) => {

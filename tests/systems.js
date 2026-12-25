@@ -852,6 +852,9 @@ function eliteRoom(team = ['blade']) {
     const b = W.boss; b.cd = 99; b.m = null; Object.assign(b, here(G, 800, 480)); W.tele = []; W.eb = [];
     S.run = (id, sec, phase = 1) => { b.phase = phase; W.tele = []; W.eb = []; b.m = Object.assign({ id }, G.BOSSES[b.kind].moves[id].start(b, W.players[0])); const m = b.m, tele = []; for (let i = 0; i < sec * 60 && b.m; i++) { step(G, 1 / 60); for (const c of W.tele) if (!tele.includes(c)) tele.push(c); } b.m = null; b.cd = 99; return { m, tele }; };
     return S; };
+  { const S = boss(1), { G, Run } = S, p = S.W.players[0], M = G.CFG.HIT.mul, hit = (by, fl) => { Run.floor = fl; Object.assign(p, { inv: 0, dInv: 0, armor: 0, hp: 9999, maxhp: 9999 }); G.vm('hurtPlayer')(p, 100, null, by); return +((9999 - p.hp) / 100).toFixed(3); };
+    const got = [0, 1].map(fl => ['mother', 'worm', 'mite', 'horn'].map(k => hit(k, fl))), want = [[M.mother, M.worm, 1, 1], [M.mother, M.worm, M.foe2, M.elite2]];
+    ok('打人的倍率：兩隻王每層都乘；小怪、精英只有第 2 層乘', JSON.stringify(got) === JSON.stringify(want) && M.mother > 1 && M.foe2 > 1, JSON.stringify(got)); }
   const owners = (S, tele) => new Set(tele.map(c => S.W.players.findIndex(p => Math.hypot(p.x - c.x, p.y - c.y) < 90)).filter(i => i >= 0)).size;
   { const A = boss(1), B = boss(3), pa = A.run('pounce', 4).tele.filter(c => c.r === 105), pb = B.run('pounce', 6).tele.filter(c => c.r === 105);
     ok('蟲母撲擊：單人撲 1 次；三人連撲 3 次、每人腳下各一次', pa.length === 1 && pb.length === 3 && owners(B, pb) === 3, `${pa.length}／${pb.length}（${owners(B, pb)} 人）`);
@@ -859,12 +862,12 @@ function eliteRoom(team = ['blade']) {
     ok('橫掃半徑：單人 175、四人 175＋3×' + C.rPer, ra === 175 && rb === 175 + 3 * C.rPer, `${ra}／${rb}`);
     const sa = A.run('spit', 0.32), sb = B.run('spit', 0.32);
     ok('酸液扇：每一波朝每個人各一扇（單人 5 顆、三人 15 顆）', A.W.eb.length === 5 && B.W.eb.length === 15, `${A.W.eb.length}／${B.W.eb.length}`);
-    { const S = boss(1), { G, W } = S, p = W.players[0], b = W.boss, D = G.vm('bossHit("big")'), shot = (x, y, late) => {
+    { const S = boss(1), { G, W } = S, p = W.players[0], b = W.boss, D = G.vm('bossHit("big") * CFG.HIT.mul.mother'), shot = (x, y, late) => {
         Object.assign(p, here(G, 800, 780), { inv: 0, dInv: 0, armor: 0, hp: 9999, kx: 0, ky: 0 }); Object.assign(b, here(G, 800, 480)); b.phase = 1; b.m = Object.assign({ id: 'jet' }, G.BOSSES.mother.moves.jet.start(b, p));
         const h0 = p.hp; let rec = 0, at = 0, n = 0; while (b.m && n++ < 200) { if (n === (late ? 45 : 20)) Object.assign(p, here(G, x, y)); step(G, 1 / 60); if (b.m && b.m.st === 'rec') { at = at || n; rec++; } } return { d: h0 - p.hp, at: +(at / 60).toFixed(2), rec: +(rec / 60).toFixed(2) }; };
-      shot(800, 780);   // 第一次會重算血量上限，不算
+      const near = v => Math.abs(v - D) < 0.01; shot(800, 780);   // 第一次會重算血量上限，不算
       const stay = shot(800, 780), follow = shot(1000, 700), dodge = shot(1000, 700, 1), edge = shot(800, 940), far = shot(800, 980);
-      ok('蟲母長噴：集氣 1 秒、收招 0.8 秒；站著中一下大的；前 0.6 秒跟著人轉、之後走開就躲掉；從身體邊緣算 420 內打得到、外面打不到', stay.d === D && follow.d === D && !dodge.d && !far.d && edge.d === D && Math.abs(stay.at - 1) < 0.04 && Math.abs(stay.rec - 0.8) < 0.04, JSON.stringify({ D, stay, follow, dodge, edge, far }));
+      ok('蟲母長噴：集氣 1 秒、收招 0.8 秒；站著中一下大的；前 0.6 秒跟著人轉、之後走開就躲掉；從身體邊緣算 420 內打得到、外面打不到', near(stay.d) && near(follow.d) && !dodge.d && !far.d && near(edge.d) && Math.abs(stay.at - 1) < 0.04 && Math.abs(stay.rec - 0.8) < 0.04, JSON.stringify({ D, stay, follow, dodge, edge, far }));
       Object.assign(B.W.boss, here(B.G, 800, 480)); const Q = B.run('jet', 0.3).m; ok('蟲母長噴：三人三道，各瞄一人', Q.as.length === 3 && new Set(Q.as.map(a => a.toFixed(2))).size === 3, JSON.stringify(Q.as)); }
     ok('連續衝撞：單人 3 次、四人 4 次', A.run('charge', 0.05, 2).m.max === 3 && boss(4).run('charge', 0.05, 2).m.max === 4);
     const ba = A.W.enemies.length; A.run('brood', 1); const bb = B.W.enemies.length; B.run('brood', 1);
