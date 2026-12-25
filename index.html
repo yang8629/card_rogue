@@ -158,20 +158,28 @@
   #resTitle { font-family: "Noto Serif TC", serif; font-size: 72px; font-weight: 900; letter-spacing: 16px; text-align: center; color: #f3e6cc; }
   #resSub { font-size: 16px; color: #ece0d6; text-align: center; }
   #resTable { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
-  .rp { --cut: 10px; box-sizing: border-box; width: 380px; padding: 18px 18px 16px; display: grid; gap: 6px; background: linear-gradient(180deg, #31261d, #1c150f); box-shadow: inset 0 4px 0 var(--mc), inset 0 0 0 1px #4a3e32, inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c;
+  .rp { --cut: 10px; box-sizing: border-box; width: 380px; padding: 18px 18px 16px; display: grid; align-content: start; gap: 6px; background: linear-gradient(180deg, #31261d, #1c150f); box-shadow: inset 0 4px 0 var(--mc), inset 0 0 0 1px #4a3e32, inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c;
     clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut)); }   /* 四個角一樣切；玩家顏色那條左右對稱 */
   .rp .nm { font-family: "Noto Serif TC", serif; font-size: 20px; font-weight: 900; color: #f3e6cc; } .rp .nm small { color: var(--dim); font-size: 13px; margin-left: 6px; }
   .rp .big { font-size: 40px; font-weight: 900; color: #f3e6cc; } .rp .big small { font-size: 13px; color: var(--dim); margin-left: 4px; }
-  .rp .ln { display: flex; justify-content: space-between; font-size: 13px; color: #dacdc2; } .rp .ln b { color: #fff; }
+  .rp .ln { display: flex; justify-content: space-between; font-size: 13px; color: #dacdc2; } .rp .ln b { color: #fff; } .rp .ln span { white-space: nowrap; }
   .rp .ln.as b { color: #f3e6cc; }
   .rp .arts { display: grid; grid-template-columns: repeat(6, 54px); gap: 5px 4px; margin-top: 4px; }   /* 一排 6 張 */
   .rp .arts img { width: 54px; height: 36px; image-rendering: pixelated; border-bottom: 3px solid var(--fc, #4a3e32); outline: 1px solid #16100c; }   /* 牌圖原寸（縮小格子會對不齊）；底下一條收尾色，基本牌石板灰 */
+  /* 最強的一串：凹進去的一塊、左邊 4px 串色；下面一行收尾的圖示、名字、打了多少 */
+  .rp .rb { display: grid; gap: 6px; margin: 6px 0 4px; padding: 8px 8px 8px 14px; background: linear-gradient(90deg, var(--cc) 4px, transparent 4px), #16100c; box-shadow: inset 2px 2px 0 #0a0705, inset -1px -1px 0 #4a3e32; }
+  .rp .rb .ln { align-items: center; color: #f3e6cc; font-weight: 700; } .rp .rb .arts { display: flex; flex-wrap: wrap; margin-top: 0; }
+  .rp .copy { padding: 2px 8px; min-width: 56px; font-size: 13px; line-height: 18px; --cut: 5px; }
+  .rp .fin { display: flex; align-items: center; gap: 6px; font-size: 18px; font-weight: 900; color: #f3e6cc; } .rp .fin .v { margin-left: auto; font-size: 24px; line-height: 26px; } .rp .fin .duochip { height: 18px; line-height: 18px; font-size: 13px; }
+  #resTip { font-size: 16px; color: #f3e6cc; text-align: center; } #resTip i { margin-right: 10px; padding: 2px 8px; font-style: normal; font-size: 14px; font-weight: 900; color: #0a0705; background: #f3e6cc; }
   .res-note { font-size: 12px; color: var(--dim); }
   @media (max-width: 1619px) { #resTable:has(.rp:nth-child(4)) .rp { width: 264px; } #resTable:has(.rp:nth-child(4)) .arts { grid-template-columns: repeat(4, 54px); } }   /* 四個人、畫面寬不到 1620：排不下 6 張，改 4 張 */
-  @media (max-height: 760px) { #result { gap: 12px; } #resTitle { font-size: 48px; line-height: 1.2; } }
+  @media (max-height: 760px) { #result { gap: 12px; } #resTitle { font-size: 48px; line-height: 1.2; }
+    #resTable:has(.rp:nth-child(4)) .rp { grid-template-columns: 1fr auto; padding: 12px 18px 10px; gap: 3px 8px; } #resTable:has(.rp:nth-child(4)) .rp > * { grid-column: 1 / -1; } #resTable:has(.rp:nth-child(4)) .rp > .nm { grid-column: 1; align-self: center; white-space: nowrap; font-size: 18px; } #resTable:has(.rp:nth-child(4)) .rp > .big { grid-column: 2; font-size: 28px; line-height: 1.2; } #resTable:has(.rp:nth-child(4)) .big small { display: none; } }   /* 四個人：名字和傷害同一行，按鈕才看得到 */
   @media (max-height: 640px) {   /* 矮視窗：名字和傷害放同一行、行距縮小，10 張牌、4 個人都放得下 */
     #result { gap: 8px; } #resTitle { font-size: 40px; line-height: 1.1; } #resSub { font-size: 14px; }
     .rp { grid-template-columns: 1fr auto; padding: 12px 18px 10px; gap: 2px 8px; align-content: start; } .rp > * { grid-column: 1 / -1; } .rp .nm { grid-column: 1; align-self: center; white-space: nowrap; font-size: 18px; } .rp .big { grid-column: 2; font-size: 28px; line-height: 1.2; }
+    .rp .rb { margin: 2px 0; padding: 4px 8px 4px 14px; gap: 3px; } #resTip { font-size: 14px; }
     .rp .ln { line-height: 18px; } .res-note { font-size: 12px; } #result .btn { padding-top: 8px; padding-bottom: 8px; }
   }
 
@@ -326,7 +334,7 @@
   .duochip { padding: 0 4px; height: 16px; line-height: 16px; font-size: 12px; font-weight: 900; font-style: normal; color: #0a0705; background: var(--pc); }   /* 前一色帶過來的那一下 */
   .qfin.dn .duochip { opacity: .5; } .qfin .duochip.new { outline: 1px dashed #ff8a3d; outline-offset: 1px; }
   .qduo { position: absolute; left: -12px; top: -5px; z-index: 2; width: 18px; height: 16px; background: #0a0705; clip-path: polygon(0 0, 55% 0, 100% 50%, 55% 100%, 0 100%, 35% 50%); } .qduo::before { content: ''; position: absolute; inset: 1.5px 2px; background: var(--pc); clip-path: inherit; }   /* 前一串接到這一串 */
-  .fbc.duo { flex-wrap: wrap; align-content: center; } .fbc .dl { flex: none; width: 100%; margin: -3px 0 0 13px; font-size: 13px; line-height: 17px; color: #cbbeb3; } .fbc .dl b { font-weight: 900; color: var(--pc); } .fbc .dl b + b { color: var(--cc); } .fbc.up .dl { color: #ff8a3d; } .fbc.dn .dl.off { color: #9e9287; } .fgrid:has(.duo) { grid-auto-rows: 44px; } .fgrid:has(.duo) .fbc:not(.duo) { height: 28px; }
+  .fbc .duochip { display: none; } .fbc.duo { flex-wrap: wrap; align-content: center; } .fbc .dl { flex: none; width: 100%; margin: -3px 0 0 13px; font-size: 13px; line-height: 17px; color: #cbbeb3; } .fbc .dl b { font-weight: 900; color: var(--pc); } .fbc .dl b + b { color: var(--cc); } .fbc.up .dl { color: #ff8a3d; } .fbc.dn .dl.off { color: #9e9287; } .fgrid:has(.duo) { grid-auto-rows: 44px; } .fgrid:has(.duo) .fbc:not(.duo) { height: 28px; }
   .qfin:hover { box-shadow: inset 0 0 0 2px var(--cc), 0 0 0 2px #f3e6cc; }
   .qs.chain::after { content: ''; position: absolute; left: -4px; right: -4px; top: -4px; height: 136px; box-sizing: border-box; border: 2px solid #f3e6cc; pointer-events: none; }   /* 停在收尾牌子上：這一串的牌 */
   .qfin b { font-size: 13px; font-weight: 900; color: #f3e6cc; } .qfin.dn b { color: #9e9287; }
@@ -570,7 +578,8 @@
     .ov-bag.bmode { padding-top: 10px; padding-bottom: 6px; }
     .finrow .bcards { gap: 32px 10px; padding-bottom: 14px; }
     .finbox { margin-bottom: 8px; padding: 3px 12px; }
-    .fbc { font-size: 14px; } .fgrid:has(.duo) { grid-auto-rows: 38px; } .fgrid:has(.duo) .fbc:not(.duo) { height: 22px; } .fgrid:has(.duo) + small { display: none; } .ov-bag.bmode .hand-title { margin-bottom: 4px; }
+    .fbc { font-size: 14px; } .fgrid:has(.duo) { grid-auto-rows: 38px; } .fgrid:has(.duo) .fbc:not(.duo) { height: 22px; } .fgrid:has(.duo) + small { display: none; }
+    .fgrid:has(.fbc:nth-child(5)):has(.duo) { grid-auto-rows: 22px; } .fgrid:has(.fbc:nth-child(5)) .fbc.duo { flex-wrap: nowrap; height: 22px; } .fgrid:has(.fbc:nth-child(5)) .dl { display: none; } .fgrid:has(.fbc:nth-child(5)) .fbc .duochip { display: block; margin-left: 8px; }   /* 5 串以上：那句話收成小牌子，寫在同一行 */ .ov-bag.bmode .hand-title { margin-bottom: 4px; }
     .brow.bbag { padding: 4px 8px; }
     .relic-bar { margin-top: 0; padding: 0 6px; } .ov-bag.bmode > .info-slot { margin-top: 8px; }
     .finrow:has(.qs:nth-child(11)) .bcards { zoom: .8; } .finrow:has(.qs:nth-child(11)) .bc .nm { font-size: 18px; } .finrow:has(.qs:nth-child(11)) :is(.dmg, .trs, .bchip b, .val) { font-size: 15px; }   /* 11 招以上才縮：不然要三行 */
@@ -718,6 +727,7 @@
 <div id="result" class="screen">
   <div id="resTitle"></div>
   <div id="resSub"></div>
+  <div id="resTip"></div>
   <div id="resTable"></div>
   <div id="resNote" class="res-note">幫隊友多打：你上的易傷、你給的力量，讓隊友多打出來的傷害</div>
   <div class="bar"><button id="resMenu" class="btn ghost">回選單</button><span id="resWait" class="dim">等房主按「再打一次」</span><button id="again" class="btn main">再打一次</button></div>
@@ -755,6 +765,7 @@
 <script src="js/fx_pen.js"></script>
 <script src="js/card_art.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/result_ui.js"></script>
 <script src="js/room_ui.js"></script>
 <script src="js/train_ui.js"></script>
 <script src="js/boost_ui.js"></script>

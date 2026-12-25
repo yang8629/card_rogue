@@ -314,15 +314,28 @@ function duoDef(p, key) {
   const ch = cardOwner(p), tox = FIN_KIT[ch] && FIN_KIT[ch].R.tox, v = H ? (tox ? H.pois : H.most) * K.part : 0;
   return { duo: 'R', shape: 'ring', arc: RING, range: K.r, dmg: tox ? 0 : Math.round(v), poison: tox ? Math.round(v) : 0, heavy: 1, noStr: 1, hitAt: 0, dur: 0, cancel: 0, kb: 0, hitStop: byLen(finFeel(ch, 'R').stop, s.n) * K.feel, len: s.n, tr: [], fx: [], parts: [] };
 }
-// 房主：這一次收尾是哪色、打最痛那隻多少（只留最近幾次）
-function duoNote(p, key, def, v, k) {
-  const m = FIN_KEY.exec(key); if (!m) return;
-  const L = p.finH = p.finH || {}, H = L[m[2]] = L[m[2]] || { c: def.fin, most: 0, pois: 0 }; H.most = Math.max(H.most, v || 0); H.pois = Math.max(H.pois, k || 0);
-  for (const i of Object.keys(L)) if (+i < +m[2] - 6) delete L[i];
+// 房主：這一次收尾是哪色、打最痛那隻多少（只留最近幾次）；all／tox 全部打了多少、幾層毒（連多的那一記，結算用），on 真的放出來了，duo 真的帶了哪一色
+function finNote(p, id) {
+  const L = p.finH = p.finH || {}, H = L[id] = L[id] || { c: '', most: 0, pois: 0, all: 0, tox: 0, on: 0, duo: '' };
+  for (const i of Object.keys(L)) if (+i < +id - 6) delete L[i];
+  return H;
+}
+function duoNote(p, key, def, v = 0, k = 0) {
+  const m = FIN_KEY.exec(key) || DUO_KEY.exec(key); if (!m) return;
+  const H = finNote(p, m[2]); H.all += v; H.tox += k;
+  if (def.fin) { H.c = def.fin; H.on = 1; H.most = Math.max(H.most, v); H.pois = Math.max(H.pois, k); }
+  if (v || k) finBest(p, +m[1], H);
+}
+// 房主：這局最強的一串（結算畫面 result_ui.js 讀）：有打出傷害的比傷害，整局都沒有才比毒幾層
+function finBest(p, u, H) {
+  const st = W.stats[p.slot], s = st && !Run.train && finSpot(p.slot, u); if (!s) return;
+  const pois = H.all > 0 ? 0 : 1, v = pois ? H.tox : H.all, B = st.best; if (B && (B.pois === pois ? v <= B.v : pois)) return;
+  const G = finGroups(Run.rows[p.slot].left); st.best = { c: H.c, v, n: s.n, L: s.run.us.map(q => G.find(g => g.m && g.m.u === q)).filter(Boolean).map(g => [g.m.id, g.b.slice(0, CFG.BOOST.eat).map(b => [b.id, b.lv])]), duo: H.duo, pois };
 }
 // 房主：前一個收尾真的放過、顏色不同才算；前黃在這裡拉
 function duoApply(p, m) {
-  const x = DUO_KEY.exec(String(m.key)), s = x && finSpot(p.slot, +x[1]), H = x && +x[3] < +x[2] && (p.finH || {})[x[3]]; if (!s || !s.last || !H || H.c === s.run.c) return;
+  const x = DUO_KEY.exec(String(m.key)), s = x && finSpot(p.slot, +x[1]), H = x && +x[3] < +x[2] && (p.finH || {})[x[3]]; if (!s || !s.last || !H || !H.on || H.c === s.run.c) return;
+  if (m.go) finNote(p, x[2]).duo = H.c;
   const st = W.stats[p.slot], F = st && (st.fin = st.fin || { n: 0 }); if (F) { const D = F.duos = F.duos || {}, q = D[H.c + s.run.c] = D[H.c + s.run.c] || [0, 0]; q[0]++; if (m.go) q[1]++; }   // [帶前一色的收尾幾次, 其中真的有動作的]
   const at = { x: +m.x || 0, y: +m.y || 0 }; if (H.c !== 'Y' || !m.go || dist(at, p) > 900) return;
   for (const q of duoPull(p, at, m.e, e => e)) q.e.pull = { x: q.x, y: q.y, t: CFG.FINISH.duo.t };

@@ -65,7 +65,7 @@ const FinUI = {
       const hurt = q.nb < min ? `沒有${finName(q.c, finCh())}了` : tox ? `${finName(q.c, finCh())} 整串的毒` : `${finName(q.c, finCh())} ${ch && q.da && q.da !== q.db ? `${q.da}→${q.db}` : `約 ${q.db}`}`;
       const bs = q.nb >= min && q.bs.length ? `<i>＋</i>${q.bs.map(b => `<img class="px bi${ch && q.newB.some(x => x.u === b.u) ? ' new' : ''}" src="${boostIconURL(b.id)}" alt="">`).join('')}` : '';
       const D = q.duo || (q.nb >= min && q.duoA), say = D ? `<span class="dl${q.duo ? '' : ' off'}" style="--pc:${FIN_COLS[D.c].col}">${q.duo ? `<b>${FIN_COLS[D.c].cn}</b>接<b>${F.cn}</b>：${duoSay(D.c, q.c, finCh())}${q.duoD ? `，約 ${q.duoD}` : ''}` : `沒接在${FIN_COLS[D.c].cn}串後面，不會${DUO[D.c].w(finCh())}了`}</span>` : '';
-      return `<div class="fbc${say ? ' duo' : ''}${q.ok > 0 ? ' up' : q.ok < 0 ? ' dn' : ''}" style="--cc:${F.col}"${q.b && q.nb >= min ? ` data-us="${q.b.us.join()}" data-info="${esc(this.finInfo(q.b, ms))}"` : ''}>${F.cn}串 ${n} 招${ch ? '　' : ' → '}${hurt}${bs}${say}</div>`;
+      return `<div class="fbc${say ? ' duo' : ''}${q.ok > 0 ? ' up' : q.ok < 0 ? ' dn' : ''}" style="--cc:${F.col}"${q.b && q.nb >= min ? ` data-us="${q.b.us.join()}" data-info="${esc(this.finInfo(q.b, ms))}"` : ''}>${F.cn}串 ${n} 招${ch ? '　' : ' → '}${hurt}${bs}${q.duo ? `<em class="duochip" style="--pc:${FIN_COLS[q.duo.c].col}">${DUO[q.duo.c].w(finCh())}</em>` : ''}${say}</div>`;
     }).join('') || '<div class="fbc none">還沒有串</div>'}</div><small><span>同色連 ${min} 招以上，打完多放一招收尾</span><span>同一招不重複計算</span></small>`;
   },
   // 停在收尾牌子上寫的：做什麼、多痛、再接一張變多少。ms＝這排招式

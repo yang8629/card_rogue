@@ -591,7 +591,7 @@ const ACT_APPLY = {
       most = Math.max(most, all); pois = Math.max(pois, k);
       if (def.fin && v) finStat(p.slot, def.fin, v);
       if (def.fin && k) finStat(p.slot, 'tox', all - v);   // 收尾加的毒，照引爆每層算
-      if (def.fin) duoNote(p, String(m.key), def, v, k);
+      if ((def.fin || def.duo) && !e.dummy) duoNote(p, String(m.key), def, v, k);
       if (def.duo && v) finStat(p.slot, 'duo', v); if (def.duo && k) finStat(p.slot, 'duotox', all - v);
       if (def.wallDmg && e === W.boss) slamHit(e, def.wallDmg, 0, p.slot);
     }

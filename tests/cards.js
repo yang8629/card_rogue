@@ -1014,6 +1014,11 @@ const UP_TESTS = {
       ok('雙色：統計記次數和傷害，不算進收尾次數', L.st.n === 2 && J(L.st.duos) === J({ RB: [1, 1] }) && Math.round(L.st.duo) === d(L)[0], J(L.st));
       const y = duo('medic', 'scan sanct smite judge', { net: 1 }); ok('雙色：隊友的前黃，房主拉得動', y.ev[0] && Math.hypot(y.es[1].x - y.ev[0].at[1][0], y.es[1].y - y.ev[0].at[1][1]) > 20, y.ev[0] && J([y.ev[0].at[1], y.es[1].x | 0, y.es[1].y | 0])); }
     { const v = duo('blade', 'zap upper swat pounce'), h = v.hits.find(q => q.key[0] === 'd'), e = v.ev[0], back = v.pos[v.pos.length - 1], o = v.pos[v.act[1].i]; ok('雙色：竊影者紅接藍，砸完才跳回原位', Math.abs(v.pos[h.i][0] - o[0]) > 60 && Math.abs(back[0] - o[0]) < 25, [o[0], v.pos[h.i][0], back[0]].map(Math.round).join()); }
+    // 結算：這局最強的一串
+    { const v = duo('blade', 'zap+again@1 upper swat pounce+quake@2', { net: 1 }), B = v.S.W.stats[2].best, sum = i => v.hits.filter(h => h.key.split(/[.~%#]/)[0] === v.act[i].key.split(/[.~%#]/)[0] || (i && h.key[0] === 'd')).reduce((a, h) => a + h.all.reduce((x, y) => x + y, 0), 0), w = Math.max(sum(0), sum(1)), k = sum(1) > sum(0);
+      ok('最強的一串：記最大的那次、連多的那一記，牌和強化照順序', B && near(B.v, w, 2) && B.c === (k ? 'B' : 'R') && B.duo === (k ? 'R' : '') && B.n === 2 && !B.pois && J(B.L) === (k ? '[["swat",[]],["pounce",[["quake",2]]]]' : '[["zap",[["again",1]]],["upper",[]]]'), `${J(B)} ${sum(0)} ${sum(1)}`);
+      const t = duo('alch', 'primer signal').S.W.stats[1].best, m = duo('alch', 'primer signal bigvial fog', { near: 55 }).S.W.stats[1].best; ok('最強的一串：祕術師只有疊毒就記幾層，有打出傷害的優先', t && t.pois === 1 && t.v > 0 && m && !m.pois && m.c === 'Y' && m.v > 0, `${J(t)} ${J(m)}`);
+      const S = arena(['blade']); ok('最強的一串：沒放過收尾就沒有', !S.W.stats[1].best); }
     const n = v => v.ev.filter(e => e.k === 'finduo').map(e => e.c).join('');
     ok('雙色：中間夾基本牌、湊不成串的照樣算', n(duo('blade', 'zap upper dagger swat pounce')) === 'R' && n(duo('blade', 'zap upper toss swat pounce')) === 'R');
     ok('雙色：同色隔著湊不成的串不算；三串接著看前一串', n(duo('blade', 'zap upper toss storm flurry')) === '' && n(duo('blade', 'zap upper swat pounce toss whirl', { es: [[680, 500], [700, 560]] })) === 'RB'.slice(0, 2), n(duo('blade', 'zap upper swat pounce toss whirl', { es: [[680, 500], [700, 560]] })));

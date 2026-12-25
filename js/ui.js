@@ -222,18 +222,21 @@ const UI = {
     // 每個人一塊：傷害、幫隊友多打、被打、倒地、上的狀態、最後的牌組（牌圖）
     $('resTable').innerHTML = W.players.map(p => {
       const s = W.stats[p.slot] || { dmg: 0, assist: 0, poison: 0, taken: 0, downs: 0, status: {} }, t = s.status || {};
-      const tags = [['易傷', t.vuln, STATUS_C.vuln], ['虛弱', t.weak, STATUS_C.weak], ['毒', t.poison, STATUS_C.poison], ['冰', t.chill, STATUS_C.chill], ['電', t.shock, STATUS_C.shock], ['力量', t.str, STATUS_C.str]].filter(x => x[1]).map(([n, v, c]) => `<span style="color:${c}">${n}×${v}</span>`).join(' ');
+      const tags = [['易傷', t.vuln, STATUS_C.vuln], ['虛弱', t.weak, STATUS_C.weak], ['毒', t.poison, STATUS_C.poison], ['冰', t.chill, STATUS_C.chill], ['電', t.shock, STATUS_C.shock]].filter(x => x[1]).map(([n, v, c]) => `<span style="color:${c}">${n}×${v}</span>`).join(' ');
       const D = deckOf(p.slot);
       return `<div class="rp" style="--mc:${p.color}"><div class="nm">${esc(p.name)}${p.name.startsWith(CHARS[p.char].name) ? '' : `<small>${CHARS[p.char].name}</small>`}</div>
         <div class="big">${Math.round(s.dmg)}<small>傷害</small></div>
         ${W.players.length > 1 ? `<div class="ln as"><span>幫隊友多打</span><b>${Math.round(s.assist)}</b></div>` : ''}
-        <div class="ln"><span>其中毒</span><b>${Math.round(s.poison)}</b></div>
+        <div class="ln"><span>毒的傷害</span><b>${Math.round(s.poison)}</b></div>
         <div class="ln"><span>被打／倒地</span><b>${Math.round(s.taken)}／${s.downs}</b></div>
         ${s.downBy ? `<div class="ln"><span>打倒你的</span><b>${foeName(s.downBy)}</b></div>` : ''}
-        <div class="ln"><span>上的狀態</span><b>${tags || '—'}</b></div>
+        <div class="ln"><span>${W.players.length > 3 ? '上給怪' : '給怪上的狀態'}</span><b>${tags || '—'}</b></div>
+        ${t.str ? `<div class="ln"><span>加的力量</span><b style="color:${STATUS_C.str}">${t.str}</b></div>` : ''}
+        ${ResUI.best(p, s)}
         <div class="ln"><span>牌組</span><b>${D.length} 招</b></div>
         <div class="arts">${D.map(c => { const f = finColOf(c); return `<img src="${cardArtURL(c)}"${f ? ` style="--fc:${f.col}"` : ''} title="${esc(cardName(c))}">`; }).join('')}</div></div>`;
     }).join('');
+    const tip = r.win ? '' : ResUI.tip(Net.mySlot); $('resTip').innerHTML = tip ? `<i>下次試試</i>${tip}` : ''; $('resTip').style.display = tip ? '' : 'none';
     $('resNote').style.display = W.players.length > 1 ? '' : 'none';   // 一個人沒有那一行數字
     $('again').style.display = Net.isClient() ? 'none' : '';
     $('resWait').style.display = Net.isClient() ? '' : 'none';
@@ -264,14 +267,14 @@ const UI = {
       if (Net.isClient()) { Lobby.myReady = !Lobby.myReady; Lobby.sendMine(); this.renderLobby(); return; }
       App.startHost();
     };
+    $('resTable').onclick = e => ResUI.click(e);
     $('again').onclick = () => { Net.toLobby(); this.lobby(); };
     $('resMenu').onclick = () => { Net.leave(); this.menu(); };
     // 房號旁的「複製」：複製 4 碼，按鈕寫「已複製」1.2 秒
     $('roomCode').addEventListener('click', e => {
       if (!e.target.closest('[data-copy]') || !Net.code) return;
       const done = () => { this.copiedT = performance.now() + 1200; this.renderLobby(); setTimeout(() => this.renderLobby(), 1250); };
-      const old = () => { const t = document.createElement('textarea'); t.value = Net.code; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (err) {} t.remove(); done(); };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(Net.code).then(done, old); else old();
+      copyText(Net.code, done);
     });
     Net.onStatus = s => { $('netStatus').textContent = s; this.renderLobby(); };
     Net.onLobby = () => this.renderLobby();
