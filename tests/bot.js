@@ -414,6 +414,7 @@ function makeBots(G, opt = {}) {
       }
     }
     const P = b.plan;
+    p.__bot = { hit: !!hitT, at: face && face.type, ok: P.ok, wall: !!t && !open(p, t, n), far: !!t && dist(p, t) - t.r > n.reach - 8 };   // 為什麼不出手（smoke.js 打屍巫那行）
     if (P.a != null) { inp.mx = Math.cos(P.a); inp.my = Math.sin(P.a); }
     // 卡在牆角、柱子縫：預想每個方向都走不動就會一直站著（真的走會沿著牆滑出去）。打不到怪又停了 1 秒，就照路線硬走一下
     if (!es.length || hitT || P.walk.r >= 3 || !b.still || Math.hypot(p.x - b.still.x, p.y - b.still.y) > 25) b.still = { t: W.t, x: p.x, y: p.y };

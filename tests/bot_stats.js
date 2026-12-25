@@ -29,12 +29,12 @@ function attach(G) {
   wrap('cardHit', o => function (p, key, def, a, local, cb, more, ...rest) {   // 後面的參數一定要照傳（漏了「打在哪」，收尾、裂地都變成打在自己腳邊）
     if (p.recast && p.recast.scoop && !p.recast.boss) heldAt.set(p, W.t);   // 砸地打完就把怪放掉了：先記打之前有沒有鏟著
     const ids = o(p, key, def, a, local, cb, more, ...rest);
-    if (local && def.shape !== 'lob' && !G.hasFx(def, 'nock')) { if (p.act && p.act === p.__chase) chase.add(p.slot); else chase.delete(p.slot); swing(p, key, def, ids.length); }
+    if (local && def.shape !== 'lob' && !G.hasFx(def, 'nock')) { if (p.act && p.act === p.__chase) chase.add(p.slot); else chase.delete(p.slot); swing(p, key, def, ids.length); if (W.__onSwing && inFight(p)) W.__onSwing(p, ids.map(i => G.allEnemies().find(e => e.id === i) || W.enemies.find(e => e.id === i)).filter(Boolean)); }
     return ids;
   });
   // 丟的：落地那一刻圈裡有沒有怪
   wrap('updateLobs', o => function (dt) {
-    for (const L of W.lobs) { if (L.t + dt < L.dur + (L.fz || 0)) continue; const p = bySlot(L.slot), d = p && fns.moveDef(p, L.key); if (!d) continue; chase.delete(p.slot); swing(p, L.key, d, G.allEnemies().filter(e => Math.hypot(e.x - L.x1, e.y - L.y1) < d.r + e.r).length); }
+    for (const L of W.lobs) { if (L.t + dt < L.dur + (L.fz || 0)) continue; const p = bySlot(L.slot), d = p && fns.moveDef(p, L.key); if (!d) continue; chase.delete(p.slot); const hs = G.allEnemies().filter(e => Math.hypot(e.x - L.x1, e.y - L.y1) < d.r + e.r); swing(p, L.key, d, hs.length); if (W.__onSwing && inFight(p)) W.__onSwing(p, hs); }
     return o(dt);
   });
   // 右鍵的傷害：這幾種動作裡面打出去的，加上被撞去撞牆（只有右鍵會）
