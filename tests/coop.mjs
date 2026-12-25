@@ -203,8 +203,8 @@ await mate.keyboard.down('a'); await wait(300); await mate.keyboard.up('a'); awa
 // 房主（守墓騎士）拿了右鍵升級「戰吼」，朝隊友衝撞，停下來時吼：隊友拿到力量
 // 從隊友後面 200 衝過去：停在隊友前面 100，吼得到隊友、撞不到右邊的測試怪
 const mp = await host.evaluate(() => { Run.ups[1].push('roar'); Run.changed(); const q = playerBySlot(2), p = playerBySlot(1); p.x = q.x - 200; p.y = q.y; return { x: q.x, y: q.y }; });
-await wait(200);
-s = await toScreen(host, mp.x, mp.y); await host.mouse.move(s.x, s.y);
+{ let a = null; for (let i = 0; i < 40; i++) { await wait(100); s = await toScreen(host, mp.x, mp.y); if (a && Math.hypot(s.x - a.x, s.y - a.y) < 0.5) break; a = s; } }   // 瞬移後鏡頭還在追：停了才瞄
+await host.mouse.move(s.x, s.y);
 await host.mouse.down({ button: 'right' }); await host.mouse.up({ button: 'right' }); await wait(500);
 const str = await mate.evaluate(() => playerBySlot(2).str);
 check(str >= 2, `守墓騎士衝撞＋戰吼升級 → 隊友那邊看到自己有力量 ${str}${str >= 2 ? '' : '　' + JSON.stringify(await host.evaluate(() => { const p = playerBySlot(1), q = playerBySlot(2); return { d: Math.round(dist(p, q)), rooms: [p.room, q.room], cd: p.cd, act: p.act && p.act.kind, recast: !!p.recast, up: Run.ups[1], hostStr: q.str, screen: App.screen, open: RoomUI.kind, offers: Run.offers[1].length }; }))}`);

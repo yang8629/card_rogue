@@ -49,7 +49,7 @@ const PXC = {
   size(c, w, h) { if (c.cv.width < w) c.cv.width = Math.ceil(w / 32) * 32; if (c.cv.height < h) c.cv.height = Math.ceil(h / 32) * 32; c.w = w; c.h = h; },
 };
 const pxPaste = (ctx, c, x, y, P, PY, al) => {
-  const sm = ctx.imageSmoothingEnabled, op = ctx.globalCompositeOperation, a0 = ctx.globalAlpha; ctx.imageSmoothingEnabled = false; ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = al;
+  const sm = ctx.imageSmoothingEnabled, op = ctx.globalCompositeOperation, a0 = ctx.globalAlpha; ctx.imageSmoothingEnabled = false; ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = al * a0;   // 外面設的透明度也算（隊友的淡一點）
   ctx.drawImage(c.cv, 0, 0, c.w, c.h, x + c.ox - c.w / 2 / P, y + c.oy - c.h / 2 / PY, c.w / P, c.h / PY); ctx.imageSmoothingEnabled = sm; ctx.globalCompositeOperation = op; ctx.globalAlpha = a0;
 };
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);

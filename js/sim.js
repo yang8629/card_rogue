@@ -93,7 +93,7 @@ function hitEnemy(e, base, slot, mods = {}) {
     if (e.dummy) dummyHit(e, slot, dmg, mods.from, mods.fin && 'fin');
     else if (vul > 1 && slot && e.vulnBy && e.vulnBy !== slot && W.stats[e.vulnBy]) W.stats[e.vulnBy].assist += dmg - dmg / vul;
     if (str && !e.dummy && P.strBy && P.strBy !== slot && W.stats[P.strBy]) W.stats[P.strBy].assist += str * S.str.per * vul;
-    emitFx({ k: 'num', id: e.id, x: Math.round(e.x + rand(-10, 10)), y: Math.round(e.y - e.r), v: Math.round(shown), c: vul > 1 ? '#ffb14a' : '#ffffff', big: mods.heavy || mods.big ? 1 : 0, g: mods.grp ? 1 : 0, cr: gap ? 1 : 0, fin: mods.fin || mods.duo, fl: mods.fin === 'R' || mods.finLast ? 1 : undefined });   // g：黃的一組（畫面合成一個數字、加底線）；fin 哪色的收尾、fl 砸或衝的最後一隻（數字再大一級）
+    emitFx({ k: 'num', id: e.id, x: Math.round(e.x + rand(-10, 10)), y: Math.round(e.y - e.r), v: Math.round(shown), c: vul > 1 ? '#ffb14a' : '#ffffff', big: mods.heavy || mods.big ? 1 : 0, g: mods.grp ? 1 : 0, cr: gap ? 1 : 0, fin: mods.fin || mods.duo, pop: mods.pop, fl: mods.fin === 'R' || mods.finLast ? 1 : undefined });   // g：黃的一組（畫面合成一個數字、加底線）；fin 哪色的收尾、fl 砸或衝的最後一隻（數字再大一級）
   }
   if (mods.release && !mods.shared && RELEASE[mods.release].has(e)) RELEASE[mods.release].go(e, dmg, slot);
   if (mods.vuln) { e.vuln = Math.max(e.vuln, mods.vuln); e.vulnBy = slot; if (st) st.status.vuln++; }
@@ -270,23 +270,24 @@ function rmbBurst(p, R0, P, a) {
 }
 // 引爆 n 層打多少：每層 per（＋餘毒 more、蓄爆 add），full 層以上 ×fullMul，最多算 cap 層
 const popDmg = (D, n, add = 0) => Math.min(n, D.cap) * (D.per + (D.more || 0) + add) * (n >= D.full ? D.fullMul : 1);
+const popFx = (e, full, more) => emitFx(Object.assign({ k: 'pop', id: e.id, x: Math.round(e.x), y: Math.round(e.y), n: e.poison, full, rm: e.room }, more));   // more：i 再一次的第幾次、q 裂地
 // 引爆炸一隻，回傳打多少（還沒算易傷、破綻）；毒留著
 function popHit(p, e, D, add) {
-  const v = popDmg(D, e.poison, add);
-  emitFx({ k: 'pop', x: Math.round(e.x), y: Math.round(e.y), n: e.poison });
-  hitEnemy(e, v, p.slot, { ignoreShield: 1, heavy: 1, noStr: 1, vuln: D.vuln }); dazeBy(e, D, p.slot);
+  const v = popDmg(D, e.poison, add), full = e.poison >= D.full ? 1 : 0;
+  popFx(e, full);
+  hitEnemy(e, v, p.slot, { ignoreShield: 1, heavy: 1, noStr: 1, vuln: D.vuln, pop: 1 + full }); dazeBy(e, D, p.slot);
   return v;
 }
 // 引爆：範圍內有毒的各炸一下，再照右鍵排的強化（都照那隻被引爆打的傷害 v）：再一次 → 裂地 → 炸飛
 function popAll(p, D, key, add) {
   rmbWide(p, key, p, D.r);
-  const K = CFG.BOOST, B = D.bst || {}, slot = p.slot, got = foesOf(p).filter(e => e.poison > 0 && dist(e, p) <= D.r), hits = got.map(e => ({ e, v: popHit(p, e, D, add) }));
+  const K = CFG.BOOST, B = D.bst || {}, slot = p.slot, got = foesOf(p).filter(e => e.poison > 0 && dist(e, p) <= D.r), hits = got.map(e => ({ e, full: e.poison >= D.full ? 1 : 0, v: popHit(p, e, D, add) }));
   { const e = nearOf(p, got); if (e) rmbRed(p, key, e, 1); }
   if (D.blast) for (const e of foesOf(p)) if (dist(e, p) <= D.r) hitEnemy(e, 0, slot, { kb: D.blast, from: p, ignoreShield: 1 });
-  const more = (k, dz) => { for (const { e, v } of hits) if (!e.dead && e.hp > 0) { emitFx({ k: 'pop', x: Math.round(e.x), y: Math.round(e.y), n: e.poison }); hitEnemy(e, v * k, slot, { ignoreShield: 1, heavy: 1, noStr: 1 }); bossDaze(e, dz, slot, 'r'); } };
-  for (let i = 1; i <= B.again; i++) job(K.hop * i, () => more(K.pop.again, (D.dz || 0) * CFG.DAZE.again));
-  if (B.quake) job(K.pop.quakeT, () => more(B.quake));
-  if (B.fly) job(K.hop * (B.again || 0) + 0.001, () => { const grp = W.gseq = (W.gseq || 0) + 1; for (const { e, v } of hits) if (!e.dead && e.hp > 0 && !e.held) { if (e === W.boss) hitEnemy(e, v * B.fly, slot, { heavy: 1, ignoreShield: 1, noStr: 1 }); else launchFoe(e, angTo(p, e), { by: slot, dmg: Math.round(v * B.fly), grp }); } });
+  const more = (k, dz, ev) => { for (const { e, v, full } of hits) if (!e.dead && e.hp > 0) { popFx(e, full, ev); hitEnemy(e, v * k, slot, { ignoreShield: 1, heavy: 1, noStr: 1, pop: 1 + full }); bossDaze(e, dz, slot, 'r'); } };
+  for (let i = 1; i <= B.again; i++) job(K.pop.hop * i, () => more(K.pop.again, (D.dz || 0) * CFG.DAZE.again, { i }));
+  if (B.quake) { for (const { e, full } of hits) if (!e.dead && e.hp > 0) emitFx({ k: 'popcrack', id: e.id, x: Math.round(e.x), y: Math.round(e.y), full, t: K.pop.quakeT, rm: e.room }); job(K.pop.quakeT, () => more(B.quake, 0, { q: 1 })); }
+  if (B.fly) job(K.pop.hop * (B.again || 0) + 0.001, () => { const grp = W.gseq = (W.gseq || 0) + 1; for (const { e, v } of hits) if (!e.dead && e.hp > 0 && !e.held) { if (e === W.boss) hitEnemy(e, v * B.fly, slot, { heavy: 1, ignoreShield: 1, noStr: 1 }); else launchFoe(e, angTo(p, e), { by: slot, dmg: Math.round(v * B.fly), grp }); } });
 }
 // 右鍵帶紅砸在哪：右鍵打中的怪裡離自己最近的那隻身上，都沒打中才砸在右鍵結束的地方 at
 const nearOf = (p, L) => L.reduce((a, b) => (a && dist(a, p) <= dist(b, p) ? a : b), null);
