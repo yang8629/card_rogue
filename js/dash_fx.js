@@ -48,7 +48,7 @@ const Dash = {
   // 往哪邊傾（每高 1 格往右幾格）：正上、正下不傾；藍色收尾衝的時候也傾，跳回來時往回傾
   lean(p, anim) {
     if (p.down) return 0;
-    const D = this.m.get(p.slot), d = anim && !anim.part && (anim.def || moveDef(p, anim.key)); let r = D && D.on ? D.x - D.x0 : 0;
+    const D = this.m.get(p.slot), d = anim && !anim.part && (anim.def || moveDef(p, anim.key)); let r = DuoFx.lean(p) || (D && D.on ? D.x - D.x0 : 0);
     if (d && d.fin && d.rush && !d.leap && !d.flip) r = Math.cos(anim.a) * (anim.t < d.dur ? 40 : d.ret && anim.t < d.dur + CFG.FINISH.kit.ret ? -40 : 0);
     return Math.abs(r) < 6 ? 0 : Math.sign(r) * DASH_LEAN;
   },

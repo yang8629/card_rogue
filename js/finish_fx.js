@@ -128,7 +128,7 @@ const FinFx = {
   carried(e) { return this.carry.get(e.id); },
   // 人跳起來多高：收尾的跳劈、躍斬（先蹲一下）
   liftOf(p, an) {
-    const G = 1 / CFG.VIEW.worldPx, d = an && (an.def || moveDef(p, an.key)); if (!d) return 0;
+    const G = 1 / CFG.VIEW.worldPx, d = an && (an.def || moveDef(p, an.key)), hop = DuoFx.lift(p); if (hop) return hop; if (!d) return 0;
     if (d.fin === 'B' && d.leap && an.t < d.dur) return Math.sin(Math.PI * an.t / d.dur) * 24 * G;
     if (d.art !== 'leap') return 0;
     const t = an.t - (d.wind || 0), H = d.hitAt - (d.wind || 0); if (t < 0 || t > H) return 0;

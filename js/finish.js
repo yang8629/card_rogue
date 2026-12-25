@@ -258,10 +258,10 @@ function finBack(p, key, def, o) { const d = Math.hypot(o.x - p.x, o.y - p.y); i
 //   動作的事件 finduo 每台電腦都收得到（隊友的由 net.js 轉）；finduohit 只有出手的人用
 const DUO_KEY = /^d(\d+)@(\d+)-(\d+)$/;
 const duoClear = p => { p.finP = null; p.finPrev = ''; };
-// 看牌排：這一串（us 招式編號，或一張）放收尾時會帶哪一色，沒有＝null。前一個湊成的串同色（中間那串湊不成）也算沒有
+// 看牌排：這一串（us 招式編號，或一張）前面接的是哪一串（finRuns 那一筆，c＝帶哪一色），沒有＝null。前一個湊成的串同色（中間那串湊不成）也算沒有
 function duoOf(us, L) {
   const R = finRuns(L.filter(c => !isBoost(c))), u = Array.isArray(us) ? us[0] : us, i = R.findIndex(r => r.us.includes(u));
-  return i > 0 && R[i - 1].c !== R[i].c ? R[i - 1].c : null;
+  return i > 0 && R[i - 1].c !== R[i].c ? R[i - 1] : null;
 }
 const duoRow = L => finRuns(L).some((r, i, R) => i > 0 && R[i - 1].c !== r.c);   // 這副牌排有沒有接得起來的兩色
 // 拉得動的：不是要打的那隻、不是王、沒有甲、沒被抓著、不在地下；回傳 [{ e, x, y 拉到哪 }]
@@ -282,8 +282,8 @@ function duoStart(p, D, key, def) {
   if (P.c === 'B') {
     const hop = CHARS[cardOwner(p)].group === 'ranged', T = D.e != null && enemyById(D.e), a = angTo(p, v), d = dist(p, v), far = hop ? K.hop : clamp(d - Math.max(K.stop, T ? T.r + p.r : 0), 0, K.rush);
     if (far < 4) { report(p, go); return false; }
-    const b = hop ? a + Math.PI : a; report(p, Object.assign(go, { go: 1 })); rushAct(p, 'finduo', def, b, far, K.t, { due: D }, key);
-    emitLocal(Object.assign({ k: 'finduo', s: p.slot, c: 'B', x: Math.round(p.x), y: Math.round(p.y), x1: Math.round(p.x + Math.cos(b) * far), y1: Math.round(p.y + Math.sin(b) * far), t: K.t }, hop ? { hop: 1 } : null));
+    const b = hop ? a + Math.PI : a, end = clampTo(roomOf(p), p.x + Math.cos(b) * far, p.y + Math.sin(b) * far, p.r); report(p, Object.assign(go, { go: 1 })); rushAct(p, 'finduo', def, b, far, K.t, { due: D }, key);
+    emitLocal(Object.assign({ k: 'finduo', s: p.slot, c: 'B', x: Math.round(p.x), y: Math.round(p.y), x1: Math.round(end.x), y1: Math.round(end.y), t: K.t }, hop ? { hop: 1 } : null));
     return true;
   }
   if (P.c === 'Y') {
@@ -305,7 +305,7 @@ function finDone(p, D, def, ids, at) {
   const id = scoop && p.recast && p.recast.scoop ? p.recast.scoop : dash ? ids[ids.length - 1] : def.self || (def.flip && !def.spot) ? (ids.includes(D.e) ? D.e : ids.reduce((a, b) => (far(b) < far(a) ? b : a))) : null;
   const e = id != null && enemyById(id), c = e ? W.viewPos(e) : at, x = Math.round(c.x), y = Math.round(c.y), on = e && (def.push || scoop || (def.self && def.kb)) ? id : null;
   p.later.push({ t: CFG.FINISH.duo.at, key: `d${D.u}@${D.id}-${D.duo.id}`, a: p.aim, o: finAt(p, { x, y }), on, q: 1 });
-  emitLocal(Object.assign({ k: 'finduo', s: p.slot, c: 'R', x, y, t: CFG.FINISH.duo.at }, on != null ? { e: on } : null));
+  emitLocal(Object.assign({ k: 'finduo', s: p.slot, c: 'R', x, y, t: CFG.FINISH.duo.at, r: CFG.FINISH.duo.r }, on != null ? { e: on } : null, FIN_KIT[cardOwner(p)].R.tox ? { pois: 1 } : null));
   return true;
 }
 // 再砸的那一記：不帶強化、不帶狀態；祕術師的紅沒有傷害，改成再上毒。數字看房主記的前一個收尾（p.finH），自己電腦這邊是 0（只用形狀）

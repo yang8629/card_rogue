@@ -1,7 +1,7 @@
 // 同色連成一串的畫面截圖（tests/out/fin_*.png）：真的 Chrome，真的用滑鼠拖牌、按左鍵出招
 //   deck 牌組　drag_* 拖牌預覽（接上、斷開、強化、滿了）　offer／offerb 三選一　rest 休息　fight_* 戰鬥中（打到一半、最後一張、斷了）　fin_* 每種收尾（出手、打中）
 //   每張同時檢查數字和字對不對，不對就列出來
-//   node finish_shot.mjs [deck,offer,fight]
+//   node finish_shot.mjs [deck,offer,fight]；duo 或 duo=blade,great：雙色收尾六種接法各拍 8 格（out/fin_duo_<角色>.png）
 import puppeteer from 'puppeteer-core';
 import path from 'path';
 import fs from 'fs';
@@ -32,8 +32,8 @@ if (want.includes('deck')) {
   await p.keyboard.press('Tab'); await wait(500);
   const B = await box('#panel .ov-bag'), clip = { x: B.x, y: B.y, width: Math.min(B.width, 1440 - B.x), height: Math.min(B.height, 620) };
   await shot('deck', clip);
-  const T = await text('#panel .qfin'); ok('牌組：收尾牌子', T.length === 2 && /^砸 ?\d+$/.test(T[0]) && /^衝 ?\d+$/.test(T[1]), T.join('｜'));
-  const FB = () => text('#panel .fbc'), F1 = await FB(); ok('串框：每一串幾招、約幾點，只有 1 招的不寫', F1.length === 2 && /^紅串 3 招 → 砸 約 \d+ ?＋$/.test(F1[0]) && /^藍串 2 招 → 衝 約 \d+ ?＋$/.test(F1[1]), F1.join('｜'));
+  const T = await text('#panel .qfin'); ok('牌組：收尾牌子', T.length === 2 && /^砸 ?\d+$/.test(T[0]) && /^衝 ?\d+ ?再砸$/.test(T[1]), T.join('｜'));
+  const FB = () => text('#panel .fbc'), F1 = await FB(); ok('串框：每一串幾招、約幾點，只有 1 招的不寫', F1.length === 2 && /^紅串 3 招 → 砸 約 \d+ ?＋$/.test(F1[0]) && /^藍串 2 招 → 衝 約 \d+ ?＋ ?紅接藍：衝完再砸一記，約 \d+$/.test(F1[1]), F1.join('｜'));
   await p.hover('#panel .fbc'); await wait(80); ok('串框：停在那格，整串的牌亮框', await p.evaluate(() => document.querySelectorAll('.qs.chain').length) === 3); await p.mouse.move(5, 5);
   ok('牌組：沒有左右色條', await p.evaluate(() => !document.querySelector('#panel .bc .be')));
   const at = async (sel, n = 0, fx = 0.5, fy = 0.4) => p.evaluate((sel, n, fx, fy) => { const r = document.querySelectorAll(sel)[n].getBoundingClientRect(); return [r.x + r.width * fx, r.y + r.height * fy]; }, sel, n, fx, fy);
@@ -44,7 +44,7 @@ if (want.includes('deck')) {
     return say;
   };
   const L = '#panel [data-zone="left"] .bc', G = '#panel .bbag .bc';
-  let s = await drag(await at(G, 0), await at(L, 6, 0.95), 'join'); ok('拖牌：接上寫變好', /黃串 1→2 招 掃 約 \d+｜$/.test(s), s);
+  let s = await drag(await at(G, 0), await at(L, 6, 0.95), 'join'); ok('拖牌：接上寫變好', /黃串 1→2 招 掃 約 \d+ ?藍接黃：先衝過去再掃｜$/.test(s), s);
   s = await drag(await at(L, 4), await at(L, 1, 0.05), 'cut'); ok('拖牌：斷開寫變差', /^紅串 3→2 招 砸 \d+→\d+/.test(s) && !/undefined|NaN/.test(s), s);
   s = await drag(await at(G, 2), await at(L, 2), 'boost'); ok('拖強化：串尾寫收尾也吃到', /^紅串 3 招 砸 約 \d+ ?＋/.test(s) && await p.evaluate(() => 1), s);
   s = await drag(await at(G, 2), await at(L, 0)); ok('拖強化：插在串中間，框裡沒變', /^紅串 3 招 → 砸/.test(s), s);
@@ -53,15 +53,15 @@ if (want.includes('deck')) {
   const has = () => p.evaluate(() => { const r = Run.rows[1]; return finGroups(r.left).map(g => g.b.map(b => b.id + b.lv).join('+')).join(','); });
   ok('放開：強化真的插上去', (await has()) === ',vuln1,quake2+again2,,,fast1,', await has());
   await drag(await at('#panel .bchip.own', 1), await at('#panel .bbag .bcards', 0, 0.9, 0.5), null, true); ok('從牌腳那格拖走，強化回備用區', (await has()) === ',vuln1,again2,,,fast1,', await has());
-  await drag(await at(G, 0), await at(L, 6, 0.95), null, true); ok('放開：招式接上黃串', (await text('#panel .qfin')).some(t => /^掃 ?\d+$/.test(t)), (await text('#panel .qfin')).join('｜'));
+  await drag(await at(G, 0), await at(L, 6, 0.95), null, true); ok('放開：招式接上黃串', (await text('#panel .qfin')).some(t => /^先衝 ?掃 ?\d+$/.test(t)), (await text('#panel .qfin')).join('｜'));
   const nb = await p.evaluate(() => Run.rows[1].bag.map(c => c.id + (c.lv || '')).join()); const q2 = await p.evaluate(() => Run.rows[1].bag.map((c, i) => [c, i]).filter(([c]) => c.id === 'quake' && c.lv === 2).map(x => x[1]));
   await drag(await at(G, q2[0]), await at(G, q2[1]), null, true); ok('同名同級疊上去：直接合成', await p.evaluate(() => Run.rows[1].bag.some(c => c.id === 'quake' && c.lv === 3)), nb);
   await p.evaluate(() => { ROW('zap storm upper flurry storm arcslash zap+again@1 whirl stepcut toss dagger'); Run.changed(); }); await wait(200); await shot('wrap', clip);
   ok('牌組：一串跨行有接續記號、牌子只有一個', await p.evaluate(() => document.querySelectorAll('#panel .qrail.wrap').length === 1 && document.querySelectorAll('#panel .qfin').length === 2));
   // 同一招連放：標籤、扣環、線穿過基本牌
   await p.evaluate(() => { ROW('zap zap dagger upper+quake@1 pounce pounce pounce chasecut'); Run.rows[1].bag = [makeCard('chasecut'), makeCard('gleap'), makeCard('gspin')]; Run.changed(); }); await wait(250); await shot('aa', clip);
-  const AA = await p.evaluate(() => [[...document.querySelectorAll('#panel .aatag')].map(e => e.innerText).join(), document.querySelectorAll('#panel .aaclasp').length, document.querySelectorAll('#panel .qrail.thru').length, document.querySelectorAll('#panel .qcut').length, document.querySelectorAll('#panel .qfin').length].join('｜'));
-  ok('連放：標籤、扣環、線穿過基本牌、只在換色畫斷口', AA.startsWith('多一下,多一下,大招｜') && AA.endsWith('｜1｜1｜2'), AA);
+  const AA = await p.evaluate(() => [[...document.querySelectorAll('#panel .aatag')].map(e => e.innerText).join(), document.querySelectorAll('#panel .aaclasp').length, document.querySelectorAll('#panel .qrail.thru').length, document.querySelectorAll('#panel .qcut').length, document.querySelectorAll('#panel .qduo').length, document.querySelectorAll('#panel .qfin').length].join('｜'));
+  ok('連放：標籤、扣環、線穿過基本牌、兩串接得上就畫箭頭不畫斷口', AA.startsWith('多一下,多一下,大招｜') && AA.endsWith('｜1｜0｜1｜2'), AA);
   s = await drag(await at(G, 0), await at(L, 7, 0.95), 'aa'); ok('連放：拖一樣的招，招數不變、變痛', /藍串 2 招 衝 \d+→\d+/.test(s), s);
   s = await drag(await at(L, 3), await at(L, 1, 0.05), 'aacut'); ok('連放：拆開，框裡照樣寫得出來', /紅串/.test(s) && !/undefined|NaN/.test(s), s);
   // 牌多排成兩行、1280×720
@@ -120,6 +120,33 @@ if (want.includes('fight')) {
       window.frame = () => {}; let T = App.last; performance.now = () => T; const step = n => { for (let i = 0; i < n; i++) { T += 1000 / 60; pump(T, true); } }, me = playerBySlot(1), r = Run.rooms.find(x => x.kind === 'fight'); enterRoom(me, r.id, null); step(200); W.pending = []; W.stepOn = true; W.stepT = -1e9; const c = roomMid(r), o = {};
       for (const k in FIN_COLS) { const ids = CHARS[me.char].pool.filter(i => CARD_COL[i] === k); ROW(`${ids[0]} ${ids[1 % ids.length]}+again@1+quake@1`); W.enemies = []; Object.assign(me, { x: c.x, y: c.y, act: null, later: [], lcd: 0, cd: 0, inv: 999 }); Object.assign(spawnEnemy('mite', c.x + 60, c.y), { hp: 1e6, maxhp: 1e6, spawnT: 0, stun: 99 }); const n0 = (W.stats[1].fin || { n: 0 }).n; for (let i = 0; i < 260; i++) { const s = R.toScreen(me.x + 60, me.y); Input.mx = s.x; Input.my = s.y; if (!me.act && !(me.lcd > 0) && me.dashT <= 0 && !(me.finQ || []).length) startCard(me); step(1); if (me.act && me.act.due && me.act.kind === 'stance') me.act.hit = 1; } o[k] = (W.stats[1].fin || { n: 0 }).n - n0; } return o; });
     ok(`${ch}：每種收尾都放得出來`, Object.values(out).every(v => v > 0), JSON.stringify(out)); await p.close();
+  }
+}
+// 雙色收尾：真的打出兩串，從多的那個動作開始拍，每 2 步（前紅 4 步）一格（橫：時間；直：紅藍、紅黃、藍紅、藍黃、黃紅、黃藍）
+const duoArg = want.find(w => w.startsWith('duo'));
+if (duoArg) {
+  const only = (process.argv[2].split('duo=')[1] || '').split(',').filter(Boolean);
+  const rows = { blade: { R: 'zap upper', B: 'swat pounce', Y: 'toss whirl' }, great: { R: 'allin heavy', B: 'gload gchase', Y: 'gspin maul' }, alch: { R: 'primer signal', B: 'chaseknife knife', Y: 'fog bigvial' }, guard: { R: 'wall crush', B: 'shove charge', Y: 'maul call' }, gunner: { R: 'aimshot volley', B: 'backshot pinshot', Y: 'scatter icicle' }, medic: { R: 'smite judge', B: 'loadstaff clamp', Y: 'scan sanct' }, digger: { R: 'spade dspade', B: 'dirt trench', Y: 'stomp pitline' } };
+  for (const ch of Object.keys(rows).filter(c => !only.length || only.includes(c))) {
+    await open(ch); const o = await p.evaluate(async C => {
+      window.frame = () => {}; let T = App.last; performance.now = () => T; const me = playerBySlot(1), far = CHARS[me.char].group === 'ranged', step = () => { T += 1000 / 60; pump(T, true); }, W1 = 250, H1 = 160, cv = document.getElementById('cv'), out = document.createElement('canvas'), log = {};
+      out.width = W1 * 8; out.height = H1 * 6; const x = out.getContext('2d'), r = Run.rooms.find(q => q.kind === 'fight'); enterRoom(me, r.id, null); for (let i = 0; i < 200; i++) step(); terrain().obs[r.id] = []; W.pending = []; W.stepOn = true; W.stepT = -1e9; const c = roomMid(r);
+      const evs = [], add = Fx.play; Fx.play = function (ev) { if (/^finduo/.test(ev.k)) evs.push(ev); return add.call(this, ev); };
+      let row = 0; for (const ab of ['RB', 'RY', 'BR', 'BY', 'YR', 'YB']) {
+        ROW(`${C[ab[0]]} ${C[ab[1]]}`); W.enemies = []; W.lobs = []; Fx.reset(); evs.length = 0; Object.assign(me, { x: c.x, y: c.y, act: null, later: [], finQ: [], strk: null, lcd: 0, cd: 0, inv: 999, hold: null, recast: null }); R.cam = null;
+        await Promise.all(deckOf(1).map(q => cardArtImage(q).decode())); const near = far && !(me.char === 'alch' && ab[1] === 'B') ? 150 : 52, es = [0, 1, 2].map(() => Object.assign(spawnEnemy('mite', c.x + near, c.y), { hp: 1e6, maxhp: 1e6, spawnT: 0, stun: 99 }));
+        let n = 0, wait = 0, at = null, t1 = 0; const n0 = (W.stats[1].fin || { n: 0 }).n;
+        for (let i = 0; i < 900 && (n < 8 || (ab[0] === 'R' && t1 < 90 && !evs.some(e => e.k === 'finduohit'))); i++) { if (at) t1++;
+          const fin = (W.stats[1].fin || { n: 0 }).n - n0, isFin = me.act && /^f/.test(me.act.key || ''), away = ab[0] === 'B' && !far && fin === 1 && (me.finQ || []).some(q => q.t != null) ? 170 : near; me.inv = 999; if (evs.some(e => e.k === 'finduo') && !at) at = 1;
+          if (!at && fin < 2 && !isFin) es.forEach((e, j) => { if (!e.held) Object.assign(e, { x: me.x + away + [0, 35, 20][j], y: me.y + [0, 80, -85][j], kx: 0, ky: 0, stun: 99 }); });
+          const s = R.toScreen(es[0].x, es[0].y); Input.mx = s.x; Input.my = s.y; Input.lmb = Input.down = !at && fin < 2; step();
+          if ((at || fin >= 2) && n < 8 && wait++ % (ab[0] === 'R' ? 4 : 2) === 0) { const s2 = R.toScreen(me.x + 40, me.y), k = cv.width / R.w; x.drawImage(cv, (s2.x - 170) * k, (s2.y - 130) * k, 340 * k, 218 * k, n * W1, row * H1, W1, H1); n++; }
+        }
+        log[ab] = evs.map(e => (e.k === 'finduohit' ? '中' : e.c)).join(''); row++;
+      }
+      return { img: out.toDataURL('image/png'), log };
+    }, rows[ch]);
+    fs.writeFileSync(path.join(OUT, `fin_duo_${ch}.png`), Buffer.from(o.img.split(',')[1], 'base64')); const L = o.log; ok(`雙色 ${ch}：六種接法都有演`, /^R中$/.test(L.RB) && /^R中$/.test(L.RY) && (ch === 'digger' || (L.BR === 'B' && L.BY === 'B')) && L.YR === 'Y' && L.YB === 'Y', JSON.stringify(L)); await p.close();
   }
 }
 // 每個收尾、連放、新牌各拍幾格，拼成一張長條：out/fin_fx_<角色>_<哪種>.png（只給人看，跑 finish_shot.mjs fx 或 fx=blade,great）

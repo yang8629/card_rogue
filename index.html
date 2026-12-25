@@ -323,6 +323,10 @@
   .qrail.prev::before { content: ''; position: absolute; inset: -3px; border: 1px dashed #ff8a3d; } .qrail.prev { background: color-mix(in srgb, var(--cc) 55%, #1c150f); }
   .qfin { position: absolute; right: -2px; top: 9px; height: 22px; display: flex; align-items: center; gap: 4px; padding: 0 6px 0 4px; background: #16100c; box-shadow: inset 0 0 0 2px var(--cc); white-space: nowrap; z-index: 2; } .qfin.new { box-shadow: inset 0 0 0 2px var(--cc), 0 0 0 2px #ff8a3d; }
   .qfin > .px:first-child { margin: -2px; clip-path: inset(2px); }   /* 收尾圖示 18×18：裁掉黑邊，不蓋到框 */
+  .duochip { padding: 0 4px; height: 16px; line-height: 16px; font-size: 12px; font-weight: 900; font-style: normal; color: #0a0705; background: var(--pc); }   /* 前一色帶過來的那一下 */
+  .qfin.dn .duochip { opacity: .5; } .qfin .duochip.new { outline: 1px dashed #ff8a3d; outline-offset: 1px; }
+  .qduo { position: absolute; left: -12px; top: -5px; z-index: 2; width: 18px; height: 16px; background: #0a0705; clip-path: polygon(0 0, 55% 0, 100% 50%, 55% 100%, 0 100%, 35% 50%); } .qduo::before { content: ''; position: absolute; inset: 1.5px 2px; background: var(--pc); clip-path: inherit; }   /* 前一串接到這一串 */
+  .fbc.duo { flex-wrap: wrap; align-content: center; } .fbc .dl { flex: none; width: 100%; margin: -3px 0 0 13px; font-size: 13px; line-height: 17px; color: #cbbeb3; } .fbc .dl b { font-weight: 900; color: var(--pc); } .fbc .dl b + b { color: var(--cc); } .fbc.up .dl { color: #ff8a3d; } .fbc.dn .dl.off { color: #9e9287; } .fgrid:has(.duo) { grid-auto-rows: 44px; } .fgrid:has(.duo) .fbc:not(.duo) { height: 28px; }
   .qfin:hover { box-shadow: inset 0 0 0 2px var(--cc), 0 0 0 2px #f3e6cc; }
   .qs.chain::after { content: ''; position: absolute; left: -4px; right: -4px; top: -4px; height: 136px; box-sizing: border-box; border: 2px solid #f3e6cc; pointer-events: none; }   /* 停在收尾牌子上：這一串的牌 */
   .qfin b { font-size: 13px; font-weight: 900; color: #f3e6cc; } .qfin.dn b { color: #9e9287; }
@@ -566,7 +570,7 @@
     .ov-bag.bmode { padding-top: 10px; padding-bottom: 6px; }
     .finrow .bcards { gap: 32px 10px; padding-bottom: 14px; }
     .finbox { margin-bottom: 8px; padding: 3px 12px; }
-    .fbc { font-size: 14px; } .ov-bag.bmode .hand-title { margin-bottom: 4px; }
+    .fbc { font-size: 14px; } .fgrid:has(.duo) { grid-auto-rows: 38px; } .fgrid:has(.duo) .fbc:not(.duo) { height: 22px; } .fgrid:has(.duo) + small { display: none; } .ov-bag.bmode .hand-title { margin-bottom: 4px; }
     .brow.bbag { padding: 4px 8px; }
     .relic-bar { margin-top: 0; padding: 0 6px; } .ov-bag.bmode > .info-slot { margin-top: 8px; }
     .finrow:has(.qs:nth-child(11)) .bcards { zoom: .8; } .finrow:has(.qs:nth-child(11)) .bc .nm { font-size: 18px; } .finrow:has(.qs:nth-child(11)) :is(.dmg, .trs, .bchip b, .val) { font-size: 15px; }   /* 11 招以上才縮：不然要三行 */
@@ -758,6 +762,7 @@
 <script src="js/finish_ui.js"></script>
 <script src="js/dash_fx.js"></script>
 <script src="js/finish_fx.js"></script>
+<script src="js/duo_fx.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

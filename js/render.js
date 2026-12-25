@@ -128,7 +128,7 @@ const Fx = {
   // 房間收尾的動畫還要演多久（怪死掉的爆開、王倒下、「清完了」的大字）：演完才算這間結束，選牌畫面才跳出來
   endT: 0,
   settled() { return this.endT <= 0; },   // 出招的動畫：[{ s 誰, key 招式代號, a 方向, x, y 出手的位置, t, dir 這一刀往哪邊揮 }]（一個人可以同時有好幾個：主刀＋飛出去的刀光）
-  reset() { this.flares = []; this.splats = []; this.waves = []; this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; FinUI.reset(); FinFx.reset(); Notice.reset(); Dash.reset(); PFX.reset(); Feel.reset(); },
+  reset() { this.flares = []; this.splats = []; this.waves = []; this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; FinUI.reset(); FinFx.reset(); DuoFx.reset(); Notice.reset(); Dash.reset(); PFX.reset(); Feel.reset(); },
   burst(x, y, n, color, sp, life, size) { for (let i = 0; i < n; i++) { const a = rand(0, 7), v = rand(sp * 0.3, sp); this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life, max: life, size: rand(size * 0.5, size), color }); } },
   // 跳出的字（傷害、提示）：一律跳出放大 → 往上飛 → 淡出（drawNums）；life＝留多久
   num(o) { o.max = o.life; o.y0 = o.y; this.nums.push(o); },
@@ -166,7 +166,7 @@ const Fx = {
   add(ev) { safe(null, () => this.play(ev)); },   // 特效出錯不能讓模擬那一步斷在一半
   play(ev) {
     if (!fxHere(ev) || (ev.k === 'finduo' && ev.s === Net.mySlot && !ev.local)) return;   // finduo：自己的已經馬上畫了，房主轉回來的不再演
-    for (const q of [FinUI, FinFx, Notice]) safe(null, () => q.add(ev));
+    for (const q of [FinUI, FinFx, DuoFx, Notice]) safe(null, () => q.add(ev));
     if (typeof Sfx !== 'undefined') Sfx.event(ev);
     const me = Net.mySlot, pl = s => playerBySlot(s);
     switch (ev.k) {
@@ -292,7 +292,7 @@ const SERIF_FONT = '"Noto Serif TC", "Songti TC", serif';   // 角色名、牌�
 // ---------- 畫一幀 ----------
 function renderFight(dt) {
   const main = R.ctx, me = playerBySlot(Net.mySlot);
-  PXC.frame(); for (const q of [Fx, PFX, Feel, FinUI, FinFx, Notice]) safe(null, () => q.update(dt));
+  PXC.frame(); for (const q of [Fx, PFX, Feel, FinUI, FinFx, DuoFx, Notice]) safe(null, () => q.update(dt));
   const pxs = R.pxs(), PX = CFG.VIEW.worldPx;
   R.Z = pxs * CFG.VIEW.worldPx;   // 鏡頭：至少看到 res／worldPx（1200×750）的範圍
   const T = CFG.VIEW.tilt, vw = R.w / R.Z, vh = R.h / (R.Z * T), fx = me ? me.x : A.w / 2, fy = me ? me.y : A.h / 2;
@@ -343,7 +343,7 @@ function renderFight(dt) {
   if (fightOn) for (const e of W.enemies.concat(W.boss && W.boss.hp > 0 ? [W.boss] : [])) safe(ctx, () => { const v = viewPos(e); ctx.save(); upright(ctx, v.x, v.y); drawEnemyStatus(ctx, e); ctx.restore(); });
   for (const d of W.dummies) if (near.some(r => r.id === d.room)) safe(ctx, () => { const v = R.ease.get('e' + d.id) || d; ctx.save(); upright(ctx, v.x, v.y); drawEnemyStatus(ctx, d); if (!Run.train) drawDpsPlate(ctx, d, v, me); ctx.restore(); });
   if (fightOn) safe(ctx, () => Notice.drawSelf(ctx, me));
-  for (const f of [() => FinUI.drawNames(ctx), () => FinFx.drawStars(ctx), () => drawNums(ctx), () => Notice.drawWords(ctx)]) safe(ctx, f);
+  for (const f of [() => DuoFx.draw(ctx, false), () => FinUI.drawNames(ctx), () => FinFx.drawStars(ctx), () => drawNums(ctx), () => Notice.drawWords(ctx)]) safe(ctx, f);
   ctx.restore();
   safe(ctx, () => drawHud(ctx, me));
 }
@@ -374,7 +374,7 @@ function drawMarks(ctx, fightOn, dt) {
   for (const z of W.zones || []) safe(ctx, () => drawZone(ctx, z));
   for (const q of W.pits || []) safe(ctx, () => drawPit(ctx, q));
   if (fightOn) safe(ctx, () => HardFx.ground(ctx, dt));
-  for (const f of [() => Notice.drawGround(ctx), () => FinFx.drawGlows(ctx), () => PFX.draw(ctx, 'ground')]) safe(ctx, f);
+  for (const f of [() => Notice.drawGround(ctx), () => FinFx.drawGlows(ctx), () => DuoFx.draw(ctx, true), () => PFX.draw(ctx, 'ground')]) safe(ctx, f);
   if (fightOn && W.boss && W.boss.hp > 0) safe(ctx, () => { const v = viewPos(W.boss); drawJetGround(ctx, W.boss, v); drawJetSpout(ctx, W.boss, v, true); });
   if (fightOn) safe(ctx, () => Feel.drawDust(ctx));
 }

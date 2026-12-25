@@ -34,12 +34,13 @@ const FinUI = {
       let rail = '<div class="qrail none"></div>';
       if (S && S.n >= min) {
         const w = O[c.u], next = S.r.us[S.i + 1], old = !rw2 || S.last ? true : w && w.r.us[w.i + 1] === next, had = w && w.n >= min, q = rows.find(x => x.b && x.b.us[0] === S.r.us[0]);
-        const fin = S.last ? `<span class="qfin${q.ok > 0 ? ' new' : q.ok < 0 ? ' dn' : ''}" data-us="${S.r.us.join()}" data-info="${esc(this.finInfo(S.r, ms))}">${finImg(S.r.c)}<b>${finName(S.r.c, finCh())}</b><b>${finTox(S.r.c) ? '毒' : q.db}</b></span>` : '';
-        rail = `<div class="qrail${S.rep ? ' rep' : ''}${S.last ? ' end' : row ? '' : ' wrap'}${rw2 && (!old || !had) ? ' prev' : ''}" style="--cc:${F.col}">${fin}</div>`;
+        const dc = S.last && q.duo ? `<em class="duochip${rw2 && !q.duoA ? ' new' : ''}" style="--pc:${FIN_COLS[q.duo.c].col}">${DUO[q.duo.c].w(finCh())}</em>` : '', aft = dc && DUO[q.duo.c].after;
+        const fin = S.last ? `<span class="qfin${q.ok > 0 ? ' new' : q.ok < 0 ? ' dn' : ''}" data-us="${S.r.us.join()}" data-info="${esc(this.finInfo(S.r, ms))}">${aft ? '' : dc}${finImg(S.r.c)}<b>${finName(S.r.c, finCh())}</b><b>${finTox(S.r.c) ? '毒' : q.db}</b>${aft ? dc : ''}</span>` : '';
+        rail = `<div class="qrail${S.rep ? ' rep' : ''}${S.last ? ' end' : row ? '' : ' wrap'}${rw2 && (!old || !had) ? ' prev' : ''}" style="--cc:${F.col}">${S.i === 0 && q.duo ? `<i class="qduo" style="--pc:${FIN_COLS[q.duo.c].col}"></i>` : ''}${fin}</div>`;
       } else if (S) rail = `<div class="qrail one${rw2 && O[c.u] && O[c.u].n >= min ? ' lost' : ''}" style="--cc:${F.col}"></div>`;
       const T = !S && thru(i); if (T) rail = `<div class="qrail thru${row ? '' : ' wrap'}" style="--cc:${T.col}"></div>`;
       const k = AA[i], pv = rw2 && k && was[c.u] !== k ? ' aaprev' : '', inf = k ? ` data-info="${esc(this.aaInfo(k))}"` : '', aa = k ? `<span class="aatag${pv}"${inf}>${AA_NAME[k]}</span>${i % per ? `<span class="aaclasp${pv}"${inf}>${AA_CLASP}</span>` : ''}` : '';
-      const cut = row && S && N[nx.m.u] && S.r !== N[nx.m.u].r ? '<i class="qcut"></i>' : '';
+      const dn = nx && N[nx.m.u], cut = row && S && dn && S.r !== dn.r && !(dn.n >= min && duoOf(dn.r.us, ms)) ? '<i class="qcut"></i>' : '';
       return `<div class="qs${rw2 && c.u === u ? ' dim' : ''}">${BoostUI.cardHTML(c, 'left', RoomUI.pickMode)}${rail}${cut}${aa}</div>`;
     };
     box.innerHTML = G.map(cell).join('');
@@ -50,7 +51,8 @@ const FinUI = {
   boxRows(rw, rw2) {
     const min = CFG.FINISH.min, get = R => { const L = R.left.filter(c => !isBoost(c)), G = finGroups(R.left); return finChains(L).map(r => ({ r, d: r.n >= min && !finTox(r.c) ? finAbout(r.us, r.c, L) : 0, bs: ((G.find(g => g.m && g.m.u === r.us[r.us.length - 1]) || {}).b || []) })); };
     const A = get(rw), B = rw2 ? get(rw2) : A, used = new Set(), out = [], none = { r: null, d: 0, bs: [] };
-    const add = (a, b) => { const na = a.r ? a.r.n : 0, nb = b.r ? b.r.n : 0; if (Math.max(na, nb) < min) return; const v = (nb >= min) - (na >= min) || b.d - a.d || nb - na || (b.bs.length - a.bs.length); out.push({ c: (a.r || b.r).c, a: a.r, b: b.r, na, nb, da: a.d, db: b.d, bs: (nb >= min ? b : a).bs, newB: b.bs.filter(x => !a.bs.some(y => y.u === x.u)), ok: rw2 ? Math.sign(v) : 0 }); };
+    const duo = (x, L) => x.r && x.r.n >= min ? duoOf(x.r.us, L.left.filter(c => !isBoost(c))) : null, hit = (d, L) => (d && d.c === 'R' && !finTox(d.c) && finCh() !== 'alch' ? Math.round(finAbout(d.us, d.c, L.left.filter(c => !isBoost(c))) * CFG.FINISH.duo.part) : 0);
+    const add = (a, b) => { const na = a.r ? a.r.n : 0, nb = b.r ? b.r.n : 0; if (Math.max(na, nb) < min) return; const v = (nb >= min) - (na >= min) || b.d - a.d || nb - na || (b.bs.length - a.bs.length) || !!duo(b, rw2 || rw) - !!duo(a, rw); const uA = duo(a, rw), uB = duo(b, rw2 || rw); out.push({ duo: uB, duoA: uA, duoD: hit(uB, rw2 || rw), c: (a.r || b.r).c, a: a.r, b: b.r, na, nb, da: a.d, db: b.d, bs: (nb >= min ? b : a).bs, newB: b.bs.filter(x => !a.bs.some(y => y.u === x.u)), ok: rw2 ? Math.sign(v) : 0 }); };
     for (const a of A) { let best = null, n = 0; for (const b of B) { const k = b.r.c === a.r.c && !used.has(b) ? b.r.us.filter(u => a.r.us.includes(u)).length : 0; if (k > n) { n = k; best = b; } } if (best) used.add(best); add(a, best || none); }
     for (const b of B) if (!used.has(b)) add(none, b);
     return out;
@@ -62,13 +64,14 @@ const FinUI = {
       const F = FIN_COLS[q.c], ch = q.ok !== 0, tox = finTox(q.c), n = ch && q.na !== q.nb ? `${q.na}→${q.nb}` : q.nb;
       const hurt = q.nb < min ? `沒有${finName(q.c, finCh())}了` : tox ? `${finName(q.c, finCh())} 整串的毒` : `${finName(q.c, finCh())} ${ch && q.da && q.da !== q.db ? `${q.da}→${q.db}` : `約 ${q.db}`}`;
       const bs = q.nb >= min && q.bs.length ? `<i>＋</i>${q.bs.map(b => `<img class="px bi${ch && q.newB.some(x => x.u === b.u) ? ' new' : ''}" src="${boostIconURL(b.id)}" alt="">`).join('')}` : '';
-      return `<div class="fbc${q.ok > 0 ? ' up' : q.ok < 0 ? ' dn' : ''}" style="--cc:${F.col}"${q.b && q.nb >= min ? ` data-us="${q.b.us.join()}" data-info="${esc(this.finInfo(q.b, ms))}"` : ''}>${F.cn}串 ${n} 招${ch ? '　' : ' → '}${hurt}${bs}</div>`;
+      const D = q.duo || (q.nb >= min && q.duoA), say = D ? `<span class="dl${q.duo ? '' : ' off'}" style="--pc:${FIN_COLS[D.c].col}">${q.duo ? `<b>${FIN_COLS[D.c].cn}</b>接<b>${F.cn}</b>：${duoSay(D.c, q.c, finCh())}${q.duoD ? `，約 ${q.duoD}` : ''}` : `沒接在${FIN_COLS[D.c].cn}串後面，不會${DUO[D.c].w(finCh())}了`}</span>` : '';
+      return `<div class="fbc${say ? ' duo' : ''}${q.ok > 0 ? ' up' : q.ok < 0 ? ' dn' : ''}" style="--cc:${F.col}"${q.b && q.nb >= min ? ` data-us="${q.b.us.join()}" data-info="${esc(this.finInfo(q.b, ms))}"` : ''}>${F.cn}串 ${n} 招${ch ? '　' : ' → '}${hurt}${bs}${say}</div>`;
     }).join('') || '<div class="fbc none">還沒有串</div>'}</div><small><span>同色連 ${min} 招以上，打完多放一招收尾</span><span>同一招不重複計算</span></small>`;
   },
   // 停在收尾牌子上寫的：做什麼、多痛、再接一張變多少。ms＝這排招式
   finInfo(r, ms) {
-    const F = FIN_COLS[r.c], n = r.n, m = r.us.length, kit = (FIN_KIT[finCh()] || {})[r.c], a = finShow(n, r.c), b = finShow(n + 1, r.c);
-    return infoHTML(`收尾・${finName(r.c, finCh())}`, `${F.cn}串`, `<li>打完這串${F.cn}，自動多放一招${kit ? `：${esc(kit.text)}` : ''}</li>${finTox(r.c) ? '' : `<li>傷害＝這 ${m} 張打出來的加起來 × ${pctT(a)}</li><li>${b > a ? `再多 1 招${F.cn} → ${pctT(b)}` : `${CFG.FINISH.min + F.pct.length - 1} 招以上，比例到頂了`}</li>`}`);
+    const F = FIN_COLS[r.c], n = r.n, m = r.us.length, kit = (FIN_KIT[finCh()] || {})[r.c], P = duoOf(r.us, ms), a = finShow(n, r.c), b = finShow(n + 1, r.c);
+    return infoHTML(`收尾・${finName(r.c, finCh())}`, `${F.cn}串`, `<li>打完這串${F.cn}，自動多放一招${kit ? `：${esc(kit.text)}` : ''}</li>${finTox(r.c) ? '' : `<li>傷害＝這 ${m} 張打出來的加起來 × ${pctT(a)}</li><li>${b > a ? `再多 1 招${F.cn} → ${pctT(b)}` : `${CFG.FINISH.min + F.pct.length - 1} 招以上，比例到頂了`}</li>`}${P ? `<li>前一串${FIN_COLS[P.c].cn}的收尾有放出來：${duoSay(P.c, r.c, finCh())}${P.c === 'R' ? `（前一個收尾的 ${pctT(CFG.FINISH.duo.part)}）` : ''}</li>` : ''}`);
   },
   // 停在「多一下」「大招」標籤、扣環上寫的
   aaInfo(k) {
@@ -121,7 +124,7 @@ const FinUI = {
     if (ev.k !== 'act') return;
     const m = FIN_KEY.exec(ev.key), S = m && m[3] == null && !m[7] && finSpot(ev.s, +m[1]);
     const o = !S && ev.k === 'act' && playerBySlot(ev.s), d = o && !/\.p/.test(ev.key) && moveDef(o, ev.key); if (d && d.aa === 2) this.names.push({ s: ev.s, aa: 1, t: 0 });   // 連放第 3 張
-    if (S) { this.names.push({ s: ev.s, c: S.run.c, t: 0 }); if (ev.s === Net.mySlot) this.brk = null; }
+    if (S) { this.names.push(DuoFx.tag({ s: ev.s, c: S.run.c, t: 0 })); if (ev.s === Net.mySlot) this.brk = null; }
   },
   update(dt) {
     for (const n of this.names) n.t += dt; this.names = this.names.filter(n => n.t < (n.aa ? 0.5 : 0.6));
@@ -138,7 +141,8 @@ const FinUI = {
     const G = 1 / CFG.VIEW.worldPx, at = L => [x + 40, y + 13 * G, L], B = this.brk;
     if (B) { wordLine(ctx, ...at([{ t: `斷了・${B.why}`, h: 10, c: '#9e9287' }]), Math.max(0, 1 - B.t / 0.7), 1); return; }
     const S = this.state(me, first); if (!S) return; const F = FIN_COLS[S.c];
-    wordLine(ctx, ...at([S.last ? { t: '這張打完', h: 10, c: '#f3e6cc' } : { t: `再 ${S.left} 招`, h: 10, c: '#cbbeb3' }, { t: `放${finName(S.c, me.char)}`, h: 10, c: F.col }]), 1, 1);
+    const D = me.finPrev && me.finPrev !== S.c && DUO[me.finPrev], W1 = D && [{ t: D.w(me.char), h: 10, c: INK, bg: FIN_COLS[me.finPrev].col }], go = { t: `放${finName(S.c, me.char)}`, h: 10, c: F.col };   // 前一串帶過來的：前一色的小牌子，照先後放在「放衝」的前面或後面
+    wordLine(ctx, ...at([S.last ? { t: '這張打完', h: 10, c: '#f3e6cc' } : { t: `再 ${S.left} 招`, h: 10, c: '#cbbeb3' }, ...(D && !D.after ? W1 : []), go, ...(D && D.after ? W1 : [])]), 1, 1);
   },
   // 下一招小圖上緣的骨白小標籤（連放的第 2、3 張）
   aaChip(ctx, x, y, t) {
@@ -155,7 +159,7 @@ const FinUI = {
       ctx.save(); upright(ctx, v.x, v.y); ctx.globalAlpha = (x < 0.5 ? 1 : 2 - 2 * x) * (mate ? 0.6 : 1); ctx.translate(v.x, v.y - ((n.up || 56) + 10 * x) * G); ctx.lineJoin = 'round'; ctx.textBaseline = 'middle'; ctx.strokeStyle = INK; ctx.lineWidth = 2 * G;
       const word = (t, f, a, tx, ty, c) => { ctx.font = f; ctx.textAlign = a; ctx.strokeText(t, tx, ty); ctx.fillStyle = c; ctx.fillText(t, tx, ty); };
       if (n.aa) word(AA_NAME[2], `900 ${11 * k * G}px ${SERIF_FONT}`, 'center', 0, 0, '#f3e6cc');
-      else word(finName(n.c, p.char), `900 ${15 * k * G}px ${SERIF_FONT}`, 'center', 0, 0, F.col);
+      else { word(finName(n.c, p.char), `900 ${15 * k * G}px ${SERIF_FONT}`, 'center', 0, 0, F.col); const D = DUO[n.duo]; if (D) word(D.w(p.char), `900 ${11 * k * G}px ${SERIF_FONT}`, D.after ? 'left' : 'right', (D.after ? 11 : -11) * k * G, G, FIN_COLS[n.duo].col); }
       ctx.restore();
     }
     ctx.globalAlpha = 1; ctx.textBaseline = 'alphabetic';

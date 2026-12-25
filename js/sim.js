@@ -93,7 +93,7 @@ function hitEnemy(e, base, slot, mods = {}) {
     if (e.dummy) dummyHit(e, slot, dmg, mods.from, mods.fin && 'fin');
     else if (vul > 1 && slot && e.vulnBy && e.vulnBy !== slot && W.stats[e.vulnBy]) W.stats[e.vulnBy].assist += dmg - dmg / vul;
     if (str && !e.dummy && P.strBy && P.strBy !== slot && W.stats[P.strBy]) W.stats[P.strBy].assist += str * S.str.per * vul;
-    emitFx({ k: 'num', id: e.id, x: Math.round(e.x + rand(-10, 10)), y: Math.round(e.y - e.r), v: Math.round(shown), c: vul > 1 ? '#ffb14a' : '#ffffff', big: mods.heavy || mods.big ? 1 : 0, g: mods.grp ? 1 : 0, cr: gap ? 1 : 0, fin: mods.fin, fl: mods.fin === 'R' || mods.finLast ? 1 : undefined });   // g：黃的一組（畫面合成一個數字、加底線）；fin 哪色的收尾、fl 砸或衝的最後一隻（數字再大一級）
+    emitFx({ k: 'num', id: e.id, x: Math.round(e.x + rand(-10, 10)), y: Math.round(e.y - e.r), v: Math.round(shown), c: vul > 1 ? '#ffb14a' : '#ffffff', big: mods.heavy || mods.big ? 1 : 0, g: mods.grp ? 1 : 0, cr: gap ? 1 : 0, fin: mods.fin || mods.duo, fl: mods.fin === 'R' || mods.finLast ? 1 : undefined });   // g：黃的一組（畫面合成一個數字、加底線）；fin 哪色的收尾、fl 砸或衝的最後一隻（數字再大一級）
   }
   if (mods.release && !mods.shared && RELEASE[mods.release].has(e)) RELEASE[mods.release].go(e, dmg, slot);
   if (mods.vuln) { e.vuln = Math.max(e.vuln, mods.vuln); e.vulnBy = slot; if (st) st.status.vuln++; }
@@ -1189,7 +1189,7 @@ function stepLater(p, dt) {
     if (!def) continue;
     if (L.on != null) { const e = enemyById(L.on); if (e) { const v = W.viewPos(e); L.o = finAt(p, { x: v.x, y: v.y }); } }
     const ids = cardHit(p, L.key, def, L.a, false, 0, hitMore(def, L.f, L.o), L.o); boostHit(p, L.key, def, L.a, ids, L.mv, L.o);
-    if (def.duo && ids.length) emitLocal({ k: 'finduohit', s: p.slot, x: Math.round(L.o.x), y: Math.round(L.o.y), n: def.len });
+    if (def.duo && ids.length) emitLocal({ k: 'finduohit', s: p.slot, x: Math.round(L.o.x), y: Math.round(L.o.y), n: def.len, ids });
     if (!L.q) emitLocal({ k: 'act', s: p.slot, key: L.key, a: +L.a.toFixed(2), x: Math.round((L.o || p).x), y: Math.round((L.o || p).y), col: 0 });
   }
   p.later = p.later.filter(L => !L.done);
