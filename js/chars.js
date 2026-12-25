@@ -17,7 +17,7 @@ const CHARS = {
     role: '近戰雙短刀，出手快。帶電連鎖',
     start: ['dagger', 'zap'], basic: 'dagger',   // basic：基本牌，不當獎勵、不賣
     pool: ['dagger', 'zap', 'flurry', 'storm', 'thrust', 'whirl', 'toss', 'upper', 'stepcut', 'double', 'parry', 'arcslash', 'relay', 'pounce', 'swat', 'loadcut', 'chasecut'],
-    rmb: { kind: 'dashslash', name: '突進斬', grow: ['dist', 'width'], cd: 5, dist: 250, dur: 0.16, dmg: 26, width: 46, shock: 2, back: 3 },
+    rmb: { kind: 'dashslash', name: '突進斬', dz: 40, grow: ['dist', 'width'], cd: 5, dist: 250, dur: 0.16, dmg: 26, width: 46, shock: 2, back: 3 },
     rmbText: r => `突進 ${r.dist}・傷害 ${r.dmg}・帶電 ${r.shock} 秒・無敵；打中後 ${r.back} 秒內再按衝回原地・冷卻 ${r.cd} 秒`,
     passive: { rush: [1.5, 1.3], text: () => '衝刺後 1.5 秒出招 +30%' },
   },
@@ -27,7 +27,7 @@ const CHARS = {
     start: ['vial', 'knife'], basic: 'vial',
     pool: ['vial', 'bigvial', 'knife', 'fog', 'primer', 'thickvial', 'dart', 'signal', 'toxmine', 'pullvial', 'plague', 'chaseknife'],
     // 引爆以自己為中心：遠程佈毒、近身收割（不能一直躲在遠處）
-    rmb: { kind: 'detonate', name: '引爆', cd: 7, r: 190, per: 4 },
+    rmb: { kind: 'detonate', name: '引爆', dz: 50, cd: 7, r: 190, per: 4 },
     rmbText: r => `引爆自己周圍 ${r.r} 內的毒，每層 ${r.per} 傷害・冷卻 ${r.cd} 秒`,
     passive: { cdMul: 0.9, text: () => '右鍵冷卻 −10%' },
   },
@@ -36,7 +36,7 @@ const CHARS = {
     role: '近戰，血最多。右鍵衝撞，撞牆暈眩',
     start: ['bash', 'shove'], basic: 'bash',
     pool: ['bash', 'shove', 'charge', 'spinshield', 'wall', 'crush', 'call', 'shieldup', 'maul', 'wrath', 'rift', 'loadbash', 'chasebash'],
-    rmb: { kind: 'ram', name: '衝撞', grow: ['dist', 'quakeR'], cd: 6, dist: 300, dur: 0.34, dmg: 10, kb: 1500, push: 1, ignoreShield: 1, wallDmg: 30, wallStun: 1.5, quakeR: 140, quakeDmg: 20, quakeStun: 1 },
+    rmb: { kind: 'ram', name: '衝撞', dz: 175, grow: ['dist', 'quakeR'], cd: 6, dist: 300, dur: 0.34, dmg: 10, kb: 1500, push: 1, ignoreShield: 1, wallDmg: 30, wallStun: 1.5, quakeR: 140, quakeDmg: 20, quakeStun: 1 },
     rmbText: r => `舉盾衝 ${r.dist}，推怪 ${r.dmg} 傷害；怪撞牆 ${r.wallDmg} 傷害、暈 ${r.wallStun} 秒，王直接受 ${r.wallDmg}；自己撞牆震一圈 ${r.quakeR}・傷害 ${r.quakeDmg}・暈 ${r.quakeStun} 秒，墓碑撞碎・冷卻 ${r.cd} 秒`,
     passive: { hurtMul: 0.9, text: () => '受傷 −10%・盾擋正面子彈' },
   },
@@ -47,7 +47,7 @@ const CHARS = {
     start: ['shot', 'aimshot'], basic: 'shot',
     pool: ['shot', 'aimshot', 'scatter', 'backshot', 'twinshot', 'pinshot', 'relayshot', 'bowcharge', 'quickdraw', 'nockcard', 'volley', 'frost', 'icicle', 'icebloom', 'frostring', 'icebreak', 'loadshot', 'chaseshot'],
     // 滾完的箭只加推力和粗細、不加穿盾：遠程不能靠翻滾變成又安全又痛
-    rmb: { kind: 'roll', name: '翻滾', grow: ['dist', 'big'], cd: 4, dist: 130, dur: 0.2, keep: 3, big: 1.8, kb: 240, kbStun: 0.4 },
+    rmb: { kind: 'roll', name: '翻滾', dz: 25, grow: ['dist', 'big'], cd: 4, dist: 130, dur: 0.2, keep: 3, big: 1.8, kb: 240, kbStun: 0.4 },
     rmbText: r => `翻滾 ${r.dist}・無敵；${r.keep} 秒內下一箭粗 ${r.big} 倍、擊退・冷卻 ${r.cd} 秒`,
     passive: { noSlow: 1, text: () => '出招不減速' },
   },
@@ -67,7 +67,7 @@ const CHARS = {
     role: '近戰大劍，範圍大、出手慢。存連擊、蓄力重擊',
     start: ['slash', 'bigcharge'], basic: 'slash',
     pool: ['slash', 'heavy', 'tricut', 'bigcharge', 'allin', 'quake', 'gload', 'gchase', 'gleap', 'gspin'],
-    rmb: { kind: 'leap', name: '跳劈', grow: ['dist', 'quakeR'], cd: 6, dist: 260, dur: 0.42, quakeR: 110, quakeDmg: 24, quakeStun: 1 },
+    rmb: { kind: 'leap', name: '跳劈', dz: 175, grow: ['dist', 'quakeR'], cd: 6, dist: 260, dur: 0.42, quakeR: 110, quakeDmg: 24, quakeStun: 1 },
     rmbText: r => `跳到準星，最遠 ${Math.round(r.dist)}・無敵；落地震一圈 ${Math.round(r.quakeR)}・傷害 ${r.quakeDmg}・暈 ${r.quakeStun} 秒・冷卻 ${r.cd} 秒`,
     passive: { chargeHurt: 0.7, text: () => '蓄力時受傷 −30%' },
   },
@@ -78,7 +78,7 @@ const CHARS = {
     start: ['dig', 'spade'], basic: 'dig',
     pool: ['dig', 'spade', 'dirt', 'stomp', 'trench', 'dspade', 'swing', 'smash', 'pitdig', 'pitline', 'lspade', 'cspade'],
     // hold 卡幾秒、reach 鏟得到多遠；拋出去：kb 推多大力、wallDmg／wallStun 撞到牆或別隻（兩隻都痛）；pryDmg 插在王身上再按右鍵撬一下、pinR 離王多遠就拔出來
-    rmb: { kind: 'scoop', name: '鏟起', grow: ['hold', 'reach'], cd: 6, reach: 60, hold: 3, dmg: 8, kb: 1300, wallDmg: 30, wallStun: 1.2, pryDmg: 50, pinR: 150 },
+    rmb: { kind: 'scoop', name: '鏟起', dz: 225, grow: ['hold', 'reach'], cd: 6, reach: 60, hold: 3, dmg: 8, kb: 1300, wallDmg: 30, wallStun: 1.2, pryDmg: 50, pinR: 150 },
     rmbText: r => `鏟起面前 ${Math.round(r.reach)} 內一隻怪，最多 ${+r.hold.toFixed(1)} 秒：擋子彈、左鍵必中；再按拋向準星，撞牆撞怪兩邊 ${r.wallDmg} 傷害、暈 ${r.wallStun} 秒。王：鏟子插上，左鍵必中、再按撬 ${r.pryDmg}，離開 ${r.pinR} 拔出・冷卻 ${r.cd} 秒`,
     passive: { holdHurt: 0.75, text: () => '鏟上有怪時受傷 −25%' },
   },
@@ -111,7 +111,7 @@ const RMB_UPS = {
   shockwave: { ch: 'great', name: '震波', text: () => `跳劈範圍 ×${UPS_K.wide}`, mod(r) { r.quakeR = Math.round(r.quakeR * UPS_K.wide); } },
   flingchain: { ch: 'digger', name: '連拋', text: () => '拋出去的怪撞死了，右鍵馬上好', mod(r) { r.chainUp = 1; } },
   knockon: { ch: 'digger', name: '撞飛', text: () => '被拋中的怪也一起飛出去', mod(r) { r.pushUp = 1; } },
-  flip: { ch: 'digger', name: '撬翻', text: () => `撬王時王停住 ${CFG.BOOST.flipT} 秒，每 ${CFG.BOOST.flipCd} 秒一次`, mod(r) { r.flipUp = 1; } },
+  flip: { ch: 'digger', name: '撬翻', text: () => `撬精英時停住 ${CFG.BOOST.flipT} 秒，每 ${CFG.BOOST.flipCd} 秒一次`, mod(r) { r.flipUp = 1; } },
   walkpray: { ch: 'medic', name: '邊走邊禱', text: () => '祈禱時可走', mod(r) { r.lock = 0; } },
 };
 const UPS_K = { wideShock: 2, roar: { r: 240, str: 2, armor: 8, taunt: 3 }, heavyMul: 2, heavyStun: 1, again: 1, splitA: 0.22, pinStun: 1.2, wide: 1.5, blastKb: 420, haloArmor: 4 };

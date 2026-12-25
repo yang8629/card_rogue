@@ -46,15 +46,15 @@ for (const ch of G.CHAR_IDS) {
   const rows = ids.map(id => {
     const s = stat(id), t = s.cancel + s.cd + (s.hold ? K.holdT : 0), one = s.hit * (s.hold ? HOLD : 1) + s.dot;
     const tp = (s.c.tr || []).reduce((a, x) => a + (PRICE[x] ?? 0), 0) + (MODEP[s.c.mode] || 0) + statP(s.c) + (OWN[id] || 0);
-    return { s, id, name: s.c.name, t, dps: one / t, eff: s.grp / t, tp };
+    return { s, id, name: s.c.name, t, dps: one / t, eff: s.grp / t, tp, dz: s.c.dz / t };
   });
   const b = rows.find(r => r.id === C.basic);
-  for (const r of rows) r.v = Math.round(r.eff / b.eff * 100 * (MELEE_ON_RANGED.includes(r.id) ? 0.5 : 1) + r.tp - b.tp);
+  for (const r of rows) r.v = Math.round(r.eff / b.eff * 100 * (MELEE_ON_RANGED.includes(r.id) ? 0.5 : 1) + r.tp - b.tp + (r.dz - b.dz) / 5);   // 王的暈條：每秒比基本牌多 5 點＝＋1%
   console.log(`\n== ${C.name}（${ch}）基本 ${b.name}：每秒 ${b.dps.toFixed(0)}、打到 ${(b.eff / b.dps).toFixed(2)} 隻`);
   for (const r of rows.sort((x, y) => y.v - x.v)) {
     const basic = r === b, lo = r.s.hold ? STD.holdLo : STD.lo;
     const sv = basic ? '' : flag(r.v > STD.hi, r.v < lo);
-    console.log(`  ${r.name}${basic ? '（基本）' : ''} ${r.v}%${sv}` + (V ? `　（傷 ${r.s.hit}${r.s.dot ? '＋毒' + r.s.dot : ''}、秒 ${r.t.toFixed(2)}、單體每秒 ${r.dps.toFixed(0)}、隻 ${(r.eff / r.dps).toFixed(2)}、價錢 ${r.tp}）` : ''));
+    console.log(`  ${r.name}${basic ? '（基本）' : ''} ${r.v}%${sv}　暈 ${r.s.c.dz}（每秒 ${r.dz.toFixed(0)}）` + (V ? `　（傷 ${r.s.hit}${r.s.dot ? '＋毒' + r.s.dot : ''}、秒 ${r.t.toFixed(2)}、單體每秒 ${r.dps.toFixed(0)}、隻 ${(r.eff / r.dps).toFixed(2)}、價錢 ${r.tp}）` : ''));
   }
   // ---- 整副牌打一輪（遊戲的 deckLap） ----
   const st = lap(ch);

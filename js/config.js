@@ -33,8 +33,11 @@ const CFG = {
   },
   HIT: { unit: 15, boss: { big: 2, rain: 1.6, spike: 1.5, shot: 1 } },   // 王打人分格：一格 unit，每招幾格（bossHit 取整數、捨去）
   CRIT: { mul: 1.25, stunMin: 0.3 },   // 爆擊：怪在破綻中（gapOf）每一下的倍率，乘在最後；stunMin：一開始就暈不到這麼久的不算破綻（斬每下暈 0.15 秒，會一直閃）
+  // 王的暈條（sim.js bossDaze）：打中王漲多少看牌的 dz、收尾 fin（[2 招, 3 招以上]）、雙色再砸 duo、右鍵 CHARS.rmb.dz；again 再一次多的那下算幾成
+  //   滿 first × n[人數－1] 倒下 down 秒，之後每次 ×grow
+  DAZE: { first: 1000, n: [1, 1.8, 2.6, 3.4], grow: 1.5, down: 2.5, fin: [120, 200], duo: 40, again: 0.5 },
   // 站穩（只有精英，sim.js stagger）：被玩家弄暈一次後，暈的時間＋keep 秒內不會再暈，擊退力道 ×kb；短於 min 秒的暈對精英不算；show：擋掉多大力的擊退記號才閃（斬的 45 這種小推不閃）
-  // 甲：第 from 層（0 起算）以後的怪、所有精英、第 from 層以後的王出來時帶著血量 part 的甲。有甲時暈不了、推不動、拉不動，傷害先扣甲；會暈、會推的招打甲 ×breakMul；打破暈 stun 秒，不會再長回來
+  // 甲：第 from 層（0 起算）以後的怪、所有精英出來時帶著血量 part 的甲。有甲時暈不了、推不動、拉不動，傷害先扣甲；會暈、會推的招打甲 ×breakMul；打破暈 stun 秒，不會再長回來
   ARMOR: { from: 1, part: 0.4, breakMul: 2, stun: 2 },
   // 怪的走位：lead 瞄玩家幾秒後會走到的地方；ring 近戰小怪先站到離身體多遠再貼上去、ringT 繞太久就直接上；
   //   hop 玩家蓄力或下一張出手 ≥ slow 秒時，near 內的近戰小怪有 odds 的機率往後跳 dist（花 t 秒）
@@ -56,7 +59,7 @@ const CFG = {
   //   rmbMul：照角色的右鍵傷害倍率，沒寫的 ×1（掘墓人單人量到右鍵只佔傷害 8%，右鍵流排不出來；守墓騎士本來就佔 30%）
   //   burst：掘墓人以外的右鍵，右鍵結束的地方（衝完、撞完、跳完、滾完；引爆、祈禱在自己腳下）照右鍵排的強化炸：r 範圍、dmg 每種右鍵一下多少（再一次、裂地、擊飛照它算）；沒寫的右鍵（鏟起）不炸
   //   est：deckLap 估強化值多少（變大每 +100% 範圍當多打 60%、吸引每 100 當多打 40%、擊飛撞到兩隻當 1.5 倍；只拿來比排法）
-  //   右鍵（sim.js rmbSmash）：landR 落地打一圈的基本半徑（變大、裂地照它放大）、hop 再一次每次彈起多久、rmbFly 有擊飛時拋的力道倍率、landPullT 落地吸引幾秒吸完、flipT／flipCd 撬翻王停多久、幾秒一次
+  //   右鍵（sim.js rmbSmash）：landR 落地打一圈的基本半徑（變大、裂地照它放大）、hop 再一次每次彈起多久、rmbFly 有擊飛時拋的力道倍率、landPullT 落地吸引幾秒吸完、flipT／flipCd 撬翻精英停多久、幾秒一次
   BOOST: { cells: 3, eat: 3, eatRmb: 6, again: 0.5, rmbMul: { digger: 2 }, quakeT: 0.4, gap: 0.25, pullT: 0.8, flyV: 900, flyStun: 0.4, slamStun: 0.6, landR: 35, hop: 0.25, rmbFly: 1.4, landPullT: 0.15, flipT: 1, flipCd: 8, est: { big: 0.6, pull: 0.004, fly: 1.5 },
     burst: { r: 60, dmg: { dashslash: 26, ram: 20, leap: 24, roll: 20, repair: 16, detonate: 20 } } },
   // 同色連成一串、打完放收尾（js/finish.js）：min 幾張算一串（收尾的比例每色一行，在 finish.js FIN_COLS 的 pct：這串每一下打中最痛那隻的傷害加總 × 它）

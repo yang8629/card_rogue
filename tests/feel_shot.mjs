@@ -86,10 +86,11 @@ if (!(extra.推 && extra.推[0] === 1 && extra.推幾幀 <= 5)) bad.push('畫面
 await open('boss');
 await ev(() => { clear(); const b = window.__e = W.boss; Object.assign(b, { x: c.x + 130, y: c.y, m: null, cd: 99, a: Math.PI }); step(20); Object.assign(b, { x: c.x + 130, y: c.y }); step(20); });
 await cell('蟲母', '站著', o => !o.sink, 260);
-await ev(() => { __e.stopT = CFG.BOOST.flipT; emitFx({ k: 'stop', x: Math.round(__e.x), y: Math.round(__e.y) }); step(2); }); await cell('蟲母', '翻倒 0.03 秒', o => o.sink === 3 && o.dust === 8, 260);
-await ev(() => step(10)); await cell('蟲母', '翻倒 0.2 秒', o => o.sink === 1 && !o.eye, 260);
-await ev(() => until(() => Feel.bossPose(__e).sink === 2)); await cell('蟲母', '喘（沉下去）', o => o.sink === 2, 260);
-await ev(() => until(() => !Feel.bossPose(__e).down)); await cell('蟲母', '起來', o => !o.sink && o.eye === 2, 260);
+await ev(() => { __e.dz = __e.dzMax * 0.85; step(20); }); await cell('蟲母', '暈條八成：搖晃', o => o.eye === 1, 260);
+await ev(() => { bossDaze(__e, __e.dzMax, 1, 'c'); step(2); }); await cell('蟲母', '暈條滿了：往後仰', o => !o.eye, 260);
+await ev(() => step(40)); await cell('蟲母', '倒在地上', o => !o.eye, 260);
+await ev(() => until(() => Feel.bossPose(__e).eye === 2, 200)); await cell('蟲母', '爬起來', o => o.eye === 2, 260);
+await ev(() => { until(() => !(__e.stun > 0), 200); __e.cd = 99; step(20); });
 await ev(() => { Feel.hit(__e, 0, true); step(6); }); await cell('蟲母', '被重擊的碎屑', o => o.bits === 12, 260);
 
 for (const [g, list] of Object.entries(cells)) {

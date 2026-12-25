@@ -1027,16 +1027,14 @@ function eliteRoom(team = ['blade']) {
   ok('重招才算：輕的不算、震地排到就算、蓄力要按住才算', !light && a > 0 && !b && q.brew > a, JSON.stringify([light, a, b, q.brew]));
 }
 {
-  // 王第三段：血 30%，一招打完馬上接下一招、兩招休息一次；第 2 層的王有甲，打破停 2 秒
+  // 王第三段：血 30%，一招打完馬上接下一招、兩招休息一次；王沒有甲
   const lab = floor => { const S = start(), { G, W, Run } = S; Run.floor = floor; goto(G, 'boss'); step(G, 1.5); Object.assign(W.players[0], { inv: 1e9, hp: 9999, maxhp: 9999 }); return S; };
   const { G, W } = lab(0), b = W.boss, B = G.BOSSES.mother, ev = []; W.onFx = e => { if (e.k === 'phase') ev.push(e.n); };
   ok('第 1 層的王沒有甲', !b.armor);
   b.hp = b.maxhp * 0.29; b.m = null; b.cd = 0; const seq = []; let was = null, rest = []; for (let i = 0; i < 60 * 25; i++) { step(G, 1 / 60); b.hp = b.maxhp * 0.29; if (b.m !== was) { if (b.m) seq.push([b.m.id, b.m.linked ? 1 : 0]); else rest.push(b.cd); was = b.m; } }
   ok('王血剩 30% 進第三段：兩招連著出才休息，休息少三成', b.phase === 3 && ev.join() === '3' && seq.length > 6 && seq.every(([, l], i) => l === i % 2) && rest.every(r => Math.abs(r - B.rest[1] * 0.7) < 0.001), JSON.stringify([ev, seq.slice(0, 6), rest[0]]));
   ok('每招第三段都排得出下一招', Object.values(G.BOSSES).every(K => Object.keys(K.moves).every(id => K.moves[K.link[id]] && K.link[id] !== id)));
-  const S2 = lab(1), w = S2.W.boss, hit = S2.G.vm('hitEnemy'); w.under = false; S2.G.CFG.CRIT.mul = 1; const arm = w.armor, h0 = w.hp;
-  hit(w, 10, 0, {}); const one = arm - w.armor; hit(w, 10, 0, { stun: 1 }); const two = arm - one - w.armor; hit(w, arm, 0, {}); const at = [w.x, w.y]; step(S2.G, 1);
-  ok('第 2 層的王有甲：先扣甲、會暈的招 ×2；打破停住 2 秒、有破綻', arm === Math.round(w.maxhp * 0.4) && one === 10 && two === 20 && w.hp < h0 && !w.armor && !w.m && w.x === at[0] && S2.G.vm('gapOf')(w).src === 'stun', `${arm} ${one} ${two}`); step(S2.G, 1.2); ok('2 秒後照常打', !(w.stun > 0));
+  ok('第 2 層的王也沒有甲（改看暈條）', !lab(1).W.boss.armor);
 }
 {
   // 精英：巨角甲蟲假衝、屍巫瞬移完馬上射 5 發、孵化母蟲吐酸

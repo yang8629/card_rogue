@@ -11,7 +11,7 @@ const FEEL = {
   bits: { n: 3, heavy: 6, boss: 2, again: 0.08, size: [2, 3], spread: 50 / 180 * Math.PI, hop: [5, 12], far: [28, 52], life: 0.35 },
   ghost: { col: '#F3E6CC', a: [0.35, 0.15], gap: 0.03 },
   dust: { col: '#9A8C78', every: 20, n: 3, size: 2, up: 4, life: 0.25 },
-  boss: { drop: 3, dropT: 0.08, rest: 1, breath: 0.8, dust: 8, eye: 2, eyeT: 0.15, shake: 3 },
+  boss: { eye: 2, eyeT: 0.15 },         // 倒下爬起來那一刻眼睛亮幾倍、幾秒
   bossBits: { mother: ['#d8c8b4', '#4a2a3e'], worm: ['#c4b294', '#6e5a44'] },   // 王沒有 MON_LOOK：取牠圖上的顏色
   push: 0.06, pushMin: 0.045,                                   // 畫面推 1 格幾秒、hitStop 多少以上才推
 };
@@ -23,7 +23,7 @@ const Feel = {
   of(e) {
     const k = (e.type === 'boss' ? 'b' : 'e') + e.id;
     let s = this.st.get(k);
-    if (!s) this.st.set(k, s = { hitAt: -9, hv: 0, a: 0, bitAt: -9, dazeAt: -9, wakeAt: -9, stun: e.stun > 0, left: e.stun || 0, short: e.stun > 0 && e.stun < FEEL.dazeMin, still: false, fast: false, gone: 0, ghosts: [], down: false, downAt: -9, downEnd: -9, upAt: -9, raw: null });
+    if (!s) this.st.set(k, s = { hitAt: -9, hv: 0, a: 0, bitAt: -9, dazeAt: -9, wakeAt: -9, stun: e.stun > 0, left: e.stun || 0, short: e.stun > 0 && e.stun < FEEL.dazeMin, still: false, fast: false, gone: 0, ghosts: [], down: false, upAt: -9, raw: null });
     return s;
   },
   // a：離開打的人的方向（地上的角度）；heavy：重擊，-1＝只歪一點點（連放多打的那下）
@@ -48,12 +48,6 @@ const Feel = {
   puff(x, y, n, r) {
     for (let i = 0; i < n; i++) { const q = (i + Math.random() * 0.6) / n * Math.PI * 2; this.dust.push({ x: x + Math.cos(q) * r, y: y + Math.sin(q) * r * 0.6, t: 0 }); }
     if (this.dust.length > 300) this.dust.splice(0, this.dust.length - 300);
-  },
-  // 王被撬翻（'stop' 事件）：快照沒有 stopT，隊友電腦照 flipT 自己數
-  flip(ev) {
-    const b = W.boss; if (!b || b.kind === 'worm' || Math.hypot(b.x - ev.x, b.y - ev.y) > b.r) return;
-    const s = this.of(b); Object.assign(s, { down: true, downAt: this.t, downEnd: this.t + CFG.BOOST.flipT });
-    this.puff(b.x, b.y, FEEL.boss.dust, b.r * 1.3);
   },
   // 自己打中：往打的方向推 1 格（八個方向，整數格）；連續打重新算，不疊
   nudge(a, def) { if ((def.hitStop || 0) >= FEEL.pushMin) this.shove(a, 1); },
@@ -85,10 +79,7 @@ const Feel = {
       s.ghosts = s.ghosts.filter(g => this.t - g.t < FEEL.ghost.gap * 3);
     }
     const b = W.boss;
-    if (b) {
-      const s = this.of(b); seen.add(s);
-      if (s.down && !(b.stopT != null ? b.stopT > 0 : this.t < s.downEnd)) { s.down = false; if (b.hp > 0) { s.upAt = this.t; Fx.shake = Math.max(Fx.shake, FEEL.boss.shake); } }
-    }
+    if (b) seen.add(this.of(b));
     for (const [k, s] of this.st) if (!seen.has(s)) this.st.delete(k);
     for (const q of this.bits) q.t += dt; this.bits = this.bits.filter(q => q.t < FEEL.bits.life);
     for (const q of this.dust) q.t += dt; this.dust = this.dust.filter(q => q.t < D.life);
@@ -106,12 +97,10 @@ const Feel = {
     else P.up = FEEL.wake[Math.floor(W0 / FEEL.wakeStep + 1e-6)] || 0;
     return P;
   },
+  // 王：倒下閉眼（姿勢在 char_art.js、boss_daze.js），爬起來那一刻眼睛亮一下
   bossPose(b) {
-    const s = this.of(b), K = FEEL.boss, out = b.stun > 0 && BossDaze.fallT(b) < BOSS_DAZE.up + 0.25; if (!out) s.outAt = null; else if (s.outAt == null) s.outAt = this.t;   // out：暈條滿了倒下（姿勢在 char_art.js，這裡只管閉眼）
-    const d = this.t - (s.down ? s.downAt : s.outAt);
-    if (!s.down && !out) return { down: false, sink: 0, eye: this.t - s.upAt < K.eyeT ? K.eye : 1 };
-    if (!s.down) return { down: true, sink: 0, eye: 0 };
-    return { down: true, sink: d < K.dropT ? K.drop : K.rest + ((d - K.dropT) % K.breath >= K.breath / 2 ? 1 : 0), eye: 0 };
+    const s = this.of(b), K = FEEL.boss, down = b.stun > 0 && BossDaze.fallT(b) < BOSS_DAZE.up + 0.25; if (s.down && !down) s.upAt = this.t; s.down = down;
+    return { down, eye: down ? 0 : this.t - s.upAt < K.eyeT ? K.eye : 1 };
   },
   // 怪畫完記一張：被推得快時每 gap 秒留一個殘影
   saw(e, v, spr, face) {

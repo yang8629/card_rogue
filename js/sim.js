@@ -123,6 +123,16 @@ function hitEnemy(e, base, slot, mods = {}) {
   checkDeath(e);
   return lost;   // 扣到血的（打在甲上的不算）
 }
+// 王的暈條：打中漲 v，滿了倒下 CFG.DAZE.down 秒（正在出的招、牠放的紅圈都收掉，整段算破綻）；倒著、鑽在地下不漲
+//   src：c 牌、f 收尾、r 右鍵（smoke 統計用）
+function bossDaze(e, v, slot, src) {
+  if (e !== W.boss || !(v > 0) || e.dead || e.hp <= 0 || e.stun > 0 || e.under) return;
+  e.dz += v; if (e.dz < e.dzMax) return;
+  const K = CFG.DAZE; Object.assign(e, { dz: 0, dzMax: Math.round(e.dzMax * K.grow), m: null, cd: BOSSES[e.kind].rest[e.phase - 1] });
+  setStun(e, K.down); W.tele = W.tele.filter(c => c.src != null);
+  pushOutOfPillars(e); Object.assign(e, clampTo(fightRoom(), e.x, e.y, e.r)); emitFx({ k: 'bossdown', x: Math.round(e.x), y: Math.round(e.y) });
+}
+const dazeBy = (e, def, slot) => { bossDaze(e, def.dz, slot, def.fin || def.duo ? 'f' : def.kind ? 'r' : 'c'); bossDaze(e, def.dzR, slot, 'r'); };
 // 站得住：有甲、或被骨鈴罩著，暈不了、推不動、拉不動
 const braced = e => e.armor > 0 || e.ward > 0;
 // 扣血：先扣甲（brk：會暈、會推的招打甲 ×breakMul），打破暈一下；回傳扣到多少血
@@ -131,7 +141,7 @@ function wearDown(e, dmg, brk) {
   e.hp -= left;
   if (off > 0) {
     e.armor -= off;
-    if (e.armor < 0.01) { setStun(e, K.stun); Object.assign(e, { armor: 0, st: 'move', t: 0 }); if (isElite(e)) e.firm = K.stun + CFG.FIRM.keep; if (e === W.boss) Object.assign(e, { stopT: K.stun, m: null }); emitFx({ k: 'armorbreak', id: e.id, x: Math.round(e.x), y: Math.round(e.y) }); }
+    if (e.armor < 0.01) { setStun(e, K.stun); Object.assign(e, { armor: 0, st: 'move', t: 0 }); if (isElite(e)) e.firm = K.stun + CFG.FIRM.keep; emitFx({ k: 'armorbreak', id: e.id, x: Math.round(e.x), y: Math.round(e.y) }); }
   }
   return left;
 }
@@ -251,8 +261,8 @@ function rmbBurst(p, R0, P, a) {
     emitFx(Object.assign({ k: 'pull', s: slot, r: B.pull, t: K.landPullT }, at));
   }
   const within = o => live(o) && Math.max(dist(o, P), from.get(o) || 0) < R + o.r, t0 = B.pull ? K.landPullT : 0;
-  const hit = v => { for (const o of foes()) if (within(o)) hitEnemy(o, v, slot, { vuln: B.vuln, heavy: 1, ignoreShield: 1, grp }); };
-  for (let i = 1; i <= B.again; i++) job(t0 + K.hop * i, () => { emitFx(Object.assign({ k: 'land', r: Math.round(R) }, at)); hit(dmg * K.again); });
+  const hit = (v, dz) => { for (const o of foes()) if (within(o)) { hitEnemy(o, v, slot, { vuln: B.vuln, heavy: 1, ignoreShield: 1, grp }); bossDaze(o, dz, slot, 'r'); } };
+  for (let i = 1; i <= B.again; i++) job(t0 + K.hop * i, () => { emitFx(Object.assign({ k: 'land', r: Math.round(R) }, at)); hit(dmg * K.again, (R0.dz || 0) * CFG.DAZE.again); });
   if (B.quake) { emitFx(Object.assign({ k: 'crack', r: Math.round(R), t: K.quakeT }, at)); job(t0 + K.quakeT, () => { emitFx(Object.assign({ k: 'land', r: Math.round(R), c: 1 }, at)); hit(dmg * B.quake); }); }
   if (B.fly) job(t0 + K.hop * B.again + 0.001, () => { emitFx(Object.assign({ k: 'land', r: Math.round(R) }, at));
     for (const o of foes()) if (within(o)) { if (o === W.boss) hitEnemy(o, dmg * B.fly, slot, { heavy: 1, ignoreShield: 1 }); else if (!o.held) launchFoe(o, Math.hypot(o.x - P.x, o.y - P.y) > 1 ? angTo(P, o) : a, { by: slot, dmg: Math.round(dmg * B.fly), grp }); } });
@@ -278,7 +288,7 @@ function rmbSmash(p, R0, e, P, other, wall, a, pin) {
     if (i || pin || other || wall || vs.size) {   // 第一下什麼都沒碰到就只是落地，沒傷害
       vs.add(e);
       emitFx(Object.assign({ k: i ? 'land' : 'wallslam', r: R || e.r + 10 }, at));
-      for (const o of vs) { if (!live(o)) continue; hit(o, dmg * k, pin ? 0 : R0.wallStun); if (!i && o !== e) first.push(o); }
+      for (const o of vs) { if (!live(o)) continue; hit(o, dmg * k, pin ? 0 : R0.wallStun); if (pin && o === e) bossDaze(o, R0.dz * (i ? CFG.DAZE.again : 1), slot, 'r'); if (!i && o !== e) first.push(o); }
     }
     if (B.quake) {
       emitFx(Object.assign({ k: 'crack', r: Math.round(RQ), t: K.quakeT }, at));
@@ -588,6 +598,7 @@ const ACT_APPLY = {
       if ((def.fin || def.duo) && !e.dummy) duoNote(p, String(m.key), def, v, k);
       if (def.duo && v) finStat(p.slot, 'duo', v); if (def.duo && k) finStat(p.slot, 'duotox', all - v);
       if (def.wallDmg && e === W.boss) slamHit(e, def.wallDmg, 0, p.slot);
+      dazeBy(e, def, p.slot);
     }
     if (String(m.key).startsWith('rmb') && def.reap && got.some(e => e.dead)) { p.cd = 0; emitFx({ k: 'reap', s: p.slot, x: Math.round(p.x), y: Math.round(p.y) }); }
     if (main) runFx(def, 'host', ev);
@@ -638,12 +649,12 @@ const ACT_APPLY = {
     const a = Math.atan2((+m.ty || e.y) - p.y, (+m.tx || e.x) - p.x), B = R0.bst;
     if (pin) {
       if (m.soft) return;
-      if (!B) { hitEnemy(e, R0.pryDmg, p.slot, { heavy: 1, ignoreShield: 1 }); emitFx({ k: 'wallslam', x: Math.round(e.x), y: Math.round(e.y) }); return; }
+      if (!B) { hitEnemy(e, R0.pryDmg, p.slot, { heavy: 1, ignoreShield: 1 }); bossDaze(e, R0.dz, p.slot, 'r'); emitFx({ k: 'wallslam', x: Math.round(e.x), y: Math.round(e.y) }); return; }
       rmbSmash(p, R0, e, { x: e.x, y: e.y }, null, null, a, 1);
-      if (R0.flipUp && !(p.flipAt > W.t)) {   // 撬翻（右鍵升級）：王停住
+      if (R0.flipUp && e !== W.boss && !(p.flipAt > W.t)) {   // 撬翻（右鍵升級）：精英停住（王看暈條）
         const K = CFG.BOOST; p.flipAt = W.t + K.flipCd;
         if (braced(e)) firmFx(e);
-        else { if (e === W.boss) e.stopT = K.flipT; else setStun(e, K.flipT); emitFx({ k: 'stop', x: Math.round(e.x), y: Math.round(e.y) }); }
+        else { setStun(e, K.flipT); emitFx({ k: 'stop', x: Math.round(e.x), y: Math.round(e.y) }); }
       }
       return;
     }
@@ -688,7 +699,7 @@ const ACT_APPLY = {
     for (const e of got) {
       const n = e.poison; e.poison = D.linger ? Math.floor(n / 2) : 0; e.popped = n;
       emitFx({ k: 'pop', x: Math.round(e.x), y: Math.round(e.y), n });
-      hitEnemy(e, n * per, p.slot, { ignoreShield: 1, heavy: 1, noStr: 1 });
+      hitEnemy(e, n * per, p.slot, { ignoreShield: 1, heavy: 1, noStr: 1 }); dazeBy(e, D, p.slot);
     }
     if (D.blast) for (const e of foesOf(p)) if (dist(e, p) <= r) hitEnemy(e, 0, p.slot, { kb: D.blast, from: p, ignoreShield: 1 });
   },
@@ -705,7 +716,7 @@ const ACT_APPLY = {
     if (!D) return;
     if (!D.quakeR || Math.hypot(at.x - p.x, at.y - p.y) > 200) return;
     emitFx({ k: 'quake', x: Math.round(at.x), y: Math.round(at.y), r: D.quakeR, rm: p.room });
-    for (const e of foesOf(p)) if (dist(e, at) <= D.quakeR + e.r) hitEnemy(e, D.quakeDmg, p.slot, { stun: D.quakeStun, heavy: 1, ignoreShield: 1 });
+    for (const e of foesOf(p)) if (dist(e, at) <= D.quakeR + e.r) { hitEnemy(e, D.quakeDmg, p.slot, { stun: D.quakeStun, heavy: 1, ignoreShield: 1 }); if (D.kind === 'leap') dazeBy(e, D, p.slot); }
     const broke = W.stones.filter(s => s.rm === p.room && Math.hypot(s.x - at.x, s.y - at.y) < s.r + p.r + 20);
     for (const s of broke) emitFx({ k: 'stone', x: Math.round(s.x), y: Math.round(s.y), rm: s.rm });
     W.stones = W.stones.filter(s => !broke.includes(s));
@@ -1304,7 +1315,7 @@ function worldUpdate(dt) {
   separate();
   updateDummies(dt);
   runJobs(dt);
-  if (W.boss && W.boss.hp > 0) { if (W.boss.held) holdStep(W.boss, dt); if (W.boss.stopT > 0) { W.boss.stopT -= dt; W.boss.stun = Math.max(0, W.boss.stun - dt); } else updateBoss(dt); }
+  if (W.boss && W.boss.hp > 0) { if (W.boss.held) holdStep(W.boss, dt); if (W.boss.stun > 0) W.boss.stun = Math.max(0, W.boss.stun - dt); else updateBoss(dt); }
   W.enemies = W.enemies.filter(e => !e.dead);
   updateLobs(dt);
   updateZones(dt);
@@ -1457,7 +1468,7 @@ function updateLobs(dt) {
     runFx(L, 'bonus', ev);
     const extra = chainDmg(o.cb) + ev.bonus;
     let pois = 0, most = 0;
-    for (const e of got) { const q = finHurt(p, e, () => hitEnemy(e, L.dmg + extra, o.slot, Object.assign({}, L, { ignoreShield: 1, from: { x: o.x1, y: o.y1 } }, extra ? { big: 1 } : null))); most = Math.max(most, q.all); pois = Math.max(pois, q.k); }
+    for (const e of got) { const q = finHurt(p, e, () => hitEnemy(e, L.dmg + extra, o.slot, Object.assign({}, L, { ignoreShield: 1, from: { x: o.x1, y: o.y1 } }, extra ? { big: 1 } : null))); most = Math.max(most, q.all); pois = Math.max(pois, q.k); dazeBy(e, L, o.slot); }
     finGain(p, o.f, most, pois);
     runFx(L, 'host', ev);
   }

@@ -208,7 +208,7 @@ const Fx = {
       case 'reap': { const q = W.players.find(x => x.slot === ev.s); if (ev.s === me && q) this.num({ x: ev.x, y: ev.y - 56, v: CHARS[q.char].rmb.name + '好了', c: UP_COL, life: 0.8 }); break; }
       case 'land': if (ev.c) this.quakeWave(ev.x, ev.y, ev.r); else this.ring(ev.x, ev.y, 10, ev.r, 0.3, '#ffd84d', 5); this.shake = Math.max(this.shake, 4); break;   // 右鍵落地的再一次（c：裂地炸開）
       case 'crack': this.ring(ev.x, ev.y, ev.r, ev.r, ev.t, 'quake', 2); break;   // 右鍵落地的裂痕，時間到才炸
-      case 'stop': Feel.flip(ev); this.num({ x: ev.x, y: ev.y - 70, v: '停住', c: '#ffb14a', life: 0.9, big: 1 }); break;
+      case 'stop': this.num({ x: ev.x, y: ev.y - 70, v: '停住', c: '#ffb14a', life: 0.9, big: 1 }); break;
       case 'guardbreak': this.shake = Math.max(this.shake, 3); break;   // 「盾開了」＋木屑在 notice_fx.js
       case 'armorbreak': this.num({ x: ev.x, y: ev.y - 78, v: '甲破了', c: PLATE.bar, life: 0.8 }); HardFx.crack(ev); this.shake = Math.max(this.shake, 3); break;
       case 'bell': HardFx.bell(ev); break;
@@ -959,7 +959,7 @@ const monFrame = type => (ENEMIES[type].elite ? FRAME.elite : FRAME.normal) + (M
 // 白邊用的暫時小圖（drawOutlined）也照框開，不照半徑算：玩家＝身體的框四邊再加半個武器框（握把在身體框裡任何地方都放得下）；怪多留跳起來的高度、被打歪和沉下去的幾格
 const HERO_BOX = frameBox(FRAME.normal).map(v => v + FRAME.weapon / 2), JUMP = 50, WORM_BOX = [240, 240, 240, 240];   // 鑽地巨蟲是貼地的長條，頭在中間
 const monBox = type => { const b = frameBox(monFrame(type)); b[2] += JUMP; b[0] += FEEL.daze[0]; b[1] += FEEL.daze[0]; b[3] += FEEL.sink; return b; };
-const BOSS_BOX = frameBox(FRAME.boss); BOSS_BOX[3] += FEEL.boss.drop + 14;   // 腳下的影子比框低
+const BOSS_BOX = frameBox(FRAME.boss); BOSS_BOX[3] += 17;   // 腳下的影子比框低
 const SPR_OVER = new Map();
 const SPR = new Map(), SPR_MAX = 6000, INK_PX = 1;   // INK_PX：黑邊幾格（圖上的像素）
 const animF = (fps, n, off = 0) => (Math.floor(W.t * fps) + off) % n;
@@ -1645,7 +1645,7 @@ function drawBoss(ctx, b, dt) {
   // 集氣：本來放在胸口（PFX.add 的 K.hand - chest），改成 K.hand - 嘴巴，每幀跟著頭
   const M = broodMouth(act), ch = PFX.actorOf(b).chest; for (const q of PFX.list) if (q.kind === 'charge') { const H = q.K.hand; if (q.oy0 == null) q.oy0 = q.oy - (H[1] - ch[1]); q.hx = H[0] - M[0]; q.oy = q.oy0 + H[1] - M[1]; }
   pxShadow(ctx, v.x - r * 0.2, v.y, r * 1.6 * sh, r * 0.62 * sh);
-  ctx.save(); ctx.translate(v.x, v.y - lift + F.sink / CFG.VIEW.worldPx); ctx.scale(face, 1); const spr = bossSprite(r, b.phase, fl, act, F.down); { const w = BossDaze.sway(b); blitLean(ctx, spr, w[0], w[1]); } GapFx.head.set(b.id, BossDaze.motherHead(act, v, face)); { const p = panting(b), q = broodMouth(act), P = CFG.VIEW.worldPx; if (b.m && p >= 0) GapFx.puff(ctx, p - ({ sweep: 0.3, pounce: 0.3, jet: 0.42 }[b.m.id] || 0.14), q[0] / P, q[1] / P, 2); } ctx.restore(); if (b.phase > 2 && !(b.stun > 0)) HardFx.rage(b, v, face); leapFx(b, v, spr, face, dt); jetFx(b, v);
+  ctx.save(); ctx.translate(v.x, v.y - lift); ctx.scale(face, 1); const spr = bossSprite(r, b.phase, fl, act, F.down); { const w = BossDaze.sway(b); blitLean(ctx, spr, w[0], w[1]); } GapFx.head.set(b.id, BossDaze.motherHead(act, v, face)); { const p = panting(b), q = broodMouth(act), P = CFG.VIEW.worldPx; if (b.m && p >= 0) GapFx.puff(ctx, p - ({ sweep: 0.3, pounce: 0.3, jet: 0.42 }[b.m.id] || 0.14), q[0] / P, q[1] / P, 2); } ctx.restore(); if (b.phase > 2 && !(b.stun > 0)) HardFx.rage(b, v, face); leapFx(b, v, spr, face, dt); jetFx(b, v);
 }
 // 刺甲蟲張開時射出來的骨刺：一根尖的骨頭朝飛的方向，外面 1 格黑邊
 function quill(ctx, e) {

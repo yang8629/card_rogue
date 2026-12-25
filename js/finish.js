@@ -122,7 +122,7 @@ const aaCount = moves => { let n = 0; return moves.map((c, i) => { n = i && move
 const AA_NAME = [null, '多一下', '大招'];
 // 第 2 張：接著再打一下（跟強化「再一次」一樣放在後面那幾段）；第 3 張：出手前多蓄一下（wind 秒）、範圍變大、打中暈
 const AA_FX = [null,
-  (d, K) => Object.assign({}, d, { aa: 1, parts: [...d.parts, Object.assign({}, d, { twin: 1, heavy: 0, hitStop: K.stop[0], dmg: Math.round(d.dmg * K.part), at: CFG.CARD.twiceAt * (hasFx(d, 'twice') ? 2 : 1), hitAt: 0, parts: [], step: 0, parry: 0, tr: undefined })] }),
+  (d, K) => Object.assign({}, d, { aa: 1, parts: [...d.parts, Object.assign({}, d, { twin: 1, heavy: 0, hitStop: K.stop[0], dmg: Math.round(d.dmg * K.part), dz: (d.dz || 0) * CFG.DAZE.again, at: CFG.CARD.twiceAt * (hasFx(d, 'twice') ? 2 : 1), hitAt: 0, parts: [], step: 0, parry: 0, tr: undefined })] }),
   (d, K) => { const big = x => { const o = Object.assign({}, x, { stun: Math.max(x.stun || 0, K.stun) }); for (const f of ['range', 'width', 'r']) if (x[f]) o[f] = Math.round(x[f] * (1 + K.big)); return o; }; return Object.assign(big(d), { aa: 2, wind: K.wind, hitStop: Math.max(d.hitStop || 0, K.stop[1]), hitAt: d.hitAt + K.wind, dur: d.dur + K.wind, cancel: d.cancel + K.wind, parts: d.parts.map(big) }); },
 ];
 const aaDef = (d, slot, u) => { const F = AA_FX[aaSpot(slot, u)]; return F ? F(d, CFG.FINISH.aa) : d; };
@@ -150,6 +150,7 @@ function finDef(slot, ch, u, S, n, J) {
   const feel = finFeel(ch, s.run.c); Object.assign(d, { hitStop: byLen(feel.stop, len), kb: feel.kb || 0, len, each: feel.each || 0 });
   if (feel.full) d.hitStop = lerp(d.hitStop, feel.full, (n || 0) / 4);
   const kit = FIN_KIT[ch] && FIN_KIT[ch][s.run.c]; if (kit) kit.mod(d, S, CFG.FINISH.kit);
+  d.dz = byLen(CFG.DAZE.fin, s.n);   // 照自己這串幾招（雙色不加前一串的）
   return boostDef(d, boostsOf(slot, u, A ? A.us[A.us.length - 1] : null));
 }
 function finMoveDef(p, key) {
@@ -326,7 +327,7 @@ function finDone(p, D, def, ids, at) {
 function duoDef(p, key) {
   const m = DUO_KEY.exec(key), s = m && finSpot(p.slot, +m[1]), K = CFG.FINISH.duo, H = m && (p.finH || {})[m[3]]; if (!s || !s.last || (H && H.c !== 'R')) return null;
   const ch = cardOwner(p), tox = FIN_KIT[ch] && FIN_KIT[ch].R.tox, v = H ? (tox ? H.pois : H.most) * K.part : 0;
-  return { duo: 'R', shape: 'ring', arc: RING, range: K.r, dmg: tox ? 0 : Math.round(v), poison: tox ? Math.round(v) : 0, heavy: 1, noStr: 1, hitAt: 0, dur: 0, cancel: 0, kb: 0, hitStop: byLen(finFeel(ch, 'R').stop, s.n) * K.feel, len: s.n, tr: [], fx: [], parts: [] };
+  return { duo: 'R', dz: CFG.DAZE.duo, shape: 'ring', arc: RING, range: K.r, dmg: tox ? 0 : Math.round(v), poison: tox ? Math.round(v) : 0, heavy: 1, noStr: 1, hitAt: 0, dur: 0, cancel: 0, kb: 0, hitStop: byLen(finFeel(ch, 'R').stop, s.n) * K.feel, len: s.n, tr: [], fx: [], parts: [] };
 }
 // 房主：這一次收尾是哪色、打最痛那隻多少（只留最近幾次）；all／tox 全部打了多少、幾層毒（連多的那一記，結算用），on 真的放出來了，duo 真的帶了哪一色
 function finNote(p, id) {

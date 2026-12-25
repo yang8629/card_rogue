@@ -104,7 +104,7 @@ function makeBots(G, opt = {}) {
       if ((T.ai === 'hook' || T.ai === 'brood') && e.st === 'move' && e.cd < 0.3) fly(e, 0, 0, body + 3, Math.max(0, e.cd), 1, T.dmg, -9, { w: 0.6 });   // 碰到就痛的精英
     }
     const b = W.boss;
-    if (b && b.hp > 0 && !b.under) {
+    if (b && b.hp > 0 && !b.under && !(b.stun > 0)) {
       const B = BOSSES[b.kind], m = b.m, big = G.vm('bossHit("big")');
       if (!(m && m.id === 'pounce' && m.st !== 'rec')) fly(b, b.a, m ? 0 : B.speed, b.r + R + 4, 0, 1, B.touch, -9);   // 身體碰到
       if (m && m.id === 'sweep' && m.st === 'wind') add({ k: 'f', id: 'sweep' + (now - m.t).toFixed(1), mk: windOf(b, now - m.t), x: b.x, y: b.y, R: m.r + R + 8, a: m.a, half: m.arc / 2 + 0.1, turn: 0, T: 0.8 - m.t, dmg: big, at: now - m.t });

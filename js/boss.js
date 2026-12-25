@@ -224,8 +224,7 @@ function pounceAt(b, m, t) {
 function spawnBoss(kind) {
   const B = BOSSES[kind] || BOSSES.mother, hp = Math.round(byCount(B.hp, W.players.length) * CFG.WAVES.hp);
   const at = inRoom(fightRoom(), A.w / 2, 220);
-  W.boss = newEnemy({ type: 'boss', kind: BOSSES[kind] ? kind : 'mother', x: at.x, y: at.y, r: B.r, hp, maxhp: hp, phase: 1, m: null, cd: 1.8, last: null, spawnT: 0, under: false });
-  if (Run.floor >= CFG.ARMOR.from) W.boss.armor = Math.round(hp * CFG.ARMOR.part);
+  W.boss = newEnemy({ type: 'boss', kind: BOSSES[kind] ? kind : 'mother', x: at.x, y: at.y, r: B.r, hp, maxhp: hp, phase: 1, m: null, cd: 1.8, last: null, spawnT: 0, under: false, dz: 0, dzMax: Math.round(CFG.DAZE.first * byCount(CFG.DAZE.n, W.players.length)) });
   emitFx({ k: 'bossin', kind: W.boss.kind, x: W.boss.x, y: W.boss.y });
 }
 
