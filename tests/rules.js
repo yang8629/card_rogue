@@ -124,6 +124,14 @@ function scenario(frames, rawDt = false) {
   ok('各檔案最外層的函式、變數名稱不重複（同名會互相蓋掉）', !dup.length, dup.join('、'));
 }
 
+// 註解後面不能在同一行又接程式：那段不會跑，也不會報錯
+{
+  const plain = s => s.replace(/`(?:\\.|[^`\\])*`|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"/g, m => '"' + '_'.repeat(m.length - 2) + '"').replace(/https?:\/\//g, '');
+  const eaten = l => { const s = plain(l), k = s.indexOf('//'); return k >= 0 && /(^|\s)((if|for|while) ?\(.*|(return|const|let|var)\b.*)[;}]\s*$/.test(s.slice(k + 2)); };
+  const hits = []; for (const f of fs.readdirSync(path.join(__dirname, '..', 'js')).filter(f => f.endsWith('.js'))) src(f).split('\n').forEach((l, i) => { if (eaten(l)) hits.push(`${f}:${i + 1}`); });
+  ok('註解後面同一行沒有接程式', !hits.length && eaten("  const a = 1;   // 說明 if (!a) return null;") && !eaten("  const a = 1;   // 說明，return 之後才算"), hits.join('、'));
+}
+
 // ---------- 5. 牌的底層 ----------
 //   流程只跑時間點上的效果（CARD_FX），不認得哪張牌：效果的名字（特性、出招方式、牌自己的效果）只准在那些表裡讀
 {

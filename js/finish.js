@@ -154,7 +154,8 @@ function finDef(slot, ch, u, S, n, J) {
 }
 function finMoveDef(p, key) {
   const j = FIN_JOIN.exec(key), m = FIN_KEY.exec(j ? key.replace(FIN_JOIN, '$1') : key); if (!m) return null;
-  const S = p.finS && p.finS[m[2]], H = j && p.finH, B = finDef(p.slot, cardOwner(p), +m[1], S, +m[4] || 0, j && +j[2] < +m[2] && (!H || (H[j[2]] && H[j[2]].on)) ? (p.finS && p.finS[j[2]]) || {} : null);   // 房主：前一個收尾真的放過才算（finH） if (!B || (m[4] != null && !hasFx(B, 'hold'))) return null;
+  const S = p.finS && p.finS[m[2]], H = j && p.finH, B = finDef(p.slot, cardOwner(p), +m[1], S, +m[4] || 0, j && +j[2] < +m[2] && (!H || (H[j[2]] && H[j[2]].on)) ? (p.finS && p.finS[j[2]]) || {} : null);   // 房主：前一個收尾真的放過才算（finH）
+  if (!B || (m[4] != null && !hasFx(B, 'hold'))) return null;
   if (m[6] != null && !(hasFx(B, 'volley') && +m[6] >= 1 && +m[6] <= CFG.CARD.nockMax)) return null;
   if (m[5] && hasFx(B, 'stance')) B.dmg = Math.round(B.dmg * CFG.FINISH.kit.parryMul);   // 架勢擋到（代號有 %）：掃得更痛
   const d = m[6] != null ? volleyDef(B, +m[6]) : B;
