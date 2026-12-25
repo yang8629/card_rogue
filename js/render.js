@@ -128,7 +128,7 @@ const Fx = {
   // 房間收尾的動畫還要演多久（怪死掉的爆開、王倒下、「清完了」的大字）：演完才算這間結束，選牌畫面才跳出來
   endT: 0,
   settled() { return this.endT <= 0; },   // 出招的動畫：[{ s 誰, key 招式代號, a 方向, x, y 出手的位置, t, dir 這一刀往哪邊揮 }]（一個人可以同時有好幾個：主刀＋飛出去的刀光）
-  reset() { this.flares = []; this.splats = []; this.waves = []; this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; FinUI.reset(); FinFx.reset(); DuoFx.reset(); TriFx.reset(); Notice.reset(); Dash.reset(); PFX.reset(); Feel.reset(); },
+  reset() { this.flares = []; this.splats = []; this.waves = []; this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; FinUI.reset(); FinFx.reset(); DuoFx.reset(); TriFx.reset(); RmbFx.reset(); Notice.reset(); Dash.reset(); PFX.reset(); Feel.reset(); },
   burst(x, y, n, color, sp, life, size) { for (let i = 0; i < n; i++) { const a = rand(0, 7), v = rand(sp * 0.3, sp); this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life, max: life, size: rand(size * 0.5, size), color }); } },
   // 跳出的字（傷害、提示）：一律跳出放大 → 往上飛 → 淡出（drawNums）；life＝留多久
   num(o) { TriFx.tag(o); o.max = o.life; o.y0 = o.y; this.nums.push(o); },
@@ -165,8 +165,8 @@ const Fx = {
   banner(text, sub, line, life = 2, room = false) { this.banners.push({ text, sub, line, life, max: life, room }); if (this.banners.length > 3) this.banners.shift(); },
   add(ev) { safe(null, () => this.play(ev)); },   // 特效出錯不能讓模擬那一步斷在一半
   play(ev) {
-    if (!fxHere(ev) || ((ev.k === 'finduo' || ev.k === 'fintri') && ev.s === Net.mySlot && !ev.local)) return;   // finduo、fintri：自己的已經馬上畫了，房主轉回來的不再演
-    for (const q of [FinUI, FinFx, DuoFx, TriFx, Notice]) safe(null, () => q.add(ev));
+    if (!fxHere(ev) || (/^(finduo|fintri|rmbuse)$/.test(ev.k) && ev.s === Net.mySlot && !ev.local)) return;   // finduo、fintri、rmbuse：自己的已經馬上畫了，房主轉回來的不再演
+    for (const q of [FinUI, FinFx, DuoFx, TriFx, RmbFx, Notice]) safe(null, () => q.add(ev));
     if (typeof Sfx !== 'undefined') Sfx.event(ev);
     const me = Net.mySlot, pl = s => playerBySlot(s);
     switch (ev.k) {
@@ -292,7 +292,7 @@ const SERIF_FONT = '"Noto Serif TC", "Songti TC", serif';   // 角色名、牌�
 // ---------- 畫一幀 ----------
 function renderFight(dt) {
   const main = R.ctx, me = playerBySlot(Net.mySlot);
-  PXC.frame(); for (const q of [Fx, PFX, Feel, FinUI, FinFx, DuoFx, TriFx, Notice]) safe(null, () => q.update(dt));
+  PXC.frame(); for (const q of [Fx, PFX, Feel, FinUI, FinFx, DuoFx, TriFx, RmbFx, Notice]) safe(null, () => q.update(dt));
   const pxs = R.pxs(), PX = CFG.VIEW.worldPx;
   R.Z = pxs * CFG.VIEW.worldPx;   // 鏡頭：至少看到 res／worldPx（1200×750）的範圍
   const T = CFG.VIEW.tilt, vw = R.w / R.Z, vh = R.h / (R.Z * T), fx = me ? me.x : A.w / 2, fy = me ? me.y : A.h / 2;
@@ -343,7 +343,7 @@ function renderFight(dt) {
   if (fightOn) for (const e of W.enemies.concat(W.boss && W.boss.hp > 0 ? [W.boss] : [])) safe(ctx, () => { const v = viewPos(e); ctx.save(); upright(ctx, v.x, v.y); drawEnemyStatus(ctx, e); ctx.restore(); });
   for (const d of W.dummies) if (near.some(r => r.id === d.room)) safe(ctx, () => { const v = R.ease.get('e' + d.id) || d; ctx.save(); upright(ctx, v.x, v.y); drawEnemyStatus(ctx, d); if (!Run.train) drawDpsPlate(ctx, d, v, me); ctx.restore(); });
   safe(ctx, () => GapFx.draw(ctx));
-  safe(ctx, () => TriFx.draw(ctx, false)); safe(ctx, () => TriFx.hands(ctx));   // 在自己前面畫：自己永遠疊在光上面
+  safe(ctx, () => TriFx.draw(ctx, false)); safe(ctx, () => TriFx.hands(ctx)); safe(ctx, () => RmbFx.draw(ctx, false));   // 在自己前面畫：自己永遠疊在光上面
   if (fightOn) safe(ctx, () => Notice.drawSelf(ctx, me));
   for (const f of [() => DuoFx.draw(ctx, false), () => FinUI.drawNames(ctx), () => drawNums(ctx), () => Notice.drawWords(ctx)]) safe(ctx, f);
   ctx.restore();
@@ -377,7 +377,7 @@ function drawMarks(ctx, fightOn, dt) {
   for (const z of W.zones || []) safe(ctx, () => drawZone(ctx, z));
   for (const q of W.pits || []) safe(ctx, () => drawPit(ctx, q));
   if (fightOn) safe(ctx, () => HardFx.ground(ctx, dt));
-  for (const f of [() => Notice.drawGround(ctx), () => FinFx.drawGlows(ctx), () => DuoFx.draw(ctx, true), () => TriFx.draw(ctx, true), () => TriFx.feet(ctx), () => PFX.draw(ctx, 'ground')]) safe(ctx, f);
+  for (const f of [() => Notice.drawGround(ctx), () => FinFx.drawGlows(ctx), () => DuoFx.draw(ctx, true), () => TriFx.draw(ctx, true), () => TriFx.feet(ctx), () => RmbFx.draw(ctx, true), () => PFX.draw(ctx, 'ground')]) safe(ctx, f);
   if (fightOn && W.boss && W.boss.hp > 0) safe(ctx, () => { const v = viewPos(W.boss); drawJetGround(ctx, W.boss, v); drawJetSpout(ctx, W.boss, v, true); });
   if (fightOn) safe(ctx, () => Feel.drawDust(ctx));
 }
@@ -1917,6 +1917,7 @@ function drawNextCards(ctx, me) {
     ctx.textBaseline = 'alphabetic'; ctx.globalAlpha = 1;
     x += w + 4;
   });
+  RmbFx.pip(ctx, me, x + 2, me.y + 24);
 
 }
 
@@ -2184,6 +2185,7 @@ function drawHud(ctx, me) {
 const ST_HINT = (k, n, txt) => ({ id: 'st_' + k, when: () => W.enemies.some(e => e[k] > 0) || (W.boss && W.boss[k] > 0), dur: 5, keys: () => [['', `${n}：${txt()}・全隊共用`]] });
 const HINTS = [
   { id: 'lap', when: me => me.lcd > 0 && me.lcdWhy === 'lap', dur: 5, keys: () => [['', `打完一輪停 ${CFG.FINISH.lap} 秒，再從第一張開始`]] },
+  { id: 'rmbcol', when: me => !!rmbColOf(me), done: (s, me) => s.t > 1 && !rmbColOf(me), max: 9, keys: () => [['右鍵', '記住收尾的顏色，按一次用掉'], ...Object.keys(RMB_COL).map(c => ['', RMB_COL[c].w, c])] },
   { id: 'shield', when: () => Notice.bumped, dur: 6, keys: me => { const c = deckOf(me.slot).find(x => CARDS[x.id].breakShield); return [['', `盾兵正面打不動：繞到側面打${c ? `，或用 ${CARDS[c.id].name} 打開` : ''}`]]; } },
   { id: 'gap', when: me => W.enemies.concat(W.boss || []).some(e => gapOf(e) && dist(e, me) < 500), dur: 6, keys: () => [['', '怪暈住或在喘，這時候打比較痛']] },
   { id: 'move', when: () => Run.floor === 0, done: s => s.moved > 0.6, max: 25, keys: () => [['WASD', '移動']] },
@@ -2228,15 +2230,16 @@ function drawHint(ctx, me, w) {
   const parts = H.keys(me), a = clamp(Math.min(s.t * 4, ((H.dur || H.max) - s.t) * 2), 0, 1);
   ctx.font = '900 15px ' + GAME_FONT; ctx.textBaseline = 'middle';
   const kw = k => k ? Math.max(28, ctx.measureText(k).width + 14) : 0;
-  const total = parts.reduce((t, [k, x]) => t + (k ? kw(k) + 8 : 0) + ctx.measureText(x).width + 24, 0) + 16;
+  const total = parts.reduce((t, [k, x, c]) => t + (k ? kw(k) + 8 : 0) + (c ? 14 : 0) + ctx.measureText(x).width + 24, 0) + 16;
   let x = (w - total) / 2; const y = safeY() + 70;
   ctx.globalAlpha = a;
   plate(ctx, x, y - 20, total, 40, null, 9);
   x += 20;
-  for (const [k, t] of parts) {
+  for (const [k, t, c] of parts) {   // c 收尾的顏色：前面畫那色的尖角，字也用那色
+    if (c) { ctx.save(); ctx.translate(x + 2, y); ctx.scale(0.5, 0.5); RmbFx.shape(ctx, c, 0, 1); ctx.restore(); x += 14; }
     if (k) { const kk = kw(k); ctx.fillStyle = '#2b231c'; ctx.fillRect(x, y - 13, kk, 26); ctx.strokeStyle = '#9f7f63'; ctx.lineWidth = 1.5; ctx.strokeRect(x + 0.75, y - 12.25, kk - 1.5, 24.5);
       ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText(k, x + kk / 2, y + 1); x += kk + 8; }
-    ctx.textAlign = 'left'; ctx.fillStyle = '#ece0d6'; ctx.fillText(t, x, y + 1); x += ctx.measureText(t).width + 24;
+    ctx.textAlign = 'left'; ctx.fillStyle = c ? FIN_COLS[c].col : '#ece0d6'; ctx.fillText(t, x, y + 1); x += ctx.measureText(t).width + 24;
   }
   ctx.globalAlpha = 1; ctx.textBaseline = 'alphabetic';
 }
@@ -2373,19 +2376,20 @@ function drawActionBar(ctx, me, w, h) {
     ctx.strokeStyle = '#4a3e32'; ctx.beginPath(); ctx.arc(x, by, r - 1.5, Math.PI * 0.75, Math.PI * 1.75); ctx.stroke();
     ctx.strokeStyle = '#16100c'; ctx.beginPath(); ctx.arc(x, by, r - 1.5, -Math.PI * 0.25, Math.PI * 0.75); ctx.stroke();
   };
-  const ab = (x, name, key, cd, max) => {
-    disc(x); ctx.textAlign = 'center';
+  const ab = (x, name, key, cd, max, rmb) => {
+    disc(x); if (rmb) RmbFx.under(ctx, x, by, r); ctx.textAlign = 'center';
     if (cd > 0) {
       ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.beginPath(); ctx.moveTo(x, by); ctx.arc(x, by, r - 3, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(cd / max, 0, 1)); ctx.closePath(); ctx.fill();
       ctx.font = '900 16px ' + GAME_FONT; ctx.fillStyle = '#f3e6cc'; ctx.fillText(cd.toFixed(1), x, by + 1);
-    } else { ctx.font = `900 14px ${SERIF_FONT}`; ctx.fillStyle = '#f3e6cc'; ctx.fillText(name, x, by + 1); }
+    } else { ctx.font = `900 14px ${SERIF_FONT}`; ctx.fillStyle = '#f3e6cc'; ctx.fillText(name, x, by + (rmb && RmbFx.col && !me.recast ? -4 : 1)); }
+    if (rmb) RmbFx.over(ctx, x, by, r, me, max);
     keyCap(ctx, x, ky, key);
   };
   const rd = rmbDef(me), rc = me.recast;
   if (rc) {   // 再按一次：金框，外圈是剩下的時間
-    ab(cx + 70, rc.scoop ? (rc.boss ? '撬' : '拋出') : rc.x != null ? '衝回去' : '再滾', '右鍵', 0, 1);
+    ab(cx + 70, rc.scoop ? (rc.boss ? '撬' : '拋出') : rc.x != null ? '衝回去' : '再滾', '右鍵', 0, 1, 1);
     ctx.strokeStyle = '#ffd84d'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cx + 70, by, r + 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(rc.t / (rc.x != null ? rd.back : rd.again), 0, 1)); ctx.stroke();
-  } else ab(cx + 70, rd.name, '右鍵', me.cd, rd.cd);
+  } else ab(cx + 70, rd.name, '右鍵', me.cd, rd.cd, 1);
   ab(cx + 160, '衝刺', 'Space', me.dashCd, CFG.PLAYER.dash.cd);
   drawStacks(ctx, me, { card: { x: kx + kw / 2, y }, rmb: { x: cx + 70, y: by - 38 } });
   if (Run.train) { ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; return; }   // 訓練場沒有紅水瓶

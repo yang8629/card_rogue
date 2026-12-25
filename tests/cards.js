@@ -1132,6 +1132,14 @@ const UP_TESTS = {
   { const x = go('blade', 'R', { on: 0 }), y = go('blade', 'R', { host: 'Y' }), n = go('blade', null); ok('右鍵帶顏色：收尾沒放過、顏色不對，房主不給', x.dmg === n.dmg && y.dmg === n.dmg && !x.st.rcol && !y.st.rcol); }
   { const v = go('gunner', 'Y'), k = (v.G.vm('finalKey')(Object.assign(v.p, { rollT: 1 }), 'c' + v.S.Run.decks[1].find(c => v.G.CARDS[c.id].shot).u)), d = v.G.vm('moveDef')(v.p, k), w0 = v.G.vm('moveDef')(v.p, k.replace('+', '')).width; ok('右鍵帶黃：遊俠滾完那一箭更粗', /&\+$/.test(k) && Math.abs(d.width / w0 - 1.6) < 0.05, `${k} ${w0}→${d.width}`); }
   { const v = go('medic', 'B'); ok('右鍵帶顏色：神官沒光球放不出來，顏色留著', v.p.rmbC && v.p.rmbC.c === 'B' && !(v.cd > 0)); }
+  { // 守墓騎士帶黃：沒撞牆，衝撞碰得到怪的寬度也 +60%；畫面收到的寬跟真的一樣
+    const t = (c, y) => { const ev = [], v = go('guard', c, { near: 150, pre: S => { S.W.onFx = q => ev.push(q); S.W.onLocalFx = q => ev.push(q); }, mob: e => { e.y += y; } }); return { hit: v.dmg > 0, r: v.p.r, er: v.e.r, use: ev.filter(q => q.k === 'rmbuse'), wide: ev.filter(q => q.k === 'rmbwide') }; };
+    const a = t(null, 0), w = (a.r + 12) * 1.6, y = a.r + 12 + a.er + 5, n = t(null, y), q = t('Y', y), z = t('Y', w + a.er + 6);
+    ok('右鍵帶黃：守墓騎士衝撞碰到怪的寬度 +60%', a.hit && !n.hit && q.hit && !z.hit && q.use.length === 2 && q.use.every(u => u.w === Math.round(w * 2)) && !q.wide.length, JSON.stringify([a.hit, n.hit, q, z.hit])); }
+  { // 紅：打中兩隻只砸一次，在離自己近的那隻；圈裡的都打到。祕術師一樣砸最近那隻，圈外中毒的不加
+    const ev = []; let far; const v = go('great', 'R', { near: 200, pre: S => { S.W.onFx = q => ev.push(q); far = foe(S.G, S.p.x + 260, S.p.y + 20, 'mite', { hp: 9999, maxhp: 9999 }); } }), s = ev.filter(q => q.k === 'rmbsmash'), h = ev.filter(q => q.k === 'rmbsmashhit');
+    let q2; const p2 = go('alch', 'R', { mob: (e, S) => { Object.assign(e, { poison: 10, poisonBy: 1, poisonT: -9 }); q2 = foe(S.G, S.p.x - 150, S.p.y, 'mite', { hp: 9999, maxhp: 9999 }); Object.assign(q2, { poison: 10, poisonBy: 1, poisonT: -9 }); } });
+    ok('右鍵帶紅：打中好幾隻只砸一隻（離自己最近的）、旁邊的也打到', s.length === 1 && s[0].r === C.r && h.length === 1 && h[0].ids.includes(v.e.id) && p2.e.poison - q2.poison === 4, JSON.stringify([s, h, p2.e.poison, q2.poison])); }
   { const v = go('blade', 'R', { again: 30 }); ok('右鍵帶顏色：突進斬衝回算同一次', v.keys.filter(k => /^rmbred/.test(k)).length === 1 && v.st.rcol.R === 1, v.keys.join()); }
   { const S = arena(['blade']), { G, p } = S; p.pileCalm = false; p.pileRm = p.room; p.rmbC = { c: 'R', id: 1 }; const t = () => G.stepPlayer(p, { mx: 0, my: 0, aim: 0, ax: 0, ay: 0 }, DT); t(); const a = !!p.rmbC; G.vm('resetPile')(p); const b = !!p.rmbC; p.down = true; t(); ok('右鍵帶顏色：不限時間，倒地才清', a && b && !p.rmbC); }
   { const v = go('blade', null, { sec: 0.5 }); ok('竊影者：突進斬後也出招 +30%', v.p.rushT > 1, v.p.rushT); }

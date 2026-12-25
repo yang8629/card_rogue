@@ -129,6 +129,7 @@ function rmbDef(p, n = 0, c = '') {
   if (pf) for (const f of pf) if (r[f]) r[f] = Math.round(r[f] * mul * 10) / 10;
   if (n) for (const f of base.grow || []) r[f] *= 1 + CFG.CARD.loadPer * n;
   if (c === 'B') r.cd *= C.cd;
+  if (c === 'Y' && r.kind === 'ram') r.wideK = 1 + C.wide;   // 衝撞碰得到怪的寬度（沒撞牆也有用）
   if (c === 'Y') for (const f of ['pull'].concat(r.kind === 'roll' ? 'big' : [])) if (r[f]) r[f] *= 1 + C.wide;   // 光球吸更遠、滾完的箭更粗
   if (B) {
     r.bst = B; r.cd *= 1 - B.fast;
