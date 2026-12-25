@@ -134,7 +134,7 @@ const PFX = {
   // 每幀：一直掛著的狀態照快照開關、上易傷的那一下閃，效果往前走一步，畫進各自的小緩衝
   update(dt) {
     if (!this.ok()) return;
-    for (const n of midFirst(this.pend, n => n.v)) this.numFx(n);
+    for (const n of midFirst(this.pend, n => n.v)) safe(null, () => this.numFx(n));
     this.pend = [];
     if (!this.pause) this.t += dt;
     const foes = fightRoom() ? W.enemies.filter(e => !e.dead).concat(W.boss && W.boss.hp > 0 && W.boss.kind !== 'worm' ? [W.boss] : []) : [];
@@ -154,17 +154,20 @@ const PFX = {
     for (const q of this.list) {
       if (q.on) { const e = alive.get(q.on); if (e) q.fx.options.flip = face(e); else if (!q.off) { q.off = 1; q.fx.stop(); } }
       if (q.K.keep && !q.off && !want.has(q.kind + q.on)) { q.off = 1; q.fx.stop(); }
-      if (!this.pause) q.fx.update(dt);
+      if (!this.pause && !q.bad) q.bad = !safe(null, () => q.fx.update(dt));   // bad：算錯、畫錯的，不再碰它
       if ((q.stop || q.K.stop) && !q.off && q.fx.t >= (q.stop || q.K.stop)) { q.off = 1; q.fx.stop(); }
     }
-    this.list = this.list.filter(q => !q.fx.done());
+    this.list = this.list.filter(q => (q.bad ? q.K.keep && !q.off : !q.fx.done()));   // 一直掛著的壞了先留著（不畫）：拿掉的話下一幀又會補一個壞的
     const C = PIXELFX.core, paint = (q, cv, layer) => { C.clearFrame(q.frame); q.fx.draw(q.frame, layer); C.composite(q.frame, q.img.data, null); cv.getContext('2d').putImageData(q.img, 0, 0); };
     for (const q of this.list) {
+      if (q.bad) continue;
       const f = Math.floor(q.fx.t * (q.fx.meta.fps || 30));   // 照效果自己的格數重畫（多半一秒 30 格），畫面 60／144Hz 也不多畫
       if (f === q.f) continue;
       q.f = f;
-      if (q.K.layer === 'slash') paint(q, q.front);   // 前後一起畫在刀光那層
-      else { paint(q, q.back, 'back'); paint(q, q.front, 'front'); }
+      q.bad = !safe(null, () => {
+        if (q.K.layer === 'slash') paint(q, q.front);   // 前後一起畫在刀光那層
+        else { paint(q, q.back, 'back'); paint(q, q.front, 'front'); }
+      });
     }
   },
   // 一個像素＝1 格，跟站著的東西一樣拉回高度（upright）；不擦白邊（特效在白邊下面）

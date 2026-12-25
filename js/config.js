@@ -14,7 +14,7 @@ const CFG = {
   TRAIN: { cap: 99, melee: { every: 2, wind: 0.6, r: 70, arc: 1.8, dmg: 10 }, shot: { every: 2.5, wind: 0.5, speed: 260, dmg: 8 }, hitT: 0.18, lock: 0.7, sets: { one: [[0, 0]], three: [[-90, 0], [0, 0], [90, 0]], five: [[0, 0], [-55, -20], [55, -20], [-32, 45], [32, 45]] }, walkR: 90, walkT: 8 },
   PILLARS: [[380, 300], [1220, 300], [380, 700], [1220, 700]],   // 王房大柱的位置 [x, y]（房間座標）：擋人、擋子彈
   SMASH: { bossRec: 1 },   // 王的衝撞撞碎障礙物：收招段多幾秒（破綻）
-  NET: { rate: 1 / 30, prefix: 'bossdump-proto-v3-', codeChars: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', codeLen: 4 },
+  NET: { rate: 1 / 30, prefix: 'bossdump-proto-v3-', codeChars: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', codeLen: 4, silent: 3 },   // silent：隊友幾秒收不到房主的東西就寫「房主沒有回應」
   MAX_PLAYERS: 4,
   // 模擬固定每步 step 秒（每台電腦畫面快慢不同，算出來要一樣）；一幀最多補 maxLag 秒；
   //   分頁在背景時瀏覽器會停掉 requestAnimationFrame，改成每 bgEvery 秒推一次（跟送快照一樣快）、最多補 bgLag 秒（房主切走，隊友的世界不能停）

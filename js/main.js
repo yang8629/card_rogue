@@ -67,12 +67,16 @@ function pump(now, draw) {
     drawMenuBg(ctx, now / 1000);
   }
 }
-function frame(now) { pump(now, true); requestAnimationFrame(frame); }
+// 先排下一幀再跑：這一幀出錯，下一幀照樣來（只跳過這一幀，不會整個停住）
+function frame(now) {
+  requestAnimationFrame(frame);
+  try { pump(now, true); } catch (e) { for (const c of [R.ctx, R.lo && R.lo.getContext('2d')]) if (c) unwind(c); errOnce(e); }
+}
 
 // 分頁在背景：requestAnimationFrame 停了，房主的世界不能跟著停（隊友還在打）。
 //   一般的 setInterval 在背景會被瀏覽器降到每秒 1 次（隊友看到的怪一頓一頓），Worker 裡的計時器不會 → 用 Worker 叫醒；開不了 Worker 才退回 setInterval
 function startBgTimer() {
-  const ms = Math.round(CFG.SIM.bgEvery * 1000), tick = () => { if (document.hidden) pump(performance.now(), false); };
+  const ms = Math.round(CFG.SIM.bgEvery * 1000), tick = () => { if (document.hidden) safe(null, () => pump(performance.now(), false)); };
   let fallback = false;
   const useInterval = () => { if (!fallback) { fallback = true; setInterval(tick, ms); } };
   try {
@@ -105,6 +109,7 @@ addEventListener('load', () => {
     if (!blocked) Feel.nudge(act.a, act.def);
     if (act.def.heavy && !blocked) Fx.shake = Math.max(Fx.shake, 3);   // 只有重擊震一點點，輕刀不震（會像畫面在抖）
   };
+  addEventListener('contextrestored', artLost, true);   // 畫布被清空過：存著的圖重畫（render.js）
   UI.title();
   requestAnimationFrame(t => { App.last = t; frame(t); });
   startBgTimer();

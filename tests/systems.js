@@ -1043,5 +1043,18 @@ function eliteRoom(team = ['blade']) {
   { const S = eliteRoom(), { G, W } = S, p = W.players[0]; S.put(p, 1100, 500); p.inv = 999; const e = spawnAt(G, 'lich', 500, 500); Object.assign(e, { spawnT: 0, st: 'rec', t: 9 }); S.run(0.02); W.eb = []; let n = 0; for (let i = 0; i < 20; i++) { S.run(1 / 60); n = Math.max(n, W.eb.length); } ok('屍巫瞬移完馬上射 5 發扇形', n === 5, n); }   // 看射出那一刻有幾發：站在牆邊時有的馬上撞牆不見
   { const S = eliteRoom(), { G, W } = S, p = W.players[0], T = G.ENEMIES.brood; S.put(p, 1350, 500); p.inv = 999; const e = spawnAt(G, 'brood', 500, 500); Object.assign(e, { spawnT: 0, lay: 0 }); S.run(0.7); e.lay = 99; let shots = 0, was = 0; S.run(G.ENEMIES.egg.hatch - T.spitAt - 0.5); const early = W.eb.length; for (let i = 0; i < 120; i++) { S.run(1 / 60); if (W.eb.length > was) shots += W.eb.length - was; was = W.eb.length; } ok('孵化母蟲：卵快孵出來時往玩家吐酸（一批卵一次）', !early && shots === T.spitN, `${early} ${shots}`); }
 }
+{
+  // 連線（net.js、ui.js 的 Lobby 直接載進來，不真的連）：隊友的血量上限照房主的；3 秒沒收到東西算「沒有回應」；沒取名字用角色名
+  const read = f => require('fs').readFileSync(require('path').join(__dirname, '..', 'js', f), 'utf8'), S = start(['blade', 'guard']), { G, W } = S;
+  G.vm('var Fx = { add() {} }, addEventListener = () => {};'); G.vm(read('net.js')); G.vm(read('ui.js'));
+  const Net = G.vm('Net'), Lobby = G.vm('Lobby'), q = W.players[1], old = q.maxhp;
+  q.maxhp = old + 25; q.hp = 40; const snap = JSON.parse(JSON.stringify(G.vm('packSnap')([]))); q.maxhp = old; q.hp = 1; G.vm('applySnap')(snap);
+  ok('快照帶血量上限：房主 +25，隊友跟著 +25', q.maxhp === old + 25 && q.hp === 40, `${old}→${q.maxhp}`);
+  Net.role = 'client'; W.mode = 'fight'; const quiet = sec => { for (let i = 0; i < sec * 60; i++) Net.tick(1 / 60); return Net.silent(); };
+  const a = quiet(2.9), b = quiet(0.2); Net.onClientMsg({ t: 'lobby', list: [] }); const c = Net.silent(); quiet(4); Net.role = 'host'; const d = Net.silent(); Net.role = 'client'; Net.leave();
+  ok('3 秒收不到房主：2.9 秒還不算、3.1 秒算、收到就消失；房主自己、離開後都不算', !a && b && !c && !d && Net.quiet === 0, [a, b, c, d].join());
+  const names = L => { Lobby.list = []; L.forEach(([slot, n, ch]) => Lobby.set(slot, n, ch, 1)); return Lobby.roster().map(e => e.name).join(); };
+  ok('沒取名字用角色名，同角色加 1P、2P，取了名字照自己的', names([[1, '', 'blade'], [2, '', 'guard']]) === '竊影者,守墓騎士' && names([[1, '', 'blade'], [2, '', 'blade']]) === '竊影者 1P,竊影者 2P' && names([[1, '阿明', 'blade'], [2, '', 'blade']]) === '阿明,竊影者', names([[1, '', 'blade'], [2, '', 'blade']]));
+}
 console.log(bad ? `沒過 ${bad} 項` : '全部通過');
 process.exit(bad ? 1 : 0);

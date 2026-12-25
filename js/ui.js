@@ -11,11 +11,11 @@ const okChar = c => (CHARS[c] ? c : 'blade');
 // 大廳：每個人的名字、角色、準備好了沒（房主是正本，廣播給大家）
 const Lobby = {
   list: [],
-  myName: store.get('name', '玩家'),
+  myName: (n => (n === '玩家' ? '' : n))(store.get('name', '')),   // 沒取＝空的；以前沒取會存成「玩家」
   myChar: okChar(store.get('char', 'blade')),
   myReady: false,
   set(slot, name, char, ready) {
-    const e = { slot, name: String(name || slot + 'P').slice(0, 10), char: okChar(char), ready: !!ready };
+    const e = { slot, name: String(name || '').slice(0, 10), char: okChar(char), ready: !!ready };
     const i = this.list.findIndex(x => x.slot === slot);
     if (i >= 0) this.list[i] = e; else this.list.push(e);
     this.list.sort((a, b) => a.slot - b.slot);
@@ -26,7 +26,12 @@ const Lobby = {
     if (Net.isClient()) Net.send({ t: 'load', name: this.myName, char: this.myChar, ready: this.myReady });
     else { this.set(Net.mySlot, this.myName, this.myChar, true); Net.broadcastLobby(); }
   },
-  roster() { return this.list.map(e => ({ slot: e.slot, name: e.name, char: e.char })); },
+  // 顯示的名字：沒取就用角色名；跟別人撞名（同角色）加 1P、2P（第幾位，跟玩家顏色同一個順序）
+  nameOf(e) {
+    const base = x => x.name || CHARS[x.char].name;
+    return e.name || base(e) + (this.list.some(x => x.slot !== e.slot && base(x) === base(e)) ? ` ${e.slot}P` : '');
+  },
+  roster() { return this.list.map(e => ({ slot: e.slot, name: this.nameOf(e), char: e.char })); },
 };
 
 const $ = id => document.getElementById(id);
@@ -45,9 +50,10 @@ function fitPortrait(cv, draw) {
   const w = x1 - x0 + 1, h = y1 - y0 + 1, z = Math.min((n - pad * 2) / w, (m - pad * 2) / h), k = z >= 1 ? Math.min(+(cv.dataset.max || 9), Math.floor(z)) : z;
   cv.width = n; cv.height = m; const ctx = cv.getContext('2d'); ctx.setTransform(u * k, 0, 0, u * k, Math.round((n - w * k) / 2 - x0 * k), Math.round(m - pad - (y1 + 1) * k)); draw(ctx, 160 / u, 200 / u);
 }
+function repaintPortraits() { for (const cv of document.querySelectorAll('[data-portrait][data-col]')) if (cv.clientWidth) paintPortraits([cv], () => cv.dataset.col); }   // 畫布被清空過：看得到的重畫（藏著的打開時會自己畫）
 function paintPortraits(root, colOf) {
-  for (const cv of root.querySelectorAll('[data-portrait]')) {
-    const id = cv.dataset.portrait, d = devicePixelRatio || 1, n = Math.round(cv.clientWidth * d) || 192, m = Math.round(cv.clientHeight * d) || 256, bust = !!cv.dataset.bust;
+  for (const cv of root.querySelectorAll ? root.querySelectorAll('[data-portrait]') : root) {
+    const id = cv.dataset.portrait; cv.dataset.col = colOf(id); const d = devicePixelRatio || 1, n = Math.round(cv.clientWidth * d) || 192, m = Math.round(cv.clientHeight * d) || 256, bust = !!cv.dataset.bust;
     if (cv.dataset.fit) { fitPortrait(cv, (g, x, y) => drawHero(g, { aim: 0.5, color: colOf(id), char: id, r: 16, bare: cv.dataset.fit === 'bare' ? 1 : 0 }, x, y, true, null)); continue; }
     const k = bust ? Math.max(1, Math.round(n / (CFG.VIEW.worldPx * BUST.span * 16))) : Math.max(1, Math.floor(n / 64 * +(cv.dataset.zoom || 1))), s = CFG.VIEW.worldPx * k, L = n / s;
     cv.width = n; cv.height = m; const ctx = cv.getContext('2d'); ctx.setTransform(s, 0, 0, s, 0, 0);
@@ -198,7 +204,7 @@ const UI = {
     const me = Net.mySlot;
     const copy = Net.code && Net.active() ? `<button class="copy" data-copy>${performance.now() < (this.copiedT || 0) ? '已複製' : '複製'}</button>` : '';
     $('roomCode').innerHTML = Net.role === 'host' ? `房號 <b>${Net.code || '…'}</b>` + copy : Net.role === 'client' ? `房間 <b>${Net.code}</b>` + copy : '';   // 單人不顯示房號
-    $('team').innerHTML = Lobby.list.map(e => `<div class="mate" style="--mc:${CFG.COLORS[(e.slot - 1) % 4]}"><b>${esc(e.name)}${e.slot === me ? '（你）' : ''}</b><span>${CHARS[e.char].name}</span>${e.slot === 1 && Net.active() ? '<i>房主</i>' : e.ready ? '<i class="ok">準備好了</i>' : Net.active() ? '<i>選角色中</i>' : '<i class="ok">準備好了</i>'}</div>`).join('')
+    $('team').innerHTML = Lobby.list.map(e => `<div class="mate" style="--mc:${CFG.COLORS[(e.slot - 1) % 4]}"><b>${esc(Lobby.nameOf(e))}${e.slot === me ? '（你）' : ''}</b>${e.name ? `<span>${CHARS[e.char].name}</span>` : ''}${e.slot === 1 && Net.active() ? '<i>房主</i>' : e.ready ? '<i class="ok">準備好了</i>' : Net.active() ? '<i>選角色中</i>' : '<i class="ok">準備好了</i>'}</div>`).join('')
       + (Net.active() ? '<div class="mate wait">等待隊友</div>'.repeat(Math.max(0, CFG.MAX_PLAYERS - Lobby.list.length)) : '');
     const btn = $('go');
     if (Net.isClient()) { btn.textContent = Lobby.myReady ? '取消準備' : '準備好了'; btn.disabled = false; }
@@ -218,7 +224,7 @@ const UI = {
       const s = W.stats[p.slot] || { dmg: 0, assist: 0, poison: 0, taken: 0, downs: 0, status: {} }, t = s.status || {};
       const tags = [['易傷', t.vuln, STATUS_C.vuln], ['虛弱', t.weak, STATUS_C.weak], ['毒', t.poison, STATUS_C.poison], ['冰', t.chill, STATUS_C.chill], ['電', t.shock, STATUS_C.shock], ['力量', t.str, STATUS_C.str]].filter(x => x[1]).map(([n, v, c]) => `<span style="color:${c}">${n}×${v}</span>`).join(' ');
       const D = deckOf(p.slot);
-      return `<div class="rp" style="--mc:${p.color}"><div class="nm">${esc(p.name)}<small>${CHARS[p.char].name}</small></div>
+      return `<div class="rp" style="--mc:${p.color}"><div class="nm">${esc(p.name)}${p.name.startsWith(CHARS[p.char].name) ? '' : `<small>${CHARS[p.char].name}</small>`}</div>
         <div class="big">${Math.round(s.dmg)}<small>傷害</small></div>
         ${W.players.length > 1 ? `<div class="ln as"><span>幫隊友多打</span><b>${Math.round(s.assist)}</b></div>` : ''}
         <div class="ln"><span>其中毒</span><b>${Math.round(s.poison)}</b></div>
@@ -234,7 +240,7 @@ const UI = {
   },
 
   init() {
-    $('name').addEventListener('input', e => { Lobby.myName = e.target.value.trim().slice(0, 10) || '玩家'; store.set('name', Lobby.myName); });
+    $('name').addEventListener('input', e => { Lobby.myName = e.target.value.trim().slice(0, 10); store.set('name', Lobby.myName); });
     $('train').onclick = () => App.startTrain();
     $('codexBtn').onclick = () => Codex.open();
     $('menuSet').onclick = () => Settings.open();

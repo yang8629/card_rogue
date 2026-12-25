@@ -26,6 +26,33 @@ const R = {
     return e;
   },
 };
+// ---------- 畫錯、圖被清空 ----------
+// 同一個錯只印一次（每幀都錯會把主控台洗掉）；reportError 跟沒接住的錯一樣印，測試的 pageerror 才抓得到
+const errSeen = new Set();
+function errOnce(e) { const k = String(e && e.stack || e); if (errSeen.has(k)) return; errSeen.add(k); reportError(e); }
+// 記這張畫布 save 了幾層：畫到一半出錯要退回去，不然後面的東西全部畫歪
+function saves(ctx) {
+  if (ctx.depth == null) { const { save, restore } = ctx; ctx.depth = 0; ctx.save = () => { ctx.depth++; save.call(ctx); }; ctx.restore = () => { if (ctx.depth) ctx.depth--; restore.call(ctx); }; }
+  return ctx.depth;
+}
+function unwind(ctx, d = 0) { while (saves(ctx) > d) ctx.restore(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+// 畫一樣東西（一個特效、一隻怪…）：畫錯就跳過它，其他照畫。ctx 沒有＝不是在畫（算特效的時間、收事件）
+function safe(ctx, f) {
+  const d = ctx ? saves(ctx) : 0;
+  try { f(); return true; } catch (e) { if (ctx) unwind(ctx, d); errOnce(e); return false; }
+}
+// 瀏覽器會把畫布清空（繪圖程序當掉重開、記憶體不夠），回來時送 contextrestored：先畫好存著的圖都變空白了，全部丟掉，下次要用時重畫。
+//   有存圖的新東西要加進來。畫面外的畫布收得到自己的事件但不在網頁上，所以只聽網頁上的（window 攔得到），一起丟
+function dropArt() {
+  for (const m of [glowCache, SPR, PXC.map, PFX.actors, artCache, iconCache, artImg, relicArtCache, pxURLCache]) m.clear();
+  for (const o of [TILESET, GROUND.cv, ICON_CV, MAPMASK, STATUS_ICON, RIM.k]) for (const k in o) delete o[k];
+  PXC.pool = []; PFX.list = []; R.lo = RIM.mask = RINGS.cv = RINGS.tmp = leanCv = selfCv = Warm.kind = null;   // PFX.list：一直掛著的狀態下一幀自己補回來
+}
+let artTimer = 0;
+function artLost() {   // 一次會來好幾個事件（網頁上每張畫布一個）：等一下一起做
+  clearTimeout(artTimer);
+  artTimer = setTimeout(() => { dropArt(); repaintPortraits(); RoomUI.refresh(); }, 50);
+}
 // 斜著看（2.5D）：整個地面上下壓扁（renderFight 的鏡頭），站著的東西（角色、怪、字）以腳底為準拉回原本的高度，不然會變矮
 // 地上的方向 → 站著那層看起來的方向（上下被壓扁，斜的方向會更平）
 const viewAng = a => Math.atan2(Math.sin(a) * CFG.VIEW.tilt, Math.cos(a));
@@ -136,9 +163,10 @@ const Fx = {
   },
   // room：只跟這間房有關的標題（清完了、走進門…），換房間就收掉，不會跟下一間的疊在一起
   banner(text, sub, line, life = 2, room = false) { this.banners.push({ text, sub, line, life, max: life, room }); if (this.banners.length > 3) this.banners.shift(); },
-  add(ev) {
+  add(ev) { safe(null, () => this.play(ev)); },   // 特效出錯不能讓模擬那一步斷在一半
+  play(ev) {
     if (!fxHere(ev)) return;
-    FinUI.add(ev); FinFx.add(ev); Notice.add(ev);
+    for (const q of [FinUI, FinFx, Notice]) safe(null, () => q.add(ev));
     if (typeof Sfx !== 'undefined') Sfx.event(ev);
     const me = Net.mySlot, pl = s => playerBySlot(s);
     switch (ev.k) {
@@ -264,7 +292,7 @@ const SERIF_FONT = '"Noto Serif TC", "Songti TC", serif';   // 角色名、牌�
 // ---------- 畫一幀 ----------
 function renderFight(dt) {
   const main = R.ctx, me = playerBySlot(Net.mySlot);
-  PXC.frame(); Fx.update(dt); PFX.update(dt); Feel.update(dt); FinUI.update(dt); FinFx.update(dt); Notice.update(dt);
+  PXC.frame(); for (const q of [Fx, PFX, Feel, FinUI, FinFx, Notice]) safe(null, () => q.update(dt));
   const pxs = R.pxs(), PX = CFG.VIEW.worldPx;
   R.Z = pxs * CFG.VIEW.worldPx;   // 鏡頭：至少看到 res／worldPx（1200×750）的範圍
   const T = CFG.VIEW.tilt, vw = R.w / R.Z, vh = R.h / (R.Z * T), fx = me ? me.x : A.w / 2, fy = me ? me.y : A.h / 2;
@@ -279,7 +307,7 @@ function renderFight(dt) {
   const toWorld = c => { c.translate(R.w / 2 + sx, R.h / 2 + sy); c.scale(R.Z, R.Z * T); c.translate(-R.camX, -R.camY); };
   // 世界畫在螢幕解析度的一層（R.lo）：圖用最近點放大（每格 R.G 點），位置可以停在任何一點；字、血條、按鍵提示收進 R.over，在白邊上面畫
   R.over = [];
-  bigGlowFrame(); Warm.step();
+  bigGlowFrame(); safe(null, () => Warm.step());
   // 怪、王、子彈、預兆只屬於打架那間：我不在那間就不畫；隊友只畫跟我同一間的
   // 看得到的房間（密室打開前不畫）照南北排，每間畫在地圖上的位置
   const near = mine ? Run.rooms.filter(r => !secretHidden(r) && roomVisible(r, vw, vh)) : [];
@@ -295,7 +323,7 @@ function renderFight(dt) {
   ctx.fillStyle = '#0a0706'; ctx.fillRect(0, 0, R.w, R.h);
   ctx.save(); toWorld(ctx);
   // 先畫完所有房間的地面（地板、走道、牆：用房間自己的座標，移到它在地圖上的位置），再畫站著的東西：人在走道上時不會被隔壁那間的地板蓋住
-  for (const r of near) { R.ofs = roomOrg(r); ctx.save(); ctx.translate(R.ofs.x, R.ofs.y); drawRoomGround(ctx, r, me); ctx.restore(); }
+  for (const r of near) { R.ofs = roomOrg(r); safe(ctx, () => { ctx.save(); ctx.translate(R.ofs.x, R.ofs.y); drawRoomGround(ctx, r, me); ctx.restore(); }); }
   R.ofs = { x: 0, y: 0 };
   for (const r of near) for (const i of r.broke || []) drawRubble(ctx, terrain().obs[r.id][i]);
   drawMarks(ctx, fightOn, dt);
@@ -309,15 +337,15 @@ function renderFight(dt) {
   if (RINGS.any) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(RINGS.cv, 0, 0); ctx.restore(); }   // 白邊（原本的解析度）
   if (App.screen === 'result') return;   // 蓋上結算：後面只留地圖、人和怪，不畫字、血條、牌、HUD
   ctx.save(); toWorld(ctx);
-  for (const f of R.over) f(ctx);
+  for (const f of R.over) safe(ctx, () => f(ctx));
   if (me) deckOf(me.slot).forEach(cardArtImage);   // 先載好整排的牌圖，換到下一張時不會空一格
-  if (me && !me.down) { ctx.save(); upright(ctx, me.x, me.y); drawNextCards(ctx, me); ctx.restore(); }
-  if (fightOn) for (const e of W.enemies.concat(W.boss && W.boss.hp > 0 ? [W.boss] : [])) { const v = viewPos(e); ctx.save(); upright(ctx, v.x, v.y); drawEnemyStatus(ctx, e); ctx.restore(); }
-  for (const d of W.dummies) if (near.some(r => r.id === d.room)) { const v = R.ease.get('e' + d.id) || d; ctx.save(); upright(ctx, v.x, v.y); drawEnemyStatus(ctx, d); if (!Run.train) drawDpsPlate(ctx, d, v, me); ctx.restore(); }
-  if (fightOn) Notice.drawSelf(ctx, me);
-  FinUI.drawNames(ctx); FinFx.drawStars(ctx); drawNums(ctx); Notice.drawWords(ctx);
+  if (me && !me.down) safe(ctx, () => { ctx.save(); upright(ctx, me.x, me.y); drawNextCards(ctx, me); ctx.restore(); });
+  if (fightOn) for (const e of W.enemies.concat(W.boss && W.boss.hp > 0 ? [W.boss] : [])) safe(ctx, () => { const v = viewPos(e); ctx.save(); upright(ctx, v.x, v.y); drawEnemyStatus(ctx, e); ctx.restore(); });
+  for (const d of W.dummies) if (near.some(r => r.id === d.room)) safe(ctx, () => { const v = R.ease.get('e' + d.id) || d; ctx.save(); upright(ctx, v.x, v.y); drawEnemyStatus(ctx, d); if (!Run.train) drawDpsPlate(ctx, d, v, me); ctx.restore(); });
+  if (fightOn) safe(ctx, () => Notice.drawSelf(ctx, me));
+  for (const f of [() => FinUI.drawNames(ctx), () => FinFx.drawStars(ctx), () => drawNums(ctx), () => Notice.drawWords(ctx)]) safe(ctx, f);
   ctx.restore();
-  drawHud(ctx, me);
+  safe(ctx, () => drawHud(ctx, me));
 }
 
 // 房間在不在鏡頭裡（多留一段，走道和牆也算）
@@ -333,22 +361,22 @@ function drawRoomGround(ctx, room, me) {
 }
 // 地上的記號：貼地的揮擊和衝擊波（最下面，才不會蓋住預兆）、預兆紅圈、瓶子的影子
 function drawMarks(ctx, fightOn, dt) {
-  for (const p of W.players) if (!p.gone && !p.down) for (const an of Fx.anims) if (an.s === p.slot) drawSlash(ctx, p, an.part ? an : p.slot !== Net.mySlot && R.ease.get('p' + p.slot) || p, an, true);
-  for (const q of Fx.splats) drawSplat(ctx, q);
-  for (const q of Fx.waves) drawWave(ctx, q);
+  for (const p of W.players) if (!p.gone && !p.down) for (const an of Fx.anims) if (an.s === p.slot) safe(ctx, () => drawSlash(ctx, p, an.part ? an : p.slot !== Net.mySlot && R.ease.get('p' + p.slot) || p, an, true));
+  for (const q of Fx.splats) safe(ctx, () => drawSplat(ctx, q));
+  for (const q of Fx.waves) safe(ctx, () => drawWave(ctx, q));
   if (Run.train) for (const d of W.dummies) drawDummyTele(ctx, d);
   if (fightOn) {
-    for (const c of W.tele) drawTele(ctx, c);
-    for (const e of W.enemies) drawEnemyTelegraph(ctx, e, dt);
-    if (W.boss && W.boss.hp > 0) drawBossTelegraph(ctx, W.boss);
+    for (const c of W.tele) safe(ctx, () => drawTele(ctx, c));
+    for (const e of W.enemies) safe(ctx, () => drawEnemyTelegraph(ctx, e, dt));
+    if (W.boss && W.boss.hp > 0) safe(ctx, () => drawBossTelegraph(ctx, W.boss));
   }
-  for (const o of W.lobs) drawLobShadow(ctx, o);
-  for (const z of W.zones || []) drawZone(ctx, z);
-  for (const q of W.pits || []) drawPit(ctx, q);
-  if (fightOn) HardFx.ground(ctx, dt);
-  Notice.drawGround(ctx); FinFx.drawGlows(ctx); PFX.draw(ctx, 'ground');
-  if (fightOn && W.boss && W.boss.hp > 0) { const v = viewPos(W.boss); drawJetGround(ctx, W.boss, v); drawJetSpout(ctx, W.boss, v, true); }
-  if (fightOn) Feel.drawDust(ctx);
+  for (const o of W.lobs) safe(ctx, () => drawLobShadow(ctx, o));
+  for (const z of W.zones || []) safe(ctx, () => drawZone(ctx, z));
+  for (const q of W.pits || []) safe(ctx, () => drawPit(ctx, q));
+  if (fightOn) safe(ctx, () => HardFx.ground(ctx, dt));
+  for (const f of [() => Notice.drawGround(ctx), () => FinFx.drawGlows(ctx), () => PFX.draw(ctx, 'ground')]) safe(ctx, f);
+  if (fightOn && W.boss && W.boss.hp > 0) safe(ctx, () => { const v = viewPos(W.boss); drawJetGround(ctx, W.boss, v); drawJetSpout(ctx, W.boss, v, true); });
+  if (fightOn) safe(ctx, () => Feel.drawDust(ctx));
 }
 // 濃毒瓶的毒漿：0.09 秒攤到圈邊，最長那條剛好碰到打得到的圈；停一下再從外往內散成點
 const SPLAT = { grow: 0.09, stay: 0.38, end: 0.75 };
@@ -389,12 +417,12 @@ function drawStanding(ctx, near, fightOn, me, dt) {
   for (const r of near) fenceItems(ctx, r, stand);
   for (const s of W.stones || []) if (s.t >= 0) stand.push([s.y, () => drawStone(ctx, s)]);
   stand.sort((a, b) => a[0] - b[0]);
-  for (const [, f] of stand) f();
-  drawOccluded(ctx, near);
-  for (const o of W.orbs || []) drawOrb(ctx, o);
-  if (fightOn) HardFx.over(ctx);
-  if (fightOn || Run.train) drawBullets(ctx);
-  for (const o of W.lobs) drawLob(ctx, o);
+  for (const [, f] of stand) safe(ctx, f);
+  safe(ctx, () => drawOccluded(ctx, near));
+  for (const o of W.orbs || []) safe(ctx, () => drawOrb(ctx, o));
+  if (fightOn) safe(ctx, () => HardFx.over(ctx));
+  if (fightOn || Run.train) safe(ctx, () => drawBullets(ctx));
+  for (const o of W.lobs) safe(ctx, () => drawLob(ctx, o));
 }
 // ---------- 地面：每間房（連同周圍半段空隙）一次畫好存起來（GROUND），之後每幀貼上 ----------
 //   照 terrain.js 的格子畫，一格一塊固定像素的圖塊（像 Godot 的 TileMap）：石頭頂、地板（平塗，通路也是）、北邊的牆面（磚）、牆緣、地上的小東西
@@ -1016,7 +1044,7 @@ function drawOutlined(ctx, key, e, box, draw, white, col = RIM_COL) {   // col�
   let S = RIM.k[key];
   if (!S || S.L.width !== bw || S.L.height !== bh) S = RIM.k[key] = { L: newCv(bw, bh), wh: newCv(bw, bh) };
   const g = S.L.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, bw, bh); g.setTransform(M.a, M.b, M.c, M.d, M.e - bx, M.f - by);
-  draw(g);
+  try { draw(g); } catch (e) { delete RIM.k[key]; throw e; }   // 畫到一半的小圖丟掉，下一幀用新的
   // 只描角色本體：半透明的東西（腳下影子、力量的紅光、眼睛的光）不描。用濾鏡（index.html 的 #solid）在顯示卡上做，讀回 CPU 一幀要 10ms
   const wg = S.wh.getContext('2d'); wg.clearRect(0, 0, bw, bh); wg.filter = 'url(#solid)'; wg.drawImage(S.L, 0, 0); wg.filter = 'none';
   let x0 = 0, y0 = 0, x1 = bw - 1, y1 = bh - 1;   // 有東西的範圍（白邊只處理這塊）：平常不量，用整張
@@ -1660,7 +1688,7 @@ function drawLobShadow(ctx, o) {
 }
 
 function drawFx(ctx) {
-  Feel.drawBits(ctx);
+  safe(ctx, () => Feel.drawBits(ctx));
   { const PX = CFG.VIEW.worldPx, PY = PX * CFG.VIEW.tilt, F = RUBBLE.fly;   // 碎塊：不發光，1 格黑邊；落地停 stay 秒後分 3 階縮
     for (const c of Fx.chunks) {
       const k = c.land == null ? 1 : 1 - Math.floor(clamp((c.t - c.land - F.stay) / F.fade, 0, 0.99) * 3) / 3, n = Math.max(2, Math.round(c.n * k)), y = c.y - c.z / CFG.VIEW.tilt;
@@ -1669,17 +1697,17 @@ function drawFx(ctx) {
     }
   }
   const PX = CFG.VIEW.worldPx, PY = PX * CFG.VIEW.tilt;
-  for (const r of Fx.rings) { const k = 1 - r.life / r.max; pxRing(ctx, r.x, r.y, lerp(r.r0, r.r1, 1 - (1 - k) * (1 - k)), 1 - k, r.color, clamp(Math.round(r.wd * 0.55), 1, 4), (r.r1 * 7) | 0, { k: r }); }
+  for (const r of Fx.rings) safe(ctx, () => { const k = 1 - r.life / r.max; pxRing(ctx, r.x, r.y, lerp(r.r0, r.r1, 1 - (1 - k) * (1 - k)), 1 - k, r.color, clamp(Math.round(r.wd * 0.55), 1, 4), (r.r1 * 7) | 0, { k: r }); });
   // 碎片：方塊，邊長整數格（像從像素圖上掉下來的），亮→中→暗三階，不疊亮
   ctx.globalAlpha = 1;
   for (const p of Fx.parts) { const k = p.life / p.max, n = clamp(Math.round(p.size * PX * (0.35 + 0.65 * k)), 1, 4); ctx.fillStyle = fxStep(p.color, k > 0.8 ? 3 : k > 0.4 ? 2 : 1); ctx.fillRect(p.x - n / PX / 2, p.y - n / PY / 2, n / PX, n / PY); }
   // 怪的揮擊：危險紅的刀光掃過去（範圍預兆已經畫過了）
-  for (const a of Fx.arcs) { const t = 1 - a.life / a.max, k = clamp(t / 0.35, 0, 1), dir = Math.cos(a.a) < 0 ? -1 : 1, st = a.a - dir * a.arc / 2; pxSwing(ctx, a.x, a.y, a.r, { start: st, cur: st + dir * a.arc * (1 - (1 - k) * (1 - k)), fade: clamp((1 - t) / 0.65, 0, 1) }, a.r * 0.26, 'danger', { echo: 1, k: a }); }
-  for (const b of Fx.bolts) pxBolt(ctx, b);
-  for (const s of Fx.slashes) pxCut(ctx, s.x, s.y, s.a, s.len, 3.5, 'ash', s.life / s.max, { k: s });
+  for (const a of Fx.arcs) safe(ctx, () => { const t = 1 - a.life / a.max, k = clamp(t / 0.35, 0, 1), dir = Math.cos(a.a) < 0 ? -1 : 1, st = a.a - dir * a.arc / 2; pxSwing(ctx, a.x, a.y, a.r, { start: st, cur: st + dir * a.arc * (1 - (1 - k) * (1 - k)), fade: clamp((1 - t) / 0.65, 0, 1) }, a.r * 0.26, 'danger', { echo: 1, k: a }); });
+  for (const b of Fx.bolts) safe(ctx, () => pxBolt(ctx, b));
+  for (const s of Fx.slashes) safe(ctx, () => pxCut(ctx, s.x, s.y, s.a, s.len, 3.5, 'ash', s.life / s.max, { k: s }));
   PFX.draw(ctx, 'slash');
-  for (const q of Fx.flares) drawFlare(ctx, q);
-  if (fightRoom() && W.boss && W.boss.hp > 0) drawJetSpout(ctx, W.boss, viewPos(W.boss), false);
+  for (const q of Fx.flares) safe(ctx, () => drawFlare(ctx, q));
+  if (fightRoom() && W.boss && W.boss.hp > 0) safe(ctx, () => drawJetSpout(ctx, W.boss, viewPos(W.boss), false));
 }
 // 跳出的字：pop 秒內跳出（放大到 over 倍再縮回），再往上飛 rise（大字 riseBig），飛到 fadeAt 開始淡出
 const NUM_ANIM = { pop: 0.12, over: 1.45, overCrit: 1.7, rise: 38, riseBig: 48, fadeAt: 0.55, critMoon: 0.25, critFade: 0.1 };
@@ -2127,6 +2155,7 @@ function drawHud(ctx, me) {
     drawStatusIcons(ctx, p, bx + bw + 8, ty + 7, 16, 4);
     ty += 36;
   }
+  if (Net.silent()) drawLine(ctx, w, '房主沒有回應');
   if (!me) return;
   drawMyPanel(ctx, me);
   drawStatusIcons(ctx, me, SX, SY + MY_PANEL_H + 8, STATUS_S, 8);
@@ -2179,9 +2208,15 @@ const Hint = {
   cur: null, s: null, last: 0,
   finish(id) { this.seen.add(id); if (this.cur && this.cur.id === id) this.cur = null; try { localStorage.setItem('deckstrike.hints', JSON.stringify([...this.seen])); } catch (e) { } },
 };
+// 同一個位置、同一個樣子的一句話（沒有按鍵、不會自己收）
+function drawLine(ctx, w, text) {
+  ctx.font = '900 15px ' + GAME_FONT; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+  const tw = ctx.measureText(text).width + 40, y = safeY() + 70;
+  plate(ctx, (w - tw) / 2, y - 20, tw, 40, null, 9); ctx.textAlign = 'center'; ctx.fillStyle = '#ece0d6'; ctx.fillText(text, w / 2, y + 1);
+}
 function drawHint(ctx, me, w) {
   const now = performance.now() / 1000, dt = Math.min(0.1, now - (Hint.last || now)); Hint.last = now;
-  if (RoomUI.on || W.mode !== 'fight' || me.down || Run.train) return;
+  if (RoomUI.on || W.mode !== 'fight' || me.down || Run.train || Net.silent()) return;
   if (!Hint.cur) { Hint.cur = HINTS.find(h => !Hint.seen.has(h.id) && h.when(me)) || null; Hint.s = { t: 0, moved: 0, lmb: false, rmb: false, dash: false }; }
   const H = Hint.cur; if (!H) return;
   const s = Hint.s; s.t += dt;
