@@ -233,7 +233,7 @@ const UI = {
         <div class="ln"><span>${W.players.length > 3 ? '上給怪' : '給怪上的狀態'}</span><b>${tags || '—'}</b></div>
         ${t.str ? `<div class="ln"><span>加的力量</span><b style="color:${STATUS_C.str}">${t.str}</b></div>` : ''}
         ${ResUI.best(p, s)}
-        <div class="ln"><span>牌組</span><b>${D.length} 招</b></div>
+        <div class="ln dk"><span>牌組</span><b>${D.length} 招</b></div>
         <div class="arts">${D.map(c => { const f = finColOf(c); return `<img src="${cardArtURL(c)}"${f ? ` style="--fc:${f.col}"` : ''} title="${esc(cardName(c))}">`; }).join('')}</div></div>`;
     }).join('');
     const tip = r.win ? '' : ResUI.tip(Net.mySlot); $('resTip').innerHTML = tip ? `<i>下次試試</i>${tip}` : ''; $('resTip').style.display = tip ? '' : 'none';

@@ -174,12 +174,13 @@
   #resTip { font-size: 16px; color: #f3e6cc; text-align: center; } #resTip i { margin-right: 10px; padding: 2px 8px; font-style: normal; font-size: 14px; font-weight: 900; color: #0a0705; background: #f3e6cc; }
   .res-note { font-size: 12px; color: var(--dim); }
   @media (max-width: 1619px) { #resTable:has(.rp:nth-child(4)) .rp { width: 264px; } #resTable:has(.rp:nth-child(4)) .arts { grid-template-columns: repeat(4, 54px); } }   /* 四個人、畫面寬不到 1620：排不下 6 張，改 4 張 */
-  @media (max-height: 760px) { #result { gap: 12px; } #resTitle { font-size: 48px; line-height: 1.2; }
+  @media (max-height: 760px) { #result { gap: 12px; padding-top: 20px; padding-bottom: 20px; } #resTitle { font-size: 48px; line-height: 1.2; }
     #resTable:has(.rp:nth-child(4)) .rp { grid-template-columns: 1fr auto; padding: 12px 18px 10px; gap: 3px 8px; } #resTable:has(.rp:nth-child(4)) .rp > * { grid-column: 1 / -1; } #resTable:has(.rp:nth-child(4)) .rp > .nm { grid-column: 1; align-self: center; white-space: nowrap; font-size: 18px; } #resTable:has(.rp:nth-child(4)) .rp > .big { grid-column: 2; font-size: 28px; line-height: 1.2; } #resTable:has(.rp:nth-child(4)) .big small { display: none; } }   /* 四個人：名字和傷害同一行，按鈕才看得到 */
   @media (max-height: 640px) {   /* 矮視窗：名字和傷害放同一行、行距縮小，10 張牌、4 個人都放得下 */
     #result { gap: 8px; } #resTitle { font-size: 40px; line-height: 1.1; } #resSub { font-size: 14px; }
     .rp { grid-template-columns: 1fr auto; padding: 12px 18px 10px; gap: 2px 8px; align-content: start; } .rp > * { grid-column: 1 / -1; } .rp .nm { grid-column: 1; align-self: center; white-space: nowrap; font-size: 18px; } .rp .big { grid-column: 2; font-size: 28px; line-height: 1.2; }
-    .rp .rb { margin: 2px 0; padding: 4px 8px 4px 14px; gap: 3px; } #resTip { font-size: 14px; }
+    .rp .rb { margin: 2px 0; padding: 4px 8px 4px 14px; gap: 3px; } .rp:has(.rb) > .dk, .rp:has(.rb) > .arts { display: none; }   /* 有最強的一串就不畫最後的牌組，不然放不下 */
+    #resTip { font-size: 14px; }
     .rp .ln { line-height: 18px; } .res-note { font-size: 12px; } #result .btn { padding-top: 8px; padding-bottom: 8px; }
   }
 
