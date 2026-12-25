@@ -166,10 +166,11 @@ for (let g = 0; g < N; g++) {
     W.__chainSync = sync; }
   const stat = STAT.attach(G), bot = makeBots(G, HANDS), crack = g % 2 === 0;
   const kinds3 = p => { const C = G.vm('CARD_COL'), rw = Run.rows[p.slot]; return FCOLS.map(c => new Set([...rw.left, ...rw.bag].filter(x => C[x.id] === c).map(x => x.id)).size); }, triAt = {}, triSee = () => { for (const p of W.players) if (!triAt[p.slot] && kinds3(p).every(k => k >= 2)) triAt[p.slot] = route.replace(/[起｜]/g, '').length + 1e-9; };
+  const ownSee = () => { for (const p of W.players) { const S = p.ownAll = p.ownAll || new Map(), rw = Run.rows[p.slot]; for (const c of [...rw.left, ...rw.bag]) if (c.k !== 'b') S.set(c.u, c.id); } };   // 這局手上有過哪幾張招式（拿幾次）
   let t = 0, route = '', lastRoom = -1, lastFloor = -1, eliteNow = null;
   while (W.mode === 'fight' && t < 1500) {
     const lead = W.players.find(q => !q.gone) || W.players[0];
-    if (lead.room !== lastRoom || Run.floor !== lastFloor) { triSee(); lastRoom = lead.room; if (Run.floor !== lastFloor) { if (lastFloor === 0) for (const q of W.players) dpsAdd(q.char, 'f2', G.vm('deckLap')(q.slot).dps); route += (route ? '｜' : ''); lastFloor = Run.floor; } route += G.ROOM_KINDS[G.roomOf(lead).kind].mark; }
+    if (lead.room !== lastRoom || Run.floor !== lastFloor) { triSee(); ownSee(); lastRoom = lead.room; if (Run.floor !== lastFloor) { if (lastFloor === 0) for (const q of W.players) dpsAdd(q.char, 'f2', G.vm('deckLap')(q.slot).dps); route += (route ? '｜' : ''); lastFloor = Run.floor; } route += G.ROOM_KINDS[G.roomOf(lead).kind].mark; }
     if (G.roomCalm(G.roomOf(lead)) && !lead.go && W.players.every(q => q.gone || q.room === lead.room)) calm(G, crack, lead);
     W.players.forEach(p => { if (NORMB) p.cd = 99; G.stepPlayer(p, bot(p, DT), DT); });   // --normb：讓電腦以為右鍵一直在冷卻，不然牠會一直等著放、左鍵也不按
     for (const p of W.players) { const D = FN.duo[p.char] = FN.duo[p.char] || [0, 0], n = (W.stats[p.slot].fin || {}).n || 0; if (n > (p.finSeen || 0) && G.vm('duoRow')(G.vm('deckOf')(p.slot))) { D[0] += n - (p.finSeen || 0); } p.finSeen = n; if (p.cstat && p.lapSeen !== p.cstat.laps) { p.lapSeen = p.cstat.laps; D[1] += G.vm('duoRow')(G.vm('deckOf')(p.slot)) ? 1 : 0; } }
@@ -205,6 +206,7 @@ for (let g = 0; g < N; g++) {
     { const X = D.rm = D.rm || { d: [0, 0], c: { R: 0, B: 0, Y: 0 }, red: 0, tox: 0 }, q = G.vm('__rd')[p.slot] || [0, 0]; X.d[0] += q[0]; X.d[1] += q[1]; for (const c in f.rcol || {}) X.c[c] += f.rcol[c]; X.red += f.rred || 0; X.tox += f.rtox || 0; }
     { const X = D.x = D.x || { pop: [0, 0, 0, 0, 0], by: [0, 0, 0], land: 0, heal: 0, roll: 0, kinds: [], right: 0, ups: 0 }, q = G.vm('__x'), rw = Run.rows[p.slot]; q.pop.forEach((v, i) => { X.pop[i] += v; }); q.by.forEach((v, i) => { X.by[i] += v; }); for (const k of ['land', 'heal', 'roll']) X[k] += q[k];
       X.right += rw.right.length; X.ups += G.vm('upsOf')(p.slot).length; X.kinds.push(kinds3(p)); triSee(); (X.tri = X.tri || []).push(triAt[p.slot] ? Math.round(triAt[p.slot]) : '－'); }
+    ownSee(); D.got = D.got || {}; for (const id of p.ownAll.values()) D.got[id] = (D.got[id] || 0) + 1;
     { const X = D.cards = D.cards || {}, T = G.vm('__cd')[p.slot] || {}, own = [...Run.rows[p.slot].left, ...Run.rows[p.slot].bag]; for (const id in T) { const r = X[id] = X[id] || [0, 0, 0, 0]; r[0] += T[id][0]; r[1] += T[id][1] * G.vm('finPoison')(p); r[2]++; } for (const id of new Set(own.map(c => c.id))) if (X[id]) X[id][3]++;
       const C = G.vm('CARD_COL'), L = {}; for (const c of Run.rows[p.slot].left) if (C[c.id]) (L[C[c.id]] = L[C[c.id]] || new Set()).add(c.id); (D.k4 = D.k4 || []).push(Math.max(0, ...Object.values(L).map(s => s.size))); }
     { const X = D.tri = D.tri || { n: 0, v: 0, tox: 0 }; X.n += f.tris || 0; X.v += f.tri || 0; X.tox += f.tritox || 0;
@@ -263,6 +265,7 @@ console.log(`隊伍：${TEAM.join('＋')}，${N} 局：通關 ${wins}；平均 $
     console.log(`最後手上每色幾種（${ch}，左鍵＋備用，${FCOLS.map(c => FT[c].cn).join('/')}）：${X.kinds.map(q => q.join('/')).join(' ')}；三色都 2 種以上 ${X.kinds.filter(q => q.every(c => c >= 2)).length} 局；打完第幾間湊滿 ${X.tri.join(' ')}`);
     console.log(`左鍵排最多同色幾種（${ch}）：${D.k4.join(' ')}；4 種以上 ${D.k4.filter(k => k >= 4).length} 局`);
     console.log(`每張牌（${ch}，有打過的局數／佔傷害%／毒照引爆算%）：${Object.entries(D.cards).sort((a, b) => b[1][0] + b[1][1] - a[1][0] - a[1][1]).map(([id, r]) => `${NEWC.includes(id) ? '★' : ''}${CN(id)} ${r[2]}/${pc(r[0])}${r[1] ? '/' + pc(r[1]) : ''}`).join('、')}`);
+    console.log(`每張牌拿幾次（${ch}，含開局）：${Object.entries(D.got).sort((a, b) => b[1] - a[1]).map(([id, v]) => `${NEWC.includes(id) ? '★' : ''}${CN(id)} ${v}`).join('、')}`);
     if (n) console.log(`引爆（${ch}）：每局 ${(n / N).toFixed(1)} 次、一次 ${(k / n).toFixed(1)} 隻；平均每隻 ${(lay / Math.max(1, k)).toFixed(1)} 層、${(v / Math.max(1, k)).toFixed(0)} 傷害；10 層以上的佔 ${(100 * big / Math.max(1, k)).toFixed(0)}%`);
     if (ch === 'digger') console.log(`右鍵帶出來的傷害（${ch}）：共 ${pc(X.by[0] + X.by[1] + X.by[2])}%＝鏟拋撞撬 ${pc(X.by[0])}%、卡在鏟子上時打牠 ${pc(X.by[1])}%、撞暈時打牠 ${pc(X.by[2])}%；每局拋出去撞到 ${(X.land / N).toFixed(1)} 隻`);
     if (ch === 'medic') console.log(`右鍵回血（${ch}）：每局 ${(X.heal / N).toFixed(0)}`);
