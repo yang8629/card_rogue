@@ -16,7 +16,7 @@ const BOOST_UI = {
 };
 // 右鍵卡右上的小字：怎麼打
 const RMB_HOW = { dashslash: '突進', detonate: '範圍', ram: '突進', roll: '閃避', repair: '範圍', leap: '跳躍', scoop: '拋出' };
-const bVal = (c, right) => ((right && BOOSTS[c.id].rv) || BOOSTS[c.id].v)[c.lv - 1];
+const bVal = (c, right) => (right ? boostRV(c.id, Run.chars[Net.mySlot]) : BOOSTS[c.id].v)[c.lv - 1];
 const rmbCard = () => ({ u: 'rmb', k: 'r' });
 const bName = c => (isBoost(c) ? BOOSTS[c.id].name : CARDS[c.id].name);
 const weighB = L => (L || []).reduce((n, u) => n + 2 ** (((BoostUI.byU[u] || {}).lv || 1) - 1), 0);   // 比多少：2 級算兩張、3 級算四張（合成不會被當成變少）

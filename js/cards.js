@@ -434,6 +434,7 @@ const RMB_POP = {   // 祕術師：照引爆打的傷害算（sim.js popAll）�
   again: v => `中毒的怪再炸 ${v} 次，每次 ${pctN(CFG.BOOST.pop.again)} 引爆傷害`, big: v => `引爆範圍 +${pctN(v)}`, quake: v => `${CFG.BOOST.pop.quakeT} 秒後中毒的怪再炸 ${pctN(v)} 引爆傷害`,
   pull: v => `引爆前先把怪拉過來，連範圍外 ${v} 內的`, fly: v => `引爆把中毒的怪炸飛，撞到受 ${pctN(v)} 引爆傷害`, vuln: v => `引爆到的上易傷 ${v} 秒`, guard: v => `引爆時 +${v} 護甲`,
 };
+const boostRV = (id, ch) => (CHARS[ch] && CHARS[ch].rmb.kind === 'detonate' && CFG.BOOST.pop.v[id]) || BOOSTS[id].rv || BOOSTS[id].v;   // 插在右鍵上每一級的數字
 const boostRText = (id, v, ch) => { const k = CHARS[ch] && CHARS[ch].rmb.kind; return ((k === 'detonate' && RMB_POP[id]) || (k === 'scoop' ? BOOSTS[id].r : BOOSTS[id].rb))(v); };
 const isBoost = c => c.k === 'b';
 const makeBoost = (id, lv) => ({ u: Run.uid++, k: 'b', id, lv: lv || 1 });
@@ -456,10 +457,10 @@ function eatOf(rw, ups = 0) {
   return { eat, to, why };
 }
 // 一串強化疊起來的數字：{ 強化: 數字 }（沒有的是 0）
-function boostSum(list, right) {
+function boostSum(list, ch) {   // ch：插在右鍵上，給角色
   const o = {};
   for (const [id, b] of Object.entries(BOOSTS)) {
-    const v = list.filter(c => c.id === id).map(c => (right && b.rv || b.v)[c.lv - 1]), x = b.max ? Math.max(0, ...v) : v.reduce((a, n) => a + n, 0);
+    const v = list.filter(c => c.id === id).map(c => (ch ? boostRV(id, ch) : b.v)[c.lv - 1]), x = b.max ? Math.max(0, ...v) : v.reduce((a, n) => a + n, 0);
     o[id] = b.cap ? Math.min(b.cap, x) : x;
   }
   return o;
@@ -467,7 +468,7 @@ function boostSum(list, right) {
 // 這個人的一招（招式編號，或 'rmb'）現在吃到的數字
 function boostsOf(slot, u, u2) {   // u2：雙色的第二個收尾也吃前一串最後一張的
   const rw = Run.rows[slot], E = eatOf(rw, upsOf(slot).length).eat, ids = (E[u] || []).concat(u2 != null && E[u2] || []), all = [...rw.left, ...rw.right];
-  return boostSum(ids.map(x => all.find(c => c.u === x)), u === 'rmb');
+  return boostSum(ids.map(x => all.find(c => c.u === x)), u === 'rmb' && Run.chars[slot]);
 }
 // 招式吃到強化的樣子（自己電腦和房主都經過 moveDef 拿到同一份）：變大、快手、破甲直接改數字，後面那幾段一起改；
 //   再一次＝接在後面原地再打的幾段（跟多打一次一樣放 parts）；bst＝吃到的數字，裂地、吸引、擊飛、護身出手時照 sim.js 的 BOOST_FX 做

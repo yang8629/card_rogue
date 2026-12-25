@@ -1152,7 +1152,7 @@ const UP_TESTS = {
       ok('引爆的畫面事件：滿 10 層的標滿、連炸隔 0.12 秒標第幾次、裂地先裂再炸，數字帶 pop', big.length === 4 && big.every(x => x.full) && big.map(x => x.i || 0).join() === '0,1,2,0' && big[3].q && sm.length === 4 && sm.every(x => !x.full) && c.length === 2 && c[0].t === K.pop.quakeT && Math.abs(T[1] - T[0] - K.pop.hop * 60) <= 1 && num(e.id).every(x => x === 2) && num(q.id).every(x => x === 1) && num(e.id).length === 4, JSON.stringify([big, T, num(e.id), num(q.id)])); }
     const n = t(''), ag = t('again@2'), qk = t('quake@2'), pl = t('pull@1', { far: 260 }), fl = t('fly@1', { sec: 0.1 }), li = t('', { up: 'linger' });
     ok('引爆：毒留著、沒中毒的不受傷', n.v === 80 && n.n === 10 && n.q === 0, JSON.stringify(n));
-    ok('引爆的強化：再一次每次 60%、裂地 80%，都照引爆的傷害；餘毒每層 +2 再加倍', ag.v === 80 + 2 * 80 * K.pop.again && qk.v0 === 80 && qk.v === 80 + 64 && li.v === 120, [ag.v, qk.v, li.v].join());
+    ok('引爆的強化：再一次每次 40%、裂地 65%（別的角色照舊 80%），都照引爆的傷害；餘毒每層 +2 再加倍', ag.v === 80 + 2 * 80 * K.pop.again && qk.v0 === 80 && qk.v === 80 + 52 && loadGame().vm('boostRV')('quake', 'great')[1] === 0.8 && loadGame().vm('boostRV')('quake', 'alch')[1] === 0.65 && li.v === 120, [ag.v, qk.v, li.v].join());
     ok('引爆的強化：先把怪拉過來再炸、炸飛、破甲、護身', pl.v0 === 0 && pl.v === 80 && fl.x > 80 && t('vuln@1').vuln > 0 && t('guard@1').arm === 3, JSON.stringify([pl, fl.x]));
   }
   { const S = arena(['great', 'digger']), G = S.G, f = (id, n) => { S.Run.decks[1] = [card(G, id)]; return G.moveDef(S.p, `c${S.Run.decks[1][0].u}~${n}`).dz; }, z = G.CARDS.bigcharge.dz, q = S.W.players[1], d0 = G.vm('rmbDef')(q).dz; S.Run.ups[2] = ['flip'];
