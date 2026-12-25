@@ -154,7 +154,8 @@ function finDef(slot, ch, u, S, n, J) {
 }
 function finMoveDef(p, key) {
   const j = FIN_JOIN.exec(key), m = FIN_KEY.exec(j ? key.replace(FIN_JOIN, '$1') : key); if (!m) return null;
-  const S = p.finS && p.finS[m[2]], H = j && p.finH, B = finDef(p.slot, cardOwner(p), +m[1], S, +m[4] || 0, j && +j[2] < +m[2] && (!H || (H[j[2]] && H[j[2]].on)) ? (p.finS && p.finS[j[2]]) || {} : null);   // 房主：前一個收尾真的放過才算（finH） if (!B || (m[4] != null && !hasFx(B, 'hold'))) return null;
+  const S = p.finS && p.finS[m[2]], H = j && p.finH, B = finDef(p.slot, cardOwner(p), +m[1], S, +m[4] || 0, j && +j[2] < +m[2] && (!H || (H[j[2]] && H[j[2]].on)) ? (p.finS && p.finS[j[2]]) || {} : null);   // 房主：前一個收尾真的放過才算（finH）
+  if (!B || (m[4] != null && !hasFx(B, 'hold'))) return null;
   if (m[6] != null && !(hasFx(B, 'volley') && +m[6] >= 1 && +m[6] <= CFG.CARD.nockMax)) return null;
   if (m[5] && hasFx(B, 'stance')) B.dmg = Math.round(B.dmg * CFG.FINISH.kit.parryMul);   // 架勢擋到（代號有 %）：掃得更痛
   const d = m[6] != null ? volleyDef(B, +m[6]) : B;
@@ -165,7 +166,7 @@ function finMoveDef(p, key) {
 // ---------- 出招（自己電腦） ----------
 //   p.strk：正在打的那一串 { id 第幾次, u0 哪一串, next 下一張該是第幾張 }
 //   p.finQ：打完了、等著出的收尾 [{ u, id, rm, t 還要等幾秒（最後一張打出去才有）, x, y, e 打中的怪 }]；等瓶子落地的時候照樣能出下一招，所以可能同時有兩個
-//   衝刺、右鍵不會斷；停手（resetPile）、倒地、沒照順序就作廢
+//   衝刺、右鍵、停手不會斷；從第一張重新開始（resetPile：換房間、清完、倒地、歸位）、沒照順序就作廢
 function finCard(p, u, lap) {   // 翻到這張：回傳這張算在第幾次的串裡（0＝不算）；lap 第幾輪
   const c = findCard(p.slot, u); if (c && !CARD_COL[c.id]) return 0;   // 基本牌：不算、也不斷
   const s = finSpot(p.slot, u); if (!s) { p.strk = null; return 0; }
@@ -207,7 +208,6 @@ function finAim(p, D) {
 function finStart(p, D) {
   p.finQ = p.finQ.filter(q => q !== D);
   const P = duoPrev(p, D.u, D.lap), key = `f${D.u}@${D.id}${P ? '-' + P.id : ''}`, def = D.rm === p.room && moveDef(p, key); if (!def) return false;
-  p.idle = 0;
   return duoStart(p, D, key, def) || finGo(p, D, key, def);
 }
 function finGo(p, D, key, def) {
@@ -255,7 +255,7 @@ function finRushEnd(p, act) {
 function finBack(p, key, def, o) { const d = Math.hypot(o.x - p.x, o.y - p.y); if (def.ret && d > 10) rushAct(p, 'finback', def, angTo(p, o), d, CFG.FINISH.kit.ret, null, key); }
 
 // ---------- 雙色收尾：同一輪裡前一串的收尾放完了，下一串（別色）的收尾多帶前一色的動作（數字 CFG.FINISH.duo） ----------
-//   p.finP：上一個放完的收尾 { c 顏色, lap 第幾輪, id 第幾次, u 那串最後一張, hit 有沒有打中 }；p.finPrev：這一輪放完的顏色（畫面用，沒有＝''）。停手、倒地清掉，換一輪不算
+//   p.finP：上一個放完的收尾 { c 顏色, lap 第幾輪, id 第幾次, u 那串最後一張, hit 有沒有打中 }；p.finPrev：這一輪放完的顏色（畫面用，沒有＝''）。從第一張重新開始就清掉，換一輪不算
 //   前紅：打中後再砸一記（代號 d<這串最後一張>@<這次>-<前一次>）；前藍：先衝過去（遠程往後跳）再放；前黃：先把旁邊的怪拉過去再放
 //   動作的事件 finduo 每台電腦都收得到（隊友的由 net.js 轉）；finduohit 只有出手的人用
 const DUO_KEY = /^d(\d+)@(\d+)-(\d+)$/;

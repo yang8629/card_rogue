@@ -314,7 +314,7 @@ function cardText(c, ch) {
 }
 
 // ---------- 牌堆（自己電腦） ----------
-//   p.pile = [{ u, last, first, i, n }]：照左鍵排的順序一張一張翻，翻完一輪接回第一張（每輪最後一張標 last，收尾用）；停手 CFG.DECK.reset 秒回到第一張（stepPlayer）
+//   p.pile = [{ u, last, first, i, n }]：照左鍵排的順序一張一張翻，翻完一輪接回第一張（每輪最後一張標 last，收尾用）；換房間、清完房間、倒地回到第一張（stepPlayer）
 //   左鍵排的招式改了：從第一張重新開始（自己排的順序才對得上）
 function fillPile(p, n) {
   const deck = deckOf(p.slot), sig = deck.map(c => c.u).join();
@@ -329,7 +329,7 @@ function fillPile(p, n) {
     p.pile.push(...L);
   }
 }
-// 從第一張重新開始（停手、歸位）
+// 從第一張重新開始（換房間、清完、倒地、改了牌組、歸位）
 function resetPile(p, why) { p.pile = []; p.owe = 0; finDrop(p, why); duoClear(p); }   // why：正在打的那串斷了要寫的原因（不給就不寫）
 const takeTop = p => p.pile.shift();
 // 接下來的幾招（預覽用、出招用）：[{ card 打出去的那張, key, big 收尾, hv 重箭, ld 先手, last 一輪的最後一張, link 打完馬上出下一招（下一張沒換色） }]

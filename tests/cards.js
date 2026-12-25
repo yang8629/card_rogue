@@ -233,12 +233,12 @@ const MODE_TESTS = {
   { const S = arena(['alch']), e = foe(S.G, 800, 500); S.p.chain = 3; S.G.CARDS.vial.poison = 0;   // 只看落地那一下（毒跳的傷害不算）
     const d = combo(S, [card(S.G, 'vial')], e); for (let i = 0; i < 60; i++) S.G.worldUpdate(DT);
     ok('連擊：毒瓶也能用掉（落地多打）', Math.round(dmgOf(e)) === S.G.CARDS.vial.dmg + 3 * K.chainDmg && S.p.chain === 0, Math.round(dmgOf(e))); }
-  // 停手＋連擊：停手回到第一張，連擊還在（斬、斬、停一下、斬… 可以一直存到最後才出重斬）
+  // 歸位（回到第一張）連擊還在
   { const S = arena(), e = foe(S.G, 680, 500);
     combo(S, [card(S.G, 'slash'), card(S.G, 'slash'), card(S.G, 'heavy')], e, 2);
-    for (let i = 0; i < (S.G.CFG.DECK.reset + 0.1) * 60; i++) { S.G.stepPlayer(S.p, { mx: 0, my: 0, aim: 0, ax: 800, ay: 500 }, DT); S.G.worldUpdate(DT); }
+    S.G.vm('resetPile')(S.p);
     combo(S, S.Run.decks[1], e, 2);
-    ok('連擊＋停手：回到第一張、連擊留著，可以一直存', S.p.chain === 4, S.p.chain); }
+    ok('連擊：回到第一張、連擊留著，可以一直存', S.p.chain === 4, S.p.chain); }
 }
 
 // ---------- 丟出去的牌：沒在打架也丟得出去；碰到牆就停（不能丟穿牆、隔著關著的門丟到門後的怪） ----------
@@ -919,7 +919,7 @@ const UP_TESTS = {
   ok('收尾：藍衝的時候無敵、不用衝刺次數', blu.inv.slice(0, 8).every(Boolean) && !(blu.p.dashCd > 0), J(blu.inv.slice(0, 12)));
   { const W0 = lap('medic', 'loadstaff loadstaff', { at: { x: WALL - 90, y: 500 }, es: [[WALL - 40, 500]] }); ok('收尾：藍衝撞牆停在牆前，照樣有傷害', W0.fin === 1 && W0.dmg[0] > W0.before[0] && W0.to[0] - W0.from[0] < 95 && W0.to[0] < WALL, `${W0.from} → ${W0.to}`); }
   // 斷掉
-  ok('收尾：停手太久就作廢', lap('blade', 'zap zap', { hold: (c, i) => c === 1 && i < 200 }).fin === 0);
+  ok('收尾：中間停手不會斷', lap('blade', 'zap zap', { hold: (c, i) => c === 1 && i < 200 }).fin === 1);
   { let d = 0; const r = lap('blade', 'zap zap zap', { inp: c => (c === 1 && !d ? (d = 1, { dash: true, mx: 0, my: 1 }) : {}), free: 1 }); ok('收尾：中間衝刺不會斷', d === 1 && r.fin === 1, r.log.join()); }
   ok('收尾：倒地就作廢', lap('blade', 'zap zap', { each: (S, p, i, c) => { if (c === 2) p.down = true; } }).fin === 0);
   // 帶最後一張的狀態、強化
@@ -1023,6 +1023,7 @@ const UP_TESTS = {
       const b = mk('blade', 'zap upper swat pounce toss whirl'), solo = b.d(3, 2).dmg, two = b.d(3, '2-1').dmg, three = b.d(5, '3-2').dmg;
       ok('雙色：第二個收尾＝兩串加起來的 60%，第三個只加第二串', solo === Math.round(50 * finPctOf(b.S, 2, 'B')) && two === Math.round(150 * U.pct) && three === Math.round(80 * U.pct), [solo, two, three].join());
       b.p.finH[1].on = 0; const no = b.d(3, '2-1').dmg; b.p.finH = {}; ok('雙色：前一個收尾沒放完，房主照自己那串算', no === solo && b.d(3, '2-1').dmg === solo && b.d(1, '1-0').dmg === b.d(1, 1).dmg, `${no}`);
+      { const L0 = b.S.Run.decks[1], k = i => `f${L0[i].u}@1`; ok('收尾：這串湊不成了、代號帶了沒有的集氣就沒有（不會出錯）', b.S.G.moveDef(b.p, k(0)) === null && b.S.G.moveDef(b.p, k(0) + '~2') === null && b.S.G.moveDef(b.p, k(1) + '~2') === null && !!b.S.G.moveDef(b.p, k(1))); }
       const e = mk('blade', 'zap upper+again@1 swat pounce+big@1'), x = e.d(3, '2-1'), y = e.d(3, 2), z = mk('blade', 'zap upper+again@1 swat pounce+again@1').d(3, '2-1'), w = mk('blade', 'zap upper swat pounce+again@2').d(3, 2); ok('雙色：第二個收尾也吃前一串最後一張的強化，同名照現在的疊法', x.parts.length === 1 && y.parts.length === 0 && x.width === y.width && z.parts.length === w.parts.length, [x.parts.length, y.parts.length, z.parts.length].join());
       const t = mk('alch', 'bigvial fog primer signal'); ok('雙色：祕術師的毒也是兩串加起來', t.d(3, '2-1').poison === 16 && t.d(3, 2).poison === 6, `${t.d(3, '2-1').poison} ${t.d(3, 2).poison}`); }
     { const s = duo('blade', 'zap upper dagger swat pounce', { net: 1 }), l = duo('blade', 'zap upper dagger swat pounce'), d = v => v.hits.filter(h => h.key.startsWith(v.act[1].key)).map(h => Math.round(h.d)).join(); ok('雙色：代號帶前一串，隊友放的算出一樣的傷害', /^f\d+@\d+-\d+/.test(s.act[1].key) && d(s) && d(s) === d(l), `${s.act[1].key} ${d(s)} ${d(l)}`); }
@@ -1036,7 +1037,7 @@ const UP_TESTS = {
     ok('雙色：中間夾基本牌、湊不成串的照樣算', n(duo('blade', 'zap upper dagger swat pounce')) === 'R' && n(duo('blade', 'zap upper toss swat pounce')) === 'R');
     ok('雙色：同色隔著湊不成的串不算；三串接著看前一串', n(duo('blade', 'zap upper toss storm flurry')) === '' && n(duo('blade', 'zap upper swat pounce toss whirl', { es: [[680, 500], [700, 560]] })) === 'RB'.slice(0, 2), n(duo('blade', 'zap upper swat pounce toss whirl', { es: [[680, 500], [700, 560]] })));
     { const v = duo('blade', 'zap upper swat pounce', { laps: 2 }); ok('雙色：換一輪清掉，第二輪的第一串沒有', v.act.length === 4 && n(v) === 'RR' && v.finP.join() === 'R,B,,R,B', `${n(v)} ${v.finP}`); }
-    { let t = 0; const v = duo('blade', 'zap upper swat pounce', { sec: 6, full: 1, inp: (p, i, act) => (act.length === 1 && p.finPrev && t++ < 120 ? { lmb: false, lmbP: false } : {}) }); ok('雙色：停手清掉', v.finP.includes('') && v.p.finP === null || v.finP[1] === '', J(v.finP)); }
+    { let t = 0; const v = duo('blade', 'zap upper swat pounce', { sec: 6, full: 1, inp: (p, i, act) => (act.length === 1 && p.finPrev && t++ < 120 ? { lmb: false, lmbP: false } : {}) }); ok('雙色：停手不會清掉', t >= 120 && v.finP.join() === 'R,B' && n(v) === 'R', `${t} ${J(v.finP)}`); }
     { const v = duo('blade', 'zap upper swat pounce', { sec: 5, full: 1, each: (S, p, i, act) => { if (p.finPrev === 'R' && !p.dn) { p.dn = 1; p.down = true; } } }); ok('雙色：倒地清掉', v.finP.join() === 'R,' && !n(v), v.finP.join()); }
     { const S = arena(['blade']), G = S.G, L = row(G, 'zap+again@1 upper dagger swat pounce toss storm flurry'), D = G.vm('duoOf'), us = id => G.vm('finRuns')(L.filter(c => !G.vm('isBoost')(c))).find(r => r.us.includes(L.find(c => c.id === id).u)).us; ok('雙色：看牌排就知道這一串會帶哪一色', D(us('zap'), L) === null && D(us('swat'), L).c === 'R' && D(us('storm'), L).c === 'B'); }
     { const S = arena(['blade']), G = S.G, p = S.p, lapv = s => { S.Run.rows[1].left = row(G, s); G.vm('syncDeck')(1); return G.vm('deckLap')(1); }, w = lapv('zap upper swat pounce'); G.CFG.FINISH.duo.part = 0; const z = lapv('zap upper swat pounce'); G.CFG.FINISH.duo.part = U.part; ok('雙色：電腦排牌的估分算到多的那一記', w.dmg > z.dmg, `${w.dmg | 0} ${z.dmg | 0}`); }

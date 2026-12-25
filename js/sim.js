@@ -32,7 +32,7 @@ function worldStart(roster, train) {   // train：訓練場（train.js），不�
       vx: 0, vy: 0, kx: 0, ky: 0, dashT: 0, dashCd: 0, dInv: 0, inv: 1, hp: charHp(ch), maxhp: charHp(ch), down: false, rev: 0, gone: false,
       str: 0, strT: 0, strBy: 0, strL: [], armor: 0, cd: 0, act: null,
       // 牌（自己電腦）：牌堆、被打中換來的下一張（反擊架式）、打中後再出手的那幾段、問門的冷卻
-      pile: [], owe: 0, guardNext: 0, later: [], nock: 0, load: 0, askT: 0, idle: 0, lcd: 0, lcdMax: 0, lcdWhy: '',   // lcdWhy 為什麼停（畫面寫）：lap 一輪打完、cd 牌自己的冷卻、gap 換色；idle：多久沒翻牌（停手回到第一張）；lcd：左鍵還要等幾秒
+      pile: [], owe: 0, guardNext: 0, later: [], nock: 0, load: 0, askT: 0, lcd: 0, lcdMax: 0, lcdWhy: '',   // lcdWhy 為什麼停（畫面寫）：lap 一輪打完、cd 牌自己的冷卻、gap 換色；lcd：左鍵還要等幾秒
       cstat: { combos: 0, cards: 0, laps: 0 },   // 一招的統計（自己電腦，只給 smoke.js 看）
       prime: 0,   // 蓄爆存了幾層（房主算，快照送）
       chain: 0,   // 連擊存了幾層（自己電腦算，跟牌堆一樣；用掉時跟著打中的回報一起送給房主）
@@ -826,10 +826,9 @@ function stepPlayer(p, inp, dt) {
   p.bufR = inp.rmb ? B : Math.max(0, (p.bufR || 0) - dt);
   p.bufD = inp.dash ? B : Math.max(0, (p.bufD || 0) - dt);
   p.bufC = dashing && p.dashT <= 0 ? B : Math.max(0, (p.bufC || 0) - dt);   // 追身（特性）：衝完自動出牌組裡有追身的牌
-  if (p.down || p.gone) { p.vx = p.vy = p.kx = p.ky = 0; p.act = null; p.later = []; p.finQ = []; p.dashing = 0; finDrop(p, '倒地'); duoClear(p); return; }
-  // 停手夠久，下一張回到第一張（連擊這類存起來的不歸零）；一招還在出不算停手
-  p.idle = p.act ? 0 : (p.idle || 0) + dt;
-  if (p.idle >= CFG.DECK.reset && (p.pile.length || p.pileRev)) resetPile(p, '停太久');
+  if (p.down || p.gone) { p.vx = p.vy = p.kx = p.ky = 0; p.act = null; p.later = []; p.finQ = []; p.dashing = 0; resetPile(p, '倒地'); return; }
+  // 換房間、清完房間才回到第一張（連擊這類存起來的不歸零）；打架中停多久都接著打：躲一次招不能讓湊到一半的串白湊
+  { const at = p.room, calm = roomCalm(roomOf(p)); if (at !== p.pileRm || (calm && !p.pileCalm)) resetPile(p); p.pileRm = at; p.pileCalm = calm; }
   p.rollT = Math.max(0, (p.rollT || 0) - dt);
   if (p.recast) {
     const rc = p.recast, held = rc.scoop && enemyById(rc.scoop);
@@ -954,7 +953,6 @@ const rooted = p => !!p.act && (p.act.root || (p.act.def && p.act.def.stiff && p
 function startCard(p) {
   const nx = drawCard(p);
   if (!nx || !nx.card) return;
-  p.idle = 0;
   const cd = ((moveDef(p, nx.key) || {}).cd || 0) + (p.owe || 0), stop = stopAfter(nx), pay = stop > 0;
   p.owe = pay ? 0 : cd; p.lcd = p.lcdMax = pay ? stop + cd : 0; p.lcdWhy = nx.last ? 'lap' : cd > 0 ? 'cd' : 'gap'; p.cardF = finCard(p, nx.card.u, nx.lap);
   if (nx.lap !== p.finLap) { p.finLap = nx.lap; p.finPrev = ''; }   // 換一輪：雙色收尾重新算

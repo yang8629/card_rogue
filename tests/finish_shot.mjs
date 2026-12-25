@@ -107,7 +107,7 @@ if (want.includes('fight')) {
   const FO = [[70, 0], [150, 30]];
   let r = await run('fight_mid', ['storm storm upper dagger pounce', FO], 'until(p => p.strk && p.strk.next === 2 && p.act); const m = playerBySlot(1); return FinUI.state(m, peekCards(m, 1)[0].card)'); ok('戰鬥：打到第 2 張，小圖寫「這張打完 放砸」', r && r.left === 1 && r.last, JSON.stringify(r));
   r = await run('fight_ready', ['dagger storm storm upper', FO], 'until(p => p.strk && p.strk.next === 1 && p.act); const m = playerBySlot(1); return FinUI.state(m, peekCards(m, 1)[0].card)'); ok('戰鬥：打完第 1 張，寫再 2 張', r && r.left === 2 && !r.last, JSON.stringify(r));
-  r = await run('fight_break', ['storm storm upper dagger', FO], 'until(p => p.strk && p.strk.next === 2); until(p => FinUI.brk && FinUI.brk.t > 0.15, false); return FinUI.brk && FinUI.brk.why'); ok('戰鬥：停手斷了，寫停太久', r === '停太久', String(r));
+  r = await run('fight_break', ['storm storm upper dagger', FO], 'until(p => p.strk && p.strk.next === 2); { const m = playerBySlot(1); resetPile(m, "歸位"); } until(p => FinUI.brk && FinUI.brk.t > 0.15, false); return FinUI.brk && FinUI.brk.why'); ok('戰鬥：斷了寫原因', r === '歸位', String(r));
   const HIT = "until(p => p.act && /^f/.test(p.act.key)); step(2);", H2 = "Input.lmb = Input.down = false; for (let i = 0; i < 40; i++) { step(1); const a = Fx.anims.find(a => /^f/.test(a.key)), d = a && moveDef(playerBySlot(1), a.key); if (a && a.t >= (d.rush ? d.dur + 0.01 : d.hitAt + 0.05)) break; } return (W.stats[1].fin || {}).n;";
   for (const [k, row, fo, dx] of [['R', 'storm storm upper dagger', FO, 40], ['B', 'pounce swat dagger', [[60, 0], [130, 8], [100, 90]], 60], ['Y', 'whirl toss whirl toss dagger', [[70, 0], [-20, 60], [60, -70]], 40]]) { await run(`${k}0`, [row, fo], HIT, dx); const n = await run(`${k}1`, null, H2, dx); ok(`收尾 ${k}：有出、有打中`, n >= 1 && await p.evaluate(k => (W.stats[1].fin[k] || 0) > 0, k), String(n)); }
   await p.close();
@@ -174,7 +174,7 @@ if (fxArg) {
       const jobs = { R: `${pick('R')[0]} ${pick('R')[1 % pick('R').length]} ${C.basic}`, B: `${pick('B')[0]} ${pick('B')[1 % pick('B').length]} ${C.basic}`, Y: `${pick('Y')[0]} ${pick('Y')[1 % pick('Y').length]} ${C.basic}`, AA: `${C.basic} ${C.basic} ${C.basic}` }; if (me.char === 'guard') Object.assign(jobs, { Yhit: jobs.Y, Bwall: jobs.B }); if (me.char === 'digger') jobs.Rheld = jobs.R; if (me.char === 'great') Object.assign(jobs, { leap: 'gleap great', turn: 'gspin great' });
       for (const [name, row] of Object.entries(jobs)) {
         ROW(row.replace(' great', ' ' + C.basic)); await Promise.all(deckOf(1).map(q => cardArtImage(q).decode()));
-        W.enemies = []; W.lobs = []; W.orbs = []; Fx.reset(); Object.assign(me, { x: c.x, y: c.y, act: null, later: [], finQ: [], strk: null, lcd: 0, cd: 0, hitStop: 0, inv: 999, vx: 0, vy: 0, idle: 0, recast: null, hold: null, armor: me.char === 'guard' ? 20 : 0, str: 0, dashT: 0 }); resetPile(me); R.cam = null;
+        W.enemies = []; W.lobs = []; W.orbs = []; Fx.reset(); Object.assign(me, { x: c.x, y: c.y, act: null, later: [], finQ: [], strk: null, lcd: 0, cd: 0, hitStop: 0, inv: 999, vx: 0, vy: 0, recast: null, hold: null, armor: me.char === 'guard' ? 20 : 0, str: 0, dashT: 0 }); resetPile(me); R.cam = null;
         for (const [x, y] of [[far, 0], [far + 60, 26], [far - 20, -52]]) Object.assign(spawnEnemy('mite', c.x + x, c.y + y), { maxhp: 1e6, hp: 1e6, spawnT: 0, stun: 99 });
         const es = W.enemies.slice(), at = es.map(e => [e.x, e.y]), shots = []; let on = -1; const isFin = /^[RBY]/.test(name);
         if (name === 'Rheld') { ROW(row); }

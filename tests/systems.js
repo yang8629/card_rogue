@@ -402,12 +402,14 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   goto(G, 'rest');
   Run.decks[1] = ['slash', 'dagger', 'toss'].map(id => G.makeCard(id)); p.pile = [];
   ok('照順序翻、翻完接回第一張', draw(4) === 'slash,dagger,toss,slash', draw(0));
-  // 停手回到第一張（有／沒有）：翻掉第一張，停不到 CFG.DECK.reset 秒還是接第二張，停夠了回到第一張
-  const idle = sec => { Run.decks[1] = ['slash', 'heavy', 'thrust'].map(id => G.makeCard(id)); p.pile = []; G.vm('drawCard')(p); p.idle = 0;
-    for (let i = 0; i < sec * 60; i++) G.stepPlayer(p, { mx: 0, my: 0, aim: 0, ax: p.x, ay: p.y }, 1 / 60);
-    return G.vm('peekCards')(p, 1)[0].card.id; };
-  const short = idle(G.CFG.DECK.reset - 0.3), long = idle(G.CFG.DECK.reset + 0.2);
-  ok('停手不夠久接下一張、停夠了回到第一張', short === 'heavy' && long === 'slash', `${short} / ${long}`);
+  // 停手不會回到第一張；換房間、清完房間、倒地才會（打到一半的串、雙色的「前一串」一起清掉）
+  { const { G, W, Run } = start(['blade']), p = W.players[0], still = n => { for (let i = 0; i < n * 60; i++) G.stepPlayer(p, { mx: 0, my: 0, aim: 0, ax: p.x, ay: p.y }, 1 / 60); };
+    const half = () => { Run.decks[1] = ['zap', 'upper', 'whirl'].map(id => G.makeCard(id)); p.pile = []; still(0.02); const c = G.vm('drawCard')(p); G.vm('finCard')(p, c.card.u, c.lap); p.finP = { c: 'R' }; }, next = () => [G.vm('peekCards')(p, 1)[0].card.id, p.strk ? 1 : 0, p.finP ? 1 : 0].join();
+    goto(G, 'fight'); const fr = G.roomOf(p), busy = !G.roomCalm(fr); half(); still(6); const stop = next();
+    for (let i = 0; i < 6000 && !G.roomCalm(fr); i++) { W.enemies = []; G.worldUpdate(1 / 60); } still(0.02); const clear = [G.roomCalm(fr), next()].join();
+    half(); still(6); const calm = next(); goto(G, 'rest'); still(0.02); const move = next();
+    half(); p.down = true; still(0.02); p.down = false; const down = next();
+    ok('打架中停手 6 秒：接下一張、串和前一串都還在', busy && stop === 'upper,1,1', stop); ok('清完房間、換房間、倒地才回到第一張；清完之後停手也不會', clear === 'true,zap,0,0' && calm === 'upper,1,1' && move === 'zap,0,0' && down === 'zap,0,0', [clear, calm, move, down].join(' / ')); }
   // 左鍵冷卻：按住左鍵，量兩招之間隔多久（秒）。換色多停 gap、一輪打完停 FINISH.lap；大招自己的冷卻同色先欠著、停的時候一起等
   const gaps = ids => { Run.decks[1] = ids.map(id => G.makeCard(id)); p.pile = []; p.act = null; p.lcd = 0; p.owe = 0; const t = [];
     for (let i = 0; i < 180; i++) { const n0 = p.cstat.combos; G.stepPlayer(p, { mx: 0, my: 0, lmb: true, lmbP: i === 0, aim: 0, ax: p.x + 100, ay: p.y }, 1 / 60); if (p.cstat.combos > n0) t.push(i / 60); }

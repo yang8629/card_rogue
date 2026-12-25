@@ -48,8 +48,8 @@ const CFG = {
   // 王的招照人數（n＝隊伍人數，單人跟以前一樣）：蟲母連撲 n 次、撲之間收招 pounceGap 秒；橫掃、甩尾的半徑和出招距離每多一人 +rPer；
   //   生蟲隻數 ×(1＋broodPer×(n−1))、能生的上限每多一人 +capPer；連續衝撞至少 chargeMin 次；鑽地第 1 階段最多 burrowMax 次（第 2 階段再 +1）
   BOSS_N: { pounceGap: 0.3, rPer: 40, broodPer: 0.5, capPer: 4, chargeMin: 3, burrowMax: 3 },
-  // 牌（cards.js）：看得到後面幾張、停手幾秒回到第一張
-  DECK: { preview: 1, reset: 1.5 },
+  // 牌（cards.js）：看得到後面幾張
+  DECK: { preview: 1 },
   // 招式牌＋強化牌（js/cards.js BOOSTS、eatOf）：cells 強化格幾格（左右鍵排共用）；eat 一招最多吃幾張、eatRmb 右鍵加上右鍵升級最多幾張
   //   again 再一次的每一下是幾成傷害、quakeT 裂地幾秒後炸；gap 換色前多停幾秒（一輪打完停 FINISH.lap）；pullT 吸引在準備動作的幾成時間內吸完
   //   flyV 擊飛的速度、flyStun 飛出去時暈多久、slamStun 撞到時兩邊暈多久
