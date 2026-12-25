@@ -305,7 +305,7 @@ console.log(`隊伍：${TEAM.join('＋')}，${N} 局：通關 ${wins}；平均 $
     if (ch === 'digger') console.log(`右鍵帶出來的傷害（${ch}）：共 ${pc(X.by[0] + X.by[1] + X.by[2])}%＝鏟拋撞撬 ${pc(X.by[0])}%、卡在鏟子上時打牠 ${pc(X.by[1])}%、撞暈時打牠 ${pc(X.by[2])}%；每局拋出去撞到 ${(X.land / N).toFixed(1)} 隻`);
     if (ch === 'medic') console.log(`右鍵回血（${ch}）：每局 ${(X.heal / N).toFixed(0)}`);
     if (ch === 'gunner') console.log(`翻滾後那一箭（${ch}）：佔傷害 ${pc(X.roll)}%`); }
-  for (const [ch, D] of Object.entries(FN.dmg)) console.log(`三色大招（${ch}）：${(D.tri.n / N).toFixed(1)} 次／局、佔傷害 ${(100 * (D.tri.v + D.tri.tox) / Math.max(1, D.all + D.tox)).toFixed(1)}%`);
+  for (const [ch, D] of Object.entries(FN.dmg)) console.log(`三色大招（${ch}）：${(D.tri.n / N).toFixed(1)} 次／局、佔傷害 ${(100 * (D.tri.v + D.tri.tox) / Math.max(1, D.all + D.tox)).toFixed(1)}%、一次 ${Math.round((D.tri.v + D.tri.tox) / Math.max(1, D.tri.n))}（收尾平均一次看上面）`);
   for (const [ch, L] of Object.entries(FN.shape)) console.log(`最後的排法（${ch}，每局 成串的/左鍵排幾招，* 贏）：${L.map(([k, n, w]) => `${k}/${n}${w ? '*' : ''}`).join(' ')}；平均 ${(L.reduce((a, x) => a + x[1], 0) / L.length).toFixed(1)} 招`);
   for (const [ch, M] of Object.entries(FN.mix)) { const L = FN.len[ch].map(x => +x.replace(/\D/g, '') || 0); console.log(`顏色（${ch}）：結束時左鍵排 1 色 ${M[1]} 局、2 色 ${M[2]}、3 色 ${M[3]}${M[0] ? `、沒有顏色 ${M[0]}` : ''}；左鍵排平均 ${(FN.row[ch] / L.length).toFixed(1)} 招、${(FN.bst[ch] / L.length).toFixed(1)} 張強化；最長串平均 ${(L.reduce((a, b) => a + b, 0) / L.length).toFixed(1)} 張`); }
   if (COLOR) console.log(`只走${FT[COLOR].cn}（每局：三選一幾次／有${FT[COLOR].cn}牌幾次／拿${FT[COLOR].cn}幾張／最後場上${FT[COLOR].cn}幾張／備用區幾張／到第幾層／有沒有串）：${FN.own.map(x => x.join('/')).join('  ')}`);
