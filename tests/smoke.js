@@ -134,6 +134,7 @@ for (let g = 0; g < N; g++) {
   G.vm(`var __dz = []; { const o = bossDaze; bossDaze = function (e, v, slot, src) { if (e !== W.boss) return; let R = __dz.find(x => x.b === e); if (!R) return o(e, v, slot, src); const s0 = e.stun, d0 = e.dz, m0 = e.dzMax; o(e, v, slot, src); if (e.dzMax !== m0) R.down.push(W.t - R.t0); if (e.dz !== d0 || e.dzMax !== m0) R[src] += v; }; }
     { const o = spawnBoss; spawnBoss = function (k) { o(k); __dz.push({ b: W.boss, kind: W.boss.kind, t0: W.t, down: [], c: 0, f: 0, r: 0 }); }; }`);   // 王的暈條：每場倒幾次、第一次幾秒、從牌／收尾／右鍵漲多少
   G.vm(`{ const o = kinHurt; kinHurt = e => { const m = e.from && enemyById(e.from), t0 = m && m.type === 'lich' && !m.dead ? m.hp + (m.armor || 0) : null; o(e); if (t0 != null && W.__liL) { W.__liL.kin++; W.__liL.kinV += t0 - Math.max(0, m.hp) - (m.armor || 0); } }; }`);   // 骷髏兵被打死幾隻、扣掉屍巫多少
+  const cuOf = G.vm('globalThis').__cuOf = e => { if (e.__pk !== e.pricks) { e.__pk = e.pricks; CURL.push(e.__cu = { ch: W.players[0].char, n: 0, go: 0, old: 0, by: {} }); } return e.__cu; };   // 每縮一次遊戲換一個新的 pricks，照它分才不會把下一次的頭一下算進上一次
   // 刺甲蟲反彈：每次縮起來被彈幾下、哪種東西彈的、是不是縮之前就按下的招（__curl：每次縮 { n, by, old, st }）
   G.vm(`var __curl = [], __src = ''; { const tag = (f, w) => function (...a) { const o = __src; __src = typeof w === 'function' ? w(...a) : w; try { return f.apply(this, a); } finally { __src = o; } };
     const keyOf = (p, m) => { const k = String(m.key); if (/^rmb/.test(k)) return '右鍵'; if (/\\.[pq]/.test(k)) return '強化（再一次、裂地）'; const d = moveDef(p, k); return d && (d.fin || d.duo) ? '收尾' : '招式'; };
@@ -141,7 +142,7 @@ for (let g = 0; g < N; g++) {
     runJobs = tag(runJobs, '右鍵落地晚炸'); updateLobs = tag(updateLobs, '瓶子、埋的（落地才炸）'); }`);
   G.vm(`var __pry = [0, 0, 0, 0]; { const o = ACT_APPLY.fling; ACT_APPLY.fling = (p, m) => { const e = enemyById(p.hold), pin = e && e.held && e.held.pin && !m.soft, i = e === W.boss ? 0 : 2, d0 = W.stats[p.slot].dmg, r = o(p, m); if (pin) { __pry[i]++; __pry[i + 1] += W.stats[p.slot].dmg - d0; } return r; }; }`);   // 撬一次當下打多少（再一次、裂地晚點才炸的不算）
   G.vm(`var __par = [0, 0]; { const o = finStrike; finStrike = function (p, D, key) { const d = moveDef(p, key); if (d && hasFx(d, 'stance')) { __par[1]++; if (key.includes('%')) __par[0]++; } return o(p, D, key); }; }`);   // 守墓騎士黃：擋到幾次／總共幾次
-  G.vm(`(() => { const o = hurtPlayer; hurtPlayer = function (p, dmg, src, by, dot) { __hurtRaw = dmg; const hp0 = p && p.hp, arm0 = p && p.armor, why = p && !p.down && !p.gone ? (p.stance ? '架勢' : p.dInv > 0 ? '閃身' : p.inv > 0 ? '受傷後無敵' : '') : ''; const r = o(p, dmg, src, by, dot); if (r && dot && src && src.type === 'spike' && src.__cu) { const C = src.__cu, k = __src || '其他（撞牆等）'; C.n++; C.by[k] = (C.by[k] || 0) + 1; if (!C.go) C.old++; } if (r) __hurtRec(p, src, hp0, arm0, by); else if (why && typeof __blockRec === 'function') __blockRec(p, src, why); return r; }; })()`);
+  G.vm(`(() => { const o = hurtPlayer; hurtPlayer = function (p, dmg, src, by, dot) { __hurtRaw = dmg; const hp0 = p && p.hp, arm0 = p && p.armor, why = p && !p.down && !p.gone ? (p.stance ? '架勢' : p.dInv > 0 ? '閃身' : p.inv > 0 ? '受傷後無敵' : '') : ''; const r = o(p, dmg, src, by, dot); if (r && dot && src && src.type === 'spike') { const C = __cuOf(src), k = __src || '其他（撞牆等）'; C.n++; C.by[k] = (C.by[k] || 0) + 1; if (!C.go) C.old++; } if (r) __hurtRec(p, src, hp0, arm0, by); else if (why && typeof __blockRec === 'function') __blockRec(p, src, why); return r; }; })()`);
   if (PROBE) {
     const g = G.vm('globalThis');
     // 被無敵擋掉：碰到、持續的招每幀都會呼叫一次，同一人同一招 0.5 秒內只算一次
@@ -208,7 +209,7 @@ for (let g = 0; g < N; g++) {
     W.players.forEach(p => { if (NORMB) p.cd = 99; G.stepPlayer(p, bot(p, DT), DT); });   // --normb：讓電腦以為右鍵一直在冷卻，不然牠會一直等著放、左鍵也不按
     for (const p of W.players) { const D = FN.duo[p.char] = FN.duo[p.char] || [0, 0], n = (W.stats[p.slot].fin || {}).n || 0; if (n > (p.finSeen || 0) && G.vm('duoRow')(G.vm('deckOf')(p.slot))) { D[0] += n - (p.finSeen || 0); } p.finSeen = n; if (p.cstat && p.lapSeen !== p.cstat.laps) { p.lapSeen = p.cstat.laps; D[1] += G.vm('duoRow')(G.vm('deckOf')(p.slot)) ? 1 : 0; } }
     W.__chainSync(); lichSee();
-    for (const e of W.enemies) if (e.type === 'spike') { if (e.st === 'act' && e.__st !== 'act') CURL.push(e.__cu = { ch: W.players[0].char, n: 0, go: 0, old: 0, by: {} }); if (e.__cu && G.vm('curled')(e) && W.players[0].act && W.players[0].act !== e.__a) e.__cu.go++; e.__a = W.players[0].act; e.__st = e.st; }
+    for (const e of W.enemies) if (e.type === 'spike') { if (e.pricks) cuOf(e); if (e.__cu && G.vm('curled')(e) && W.players[0].act && W.players[0].act !== e.__a) e.__cu.go++; e.__a = W.players[0].act; }
     for (const c of W.tele) if (c.r === 115 && !TELE0[c.id]) { TELE0[c.id] = {}; for (const q of W.players) TELE0[c.id][q.slot] = Math.round(Math.hypot(c.x - q.x, c.y - q.y)); }   // 鑽地的圈出現那一刻人在哪
     for (const p of W.players) {   // 換房間：記上一間打完幾輪
       const L = p.lapS = p.lapS || { room: p.room, laps: 0 };
