@@ -73,7 +73,7 @@ const CFG = {
     rmb: { part: 0.4, r: 60, at: 0.15, cd: 0.5, wide: 0.6 }, duo: { pct: 0.6, tri: 0.8, at: 0.15, r: 50, part: 0.4, feel: 0.7, t: 0.12, rush: 120, stop: 60, hop: 70, carry: 180, pullR: 150, pull: 70, est: 0.1 },
     time: { R: { hitAt: 0.14, cancel: 0.3, dur: 0.4, hitStop: 0.08 }, B: { hitAt: 0, cancel: 0.2, dur: 0.2, hitStop: 0.05 }, Y: { hitAt: 0.12, cancel: 0.28, dur: 0.38, hitStop: 0.05 } } },
   // 角色倍率（chars.js charDmg／charHp）：dmg 左鍵牌的傷害、毒的層數、引爆每層的傷害（右鍵其他的傷害看 BOOST.rmbMul）；hp 血量上限多多少；col 那個顏色的牌再乘多少（傷害、毒）；沒寫的 ×1／+0
-  CHAR: { blade: { dmg: 1.35, col: { R: 1.2, B: 1.32 } }, great: { dmg: 0.9, col: { R: 1.2, B: 1.5, Y: 0.9 } }, alch: { dmg: 0.66, hp: 20 }, guard: { dmg: 0.73, col: { R: 1.2, B: 0.7 } }, gunner: { dmg: 0.9, hp: -20, col: { R: 0.7, B: 1.15, Y: 1.35 } }, medic: { dmg: 0.82, col: { R: 1.15, B: 0.82, Y: 1.25 } }, digger: { col: { R: 0.9, B: 1.38, Y: 1.75 } } },
+  CHAR: { blade: { dmg: 1.35, col: { R: 1.2, B: 1.32 } }, great: { dmg: 0.9, col: { R: 1.2, B: 1.5, Y: 0.9 } }, alch: { dmg: 0.66, hp: 20 }, guard: { dmg: 0.73, col: { R: 1.2, B: 0.7 } }, gunner: { dmg: 0.9, hp: -20, col: { R: 0.7, B: 1.15, Y: 1.35 } }, medic: { dmg: 0.82, col: { R: 1.15, B: 0.82, Y: 1.25 } }, digger: { col: { R: 1.15, B: 1.38, Y: 1.6 } } },
   // 連擊（特性）：chainMax 最多存幾層、chainDmg 用掉時每層加幾點傷害
   // 光球：一刀最多掉 orbMax 顆；orbPick 內撿到回 orbHeal（滿血撿不起來）；orbLife 秒消失；一間最多 orbCap 顆
   // 給隊友（接力）：giftR 給多遠內的隊友（連擊一次給 1 層）
