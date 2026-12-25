@@ -17,7 +17,7 @@ const nextVictim = (b, done) => fighters().filter(p => !done[p.slot]).sort((p, q
 const BOSSES = {
   // 第 1 層：蟲母
   mother: {
-    name: '蟲母', col: '#e8503a', hp: [1980, 5600, 10800, 17000], r: 54, speed: 95, phase2: 0.5, phase3: 0.3, rest: [1.1, 0.8, 0.56], touch: 7,
+    name: '蟲母', col: '#e8503a', hp: [1980, 4400, 10800, 17000], r: 54, speed: 95, phase2: 0.5, phase3: 0.3, rest: [1.1, 0.8, 0.56], touch: 7,
     link: { pounce: 'rain', sweep: 'jet', spit: 'pounce', jet: 'charge', brood: 'rain', charge: 'sweep', rain: 'pounce' },
     intro: '注意地上的紅圈和牠蓄力的方向', p2: '新招式：連續衝撞、酸雨', p3: '兩招連著出，休息更短',
     moves: {
