@@ -587,7 +587,7 @@ function eliteRoom(team = ['blade']) {
   ok('屍巫死了，牠叫出來的骷髏一起死', S.kids(e).length === 0 && !S.W.enemies.some(m => m.type === 'bones'));
   // 瞬移
   const T = eliteRoom(), p = T.W.players[0]; T.put(p, 1100, 500); p.inv = 99;
-  const l = spawnAt(T.G, 'lich', 500, 500); l.spawnT = 0; const x0 = l.x, y0 = l.y; T.run(4);
+  const l = spawnAt(T.G, 'lich', 500, 500); l.spawnT = 0; const x0 = l.x, y0 = l.y, TL = T.G.ENEMIES.lich; T.run(TL.idle + TL.cast + TL.rec + 0.5);
   ok('屍巫會瞬移', Math.hypot(l.x - x0, l.y - y0) > 150);
 }
 {

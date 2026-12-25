@@ -17,7 +17,7 @@ const ENEMIES = {
   leaper: { name: '墓穴蜘蛛', aim: 'far', hp: 55, r: 13, speed: 150, dmg: 15, ai: 'leap', reach: 420, wind: 0.55, air: 0.5, rec: 0.8, rest: 1.2, blast: 66, gap: 1 },
   // 精英：精英房只有一隻（這層的 CFG.FLOORS[n].elites 抽一隻），小怪是牠自己生的（打死沒經驗；牠死了一起死）；cost＝打死拿的經驗
   // 屍巫：一直瞬移，一出現就射 bolts 發扇形；站定後在玩家附近畫紫圈，唸完圈裡爬出骷髏；唸的時候被打夠痛（breakDmg×最大血）就斷掉、圈消失
-  lich: { name: '屍巫', elite: 1, cost: 18, hp: 460, r: 16, speed: 0, dmg: 7, ai: 'lich', idle: 1.12, cast: 1.7, rec: 0.56, breakDmg: 0.05, breakStun: 2, circle: 62, summon: ['bones', 'bones'], cap: 3, minionSolo: 1, bolts: 5, boltAt: 0.25, bulletSpeed: 360, near: [180, 360], nearY: 260 },
+  lich: { name: '屍巫', elite: 1, cost: 18, hp: 460, r: 16, speed: 0, dmg: 7, ai: 'lich', idle: 2.2, cast: 1.7, rec: 0.56, breakDmg: 0.05, breakStun: 2, circle: 62, summon: ['bones', 'bones'], cap: 3, minionSolo: 1, bolts: 5, boltAt: 0.25, bulletSpeed: 360, near: [180, 360], nearY: 260 },
   // 縫屍屠夫：瞄最遠的人丟鉤子（先出紅線，柱子擋得住），鉤到拉到面前接一記大砍；血少到 tear 撕下一塊肉變屍蟲
   butcher: { name: '縫屍屠夫', elite: 1, cost: 18, hp: 640, r: 22, speed: 72, dmg: 12, ai: 'hook', every: 1.3, hookCd: 4.5, aimT: 0.95, hookSpeed: 950, hookLen: 640, slashWind: 0.5, slash: 24, slashR: 115, swing: 2.4, rec: 0.88, tear: 0.4, tearN: 2, gap: 1 },
   // 孵化母蟲：很肉、幾乎不動，一直在旁邊下卵（卵打得破，放著幾秒孵出屍蟲）；卵再 spitAt 秒就孵出來時往玩家吐酸（一批卵吐一次）
