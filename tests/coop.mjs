@@ -119,9 +119,10 @@ check(e1.vulnBy === 2 && (e1.played.heavy || 0) > 0, `隊友的重斬：易傷�
   check(fh['hit(隊友)'] > 0 && fh.vuln > 0 && fm.hit > 0 && !fm['hit(隊友)'] && fm.vuln > 0, `隊友打中：房主畫隊友的打中火花（淡）、兩邊都閃易傷；隊友自己的火花不重複：${JSON.stringify(fh)}／${JSON.stringify(fm)}`); }
 // 隊友走路的速度、要出重招：房主那邊收得到（怪的預判、往後跳用）；刺甲蟲的骨刺：隊友那邊認得出來
 { await mate.keyboard.down('a'); await wait(300); const v = await host.evaluate(() => (playerBySlot(2).mv || [])[0]); await mate.keyboard.up('a'); await wait(200);
-  const s = await host.evaluate(() => { const q = playerBySlot(2), e = { x: q.x - 300, y: q.y - 200, r: 24, id: 780, type: 'spike' }; enemyShoot(e, -1.5, 5, 0, 6); return playerBySlot(2).mv; }); await wait(200);
+  const s = await host.evaluate(() => { const q = playerBySlot(2), e = { x: q.x - 300, y: q.y - 200, r: 24, id: 780, type: 'spike' }; enemyShoot(e, -1.5, 5, 0, 6); Object.assign(W.eb[W.eb.length - 1], { x: q.x, y: q.y - 120, dmg: 0 }); return playerBySlot(2).mv; });
+  let q = false; for (let i = 0; i < 20 && !q; i++) { await wait(50); q = await mate.evaluate(() => W.eb.some(x => x.by === 'spike')); }   // 位置剛好有石頭會很快消失：一收到就算
   await mate.evaluate(() => { window.__brew = brewing; brewing = p => { p.brew = 7; }; }); await wait(200); const b = await host.evaluate(() => playerBySlot(2).brew); await mate.evaluate(() => { brewing = window.__brew; });
-  const q = await mate.evaluate(() => W.eb.some(x => x.by === 'spike')); await host.evaluate(() => { W.eb = []; });
+  await host.evaluate(() => { W.eb = []; });
   check(v < -50 && Math.abs(s[0]) < 1 && b === 7 && q, `隊友走多快、要出重招，房主收得到；骨刺隊友認得：${v} ${s} ${b} ${q}`); }
 // 小怪往後跳：隊友那邊也看得到牠離地
 { await mate.evaluate(() => { CFG.AI.hop.t = 1; }); await host.evaluate(() => { const at = inRoom(fightRoom(), 860, 450), e = spawnEnemy('mite', at.x, at.y); Object.assign(e, { hp: 1e5, maxhp: 1e5, spawnT: 0, id: 781 }); window.__hop = CFG.AI.hop.t; CFG.AI.hop.t = 1; Object.assign(e, { hopT: 1, hopA: 0 }); });
@@ -207,7 +208,9 @@ await host.evaluate(() => { W.stones = []; });
 await mate.keyboard.down('a'); await wait(300); await mate.keyboard.up('a'); await wait(200);
 // 房主（守墓騎士）拿了右鍵升級「戰吼」，朝隊友衝撞，停下來時吼：隊友拿到力量
 // 從隊友後面 200 衝過去：停在隊友前面 100，吼得到隊友、撞不到右邊的測試怪
-const mp = await host.evaluate(() => { Run.ups[1].push('roar'); Run.changed(); const q = playerBySlot(2), p = playerBySlot(1); p.x = q.x - 200; p.y = q.y; return { x: q.x, y: q.y }; });
+const mp = await host.evaluate(() => { Run.ups[1].push('roar'); Run.changed(); const q = playerBySlot(2), p = playerBySlot(1), rm = roomOf(q);
+  const at = [[-200, 0], [0, -200], [0, 200], [200, 0]].map(([x, y]) => ({ x: q.x + x, y: q.y + y, r: p.r })).find(o => { const k = keepOnFloor(rm, { x: o.x, y: o.y }, p.r); return Math.hypot(k.x - o.x, k.y - o.y) < 1 && clearLine(o, rm, q.x, q.y, p.r); }) || { x: q.x - 200, y: q.y };   // 地圖每局不同：挑沒石頭、中間沒擋的那邊
+  p.x = at.x; p.y = at.y; return { x: q.x, y: q.y }; });
 { let a = null; for (let i = 0; i < 40; i++) { await wait(100); s = await toScreen(host, mp.x, mp.y); if (a && Math.hypot(s.x - a.x, s.y - a.y) < 0.5) break; a = s; } }   // 瞬移後鏡頭還在追：停了才瞄
 await host.mouse.move(s.x, s.y);
 await host.mouse.down({ button: 'right' }); await host.mouse.up({ button: 'right' }); await wait(500);
