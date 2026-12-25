@@ -33,7 +33,7 @@ const CFG = {
   },
   HIT: { unit: 15, boss: { big: 2, rain: 1.6, spike: 1.5, shot: 1 } },   // 王打人分格：一格 unit，每招幾格（bossHit 取整數、捨去）
   CRIT: { mul: 1.25, stunMin: 0.3 },   // 爆擊：怪在破綻中（gapOf）每一下的倍率，乘在最後；stunMin：一開始就暈不到這麼久的不算破綻（斬每下暈 0.15 秒，會一直閃）
-  STUN: { foe: 1.4 },   // 招式寫的暈幾秒，打在小怪、精英身上除以它（說明 stunT 寫除完的；凍住、埋進坑、鏟在鏟子上不算）
+  STUN: { foe: 1.2 },   // 招式寫的暈幾秒，打在小怪、精英身上除以它（說明 stunT 寫除完的；凍住、埋進坑、鏟在鏟子上不算）
   // 王的暈條（sim.js bossDaze）：打中王漲多少看牌的 dz、收尾 fin（[2 招, 3 招以上]）、雙色再砸 duo、右鍵 CHARS.rmb.dz；again 再一次多的那下算幾成
   //   滿 first × n[人數－1] 倒下 down 秒，之後每次 ×grow
   DAZE: { first: 1000, n: [1, 1.8, 2.6, 3.4], grow: 1.5, down: 2.5, fin: [120, 200], duo: 40, again: 0.5 },

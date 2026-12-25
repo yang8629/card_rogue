@@ -268,8 +268,8 @@ function rmbBurst(p, R0, P, a) {
   if (B.fly) job(t0 + K.hop * B.again + 0.001, () => { emitFx(Object.assign({ k: 'land', r: Math.round(R) }, at));
     for (const o of foes()) if (within(o)) { if (o === W.boss) hitEnemy(o, dmg * B.fly, slot, { heavy: 1, ignoreShield: 1 }); else if (!o.held) launchFoe(o, Math.hypot(o.x - P.x, o.y - P.y) > 1 ? angTo(P, o) : a, { by: slot, dmg: Math.round(dmg * B.fly), grp }); } });
 }
-// 引爆 n 層打多少：每層 per（＋餘毒 more、蓄爆 add），full 層以上 ×fullMul
-const popDmg = (D, n, add = 0) => n * (D.per + (D.more || 0) + add) * (n >= D.full ? D.fullMul : 1);
+// 引爆 n 層打多少：每層 per（＋餘毒 more、蓄爆 add），full 層以上 ×fullMul，最多算 cap 層
+const popDmg = (D, n, add = 0) => Math.min(n, D.cap) * (D.per + (D.more || 0) + add) * (n >= D.full ? D.fullMul : 1);
 // 引爆炸一隻，回傳打多少（還沒算易傷、破綻）；毒留著
 function popHit(p, e, D, add) {
   const v = popDmg(D, e.poison, add);

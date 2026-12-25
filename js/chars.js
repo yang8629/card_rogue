@@ -27,8 +27,8 @@ const CHARS = {
     start: ['vial', 'knife'], basic: 'vial',
     pool: ['vial', 'bigvial', 'knife', 'fog', 'primer', 'thickvial', 'dart', 'signal', 'toxmine', 'pullvial', 'plague', 'chaseknife'],
     // 引爆以自己為中心：遠程佈毒、近身收割（不能一直躲在遠處）
-    rmb: { kind: 'detonate', name: '引爆', dz: 50, cd: 7, r: 190, per: 4, full: 10, fullMul: 2 },   // 引爆：每層 per 傷害，那隻身上 full 層以上 ×fullMul；毒留著
-    rmbText: r => `引爆自己周圍 ${r.r} 內的毒：每層 ${r.per} 傷害，一隻身上 ${r.full} 層以上 ×${r.fullMul}；毒留著・冷卻 ${r.cd} 秒`,
+    rmb: { kind: 'detonate', name: '引爆', dz: 50, cd: 7, r: 190, per: 4, full: 10, fullMul: 2, cap: 15 },   // 引爆：每層 per 傷害，那隻身上 full 層以上 ×fullMul，最多算 cap 層；毒留著
+    rmbText: r => `引爆自己周圍 ${r.r} 內的毒：每層 ${r.per} 傷害，一隻身上 ${r.full} 層以上 ×${r.fullMul}，最多算 ${r.cap} 層；毒留著・冷卻 ${r.cd} 秒`,
     passive: { cdMul: 0.9, text: () => '右鍵冷卻 −10%' },
   },
   guard: {

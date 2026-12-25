@@ -2,7 +2,7 @@
 //   平靜的房間：電腦把能做的都做掉（runAuto：拿牌、遺物、融合、休息、商店），然後選一個門走（autoDoor：先走沒去過的，都去過就去王房）
 //   一半的機會去打開密室的裂牆
 //   印出：通關幾局、打多久、走過的房間、升到幾級、每人最後的牌組和遺物、每種牌翻到幾次、一招的統計（幾張、紅藍黃、斷招、打完一輪）
-//   node smoke.js [--n=5] [--team=blade,alch,guard] [--elite=lich] [--probe] [--growth] [--build=good|random|rmb] [--mix 招式三選一隨機拿] [--mix2 左鍵排相鄰不同色，不放收尾] [--duo 剛好兩串不同色、各 2 招，開局就發] [--mono 左鍵排只有一種顏色，開局發 3 招] [--one 只拿開局那一招的同名牌、強化全插它] [--cell=old 加格台都拿格子] [--react=0.3,0.5] [--miss=0.25]（--build：有湊 build／隨便選，見 build.js；--react：幾秒後才反應；--miss：每個危險有多少機會沒注意到；--elite：每層的精英都換成這一隻，看打不打得過；--growth：每次升級選完印整副牌每秒傷害表）
+//   node smoke.js [--n=5] [--team=blade,alch,guard] [--elite=lich] [--probe] [--growth] [--build=good|random|rmb] [--mix 招式三選一隨機拿] [--mix2 左鍵排相鄰不同色，不放收尾] [--duo 剛好兩串不同色、各 2 招，開局就發] [--tri 選牌買牌先湊滿三色各 2 種招] [--mono 左鍵排只有一種顏色，開局發 3 招] [--one 只拿開局那一招的同名牌、強化全插它] [--cell=old 加格台都拿格子] [--react=0.3,0.5] [--miss=0.25]（--build：有湊 build／隨便選，見 build.js；--react：幾秒後才反應；--miss：每個危險有多少機會沒注意到；--elite：每層的精英都換成這一隻，看打不打得過；--growth：每次升級選完印整副牌每秒傷害表）
 //   電腦玩家怎麼打在 bot.js、打得怎樣的數字在 bot_stats.js
 'use strict';
 const { loadGame } = require('./load'), { makeBots } = require('./bot'), { makeBuild } = require('./build'), STAT = require('./bot_stats');
@@ -162,10 +162,11 @@ for (let g = 0; g < N; g++) {
     W.onLocalFx = ev => { if (ev.k === 'chainGo') { const L = pool[ev.s] || []; for (const x of L.splice(0, ev.n)) if (x !== 'self') (RALLY[x] = RALLY[x] || { given: 0, used: 0 }).used++; } };
     W.__chainSync = sync; }
   const stat = STAT.attach(G), bot = makeBots(G, HANDS), crack = g % 2 === 0;
+  const kinds3 = p => { const C = G.vm('CARD_COL'), rw = Run.rows[p.slot]; return FCOLS.map(c => new Set([...rw.left, ...rw.bag].filter(x => C[x.id] === c).map(x => x.id)).size); }, triAt = {}, triSee = () => { for (const p of W.players) if (!triAt[p.slot] && kinds3(p).every(k => k >= 2)) triAt[p.slot] = route.replace(/[起｜]/g, '').length + 1e-9; };
   let t = 0, route = '', lastRoom = -1, lastFloor = -1, eliteNow = null;
   while (W.mode === 'fight' && t < 1500) {
     const lead = W.players.find(q => !q.gone) || W.players[0];
-    if (lead.room !== lastRoom || Run.floor !== lastFloor) { lastRoom = lead.room; if (Run.floor !== lastFloor) { if (lastFloor === 0) for (const q of W.players) dpsAdd(q.char, 'f2', G.vm('deckLap')(q.slot).dps); route += (route ? '｜' : ''); lastFloor = Run.floor; } route += G.ROOM_KINDS[G.roomOf(lead).kind].mark; }
+    if (lead.room !== lastRoom || Run.floor !== lastFloor) { triSee(); lastRoom = lead.room; if (Run.floor !== lastFloor) { if (lastFloor === 0) for (const q of W.players) dpsAdd(q.char, 'f2', G.vm('deckLap')(q.slot).dps); route += (route ? '｜' : ''); lastFloor = Run.floor; } route += G.ROOM_KINDS[G.roomOf(lead).kind].mark; }
     if (G.roomCalm(G.roomOf(lead)) && !lead.go && W.players.every(q => q.gone || q.room === lead.room)) calm(G, crack, lead);
     W.players.forEach(p => G.stepPlayer(p, NORMB ? Object.assign(bot(p, DT), { rmb: false }) : bot(p, DT), DT));
     for (const p of W.players) { const D = FN.duo[p.char] = FN.duo[p.char] || [0, 0], n = (W.stats[p.slot].fin || {}).n || 0; if (n > (p.finSeen || 0) && G.vm('duoRow')(G.vm('deckOf')(p.slot))) { D[0] += n - (p.finSeen || 0); } p.finSeen = n; if (p.cstat && p.lapSeen !== p.cstat.laps) { p.lapSeen = p.cstat.laps; D[1] += G.vm('duoRow')(G.vm('deckOf')(p.slot)) ? 1 : 0; } }
@@ -199,8 +200,8 @@ for (let g = 0; g < N; g++) {
     (FN.len[p.char] = FN.len[p.char] || []).push(r ? r.c + r.n : '0'); for (const x of [...FCOLS, 'n', 'tox']) D[x] = (D[x] || 0) + (f[x] || 0); D.all += W.stats[p.slot].dmg;
     { const L = G.vm('deckOf')(p.slot); (FN.shape[p.char] = FN.shape[p.char] || []).push([G.vm('finRuns')(L).map(r => r.c + r.n).join('') || '沒串', L.length, w ? 1 : 0]); }
     { const X = D.rm = D.rm || { d: [0, 0], c: { R: 0, B: 0, Y: 0 }, red: 0, tox: 0 }, q = G.vm('__rd')[p.slot] || [0, 0]; X.d[0] += q[0]; X.d[1] += q[1]; for (const c in f.rcol || {}) X.c[c] += f.rcol[c]; X.red += f.rred || 0; X.tox += f.rtox || 0; }
-    { const X = D.x = D.x || { pop: [0, 0, 0, 0, 0], by: [0, 0, 0], land: 0, heal: 0, roll: 0, kinds: [], right: 0, ups: 0 }, q = G.vm('__x'), rw = Run.rows[p.slot], C = G.vm('CARD_COL'); q.pop.forEach((v, i) => { X.pop[i] += v; }); q.by.forEach((v, i) => { X.by[i] += v; }); for (const k of ['land', 'heal', 'roll']) X[k] += q[k];
-      X.right += rw.right.length; X.ups += G.vm('upsOf')(p.slot).length; X.kinds.push(FCOLS.map(c => new Set([...rw.left, ...rw.bag].filter(x => C[x.id] === c).map(x => x.id)).size)); }
+    { const X = D.x = D.x || { pop: [0, 0, 0, 0, 0], by: [0, 0, 0], land: 0, heal: 0, roll: 0, kinds: [], right: 0, ups: 0 }, q = G.vm('__x'), rw = Run.rows[p.slot]; q.pop.forEach((v, i) => { X.pop[i] += v; }); q.by.forEach((v, i) => { X.by[i] += v; }); for (const k of ['land', 'heal', 'roll']) X[k] += q[k];
+      X.right += rw.right.length; X.ups += G.vm('upsOf')(p.slot).length; X.kinds.push(kinds3(p)); triSee(); (X.tri = X.tri || []).push(triAt[p.slot] ? Math.round(triAt[p.slot]) : '－'); }
     { const X = D.tri = D.tri || { n: 0, v: 0, tox: 0 }; X.n += f.tris || 0; X.v += f.tri || 0; X.tox += f.tritox || 0;
       const k = new Set(G.vm('finRuns')(G.vm('deckOf')(p.slot)).map(x => x.c)).size, C = FN.cn[k] = FN.cn[k] || [0, 0]; C[0]++; if (w) C[1]++; }
     { const U = D.duo = D.duo || { v: 0, tox: 0, by: {}, row: [0, 0] }; U.v += f.duo || 0; U.tox += f.duotox || 0; for (const k in f.duos || {}) { const q = U.by[k] = U.by[k] || [0, 0]; q[0] += f.duos[k][0]; q[1] += f.duos[k][1]; } if (G.vm('duoRow')(G.vm('deckOf')(p.slot))) { U.row[0]++; if (w) U.row[1]++; } }
@@ -254,7 +255,7 @@ console.log(`隊伍：${TEAM.join('＋')}，${N} 局：通關 ${wins}；平均 $
     console.log(`右鍵（${ch}）：佔傷害 一般房 ${pc(X.d[0], C.room.all)}%、王 ${pc(X.d[1], C.boss.all)}%；帶顏色每局 紅 ${(X.c.R / N).toFixed(1)}、藍 ${(X.c.B / N).toFixed(1)}、黃 ${(X.c.Y / N).toFixed(1)} 次；紅多砸佔傷害 ${(100 * X.red / Math.max(1, D.all)).toFixed(1)}%${X.tox ? `、紅多上毒每局 ${(X.tox / N).toFixed(0)} 層` : ''}`); }
   for (const [ch, D] of Object.entries(FN.dmg)) { const X = D.x, all = Math.max(1, D.all), pc = v => (100 * v / all).toFixed(0), [n, lay, k, v, big] = X.pop;
     console.log(`右鍵排（${ch}）：平均插 ${(X.right / N).toFixed(1)} 張強化、拿到 ${(X.ups / N).toFixed(1)} 個右鍵升級`);
-    console.log(`最後手上每色幾種（${ch}，左鍵＋備用，${FCOLS.map(c => FT[c].cn).join('/')}）：${X.kinds.map(q => q.join('/')).join(' ')}；三色都 2 種以上 ${X.kinds.filter(q => q.every(c => c >= 2)).length} 局`);
+    console.log(`最後手上每色幾種（${ch}，左鍵＋備用，${FCOLS.map(c => FT[c].cn).join('/')}）：${X.kinds.map(q => q.join('/')).join(' ')}；三色都 2 種以上 ${X.kinds.filter(q => q.every(c => c >= 2)).length} 局；打完第幾間湊滿 ${X.tri.join(' ')}`);
     if (n) console.log(`引爆（${ch}）：每局 ${(n / N).toFixed(1)} 次、一次 ${(k / n).toFixed(1)} 隻；平均每隻 ${(lay / Math.max(1, k)).toFixed(1)} 層、${(v / Math.max(1, k)).toFixed(0)} 傷害；10 層以上的佔 ${(100 * big / Math.max(1, k)).toFixed(0)}%`);
     if (ch === 'digger') console.log(`右鍵帶出來的傷害（${ch}）：共 ${pc(X.by[0] + X.by[1] + X.by[2])}%＝鏟拋撞撬 ${pc(X.by[0])}%、卡在鏟子上時打牠 ${pc(X.by[1])}%、撞暈時打牠 ${pc(X.by[2])}%；每局拋出去撞到 ${(X.land / N).toFixed(1)} 隻`);
     if (ch === 'medic') console.log(`右鍵回血（${ch}）：每局 ${(X.heal / N).toFixed(0)}`);
