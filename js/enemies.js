@@ -24,8 +24,8 @@ const ENEMIES = {
   brood: { name: '孵化母蟲', elite: 1, cost: 18, hp: 700, r: 28, speed: 26, dmg: 14, ai: 'brood', every: 1.2, lay: 3.4, wind: 0.6, eggs: 2, layR: [110, 280], cap: 6, spitAt: 1.2, spitWind: 0.5, spitN: 3, spitDmg: 9, spitGap: 0.2, bulletSpeed: 420 },
   // 巨角甲蟲：瞄準後直線衝到底；fake 的機率先假裝：瞄 fakeAt 秒停一下、重新瞄；撞到牆或柱子暈 stun 秒、殼打開，這段時間受到 openMul 倍傷害；沒撞到就只是停下來喘
   horn: { name: '巨角甲蟲', elite: 1, cost: 18, hp: 600, r: 24, speed: 85, dmg: 22, ai: 'ram', every: 1.04, reach: 700, aimT: 1.0, lock: 0.75, fake: 0.3, fakeAt: 0.5, fakeRest: 0.3, ramSpeed: 820, ramMax: 1.5, stun: 2, openMul: 2, rec: 0.8, gap: 1 },
-  // 刺甲蟲：揮鐮刀腳；curlIn 秒內扣掉 curlPart×最大血就縮成刺球（傷害 ×curlMul、打牠會被刺），縮著瞄一下就滾過去，張開時射一圈刺、喘 rec 秒（破綻），張開後 curlCd 秒內不再縮
-  spike: { name: '刺甲蟲', elite: 1, cost: 18, hp: 620, r: 24, speed: 90, dmg: 16, ai: 'spike', every: 1, clawWind: 0.5, clawR: 80, clawArc: 125 * Math.PI / 180, swipe: 0.35, curlIn: 1.5, curlPart: 0.05, curlCd: 4, wind: 0.2, curlMul: 0.2, thorn: 6, aimT: 0.8, lock: 0.75, rollLen: 500, rollSpeed: 640, roll: 20, quills: 8, quillDmg: 8, bulletSpeed: 300, rec: 1.5, gap: 1 },
+  // 刺甲蟲：揮鐮刀腳；curlIn 秒內扣掉 curlPart×最大血就縮成刺球（傷害 ×curlMul、打牠會被刺 thorn，一次縮起來每個人最多被刺 thornMax 下），縮著瞄一下就滾過去，張開時射一圈刺、喘 rec 秒（破綻），張開後 curlCd 秒內不再縮
+  spike: { name: '刺甲蟲', elite: 1, cost: 18, hp: 620, r: 24, speed: 90, dmg: 16, ai: 'spike', every: 1, clawWind: 0.5, clawR: 80, clawArc: 125 * Math.PI / 180, swipe: 0.35, curlIn: 1.5, curlPart: 0.05, curlCd: 4, wind: 0.2, curlMul: 0.2, thorn: 6, thornMax: 3, aimT: 0.8, lock: 0.75, rollLen: 500, rollSpeed: 640, roll: 20, quills: 8, quillDmg: 8, bulletSpeed: 300, rec: 1.5, gap: 1 },
   // 精英生的
   bones: { name: '骷髏兵', hp: 20, r: 11, speed: 150, dmg: 7, ai: 'chase', every: 0.9, surround: 1, hop: 1 },
   egg: { name: '蟲卵', hp: 18, r: 11, speed: 0, dmg: 0, ai: 'egg', hatch: 4.5, into: ['mite', 'mite'] },
@@ -269,7 +269,7 @@ Object.assign(ENEMY_AI, {
       for (const p of fighters()) if (dist(p, e) < T.clawR + p.r && Math.abs(angDiff(e.a, angTo(e, p))) < T.clawArc / 2) hurtPlayer(p, T.dmg, e);
       emitFx({ k: 'eswing', x: Math.round(e.x), y: Math.round(e.y), a: +e.a.toFixed(2), r: T.clawR, arc: T.clawArc }); go('swipe');
     } else if (e.st === 'swipe') { if (e.t >= T.swipe) { go('move'); e.cd = T.every; } }
-    else if (e.st === 'wind') { if (e.t >= T.wind) go('act'); }
+    else if (e.st === 'wind') { if (e.t >= T.wind) { go('act'); e.pricks = {}; } }
     else if (e.st === 'act') {
       if (e.t < T.aimT * T.lock) e.a = angTo(e, leadAim(e, t));
       if (e.t >= T.aimT) { go('roll'); e.hit = {}; }

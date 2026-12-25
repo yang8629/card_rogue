@@ -30,6 +30,7 @@ const growRec = (G, slot, i) => { const p = G.W.players.find(q => q.slot === slo
 const FN = { col: { win: {}, all: {} }, len: {}, dmg: {}, mix: {}, row: {}, bst: {}, par: [0, 0], offer: [0, 0], own: [], duo: {}, shape: {}, brk: {}, runs: 0, dz: [], cn: {} };   // 同色成串、收尾的統計
 const G0 = loadGame(); const finSet = G => { if (args.finhp) G.CFG.WAVES.hp = +args.finhp; if (args.hurt) for (const k in G.CFG.HIT.mul) G.CFG.HIT.mul[k] = +args.hurt; if (args.pry) G.CHARS.digger.rmb.pryDmg = +args.pry; if (args.finpct != null) for (const F of Object.values(G.vm('FIN_COLS'))) F.pct = [+args.finpct]; }; finSet(G0); const FT = G0.vm('FIN_COLS'), FCOLS = Object.keys(FT), COLOR = args.color ? FCOLS.find(k => k === args.color || FT[k].cn === args.color) : null; if (args.color && !COLOR) throw new Error('--color 只有 ' + FCOLS.map(k => FT[k].cn).join('、'));   // --color=紅：只走這一色（build.js）
    // --finpct=0：比例改成一個數字（0＝不出收尾）；--hurt=1.25：王、第 2 層的怪打人的倍率（CFG.HIT.mul）全改成這個；--pry=80：掘墓人撬王的傷害
+const CURL = [];   // 刺甲蟲每次縮起來：n 反彈幾下、by 哪種東西彈的、go 縮著時又出手幾次、old 縮著時還沒再出手就彈的（縮之前就按下的招）
 const EL = []; let elNow = null;   // EL：每場打精英 {角色, 哪隻, 第幾層, 贏了沒, 進場剩幾 %, 左鍵排幾招, 有色幾張（含備用）, 強化幾張, h 每一招扣多少血, 倒在誰, 倒在哪一招}
 const EL_MV = { 'lich/7': '骨彈', 'bones/7': '骷髏兵咬', 'butcher/12': '碰到', 'butcher/24': '大砍', 'mite/6': '屍蟲咬', 'brood/14': '碰到', 'brood/9': '吐酸', 'horn/22': '衝撞', 'spike/16': '鐮刀腳', 'spike/20': '滾', 'spike/8': '射刺', 'spike/6': '反彈' };
 const BF = [], PRY = [0, 0, 0, 0], CG = [];   // BF：每場王 {名字, 幾秒, 全隊掉血, 贏了沒}；PRY：撬王幾次、傷害、撬精英（和有甲的）幾次、傷害；CG：每人每局有色牌怎麼來的（數「第幾間」用沒去過的房間，走回頭路不算）
@@ -133,9 +134,14 @@ for (let g = 0; g < N; g++) {
   G.vm(`var __dz = []; { const o = bossDaze; bossDaze = function (e, v, slot, src) { if (e !== W.boss) return; let R = __dz.find(x => x.b === e); if (!R) return o(e, v, slot, src); const s0 = e.stun, d0 = e.dz, m0 = e.dzMax; o(e, v, slot, src); if (e.dzMax !== m0) R.down.push(W.t - R.t0); if (e.dz !== d0 || e.dzMax !== m0) R[src] += v; }; }
     { const o = spawnBoss; spawnBoss = function (k) { o(k); __dz.push({ b: W.boss, kind: W.boss.kind, t0: W.t, down: [], c: 0, f: 0, r: 0 }); }; }`);   // 王的暈條：每場倒幾次、第一次幾秒、從牌／收尾／右鍵漲多少
   G.vm(`{ const o = kinHurt; kinHurt = e => { const m = e.from && enemyById(e.from), t0 = m && m.type === 'lich' && !m.dead ? m.hp + (m.armor || 0) : null; o(e); if (t0 != null && W.__liL) { W.__liL.kin++; W.__liL.kinV += t0 - Math.max(0, m.hp) - (m.armor || 0); } }; }`);   // 骷髏兵被打死幾隻、扣掉屍巫多少
+  // 刺甲蟲反彈：每次縮起來被彈幾下、哪種東西彈的、是不是縮之前就按下的招（__curl：每次縮 { n, by, old, st }）
+  G.vm(`var __curl = [], __src = ''; { const tag = (f, w) => function (...a) { const o = __src; __src = typeof w === 'function' ? w(...a) : w; try { return f.apply(this, a); } finally { __src = o; } };
+    const keyOf = (p, m) => { const k = String(m.key); if (/^rmb/.test(k)) return '右鍵'; if (/\\.[pq]/.test(k)) return '強化（再一次、裂地）'; const d = moveDef(p, k); return d && (d.fin || d.duo) ? '收尾' : '招式'; };
+    for (const k in ACT_APPLY) ACT_APPLY[k] = tag(ACT_APPLY[k], k === 'hit' ? keyOf : k === 'duo' ? '收尾' : k === 'boost' ? '強化（再一次、裂地）' : /^(detonate|burst|quake|fling|scoop|rmbred|rcol)$/.test(k) ? '右鍵' : '招式');
+    runJobs = tag(runJobs, '右鍵落地晚炸'); updateLobs = tag(updateLobs, '瓶子、埋的（落地才炸）'); }`);
   G.vm(`var __pry = [0, 0, 0, 0]; { const o = ACT_APPLY.fling; ACT_APPLY.fling = (p, m) => { const e = enemyById(p.hold), pin = e && e.held && e.held.pin && !m.soft, i = e === W.boss ? 0 : 2, d0 = W.stats[p.slot].dmg, r = o(p, m); if (pin) { __pry[i]++; __pry[i + 1] += W.stats[p.slot].dmg - d0; } return r; }; }`);   // 撬一次當下打多少（再一次、裂地晚點才炸的不算）
   G.vm(`var __par = [0, 0]; { const o = finStrike; finStrike = function (p, D, key) { const d = moveDef(p, key); if (d && hasFx(d, 'stance')) { __par[1]++; if (key.includes('%')) __par[0]++; } return o(p, D, key); }; }`);   // 守墓騎士黃：擋到幾次／總共幾次
-  G.vm(`(() => { const o = hurtPlayer; hurtPlayer = function (p, dmg, src, by, dot) { __hurtRaw = dmg; const hp0 = p && p.hp, arm0 = p && p.armor, why = p && !p.down && !p.gone ? (p.stance ? '架勢' : p.dInv > 0 ? '閃身' : p.inv > 0 ? '受傷後無敵' : '') : ''; const r = o(p, dmg, src, by, dot); if (r) __hurtRec(p, src, hp0, arm0, by); else if (why && typeof __blockRec === 'function') __blockRec(p, src, why); return r; }; })()`);
+  G.vm(`(() => { const o = hurtPlayer; hurtPlayer = function (p, dmg, src, by, dot) { __hurtRaw = dmg; const hp0 = p && p.hp, arm0 = p && p.armor, why = p && !p.down && !p.gone ? (p.stance ? '架勢' : p.dInv > 0 ? '閃身' : p.inv > 0 ? '受傷後無敵' : '') : ''; const r = o(p, dmg, src, by, dot); if (r && dot && src && src.type === 'spike' && src.__cu) { const C = src.__cu, k = __src || '其他（撞牆等）'; C.n++; C.by[k] = (C.by[k] || 0) + 1; if (!C.go) C.old++; } if (r) __hurtRec(p, src, hp0, arm0, by); else if (why && typeof __blockRec === 'function') __blockRec(p, src, why); return r; }; })()`);
   if (PROBE) {
     const g = G.vm('globalThis');
     // 被無敵擋掉：碰到、持續的招每幀都會呼叫一次，同一人同一招 0.5 秒內只算一次
@@ -202,6 +208,7 @@ for (let g = 0; g < N; g++) {
     W.players.forEach(p => { if (NORMB) p.cd = 99; G.stepPlayer(p, bot(p, DT), DT); });   // --normb：讓電腦以為右鍵一直在冷卻，不然牠會一直等著放、左鍵也不按
     for (const p of W.players) { const D = FN.duo[p.char] = FN.duo[p.char] || [0, 0], n = (W.stats[p.slot].fin || {}).n || 0; if (n > (p.finSeen || 0) && G.vm('duoRow')(G.vm('deckOf')(p.slot))) { D[0] += n - (p.finSeen || 0); } p.finSeen = n; if (p.cstat && p.lapSeen !== p.cstat.laps) { p.lapSeen = p.cstat.laps; D[1] += G.vm('duoRow')(G.vm('deckOf')(p.slot)) ? 1 : 0; } }
     W.__chainSync(); lichSee();
+    for (const e of W.enemies) if (e.type === 'spike') { if (e.st === 'act' && e.__st !== 'act') CURL.push(e.__cu = { ch: W.players[0].char, n: 0, go: 0, old: 0, by: {} }); if (e.__cu && G.vm('curled')(e) && W.players[0].act && W.players[0].act !== e.__a) e.__cu.go++; e.__a = W.players[0].act; e.__st = e.st; }
     for (const c of W.tele) if (c.r === 115 && !TELE0[c.id]) { TELE0[c.id] = {}; for (const q of W.players) TELE0[c.id][q.slot] = Math.round(Math.hypot(c.x - q.x, c.y - q.y)); }   // 鑽地的圈出現那一刻人在哪
     for (const p of W.players) {   // 換房間：記上一間打完幾輪
       const L = p.lapS = p.lapS || { room: p.room, laps: 0 };
@@ -319,6 +326,8 @@ for (const k of [...new Set(EL.map(e => `${e.ch} 第 ${e.fl} 層 ${e.type}`))].s
   const L = EL.filter(e => `${e.ch} 第 ${e.fl} 層 ${e.type}` === k), lost = L.filter(e => !e.win), m = (a, f) => (a.length ? (a.reduce((v, e) => v + f(e), 0) / a.length).toFixed(1) : '－'), h = {}; for (const e of lost) for (const x in e.h) h[x] = (h[x] || 0) + e.h[x] / lost.length;
   console.log(`打精英（${k.replace(L[0].type, G0.ENEMIES[L[0].type].name)}）：贏 ${L.length - lost.length} 輸 ${lost.length}；進場時 贏的／輸的 有色牌 ${m(L.filter(e => e.win), e => e.col)}／${m(lost, e => e.col)}、強化 ${m(L.filter(e => e.win), e => e.bst)}／${m(lost, e => e.bst)}${lost.length ? `；輸的每場（血%/左鍵招/有色/強化→最後一下）${lost.map(e => `${e.hp}/${e.row}/${e.col}/${e.bst}→${e.last || '超時'}`).join(' ')}；扣血 ${Object.entries(h).sort((a, b) => b[1] - a[1]).map(([x, v]) => `${x} ${v.toFixed(0)}`).join('、')}` : ''}`);
 }
+for (const ch of new Set(CURL.map(c => c.ch))) { const L = CURL.filter(c => c.ch === ch), N1 = L.reduce((v, c) => v + c.n, 0), by = {}, at = {}; for (const c of L) { at[c.n] = (at[c.n] || 0) + 1; for (const k in c.by) by[k] = (by[k] || 0) + c.by[k]; }
+  console.log(`刺甲蟲反彈（${ch}）：縮 ${L.length} 次、每次彈 ${(N1 / L.length).toFixed(1)} 下（彈幾下→幾次：${Object.entries(at).map(([k, v]) => `${k}→${v}`).join(' ')}）；${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(100 * v / N1).toFixed(0)}%`).join('、')}；縮之前就按下的 ${(100 * L.reduce((v, c) => v + c.old, 0) / Math.max(1, N1)).toFixed(0)}%、縮著時又出手 ${L.reduce((v, c) => v + c.go, 0)} 次`); }
 if (PRY[0] + PRY[2]) console.log(`撬（掘墓人）：王 ${PRY[0]} 次、一次 ${(PRY[1] / (PRY[0] || 1)).toFixed(0)}；精英和有甲的 ${PRY[2]} 次、一次 ${(PRY[3] / (PRY[2] || 1)).toFixed(0)}`);
 for (const ch of new Set(CG.map(x => x.ch))) {   // 有色牌怎麼來的（開局那張算第 1 張）
   const L = CG.filter(x => x.ch === ch), med = a => { a = a.slice().sort((x, y) => x - y); return a.length ? a[a.length >> 1] : '－'; }, avg = (k, s) => (L.reduce((v, x) => v + (x[k][s] || 0), 0) / L.length).toFixed(1);

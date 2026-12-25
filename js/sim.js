@@ -87,7 +87,10 @@ function hitEnemy(e, base, slot, mods = {}) {
     if (T && T.curlIn) (e.hurtL = e.hurtL || []).push([W.t, shown]);   // 刺甲蟲：一小段時間被打掉太多就縮（毒自己扣的不算）
     if (fresh) {
       e.lastGrp = mods.grp;
-      if (ball) hurtPlayer(P, T.thorn, e, undefined, 1);
+      if (ball) {   // 多段的招會一口氣彈好幾下，所以一次縮起來有上限；每個人各算各的
+        const pk = e.pricks = e.pricks || {};
+        if (!(pk[slot] >= T.thornMax) && hurtPlayer(P, T.thorn, e, undefined, 1)) pk[slot] = (pk[slot] || 0) + 1;
+      }
     }
     if (st) { st.dmg += dmg; critStat(st, dmg, gap); }
     // 隊友加成：別人上的易傷、別人給的力量，多打出來的那部分記在他名下（slot 0＝不是玩家打的，例如爆屍炸到別的蟲，不算幫誰）
