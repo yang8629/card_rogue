@@ -2,7 +2,7 @@
 //   平靜的房間：電腦把能做的都做掉（runAuto：拿牌、遺物、融合、休息、商店），然後選一個門走（autoDoor：先走沒去過的，都去過就去王房）
 //   一半的機會去打開密室的裂牆
 //   印出：通關幾局、打多久、走過的房間、升到幾級、每人最後的牌組和遺物、每種牌翻到幾次、一招的統計（幾張、紅藍黃、斷招、打完一輪）
-//   node smoke.js [--n=5] [--team=blade,alch,guard] [--elite=lich] [--probe] [--growth] [--build=good|random|rmb] [--mix 招式三選一隨機拿] [--mix2 左鍵排相鄰不同色，不放收尾] [--duo 剛好兩串不同色、各 2 招] [--mono 左鍵排只有一種顏色] [--one 只拿開局那一招的同名牌、強化全插它] [--cell=old 加格台都拿格子] [--react=0.3,0.5] [--miss=0.25]（--build：有湊 build／隨便選，見 build.js；--react：幾秒後才反應；--miss：每個危險有多少機會沒注意到；--elite：每層的精英都換成這一隻，看打不打得過；--growth：每次升級選完印整副牌每秒傷害表）
+//   node smoke.js [--n=5] [--team=blade,alch,guard] [--elite=lich] [--probe] [--growth] [--build=good|random|rmb] [--mix 招式三選一隨機拿] [--mix2 左鍵排相鄰不同色，不放收尾] [--duo 剛好兩串不同色、各 2 招，開局就發] [--mono 左鍵排只有一種顏色，開局發 3 招] [--one 只拿開局那一招的同名牌、強化全插它] [--cell=old 加格台都拿格子] [--react=0.3,0.5] [--miss=0.25]（--build：有湊 build／隨便選，見 build.js；--react：幾秒後才反應；--miss：每個危險有多少機會沒注意到；--elite：每層的精英都換成這一隻，看打不打得過；--growth：每次升級選完印整副牌每秒傷害表）
 //   電腦玩家怎麼打在 bot.js、打得怎樣的數字在 bot_stats.js
 'use strict';
 const { loadGame } = require('./load'), { makeBots } = require('./bot'), { makeBuild } = require('./build'), STAT = require('./bot_stats');
@@ -72,6 +72,11 @@ for (let g = 0; g < N; g++) {
   if (args.elite) for (const F of G.CFG.FLOORS) F.elites = [args.elite];
   G.__build = BUILD ? makeBuild(G, BUILD, COLOR, args) : G.runAuto; if (G.__build.cell) G.__build.cell = CELL;
   G.worldStart(TEAM.map((c, i) => ({ slot: i + 1, name: c, char: c })));
+  if (args.duo || args.mono) for (const p of W.players) {   // 開局直接發：--duo 隨便兩色各 2 種、--mono 隨便一色 3 種（那個角色湊得出來的顏色）；原本的牌放備用區，強化插好的留著
+    const C = G.vm('CARD_COL'), solo = TEAM.length === 1, sh = L => L.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]), need = args.duo ? 2 : 3, of = c => G.CHARS[p.char].pool.filter(id => C[id] === c && !(solo && G.vm('teamCard')(id)));
+    const cs = sh(['R', 'B', 'Y'].filter(c => of(c).length >= need)).slice(0, args.duo ? 2 : 1), rw = Run.rows[p.slot]; if (cs.length < (args.duo ? 2 : 1)) throw new Error(`${p.char} 湊不出開局的牌`);
+    rw.bag = rw.bag.concat(rw.left); rw.left = cs.flatMap(c => sh(of(c)).slice(0, need)).map(id => G.makeCard(id)); G.vm('syncDeck')(p.slot);
+  }
   if (GROWTH) for (const p of W.players) { growAt[p.slot] = 0; growRec(G, p.slot, 0); }
   for (const k in TELE0) delete TELE0[k];
   // 受傷：包一層 hurtPlayer（遊戲程式不用改；vm 裡頂層的 function 呼叫時照名字找，換掉就全部走這裡）

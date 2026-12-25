@@ -381,10 +381,11 @@ function deckLap(slot, hitsOf) {
     if (sp) {
       if (!sp.i || !run) run = { sum: 0, pois: 0, arm: 0 };
       run.sum += one; run.pois += pois; run.arm += (hasFx(d, 'plate') ? K.plateArm : 0) + ((d.bst && d.bst.guard) || 0);
-      let F = sp.last && finDef(slot, cardOwner(q), nx.card.u, run); if (F && hasFx(F, 'hold')) F = finDef(slot, cardOwner(q), nx.card.u, run, 4);   // 集氣算按滿
+      const J = prev && prev.c !== sp.run.c ? prev.run : null;
+      let F = sp.last && finDef(slot, cardOwner(q), nx.card.u, run, 0, J); if (F && hasFx(F, 'hold')) F = finDef(slot, cardOwner(q), nx.card.u, run, 4, J);   // 集氣算按滿
       const U = CFG.FINISH.duo, P = F && prev && prev.c !== F.fin ? prev : null, hf = (x, d) => hitsOf(x, d, P && P.c === 'Y' ? U.pull : 0);   // 雙色：前紅多一記、前藍估成收尾的幾成、前黃先把旁邊的拉近
       if (P) { if (P.c === 'R') { const v = P.dmg * U.part + P.pois * U.part * 3; dmg += v; if (hitsOf) dmg4 += v * hitsOf({ shape: 'ring', arc: RING, range: U.r }, { fin: 'R' }); if (F.ret) t += U.at; } else { t += U.t; if (P.c === 'B') { dmg += F.dmg * U.est; dmg4 += F.dmg * U.est; } } }
-      if (F) prev = { c: F.fin, dmg: F.dmg, pois: F.poison || 0 };
+      if (F) prev = { c: F.fin, run, dmg: F.dmg, pois: F.poison || 0 };
       if (F) { const v = F.dmg * (1 + F.parts.length * CFG.BOOST.again) * boostEst(F.bst) + (F.poison || 0) * 3; dmg += v; if (hitsOf) dmg4 += (F.dmg * (1 + F.parts.length * CFG.BOOST.again) * many(F.bst) + (F.poison || 0) * 3) * hf(F, F); out.fin += lap ? v : 0; t += F.cancel + (hasFx(F, 'hold') || hasFx(F, 'stance') ? CARD_FX[prepFx(F)].prep.dur(F) : 0) + (F.ret ? CFG.FINISH.kit.ret : 0); }
     }
     if (lap === 1) { out.dmg += dmg; out.dmg4 += dmg4; out.t += t; out.n++; out.cards++; out.combos.push([{ key: nx.key }]); }
@@ -447,8 +448,8 @@ function boostSum(list, right) {
   return o;
 }
 // 這個人的一招（招式編號，或 'rmb'）現在吃到的數字
-function boostsOf(slot, u) {
-  const rw = Run.rows[slot], ids = eatOf(rw, upsOf(slot).length).eat[u] || [], all = [...rw.left, ...rw.right];
+function boostsOf(slot, u, u2) {   // u2：雙色的第二個收尾也吃前一串最後一張的
+  const rw = Run.rows[slot], E = eatOf(rw, upsOf(slot).length).eat, ids = (E[u] || []).concat(u2 != null && E[u2] || []), all = [...rw.left, ...rw.right];
   return boostSum(ids.map(x => all.find(c => c.u === x)), u === 'rmb');
 }
 // 招式吃到強化的樣子（自己電腦和房主都經過 moveDef 拿到同一份）：變大、快手、破甲直接改數字，後面那幾段一起改；

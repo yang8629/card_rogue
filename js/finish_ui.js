@@ -6,7 +6,11 @@ const pctT = v => Math.round(v * 100) + '%';
 // 收尾的比例（乘過這個角色的 finChar）；祕術師紅沒有傷害，寫毒
 const finCh = () => Run.chars[Net.mySlot], finShow = (n, c) => finPct(n, c) * (CFG.FINISH.finChar[finCh()] || 1), finTox = c => !!((FIN_KIT[finCh()] || {})[c] || {}).tox;
 // 這串大概打幾點：牌上的數字加起來（連放的「多一下」也算；爆擊看運氣不算）× 比例。us 這串有誰、L 那排招式（可以是還沒放下去的樣子）
-const finAbout = (us, c, L) => { const p = playerBySlot(Net.mySlot), ms = L.filter(x => !isBoost(x)), AA = aaCount(ms); return Math.round(finShow(new Set(us.map(u => ms.find(m => m.u === u).id)).size, c) * us.reduce((t, u) => { const i = ms.findIndex(m => m.u === u), d = realDmg(ms[i], p, false, null, finCh(), ms); return t + d + (AA[i] === 1 ? Math.round(d * CFG.FINISH.aa.part) : 0); }, 0)); };
+const finAbout = (us, c, L) => {
+  const p = playerBySlot(Net.mySlot), ms = L.filter(x => !isBoost(x)), AA = aaCount(ms), P = duoOf(us, ms), kinds = new Set(us.map(u => ms.find(m => m.u === u).id)).size;
+  const sum = (P ? P.us.concat(us) : us).reduce((t, u) => { const i = ms.findIndex(m => m.u === u), d = realDmg(ms[i], p, false, null, finCh(), ms); return t + d + (AA[i] === 1 ? Math.round(d * CFG.FINISH.aa.part) : 0); }, 0);   // 接在別色後面：兩串加起來
+  return Math.round((P && kinds >= CFG.FINISH.min ? CFG.FINISH.duo.pct * (CFG.FINISH.finChar[finCh()] || 1) : finShow(kinds, c)) * sum);
+};
 const finColOf = c => (c && !isBoost(c) && FIN_COLS[CARD_COL[c.id]]) || null;
 const finVars = c => { const F = finColOf(c); return F ? `--cc:${F.col};--cb:${F.body}` : ''; };
 const finCls = c => (finColOf(c) ? ' fc' : ' f0');
@@ -71,7 +75,7 @@ const FinUI = {
   // 停在收尾牌子上寫的：做什麼、多痛、再接一張變多少。ms＝這排招式
   finInfo(r, ms) {
     const F = FIN_COLS[r.c], n = r.n, m = r.us.length, kit = (FIN_KIT[finCh()] || {})[r.c], P = duoOf(r.us, ms), a = finShow(n, r.c), b = finShow(n + 1, r.c);
-    return infoHTML(`收尾・${finName(r.c, finCh())}`, `${F.cn}串`, `<li>打完這串${F.cn}，自動多放一招${kit ? `：${esc(kit.text)}` : ''}</li>${finTox(r.c) ? '' : `<li>傷害＝這 ${m} 張打出來的加起來 × ${pctT(a)}</li><li>${b > a ? `再多 1 招${F.cn} → ${pctT(b)}` : `${CFG.FINISH.min + F.pct.length - 1} 招以上，比例到頂了`}</li>`}${P ? `<li>前一串${FIN_COLS[P.c].cn}的收尾有放出來：${duoSay(P.c, r.c, finCh())}${P.c === 'R' ? `（前一個收尾的 ${pctT(CFG.FINISH.duo.part)}）` : ''}</li>` : ''}`);
+    return infoHTML(`收尾・${finName(r.c, finCh())}`, `${F.cn}串`, `<li>打完這串${F.cn}，自動多放一招${kit ? `：${esc(kit.text)}` : ''}</li>${P && !finTox(r.c) ? `<li>傷害＝前一串和這串打出來的加起來 × ${pctT(CFG.FINISH.duo.pct * (CFG.FINISH.finChar[finCh()] || 1))}</li>` : ''}${P ? '<li>也吃到前一串最後一張的強化</li>' : ''}${finTox(r.c) || P ? '' : `<li>傷害＝這 ${m} 張打出來的加起來 × ${pctT(a)}</li><li>${b > a ? `再多 1 招${F.cn} → ${pctT(b)}` : `${CFG.FINISH.min + F.pct.length - 1} 招以上，比例到頂了`}</li>`}${P ? `<li>前一串${FIN_COLS[P.c].cn}的收尾有放出來：${duoSay(P.c, r.c, finCh())}${P.c === 'R' ? `（前一個收尾的 ${pctT(CFG.FINISH.duo.part)}）` : ''}</li>` : ''}`);
   },
   // 停在「多一下」「大招」標籤、扣環上寫的
   aaInfo(k) {
@@ -122,7 +126,7 @@ const FinUI = {
   add(ev) {   // render.js 的 Fx.add 先問這裡
     if (ev.k === 'finbreak' && ev.s === Net.mySlot) { const S = finSpot(ev.s, ev.u); if (S) this.brk = { c: S.run.c, n: S.n, done: ev.n, why: ev.why, t: 0 }; }
     if (ev.k !== 'act') return;
-    const m = FIN_KEY.exec(ev.key), S = m && m[3] == null && !m[7] && finSpot(ev.s, +m[1]);
+    const m = FIN_KEY.exec(String(ev.key).replace(FIN_JOIN, '$1')), S = m && m[3] == null && !m[7] && finSpot(ev.s, +m[1]);
     const o = !S && ev.k === 'act' && playerBySlot(ev.s), d = o && !/\.p/.test(ev.key) && moveDef(o, ev.key); if (d && d.aa === 2) this.names.push({ s: ev.s, aa: 1, t: 0 });   // 連放第 3 張
     if (S) { this.names.push(DuoFx.tag({ s: ev.s, c: S.run.c, t: 0 })); if (ev.s === Net.mySlot) this.brk = null; }
   },
@@ -141,7 +145,7 @@ const FinUI = {
     const G = 1 / CFG.VIEW.worldPx, at = L => [x + 40, y + 13 * G, L], B = this.brk;
     if (B) { wordLine(ctx, ...at([{ t: `斷了・${B.why}`, h: 10, c: '#9e9287' }]), Math.max(0, 1 - B.t / 0.7), 1); return; }
     const S = this.state(me, first); if (!S) return; const F = FIN_COLS[S.c];
-    const P = duoNext(me, S.c), D = DUO[P], W1 = D && [{ t: D.w(me.char), h: 10, c: INK, bg: FIN_COLS[P].col }], go = { t: `放${finName(S.c, me.char)}`, h: 10, c: F.col };   // 前一串帶過來的：前一色的小牌子，照先後放在「放衝」的前面或後面
+    const P = duoNext(me), D = DUO[P], W1 = D && [{ t: D.w(me.char), h: 10, c: INK, bg: FIN_COLS[P].col }], go = { t: `放${finName(S.c, me.char)}`, h: 10, c: F.col };   // 前一串帶過來的：前一色的小牌子，照先後放在「放衝」的前面或後面
     wordLine(ctx, ...at([S.last ? { t: '這張打完', h: 10, c: '#f3e6cc' } : { t: `再 ${S.left} 招`, h: 10, c: '#cbbeb3' }, ...(D && !D.after ? W1 : []), go, ...(D && D.after ? W1 : [])]), 1, 1);
   },
   // 下一招小圖上緣的骨白小標籤（連放的第 2、3 張）
