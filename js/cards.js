@@ -132,7 +132,7 @@ const CARDS = {
   windcut: { name: '劍風', shape: 'fan', dmg: 25, dz: 30, range: 112, arc: 2.6, dur: 0.56, hitAt: 0.17, cancel: 0.42, kb: 45, hitStop: 0.05, pic: 'wind', tr: ['fly'], feel: '砍完劍風再往前飛一段' },
   holyray: { name: '光柱', shape: 'line', dmg: 47, dz: 48, range: 240, width: 34, dur: 0.76, hitAt: 0.27, cancel: 0.6, kb: 60, hitStop: 0.05, heavy: 1, pic: 'ray', tr: [], feel: '一道光穿過一整排' },
   halo: { name: '聖環', shape: 'ring', dmg: 29, dz: 33, range: 112, dur: 0.72, hitAt: 0.22, cancel: 0.55, kb: 50, hitStop: 0.04, pic: 'halo', tr: ['orb'], feel: '身邊一圈，打中的都掉光球' },
-  tridart: { name: '三毒鏢', shape: 'line', shot: 1, dmg: 6, dz: 16, range: 260, width: 12, poison: 3, dirs: [-0.2, 0, 0.2], dur: 0.45, hitAt: 0.08, cancel: 0.42, hitStop: 0.03, pic: 'dart', tr: [], feel: '三支毒鏢張開射，打一排' },
+  tridart: { name: '三毒鏢', shape: 'line', shot: 1, dmg: 6, dz: 16, range: 260, width: 12, poison: 5, dirs: [-0.2, 0, 0.2], dur: 0.45, hitAt: 0.08, cancel: 0.42, hitStop: 0.03, pic: 'dart', tr: [], feel: '三支毒鏢張開射，打一排' },
   pushvial: { name: '震開瓶', shape: 'lob', dmg: 8, dz: 36, range: 300, r: 84, poison: 4, fly: 0.3, dur: 0.4, hitAt: 0.03, cancel: 0.6, hitStop: 0.03, pic: 'burst', tr: ['knock'], feel: '丟到腳邊，把圍上來的怪全部炸開' },
   shieldslam: { name: '落盾', shape: 'circle', dmg: 15, dz: 50, reach: 64, range: 72, dur: 0.44, hitAt: 0.16, cancel: 0.5, kb: 60, hitStop: 0.05, heavy: 1, pic: 'dent', tr: ['plate'], feel: '往前砸一圈，打中變硬' },
   hookspade: { name: '勾鏟', shape: 'ring', dmg: 22, dz: 45, range: 130, dur: 0.56, hitAt: 0.2, cancel: 0.44, hitStop: 0.04, pic: 'hook', tr: ['pull'], feel: '繞一圈把四周的怪勾到身邊' },
