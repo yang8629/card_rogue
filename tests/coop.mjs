@@ -172,6 +172,17 @@ const flyHp = await host.evaluate(() => Math.round(enemyById(777).hp));
 check(flyHp < 3000, `隊友的投擲：飛出去的刀光打到 250 外的怪（剩 ${flyHp}；隊友站在 ${flyAt}）`);
 check(seenFly, '房主的畫面看得到隊友飛出去的刀光');
 await mate.screenshot({ path: path.join(OUT, 'coop_隊友畫面.png') });
+// 雙色收尾：隊友紅串接黃串，再砸的那一記房主算得到、兩邊都看得到，自己那邊只演一次（房主轉回來的不再演）
+{
+  const old = await host.evaluate((x, y) => { const d = Run.decks[2]; Run.decks[2] = ['zap', 'upper', 'toss', 'whirl'].map(makeCard); Run.changed(); Object.assign(enemyById(777), inRoom(fightRoom(), x + 55, y), { hp: 9e5, maxhp: 9e5, stun: 99 }); window.__fin0 = JSON.parse(JSON.stringify(W.stats[2].fin || {})); return d.map(c => c.id); }, fx, fy);
+  for (const q of [host, mate]) await q.evaluate(() => { window.__duo = []; const add = DuoFx.add; DuoFx.add = function (ev) { if (ev.k === 'finduo' && ev.s === 2) window.__duo.push(ev.c); return add.call(this, ev); }; window.__duoOff = () => { DuoFx.add = add; }; });
+  await wait(400); s = await roomScreen(mate, fx + 55, fy); await mate.mouse.move(s.x, s.y); await mate.mouse.down();
+  for (let i = 0; i < 100; i++) { await mate.evaluate((x, y) => { const p = playerBySlot(2); if (!p.act) Object.assign(p, inRoom(fightRoom(), x, y)); }, fx, fy); await host.evaluate((x, y) => { const e = Object.assign(enemyById(777), inRoom(fightRoom(), x + 55, y)); e.stun = 99; e.kx = e.ky = 0; }, fx, fy); if (i > 40 && await host.evaluate(() => window.__duo.length) >= 2) break; await wait(50); }
+  await mate.mouse.up(); await wait(600);
+  const H = await host.evaluate(() => { window.__duoOff(); const F = W.stats[2].fin || {}; return { seen: window.__duo.join(''), duos: F.duos, duo: Math.round(F.duo || 0) }; }), M = await mate.evaluate(() => { window.__duoOff(); return window.__duo.join(''); });
+  check(/^R+$/.test(H.seen) && H.seen === M && H.duos && H.duos.RY && H.duos.RY[1] === M.length && H.duo > 0, `雙色收尾：隊友紅接黃，房主看得到再砸、算得到傷害，自己不重複演：${JSON.stringify(H)} 自己 ${M}`);
+  await host.evaluate((L, x, y) => { Run.decks[2] = L.map(makeCard); Run.changed(); Object.assign(enemyById(777), inRoom(fightRoom(), x + 260, y), { hp: 3000, maxhp: 3000 }); }, old, fx, fy); await wait(300);
+}
 // 光球（驅魔神官的特性）：房主那邊掉在隊友旁邊 → 隊友畫面看得到；受傷的隊友走過去撿，房主算回血、兩邊都不見
 await host.evaluate(() => { const q = playerBySlot(2); q.hp = 50; W.orbs.push({ id: 7001, slot: 1, rm: q.room, x: q.x + 200, y: q.y, t: 0 }); });
 await wait(500);

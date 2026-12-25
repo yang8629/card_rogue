@@ -141,7 +141,7 @@ const FinUI = {
     const G = 1 / CFG.VIEW.worldPx, at = L => [x + 40, y + 13 * G, L], B = this.brk;
     if (B) { wordLine(ctx, ...at([{ t: `斷了・${B.why}`, h: 10, c: '#9e9287' }]), Math.max(0, 1 - B.t / 0.7), 1); return; }
     const S = this.state(me, first); if (!S) return; const F = FIN_COLS[S.c];
-    const D = me.finPrev && me.finPrev !== S.c && DUO[me.finPrev], W1 = D && [{ t: D.w(me.char), h: 10, c: INK, bg: FIN_COLS[me.finPrev].col }], go = { t: `放${finName(S.c, me.char)}`, h: 10, c: F.col };   // 前一串帶過來的：前一色的小牌子，照先後放在「放衝」的前面或後面
+    const P = duoNext(me, S.c), D = DUO[P], W1 = D && [{ t: D.w(me.char), h: 10, c: INK, bg: FIN_COLS[P].col }], go = { t: `放${finName(S.c, me.char)}`, h: 10, c: F.col };   // 前一串帶過來的：前一色的小牌子，照先後放在「放衝」的前面或後面
     wordLine(ctx, ...at([S.last ? { t: '這張打完', h: 10, c: '#f3e6cc' } : { t: `再 ${S.left} 招`, h: 10, c: '#cbbeb3' }, ...(D && !D.after ? W1 : []), go, ...(D && D.after ? W1 : [])]), 1, 1);
   },
   // 下一招小圖上緣的骨白小標籤（連放的第 2、3 張）

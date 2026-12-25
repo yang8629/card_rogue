@@ -122,7 +122,7 @@ if (want.includes('fight')) {
     ok(`${ch}：每種收尾都放得出來`, Object.values(out).every(v => v > 0), JSON.stringify(out)); await p.close();
   }
 }
-// 雙色收尾：真的打出兩串，從多的那個動作開始拍，每 2 步（前紅 4 步）一格（橫：時間；直：紅藍、紅黃、藍紅、藍黃、黃紅、黃藍）
+// 雙色收尾：真的打出兩串，從多的那個動作開始拍，鏡頭不動，每 2 步（前紅 4 步）一格（橫：時間；直：紅藍、紅黃、藍紅、藍黃、黃紅、黃藍）
 const duoArg = want.find(w => w.startsWith('duo'));
 if (duoArg) {
   const only = (process.argv[2].split('duo=')[1] || '').split(',').filter(Boolean);
@@ -135,18 +135,18 @@ if (duoArg) {
       let row = 0; for (const ab of ['RB', 'RY', 'BR', 'BY', 'YR', 'YB']) {
         ROW(`${C[ab[0]]} ${C[ab[1]]}`); W.enemies = []; W.lobs = []; Fx.reset(); evs.length = 0; Object.assign(me, { x: c.x, y: c.y, act: null, later: [], finQ: [], strk: null, lcd: 0, cd: 0, inv: 999, hold: null, recast: null }); R.cam = null;
         await Promise.all(deckOf(1).map(q => cardArtImage(q).decode())); const near = far && !(me.char === 'alch' && ab[1] === 'B') ? 150 : 52, es = [0, 1, 2].map(() => Object.assign(spawnEnemy('mite', c.x + near, c.y), { hp: 1e6, maxhp: 1e6, spawnT: 0, stun: 99 }));
-        let n = 0, wait = 0, at = null, t1 = 0; const n0 = (W.stats[1].fin || { n: 0 }).n;
+        let n = 0, wait = 0, at = null, t1 = 0, eye = null; const n0 = (W.stats[1].fin || { n: 0 }).n;
         for (let i = 0; i < 900 && (n < 8 || (ab[0] === 'R' && t1 < 90 && !evs.some(e => e.k === 'finduohit'))); i++) { if (at) t1++;
-          const fin = (W.stats[1].fin || { n: 0 }).n - n0, isFin = me.act && /^f/.test(me.act.key || ''), away = ab[0] === 'B' && !far && fin === 1 && (me.finQ || []).some(q => q.t != null) ? 170 : near; me.inv = 999; if (evs.some(e => e.k === 'finduo') && !at) at = 1;
+          const fin = (W.stats[1].fin || { n: 0 }).n - n0, isFin = me.act && /^f/.test(me.act.key || ''), away = ab[0] === 'B' && !far && fin === 1 && (me.finQ || []).some(q => q.t != null) ? (me.char === 'digger' ? 110 : 170) : near; me.inv = 999; if (evs.some(e => e.k === 'finduo') && !at) at = 1;
           if (!at && fin < 2 && !isFin) es.forEach((e, j) => { if (!e.held) Object.assign(e, { x: me.x + away + [0, 35, 20][j], y: me.y + [0, 80, -85][j], kx: 0, ky: 0, stun: 99 }); });
-          const s = R.toScreen(es[0].x, es[0].y); Input.mx = s.x; Input.my = s.y; Input.lmb = Input.down = !at && fin < 2; step();
-          if ((at || fin >= 2) && n < 8 && wait++ % (ab[0] === 'R' ? 4 : 2) === 0) { const s2 = R.toScreen(me.x + 40, me.y), k = cv.width / R.w; x.drawImage(cv, (s2.x - 170) * k, (s2.y - 130) * k, 340 * k, 218 * k, n * W1, row * H1, W1, H1); n++; }
+          const tg = es.find(e => !e.held) || es[0], s = R.toScreen(tg.x, tg.y); Input.mx = s.x; Input.my = s.y; Input.lmb = Input.down = !at && fin < 2; step();
+          if ((at || fin >= 2) && n < 8 && wait++ % (ab[0] === 'R' ? 4 : 2) === 0) { eye = eye || { x: me.x + (ab[0] === 'B' ? 80 : 40), y: me.y }; const s2 = R.toScreen(eye.x, eye.y), k = cv.width / R.w; x.drawImage(cv, (s2.x - 170) * k, (s2.y - 130) * k, 340 * k, 218 * k, n * W1, row * H1, W1, H1); n++; }
         }
         log[ab] = evs.map(e => (e.k === 'finduohit' ? '中' : e.c)).join(''); row++;
       }
       return { img: out.toDataURL('image/png'), log };
     }, rows[ch]);
-    fs.writeFileSync(path.join(OUT, `fin_duo_${ch}.png`), Buffer.from(o.img.split(',')[1], 'base64')); const L = o.log; ok(`雙色 ${ch}：六種接法都有演`, /^R中$/.test(L.RB) && /^R中$/.test(L.RY) && (ch === 'digger' || (L.BR === 'B' && L.BY === 'B')) && L.YR === 'Y' && L.YB === 'Y', JSON.stringify(L)); await p.close();
+    fs.writeFileSync(path.join(OUT, `fin_duo_${ch}.png`), Buffer.from(o.img.split(',')[1], 'base64')); const L = o.log; ok(`雙色 ${ch}：六種接法都有演`, /^R中$/.test(L.RB) && /^R中$/.test(L.RY) && L.BR === 'B' && L.BY === 'B' && L.YR === 'Y' && L.YB === 'Y', JSON.stringify(L)); await p.close();
   }
 }
 // 結算：真的打幾輪、倒下，看最強的一串、提示、複製（out/fin_result.png）

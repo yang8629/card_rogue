@@ -274,13 +274,23 @@ function duoPull(p, at, id, pos) {
   }
   return out;
 }
+// 前藍要衝向哪隻：掘墓人鏟上有怪＝carry 內最近的另一隻；沒有別隻、鏟子插著王或精英＝null（不衝）；鏟上沒怪＝原本要打的（undefined）
+function duoOther(p) {
+  const rc = p.recast, h = rc && rc.scoop && enemyById(rc.scoop); if (!h) return undefined;
+  if (rc.boss || isElite(h)) return null;
+  const L = foesOf(p).filter(e => e !== h && !e.held && !(e.buried > 0) && !e.under && dist(W.viewPos(e), p) <= CFG.FINISH.duo.carry);
+  return L.length ? L.reduce((a, b) => (dist(W.viewPos(b), p) < dist(W.viewPos(a), p) ? b : a)) : null;
+}
+// 戰鬥中那行字：下一串的收尾會不會帶前一色的動作（下一張已經是下一輪的、前藍不會衝的不寫）
+const duoNext = (p, c) => { const x = p.pile[0], P = p.finPrev; return P && P !== c && !(x && x.lap !== p.finLap) && !(P === 'B' && duoOther(p) === null) ? P : ''; };
 // 收尾要放了：前一色要先做的動作。回傳 true＝先做動作，做完再放（stepAct 叫 finGo）
 function duoStart(p, D, key, def) {
   if (D.duo !== undefined) return false;   // 動作做過了（拉到一半衝刺，衝完直接放）
   const P = p.finP, K = CFG.FINISH.duo; D.duo = P && P.lap === D.lap && P.c !== def.fin ? P : null; if (!D.duo) return false;
+  const other = P.c === 'B' ? duoOther(p) : undefined; if (other) Object.assign(D, { e: other.id });   // 收尾也改朝那隻打
   const v = finAim(p, D), at = { x: Math.round(v.x), y: Math.round(v.y) }, go = { k: 'duo', key: `d${D.u}@${D.id}-${P.id}`, x: at.x, y: at.y, e: D.e };
   if (P.c === 'B') {
-    const hop = CHARS[cardOwner(p)].group === 'ranged', T = D.e != null && enemyById(D.e), a = angTo(p, v), d = dist(p, v), far = hop ? K.hop : clamp(d - Math.max(K.stop, T ? T.r + p.r : 0), 0, K.rush);
+    const hop = CHARS[cardOwner(p)].group === 'ranged', T = D.e != null && enemyById(D.e), a = angTo(p, v), d = dist(p, v), far = hop ? K.hop : other === null ? 0 : clamp(d - Math.max(K.stop, T ? T.r + p.r : 0), 0, K.rush);
     if (far < 4) { report(p, go); return false; }
     const b = hop ? a + Math.PI : a, end = clampTo(roomOf(p), p.x + Math.cos(b) * far, p.y + Math.sin(b) * far, p.r); report(p, Object.assign(go, { go: 1 })); rushAct(p, 'finduo', def, b, far, K.t, { due: D }, key);
     emitLocal(Object.assign({ k: 'finduo', s: p.slot, c: 'B', x: Math.round(p.x), y: Math.round(p.y), x1: Math.round(end.x), y1: Math.round(end.y), t: K.t }, hop ? { hop: 1 } : null));

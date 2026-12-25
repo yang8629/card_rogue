@@ -7,11 +7,11 @@ const DUO_HOP = { alch: 1, gunner: 1 };   // 前藍往後跳的（遠程）
 // w 那一下叫什麼（after＝在收尾後面）；say 牌組畫面的一句話（d＝收尾的動作）
 const DUO = {
   R: { after: 1, w: ch => (ch === 'alch' ? '再疊' : '再砸'), say: (d, ch) => `${d}再${ch === 'alch' ? '上一次毒' : '砸一記'}` },
-  B: { w: ch => (DUO_HOP[ch] ? '先跳' : '先衝'), say: (d, ch) => (DUO_HOP[ch] ? `先往後跳再${d}` : `先衝過去再${d}`) },
+  B: { w: ch => (DUO_HOP[ch] ? '先跳' : '先衝'), say: (d, ch) => (DUO_HOP[ch] ? `先往後跳再${d}` : ch === 'digger' ? `扛著怪衝過去再${d}` : `先衝過去再${d}`) },
   Y: { w: () => '先拉', say: d => `先把怪拉過來再${d}` },
 };
 // 句子裡收尾的動作 [做什麼, 做完]；沒寫＝收尾的名字
-const DUO_DO = { great: { B: ['跳劈', '劈完'] }, alch: { R: ['疊毒', '疊完'], B: ['炸瓶子', '炸完瓶子'], Y: ['散毒', '散完毒'] }, gunner: { R: ['射', '射完'], B: ['後翻射箭', '射完箭'], Y: ['放冰', '放完冰'] } };
+const DUO_DO = { digger: { Y: ['推', '推完'] }, great: { B: ['跳劈', '劈完'] }, alch: { R: ['疊毒', '疊完'], B: ['炸瓶子', '炸完瓶子'], Y: ['散毒', '散完毒'] }, gunner: { R: ['射', '射完'], B: ['後翻射箭', '射完箭'], Y: ['放冰', '放完冰'] } };
 const duoSay = (c, k, ch) => { const n = finName(k, ch), d = (DUO_DO[ch] || {})[k] || [n, n + '完']; return DUO[c].say(d[DUO[c].after ? 1 : 0], ch); };
 
 const DuoFx = {
