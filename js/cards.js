@@ -28,6 +28,7 @@ const MELEE = ['fan', 'line', 'ring', 'circle'], ALL = MELEE.concat(['lob']);
 const status = d => { const o = {}; for (const k of ['vuln', 'weak', 'poison', 'chill', 'shock', 'ignoreShield']) if (d[k]) o[k] = d[k]; return o; };
 const flyPart = (d, dirs) => Object.assign({ shape: 'fly', range: K.flyLen, width: K.flyW, dmg: Math.round(d.dmg * K.flyDmg), dirs, at: 0, dur: K.flyLen / K.flySpeed, hitStop: 0 }, status(d));
 const flyDirs = d => (SHAPES[d.shape].round ? [0, 1, 2, 3, 4, 5].map(i => i * RING / 6) : [0]);
+const stunT = s => +(s / CFG.STUN.foe).toFixed(1);   // 說明寫的暈幾秒：打在小怪、精英身上真正暈多久
 const firmText = () => `精英暈完 ${CFG.FIRM.keep} 秒內不會再暈`;   // 站穩（sim.js stagger）
 const TRAITS = {
   // 連擊：有這個特性的牌只負責存（打中 +1 層、打空歸零）；下一張沒有連擊的牌出手時一次用掉（sim.js 的 startCard／cardHit）
@@ -43,12 +44,12 @@ const TRAITS = {
   prime: { name: '蓄爆', col: '#b6ff3d', on: ALL, text: d => `打中 +1 層，最多 ${K.primeMax}；下次引爆每層毒 +層數×${+(K.primePer * (d.cm || 1)).toFixed(1)} 傷害`, needs: C => C.rmb.kind === 'detonate' && C.pool.some(id => CARDS[id].poison) },
   plate: { name: '上甲', col: '#9ec3ff', on: ALL, text: () => `打中 +${K.plateArm} 護甲` },
   slam: { name: '甲擊', col: '#7fa8ff', on: ALL, text: () => `打中時護甲全轉傷害，每點 +${K.slamMul}`, needs: C => C.pool.some(id => CARDS[id].tr.includes('plate')) },
-  knock: { name: '擊退', col: '#ff9a4d', on: ALL, text: () => `把怪推開，小怪暈 ${K.kbStun} 秒`, mod(d) { d.kb = Math.max(d.kb || 0, K.kb); d.stun = Math.max(d.stun || 0, K.kbStun); } },
+  knock: { name: '擊退', col: '#ff9a4d', on: ALL, text: () => `把怪推開，小怪暈 ${stunT(K.kbStun)} 秒`, mod(d) { d.kb = Math.max(d.kb || 0, K.kb); d.stun = Math.max(d.stun || 0, K.kbStun); } },
   pierce: { name: '穿盾', col: '#ffe04d', on: MELEE, text: () => `無視骷髏盾`, mod(d) { d.ignoreShield = 1; } },
   spin: { name: '轉一圈', col: '#c58cff', on: MELEE, text: () => `再轉一圈 ${K.spinR}，傷害 ×${K.spinDmg}`,
     part(d) { d.parts.push(Object.assign({ shape: 'ring', range: K.spinR, arc: RING, dmg: Math.round(d.dmg * K.spinDmg), at: K.spinAt, dur: 0.24, hitAt: 0, kb: 80, hitStop: 0.03 }, status(d))); } },
   fly: { name: '飛出去', col: '#9fdcff', on: MELEE, text: d => `刀光往${SHAPES[d.shape].round ? '四周' : '前'}飛 ${K.flyLen}，傷害 ×${K.flyDmg}`, part(d) { d.parts.push(flyPart(d, flyDirs(d))); } },
-  stun: { name: '暈', col: '#fff07a', on: ALL, text: () => `暈眩 ${K.stun} 秒，打斷出招，${firmText()}`, mod(d) { d.stun = Math.max(d.stun || 0, K.stun); } },
+  stun: { name: '暈', col: '#fff07a', on: ALL, text: () => `暈眩 ${stunT(K.stun)} 秒，打斷出招，${firmText()}`, mod(d) { d.stun = Math.max(d.stun || 0, K.stun); } },
   twice: { name: '多打一次', col: '#ff8ad8', on: ALL, text: () => `${K.twiceAt} 秒後原地再打一次，傷害 ×${K.twiceDmg}`,
     part(d) { const c = Object.assign({}, d, { dmg: Math.round(d.dmg * K.twiceDmg), at: K.twiceAt, hitAt: 0, parts: [], step: 0, parry: 0 }); delete c.tr; d.parts.push(c); } },
   parry: { name: '格擋', col: '#cfe4ff', on: ALL, text: () => `出手 ${K.parry} 秒無敵`, mod(d) { d.parry = K.parry; } },
@@ -239,8 +240,8 @@ function cardDef(c, ch) {
 // 收尾（遺物）：範圍變大
 const bigDef = d => Object.assign({}, d, { range: Math.round(d.range * K.big), r: d.r ? Math.round(d.r * K.big) : d.r, big: 1 });
 // 重箭（特性）：一招的最後一下傷害加倍、擊退
-// 蓄力（出招方式）：蓄了幾格（0～4）傷害、範圍跟著變大；3 格以上算重擊
-const holdDef = (d, n) => n ? Object.assign({}, d, { dmg: Math.round(d.dmg * (1 + K.holdMul * n / 4)), range: Math.round(d.range * (1 + K.holdRange * n / 4)), r: d.r ? Math.round(d.r * (1 + K.holdRange * n / 4)) : d.r, heavy: n >= 3 ? 1 : d.heavy, held: n }) : d;
+// 蓄力（出招方式）：蓄了幾格（0～4）傷害、範圍跟著變大；3 格以上算重擊。王的暈條照同樣的比例：蓄滿才給整張牌的數字
+const holdDef = (d, n) => n ? Object.assign({}, d, { dmg: Math.round(d.dmg * (1 + K.holdMul * n / 4)), range: Math.round(d.range * (1 + K.holdRange * n / 4)), r: d.r ? Math.round(d.r * (1 + K.holdRange * n / 4)) : d.r, heavy: n >= 3 ? 1 : d.heavy, held: n }, d.dz ? { dz: d.dz * (1 + K.holdMul * n / 4) / (1 + K.holdMul) } : null) : d.dz && hasFx(d, 'hold') ? Object.assign({}, d, { dz: d.dz / (1 + K.holdMul) }) : d;
 // 先手（特性）：一招的第一下出手快一倍
 const leadDef = d => Object.assign({}, d, { dur: d.dur * K.lead, hitAt: d.hitAt * K.lead, cancel: d.cancel * K.lead, fast: 1 });
 // 架勢反擊：被打到之後的那一刀
@@ -308,7 +309,7 @@ function cardText(c, ch) {
   if (d.shock) out.push(`帶電 ${d.shock} 秒，受傷分 ${Math.round(S.shock.share * 100)}% 給身邊帶電的`);
   if (d.chill) out.push(`冰冷 +${d.chill}，每層慢 ${Math.round(S.chill.slow * 100)}%，${S.chill.max} 層凍住 ${S.chill.freeze} 秒`);
   if (d.weak) out.push(`虛弱 ${d.weak} 秒`);
-  if (d.breakShield) out.push(`破盾暈 ${d.stun || 1} 秒，${firmText()}`);
+  if (d.breakShield) out.push(`破盾暈 ${stunT(d.stun || 1)} 秒，${firmText()}`);
   for (const f of CARDS[c.id].fx || []) out.push(CARD_OWN[f].text(d));
   if (d.mode) out.push(`${MODES[d.mode].name}：${MODES[d.mode].text(d)}`);
   for (const t of c.tr) out.push(`${TRAITS[t].name}：${TRAITS[t].text(d)}`);
@@ -419,8 +420,12 @@ const BOOSTS = {
   guard: { name: '護身', v: [3, 5, 8], l: v => `每次出手打中 +${v} 護甲`, r: v => `鏟起時 +${v} 護甲`, rb: v => `右鍵時 +${v} 護甲` },
 };
 const BOOST_LV = 3;
-// 右鍵的說明：鏟起照落地寫（r），其他右鍵照右鍵結束的地方寫（rb，CFG.BOOST.burst）
-const boostRText = (id, v, ch) => (CFG.BOOST.burst.dmg[CHARS[ch] && CHARS[ch].rmb.kind] ? BOOSTS[id].rb : BOOSTS[id].r)(v);
+// 右鍵的說明：鏟起照落地寫（r），引爆另一份（RMB_POP），其他右鍵照右鍵結束的地方寫（rb，CFG.BOOST.burst）
+const RMB_POP = {   // 祕術師：照引爆打的傷害算（sim.js popAll），沒寫的同 rb
+  again: v => `中毒的怪再炸 ${v} 次，每次 ${pctN(CFG.BOOST.pop.again)} 引爆傷害`, big: v => `引爆範圍 +${pctN(v)}`, quake: v => `${CFG.BOOST.pop.quakeT} 秒後中毒的怪再炸 ${pctN(v)} 引爆傷害`,
+  pull: v => `引爆前先把怪拉過來，連範圍外 ${v} 內的`, fly: v => `引爆把中毒的怪炸飛，撞到受 ${pctN(v)} 引爆傷害`, vuln: v => `引爆到的上易傷 ${v} 秒`, guard: v => `引爆時 +${v} 護甲`,
+};
+const boostRText = (id, v, ch) => { const k = CHARS[ch] && CHARS[ch].rmb.kind; return ((k === 'detonate' && RMB_POP[id]) || (k === 'scoop' ? BOOSTS[id].r : BOOSTS[id].rb))(v); };
 const isBoost = c => c.k === 'b';
 const makeBoost = (id, lv) => ({ u: Run.uid++, k: 'b', id, lv: lv || 1 });
 // 開局（房主做，跟著 Run.rows 同步）：起始那幾張各一張，不帶強化；單人不帶給隊友的牌

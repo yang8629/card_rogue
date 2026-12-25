@@ -9,7 +9,7 @@ const COLS = ['R', 'B', 'Y'];
 //   mix2（smoke.js --mix2）：混色——左鍵排相鄰不同色（紅藍紅藍…，不成串、不放收尾），其他照 good 排
 //   duo（smoke.js --duo）：雙色——左鍵排剛好兩串、不同色、各 2 種招；mono（--mono）：左鍵排只有一種顏色（哪色都行）。其他照 good 排
 //   one（smoke.js --one）：只用開局有顏色的那一招：三選一、商店有同名的才拿，全部排成一整排，強化都插在上面
-function makeBuild(G, mode, color, { mix: mixed, mix2, one, cell, duo, mono } = {}) {
+function makeBuild(G, mode, color, { mix: mixed, mix2, one, cell, duo, mono, normb } = {}) {
   const cellOld = cell === 'old';
   const { Run, RUN_OPS: O } = G, F = {};
   for (const k of ['deckLap', 'canBuy', 'myObj']) F[k] = G.vm(k);
@@ -21,31 +21,32 @@ function makeBuild(G, mode, color, { mix: mixed, mix2, one, cell, duo, mono } = 
   const isB = c => c.k === 'b', ROWZ = ['left', 'right', 'bag'];
   // 右鍵每秒估值：鏟起照落地（BRE 倍率），其他右鍵＝本身的傷害＋結束那裡炸的（CFG.BOOST.burst）
   function rmbEst(slot) {
-    const R = V('rmbDef')(G.playerBySlot(slot)), B = R.bst || {}, K = G.CFG.BOOST, bd = (K.burst.dmg[R.kind] || 0) * (K.rmbMul[Run.chars[slot]] || 1);
+    const R = V('rmbDef')(G.playerBySlot(slot)), B = R.bst || {}, K = G.CFG.BOOST, bd = (K.burst.dmg[R.kind] || 0) * (K.rmbMul[Run.chars[slot]] || 1); if (R.kind === 'detonate') return 0;   // 引爆看左鍵上多少毒（FEED）
+   
     if (!bd) { let k = 1; for (const f in BRE) k += (B[f] || 0) * BRE[f]; return (R.wallDmg || 0) * k / R.cd; }
     const own = R.dmg || R.quakeDmg || R.wallDmg || bd / 2;
     return (own * (1 + (B.big || 0) * 0.3) + bd * ((B.again || 0) * K.again + (B.quake || 0) + (B.fly || 0) * 0.5) * (1 + (B.big || 0) * 0.6)) / R.cd;
   }
   // 右鍵要靠左鍵餵的角色（只有 good）：左鍵排打一輪放上去多少毒、掉幾顆光球，換算成每秒
-  //   引爆：同一隻身上疊到右鍵好的那一刻（毒每秒自己掉 1 層），留一半的升級（linger）下次多一半；沒算蓄爆
+  //   引爆：同一隻身上疊到右鍵好的那一刻（毒每秒自己掉 1 層；毒不消失，算第一次和第二次的平均）；右鍵的強化照引爆的傷害；沒算蓄爆
   //   祈禱：打一隻，一招掉一顆；光球 orbLife 秒就消失、一間最多 orbCap 顆。HEAL 每秒回 1 血分數多幾成（暫定）、最多 HEAL_MAX 倍
   const HEAL = 0.1, HEAL_MAX = 1.5;
   const FEED = {
-    detonate(v, R, cd, lap, defs) {
-      const layers = defs.reduce((a, d) => a + [d, ...(d.parts || [])].reduce((b, x) => b + (x.poison || 0), 0), 0) / lap.t;
-      const n = Math.max(0, layers - 1 / G.CFG.STATUS.poison.every) * cd * (R.linger ? 2 : 1);
-      return v + V('popDmg')(n) / cd;
+    detonate(v, R, cd, lap, defs, w) {
+      const layers = defs.reduce((a, d) => a + [d, ...(d.parts || [])].reduce((b, x) => b + (x.poison || 0), 0), 0) / lap.t, B = R.bst || {}, P = G.CFG.BOOST.pop;
+      const n = Math.max(0, layers - 1 / G.CFG.STATUS.poison.every) * cd, one = (V('popDmg')(R, n) + V('popDmg')(R, n * 2)) / 2;
+      return v + w * one * (1 + (B.again || 0) * P.again + (B.quake || 0) + (B.fly || 0) * 0.5) * (1 + (B.big || 0) * 0.3) * (B.vuln ? 1.25 : 1) / cd;
     },
     repair(v, R, cd, lap, defs) {
       const K = G.CFG.CARD, orbs = defs.filter(d => V('hasFx')(d, 'orb')).length / lap.t, n = Math.min(orbs * Math.min(cd, K.orbLife), K.orbCap);
       return v * Math.min(HEAL_MAX, 1 + HEAL * n * R.per / cd);
     },
   };
-  function feed(slot, v, lap) {
+  function feed(slot, v, lap, style) {
     const p = G.playerBySlot(slot), R = V('rmbDef')(p), F0 = FEED[R.kind];
-    if (!F0 || !(lap.t > 0)) return v;
+    if (!F0 || !(lap.t > 0) || (style !== 'good' && R.kind !== 'detonate')) return v;
     const defs = lap.combos.map(c => c[0].key && V('moveDef')({ slot }, c[0].key)).filter(Boolean);
-    return F0(v, R, R.cd * (V('passiveOf')(p).cdMul || 1), lap, defs);
+    return F0(v, R, R.cd * (V('passiveOf')(p).cdMul || 1), lap, defs, style === 'rmb' ? 8 : 1);
   }
   // 打 4 隻：要打的那隻在前面 60，另外 3 隻離牠 55、平均分開；轉 8 個方向取平均，這一下打到幾隻（照遊戲的形狀判定）
   const SIM = V('SHAPE_SIM'), PACK = { d: 60, gap: 55, r: 14 }, HITS = new Map();
@@ -71,7 +72,7 @@ function makeBuild(G, mode, color, { mix: mixed, mix2, one, cell, duo, mono } = 
   function bscore(slot, rows, style) {
     base(slot);
     const real = Run.rows[slot]; Run.rows[slot] = rows; V('syncDeck')(slot);
-    try { const lap = F.deckLap(slot, hitsOf), v = mix(slot, lap) + (style === 'rmb' ? 8 : 1) * rmbEst(slot); return (style === 'good' ? feed(slot, v, lap) : v) * colMul(slot) * mixMul(slot) * duoMul(slot); } finally { Run.rows[slot] = real; V('syncDeck')(slot); }
+    try { const lap = F.deckLap(slot, hitsOf); if (normb) return mix(slot, lap) * colMul(slot) * mixMul(slot) * duoMul(slot); const v = mix(slot, lap) + (style === 'rmb' ? 8 : 1) * rmbEst(slot); return feed(slot, v, lap, style) * colMul(slot) * mixMul(slot) * duoMul(slot); } finally { Run.rows[slot] = real; V('syncDeck')(slot); }
   }
   function bops(rw) {
     const ops = [], all = ROWZ.flatMap(z => rw[z]);

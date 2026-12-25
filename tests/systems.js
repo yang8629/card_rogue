@@ -656,21 +656,22 @@ function eliteRoom(team = ['blade']) {
     hit({ stun: 0.5 }); const held = n({ stun: 0.5, kb: 200 }); L.wait(0.6);   // 還在暈：記號還沒出來，不閃
     const both = n({ stun: 0.5, kb: 200 }), push = n({ kb: 1500 }), slash = n({ stun: 0.15, kb: 45 }), plain = n({});
     ok('站穩擋掉暈、大力的擊退：送一次畫面事件（隊友那邊也閃）；斬的小推、一般的招不送', held === 0 && both === 1 && push === 1 && slash === 0 && plain === 0 && e.firm > 0, [held, both, push, slash, plain].join()); }
+  const near = (a, b) => Math.abs(a - b) < 1e-9, FOE = loadGame().CFG.STUN.foe;
   for (const type of ['butcher', 'horn', 'brood', 'lich']) {
     const o = seq(type), K = loadGame().CFG, bad = [];
     if (o.tiny.stun > 0 || o.tiny.st !== 'wind') bad.push('太短的暈也算');
-    if (o.first.stun !== 0.5 || o.first.st !== 'move' || Math.round(o.first.v) !== 200) bad.push('第一次沒暈到或沒推開');
+    if (!near(o.first.stun, 0.5 / K.STUN.foe) || o.first.st !== 'move' || Math.round(o.first.v) !== 200) bad.push('第一次沒暈到或沒推開');
     if (o.again.stun > 0 || o.again.st !== 'wind' || o.again.t !== 0.1) bad.push('站穩還是暈');
     if (Math.round(o.again.v) !== 200 * K.FIRM.kb) bad.push('擊退 ' + o.again.v);
     if (!(o.again.hurt >= 10) || !o.vuln) bad.push('傷害或狀態沒吃到');
     if (o.iced || o.ice.stun > 0 || o.ice.st !== 'wind' || o.chill !== 0) bad.push('凍住');
     if (o.fly.stun > 0 || o.fly.st !== 'wind' || Math.round(o.fly.v) !== K.BOOST.flyV * K.FIRM.kb) bad.push('擊飛');
     if (o.bury) bad.push('埋住');
-    if (o.later.stun !== 0.5) bad.push('時間過了還是暈不了');
+    if (!near(o.later.stun, 0.5 / K.STUN.foe)) bad.push('時間過了還是暈不了');
     ok(`站穩：${loadGame().ENEMIES[type].name}暈過後 ${K.FIRM.keep} 秒內不會再暈、出招不斷、擊退打折，傷害照吃`, !bad.length, bad.join('、'));
   }
   const m = seq('bones');
-  ok('站穩：小怪沒有（推得動、凍得住、埋得了，過了 1 秒又會暈）', m.tiny.stun === 0.15 && m.again.stun === 0 && Math.round(m.again.v) === 200 && m.iced && Math.round(m.fly.v) === loadGame().CFG.BOOST.flyV && m.bury && m.later.stun === 0.5, JSON.stringify(m));
+  ok('站穩：小怪沒有（推得動、凍得住、埋得了，過了 1 秒又會暈）', near(m.tiny.stun, 0.15 / FOE) && m.again.stun === 0 && Math.round(m.again.v) === 200 && m.iced && Math.round(m.fly.v) === loadGame().CFG.BOOST.flyV && m.bury && near(m.later.stun, 0.5 / FOE), JSON.stringify(m));
   // 牠自己造成的暈不受影響：站穩時巨角甲蟲撞牆照暈、屍巫唸咒照樣被打斷
   { const L = lab('lich'), { e, G } = L; e.firm = 99; Object.assign(e, { st: 'wind', t: 0, taken: 0, tx: e.x, ty: e.y }); G.vm('hitEnemy')(e, 1, 1, {}); e.taken = e.maxhp; L.S.run(1 / 60);
     const H = lab('horn'), h = H.e; h.firm = 99; Object.assign(h, { st: 'act', t: 0, a: 0, hit: {}, lx: null }); let hs = 0; for (let i = 0; i < 120 && !hs; i++) { H.S.run(1 / 60); hs = h.stun; }
@@ -955,8 +956,8 @@ function eliteRoom(team = ['blade']) {
   set(); hit(e, 30, 0, {}); ok('傷害先扣甲', e.armor === 70 && e.hp === 1000);
   set(); hit(e, 30, 0, { stun: 1, kb: 300, from }); ok('會暈、會推的招打甲 ×2；有甲暈不了、推不動', e.armor === 40 && e.hp === 1000 && !(e.stun > 0) && !e.kx, `${e.armor} ${e.stun} ${e.kx}`);
   set({ pull: { x: e.x + 200, y: e.y, t: 0.2 } }); const x0 = e.x; e.st = 'rec'; e.t = -9; G.worldUpdate(1 / 60); ok('有甲拉不動', Math.abs(e.x - x0) < 3 && !e.pull);
-  set({ armor: 40 }); const lost = hit(e, 60, 0, {}); ok('甲打破：多的扣血、暈 2 秒，之後暈得了', e.armor === 0 && e.hp === 980 && lost === 20 && e.stun === K.stun);
-  set({ armor: 0 }); hit(e, 10, 0, { stun: 1, kb: 300, from }); ok('沒甲：照常暈、推', e.stun === 1 && e.kx > 0 && e.hp === 990);
+  set({ armor: 40 }); const lost = hit(e, 60, 0, {}); ok('甲打破：多的扣血、暈一下，之後暈得了', e.armor === 0 && e.hp === 980 && lost === 20 && e.stun === K.stun / G.CFG.STUN.foe);
+  set({ armor: 0 }); hit(e, 10, 0, { stun: 1, kb: 300, from }); ok('沒甲：照常暈、推；小怪暈的時間 ÷STUN.foe', e.stun === 1 / G.CFG.STUN.foe && e.kx > 0 && e.hp === 990);
   set({ armor: 100 }); hit(e, 1, 0, { chill: 99 }); const ice = e.frozen; e.armor = 0; hit(e, 1, 0, { chill: 1 }); ok('有甲凍不住，層數留著，甲破了再打一下就凍', !ice && e.frozen > 0);
   set({ poison: 10, poisonT: 99 }); G.vm('updateStatuses')(1 / 60); ok('中毒也先扣甲', e.armor === 90 && e.hp === 1000);
 }

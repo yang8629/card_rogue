@@ -27,8 +27,8 @@ const CHARS = {
     start: ['vial', 'knife'], basic: 'vial',
     pool: ['vial', 'bigvial', 'knife', 'fog', 'primer', 'thickvial', 'dart', 'signal', 'toxmine', 'pullvial', 'plague', 'chaseknife'],
     // 引爆以自己為中心：遠程佈毒、近身收割（不能一直躲在遠處）
-    rmb: { kind: 'detonate', name: '引爆', dz: 50, cd: 7, r: 190, per: 4 },
-    rmbText: r => `引爆自己周圍 ${r.r} 內的毒：剩下會慢慢扣的血一次打出來・冷卻 ${r.cd} 秒`,
+    rmb: { kind: 'detonate', name: '引爆', dz: 50, cd: 7, r: 190, per: 4, full: 10, fullMul: 2 },   // 引爆：每層 per 傷害，那隻身上 full 層以上 ×fullMul；毒留著
+    rmbText: r => `引爆自己周圍 ${r.r} 內的毒：每層 ${r.per} 傷害，一隻身上 ${r.full} 層以上 ×${r.fullMul}；毒留著・冷卻 ${r.cd} 秒`,
     passive: { cdMul: 0.9, text: () => '右鍵冷卻 −10%' },
   },
   guard: {
@@ -37,7 +37,7 @@ const CHARS = {
     start: ['bash', 'shove'], basic: 'bash',
     pool: ['bash', 'shove', 'charge', 'spinshield', 'wall', 'crush', 'call', 'shieldup', 'maul', 'wrath', 'rift', 'loadbash', 'chasebash'],
     rmb: { kind: 'ram', name: '衝撞', dz: 175, grow: ['dist', 'quakeR'], cd: 6, dist: 300, dur: 0.34, dmg: 10, kb: 1500, push: 1, ignoreShield: 1, wallDmg: 30, wallStun: 1.5, quakeR: 140, quakeDmg: 20, quakeStun: 1 },
-    rmbText: r => `舉盾衝 ${r.dist}，推怪 ${r.dmg} 傷害；怪撞牆 ${r.wallDmg} 傷害、暈 ${r.wallStun} 秒，王直接受 ${r.wallDmg}；自己撞牆震一圈 ${r.quakeR}・傷害 ${r.quakeDmg}・暈 ${r.quakeStun} 秒，墓碑撞碎・冷卻 ${r.cd} 秒`,
+    rmbText: r => `舉盾衝 ${r.dist}，推怪 ${r.dmg} 傷害；怪撞牆 ${r.wallDmg} 傷害、暈 ${stunT(r.wallStun)} 秒，王直接受 ${r.wallDmg}；自己撞牆震一圈 ${r.quakeR}・傷害 ${r.quakeDmg}・暈 ${stunT(r.quakeStun)} 秒，墓碑撞碎・冷卻 ${r.cd} 秒`,
     passive: { hurtMul: 0.9, text: () => '受傷 −10%・盾擋正面子彈' },
   },
   // 盜墓遊俠（學 Cubeborn 的盜墓遊俠）：遠程直線；一輪的最後一張是重箭（學它的箭袋）
@@ -68,7 +68,7 @@ const CHARS = {
     start: ['slash', 'bigcharge'], basic: 'slash',
     pool: ['slash', 'heavy', 'tricut', 'bigcharge', 'allin', 'quake', 'gload', 'gchase', 'gleap', 'gspin'],
     rmb: { kind: 'leap', name: '跳劈', dz: 175, grow: ['dist', 'quakeR'], cd: 6, dist: 260, dur: 0.42, quakeR: 110, quakeDmg: 24, quakeStun: 1 },
-    rmbText: r => `跳到準星，最遠 ${Math.round(r.dist)}・無敵；落地震一圈 ${Math.round(r.quakeR)}・傷害 ${r.quakeDmg}・暈 ${r.quakeStun} 秒・冷卻 ${r.cd} 秒`,
+    rmbText: r => `跳到準星，最遠 ${Math.round(r.dist)}・無敵；落地震一圈 ${Math.round(r.quakeR)}・傷害 ${r.quakeDmg}・暈 ${stunT(r.quakeStun)} 秒・冷卻 ${r.cd} 秒`,
     passive: { chargeHurt: 0.7, text: () => '蓄力時受傷 −30%' },
   },
   // 掘墓人（學 Cubeborn 的掘墓人、鐵鏟）：右鍵把怪鏟起來卡在鏟子上，左鍵每一刀都打得到牠
@@ -79,7 +79,7 @@ const CHARS = {
     pool: ['dig', 'spade', 'dirt', 'stomp', 'trench', 'dspade', 'swing', 'smash', 'pitdig', 'pitline', 'lspade', 'cspade'],
     // hold 卡幾秒、reach 鏟得到多遠；拋出去：kb 推多大力、wallDmg／wallStun 撞到牆或別隻（兩隻都痛）；pryDmg 插在王身上再按右鍵撬一下、pinR 離王多遠就拔出來
     rmb: { kind: 'scoop', name: '鏟起', dz: 225, grow: ['hold', 'reach'], cd: 6, reach: 60, hold: 3, dmg: 8, kb: 1300, wallDmg: 30, wallStun: 1.2, pryDmg: 50, pinR: 150 },
-    rmbText: r => `鏟起面前 ${Math.round(r.reach)} 內一隻怪，最多 ${+r.hold.toFixed(1)} 秒：擋子彈、左鍵必中；再按拋向準星，撞牆撞怪兩邊 ${r.wallDmg} 傷害、暈 ${r.wallStun} 秒。王：鏟子插上，左鍵必中、再按撬 ${r.pryDmg}，離開 ${r.pinR} 拔出・冷卻 ${r.cd} 秒`,
+    rmbText: r => `鏟起面前 ${Math.round(r.reach)} 內一隻怪，最多 ${+r.hold.toFixed(1)} 秒：擋子彈、左鍵必中；再按拋向準星，撞牆撞怪兩邊 ${r.wallDmg} 傷害、暈 ${stunT(r.wallStun)} 秒。王：鏟子插上，左鍵必中、再按撬 ${r.pryDmg}，離開 ${r.pinR} 拔出・冷卻 ${r.cd} 秒`,
     passive: { holdHurt: 0.75, text: () => '鏟上有怪時受傷 −25%' },
   },
 };
@@ -88,7 +88,7 @@ const charDmg = ch => (CFG.CHAR[ch] && CFG.CHAR[ch].dmg) || 1;
 const colDmg = (ch, id) => { const T = CFG.CHAR[ch] && CFG.CHAR[ch].col; return ((T && T[CARD_COL[id]]) || 1) * (CARD_COL[id] ? CFG.CARD.moveMul : 1); };   // 這個角色這個顏色的牌再乘多少（全部招式牌還有 CARD.moveMul）
 const charHp = ch => CHARS[ch].hp + ((CFG.CHAR[ch] && CFG.CHAR[ch].hp) || 0);
 // 右鍵裡算毒的傷害的數字：照 charDmg 乘（跟毒的層數一起變）
-const RMB_POISON = { detonate: ['per'] };   // per：收尾算傷害時一層毒當幾點（finish.js finPoison）；引爆本身照剩下的毒算（popDmg）
+const RMB_POISON = { detonate: ['per', 'more'] };   // per 引爆每層幾點（收尾算一層毒當幾點也看它，finish.js finPoison）；more 餘毒多的，只加在引爆（sim.js popDmg）
 
 // 右鍵升級：升級的三選一偶爾出現；拿了就一直有、會疊上去（不會換掉舊的）。mod 改那個人的右鍵資料
 const RMB_UPS = {
@@ -97,12 +97,12 @@ const RMB_UPS = {
   widecut: { ch: 'blade', name: '寬刃', text: () => `突進斬寬 ×2、帶電 +${UPS_K.wideShock} 秒`, mod(r) { r.width *= 2; r.shock += UPS_K.wideShock; } },
   roar: { ch: 'guard', name: '戰吼', text: () => { const k = UPS_K.roar; return `衝撞停下吼：${k.r} 內隊友力量 +${k.str}、護甲 +${k.armor}，嘲諷 ${k.taunt} 秒`; }, mod(r) { r.roar = UPS_K.roar; } },
   pile: { ch: 'guard', name: '連環撞', text: r => `推的怪撞怪也算撞牆，兩隻都 ${r.wallDmg} 傷害、暈`, mod(r) { r.pile = 1; } },
-  heavyram: { ch: 'guard', name: '重盾', text: () => `撞牆傷害 ×${UPS_K.heavyMul}、暈 +${UPS_K.heavyStun} 秒`, mod(r) { r.wallDmg = Math.round(r.wallDmg * UPS_K.heavyMul); r.wallStun += UPS_K.heavyStun; } },
+  heavyram: { ch: 'guard', name: '重盾', text: () => `撞牆傷害 ×${UPS_K.heavyMul}、暈 +${stunT(UPS_K.heavyStun)} 秒`, mod(r) { r.wallDmg = Math.round(r.wallDmg * UPS_K.heavyMul); r.wallStun += UPS_K.heavyStun; } },
   reroll: { ch: 'gunner', name: '連滾', text: () => `滾完 ${UPS_K.again} 秒內可再滾`, mod(r) { r.again = UPS_K.again; } },
   split: { ch: 'gunner', name: '分裂箭', text: () => '滾完那一箭分三道', mod(r) { r.split = UPS_K.splitA; } },
-  pin: { ch: 'gunner', name: '定身', text: () => `滾完那一箭暈 ${UPS_K.pinStun} 秒`, mod(r) { r.kbStun = Math.max(r.kbStun, UPS_K.pinStun); } },
+  pin: { ch: 'gunner', name: '定身', text: () => `滾完那一箭暈 ${stunT(UPS_K.pinStun)} 秒`, mod(r) { r.kbStun = Math.max(r.kbStun, UPS_K.pinStun); } },
   bigpop: { ch: 'alch', name: '大爆', text: () => `引爆範圍 ×${UPS_K.wide}`, mod(r) { r.r = Math.round(r.r * UPS_K.wide); } },
-  linger: { ch: 'alch', name: '餘毒', text: () => '引爆後留一半毒', mod(r) { r.linger = 1; } },
+  linger: { ch: 'alch', name: '餘毒', text: () => `引爆每層多 ${UPS_K.linger} 傷害`, mod(r) { r.more = UPS_K.linger; } },
   blast: { ch: 'alch', name: '炸飛', text: () => '引爆擊退', mod(r) { r.blast = UPS_K.blastKb; } },
   farpull: { ch: 'medic', name: '遠吸', text: () => `吸球範圍 ×${UPS_K.wide}`, mod(r) { r.pull = Math.round(r.pull * UPS_K.wide); } },
   halo: { ch: 'medic', name: '光盾', text: () => `每吸一顆，隊友護甲 +${UPS_K.haloArmor}`, mod(r) { r.armorPer = UPS_K.haloArmor; } },
@@ -111,10 +111,10 @@ const RMB_UPS = {
   shockwave: { ch: 'great', name: '震波', text: () => `跳劈範圍 ×${UPS_K.wide}`, mod(r) { r.quakeR = Math.round(r.quakeR * UPS_K.wide); } },
   flingchain: { ch: 'digger', name: '連拋', text: () => '拋出去的怪撞死了，右鍵馬上好', mod(r) { r.chainUp = 1; } },
   knockon: { ch: 'digger', name: '撞飛', text: () => '被拋中的怪也一起飛出去', mod(r) { r.pushUp = 1; } },
-  flip: { ch: 'digger', name: '撬翻', text: () => `撬精英時停住 ${CFG.BOOST.flipT} 秒，每 ${CFG.BOOST.flipCd} 秒一次`, mod(r) { r.flipUp = 1; } },
+  flip: { ch: 'digger', name: '撬翻', text: () => `撬王時，王的暈條多漲 ${pctN(UPS_K.flipDz)}`, mod(r) { r.dz = Math.round(r.dz * (1 + UPS_K.flipDz)); } },
   walkpray: { ch: 'medic', name: '邊走邊禱', text: () => '祈禱時可走', mod(r) { r.lock = 0; } },
 };
-const UPS_K = { wideShock: 2, roar: { r: 240, str: 2, armor: 8, taunt: 3 }, heavyMul: 2, heavyStun: 1, again: 1, splitA: 0.22, pinStun: 1.2, wide: 1.5, blastKb: 420, haloArmor: 4 };
+const UPS_K = { wideShock: 2, roar: { r: 240, str: 2, armor: 8, taunt: 3 }, heavyMul: 2, heavyStun: 1, again: 1, splitA: 0.22, pinStun: 1.2, wide: 1.5, blastKb: 420, haloArmor: 4, linger: 2, flipDz: 0.5 };
 const upsOf = slot => (Run.ups && Run.ups[slot]) || [];
 // 這個人現在的右鍵（角色的右鍵＋拿到的升級）；房主和自己電腦都用這個算
 // n：蓄右鍵用掉幾層（grow 列的那幾個數字每層變大）
@@ -125,15 +125,15 @@ function rmbDef(p, n = 0, c = '') {
   const mul = charDmg(p.char), pf = mul !== 1 && RMB_POISON[base.kind];
   if (!ups.length && !n && !B && !pf && !c) return base;
   const r = Object.assign({}, base);
-  if (pf) for (const f of pf) r[f] = Math.round(r[f] * mul * 10) / 10;
   for (const id of ups) if (RMB_UPS[id] && RMB_UPS[id].ch === p.char) RMB_UPS[id].mod(r);
+  if (pf) for (const f of pf) if (r[f]) r[f] = Math.round(r[f] * mul * 10) / 10;
   if (n) for (const f of base.grow || []) r[f] *= 1 + CFG.CARD.loadPer * n;
   if (c === 'B') r.cd *= C.cd;
   if (c === 'Y') for (const f of ['pull'].concat(r.kind === 'roll' ? 'big' : [])) if (r[f]) r[f] *= 1 + C.wide;   // 光球吸更遠、滾完的箭更粗
   if (B) {
     r.bst = B; r.cd *= 1 - B.fast;
     for (const f of ['dmg', 'wallDmg', 'pryDmg', 'quakeDmg']) if (r[f]) r[f] *= CFG.BOOST.rmbMul[p.char] || 1;
-    if (CFG.BOOST.burst.dmg[r.kind]) { for (const f of ['width', 'quakeR', 'r']) if (r[f]) r[f] = Math.round(r[f] * (1 + B.big)); if (B.vuln) r.vuln = B.vuln; }   // 鏟起的變大、破甲在落地時做（sim.js rmbSmash）
+    if (r.kind !== 'scoop') { for (const f of ['width', 'quakeR', 'r']) if (r[f]) r[f] = Math.round(r[f] * (1 + B.big)); if (B.vuln) r.vuln = B.vuln; }   // 鏟起的變大、破甲在落地時做（sim.js rmbSmash）
   }
   return r;
 }

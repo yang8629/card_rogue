@@ -70,7 +70,7 @@ function hitEnemy(e, base, slot, mods = {}) {
   const P = playerBySlot(slot), st = e.dummy ? null : W.stats[slot], boss = e === W.boss;   // 木樁不算進任何統計，只算它自己的每秒傷害
   if (!mods.ignoreShield && shieldBlocks(e, mods.from) && !(mods.breakShield && braced(e))) {   // 有甲的盾兵：破盾撬不開，直接打在甲上
     emitFx({ k: 'block', e: e.id, s: slot || undefined, x: Math.round(e.x + Math.cos(e.a) * e.r), y: Math.round(e.y + Math.sin(e.a) * e.r) });
-    if (mods.breakShield) { setStun(e, mods.stun || 1); e.st = 'move'; e.t = 0; emitFx({ k: 'guardbreak', e: e.id, x: Math.round(e.x), y: Math.round(e.y) }); }
+    if (mods.breakShield) { setStun(e, foeStun(mods.stun || 1)); e.st = 'move'; e.t = 0; emitFx({ k: 'guardbreak', e: e.id, x: Math.round(e.x), y: Math.round(e.y) }); }
     return 0;
   }
   const str = P && P.str > 0 && !mods.noStr ? P.str : 0;
@@ -116,7 +116,7 @@ function hitEnemy(e, base, slot, mods = {}) {
     if (!boss && e.chill >= C.max && !braced(e)) { e.chill = 0; if (stagger(e, C.freeze, 1)) { e.frozen = C.freeze; emitFx({ k: 'freeze', x: Math.round(e.x), y: Math.round(e.y) }); } }   // 有甲凍不住：層數留著，甲破了再疊一下就凍
   }
   if (!boss) {
-    if (mods.stun) stagger(e, mods.stun, mods.fin || mods.free);
+    if (mods.stun) stagger(e, mods.keep ? mods.stun : foeStun(mods.stun), mods.fin || mods.free);
     if (mods.kb && mods.from) knockBack(e, mods.kb, mods.from, mods.kbA);
     if (mods.wallDmg || mods.wallStun) e.slam = { t: CFG.CARD.slamT, by: slot, dmg: mods.wallDmg || 0, stun: mods.wallStun, pile: mods.pile, free: mods.fin };
   }
@@ -141,7 +141,7 @@ function wearDown(e, dmg, brk) {
   e.hp -= left;
   if (off > 0) {
     e.armor -= off;
-    if (e.armor < 0.01) { setStun(e, K.stun); Object.assign(e, { armor: 0, st: 'move', t: 0 }); if (isElite(e)) e.firm = K.stun + CFG.FIRM.keep; emitFx({ k: 'armorbreak', id: e.id, x: Math.round(e.x), y: Math.round(e.y) }); }
+    if (e.armor < 0.01) { setStun(e, foeStun(K.stun)); Object.assign(e, { armor: 0, st: 'move', t: 0 }); if (isElite(e)) e.firm = foeStun(K.stun) + CFG.FIRM.keep; emitFx({ k: 'armorbreak', id: e.id, x: Math.round(e.x), y: Math.round(e.y) }); }
   }
   return left;
 }
@@ -155,9 +155,10 @@ function critStat(st, dmg, gap) {
 const SPLASH = { shared: 1, noStr: 1, ignoreShield: 1 };
 // 玩家弄暈怪（打暈、凍住、擊飛、撞牆、埋進坑）都走這裡，回傳有沒有暈到。精英暈過一次就「站穩」（e.firm，CFG.FIRM）：暈的時間＋keep 秒內不會再暈、出招不被打斷；太短的暈不算
 // 小怪暈完 stunRest 秒內不會再被暈（e.rest，updateStatuses 數；傷害、擊退照吃），不能一直把牠暈住；free＝不受這條管：收尾（一串只出一次）、凍住、埋進坑（要先疊層、挖坑）
-//   牠自己造成的暈（甲蟲撞牆、屍巫唸咒被打斷）、掘墓人撬翻直接 setStun，不走這裡
+//   牠自己造成的暈（甲蟲撞牆、屍巫唸咒被打斷）直接 setStun，不走這裡
 // 暈多久一律走 setStun：stun0＝這次一開始暈多久（gapOf 看它，太短的不算破綻）
 const setStun = (e, sec) => { if (sec > (e.stun || 0)) e.stun = e.stun0 = sec; };
+const foeStun = sec => sec / CFG.STUN.foe;   // 招式寫的秒數 → 小怪、精英真的暈多久
 const isElite = e => !!(ENEMIES[e.type] && ENEMIES[e.type].elite);
 function stagger(e, sec, free) {
   if (braced(e)) { firmFx(e); return false; }
@@ -234,7 +235,7 @@ function slamGo(e, s, other, wall) {
 function launchFoe(e, a, slam) {
   const B = CFG.BOOST;
   if (braced(e)) { hitEnemy(e, slam.dmg, slam.by, { stun: B.slamStun, heavy: 1, ignoreShield: 1 }); return; }   // 推不動：跟王一樣直接吃那一下
-  stagger(e, B.flyStun);
+  stagger(e, foeStun(B.flyStun));
   const v = B.flyV * firmKb(e);
   e.kx = Math.cos(a) * v; e.ky = Math.sin(a) * v; e.pull = null;
   e.slam = Object.assign({ t: CFG.CARD.slamT, stun: B.slamStun, pile: 1 }, slam);
@@ -267,8 +268,32 @@ function rmbBurst(p, R0, P, a) {
   if (B.fly) job(t0 + K.hop * B.again + 0.001, () => { emitFx(Object.assign({ k: 'land', r: Math.round(R) }, at));
     for (const o of foes()) if (within(o)) { if (o === W.boss) hitEnemy(o, dmg * B.fly, slot, { heavy: 1, ignoreShield: 1 }); else if (!o.held) launchFoe(o, Math.hypot(o.x - P.x, o.y - P.y) > 1 ? angTo(P, o) : a, { by: slot, dmg: Math.round(dmg * B.fly), grp }); } });
 }
-// 引爆 n 層：剩下的毒慢慢扣完是 n＋(n－1)＋…＋1，一次打出來；add 蓄爆每層多打的
-const popDmg = (n, add = 0) => n * (n + 1) / 2 + n * add;
+// 引爆 n 層打多少：每層 per（＋餘毒 more、蓄爆 add），full 層以上 ×fullMul
+const popDmg = (D, n, add = 0) => n * (D.per + (D.more || 0) + add) * (n >= D.full ? D.fullMul : 1);
+// 引爆炸一隻，回傳打多少（還沒算易傷、破綻）；毒留著
+function popHit(p, e, D, add) {
+  const v = popDmg(D, e.poison, add);
+  emitFx({ k: 'pop', x: Math.round(e.x), y: Math.round(e.y), n: e.poison });
+  hitEnemy(e, v, p.slot, { ignoreShield: 1, heavy: 1, noStr: 1, vuln: D.vuln }); dazeBy(e, D, p.slot);
+  return v;
+}
+// 引爆：範圍內有毒的各炸一下，再照右鍵排的強化（都照那隻被引爆打的傷害 v）：再一次 → 裂地 → 炸飛
+function popAll(p, D, key, add) {
+  const K = CFG.BOOST, B = D.bst || {}, slot = p.slot, got = foesOf(p).filter(e => e.poison > 0 && dist(e, p) <= D.r), hits = got.map(e => ({ e, v: popHit(p, e, D, add) }));
+  rmbRed(p, key, p, got);
+  if (D.blast) for (const e of foesOf(p)) if (dist(e, p) <= D.r) hitEnemy(e, 0, slot, { kb: D.blast, from: p, ignoreShield: 1 });
+  const more = (k, dz) => { for (const { e, v } of hits) if (!e.dead && e.hp > 0) { emitFx({ k: 'pop', x: Math.round(e.x), y: Math.round(e.y), n: e.poison }); hitEnemy(e, v * k, slot, { ignoreShield: 1, heavy: 1, noStr: 1 }); bossDaze(e, dz, slot, 'r'); } };
+  for (let i = 1; i <= B.again; i++) job(K.hop * i, () => more(K.pop.again, (D.dz || 0) * CFG.DAZE.again));
+  if (B.quake) job(K.pop.quakeT, () => more(B.quake));
+  if (B.fly) job(K.hop * (B.again || 0) + 0.001, () => { const grp = W.gseq = (W.gseq || 0) + 1; for (const { e, v } of hits) if (!e.dead && e.hp > 0 && !e.held) { if (e === W.boss) hitEnemy(e, v * B.fly, slot, { heavy: 1, ignoreShield: 1, noStr: 1 }); else launchFoe(e, angTo(p, e), { by: slot, dmg: Math.round(v * B.fly), grp }); } });
+}
+// 右鍵帶紅砸在哪：右鍵打中的怪身上（旁邊怪最多的那隻），都沒打中才砸在右鍵結束的地方 at
+function rmbRedAt(p, key, at) {
+  const G = p.rmbGot; if (!G || G.key !== key) return at;
+  const L = G.L.map(q => (q.e.dead ? q : { x: q.e.x, y: q.e.y })), near = q => foesOf(p).filter(e => dist(e, q) < CFG.FINISH.rmb.r + e.r).length;
+  return L.reduce((a, b) => (near(b) > near(a) ? b : a), L[0]) || at;
+}
+const rmbHitNote = (p, key, L) => { if (!L.length) return; if (!p.rmbGot || p.rmbGot.key !== key) p.rmbGot = { key, L: [] }; p.rmbGot.L.push(...L.map(e => ({ e, x: e.x, y: e.y }))); };   // 房主：這一次右鍵打中誰、在哪
 // 右鍵帶紅：在 at 再砸一下，傷害＝給顏色的那個收尾打最痛那隻的 CFG.FINISH.rmb.part；祕術師的紅收尾沒有傷害 → 引爆到的怪（pop）再上那個收尾幾成的毒。一個收尾只給一次
 function rmbRed(p, key, at, pop) {
   const x = RMB_KEY.exec(String(key)), K = CFG.FINISH.rmb, H = x && rmbColOk(p, x[2], x[3]) === 'R' && p.finH && p.finH[x[3]]; if (!H || H.used) return;
@@ -613,6 +638,8 @@ const ACT_APPLY = {
       if (def.wallDmg && e === W.boss) slamHit(e, def.wallDmg, 0, p.slot);
       dazeBy(e, def, p.slot);
     }
+    if (String(m.key).startsWith('rmb')) rmbHitNote(p, m.key, got);
+    if (p.redArrow && /^c.*&/.test(m.key)) { const k = p.redArrow; p.redArrow = ''; rmbRed(p, k, { x: got[0].x, y: got[0].y }); }   // 滾完那一箭打中：帶紅的砸在這裡
     if (String(m.key).startsWith('rmb') && def.reap && got.some(e => e.dead)) { p.cd = 0; emitFx({ k: 'reap', s: p.slot, x: Math.round(p.x), y: Math.round(p.y) }); }
     if (main) runFx(def, 'host', ev);
     runBoost(def, 'host', { p, def, key: String(m.key), got });
@@ -651,7 +678,7 @@ const ACT_APPLY = {
     e.held = { by: p.slot, key: m.key, t: 0, life: R0.hold + 0.5, pin: e === W.boss || isElite(e) || braced(e) ? 1 : 0 };   // 王、精英、有甲或被骨鈴罩著的拿不起來：插進去撬
     if (e.held.pin) return;
     e.kx = e.ky = 0; e.slam = null;
-    hitEnemy(e, R0.dmg, p.slot, { ignoreShield: 1, stun: R0.hold + 0.5 });
+    hitEnemy(e, R0.dmg, p.slot, { ignoreShield: 1, stun: R0.hold + 0.5, keep: 1 });
   },
   fling(p, m) {
     const R0 = moveDef(p, m.key), e = enemyById(p.hold);
@@ -664,14 +691,9 @@ const ACT_APPLY = {
       if (m.soft) return;
       if (!B) { hitEnemy(e, R0.pryDmg, p.slot, { heavy: 1, ignoreShield: 1 }); bossDaze(e, R0.dz, p.slot, 'r'); emitFx({ k: 'wallslam', x: Math.round(e.x), y: Math.round(e.y) }); return; }
       rmbSmash(p, R0, e, { x: e.x, y: e.y }, null, null, a, 1); rmbRed(p, m.key, { x: e.x, y: e.y });
-      if (R0.flipUp && e !== W.boss && !(p.flipAt > W.t)) {   // 撬翻（右鍵升級）：精英停住（王看暈條）
-        const K = CFG.BOOST; p.flipAt = W.t + K.flipCd;
-        if (braced(e)) firmFx(e);
-        else { setStun(e, K.flipT); emitFx({ k: 'stop', x: Math.round(e.x), y: Math.round(e.y) }); }
-      }
       return;
     }
-    e.stun = e.stun0 = Math.max(0.4, R0.wallStun * 0.5);
+    e.stun = e.stun0 = Math.max(0.4, foeStun(R0.wallStun * 0.5));
     hitEnemy(e, 0, p.slot, { from: p, kb: R0.kb * (B && B.fly ? CFG.BOOST.rmbFly : 1), kbA: a, wallDmg: R0.wallDmg, wallStun: R0.wallStun, pile: 1, ignoreShield: 1 });
     if (B && e.slam) e.slam.land = { key: m.key, a };
   },
@@ -704,21 +726,18 @@ const ACT_APPLY = {
     if (!def || !F || !F.apply || !hasFx(def, m.f)) return;
     F.apply(p, m, def);
   },
-  // 右鍵帶收尾的顏色用掉一次（統計）；紅：右鍵結束的地方再砸一下
+  // 右鍵帶收尾的顏色用掉一次（統計）；紅：砸在右鍵打中的怪身上（rmbRedAt）；翻滾等下一箭打中才砸
   rcol(p, m) { const x = RMB_KEY.exec(String(m.key)), c = x && rmbColOk(p, x[2], x[3]), st = W.stats[p.slot]; if (c && st) { const F = st.fin = st.fin || { n: 0 }, U = F.rcol = F.rcol || { R: 0, B: 0, Y: 0 }; U[c]++; } },
-  rmbred(p, m) { const at = posOf(p, m); if (Math.hypot(at.x - p.x, at.y - p.y) <= 200) rmbRed(p, m.key, at); },
+  rmbred(p, m) { const at = posOf(p, m), D = moveDef(p, m.key); if (!D) return; if (D.kind === 'roll') { p.redArrow = m.key; return; } if (Math.hypot(at.x - p.x, at.y - p.y) <= 200) rmbRed(p, m.key, rmbRedAt(p, m.key, at)); },
   detonate(p, m) {
-    // 蓄爆（特性）：存的層數讓這次每層毒多打，用完歸零
-    const D = moveDef(p, (m && m.key) || 'rmb'), r = D.r, got = foesOf(p).filter(e => e.poison > 0 && dist(e, p) <= r), add = (p.prime || 0) * CFG.CARD.primePer * charDmg(p.char);
+    // 蓄爆（特性）：存的層數讓這次每層毒多打，用完歸零；吸引（強化）：範圍外 pull 內的怪也先拉過來再炸
+    const key = (m && m.key) || 'rmb', D = moveDef(p, key), B = D.bst || {}, K = CFG.BOOST, add = (p.prime || 0) * CFG.CARD.primePer * charDmg(p.char), at = { x: Math.round(p.x), y: Math.round(p.y) };
     p.prime = 0;
-    emitFx({ k: 'detonate', x: Math.round(p.x), y: Math.round(p.y), r: Math.round(r), rm: p.room });
-    for (const e of got) {
-      const n = e.poison; e.poison = D.linger ? Math.floor(n / 2) : 0; e.popped = n;
-      emitFx({ k: 'pop', x: Math.round(e.x), y: Math.round(e.y), n });
-      hitEnemy(e, popDmg(n, add), p.slot, { ignoreShield: 1, heavy: 1, noStr: 1 }); dazeBy(e, D, p.slot);
-    }
-    rmbRed(p, m && m.key, p, got);
-    if (D.blast) for (const e of foesOf(p)) if (dist(e, p) <= r) hitEnemy(e, 0, p.slot, { kb: D.blast, from: p, ignoreShield: 1 });
+    if (B.guard) p.armor = Math.min(S.armor.max, p.armor + B.guard);
+    emitFx(Object.assign({ k: 'detonate', r: Math.round(D.r), rm: p.room }, at));
+    if (!B.pull) { popAll(p, D, key, add); return; }
+    for (const o of foesOf(p)) if (o !== W.boss && !o.held && !(o.buried > 0) && dist(o, p) < D.r + B.pull + o.r) o.pull = { x: p.x, y: p.y, t: K.landPullT };
+    emitFx(Object.assign({ k: 'pull', s: p.slot, r: Math.round(D.r + B.pull), t: K.landPullT }, at)); job(K.landPullT, () => popAll(p, D, key, add));
   },
   // 右鍵結束的地方照右鍵排的強化炸（掘墓人以外；rmbBurst）
   burst(p, m) {
@@ -733,7 +752,7 @@ const ACT_APPLY = {
     if (!D) return;
     if (!D.quakeR || Math.hypot(at.x - p.x, at.y - p.y) > 200) return;
     emitFx({ k: 'quake', x: Math.round(at.x), y: Math.round(at.y), r: D.quakeR, rm: p.room });
-    for (const e of foesOf(p)) if (dist(e, at) <= D.quakeR + e.r) { hitEnemy(e, D.quakeDmg, p.slot, { stun: D.quakeStun, heavy: 1, ignoreShield: 1 }); if (D.kind === 'leap') dazeBy(e, D, p.slot); }
+    for (const e of foesOf(p)) if (dist(e, at) <= D.quakeR + e.r) { if (D.kind === 'leap') rmbHitNote(p, m.key, [e]); hitEnemy(e, D.quakeDmg, p.slot, { stun: D.quakeStun, heavy: 1, ignoreShield: 1 }); if (D.kind === 'leap') dazeBy(e, D, p.slot); }
     const broke = W.stones.filter(s => s.rm === p.room && Math.hypot(s.x - at.x, s.y - at.y) < s.r + p.r + 20);
     for (const s of broke) emitFx({ k: 'stone', x: Math.round(s.x), y: Math.round(s.y), rm: s.rm });
     W.stones = W.stones.filter(s => !broke.includes(s));

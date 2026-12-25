@@ -33,6 +33,7 @@ const CFG = {
   },
   HIT: { unit: 15, boss: { big: 2, rain: 1.6, spike: 1.5, shot: 1 } },   // 王打人分格：一格 unit，每招幾格（bossHit 取整數、捨去）
   CRIT: { mul: 1.25, stunMin: 0.3 },   // 爆擊：怪在破綻中（gapOf）每一下的倍率，乘在最後；stunMin：一開始就暈不到這麼久的不算破綻（斬每下暈 0.15 秒，會一直閃）
+  STUN: { foe: 1.4 },   // 招式寫的暈幾秒，打在小怪、精英身上除以它（說明 stunT 寫除完的；凍住、埋進坑、鏟在鏟子上不算）
   // 王的暈條（sim.js bossDaze）：打中王漲多少看牌的 dz、收尾 fin（[2 招, 3 招以上]）、雙色再砸 duo、右鍵 CHARS.rmb.dz；again 再一次多的那下算幾成
   //   滿 first × n[人數－1] 倒下 down 秒，之後每次 ×grow
   DAZE: { first: 1000, n: [1, 1.8, 2.6, 3.4], grow: 1.5, down: 2.5, fin: [120, 200], duo: 40, again: 0.5 },
@@ -57,11 +58,12 @@ const CFG = {
   //   again 再一次的每一下是幾成傷害、quakeT 裂地幾秒後炸；gap 換色前多停幾秒（一輪打完停 FINISH.lap）；pullT 吸引在準備動作的幾成時間內吸完
   //   flyV 擊飛的速度、flyStun 飛出去時暈多久、slamStun 撞到時兩邊暈多久
   //   rmbMul：照角色的右鍵傷害倍率，沒寫的 ×1（掘墓人單人量到右鍵只佔傷害 8%，右鍵流排不出來；守墓騎士本來就佔 30%）
-  //   burst：掘墓人以外的右鍵，右鍵結束的地方（衝完、撞完、跳完、滾完；引爆、祈禱在自己腳下）照右鍵排的強化炸：r 範圍、dmg 每種右鍵一下多少（再一次、裂地、擊飛照它算）；沒寫的右鍵（鏟起）不炸
+  //   burst：掘墓人以外的右鍵，右鍵結束的地方（衝完、撞完、跳完、滾完；祈禱在自己腳下）照右鍵排的強化炸：r 範圍、dmg 每種右鍵一下多少（再一次、裂地、擊飛照它算）；沒寫的右鍵（鏟起、引爆）不走這個
   //   est：deckLap 估強化值多少（變大每 +100% 範圍當多打 60%、吸引每 100 當多打 40%、擊飛撞到兩隻當 1.5 倍；只拿來比排法）
-  //   右鍵（sim.js rmbSmash）：landR 落地打一圈的基本半徑（變大、裂地照它放大）、hop 再一次每次彈起多久、rmbFly 有擊飛時拋的力道倍率、landPullT 落地吸引幾秒吸完、flipT／flipCd 撬翻精英停多久、幾秒一次
-  BOOST: { cells: 3, eat: 3, eatRmb: 6, again: 0.5, rmbMul: { digger: 2 }, quakeT: 0.4, gap: 0.25, pullT: 0.8, flyV: 900, flyStun: 0.4, slamStun: 0.6, landR: 35, hop: 0.25, rmbFly: 1.4, landPullT: 0.15, flipT: 1, flipCd: 8, est: { big: 0.6, pull: 0.004, fly: 1.5 },
-    burst: { r: 60, dmg: { dashslash: 26, ram: 20, leap: 24, roll: 20, repair: 16, detonate: 20 } } },
+  //   右鍵（sim.js rmbSmash）：landR 落地打一圈的基本半徑（變大、裂地照它放大）、hop 再一次每次彈起多久、rmbFly 有擊飛時拋的力道倍率、landPullT 落地吸引幾秒吸完
+  //   pop：祕術師的右鍵強化照這次引爆打的傷害算（sim.js popAll）：again 再一次每次幾成、quakeT 裂地幾秒後炸
+  BOOST: { cells: 3, eat: 3, eatRmb: 6, again: 0.5, rmbMul: { digger: 2 }, quakeT: 0.4, gap: 0.25, pullT: 0.8, flyV: 900, flyStun: 0.4, slamStun: 0.6, landR: 35, hop: 0.25, rmbFly: 1.4, landPullT: 0.15, est: { big: 0.6, pull: 0.004, fly: 1.5 },
+    burst: { r: 60, dmg: { dashslash: 26, ram: 20, leap: 24, roll: 20, repair: 16 } }, pop: { again: 0.6, quakeT: 0.5 } },
   // 同色連成一串、打完放收尾（js/finish.js）：min 幾張算一串（收尾的比例每色一行，在 finish.js FIN_COLS 的 pct：這串每一下打中最痛那隻的傷害加總 × 它）
   //   dash／dashW 藍衝多遠、多寬；spinR 黃掃半徑；redR 紅砸的半徑（只打最近一隻）；front 最後一下沒打中怪時，打在身前多遠；near 要打的那隻死了，改打離那裡多近的一隻；aa 同名牌連著放：第 2 張多打一下（part 傷害）、第 3 張範圍 +big 又暈 stun 秒，最多算 max 張；finChar 只乘收尾的傷害；kit 每個角色收尾的招牌（finish.js FIN_KIT）：竊影者 shock 帶電幾秒、wave 刀光飛多遠、ret 跳回幾秒；葬劍士 hold 集氣最久幾秒、holdMul 滿了幾倍、leapR／leapStun 落地那圈、vuln；祕術師 hop 往後跳多遠、vortR 炸的那圈多大、vortD 往中心拉多遠、vortT 幾秒拉完；守墓騎士 pushKb、wallStun、parry 擋幾秒；遊俠 arrow／arrowW 箭多遠多粗、flip 往後翻多遠、chill；神官 hammerR、weak；掘墓人 spade／spadeR 重鏟、outKb；char 開著時的角色傷害倍率（取代下面 CHAR 的 dmg，沒寫的照舊）；lap 排尾接回排頭停幾秒（換色、基本牌照 BOOST.gap）；time 每種收尾的動作時間
   FINISH: { passMax: 0.1, min: 2, dash: 160, dashW: 30, spinR: 110, redR: 50, front: 60, near: 150, lap: 0.5, aa: { max: 3, part: 0.2, big: 0.25, stun: 0.3, wind: 0.08, stop: [0.035, 0.09] }, kit: { shock: 5, wave: 160, ret: 0.14, hold: 1, holdMul: 1.6, leapR: 80, leapStun: 0.3, vuln: 3, hop: 160, vortR: 110, vortD: 60, vortT: 0.2, pushKb: 1200, wallStun: 1, parry: 0.3, parryMul: 1.5, armOut: 0.7, arrow: 400, arrowW: 16, flip: 130, chill: 2, hammerR: 62, weak: 3, spade: 75, spadeR: 60, outKb: 380 }, finChar: { digger: 0.8, gunner: 0.85 },

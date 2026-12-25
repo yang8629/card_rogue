@@ -91,7 +91,7 @@ const FinUI = {
   // 停在「多一下」「大招」標籤、扣環上寫的
   aaInfo(k) {
     const A = CFG.FINISH.aa, li = L => L.map(t => `<li>${t}</li>`).join(''), part = A.part === 0.5 ? '一半' : ' ' + pctT(A.part);
-    return infoHTML(AA_NAME[k], '連放', k === 1 ? li([`同一招連著排，第 2 張多打一下，傷害${part}`, '再接 1 張同一招 → 第 3 張變大招']) : li([`第 3 張範圍大 ${pctT(A.big)}、把怪打暈 ${A.stun} 秒`, '第 4 張重新算']));
+    return infoHTML(AA_NAME[k], '連放', k === 1 ? li([`同一招連著排，第 2 張多打一下，傷害${part}`, '再接 1 張同一招 → 第 3 張變大招']) : li([`第 3 張範圍大 ${pctT(A.big)}、把怪打暈 ${stunT(A.stun)} 秒`, '第 4 張重新算']));
   },
   // 停在收尾牌子上：這一串的牌都框起來
   chain(el) { const us = el ? el.dataset.us.split(',') : []; for (const q of document.querySelectorAll('#panel [data-zone="left"] .qs')) q.classList.toggle('chain', us.includes((q.querySelector('.bc') || { dataset: {} }).dataset.bu)); },

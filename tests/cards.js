@@ -271,7 +271,7 @@ const MODE_TESTS = {
 {
   const pop = prime => { const S = arena(['alch']), e = foe(S.G, 650, 500); e.poison = 10; S.p.prime = prime; S.G.applyAct(S.p, { k: 'detonate' }); return [Math.round(dmgOf(e)), S.p.prime]; };
   const a = pop(0), b = pop(3);
-  ok('蓄爆 3 層：祕術師右鍵引爆每層毒多打 3、用完歸零', b[0] === a[0] + 10 * 3 * loadGame().CFG.CARD.primePer && b[1] === 0, `沒有 ${a[0]}　3 層 ${b[0]}`);
+  ok('蓄爆 3 層：祕術師右鍵引爆每層毒多打 3、用完歸零', b[0] === a[0] + 10 * 3 * loadGame().CFG.CARD.primePer * loadGame().CHARS.alch.rmb.fullMul && b[1] === 0, `沒有 ${a[0]}　3 層 ${b[0]}`);
 }
 
 // ---------- 2d. 盜墓遊俠、驅魔神官（學 Cubeborn 的職業：右鍵＋被動跟著角色走） ----------
@@ -434,7 +434,7 @@ const UP_TESTS = {
   split(G, S) { return JSON.stringify(G.moveDef(S.p, rolledKey(G, S)).dirs || [0]); },
   pin(G, S) { return G.moveDef(S.p, rolledKey(G, S)).stun; },
   bigpop(G, S) { return Math.round(dmgOf(pop(S, 850, 10))); },
-  linger(G, S) { return pop(S, 700, 10).poison; },
+  linger(G, S) { return Math.round(dmgOf(pop(S, 700, 10))); },
   blast(G, S) { const e = foe(G, 700, 500); tick(S, 20, i => ({ rmb: i === 0 })); return Math.round(e.x - 700) > 20; },
   farpull(G, S) { S.p.hp = 50; orbAt(S, 200, 500); tick(S, 2, i => ({ rmb: i === 0 })); return Math.round(S.p.hp); },
   halo(G, S) { orbAt(S, 500, 600, 2); tick(S, 2, i => ({ rmb: i === 0 })); return S.p.armor; },
@@ -449,7 +449,7 @@ const UP_TESTS = {
   // 掘墓人：鏟起 640 那隻，拋向 820 那隻
   flingchain(G, S) { foe(G, 640, 500); foe(G, 820, 500, 'mite', { hp: 20 }); tick(S, 10, i => ({ rmb: i === 0 })); tick(S, 60, i => ({ rmb: i === 0 })); return S.p.cd > 0; },
   knockon(G, S) { foe(G, 640, 500); const e = foe(G, 820, 500); tick(S, 10, i => ({ rmb: i === 0 })); tick(S, 30, i => ({ rmb: i === 0 })); return Math.round(e.x); },
-  flip(G, S) { const e = foe(G, 680, 500, 'horn', { stun: 0, armor: 0 }); S.p.x = 680 - e.r - 40; const hold = i => { Object.assign(e, { x: 680, armor: 0, cd: 99, st: 'move', t: 0 }); return { rmb: i === 0 }; }; tick(S, 10, hold); tick(S, 10, hold); return e.stun > 0.3; },
+  flip(G, S) { return G.vm('rmbDef')(S.p).dz; },
   walkpray(G, S) { orbAt(S, 500, 600); const x0 = S.p.x; tick(S, 15, i => ({ rmb: i === 0, mx: 1 })); return Math.round(S.p.x - x0) > 20; },
 };
 {
@@ -827,10 +827,6 @@ const UP_TESTS = {
     const pry = lv => { let B; rrun(lv ? `again@${lv}` : '', [], { sec: 4, pre: S => { S.G.vm('spawnBoss')('mother'); B = S.W.boss; }, each: () => Object.assign(B, { x: 690, y: 500, hp: Math.max(B.hp, 3000), cd: 99 }) }); return [Math.round(B.taken || 0), B.dz]; };
     const L = [0, 1, 2, 3].map(pry), Z = loadGame().CHARS.digger.rmb.dz;
     ok('強化右鍵：再一次 王多撬幾下，暈條每多一下漲一半', diff(L.map(x => x[0])) && J(L.map(x => x[0])) === J([0, 1, 2, 3].map(n => P + P * K.again * n)) && J(L.map(x => x[1])) === J([0, 1, 2, 3].map(n => Z + Z * n / 2)), show(L)); }
-  { // 撬翻：撬精英時停住，8 秒一次（連撬第二次不停）；王不停
-    const S = arena(['digger']), { G, W, Run, p } = S; Run.ups[1] = ['flip']; const e = foe(G, 690, 500, 'horn', { stun: 0, armor: 0 }), n = [];
-    for (let k = 0; k < 2; k++) { p.cd = 0; p.recast = null; e.stun = 0; for (let i = 0; i < 30; i++) { Object.assign(e, { x: 690, y: 500, hp: 5000, cd: 99, armor: 0, firm: 0, st: 'move', t: 0 }); tick(S, 1, () => ({ rmb: i === 0 || i === 10 })); if (i === 20) n.push(e.stun > 0.3 ? 1 : 0); } }
-    ok('右鍵升級：撬翻 每 8 秒一次（連撬第二次不停）', J(n) === '[1,0]', J(n)); }
   // 隊友：拋出去的落地在房主算，強化照 Run.rows 查
   { const S = arena(['blade', 'digger']), { G, W, Run } = S, q = W.players[1], applyAct = G.vm('applyAct');
     Run.rows[2].right = make(G, 'again@1'); W.report = (p, m) => applyAct(p, JSON.parse(J(m)));
@@ -962,13 +958,13 @@ const UP_TESTS = {
       ok('收尾：葬劍士紅，按滿 ×1.6、放開就出', near(up(full), up(tap) * K.holdMul, 2) && up(tap) > 0, `${up(tap)} ${up(full)}`);
       const hurt = lap('great', 'allin allin', { inp: c => (c === 2 ? { lmb: true } : {}), each: (S, p) => { if (p.act && p.act.due && p.act.kind === 'hold' && p.act.t > 0.4) { p.inv = p.dInv = 0; S.G.vm('hurtPlayer')(p, 5); } } }); ok('收尾：葬劍士紅，集氣中被打就沒了', up(hurt) === 0 && hurt.fin === 0, J(hurt.log));
       let d = 0; const dash = lap('great', 'allin allin', { inp: () => ({ lmb: true }), each: () => {}, n: 2 }); ok('收尾：葬劍士紅，只出一次', dash.log.filter(k => k[0] === 'f').length === 1); }
-    { let st = 0; const v = lap('great', 'gload gload', { es: [[650, 500], [760, 540], [600, 640]], each: (S, p) => { const e = S.W.enemies[1]; if (p.act && p.act.kind === 'finrush') { e.stun = 0; e.rest = 1; } else st = Math.max(st, e.stun < 9 ? e.stun : 0); } }); ok('收尾：葬劍士藍，跳過去落地一圈、暈 0.3 秒', v.p.x - 600 > 100 && up(v, 1) > 0 && up(v, 2) === 0 && st > 0.2 && st < 0.4, `${v.p.x | 0} ${J([v.before, v.dmg])} ${st}`); }
+    { let st = 0; const v = lap('great', 'gload gload', { es: [[650, 500], [760, 540], [600, 640]], each: (S, p) => { const e = S.W.enemies[1]; if (p.act && p.act.kind === 'finrush') { e.stun = 0; e.rest = 1; } else st = Math.max(st, e.stun < 9 ? e.stun : 0); } }); ok('收尾：葬劍士藍，跳過去落地一圈、暈一下', v.p.x - 600 > 100 && up(v, 1) > 0 && up(v, 2) === 0 && st > 0.15 && st < 0.3, `${v.p.x | 0} ${J([v.before, v.dmg])} ${st}`); }
     { const v = lap('great', 'gspin gspin'); ok('收尾：葬劍士黃，上易傷', v.es[0].vuln > 0 && up(v) > 0); }
     { let p0 = 0, top = 0; const v = lap('alch', 'primer primer', { es: [[850, 500]], inp: () => ({ ax: 850 }), each: (S, p) => { const e = S.W.enemies[0]; if (p.act && /^f/.test(p.act.key) && !p.act.done) p0 = e.poison; top = Math.max(top, e.poison); } }), X = v.p.finS[1]; ok('收尾：祕術師紅，把這串的毒再加一次、沒有傷害', !v.st.fin.R && v.st.fin.n === 1 && X.pois > 0 && top >= p0 + X.pois - 1, `${p0}＋${X.pois}＝${top}`); }
     { const v = lap('alch', 'knife knife', { es: [[650, 500], [720, 510]] }); const d = Math.hypot(v.es[1].x - v.es[0].x, v.es[1].y - v.es[0].y); ok('收尾：祕術師藍，往後跳 160，最後打中的地方炸一圈：上毒、吸到中間', v.from[0] - v.p.x > 120 && up(v, 1) > 0 && v.es[1].poison > 0 && d < 60 && Math.hypot(v.es[1].x - 650, v.es[1].y - 500) < 60, `跳 ${Math.round(v.from[0] - v.p.x)}　離圓心 ${Math.round(Math.hypot(v.es[1].x - 650, v.es[1].y - 500))}`); }
     { const v = lap('alch', 'bigvial bigvial', { es: [[850, 500], [850, 605]], inp: () => ({ ax: 850 }), each: (S, p) => { if (p.act && p.act.due) p.fs = 1; if (!p.fs) S.W.enemies[1].poison = 0; } }); ok('收尾：祕術師黃，毒分一半給旁邊', v.es[1].poison > 5, `${v.es.map(e => e.poison)}`); }
     { const v = lap('guard', 'wall wall'), w = lap('guard', 'maul maul'); ok('收尾：守墓騎士紅，這串的護甲 70% 砸出去', v.p.finS[1].arm === 16 && v.p.armor === 5 && near(up(v), v.before[0] * v.S.G.vm('FIN_COLS').R.pct[0] + 11, 1.5), `${J(v.p.finS)} ${v.p.armor} ${up(v)}`); }
-    { const at = { x: WALL - 200, y: 500 }; let st = 0; const v = lap('guard', 'shove shove', { at, es: [[WALL - 140, 500]], each: (S, p) => { const e = S.W.enemies[0]; if (p.act && p.act.kind === 'finrush' && p.act.t < 0.05) { e.stun = 0; e.rest = 1; } else st = Math.max(st, e.stun < 9 ? e.stun : 0); } }), w = lap('guard', 'shove shove'); ok('收尾：守墓騎士藍，頂到牆暈 1 秒', up(v) > 0 && st > 0.9 && w.es[0].x > 750, `${st} ${w.es[0].x | 0}`); }
+    { const at = { x: WALL - 200, y: 500 }; let st = 0; const v = lap('guard', 'shove shove', { at, es: [[WALL - 140, 500]], each: (S, p) => { const e = S.W.enemies[0]; if (p.act && p.act.kind === 'finrush' && p.act.t < 0.05) { e.stun = 0; e.rest = 1; } else st = Math.max(st, e.stun < 9 ? e.stun : 0); } }), w = lap('guard', 'shove shove'); ok('收尾：守墓騎士藍，頂到牆會暈', up(v) > 0 && st > 0.6 && w.es[0].x > 750, `${st} ${w.es[0].x | 0}`); }
     { let blk = 0; const o = hit => ({ each: (S, p) => { if (p.act && p.act.due && p.act.kind === 'stance' && hit && p.act.t > 0.05) { const h = p.hp; S.G.vm('hurtPlayer')(p, 20, S.W.enemies[0]); blk += p.hp === h ? 1 : 0; } } }), v = lap('guard', 'call call', o(1)), w = lap('guard', 'call call', o(0)); ok('收尾：守墓騎士黃，擋到不扣血、掃一圈 ×1.5，沒擋到照樣掃', blk > 0 && up(w) > 0 && near(up(v), up(w) * F.kit.parryMul, 1.5), `${up(v)} ${up(w)}`); }
     { const v = lap('gunner', 'aimshot aimshot', { es: [[900, 500]], each: (S, p, i, c) => { if (c === 2 && p.act && !p.act.due) p.nock = 3; } }); ok('收尾：遊俠紅，搭著的箭一起射', up(v) > 0 && v.p.nock === 0, `${v.p.nock}`); }
     { const v = lap('gunner', 'backshot backshot', { es: [[800, 500]] }); ok('收尾：遊俠藍，往後翻再射中前面', v.p.x < 600 - 90 && up(v) > 0, `${v.p.x | 0} ${up(v)}`); }
@@ -1121,15 +1117,15 @@ const UP_TESTS = {
   const C = loadGame().CFG.FINISH.rmb, go = (ch, c, o = {}) => {
     const S = arena([ch]), { G, W, p } = S; if (o.pre) o.pre(S); const e = foe(G, p.x + (o.near || 90), p.y, 'mite', { hp: 9999, maxhp: 9999 }), keys = [], A0 = G.vm('applyAct'); W.report = (q, m) => { if (m.key) keys.push(m.k + ':' + m.key); A0(q, m); };
     p.finH = { 7: { c: o.host || c, most: 100, pois: 10, all: 0, tox: 0, on: o.on == null ? 1 : o.on, duo: '' } }; p.rmbC = c ? { c, id: 7 } : null; p.pileRm = p.room; p.pileCalm = true; W.stats[1].fin = { n: 0 };
-    if (o.mob) o.mob(e, S); let cd = 0; const n = o.sec ? o.sec * 60 : 80; for (let i = 0; i < n; i++) { G.stepPlayer(p, { mx: 0, my: 0, rmb: i === 0 || i === o.again, aim: 0, ax: e.x, ay: e.y }, DT); p.inv = 9; if (i === 0) cd = p.cd; G.worldUpdate(DT); if (o.each) o.each(S, e, i); }
+    if (o.mob) o.mob(e, S); let cd = 0; const n = o.sec ? o.sec * 60 : 80; for (let i = 0; i < n; i++) { G.stepPlayer(p, { mx: 0, my: 0, rmb: i === 0 || i === o.again, lmb: !!o.lmb && i > 25, aim: 0, ax: e.x, ay: e.y }, DT); p.inv = 9; if (i === 0) cd = p.cd; G.worldUpdate(DT); if (o.each) o.each(S, e, i); }
     return { S, e, cd, keys, dmg: dmgOf(e), st: W.stats[1].fin, p, G };
   };
   const base = {}, bad = { cd: [], once: [], red: [] };
-  const O = { alch: { pre: () => {}, mob: e => { e.poison = 10; e.poisonBy = 1; } }, medic: { mob: (e, S) => { orbAt(S, S.p.x + 40, S.p.y); orbAt(S, S.p.x + 50, S.p.y); e.x = S.p.x + 50; } }, gunner: { near: -90 }, digger: { again: 20, near: 40 }, guard: { near: 60 }, blade: { near: 230 } };
+  const O = { alch: { pre: () => {}, mob: e => { e.poison = 10; e.poisonBy = 1; } }, medic: { mob: (e, S) => { orbAt(S, S.p.x + 40, S.p.y); orbAt(S, S.p.x + 50, S.p.y); e.x = S.p.x + 50; } }, gunner: { near: 200, lmb: 1 }, digger: { again: 20, near: 40 }, guard: { near: 60 }, blade: { near: 230 } };
   for (const ch of loadGame().CHAR_IDS) { const o = O[ch] || {}, n = go(ch, null, o), b = go(ch, 'B', o); if (!(n.cd > 0) || Math.abs(b.cd / n.cd - C.cd) > 0.01) bad.cd.push(`${ch} ${n.cd}→${b.cd}`); if (b.p.rmbC || (b.st.rcol || {}).B !== 1) bad.once.push(ch);
     const r = go(ch, 'R', o), d = Math.round(r.dmg - n.dmg); if (ch === 'alch' ? r.st.rtox !== 4 : d !== 100 * C.part) bad.red.push(`${ch} ${n.dmg | 0}→${r.dmg | 0} ${JSON.stringify(r.st)}`); }
   ok('右鍵帶藍：七個角色冷卻都減半、用掉一次', !bad.cd.length && !bad.once.length, bad.cd.join() + bad.once.join());
-  ok('右鍵帶紅：右鍵結束的地方再砸 40%，祕術師引爆完再上 40% 的毒', !bad.red.length, bad.red.join('；'));
+  ok('右鍵帶紅：砸在右鍵打中的怪身上（遊俠＝滾完那一箭打中的），40%；祕術師引爆完再上 40% 的毒', !bad.red.length, bad.red.join('；'));
   { const S = arena(['blade']), v = (ch, c) => { const S = arena([ch]); S.p.finH = { 7: { c: 'Y', on: 1 } }; return S.G.vm('moveDef')(S.p, 'rmb' + (c ? '=Y7' : '')); }, w = (ch, f) => +(v(ch, 1)[f] / v(ch, 0)[f]).toFixed(2), L = [w('blade', 'width'), w('guard', 'quakeR'), w('great', 'quakeR'), w('alch', 'r'), w('medic', 'r'), w('medic', 'pull'), w('gunner', 'big')];
     ok('右鍵帶黃：範圍 +60%（遊俠的箭更粗、神官吸更遠）、掘墓人落地打一圈', L.every(x => Math.abs(x - 1.6) < 0.02) && v('digger', 1).bst.big === 0.6 && v('digger', 0).bst.big === 0, L.join()); }
   { const S = arena(['blade']); S.p.finH = { 7: { c: 'Y', on: 1 } }; S.Run.rows[1].right = [S.G.vm('makeBoost')('big', 1)]; const m = S.G.vm('moveDef'), b = S.G.CHARS.blade.rmb.width, a = m(S.p, 'rmb').width, y = m(S.p, 'rmb=Y7').width, big = m(S.p, 'rmb').bst.big; ok('右鍵帶黃：跟強化「變大」相加', a === Math.round(b * (1 + big)) && y === Math.round(b * (1.6 + big)), [b, a, y].join()); }
@@ -1139,7 +1135,16 @@ const UP_TESTS = {
   { const v = go('blade', 'R', { again: 30 }); ok('右鍵帶顏色：突進斬衝回算同一次', v.keys.filter(k => /^rmbred/.test(k)).length === 1 && v.st.rcol.R === 1, v.keys.join()); }
   { const S = arena(['blade']), { G, p } = S; p.pileCalm = false; p.pileRm = p.room; p.rmbC = { c: 'R', id: 1 }; const t = () => G.stepPlayer(p, { mx: 0, my: 0, aim: 0, ax: 0, ay: 0 }, DT); t(); const a = !!p.rmbC; G.vm('resetPile')(p); const b = !!p.rmbC; p.down = true; t(); ok('右鍵帶顏色：不限時間，倒地才清', a && b && !p.rmbC); }
   { const v = go('blade', null, { sec: 0.5 }); ok('竊影者：突進斬後也出招 +30%', v.p.rushT > 1, v.p.rushT); }
-  { const f = n => { const S = arena(['alch']), e = foe(S.G, S.p.x + 60, S.p.y); e.poison = n; e.poisonBy = 1; S.G.vm('applyAct')(S.p, { k: 'detonate', key: 'rmb' }); return dmgOf(e); }; ok('引爆＝剩下的毒慢慢扣完的總共', f(10) === 55 && f(20) === 210, `${f(10)} ${f(20)}`); }
+  { const f = n => { const S = arena(['alch']), e = foe(S.G, S.p.x + 60, S.p.y); e.poison = n; e.poisonBy = 1; S.G.vm('applyAct')(S.p, { k: 'detonate', key: 'rmb' }); return dmgOf(e); }; ok('引爆：每層 4，那隻 10 層以上 ×2', f(9) === 36 && f(10) === 80 && f(20) === 160, `${f(9)} ${f(10)} ${f(20)}`); }
+  { // 祕術師的右鍵強化照引爆的傷害；毒不消失；沒中毒的不炸
+    const K = loadGame().CFG.BOOST, t = (right, o = {}) => { const S = arena(['alch']), G = S.G, p = S.p, e = foe(G, p.x + (o.far || 60), p.y), q = foe(G, p.x - 60, p.y); if (o.up) S.Run.ups[1] = [o.up]; S.Run.rows[1].right = right ? [G.vm('makeBoost')(...right.split('@').map((x, i) => (i ? +x : x)))] : []; Object.assign(e, { poison: 10, poisonBy: 1, poisonT: 0 }); G.vm('applyAct')(p, { k: 'detonate', key: 'rmb' }); const v0 = dmgOf(e); for (let i = 0; i < (o.sec || 1) * 60; i++) { e.poisonT = 0; G.worldUpdate(DT); } return { v0, v: Math.round(dmgOf(e)), q: dmgOf(q), n: e.poison, x: e.x - p.x, vuln: e.vuln, arm: p.armor }; };
+    const n = t(''), ag = t('again@2'), qk = t('quake@2'), pl = t('pull@1', { far: 260 }), fl = t('fly@1', { sec: 0.1 }), li = t('', { up: 'linger' });
+    ok('引爆：毒留著、沒中毒的不受傷', n.v === 80 && n.n === 10 && n.q === 0, JSON.stringify(n));
+    ok('引爆的強化：再一次每次 60%、裂地 80%，都照引爆的傷害；餘毒每層 +2 再加倍', ag.v === 80 + 2 * 80 * K.pop.again && qk.v0 === 80 && qk.v === 80 + 64 && li.v === 120, [ag.v, qk.v, li.v].join());
+    ok('引爆的強化：先把怪拉過來再炸、炸飛、破甲、護身', pl.v0 === 0 && pl.v === 80 && fl.x > 80 && t('vuln@1').vuln > 0 && t('guard@1').arm === 3, JSON.stringify([pl, fl.x]));
+  }
+  { const S = arena(['great', 'digger']), G = S.G, f = (id, n) => { S.Run.decks[1] = [card(G, id)]; return G.moveDef(S.p, `c${S.Run.decks[1][0].u}~${n}`).dz; }, z = G.CARDS.bigcharge.dz, q = S.W.players[1], d0 = G.vm('rmbDef')(q).dz; S.Run.ups[2] = ['flip'];
+    ok('暈條：蓄力牌照蓄了多少給，蓄滿才是整張的；撬翻 +50%', f('bigcharge', 4) === z && f('bigcharge', 0) < z * 0.6 && f('bigcharge', 2) > f('bigcharge', 0) && G.vm('rmbDef')(q).dz === Math.round(d0 * 1.5), [f('bigcharge', 0), f('bigcharge', 2), z].join()); }
   { const S = arena(['medic']), G = S.G, k = c => { G.Run.rows[1].left = c.split(' ').map(x => G.makeCard(x)); G.vm('syncDeck')(1); return G.vm('finDef')(1, 'medic', G.Run.decks[1][1].u, { sum: 50 }, 0).fx.includes('forbs'); }; ok('神官三色收尾都掉光球', k('smite judge') && k('ward holybolt') && k('scan bind')); }
 }
 console.log(bad ? `沒過 ${bad} 項` : '全部通過');
