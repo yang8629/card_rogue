@@ -596,6 +596,7 @@ const ACT_APPLY = {
       if (def.fin && v) finStat(p.slot, def.fin, v);
       if (def.fin && k) finStat(p.slot, 'tox', all - v);   // 收尾加的毒，照引爆每層算
       if ((def.fin || def.duo) && !e.dummy) duoNote(p, String(m.key), def, v, k);
+      if (def.three && v) finStat(p.slot, 'tri', v); if (def.three && k) finStat(p.slot, 'tritox', all - v);
       if (def.duo && v) finStat(p.slot, 'duo', v); if (def.duo && k) finStat(p.slot, 'duotox', all - v);
       if (def.wallDmg && e === W.boss) slamHit(e, def.wallDmg, 0, p.slot);
       dazeBy(e, def, p.slot);
@@ -676,7 +677,7 @@ const ACT_APPLY = {
   play(p, m) {
     const x = KEY_RE.exec(String(m.key)), c = x && findCard(p.slot, +x[1]);
     if (c && CARDS[c.id]) { const P = W.stats[p.slot].played; P[c.id] = (P[c.id] || 0) + 1; }
-    const d = moveDef(p, String(m.key)); if (d && d.fin) { finStat(p.slot, d.fin); duoNote(p, String(m.key), d); }
+    const d = moveDef(p, String(m.key)); if (d && d.fin) { finStat(p.slot, d.fin); if (d.three) W.stats[p.slot].fin.tris = (W.stats[p.slot].fin.tris || 0) + 1; duoNote(p, String(m.key), d); }
     if (d) runFx(d, 'played', { p, def: d });
     runBoost(d, 'played', { p, def: d, c: x ? x[1] : guardId(String(m.key)) });
   },

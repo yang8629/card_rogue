@@ -100,13 +100,14 @@ function makeBuild(G, mode, color, { mix: mixed, mix2, one, cell, duo, mono } = 
       const one = run.map(g => ({ g, v: bscore(slot, Object.assign({}, rw, { left: [g.m] }), style) })).sort((x, y) => y.v - x.v).map(x => x.g), loose = join(G0).filter(isB);
       for (const n of [2, 3, 4]) { if (one.length < n) break; const L = one.slice(0, n).map(g => g.m).reverse(), at = new Set(L); starts.push(Object.assign({}, rw, { left: [...L, ...loose.slice(0, G.CFG.BOOST.eat)], bag: rw.bag.filter(x => !at.has(x)).concat(G0.map(g => g.m).filter(m => !at.has(m)), loose.slice(G.CFG.BOOST.eat)) })); }
     }
-    // 雙色（自選時也試，不然一次換一張排不到）：每兩色各拿最好的 2 種，兩種順序都試（強化插在每串最後一張）
+    // 雙色、三色（自選時也試，不然一次換一張排不到）：每兩色各拿最好的 2 種，兩種順序都試（強化插在每串最後一張）
     if (duo || !(mono || color || mix2 || one)) {
       const ms = G0.map(g => g.m).concat(pool), loose = finL(G0).filter(isB), one = {};
       const best = c => one[c] || (one[c] = ms.filter(m => col[m.id] === c).map(m => ({ m, v: bscore(slot, Object.assign({}, rw, { left: [m] }), style) })).sort((x, y) => y.v - x.v).map(x => x.m).filter((m, i, A) => A.findIndex(q => q.id === m.id) === i).slice(0, 2).reverse());
-      for (const a of COLS) for (const b of COLS) if (a !== b && best(a).length === 2 && best(b).length === 2) {
-        const e = G.CFG.BOOST.eat, L = [...best(a), ...loose.slice(0, e), ...best(b), ...loose.slice(e, e * 2)], S = new Set(L);
-        starts.push(Object.assign({}, rw, { left: L, bag: rw.bag.filter(x => !S.has(x)).concat(G0.map(g => g.m).filter(m => !S.has(m)), loose.slice(e * 2)) }));
+      const SETS = []; for (const a of COLS) for (const b of COLS) if (a !== b) { SETS.push([a, b]); if (!duo) for (const c of COLS) if (c !== a && c !== b) SETS.push([a, b, c]); }   // 三色大招：六種順序
+      for (const K of SETS) if (K.every(c => best(c).length === 2)) {
+        const e = G.CFG.BOOST.eat, L = K.flatMap((c, i) => [...best(c), ...loose.slice(e * i, e * (i + 1))]), S = new Set(L);
+        starts.push(Object.assign({}, rw, { left: L, bag: rw.bag.filter(x => !S.has(x)).concat(G0.map(g => g.m).filter(m => !S.has(m)), loose.slice(e * K.length)) }));
       }
     }
     // 混色：兩色、三色輪流排（各拿最好的 1～3 張；強化先拿下來，再慢慢插）

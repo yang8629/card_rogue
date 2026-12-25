@@ -382,11 +382,11 @@ function deckLap(slot, hitsOf) {
     if (sp) {
       if (!sp.i || !run) run = { sum: 0, pois: 0, arm: 0 };
       run.sum += one; run.pois += pois; run.arm += (hasFx(d, 'plate') ? K.plateArm : 0) + ((d.bst && d.bst.guard) || 0);
-      const J = prev && prev.c !== sp.run.c ? prev.run : null;
-      let F = sp.last && finDef(slot, cardOwner(q), nx.card.u, run, 0, J); if (F && hasFx(F, 'hold')) F = finDef(slot, cardOwner(q), nx.card.u, run, 4, J);   // 集氣算按滿
+      const J = prev && prev.c !== sp.run.c ? prev.run : null, J2 = J && prev.was;   // J2：三色大招的第一串
+      let F = sp.last && finDef(slot, cardOwner(q), nx.card.u, run, 0, J, J2); if (F && hasFx(F, 'hold')) F = finDef(slot, cardOwner(q), nx.card.u, run, 4, J, J2);   // 集氣算按滿
       const U = CFG.FINISH.duo, P = F && prev && prev.c !== F.fin ? prev : null, hf = (x, d) => hitsOf(x, d, P && P.c === 'Y' ? U.pull : 0);   // 雙色：前紅多一記、前藍估成收尾的幾成、前黃先把旁邊的拉近
       if (P) { if (P.c === 'R') { const v = P.dmg * U.part + P.pois * U.part * 3; dmg += v; if (hitsOf) dmg4 += v * hitsOf({ shape: 'ring', arc: RING, range: U.r }, { fin: 'R' }); if (F.ret) t += U.at; } else { t += U.t; if (P.c === 'B') { dmg += F.dmg * U.est; dmg4 += F.dmg * U.est; } } }
-      if (F) prev = { c: F.fin, run, dmg: F.dmg, pois: F.poison || 0 };
+      if (F) prev = { c: F.fin, run, dmg: F.dmg, pois: F.poison || 0, was: J };
       if (F) { const v = F.dmg * (1 + F.parts.length * CFG.BOOST.again) * boostEst(F.bst) + (F.poison || 0) * 3; dmg += v; if (hitsOf) dmg4 += (F.dmg * (1 + F.parts.length * CFG.BOOST.again) * many(F.bst) + (F.poison || 0) * 3) * hf(F, F); out.fin += lap ? v : 0; t += F.cancel + (hasFx(F, 'hold') || hasFx(F, 'stance') ? CARD_FX[prepFx(F)].prep.dur(F) : 0) + (F.ret ? CFG.FINISH.kit.ret : 0); }
     }
     if (lap === 1) { out.dmg += dmg; out.dmg4 += dmg4; out.t += t; out.n++; out.cards++; out.combos.push([{ key: nx.key }]); }
