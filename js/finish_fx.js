@@ -60,7 +60,7 @@ const FinFx = {
       const w = d.fin && FIN_WORD[ch] && FIN_WORD[ch][d.fin], W1 = w && w(d); if (W1) this.word(v, ...W1);
     }
     if (act.pass || blocked) return true;
-    if (F) this.jolt(F.fullShake && /~4/.test(p.act ? p.act.key : '') ? F.fullShake : byLen(F.shake, d.len), F.to, act.a);
+    if (F) this.jolt(F.fullShake && /~4/.test(p.act ? p.act.key : '') ? F.fullShake : byLen(F.shake, d.len) * (TriFx.on[p.slot] || TriFx.hits.some(h => h.s === p.slot && h.t < 0.1) ? 1.35 : 1), F.to, act.a);
     else if (d.aa === 2) this.jolt(6); else if (d.art === 'leap') this.jolt(5, 'd'); else if (d.art === 'turn') this.jolt(4); else if (!d.twin) { Feel.nudge(act.a, d); if (d.heavy) this.jolt(3); }
     return true;
   },
@@ -112,6 +112,7 @@ const FinFx = {
       an.land = 1; const v = d.rush ? { x: this.at(p).x, y: this.at(p).y } : d.reach ? shapeCenter(an, d, an.a) : an;
       if (d.art === 'leap') FinFx.quake(v, d.range, o);
       const f = d.fin && !/\.[pq]/.test(an.key) && FIN_LAND[ch] && FIN_LAND[ch][d.fin]; if (f) f(v, d, o, an);
+      if (d.fin && !/\.[pq]/.test(an.key)) TriFx.land(p, an, d, v);
       if (an.up) this.flat.set(an.up, this.t + 0.1);
     }
     if (d.ret && !an.back && an.t >= d.dur + CFG.FINISH.kit.ret) { an.back = 1; Feel.puff(an.x, an.y, 14, 16); }

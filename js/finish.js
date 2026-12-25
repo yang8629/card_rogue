@@ -143,7 +143,7 @@ function finDef(slot, ch, u, S, n, J, J2) {
   const s = finSpot(slot, u); if (!s || !s.last) return null;
   if (!finPct(s.n, s.run.c)) return null;   // 比例 0＝不出收尾（量「沒有收尾」用）
   if (!S || typeof S !== 'object') S = { sum: S || 0 };
-  const A = J && duoOf(u, deckOf(slot)), T = A && J2 && triOf(u, deckOf(slot)), len = s.n + (A ? A.n : 0) + (T ? T.n : 0), pct = T ? CFG.FINISH.duo.tri : A ? CFG.FINISH.duo.pct : finPct(s.n, s.run.c);
+  const A = J && duoOf(u, deckOf(slot)), T = A && J2 && triOf(u, deckOf(slot)), len = s.n + (A ? A.n : 0) + (T ? T[0].n : 0), pct = T ? CFG.FINISH.duo.tri : A ? CFG.FINISH.duo.pct : finPct(s.n, s.run.c);
   for (const X of [A && J, T && J2]) if (X) S = { sum: (S.sum || 0) + (X.sum || 0), pois: (S.pois || 0) + (X.pois || 0), arm: (S.arm || 0) + (X.arm || 0) };
   const last = cardDef(findCard(slot, u), ch), d = Object.assign(finShape(s.run.c), { fin: s.run.c, dmg: Math.round((S.sum || 0) * pct * (CFG.FINISH.finChar[ch] || 1) * (1 + (CFG.FINISH.kit.holdMul - 1) * (n || 0) / 4)), heavy: 1, noStr: 1, tr: [], fx: [], parts: [] });
   for (const f of FIN_STATUS) if (last[f]) d[f] = last[f];
@@ -212,6 +212,7 @@ function finAim(p, D) {
 function finStart(p, D) {
   p.finQ = p.finQ.filter(q => q !== D);
   const P = duoPrev(p, D.u, D.lap), T = triPrev(p, D.u, P), key = `f${D.u}@${D.id}${P ? '-' + P.id : ''}${T ? '-' + T.id : ''}`, def = D.rm === p.room && moveDef(p, key); if (!def) return false;
+  if (def.three && !D.told) { const S = triRow(deckOf(p.slot)), v = finAim(p, D); D.told = 1; p.finTri = 0; emitLocal({ k: 'fintri', s: p.slot, cs: S.P.map(r => r.c).join('') + S.r.c, x: Math.round(v.x), y: Math.round(v.y) }); }
   return duoStart(p, D, key, def) || finGo(p, D, key, def);
 }
 function finGo(p, D, key, def) {
@@ -259,22 +260,23 @@ function finRushEnd(p, act) {
 function finBack(p, key, def, o) { const d = Math.hypot(o.x - p.x, o.y - p.y); if (def.ret && d > 10) rushAct(p, 'finback', def, angTo(p, o), d, CFG.FINISH.kit.ret, null, key); }
 
 // ---------- 雙色收尾：同一輪裡前一串的收尾放完了，下一串（別色）的收尾多帶前一色的動作（數字 CFG.FINISH.duo） ----------
-//   p.finP：上一個放完的收尾 { c 顏色, lap 第幾輪, id 第幾次, u 那串最後一張, hit 有沒有打中, was 它接在哪個後面（沒有＝null） }；p.finPrev：這一輪放完的顏色（畫面用，沒有＝''）。從第一張重新開始就清掉，換一輪不算
+//   p.finP：上一個放完的收尾 { c 顏色, lap 第幾輪, id 第幾次, u 那串最後一張, hit 有沒有打中, was 它接在哪個後面（沒有＝null） }；p.finPrev：這一輪放完的顏色（畫面用，沒有＝''）；p.finTri：三色大招那一組這一輪真的放完幾個（0、1、2；畫面用，算傷害看 was）。從第一張重新開始就清掉，換一輪不算
 //   前紅：打中後再砸一記（代號 d<這串最後一張>@<這次>-<前一次>）；前藍：先衝過去（遠程往後跳）再放；前黃：先把旁邊的怪拉過去再放
 //   動作的事件 finduo 每台電腦都收得到（隊友的由 net.js 轉）；finduohit 只有出手的人用
 const DUO_KEY = /^d(\d+)@(\d+)-(\d+)$/;
-const duoClear = p => { p.finP = null; p.finPrev = ''; };
+const duoClear = p => { p.finP = null; p.finPrev = ''; p.finTri = 0; };
 // 看牌排：這一串（us 招式編號，或一張）前面接的是哪一串（finRuns 那一筆，c＝帶哪一色），沒有＝null。前一個湊成的串同色（中間那串湊不成）也算沒有
 function duoOf(us, L) {
   const R = finRuns(L.filter(c => !isBoost(c))), u = Array.isArray(us) ? us[0] : us, i = R.findIndex(r => r.us.includes(u));
   return i > 0 && R[i - 1].c !== R[i].c ? R[i - 1] : null;
 }
-// 三色大招：一排裡第一次連著三串都不同色，第三串的收尾把三串一起算（× CFG.FINISH.duo.tri，一輪只有一次）；u 是那第三串就回傳第一串，不是＝null
+// 三色大招：一排裡第一次連著三串都不同色，第三串的收尾把三串一起算（× CFG.FINISH.duo.tri，一輪只有一次）；us 是那第三串就回傳前兩串（照順序），不是＝null
 function triOf(us, L) {
   const R = finRuns(L.filter(c => !isBoost(c))), u = Array.isArray(us) ? us[0] : us, i = R.findIndex((r, i) => i > 1 && new Set([r.c, R[i - 1].c, R[i - 2].c]).size === 3);
-  return i > 1 && R[i].us.includes(u) ? R[i - 2] : null;
+  return i > 1 && R[i].us.includes(u) ? [R[i - 2], R[i - 1]] : null;
 }
-const triPrev = (p, u, P) => { const T = P && P.was && triOf(u, deckOf(p.slot)); return T && T.us[T.us.length - 1] === P.was.u ? P.was : null; };
+const triRow = L => { for (const r of finRuns(L.filter(c => !isBoost(c)))) { const P = triOf(r.us, L); if (P) return { r, P }; } return null; };   // 這副牌排的那一組：r 第三串、P 前兩串
+const triPrev = (p, u, P) => { const T = P && P.was && triOf(u, deckOf(p.slot)); return T && T[0].us[T[0].us.length - 1] === P.was.u ? P.was : null; };
 // 剛放完的收尾就是 u 這串前面緊鄰的那一串（同一輪、別色）才算接到
 const duoPrev = (p, u, lap) => { const P = p.finP, A = P && P.lap === lap && duoOf(u, deckOf(p.slot)); return A && A.us[A.us.length - 1] === P.u ? P : null; };
 const duoRow = L => finRuns(L).some((r, i, R) => i > 0 && R[i - 1].c !== r.c);   // 這副牌排有沒有接得起來的兩色
@@ -323,6 +325,7 @@ function duoStart(p, D, key, def) {
 function finDone(p, D, def, ids, at) {
   if (!D) return false;
   p.finP = { c: def.fin, lap: D.lap, id: D.id, u: D.u, hit: ids.length > 0, was: D.duo ? { id: D.duo.id, u: D.duo.u } : null }; p.rmbC = { c: def.fin, id: D.id }; if (D.lap === p.finLap) p.finPrev = def.fin;
+  const S = D.lap === p.finLap && triRow(deckOf(p.slot)), n = S ? S.P.findIndex(r => r.us[r.us.length - 1] === D.u) : -1; p.finTri = n === 0 ? 1 : n === 1 && D.duo ? 2 : 0;
   if (!ids.length || !D.duo || D.duo.c !== 'R' || !D.duo.hit) return false;
   // 砸在哪：圓心打在怪身上的、跳過去的＝那裡；衝過去、射的、從自己身上打的＝打中的那隻。頂著、鏟起來、往外推的會動，砸的時候再看牠在哪（on）
   const far = id => { const e = enemyById(id); return e ? dist(W.viewPos(e), p) : 1e9; }, scoop = hasFx(def, 'fscoop'), dash = def.rush && !def.leap && !def.flip;
@@ -346,7 +349,7 @@ function finNote(p, id) {
 }
 function duoNote(p, key, def, v = 0, k = 0) {
   const m = FIN_KEY.exec(key.replace(FIN_JOIN, '$1')) || DUO_KEY.exec(key); if (!m) return;
-  const H = finNote(p, m[2]); H.all += v; H.tox += k;
+  const H = finNote(p, m[2]); H.all += v; H.tox += k; if (FIN_JOIN.test(key) || DUO_KEY.test(key)) H.join = 1; if (def.three) H.tri = 1;
   if (def.fin) { H.c = def.fin; H.on = 1; H.most = Math.max(H.most, v); H.pois = Math.max(H.pois, k); }
   if (v || k) finBest(p, +m[1], H);
 }
@@ -354,7 +357,8 @@ function duoNote(p, key, def, v = 0, k = 0) {
 function finBest(p, u, H) {
   const st = W.stats[p.slot], s = st && !Run.train && finSpot(p.slot, u); if (!s) return;
   const pois = H.all > 0 ? 0 : 1, v = pois ? H.tox : H.all, B = st.best; if (B && (B.pois === pois ? v <= B.v : pois)) return;
-  const G = finGroups(Run.rows[p.slot].left); st.best = { c: H.c, v, n: s.n, L: s.run.us.map(q => G.find(g => g.m && g.m.u === q)).filter(Boolean).map(g => [g.m.id, g.b.slice(0, CFG.BOOST.eat).map(b => [b.id, b.lv])]), duo: H.duo, pois };
+  const G = finGroups(Run.rows[p.slot].left), of = r => r.us.map(q => G.find(g => g.m && g.m.u === q)).filter(Boolean).map(g => [g.m.id, g.b.slice(0, CFG.BOOST.eat).map(b => [b.id, b.lv])]), P = H.join && duoOf(u, deckOf(p.slot));
+  st.best = { c: H.c, v, n: s.n, L: of(s.run), pre: ((H.tri && triOf(u, deckOf(p.slot))) || (P ? [P] : [])).map(r => ({ c: r.c, L: of(r) })), tri: H.tri || 0, duo: H.duo, pois };   // pre 一起算進去的前一串（三色大招＝前兩串），照順序
 }
 // 房主：前一個收尾真的放過、顏色不同才算；前黃在這裡拉
 function duoApply(p, m) {

@@ -45,7 +45,7 @@ const Notice = {
 function wordLine(ctx, x, y, L, al = 1, flat) {   // flat：外面已經 upright 過（不然字會被拉長）
   const G = 1 / CFG.VIEW.worldPx; ctx.save(); if (!flat) upright(ctx, x, y); ctx.translate(x, y); ctx.globalAlpha = al; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0a0705';
   const f = q => `900 ${q.h * G}px ${GAME_FONT}`, w = L.map(q => { ctx.font = f(q); return ctx.measureText(q.t).width; }), gap = 3 * G; let cx = -(w.reduce((a, b) => a + b, 0) + gap * (L.length - 1)) / 2;
-  L.forEach((q, i) => { ctx.font = f(q); if (q.bg) { ctx.fillStyle = INK; ctx.fillRect(cx - 1.5 * G, -q.h * G, w[i] + 3 * G, (q.h + 3) * G); ctx.fillStyle = q.bg; ctx.fillRect(cx - 0.5 * G, -(q.h - 1) * G, w[i] + G, (q.h + 1) * G); ctx.fillStyle = q.c; ctx.fillText(q.t, cx, 0); cx += w[i] + gap; return; }   // bg：小牌子（底色＋黑字）
+  L.forEach((q, i) => { ctx.font = f(q); if (q.bg) { ctx.fillStyle = INK; ctx.fillRect(cx - 1.5 * G, -q.h * G, w[i] + 3 * G, (q.h + 3) * G); for (const [j, c] of [].concat(q.bg).entries()) { const m = [].concat(q.bg).length, W1 = (w[i] + G) / m; ctx.fillStyle = c; ctx.fillRect(cx - 0.5 * G + W1 * j, -(q.h - 1) * G, W1, (q.h + 1) * G); } ctx.fillStyle = q.c; ctx.fillText(q.t, cx, 0); cx += w[i] + gap; return; }   // bg：小牌子（底色＋黑字；給好幾色＝平分，三色大招一個字一色）
     ctx.lineWidth = Math.max(2, q.h / 5) * G; ctx.strokeText(q.t, cx, 0); ctx.fillStyle = q.c; ctx.fillText(q.t, cx, 0); cx += w[i] + gap; });
   ctx.restore();
 }

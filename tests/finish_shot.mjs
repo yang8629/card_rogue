@@ -39,13 +39,13 @@ if (want.includes('deck')) {
   const at = async (sel, n = 0, fx = 0.5, fy = 0.4) => p.evaluate((sel, n, fx, fy) => { const r = document.querySelectorAll(sel)[n].getBoundingClientRect(); return [r.x + r.width * fx, r.y + r.height * fy]; }, sel, n, fx, fy);
   const drag = async (from, to, name, drop) => {
     await p.mouse.move(...from); await p.mouse.down(); await p.mouse.move(from[0] + 8, from[1] + 8); await p.mouse.move(...to, { steps: 6 }); await wait(120);
-    if (name) await shot('drag_' + name, clip); const say = [...await text('#panel .fbc'), (await text('#bghost .say'))[0]].join('｜');
+    if (name) await shot('drag_' + name, clip); const say = [...await text('#panel .triline:not(.hint), #panel .fbc'), (await text('#bghost .say'))[0]].join('｜');
     if (drop) { await p.mouse.up(); await wait(120); } else { await p.keyboard.press('Shift'); await p.evaluate(() => BoostUI.drop(false)); await p.mouse.up(); await wait(120); }
     return say;
   };
   const L = '#panel [data-zone="left"] .bc', G = '#panel .bbag .bc';
-  let s = await drag(await at(G, 0), await at(L, 6, 0.95), 'join'); ok('拖牌：接上寫變好', /黃串 1→2 招 掃 約 \d+ ?藍接黃：先衝過去再掃｜$/.test(s), s);
-  s = await drag(await at(L, 4), await at(L, 1, 0.05), 'cut'); ok('拖牌：斷開寫變差', /^紅串 3→2 招 砸 \d+→\d+/.test(s) && !/undefined|NaN/.test(s), s);
+  let s = await drag(await at(G, 0), await at(L, 6, 0.95), 'join'); ok('拖牌：接上寫變好', /^三\s*色\s*掃\s*紅藍黃\s*三串加起來\s*約 \d+[^｜]*先衝過去再掃｜/.test(s), s);
+  s = await drag(await at(L, 4), await at(L, 1, 0.05), 'cut'); ok('拖牌：斷開寫變差', /紅串 3→2 招 砸 \d+→\d+/.test(s) && !/undefined|NaN/.test(s), s);
   s = await drag(await at(G, 2), await at(L, 2), 'boost'); ok('拖強化：串尾寫收尾也吃到', /^紅串 3 招 砸 約 \d+ ?＋/.test(s) && await p.evaluate(() => 1), s);
   s = await drag(await at(G, 2), await at(L, 0)); ok('拖強化：插在串中間，框裡沒變', /^紅串 3 招 → 砸/.test(s), s);
   s = await drag(await at(G, 2), await at('#panel .bbag .bcards', 0, 0.9, 0.5)); ok('拖強化：放回備用，旁邊不寫字', s.endsWith('｜'), s);
@@ -53,7 +53,7 @@ if (want.includes('deck')) {
   const has = () => p.evaluate(() => { const r = Run.rows[1]; return finGroups(r.left).map(g => g.b.map(b => b.id + b.lv).join('+')).join(','); });
   ok('放開：強化真的插上去', (await has()) === ',vuln1,quake2+again2,,,fast1,', await has());
   await drag(await at('#panel .bchip.own', 1), await at('#panel .bbag .bcards', 0, 0.9, 0.5), null, true); ok('從牌腳那格拖走，強化回備用區', (await has()) === ',vuln1,again2,,,fast1,', await has());
-  await drag(await at(G, 0), await at(L, 6, 0.95), null, true); ok('放開：招式接上黃串', (await text('#panel .qfin')).some(t => /^先衝 ?掃 ?\d+$/.test(t)), (await text('#panel .qfin')).join('｜'));
+  await drag(await at(G, 0), await at(L, 6, 0.95), null, true); ok('放開：招式接上黃串', (await text('#panel .qfin')).some(t => /^先衝\s*三\s*色\s*掃\s*\d+$/.test(t)), (await text('#panel .qfin')).join('｜'));
   const nb = await p.evaluate(() => Run.rows[1].bag.map(c => c.id + (c.lv || '')).join()); const q2 = await p.evaluate(() => Run.rows[1].bag.map((c, i) => [c, i]).filter(([c]) => c.id === 'quake' && c.lv === 2).map(x => x[1]));
   await drag(await at(G, q2[0]), await at(G, q2[1]), null, true); ok('同名同級疊上去：直接合成', await p.evaluate(() => Run.rows[1].bag.some(c => c.id === 'quake' && c.lv === 3)), nb);
   await p.evaluate(() => { ROW('zap storm upper flurry storm arcslash zap+again@1 whirl stepcut toss dagger'); Run.changed(); }); await wait(200); await shot('wrap', clip);
@@ -65,6 +65,7 @@ if (want.includes('deck')) {
   s = await drag(await at(G, 0), await at(L, 7, 0.95), 'aa'); ok('連放：拖一樣的招，招數不變、變痛', /藍串 2 招 衝 \d+→\d+/.test(s), s);
   s = await drag(await at(L, 3), await at(L, 1, 0.05), 'aacut'); ok('連放：拆開，框裡照樣寫得出來', /紅串/.test(s) && !/undefined|NaN/.test(s), s);
   // 牌多排成兩行、1280×720
+  for (const [w, h] of [[1280, 720], [1440, 900]]) { await p.setViewport({ width: w, height: h, deviceScaleFactor: 2 }); await p.evaluate(() => { ROW('whirl toss pounce chasecut storm zap'); Run.changed(); }); await wait(250); const tops = await p.evaluate(() => [...document.querySelectorAll('#panel .finrow .qs')].map(q => Math.round(q.getBoundingClientRect().top))); ok(`寬 ${w}：6 張同一排`, tops.length === 6 && new Set(tops).size === 1, tops.join()); }
   const LONG = 'dagger zap storm zap upper pounce pounce chasecut whirl whirl'; await p.evaluate(s => { ROW(s); Run.rows[1].bag = [makeCard('toss')]; Run.changed(); }, LONG); await wait(250); await shot('box_two', clip);
   ok('重複的那張線變細', await p.evaluate(() => document.querySelectorAll('#panel .qrail.rep').length === 2 && document.querySelectorAll('#panel .qrail.one').length === 2));
   await p.setViewport({ width: 1280, height: 720, deviceScaleFactor: 2 }); await p.evaluate(() => RoomUI.refresh()); await wait(250); await p.screenshot({ path: path.join(OUT, 'fin_box_small.png') });

@@ -168,12 +168,12 @@
   .rp .arts img { width: 54px; height: 36px; image-rendering: pixelated; border-bottom: 3px solid var(--fc, #4a3e32); outline: 1px solid #16100c; }   /* 牌圖原寸（縮小格子會對不齊）；底下一條收尾色，基本牌石板灰 */
   /* 最強的一串：凹進去的一塊、左邊 4px 串色；下面一行收尾的圖示、名字、打了多少 */
   .rp .rb { display: grid; gap: 6px; margin: 6px 0 4px; padding: 8px 8px 8px 14px; background: linear-gradient(90deg, var(--cc) 4px, transparent 4px), #16100c; box-shadow: inset 2px 2px 0 #0a0705, inset -1px -1px 0 #4a3e32; }
-  .rp .rb .ln { align-items: center; color: #f3e6cc; font-weight: 700; } .rp .rb .arts { display: flex; flex-wrap: wrap; margin-top: 0; }
+  .rp .rb .ln { align-items: center; color: #f3e6cc; font-weight: 700; } .rp .rb .arts { display: flex; flex-wrap: wrap; gap: 5px 2px; margin-top: 0; } .rp .rb .arts img { width: 48px; object-fit: cover; }   /* 兩邊各裁 3 格，6 張＋兩個三角放得進一排 */
   .rp .copy { padding: 2px 8px; min-width: 56px; font-size: 13px; line-height: 18px; --cut: 5px; }
-  .rp .fin { display: flex; align-items: center; gap: 6px; font-size: 18px; font-weight: 900; color: #f3e6cc; } .rp .fin .v { margin-left: auto; font-size: 24px; line-height: 26px; } .rp .fin .duochip { height: 18px; line-height: 18px; font-size: 13px; }
+  .rp .fin { display: flex; align-items: center; gap: 6px; font-size: 18px; font-weight: 900; color: #f3e6cc; } .rp .fin .v { margin-left: auto; font-size: 24px; line-height: 26px; } .rp .rb .nx { width: 9px; height: 14px; margin: 11px -1px; background: var(--pc); clip-path: polygon(0 0, 100% 50%, 0 100%); } .rp .fin .trichip { height: 22px; font-size: 17px; line-height: 22px; } .rp .fin .trichip i { width: 21px; } .rp .fin .duochip { height: 18px; line-height: 18px; font-size: 13px; }
   #resTip { font-size: 16px; color: #f3e6cc; text-align: center; } #resTip i { margin-right: 10px; padding: 2px 8px; font-style: normal; font-size: 14px; font-weight: 900; color: #0a0705; background: #f3e6cc; }
   .res-note { font-size: 12px; color: var(--dim); }
-  @media (max-width: 1619px) { #resTable:has(.rp:nth-child(4)) .rp { width: 264px; } #resTable:has(.rp:nth-child(4)) .arts { grid-template-columns: repeat(4, 54px); } }   /* 四個人、畫面寬不到 1620：排不下 6 張，改 4 張 */
+  @media (max-width: 1619px) { #resTable:has(.rp:nth-child(4)) .rp { width: 264px; } #resTable:has(.rp:nth-child(4)) .arts { grid-template-columns: repeat(4, 54px); } #resTable:has(.rp:nth-child(4)) .rb .arts { gap: 5px 1px; } #resTable:has(.rp:nth-child(4)) .rb .arts img { width: 30px; } }   /* 四個人、畫面寬不到 1620：排不下 6 張，改 4 張 */
   @media (max-height: 760px) { #result { gap: 12px; padding-top: 20px; padding-bottom: 20px; } #resTitle { font-size: 48px; line-height: 1.2; }
     #resTable:has(.rp:nth-child(4)) .rp { grid-template-columns: 1fr auto; padding: 12px 18px 10px; gap: 3px 8px; } #resTable:has(.rp:nth-child(4)) .rp > * { grid-column: 1 / -1; } #resTable:has(.rp:nth-child(4)) .rp > .nm { grid-column: 1; align-self: center; white-space: nowrap; font-size: 18px; } #resTable:has(.rp:nth-child(4)) .rp > .big { grid-column: 2; font-size: 28px; line-height: 1.2; } #resTable:has(.rp:nth-child(4)) .big small { display: none; } }   /* 四個人：名字和傷害同一行，按鈕才看得到 */
   @media (max-height: 640px) {   /* 矮視窗：名字和傷害放同一行、行距縮小，10 張牌、4 個人都放得下 */
@@ -323,26 +323,33 @@
   .card.fc .c-shape, .card.fc .c-feel { color: #cbbeb3; }   /* 有顏色的底上，次要灰看不清 */
   .card.fc { background: var(--cb); box-shadow: inset 0 0 0 3px var(--cc), inset 5px 5px 0 rgba(255,255,255,.1); }
   .pick:hover > .card.fc[data-pick], .ware:hover > .card.fc[data-buy]:not(.dis), .slotw:hover > .card.fc.pickable { box-shadow: inset 0 0 0 3px var(--cc), inset 5px 5px 0 rgba(255,255,255,.1); }   /* 停著只往上浮，自己的顏色框不變 */
-  .finrow .bcards { gap: 36px 10px; padding: 2px 0 32px; }
-  .qs { position: relative; flex: none; width: 104px; } .qs.dim .bc { opacity: .3; }
+  .finrow { --qw: 104px; --qg: 6px; } .finrow .bcards { gap: 36px var(--qg); padding: 2px 0 32px; }   /* 一排至少放得下 6 張（三色大招最少 6 張）：間距 6，畫面寬不到 1440 牌裁窄成 88 */
+  @media (max-width: 1439px) { .finrow { --qw: 88px; --qg: 5px; } .finrow .bc.m { width: 88px; padding-left: 5px; padding-right: 5px; } .finrow .bc.m .art { width: 72px; background-position: -18px -9px; } }
+  .qs { position: relative; flex: none; width: var(--qw); } .qs.dim .bc { opacity: .3; }
   .qs:has(> .bc.up)::before, .qs:has(> .bc.mg)::before { content: ''; position: absolute; left: -3px; right: -3px; top: -3px; height: 134px; box-shadow: inset 0 0 0 2px #ff8a3d; pointer-events: none; }
-  .qrail { position: relative; height: 6px; margin: 6px -10px 0 0; background: var(--cc); box-shadow: 0 0 0 1px #0a0705; } .qrail.end { margin-right: 0; } .qrail.none { background: none; box-shadow: none; }
+  .qrail { position: relative; height: 6px; margin: 6px calc(-1 * var(--qg)) 0 0; background: var(--cc); box-shadow: 0 0 0 1px #0a0705; } .qrail.end { margin-right: 0; } .qrail.none { background: none; box-shadow: none; }
   .qrail.wrap { margin-right: -4px; } .qrail.wrap::after { content: ''; position: absolute; right: -10px; top: -3px; width: 8px; height: 12px; background: var(--cc); clip-path: polygon(0 0, 100% 50%, 0 100%); }
   .qrail.one { height: 2px; margin: 8px 0 0; box-shadow: none; background: repeating-linear-gradient(90deg, var(--cc) 0 6px, transparent 6px 10px); } .qrail.one.lost { background: repeating-linear-gradient(90deg, #9e9287 0 6px, transparent 6px 10px); }
   .qrail.prev::before { content: ''; position: absolute; inset: -3px; border: 1px dashed #ff8a3d; } .qrail.prev { background: color-mix(in srgb, var(--cc) 55%, #1c150f); }
   .qfin { position: absolute; right: -2px; top: 9px; height: 22px; display: flex; align-items: center; gap: 4px; padding: 0 6px 0 4px; background: #16100c; box-shadow: inset 0 0 0 2px var(--cc); white-space: nowrap; z-index: 2; } .qfin.new { box-shadow: inset 0 0 0 2px var(--cc), 0 0 0 2px #ff8a3d; }
   .qfin > .px:first-child { margin: -2px; clip-path: inset(2px); }   /* 收尾圖示 18×18：裁掉黑邊，不蓋到框 */
   .duochip { padding: 0 4px; height: 16px; line-height: 16px; font-size: 12px; font-weight: 900; font-style: normal; color: #0a0705; background: var(--pc); }   /* 前一色帶過來的那一下 */
+  .trichip { display: inline-flex; height: 18px; font: 900 14px/18px "Noto Sans TC", sans-serif; font-style: normal; box-shadow: 0 0 0 1px #0a0705; } .trichip i { width: 17px; margin: 0; text-align: center; font-style: normal; color: #0a0705; } .trichip.none { opacity: .55; } .trichip.none i { background: #9e9287; }   /* 三色大招：一個字一色，照打的順序 */
+  .q3 { position: absolute; left: 0; right: calc(-1 * var(--qg)); top: 146px; height: 2px; background: #f3e6cc; box-shadow: 0 0 0 1px #0a0705; } .q3.t1 { right: 0; } .q3.tw { right: -4px; } .q3.new { background: #ff8a3d; }   /* 三串底下一條骨白線串起來 */
+  .qfin.tri { height: 26px; background: #2b2018; box-shadow: 0 0 0 1px #0a0705, inset 0 0 0 2px #f3e6cc; } .qfin.tri b { font-size: 17px; } .qfin.tri.l0 { right: auto; left: 0; }
+  .triline { display: flex; align-items: center; gap: 10px; height: 28px; margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid #4a3e32; font-size: 15px; font-weight: 700; color: #cbbeb3; white-space: nowrap; } .triline .v { font-size: 20px; font-weight: 900; color: #f3e6cc; } .triline u { display: inline-block; width: 7px; height: 9px; margin: 0 5px; background: #cbbeb3; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+  .triline i { margin: 0 -4px 0 0; font-style: normal; color: #ff8a3d; } .triline .trichip i { margin: 0; color: #0a0705; } .triline .bi { width: 16px; height: 16px; margin-right: -6px; } .triline .bi.new { outline: 1px dashed #ff8a3d; outline-offset: 1px; } .triline small { margin-left: auto; font-size: 13px; font-weight: 500; }
+  .triline.up .v, .triline.up span { color: #ff8a3d; } .triline.dn .v { color: #9e9287; } .triline.off { color: #9e9287; font-size: 13px; font-weight: 500; } .triline.off .trichip:not(.none) { opacity: .45; }
   .qfin.dn .duochip { opacity: .5; } .qfin .duochip.new { outline: 1px dashed #ff8a3d; outline-offset: 1px; }
   .qduo { position: absolute; left: -12px; top: -5px; z-index: 2; width: 18px; height: 16px; background: #0a0705; clip-path: polygon(0 0, 55% 0, 100% 50%, 55% 100%, 0 100%, 35% 50%); } .qduo::before { content: ''; position: absolute; inset: 1.5px 2px; background: var(--pc); clip-path: inherit; }   /* 前一串接到這一串 */
   .fbc .duochip { display: none; } .fbc.duo { flex-wrap: wrap; align-content: center; } .fbc .dl { flex: none; width: 100%; margin: -3px 0 0 13px; font-size: 13px; line-height: 17px; color: #cbbeb3; } .fbc .dl b { font-weight: 900; color: var(--pc); } .fbc .dl b + b { color: var(--cc); } .fbc.up .dl { color: #ff8a3d; } .fbc.dn .dl.off { color: #9e9287; } .fgrid:has(.duo) { grid-auto-rows: 44px; } .fgrid:has(.duo) .fbc:not(.duo) { height: 28px; }
   .qfin:hover { box-shadow: inset 0 0 0 2px var(--cc), 0 0 0 2px #f3e6cc; }
   .qs.chain::after { content: ''; position: absolute; left: -4px; right: -4px; top: -4px; height: 136px; box-sizing: border-box; border: 2px solid #f3e6cc; pointer-events: none; }   /* 停在收尾牌子上：這一串的牌 */
   .qfin b { font-size: 13px; font-weight: 900; color: #f3e6cc; } .qfin.dn b { color: #9e9287; }
-  .qcut { position: absolute; right: -9px; top: 132px; width: 8px; height: 14px; background: #9e9287; clip-path: polygon(30% 0, 100% 0, 45% 50%, 100% 100%, 0 100%, 60% 45%); }
+  .qcut { position: absolute; right: calc(var(--qg) / -2 - 4px); top: 132px; width: 8px; height: 14px; background: #9e9287; clip-path: polygon(30% 0, 100% 0, 45% 50%, 100% 100%, 0 100%, 60% 45%); }
   .bchip.own { cursor: grab; } .bchip.pickable, .bchip.mg { box-shadow: inset 0 0 0 1px #ffd84d; } .bchip.sel { box-shadow: inset 0 0 0 2px #ffd84d; } .bchip.lift { opacity: .3; }
   .aaclasp { position: relative; width: 20px; height: 12px; flex: none; } .aaclasp i { position: absolute; left: 0; top: 1px; width: 12px; height: 9px; box-sizing: border-box; border: 2px solid #f3e6cc; box-shadow: 0 0 0 1px #0a0705, inset 0 0 0 1px #0a0705; } .aaclasp i + i { left: 8px; top: 3px; }
-  .aaclasp { position: absolute; left: -15px; top: 30px; z-index: 6; }
+  .aaclasp { position: absolute; left: calc(var(--qg) / -2 - 10px); top: 30px; z-index: 6; }
   .aatag { position: absolute; left: 50%; top: -9px; transform: translateX(-50%); z-index: 6; height: 15px; padding: 0 5px; background: #f3e6cc; color: #0a0705; font: 900 12px/15px "Noto Sans TC", sans-serif; white-space: nowrap; clip-path: polygon(2px 0, calc(100% - 2px) 0, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 0 calc(100% - 2px), 0 2px); }
   .aaprev { outline: 1px dashed #ff8a3d; outline-offset: 2px; animation: aab .5s steps(2) infinite; } .aatag.aaprev { clip-path: none; } @keyframes aab { 50% { outline-color: transparent; } }
   /* 串框：左鍵排下面一塊凹石板，一串一格、一行 3 格，最底下一句固定的小字 */
@@ -577,10 +584,11 @@
     .ov-top:has(+ .ov-body .bmode) { padding-top: 10px; } .ov-top:has(+ .ov-body .bmode) .ov-title { font-size: 28px; line-height: 34px; letter-spacing: 6px; } .ov-top:has(+ .ov-body .bmode) .ov-title::after { width: 150px; margin-top: 4px; }
     .ov-top:has(+ .ov-body .bmode) + .ov-body { margin-top: 4px; }
     .ov-bag.bmode { padding-top: 10px; padding-bottom: 6px; }
-    .finrow .bcards { gap: 32px 10px; padding-bottom: 14px; }
+    .finrow .bcards { gap: 32px var(--qg); padding-bottom: 14px; }
     .finbox { margin-bottom: 8px; padding: 3px 12px; }
     .fbc { font-size: 14px; } .fgrid:has(.duo) { grid-auto-rows: 38px; } .fgrid:has(.duo) .fbc:not(.duo) { height: 22px; } .fgrid:has(.duo) + small { display: none; }
     .fgrid:has(.fbc:nth-child(5)):has(.duo) { grid-auto-rows: 22px; } .fgrid:has(.fbc:nth-child(5)) .fbc.duo { flex-wrap: nowrap; height: 22px; } .fgrid:has(.fbc:nth-child(5)) .dl { display: none; } .fgrid:has(.fbc:nth-child(5)) .fbc .duochip { display: block; margin-left: 8px; }   /* 5 串以上：那句話收成小牌子，寫在同一行 */ .ov-bag.bmode .hand-title { margin-bottom: 4px; }
+    .triline { height: 22px; margin-bottom: 1px; padding-bottom: 1px; } .triline.hint { display: none; }
     .brow.bbag { padding: 4px 8px; }
     .relic-bar { margin-top: 0; padding: 0 6px; } .ov-bag.bmode > .info-slot { margin-top: 8px; }
     .finrow:has(.qs:nth-child(11)) .bcards { zoom: .8; } .finrow:has(.qs:nth-child(11)) .bc .nm { font-size: 18px; } .finrow:has(.qs:nth-child(11)) :is(.dmg, .trs, .bchip b, .val) { font-size: 15px; }   /* 11 招以上才縮：不然要三行 */
@@ -778,6 +786,7 @@
 <script src="js/dash_fx.js"></script>
 <script src="js/finish_fx.js"></script>
 <script src="js/duo_fx.js"></script>
+<script src="js/tri_fx.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

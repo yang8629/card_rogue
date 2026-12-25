@@ -977,7 +977,7 @@ function startCard(p) {
   if (!nx || !nx.card) return;
   const cd = ((moveDef(p, nx.key) || {}).cd || 0) + (p.owe || 0), stop = stopAfter(nx), pay = stop > 0;
   p.owe = pay ? 0 : cd; p.lcd = p.lcdMax = pay ? stop + cd : 0; p.lcdWhy = nx.last ? 'lap' : cd > 0 ? 'cd' : 'gap'; p.cardF = finCard(p, nx.card.u, nx.lap);
-  if (nx.lap !== p.finLap) { p.finLap = nx.lap; p.finPrev = ''; }   // 換一輪：雙色收尾重新算
+  if (nx.lap !== p.finLap) { p.finLap = nx.lap; p.finPrev = ''; p.finTri = 0; }   // 換一輪：雙色收尾重新算
   const C = p.cstat; C.combos++; C.cards++; if (nx.last) C.laps++;
   startBeat(p, nx.key);
 }

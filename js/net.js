@@ -85,6 +85,7 @@ const Net = {
     } else if (m.t === 'act') applyAct(p, m.m);           // 隊友的招打中誰
     else if (m.t === 'prep') emitFx({ k: 'prep', s: p.slot, m: m.m === 'stance' ? 'stance' : 'hold', x: +m.x || p.x, y: +m.y || p.y });   // 隊友開始蓄力／擺架勢：轉給其他人畫
     else if (m.t === 'duo' && m.ev && FIN_COLS[m.ev.c]) { const q = { k: 'finduo', s: p.slot, c: m.ev.c }; for (const k of ['x', 'y', 'x1', 'y1', 'r', 't', 'hop', 'e', 'pois']) if (Number.isFinite(m.ev[k])) q[k] = m.ev[k]; if (Array.isArray(m.ev.ids)) q.ids = m.ev.ids.slice(0, 30).map(Number); emitFx(q); }   // 隊友雙色收尾的動作：轉給其他人畫
+    else if (m.t === 'tri' && /^(?!.*(.).*\1)[RBY]{3}$/.test(m.cs) && Number.isFinite(m.x) && Number.isFinite(m.y)) emitFx({ k: 'fintri', s: p.slot, cs: m.cs, x: m.x, y: m.y });   // 三色大招要放了
     else if (m.t === 'anim') emitFx(Object.assign({ k: 'act', s: p.slot, key: String(m.key), a: +m.a || 0, x: +m.x || p.x, y: +m.y || p.y, at: m.at ? 1 : 0 }, m.sx != null ? { sx: +m.sx || p.x, sy: +m.sy || p.y } : null));   // 隊友出招的動作：轉給其他人畫（at：接在串裡的，畫在它出手的地方；sx、sy：祕術師藍收尾的瓶子）
   },
   broadcastLobby() { if (this.role === 'host') this.broadcast({ t: 'lobby', list: Lobby.list }); if (this.onLobby) this.onLobby(); },
