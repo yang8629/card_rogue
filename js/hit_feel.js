@@ -41,7 +41,7 @@ const Feel = {
   },
   spray(e, a, n) {
     const B = FEEL.bits, v = viewPos(e), boss = e.type === 'boss', L = MON_LOOK[e.type], cols = e.armor > 0 ? PLATE.bits : boss ? FEEL.bossBits[e.kind] || FEEL.bossBits.mother : [L.body, L.dark];
-    const h = boss && e.kind === 'worm' ? 10 : PFX.heightOf(e);
+    const h = PFX.heightOf(e);
     for (let i = 0; i < n * (boss ? B.boss : 1); i++) this.bits.push({ x: v.x + rand(-0.5, 0.5) * e.r, y: v.y + rand(-0.3, 0.3) * e.r, a: a + rand(-B.spread, B.spread), far: rand(...B.far), h, hop: rand(...B.hop), n: Math.round(rand(...B.size)), c: cols[i % 2], t: 0 });
     if (this.bits.length > 300) this.bits.splice(0, this.bits.length - 300);
   },

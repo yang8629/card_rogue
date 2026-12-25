@@ -150,7 +150,7 @@ function hopBack(e, dt) {
 // 破綻：怪暈住或在喘的時候，打牠每一下都爆擊（CFG.CRIT）。規則和畫面（gap_fx.js）都看這個；只看快照裡有的欄位，隊友那邊算得一樣
 //   暈（含冰凍、撞牆、鏟起…都寫成 stun；一開始就暈不到 stunMin 秒的不算，接著看牠是不是在喘）／怪自己出完招在喘（ENEMIES 的 gap）／王的收招段
 function gapOf(e) {
-  if (!e || e.dead || e.hp <= 0 || e.under) return null;
+  if (!e || e.dead || e.hp <= 0 || deep(e)) return null;
   if (e.stun > 0 && !(e.stun0 > 0 && e.stun0 < CFG.CRIT.stunMin && e.stun <= e.stun0)) return { src: 'stun', left: e.stun };
   if (e.type === 'boss') return e.m && e.m.st === 'rec' ? { src: 'rest', left: Infinity } : null;
   const T = ENEMIES[e.type];

@@ -134,7 +134,7 @@ const BOSSES = {
       },
     },
   },
-  // 第 2 層：鑽地巨蟲（鑽到地下時打不到）
+  // 第 2 層：鑽地巨蟲（鑽到地下看不見時打不到）
   worm: {
     name: '鑽地巨蟲', col: '#ffb14a', hp: [4550, 10000, 18000, 27500], r: 44, speed: 125, phase2: 0.5, phase3: 0.3, rest: [1.0, 0.7, 0.49], touch: 7,
     link: { burrow: 'slam', spikes: 'ring', ring: 'burrow', slam: 'spikes', brood: 'spikes' },
@@ -142,11 +142,11 @@ const BOSSES = {
     moves: {
       // 鑽地：鑽下去（打不到），在目標腳下鑽出來；連鑽 min(人數, burrowMax) 次、第 2 階段再多 1 次，每次換一個人（都鑽過了再從頭）
       burrow: {
-        from: 1, w: 3,
+        from: 1, w: 3, sink: 0.36,   // sink：幾秒沉完；還看得到的時候打得到，也還沒開始移動（deep）
         start(b, t) { b.under = true; emitFx({ k: 'dig', x: Math.round(b.x), y: Math.round(b.y) }); return Object.assign({ st: 'under', t: 0, n: 0, done: t ? { [t.slot]: 1 } : {} }, wormAim(t)); },
         update(b, m, t, dt) {
           if (m.st === 'under') {
-            const k = Math.min(1, dt * 3); b.x = lerp(b.x, m.tx, k); b.y = lerp(b.y, m.ty, k);
+            const k = m.t < this.sink ? 0 : Math.min(1, dt * 3); b.x = lerp(b.x, m.tx, k); b.y = lerp(b.y, m.ty, k);
             if (m.t >= 1.15) { b.x = m.tx; b.y = m.ty; b.under = false; m.st = 'rec'; m.t = 0; m.n++; emitFx({ k: 'thud', x: Math.round(b.x), y: Math.round(b.y) }); }
             return false;
           }
@@ -199,6 +199,7 @@ const BOSSES = {
     },
   },
 };
+const deep = b => !!b.under && !(b.m && b.m.st === 'under' && b.m.t < BOSSES.worm.moves.burrow.sink);   // 鑽到看不見了：打不到、不漲暈條
 const BOSS_IDS = Object.keys(BOSSES);
 // 鑽地的目標：玩家腳下（紅圈先出來）
 function wormAim(t) {

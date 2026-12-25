@@ -283,7 +283,7 @@ function duoPull(p, at, id, pos) {
 function duoOther(p) {
   const rc = p.recast, h = rc && rc.scoop && enemyById(rc.scoop); if (!h) return undefined;
   if (rc.boss || isElite(h)) return null;
-  const L = foesOf(p).filter(e => e !== h && !e.held && !(e.buried > 0) && !e.under && dist(W.viewPos(e), p) <= CFG.FINISH.duo.carry);
+  const L = foesOf(p).filter(e => e !== h && !e.held && !(e.buried > 0) && !deep(e) && dist(W.viewPos(e), p) <= CFG.FINISH.duo.carry);
   return L.length ? L.reduce((a, b) => (dist(W.viewPos(b), p) < dist(W.viewPos(a), p) ? b : a)) : null;
 }
 // 戰鬥中那行字：下一串的收尾會不會帶前一色的動作（下一張已經是下一輪的、前藍不會衝的不寫）

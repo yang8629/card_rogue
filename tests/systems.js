@@ -327,7 +327,8 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   Run.floor = 1; goto(G, 'boss'); step(G, 1.5);
   const b = W.boss;
   b.m = Object.assign({ id: 'burrow' }, G.BOSSES.worm.moves.burrow.start(b, W.players[0]));
-  ok('鑽地時不算敵人', b.under && !G.allEnemies().includes(b));
+  { const x0 = b.x, on = []; W.players[0].inv = 99; let n = 0; while (G.allEnemies().includes(b) && n < 99) { step(G, 1 / 60); n++; on.push(b.x === x0); }
+    ok('鑽下去 0.36 秒內還看得到：打得到、還沒移動；沉完就不算敵人', b.under && Math.abs(n / 60 - 0.36) < 0.03 && on.slice(0, -1).every(Boolean), `${(n / 60).toFixed(2)} 秒`); }
   W.players[0].inv = 99; step(G, 1.5);
   ok('鑽出來後又能打', !b.under && G.allEnemies().includes(b));
   W.boss.m = null; W.boss.cd = 99;

@@ -411,7 +411,7 @@ function drawZone(ctx, z) {
 function drawStanding(ctx, near, fightOn, me, dt) {
   const stand = [], boss = fightOn && W.boss && W.boss.hp > 0;
   if (fightOn) for (const e of W.enemies) stand.push([viewPos(e).y, () => { const v = R.eased('e' + e.id, e.x, e.y, dt); spawnRing(ctx, e, v); Feel.drawGhosts(ctx, e); PFX.drawOn(ctx, 'e' + e.id, 'back', v); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'e' + e.id, v, monBox(e.type), g => drawEnemy(g, e, dt), 1, Notice.rim(e)); if (e.buried > 0) drawMound(ctx, v, e.r, e); if (e.frozen > 0) drawIce(ctx, v, e.r, e); ctx.restore(); PFX.drawOn(ctx, 'e' + e.id, 'front', v); }]);
-  if (boss) stand.push([W.boss.y, () => { const B = W.boss, flat = B.kind === 'worm', v = R.eased('b' + B.id, B.x, B.y, dt); ctx.save(); if (flat) { if (B.under) drawBoss(ctx, B, dt); else drawOutlined(ctx, 'boss', v, WORM_BOX, g => drawBoss(g, B, dt), 1, Notice.rim(B)); } else { drawLeapTrail(ctx); PFX.drawOn(ctx, 'e' + B.id, 'back', v); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'boss', v, BOSS_BOX, g => drawBoss(g, B, dt), 1, Notice.rim(B)); ctx.restore(); PFX.drawOn(ctx, 'e' + B.id, 'front', v); } ctx.restore(); }]);   // 鑽地巨蟲是貼地的長條：小圖開大、腳底放中間；鑽在地下只有土堆，不描
+  if (boss) stand.push([W.boss.y, () => { const B = W.boss, flat = B.kind === 'worm', v = R.eased('b' + B.id, B.x, B.y, dt); ctx.save(); if (flat) { drawWormAll(ctx, B, v); } else { drawLeapTrail(ctx); PFX.drawOn(ctx, 'e' + B.id, 'back', v); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'boss', v, BOSS_BOX, g => drawBoss(g, B, dt), 1, Notice.rim(B)); ctx.restore(); PFX.drawOn(ctx, 'e' + B.id, 'front', v); } ctx.restore(); }]);   // 鑽地巨蟲是貼地的長條：小圖開大、腳底放中間；鑽在地下只有土堆，不描
   for (const d of W.dummies) if (near.some(r => r.id === d.room)) stand.push([viewPos(d).y, () => drawDummy(ctx, d, dt)]);
   for (const p of W.players) if (!p.gone) stand.push([p.y, () => drawPlayer(ctx, p, p === me, dt)]);
   for (const r of near) (terrain().obs[r.id] || []).forEach((o, i) => { if (!(r.broke || []).includes(i)) stand.push([o.y, () => drawObstacle(ctx, o)]); });
@@ -957,7 +957,7 @@ const FRAME = { normal: 48, lunge: 36, elite: 80, boss: 200, weapon: 96 };
 const frameBox = n => [n / 2, n / 2, n - Math.round(n / 12), Math.round(n / 12)];   // 從腳（錨點）往左、右、上、下各幾格
 const monFrame = type => (ENEMIES[type].elite ? FRAME.elite : FRAME.normal) + (MOB_ACT[type] ? FRAME.lunge : 0);   // 會衝、會跳的身體伸得比較長
 // 白邊用的暫時小圖（drawOutlined）也照框開，不照半徑算：玩家＝身體的框四邊再加半個武器框（握把在身體框裡任何地方都放得下）；怪多留跳起來的高度、被打歪和沉下去的幾格
-const HERO_BOX = frameBox(FRAME.normal).map(v => v + FRAME.weapon / 2), JUMP = 50, WORM_BOX = [240, 240, 240, 240];   // 鑽地巨蟲是貼地的長條，頭在中間
+const HERO_BOX = frameBox(FRAME.normal).map(v => v + FRAME.weapon / 2), JUMP = 50, WORM_BOX = [230, 230, 200, 180], WORM_BOX2 = [70, 70, 60, 40];   // 鑽地巨蟲：立起來的前半身＋後面露出地面的一段背
 const monBox = type => { const b = frameBox(monFrame(type)); b[2] += JUMP; b[0] += FEEL.daze[0]; b[1] += FEEL.daze[0]; b[3] += FEEL.sink; return b; };
 const BOSS_BOX = frameBox(FRAME.boss); BOSS_BOX[3] += 17;   // 腳下的影子比框低
 const SPR_OVER = new Map();
@@ -1039,7 +1039,7 @@ function blit(ctx, s, x, y) {
 //   ay：腳底在小圖由上往下多少（站著的 0.78；貼地的長條 0.5）
 const RIM = { k: {}, mask: null, clip: new Set(), ext: {}, measure: 0 };   // measure 打開才量（clip、ext：tests 用）
 const newCv = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
-function drawOutlined(ctx, key, e, box, draw, white, col = RIM_COL) {   // col：剛打到我的怪是危險紅
+function drawOutlined(ctx, key, e, box, draw, white, col = RIM_COL, post) {   // col：剛打到我的怪是危險紅；post：外形量完、貼上去之前再改小圖（擋到人的地方變半透明）
   const M = ctx.getTransform(), G = R.G || 1, [bl, br, bu, bd] = box.map(v => v * G), bw = Math.ceil(bl + br) + 2, bh = Math.ceil(bu + bd) + 2;
   const c = M.transformPoint({ x: e.x, y: e.y }), bx = Math.round(c.x - bl) - 1, by = Math.round(c.y - bu) - 1;
   let S = RIM.k[key];
@@ -1048,6 +1048,7 @@ function drawOutlined(ctx, key, e, box, draw, white, col = RIM_COL) {   // col�
   try { draw(g); } catch (e) { delete RIM.k[key]; throw e; }   // 畫到一半的小圖丟掉，下一幀用新的
   // 只描角色本體：半透明的東西（腳下影子、力量的紅光、眼睛的光）不描。用濾鏡（index.html 的 #solid）在顯示卡上做，讀回 CPU 一幀要 10ms
   const wg = S.wh.getContext('2d'); wg.clearRect(0, 0, bw, bh); wg.filter = 'url(#solid)'; wg.drawImage(S.L, 0, 0); wg.filter = 'none';
+  if (post) post(g);
   let x0 = 0, y0 = 0, x1 = bw - 1, y1 = bh - 1;   // 有東西的範圍（白邊只處理這塊）：平常不量，用整張
   if (RIM.measure) {   // tests 量大小：讀回來找範圍
     const d = new Uint32Array(wg.getImageData(0, 0, bw, bh).data.buffer); x0 = bw; y0 = bh; x1 = y1 = -1;
@@ -1628,7 +1629,7 @@ function drawSteady(ctx, e, v, top) {
 }
 const gapAt = new Map();   // 怪的 id → 頭上的東西（血條、字條）頂端在牠腳上面多高（notice_fx.js 的「盾開了」放在它上面）
 // 王頭頂上：圖框（FRAME.boss）比畫出來的身體高很多，照身體半徑放（量過：2.5 個半徑在蟲母頭頂外面）
-const bossTop = b => b.r * 2.5;
+const bossTop = b => (b.kind === 'worm' ? Worm.top : b.r * 2.5);
 // 跳出：pop 秒內放大到 over 倍再縮回（NUM_ANIM）
 function popScale(t, over = NUM_ANIM.over) {
   const K = NUM_ANIM;
@@ -1637,7 +1638,6 @@ function popScale(t, over = NUM_ANIM.over) {
 
 // 位置用這一幀已經平滑過的（drawStanding 先算，跟小怪一樣）：不然衝很快時白邊的小圖停在上一幀，頭會被切掉
 function drawBoss(ctx, b, dt) {
-  if (b.kind === 'worm') return drawWorm(ctx, b);
   const v = viewPos(b), r = b.r,
      up = leapUp(b), lift = up * LEAP.up, sh = 1 - up * LEAP.shadow;
   // 面向照這招瞄的方向
@@ -2096,7 +2096,7 @@ function drawHud(ctx, me) {
   // 上方中間：王戰是王的血條、精英房是精英的血條，其他是房間牌（這間是什麼・還剩什麼）
   if (iFight() && b && b.hp > 0 || W.result && W.result.win) {
     const BB = BOSSES[b ? b.kind : 'mother'] || BOSSES.mother;
-    hpBar(ctx, w, BB.name + (b && b.under ? '・地下' : ''), b ? Math.max(0, b.hp) : 0, b ? b.maxhp : 1, topBarW(w, 680, 0.55), 'boss', b && b.phase > 2 ? '#ff8a3d' : UI_C.blood, 0, [BB.phase2, BB.phase3]); if (b) BossDaze.bar(ctx, w, topBarW(w, 680, 0.55), b);
+    hpBar(ctx, w, BB.name + (b && deep(b) ? '・地下' : ''), b ? Math.max(0, b.hp) : 0, b ? b.maxhp : 1, topBarW(w, 680, 0.55), 'boss', b && b.phase > 2 ? '#ff8a3d' : UI_C.blood, 0, [BB.phase2, BB.phase3]); if (b) BossDaze.bar(ctx, w, topBarW(w, 680, 0.55), b);
     if (b) drawStatusIcons(ctx, Object.assign({}, b, { armor: 0 }), (w - topBarW(w, 680, 0.55)) / 2, SY + 60, 16, 8);   // 王身上的狀態：血條左下
   } else {
     const wv = myRoom(), T = wv && ROOM_KINDS[wv.kind], left = W.enemies.length + (W.pending ? W.pending.length : 0);

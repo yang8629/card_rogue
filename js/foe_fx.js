@@ -45,9 +45,9 @@ function jetFx(b, v) {   // 蓄力：酸滴從大顎滴下來；噴的時候：�
 // 吐酸的酸彈：打得到的位置照舊（從身體邊緣往外飛），只有畫的位置從嘴巴出來，飛 MOUTH_FALL 遠時剛好落到真的位置。只看離王多遠，隊友那邊不用多傳東西
 const MOUTH_FALL = 110;
 function shotDraw(e) {
-  const b = W.boss; if (!b || b.kind !== 'mother' || !b.m || b.m.id !== 'spit') return e;
+  const b = W.boss, worm = b && b.kind === 'worm'; if (!b || (worm ? !Worm.mouth || !(W.t - Worm.ringT < 0.4) : !b.m || b.m.id !== 'spit')) return e;   // 巨蟲最後一圈剛吐完那招就結束：多留 0.4 秒，彈才不會跳到腳邊
   const v = viewPos(b), d = Math.hypot(e.x - v.x, e.y - v.y) - b.r; if (d > MOUTH_FALL) return e;
-  const q = Math.atan2(e.vy, e.vx), k = 1 - clamp(d / MOUTH_FALL, 0, 1), P = CFG.VIEW.worldPx, M = broodMouth(broodAct0(b)), f = Math.cos(b.m.a != null ? b.m.a : b.a) < 0 ? -1 : 1;
+  const q = Math.atan2(e.vy, e.vx), k = 1 - clamp(d / MOUTH_FALL, 0, 1), P = CFG.VIEW.worldPx, M = worm ? Worm.mouth.map(v => v * P) : broodMouth(broodAct0(b)), f = worm ? 1 : Math.cos(b.m.a != null ? b.m.a : b.a) < 0 ? -1 : 1;
   return Object.assign({}, e, { x: e.x + (v.x + f * M[0] / P - v.x - Math.cos(q) * b.r) * k, y: e.y - Math.sin(q) * b.r * k + M[1] / P / CFG.VIEW.tilt * k * (2 - k) });
 }
 // 甲蟲衝、蜘蛛跳：塵和殘影（記在 Feel.of(e)，怪沒了跟著清）。leapUp 蜘蛛跳多高（畫面，像素圖外框 JUMP 要夠大）
@@ -86,7 +86,7 @@ const HardFx = {
   // 假衝的線：只有兩條、不填滿、比較短；停住那一下變灰消失（off 0→1）
   sham(ctx, e, v, off) { if (off >= 1) return; ctx.save(); ctx.translate(v.x, v.y); ctx.rotate(e.a); ctx.globalAlpha = 1 - off; ctx.strokeStyle = off ? '#9e9287' : `rgb(${TELE_RGB})`; ctx.lineWidth = 1 / CFG.VIEW.worldPx; ctx.beginPath(); for (const s of [-1, 1]) { ctx.moveTo(e.r, s * e.r); ctx.lineTo(190, s * e.r); } ctx.stroke(); ctx.restore(); },
   // 王第三段：身上一直往上冒火星
-  rage(b, v, face) { if (Math.random() > 0.4) return; const worm = b.kind === 'worm', q = worm && wormTrail.length ? pick(wormTrail.slice(0, 32)) : null, x = q ? q.x : v.x - face * b.r * rand(0, 1.3), y = q ? q.y : v.y; Feel.bits.push({ x: x + rand(-10, 10), y, a: rand(0, TAU), far: rand(4, 26), h: worm ? 14 : rand(30, 64), hop: rand(22, 46), n: Math.random() < 0.3 ? 3 : 2, c: pick(['#ff8a4a', '#ffe0a0', '#d8502a']), t: 0 }); },
+  rage(b, v, face) { if (Math.random() > 0.4) return; const worm = b.kind === 'worm', q = worm && Worm.spots.length ? pick(Worm.spots) : null, x = q ? q[0][0] : v.x - face * b.r * rand(0, 1.3), y = v.y; Feel.bits.push({ x: x + rand(-10, 10), y, a: rand(0, TAU), far: rand(4, 26), h: q ? q[1] : rand(30, 64), hop: rand(22, 46), n: Math.random() < 0.3 ? 3 : 2, c: pick(['#ff8a4a', '#ffe0a0', '#d8502a']), t: 0 }); },
   // 地上：酸液灘 → 鈴的範圍 → 被罩到的怪腳下一圈
   ground(ctx, dt) {
     this.tick(dt); drawAcids(ctx, W.acids || []);

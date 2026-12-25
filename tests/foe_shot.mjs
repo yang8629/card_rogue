@@ -21,9 +21,9 @@ await p.evaluate(() => {
   window.act = (type, id, sec, dx, client) => {
     const o = roomOrg(f), X = o.x + A.w / 2, Y = o.y + A.h / 2, worm = type === 'worm'; Fx.reset(); W.tele = []; W.eb = []; W.enemies = []; W.boss = null; W.dummies = [];
     Object.assign(me, { x: X + dx, y: Y + 40, inv: 99, hp: 100, act: null }); let e;
-    if (worm) { spawnBoss('worm'); e = W.boss; Object.assign(e, { x: X, y: Y, cd: 99, a: 0 }); wormTrail.length = 0; for (let i = 40; i >= 0; i--) wormTrail.unshift({ x: X - i * 7, y: Y - Math.sin(i / 6) * 20 }); wormTrail.reverse(); } else { spawnBoss('mother'); Object.assign(W.boss, { x: X - 900, y: Y - 900, cd: 1e9, m: null }); e = spawnEnemy(type, X, Y); Object.assign(e, { spawnT: 0, cd: 0, a: dx < 0 ? Math.PI : 0, hp: 1e5, maxhp: 1e5 }); }
+    if (worm) { spawnBoss('worm'); e = W.boss; Object.assign(e, { x: X, y: Y, cd: 99, a: 0 }); } else { spawnBoss('mother'); Object.assign(W.boss, { x: X - 900, y: Y - 900, cd: 1e9, m: null }); e = spawnEnemy(type, X, Y); Object.assign(e, { spawnT: 0, cd: 0, a: dx < 0 ? Math.PI : 0, hp: 1e5, maxhp: 1e5 }); }
     window.who = worm ? 'boss' : 'e' + e.id; R.ease.clear(); R.cam = null; for (let i = 0; i < 3; i++) renderFight(1 / 60);
-    if (worm) e.m = Object.assign({ id, t: 0 }, BOSSES.worm.moves[id].start(e, me)); else { e.st = 'move'; e.t = 0; for (let i = 0; i < 240 && e.st !== 'wind'; i++) { if (!worm) { W.boss.x = X - 900; } e.x = X; e.y = Y; worldUpdate(1 / 60); } }
+    if (id === 'daze') bossDaze(e, e.dzMax, 1, 'c'); else if (worm) e.m = Object.assign({ id, t: 0 }, BOSSES.worm.moves[id].start(e, me)); else { e.st = 'move'; e.t = 0; for (let i = 0; i < 240 && e.st !== 'wind'; i++) { if (!worm) { W.boss.x = X - 900; } e.x = X; e.y = Y; worldUpdate(1 / 60); } }
     window.cutN = 0; for (let i = 0, N = Math.round(sec * 60); i < N; i++) { worldUpdate(1 / 60); me.hp = 100; PFX.update(1 / 60); Feel.update(1 / 60); if (client && i === N - 1) { const s = JSON.parse(JSON.stringify(packSnap(0))); s.t = W.t; applySnap(s); } Fx.banners = []; if (i === N - 1) PXC.map.clear(); renderFight(1 / 60); }
     const q = worm ? W.boss : W.enemies.find(x => 'e' + x.id === window.who); return worm ? (q.m ? q.m.id : 'none') : q ? MOB_ACT[q.type](q, ENEMIES[q.type]) || '站' : '沒了';
   };
@@ -33,7 +33,7 @@ await p.evaluate(() => { ENEMIES.horn.fake = 0; });   // 不假衝
 const T = await p.evaluate(() => ({ c: ENEMIES.charger.wind, h: ENEMIES.horn.aimT, l: ENEMIES.leaper.wind, air: ENEMIES.leaper.air }));
 for (const [n, type, id, t, dx, want, client] of [['屍甲蟲蓄力', 'charger', '', T.c * 0.7, 220, 'brace'], ['屍甲蟲衝', 'charger', '', T.c + 0.14, 220, 'dash'], ['屍甲蟲衝_隊友', 'charger', '', T.c + 0.14, -220, 'dash', 1], ['巨角蓄力', 'horn', '', T.h * 0.7, 280, 'brace'], ['巨角衝', 'horn', '', T.h + 0.14, 280, 'dash'],
   ['蜘蛛壓低', 'leaper', '', T.l * 0.7, 200, 'coil'], ['蜘蛛空中', 'leaper', '', T.l + T.air * 0.45, 200, 'air'], ['蜘蛛落下', 'leaper', '', T.l + T.air * 0.8, 200, 'dive'], ['蜘蛛砸地', 'leaper', '', T.l + T.air + 0.12, 200, 'land'],
-  ['巨蟲收尾', 'worm', 'slam', 0.7, 300, 'slam'], ['巨蟲甩尾', 'worm', 'slam', 0.92, 300, 'slam'], ['巨蟲地刺', 'worm', 'spikes', 0.9, 300, 'spikes'], ['巨蟲地刺_隊友', 'worm', 'spikes', 0.9, -300, 'spikes', 1]]) {
+  ['巨蟲收尾', 'worm', 'slam', 0.7, 300, 'slam'], ['巨蟲甩尾', 'worm', 'slam', 0.92, 300, 'slam'], ['巨蟲地刺', 'worm', 'spikes', 0.9, 300, 'spikes'], ['巨蟲地刺_隊友', 'worm', 'spikes', 0.9, -300, 'spikes', 1], ['巨蟲鑽下去', 'worm', 'burrow', 0.2, 300, 'burrow'], ['巨蟲鑽出來喘', 'worm', 'burrow', 1.7, 300, 'burrow'], ['巨蟲甩完喘', 'worm', 'slam', 2, 300, 'slam'], ['巨蟲倒下', 'worm', 'daze', 1, 300, 'none'], ['巨蟲倒下_隊友', 'worm', 'daze', 1, -300, 'none', 1]]) {
   const got = await p.evaluate((...a) => { window.seen = 0; return act(...a); }, type, id, t, dx, client); await grab(n); const c = await p.evaluate(() => [window.cutN, window.seen]); ok(`${n}：動作對、沒有被框切掉`, got === want && c[0] === 0 && c[1] === 1, `${got}　碰到框 ${c[0]} 格${c[1] ? '' : '（沒畫到）'}`);
 }
 ok('巨蟲甩尾不放集氣球', await p.evaluate(() => { act('worm', 'slam', 0.5, 300); return W.boss.m.st === 'wind' ? !PFX_KEEP.charge(W.boss) : 'st=' + W.boss.m.st; }));

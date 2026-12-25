@@ -412,52 +412,6 @@ const broodAct0 = b => b.m.id + '/' + b.m.st + '/' + Math.min(Math.floor(b.m.t *
 // 蟲母會用到的每一張：待機 16、走路 8、每招每一段（broodAct 編的號碼）
 const BROOD_ACTS = [...Array(16).keys()].map(i => 'idle/' + i).concat([...Array(8).keys()].map(i => 'walk/' + i), Object.entries(BROOD_ACT).flatMap(([id, S]) => Object.entries(S).flatMap(([st, L]) => Array.from({ length: st === 'dash' ? 8 : Math.ceil(L[L.length - 1][0] * BROOD_FPS) + 1 }, (_, i) => `${id}/${st}/${i}`))));
 const wormTrail = [];   // 頭走過的路，身體一節一節跟著
-// 鑽地巨蟲：每節是一圈硬皮甲（轉到牠走的方向）、兩邊短刺；頭前面一張圓嘴、三圈牙；兩排小眼睛
-const wormSeg = (a16, rr, i, fl, p3) => spriteOf(`Ws2|${rr.toFixed(1)}|${i}|${a16}|${fl ? 1 : 0}${p3 ? 1 : 0}`, rr * (p3 ? 1.7 : 1.3), (q => g => {
-  if (!q) { const R1 = rr * CFG.VIEW.worldPx, T = CFG.VIEW.tilt, a = a16 / 16 * TAU, c = Math.cos(a), s = Math.sin(a), C = tone(p3 ? (i % 2 ? '#5a3228' : '#6a3c2e') : i % 2 ? '#8a7458' : '#9c8666', fl), D = tone(p3 ? '#34201a' : '#5a4634', fl), H = 7, Z = p3 ? 1.7 : 1.3; q = new Pix(Math.ceil(R1 * Z) + 3, Math.ceil(R1 * Z) + H + 3, Math.ceil(R1 * Z) + 3);
-    for (const sd of [-1, 1]) for (const f of [-0.35, 0.35]) { const bx = c * f - s * sd * 0.86, by = s * f + c * sd * 0.86, sp = p3 ? 0.66 : 0.36, ex = bx - s * sd * sp - c * 0.22, ey = by + c * sd * sp - s * 0.22; q.limb([[bx * R1, by * R1 * T - H * 0.4, 3], [ex * R1, ey * R1 * T - H * 0.4, 0.8]], tone('#c8b490', fl)); }
-    q.shape(-R1, -R1 * T - H, R1, R1 * T, (X, Y) => { let best = 0; for (let h = H; h >= 0; h -= H) { const x = X / R1, y = (Y + h) / (R1 * T), d = x * x + y * y; if (d > 1) continue; if (h === 0) return D[cIdx(0.4 - 0.22 * x + rough(X, Y, 70) * 0.5)]; const u = x * c + y * s, v = -x * s + y * c, z = Math.sqrt(1 - d); if (p3 && !fl && h) { const k = Math.abs(mod(u * 1.8 + v * v * 0.5 + 0.1 + 0.05 * Math.sin(v * 17), 1) - 0.5); if (k < 0.1 && Math.abs(v) < 0.86) return cHex(k < 0.045 ? '#ffb05a' : '#d8502a'); } let l = 0.42 - 0.34 * y - 0.1 * x + 0.32 * z + rough(X * 0.75, Y * 0.75, i * 13) * 0.36; if (Math.abs(mod(u * 1.8 + v * v * 0.5 + 0.1, 1) - 0.5) < 0.07) l -= 0.4; if (Math.abs(v) < 0.09) l += 0.16; if (Math.abs(Math.abs(v) - 0.46) < 0.05) l -= 0.14; return C[cIdx(l)]; } return 0; }); }
-  q.to(g, true); })(null), { flat: true });
-const wormHead = (a16, r, fl, open, ph, out) => spriteOf(`Wh2|${r}|${a16}|${fl ? 1 : 0}|${open}|${ph}${out ? 'x' : ''}`, r * 1.6, (q => g => {
-  if (!q) { const R1 = r * CFG.VIEW.worldPx, T = CFG.VIEW.tilt, a = a16 / 16 * TAU, c = Math.cos(a), s = Math.sin(a), p3 = ph > 2, C = tone(p3 ? '#74422f' : '#a8906c', fl), D = tone(p3 ? '#34201a' : '#5a4634', fl), M = tone(p3 ? '#d8502a' : '#5a201c', fl), B = tone('#d8c6a0', fl), H = 10; q = new Pix(Math.ceil(R1 * 1.5) + 3, Math.ceil(R1 * 1.5) + H + 3, Math.ceil(R1 * 1.5) + 3);
-    for (const [da, l] of [[-2.2, 0.4], [-1.75, 0.44], [1.75, 0.44], [2.2, 0.4], [-1.25, 0.34], [1.25, 0.34]]) { const x = Math.cos(a + da), y = Math.sin(a + da); q.limb([[x * R1 * 0.85, y * R1 * T * 0.85 - H * 0.5, 4], [(x * (1 + l) - c * 0.2) * R1, (y * (1 + l) - s * 0.2) * R1 * T - H * 0.6, 0.8]], B); }
-    q.shape(-R1, -R1 * T - H, R1, R1 * T, (X, Y) => { for (const h of [H, 0]) { const x = X / R1, y = (Y + h) / (R1 * T), d = x * x + y * y; if (d > 1) continue; if (!h) return D[cIdx(0.4 - 0.22 * x + rough(X, Y, 70) * 0.5)]; const u = x * c + y * s, v = -x * s + y * c, z = Math.sqrt(1 - d); let l = 0.42 - 0.34 * y - 0.1 * x + 0.3 * z + rough(X * 0.75, Y * 0.75, 90) * 0.4; const pl = mod(u * 2 + v * v * 0.6 + 0.35, 1); if (u < 0.3 && pl < 0.12) l -= 0.42; if (Math.abs(v) < 0.07 && u < 0.2) l += 0.18; return C[cIdx(l)]; } return 0; });
-    // 嘴：在頭的前端，越張越大
-    const mo = 0.4 + open * 0.34, mx = c * 0.54 * R1, my = s * 0.54 * R1 * T - H; q.shape(mx - R1 * mo, my - R1 * mo, mx + R1 * mo, my + R1 * mo, (X, Y) => { const x = (X - mx) / R1, y = (Y - my) / (R1 * T), d = Math.hypot(x, y) / mo, w = Math.atan2(y, x); if (d > 1) return 0; if (d > 0.86) return D[y < 0 ? 3 : 2]; const ring = d > 0.56 ? 0 : d > 0.28 ? 1 : 2, n = [15, 11, 0][ring], lo = [0.56, 0.28, 0][ring], hi = [0.86, 0.56, 0.28][ring]; if (n) { const q1 = Math.abs(mod(w / TAU * n + ring * 0.5, 1) - 0.5) * 2, k = (hi - d) / (hi - lo); if (q1 < 0.8 * (1 - k)) return B[ring ? (k < 0.4 ? 2 : 1) : k < 0.35 ? 2 : y < 0 ? 4 : 3]; } return M[ring === 2 ? 0 : ring ? 1 : d > 0.8 ? 2 : 1]; });
-    for (const sd of [-1, 1]) for (let i = 0; i < 3; i++) { const u = 0.05 - i * 0.24, v = sd * (0.5 + i * 0.05); q.eye(Math.round((c * u - s * v) * R1), Math.round((s * u + c * v) * R1 * T - H), p3 ? '#fff0c8' : ph > 1 ? '#ff5a4a' : '#ffae4a', i ? 2 : 3, out); } }
-  q.to(g, true); })(null), { flat: true });
-const WORM_WHIP = { reach: 172 };   // 甩尾甩到多遠（有紅圈就照紅圈）
-// 地刺鑽進去的洞：front 0 整個（深色的洞＋一圈翻起來的土）、1 只有前面那圈土（蓋在頭前面）
-const wormHole = (R, front) => spriteOf('Whole|' + R + '|' + front, R * 1.4, g => { const R1 = R * CFG.VIEW.worldPx, T = CFG.VIEW.tilt, n0 = Math.ceil(R1 * 1.3) + 3, q = new Pix(n0, n0, n0), C = tone('#6b5236'), H = cHex('#120c09');
-  q.shape(-R1 * 1.25, -R1 * 1.25, R1 * 1.25, R1 * 1.25, (X, Y) => { const d = Math.hypot(X / R1, Y / (R1 * T)), n = noise2(X / 4 + 50, Y / 4 + 50, 3) - 0.5; if (d > 1.05 + n * 0.35) return 0; if (d < 0.82 + n * 0.12) return front ? 0 : H; return front && Y < 0 ? 0 : C[cIdx(0.45 - 0.3 * Y / R1 + n * 0.9)]; }, 0); q.to(g, true); }, { flat: true });
-function drawWorm(ctx, b) {
-  if (b.phase > 2 && !b.under && !(b.stun > 0)) HardFx.rage(b, viewPos(b), 1);
-  const v = viewPos(b), r = b.r, fl = b.flash > 0, last = wormTrail[0], dir = (x, y) => mod(Math.round(Math.atan2(y, x) / TAU * 16), 16), at = i => wormTrail[Math.min(wormTrail.length - 1, i)] || v;
-  if (!last || Math.hypot(last.x - v.x, last.y - v.y) > 6) { wormTrail.unshift({ x: v.x, y: v.y }); if (wormTrail.length > 60) wormTrail.pop(); }
-  if (b.under) {   // 鑽在地下：一串翻起來的土＋一圈像素點
-    for (let i = 4; i >= 0; i--) { const q = at(i * 3), R1 = r * (0.95 - i * 0.12); pxFx(ctx, q.x, q.y, R1 + 4, R1 + 4, 'soil', (dx, dy) => { const d = rad(dx, dy) / R1, n = noise2(dx / 6 + 50, dy / 6 + 50 + i * 9, 3); return d > 0.75 + n * 0.3 ? 0 : (0.6 - 0.35 * d - 0.3 * dy / R1 + (n - 0.5) * 0.9) * (1 - i * 0.14); }, { k: 'wu' + i }); }
-    for (let i = 0; i < 7; i++) { const u = mod(W.t * 1.8 + i * 0.37, 1), a = i * 2.4; bluntBit(ctx, v.x + Math.cos(a) * r * (0.4 + 0.45 * u), v.y + Math.sin(a) * r * (0.4 + 0.45 * u), Math.sin(Math.PI * u) * 16, u > 0.7 ? 1 : i % 3 ? 2 : 3, i % 2 ? '#8a6a46' : '#5a432c', 1, 1); } ctx.globalAlpha = 1; pxDots(ctx, v.x, v.y, r * 0.95 + Math.round(Math.sin(W.t * 12) * 2) * 2, 'heavy', 0.6, 6, 3, { k: 'wring' }); return;   // 看得出牠在哪：一圈像素點，原本是滑順的橘線
-  }
-  // 甩尾：0～0.72 秒尾巴收緊往後拉，0.8～1.04 甩一整圈（紅圈 1.0 秒炸），再放鬆；地刺：頭鑽進地裡，把土推過去，快結束才拔出來
-  const fall = BossDaze.fallT(b), limp = BossDaze.limp(fall), rear = fall >= 0 && fall < 0.32 ? Math.sin(fall / 0.32 * Math.PI) : 0, swy = BossDaze.sway(b)[0];   // fall 倒下幾秒：頭往上一仰、摔下去歪一邊，身體軟成 S
-  const pant = panting(b), pb = pant < 0 ? 0 : pantF(pant);   // 喘：頭垂到地上、嘴一開一合，身體一節一節鼓
-  const m = b.m, slam = m && m.id === 'slam' && m.st !== 'rec' ? m.t : -1, spk = m && m.id === 'spikes' ? m.t : -1, ez = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
-  const pos = i => { const q = i ? at(i * 5) : v; if (slam < 0 || !i) return q; const reach = W.tele.length && W.tele[0].r > 150 ? W.tele[0].r * 0.86 : WORM_WHIP.reach; if (W.tele.some(c => c.r > 150)) WORM_WHIP.reach = reach;
-    const back = b.a + Math.PI, coil = ez(slam / 0.6), go = clamp((slam - 0.8) / 0.24, 0, 1), rel = ez((slam - 1.1) / 0.4), out = ez((slam - 0.76) / 0.14), th = back - 1.1 * coil + go * TAU * 1.08, a = th + i * (0.62 * (1 - out)) - i * 0.11 * out * (1 - go * 0.6), d = lerp(r * 0.75 + i * r * 0.17, reach * i / 7, out), X = v.x + Math.cos(a) * d, Y = v.y + Math.sin(a) * d, w = coil * (1 - rel); return { x: lerp(q.x, X, w), y: lerp(q.y, Y, w) }; };
-  const down = spk < 0 ? 0 : ez(spk / 0.3) * (1 - ez((spk - 1.35) / 0.3)), L = []; for (let i = 7; i >= 1; i--) L.push(i);
-  if (slam >= 0) L.sort((i, j) => pos(i).y - pos(j).y);   // 尾巴轉到前面時蓋在頭前面
-  const seg = i => { const q = pos(i), f = pos(i - 1), rr = r * (1 - i * 0.08) * (pant >= 0 && (i + pb) % 2 ? 1.07 : 1), wag = spk >= 0 && i > 3 ? Math.sin(spk * 16 - i) * 7 * (i - 3) / 4 * down : limp ? Math.sin(i * 1.35) * 15 * limp : swy * Math.cos(i * 0.9) * 1.6, nx = f.y - q.y, ny = q.x - f.x, l = Math.hypot(nx, ny) || 1, x = q.x + nx / l * wag, y = q.y + ny / l * wag; pxShadow(ctx, x, y + rr * 0.35, rr * 1.08, rr); blit(ctx, wormSeg(dir(f.x - q.x || 1, f.y - q.y), rr, i, fl, b.phase > 2), x, y); };
-  for (const i of L) if (slam < 0 || pos(i).y <= v.y) seg(i);
-  if (slam > 0.78 && slam < 1.1) { const q = pos(7); for (let k = 0; k < 3; k++) Feel.puff(q.x, q.y + 6, 5, 8 + k * 8); }
-  if (slam >= 0.98 && slam < 1.03) for (const k of [0.6, 0.85, 1]) Feel.puff(v.x, v.y, 26, WORM_WHIP.reach * k);
-  const hx = v.x + Math.cos(b.a) * r * 0.3, hy = v.y + r * 0.15, HR = Math.round(r * (0.7 + 0.45 * Math.round(Math.min(1, down * 1.6) * 5) / 5)); if (down > 0.04) blit(ctx, wormHole(HR, 0), hx, hy);
-  if (down < 0.98) { pxShadow(ctx, v.x, v.y + r * 0.35, r * 1.05 * (1 - down * 0.4), r * (1 - down * 0.4)); const open = Math.round((0.3 + Math.sin(W.t * 7) * 0.12 + (b.m || b.phase > 2 ? 0.4 : 0)) * 5) / 5, hang = (pant < 0 ? 0 : (12 - 5 * pb) / CFG.VIEW.worldPx) + limp * 12 - rear * 34, side = limp * 14 + swy * 2.4, ha = b.a + limp * 0.8 + (fall > 2.15 ? Math.sin(fall * 40) * 0.35 : 0); GapFx.head.set(b.id, [v.x - Math.sin(b.a) * side, v.y + (hang - r * 0.95) * CFG.VIEW.tilt - 6]); ctx.save(); if (down) { ctx.beginPath(); ctx.rect(v.x - r * 2, v.y - r * 3, r * 4, r * 3 + hy - v.y); ctx.ellipse(hx, hy, HR * 0.86, HR * 0.86, 0, 0, 7); ctx.clip(); } blit(ctx, wormHead(dir(Math.cos(ha), Math.sin(ha)), r, fl, b.stun > 0 ? (limp > 0.5 ? 0.8 : 0.4) : pant >= 0 ? (pb ? 0.2 : 1) : open, b.phase, b.stun > 0), v.x + Math.cos(b.a) * hang * 0.6 - Math.sin(b.a) * side, v.y + Math.cos(b.a) * side * 0.6 + down * r * 1.5 + hang); ctx.restore(); if (pant >= 0) GapFx.puff(ctx, pant, v.x + Math.cos(b.a) * r * 0.9, v.y + Math.sin(b.a) * r * 0.9, 2.4, Math.cos(b.a) < 0 ? -1 : 1); }
-  if (down > 0.04) { blit(ctx, wormHole(HR, 1), hx, hy);
-    for (let i = 0; i < 7; i++) { const u = mod(W.t * 1.8 + i * 0.37, 1), a = i * 2.4; bluntBit(ctx, hx + Math.cos(a) * HR * (0.8 + 0.4 * u), hy + Math.sin(a) * HR * (0.8 + 0.4 * u), Math.sin(Math.PI * u) * 16, u > 0.7 ? 1 : i % 3 ? 2 : 3, i % 2 ? '#6b5236' : '#40301f', 1, 1); } ctx.globalAlpha = 1; }
-  if (spk > 0.2) for (const c of W.tele) if (c.r < 60 && c.dur - c.t < 0.22 && Math.random() < 0.5) Feel.puff(c.x, c.y, 3, 14);   // 土從牠那邊一路拱過去
-  for (const i of L) if (slam >= 0 && pos(i).y > v.y) seg(i);
-}
-
 // 王的圖一張要 2～9 毫秒：這層開始、還沒開打的時候一幀做一張先放著，王出場才不會頓
 const Warm = {
   kind: null, list: [],
@@ -466,7 +420,7 @@ const Warm = {
     const kind = CFG.FLOORS[Run.floor].boss, r = BOSSES[kind].r;
     if (kind !== this.kind) {
       this.kind = kind; this.list = [];
-      if (kind === 'worm') for (let a = 0; a < 16; a++) { for (let i = 1; i < 8; i++) for (const p3 of [false, true]) this.list.push(() => wormSeg(a, r * (1 - i * 0.08), i, false, p3)); for (const o of [0.2, 0.4, 0.6, 0.8]) for (const p of [1, 2, 3]) this.list.push(() => wormHead(a, r, false, o, p)); }
+      if (kind === 'worm') this.list = wormWarm();
       else for (const fl of [false, true]) for (const p of [1, 2, 3]) for (const a of BROOD_ACTS) this.list.push(() => bossSprite(r, p, fl, a, false));   // 被打閃白的也先做：打的時候才做會頓
     }
     if (this.list.length) this.list.shift()();

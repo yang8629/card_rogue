@@ -54,7 +54,7 @@ const dummiesIn = rm => W.dummies.filter(d => d.room === rm);
 // 跟 e 同一間的（帶電分傷、毒擴散、碎冰波及）：木樁只波及木樁
 const roomFoes = e => (e.dummy ? dummiesIn(e.room) : allEnemies());
 const playerBySlot = s => W.players.find(p => p.slot === s);
-const allEnemies = () => (W.boss && W.boss.hp > 0 && !W.boss.under ? [W.boss] : []).concat(W.enemies.filter(e => !e.dead && !(e.spawnT > 0)));
+const allEnemies = () => (W.boss && W.boss.hp > 0 && !deep(W.boss) ? [W.boss] : []).concat(W.enemies.filter(e => !e.dead && !(e.spawnT > 0)));
 const enemyById = id => (W.boss && W.boss.id === id ? W.boss : W.enemies.find(e => e.id === id) || W.dummies.find(e => e.id === id));
 
 // ---------- 傷害與狀態 ----------
@@ -126,9 +126,9 @@ function hitEnemy(e, base, slot, mods = {}) {
 // 王的暈條：打中漲 v，滿了倒下 CFG.DAZE.down 秒（正在出的招、牠放的紅圈都收掉，整段算破綻）；倒著、鑽在地下不漲
 //   src：c 牌、f 收尾、r 右鍵（smoke 統計用）
 function bossDaze(e, v, slot, src) {
-  if (e !== W.boss || !(v > 0) || e.dead || e.hp <= 0 || e.stun > 0 || e.under) return;
+  if (e !== W.boss || !(v > 0) || e.dead || e.hp <= 0 || e.stun > 0 || deep(e)) return;
   e.dz += v; if (e.dz < e.dzMax) return;
-  const K = CFG.DAZE; Object.assign(e, { dz: 0, dzMax: Math.round(e.dzMax * K.grow), m: null, cd: BOSSES[e.kind].rest[e.phase - 1] });
+  const K = CFG.DAZE; Object.assign(e, { dz: 0, dzMax: Math.round(e.dzMax * K.grow), m: null, under: false, cd: BOSSES[e.kind].rest[e.phase - 1] });
   setStun(e, K.down); W.tele = W.tele.filter(c => c.src != null);
   pushOutOfPillars(e); Object.assign(e, clampTo(fightRoom(), e.x, e.y, e.r)); emitFx({ k: 'bossdown', x: Math.round(e.x), y: Math.round(e.y) });
 }
@@ -1058,7 +1058,7 @@ const scoopTarget = (p, R0) => {
   let best = null, bd = Infinity;
   for (const e of foesOf(p)) {
     const v = W.viewPos(e), d = Math.hypot(v.x - p.x, v.y - p.y) - e.r - p.r;
-    if (e.spawnT > 0 || e.under || d > R0.reach || Math.abs(angDiff(p.aim, Math.atan2(v.y - p.y, v.x - p.x))) > 1.1 || d >= bd) continue;
+    if (e.spawnT > 0 || deep(e) || d > R0.reach || Math.abs(angDiff(p.aim, Math.atan2(v.y - p.y, v.x - p.x))) > 1.1 || d >= bd) continue;
     best = e; bd = d;
   }
   return best;
