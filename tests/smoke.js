@@ -74,7 +74,7 @@ for (let g = 0; g < N; g++) {
     O.sellBoost = (slot, op) => { const ok = sl(slot, op); if (ok) EC.sell++; return ok; };
     O.rest = (slot, op) => { const ok = rs(slot, op); if (ok) FZ[op.v]++; return ok; }; }
   if (args.elite) for (const F of G.CFG.FLOORS) F.elites = [args.elite];
-  G.__build = BUILD ? makeBuild(G, BUILD, COLOR, args) : G.runAuto; if (G.__build.cell) G.__build.cell = CELL;
+  G.__build = BUILD ? makeBuild(G, BUILD, COLOR, Object.assign({}, args, { open: args.open && args.open[g % args.open.length] })) : G.runAuto; if (G.__build.cell) G.__build.cell = CELL;
   G.worldStart(TEAM.map((c, i) => ({ slot: i + 1, name: c, char: c })));
   if (args.duo || args.mono) for (const p of W.players) {   // 開局直接發：--duo 隨便兩色各 2 種、--mono 隨便一色 3 種（那個角色湊得出來的顏色）；原本的牌放備用區，強化插好的留著
     const C = G.vm('CARD_COL'), solo = TEAM.length === 1, sh = L => L.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]), need = args.duo ? 2 : 3, of = c => G.CHARS[p.char].pool.filter(id => C[id] === c && !(solo && G.vm('teamCard')(id)));

@@ -9,8 +9,9 @@ const COLS = ['R', 'B', 'Y'];
 //   mix2（smoke.js --mix2）：混色——左鍵排相鄰不同色（紅藍紅藍…，不成串、不放收尾），其他照 good 排
 //   duo（smoke.js --duo）：雙色——左鍵排剛好兩串、不同色、各 2 種招；mono（--mono）：左鍵排只有一種顏色（哪色都行）。其他照 good 排
 //   tri（smoke.js --tri）：選牌、買牌先湊滿三色各 2 種招（挑能多一種的），湊滿後照 good；怎麼排照 good
+//   open（smoke.js --open=RBY）：開局那次照順序一局選一色（12 局＝每色 4 局），不寫就隨機
 //   one（smoke.js --one）：只用開局有顏色的那一招：三選一、商店有同名的才拿，全部排成一整排，強化都插在上面
-function makeBuild(G, mode, color, { mix: mixed, mix2, one, cell, duo, mono, normb, tri } = {}) {
+function makeBuild(G, mode, color, { mix: mixed, mix2, one, cell, duo, mono, normb, tri, open } = {}) {
   const cellOld = cell === 'old';
   const { Run, RUN_OPS: O } = G, F = {};
   for (const k of ['deckLap', 'canBuy', 'myObj']) F[k] = G.vm(k);
@@ -150,7 +151,7 @@ function makeBuild(G, mode, color, { mix: mixed, mix2, one, cell, duo, mono, nor
     const picks = () => { for (let k = 0; k < 40 && Run.offers[slot].length; k++) {
       const o = Run.offers[slot][0], L = o.list || [];
       let c = 0;
-      if (o.first) { const at = L.findIndex(x => V('CARD_COL')[x.id] === color); O.pick(slot, { n: 0, c: at >= 0 ? at : Math.floor(Math.random() * L.length) }); continue; }   // 開局：隨機選色，不然每個角色每局都選同一色
+      if (o.first) { const at = L.findIndex(x => V('CARD_COL')[x.id] === (open || color)); O.pick(slot, { n: 0, c: at >= 0 ? at : Math.floor(Math.random() * L.length) }); continue; }   // 開局：隨機選色，不然每個角色每局都選同一色
       if (one && o.k === 'card') { O.pick(slot, { n: 0, c: L.findIndex(x => (oneOf(slot) ? x.id === oneOf(slot) : V('CARD_COL')[x.id])) }); continue; }
       if (o.k === 'relic' || (mixed && o.k === 'card')) c = Math.floor(Math.random() * L.length);
       else if (o.k === 'boost' || o.k === 'card') { const vs = L.map(x => barrange(slot, style, withBag(Run.rows[slot], x)).v); const own = o.k === 'card' && color ? L.map(x => V('CARD_COL')[x.id] === color) : null; if (own && own.some(Boolean)) own.forEach((y, i) => { if (!y) vs[i] = -1; }); if (tri && o.k === 'card' && L.some(x => lack(slot, x.id))) L.forEach((x, i) => { if (!lack(slot, x.id)) vs[i] = -1; }); c = vs.indexOf(Math.max(...vs)); }
