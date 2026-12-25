@@ -2,7 +2,7 @@
 //   平靜的房間：電腦把能做的都做掉（runAuto：拿牌、遺物、融合、休息、商店），然後選一個門走（autoDoor：先走沒去過的，都去過就去王房）
 //   一半的機會去打開密室的裂牆
 //   印出：通關幾局、打多久、走過的房間、升到幾級、每人最後的牌組和遺物、每種牌翻到幾次、一招的統計（幾張、紅藍黃、斷招、打完一輪）
-//   node smoke.js [--n=5] [--team=blade,alch,guard] [--elite=lich] [--probe] [--growth] [--build=good|random|rmb] [--mix 招式三選一隨機拿] [--mix2 左鍵排相鄰不同色，不放收尾] [--one 只拿開局那一招的同名牌、強化全插它] [--cell=old 加格台都拿格子] [--react=0.3,0.5] [--miss=0.25]（--build：有湊 build／隨便選，見 build.js；--react：幾秒後才反應；--miss：每個危險有多少機會沒注意到；--elite：每層的精英都換成這一隻，看打不打得過；--growth：每次升級選完印整副牌每秒傷害表）
+//   node smoke.js [--n=5] [--team=blade,alch,guard] [--elite=lich] [--probe] [--growth] [--build=good|random|rmb] [--mix 招式三選一隨機拿] [--mix2 左鍵排相鄰不同色，不放收尾] [--duo 剛好兩串不同色、各 2 招] [--mono 左鍵排只有一種顏色] [--one 只拿開局那一招的同名牌、強化全插它] [--cell=old 加格台都拿格子] [--react=0.3,0.5] [--miss=0.25]（--build：有湊 build／隨便選，見 build.js；--react：幾秒後才反應；--miss：每個危險有多少機會沒注意到；--elite：每層的精英都換成這一隻，看打不打得過；--growth：每次升級選完印整副牌每秒傷害表）
 //   電腦玩家怎麼打在 bot.js、打得怎樣的數字在 bot_stats.js
 'use strict';
 const { loadGame } = require('./load'), { makeBots } = require('./bot'), { makeBuild } = require('./build'), STAT = require('./bot_stats');
@@ -26,7 +26,7 @@ function calm(G, crack, p) {
 
 // 整副牌每秒傷害（跟 value.js 同算法：遊戲的 deckLap）
 const growRec = (G, slot, i) => { const p = G.W.players.find(q => q.slot === slot); if (!p) return; const R = GROW[p.char] = GROW[p.char] || []; (R[i] = R[i] || []).push(G.vm('deckLap')(slot).dps); };
-const FN = { col: { win: {}, all: {} }, len: {}, dmg: {}, mix: {}, row: {}, bst: {}, par: [0, 0], offer: [0, 0], own: [] };   // 同色成串、收尾的統計
+const FN = { col: { win: {}, all: {} }, len: {}, dmg: {}, mix: {}, row: {}, bst: {}, par: [0, 0], offer: [0, 0], own: [], duo: {} };   // 同色成串、收尾的統計
 const G0 = loadGame(); const finSet = G => { if (args.finhp) G.CFG.WAVES.hp = +args.finhp; if (args.finpct != null) for (const F of Object.values(G.vm('FIN_COLS'))) F.pct = [+args.finpct]; }; finSet(G0); const FT = G0.vm('FIN_COLS'), FCOLS = Object.keys(FT), COLOR = args.color ? FCOLS.find(k => k === args.color || FT[k].cn === args.color) : null; if (args.color && !COLOR) throw new Error('--color 只有 ' + FCOLS.map(k => FT[k].cn).join('、'));   // --color=紅：只走這一色（build.js）
    // --finpct=0：比例改成一個數字（0＝不出收尾）
 for (const c of TEAM) if (!G0.CHARS[c]) throw new Error(`--team 沒有這個角色：${c}（有 ${Object.keys(G0.CHARS).join(',')}）`);
@@ -144,6 +144,7 @@ for (let g = 0; g < N; g++) {
     if (lead.room !== lastRoom || Run.floor !== lastFloor) { lastRoom = lead.room; if (Run.floor !== lastFloor) { if (lastFloor === 0) for (const q of W.players) dpsAdd(q.char, 'f2', G.vm('deckLap')(q.slot).dps); route += (route ? '｜' : ''); lastFloor = Run.floor; } route += G.ROOM_KINDS[G.roomOf(lead).kind].mark; }
     if (G.roomCalm(G.roomOf(lead)) && !lead.go && W.players.every(q => q.gone || q.room === lead.room)) calm(G, crack, lead);
     W.players.forEach(p => G.stepPlayer(p, bot(p, DT), DT));
+    for (const p of W.players) { const D = FN.duo[p.char] = FN.duo[p.char] || [0, 0], n = (W.stats[p.slot].fin || {}).n || 0; if (n > (p.finSeen || 0) && G.vm('duoRow')(G.vm('deckOf')(p.slot))) { D[0] += n - (p.finSeen || 0); } p.finSeen = n; if (p.cstat && p.lapSeen !== p.cstat.laps) { p.lapSeen = p.cstat.laps; D[1] += G.vm('duoRow')(G.vm('deckOf')(p.slot)) ? 1 : 0; } }
     W.__chainSync();
     for (const c of W.tele) if (c.r === 115 && !TELE0[c.id]) { TELE0[c.id] = {}; for (const q of W.players) TELE0[c.id][q.slot] = Math.round(Math.hypot(c.x - q.x, c.y - q.y)); }   // 鑽地的圈出現那一刻人在哪
     for (const p of W.players) {   // 換房間：記上一間打完幾輪
@@ -170,6 +171,7 @@ for (let g = 0; g < N; g++) {
     for (const t of w ? ['all', 'win'] : ['all']) { const C = FN.col[t][p.char] = FN.col[t][p.char] || {}; C[k] = (C[k] || 0) + 1; }
     { const n = new Set(G.vm('deckOf')(p.slot).map(x => G.vm('CARD_COL')[x.id]).filter(Boolean)).size, M = FN.mix[p.char] = FN.mix[p.char] || [0, 0, 0, 0]; M[n]++; const L = Run.rows[p.slot].left, b = L.filter(c => c.k === 'b').length; FN.row[p.char] = (FN.row[p.char] || 0) + L.length - b; FN.bst[p.char] = (FN.bst[p.char] || 0) + b; }   // 結束時左鍵排有幾種顏色
     (FN.len[p.char] = FN.len[p.char] || []).push(r ? r.c + r.n : '0'); for (const x of [...FCOLS, 'n', 'tox']) D[x] = (D[x] || 0) + (f[x] || 0); D.all += W.stats[p.slot].dmg;
+    { const U = D.duo = D.duo || { v: 0, tox: 0, by: {}, row: [0, 0] }; U.v += f.duo || 0; U.tox += f.duotox || 0; for (const k in f.duos || {}) { const q = U.by[k] = U.by[k] || [0, 0]; q[0] += f.duos[k][0]; q[1] += f.duos[k][1]; } if (G.vm('duoRow')(G.vm('deckOf')(p.slot))) { U.row[0]++; if (w) U.row[1]++; } }
   }
   if (W.result && W.result.win) wins++;
   else if (W.boss) bossLeft.push(Math.round(100 * W.boss.hp / W.boss.maxhp) + '%');
@@ -209,6 +211,8 @@ console.log(`隊伍：${TEAM.join('＋')}，${N} 局：通關 ${wins}；平均 $
   if (FN.par[1]) console.log(`守墓騎士黃的收尾：擋到 ${FN.par[0]}／總共 ${FN.par[1]} 次`);
   const NM = Object.assign({ 無: '沒有串' }, Object.fromEntries(FCOLS.map(k => [k, FT[k].cn + FT[k].name]))), sh = C => Object.entries(C || {}).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${NM[k]} ${n}`).join('、') || '－';
   for (const [ch, D] of Object.entries(FN.dmg)) { const s = FCOLS.reduce((a, k) => a + D[k], 0); console.log(`收尾（${ch}）：佔全部傷害 ${(100 * s / Math.max(1, D.all)).toFixed(1)}%（每局 ${FCOLS.map(k => `${NM[k]} ${(D[k] / N).toFixed(0)}`).join('、')}${D.tox ? `；加的毒照引爆算每局 ${(D.tox / N).toFixed(0)}＝再多 ${(100 * D.tox / Math.max(1, D.all)).toFixed(1)}%` : ''}；出 ${(D.n / N).toFixed(0)} 次、每次平均 ${(s / Math.max(1, D.n)).toFixed(0)}）；最後最長的串 ${FN.len[ch].join(' ')}；主色 全部局：${sh(FN.col.all[ch])}｜贏的局：${sh(FN.col.win[ch])}`); }
+  for (const [ch, D] of Object.entries(FN.dmg)) { const U = D.duo, N1 = Object.values(U.by).reduce((a, q) => a + q[0], 0), cn = k => FT[k[0]].cn + '→' + FT[k[1]].cn;
+    console.log(`雙色收尾（${ch}）：帶前一色 ${(N1 / N).toFixed(1)} 次／局、佔收尾 ${(100 * N1 / Math.max(1, D.n)).toFixed(0)}%；排成雙色的時候 ${(FN.duo[ch][1] / N).toFixed(0)} 輪／局、放 ${(FN.duo[ch][0] / N).toFixed(0)} 個收尾；六種接法（次數/真的有動作）${['RB', 'RY', 'BR', 'BY', 'YR', 'YB'].map(k => `${cn(k)} ${(U.by[k] || [0, 0]).join('/')}`).join('、')}；多的那一記佔傷害 ${(100 * U.v / Math.max(1, D.all)).toFixed(1)}%${U.tox ? `（毒照引爆算再多 ${(100 * U.tox / Math.max(1, D.all)).toFixed(1)}%）` : ''}；最後排成雙色 ${U.row[0]} 局、其中贏 ${U.row[1]}`); }
   for (const [ch, M] of Object.entries(FN.mix)) { const L = FN.len[ch].map(x => +x.replace(/\D/g, '') || 0); console.log(`顏色（${ch}）：結束時左鍵排 1 色 ${M[1]} 局、2 色 ${M[2]}、3 色 ${M[3]}${M[0] ? `、沒有顏色 ${M[0]}` : ''}；左鍵排平均 ${(FN.row[ch] / L.length).toFixed(1)} 招、${(FN.bst[ch] / L.length).toFixed(1)} 張強化；最長串平均 ${(L.reduce((a, b) => a + b, 0) / L.length).toFixed(1)} 張`); }
   if (COLOR) console.log(`只走${FT[COLOR].cn}（每局：三選一幾次／有${FT[COLOR].cn}牌幾次／拿${FT[COLOR].cn}幾張／最後場上${FT[COLOR].cn}幾張／備用區幾張／到第幾層／有沒有串）：${FN.own.map(x => x.join('/')).join('  ')}`);
   console.log(`招式三選一：拿了 ${FN.offer[0]}／${FN.offer[1]} 次`);

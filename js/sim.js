@@ -75,9 +75,9 @@ function hitEnemy(e, base, slot, mods = {}) {
   }
   const str = P && P.str > 0 && !mods.noStr ? P.str : 0;
   const vul = e.vuln > 0 ? S.vuln.mul : 1, open = e.open > 0 ? ENEMIES[e.type].openMul : 1;   // open：巨角甲蟲撞牆殼打開
-  const gap = base > 0 && !mods.shared ? critGap(e, slot, mods.grp) : null, crit = gap ? CFG.CRIT.mul : 1;   // 波及（帶電分出去、碎冰）不算「被打到那一下」
+  const gap = base > 0 && !mods.shared && !mods.duo ? critGap(e, slot, mods.grp) : null, crit = gap ? CFG.CRIT.mul : 1;   // 波及（帶電分出去、碎冰）不算「被打到那一下」
   const T = ENEMIES[e.type], ball = curled(e), fresh = !!slot && !mods.shared && (!mods.grp || mods.grp !== e.lastGrp);   // fresh：黃的一組、波及不重複算（刺甲蟲反彈）
-  const dmg = (base + str * S.str.per) * vul * open * crit * (ball ? T.curlMul : 1);
+  const dmg = mods.duo ? base : (base + str * S.str.per) * vul * open * crit * (ball ? T.curlMul : 1);   // 雙色多的那一記：前一個收尾已經乘過易傷、爆擊了，不再乘一次
   let lost = dmg;
   if (dmg > 0) {
     const arm0 = e.armor || 0; lost = wearDown(e, dmg, mods.stun || mods.kb || mods.wallStun || mods.breakShield);
@@ -577,7 +577,7 @@ const ACT_APPLY = {
   hit(p, m) {
     const def = moveDef(p, m.key);
     if (!def || !Array.isArray(m.ids)) return;
-    const a = +m.a || 0, sp = def.fin && Array.isArray(m.o) ? { x: +m.o[0] || 0, y: +m.o[1] || 0 } : p, o = dist(sp, p) < 900 ? sp : p;   // 收尾打在這串最後一下打中的地方
+    const a = +m.a || 0, sp = (def.fin || def.duo) && Array.isArray(m.o) ? { x: +m.o[0] || 0, y: +m.o[1] || 0 } : p, o = dist(sp, p) < 900 ? sp : p;   // 收尾打在這串最後一下打中的地方
     // 突進斬從背後看是從起點砍過來的：骷髏盾兵照起點判斷擋不擋
     const from = def.dist && !def.push && !def.spot ? { x: p.x - Math.cos(a) * def.dist, y: p.y - Math.sin(a) * def.dist } : p;
     const main = !/\.[pq]/.test(m.key), got = m.ids.slice(0, 30).map(enemyById).filter(e => e && dist(e, o) <= (def.range || def.dist || 100) + e.r + 160);   // 太遠的不算（隊友畫面和房主差太多）
@@ -591,6 +591,8 @@ const ACT_APPLY = {
       most = Math.max(most, all); pois = Math.max(pois, k);
       if (def.fin && v) finStat(p.slot, def.fin, v);
       if (def.fin && k) finStat(p.slot, 'tox', all - v);   // 收尾加的毒，照引爆每層算
+      if (def.fin) duoNote(p, String(m.key), def, v, k);
+      if (def.duo && v) finStat(p.slot, 'duo', v); if (def.duo && k) finStat(p.slot, 'duotox', all - v);
       if (def.wallDmg && e === W.boss) slamHit(e, def.wallDmg, 0, p.slot);
     }
     if (String(m.key).startsWith('rmb') && def.reap && got.some(e => e.dead)) { p.cd = 0; emitFx({ k: 'reap', s: p.slot, x: Math.round(p.x), y: Math.round(p.y) }); }
@@ -598,6 +600,7 @@ const ACT_APPLY = {
     runBoost(def, 'host', { p, def, key: String(m.key), got });
     if (!def.fin) finGain(p, +m.f || 0, most, pois, p.armor - arm);
   },
+  duo: (p, m) => duoApply(p, m),   // 雙色收尾（finish.js）
   // 整招（強化的再一次、裂地）打完才擊退（hits：[[怪, 代號, 方向]]）
   kb(p, m) {
     if (!Array.isArray(m.hits)) return;
@@ -668,7 +671,7 @@ const ACT_APPLY = {
   play(p, m) {
     const x = KEY_RE.exec(String(m.key)), c = x && findCard(p.slot, +x[1]);
     if (c && CARDS[c.id]) { const P = W.stats[p.slot].played; P[c.id] = (P[c.id] || 0) + 1; }
-    const d = moveDef(p, String(m.key)); if (d && d.fin) finStat(p.slot, d.fin);
+    const d = moveDef(p, String(m.key)); if (d && d.fin) { finStat(p.slot, d.fin); duoNote(p, String(m.key), d); }
     if (d) runFx(d, 'played', { p, def: d });
     runBoost(d, 'played', { p, def: d, c: x ? x[1] : guardId(String(m.key)) });
   },
@@ -823,7 +826,7 @@ function stepPlayer(p, inp, dt) {
   p.bufR = inp.rmb ? B : Math.max(0, (p.bufR || 0) - dt);
   p.bufD = inp.dash ? B : Math.max(0, (p.bufD || 0) - dt);
   p.bufC = dashing && p.dashT <= 0 ? B : Math.max(0, (p.bufC || 0) - dt);   // 追身（特性）：衝完自動出牌組裡有追身的牌
-  if (p.down || p.gone) { p.vx = p.vy = p.kx = p.ky = 0; p.act = null; p.later = []; p.finQ = []; p.dashing = 0; finDrop(p, '倒地'); return; }
+  if (p.down || p.gone) { p.vx = p.vy = p.kx = p.ky = 0; p.act = null; p.later = []; p.finQ = []; p.dashing = 0; finDrop(p, '倒地'); duoClear(p); return; }
   // 停手夠久，下一張回到第一張（連擊這類存起來的不歸零）；一招還在出不算停手
   p.idle = p.act ? 0 : (p.idle || 0) + dt;
   if (p.idle >= CFG.DECK.reset && (p.pile.length || p.pileRev)) resetPile(p, '停太久');
@@ -953,7 +956,8 @@ function startCard(p) {
   if (!nx || !nx.card) return;
   p.idle = 0;
   const cd = ((moveDef(p, nx.key) || {}).cd || 0) + (p.owe || 0), stop = stopAfter(nx), pay = stop > 0;
-  p.owe = pay ? 0 : cd; p.lcd = p.lcdMax = pay ? stop + cd : 0; p.lcdWhy = nx.last ? 'lap' : cd > 0 ? 'cd' : 'gap'; p.cardF = finCard(p, nx.card.u);
+  p.owe = pay ? 0 : cd; p.lcd = p.lcdMax = pay ? stop + cd : 0; p.lcdWhy = nx.last ? 'lap' : cd > 0 ? 'cd' : 'gap'; p.cardF = finCard(p, nx.card.u, nx.lap);
+  if (nx.lap !== p.finLap) { p.finLap = nx.lap; p.finPrev = ''; }   // 換一輪：雙色收尾重新算
   const C = p.cstat; C.combos++; C.cards++; if (nx.last) C.laps++;
   startBeat(p, nx.key);
 }
@@ -1007,8 +1011,9 @@ function fireBeat(p, act) {
   const at = act.o, ids = cardHit(p, key, def, a, !def.fin, ev.cb, hitMore(def, act.f, at), at);
   finMark(p, act, def, a, ids);
   fireRest(p, key, def, a, ids, act.f, at);
+  if (def.fin) finDone(p, act.due, def, ids, at);
 }
-const hitMore = (def, f, o) => (def.bk || f || (def.fin && o) ? Object.assign({}, def.bk ? { nk: 1 } : null, f ? { f } : null, def.fin && o ? { o: [Math.round(o.x), Math.round(o.y)] } : null) : null);   // f 算在第幾次的串裡、o 收尾打在哪
+const hitMore = (def, f, o) => (def.bk || f || ((def.fin || def.duo) && o) ? Object.assign({}, def.bk ? { nk: 1 } : null, f ? { f } : null, (def.fin || def.duo) && o ? { o: [Math.round(o.x), Math.round(o.y)] } : null) : null);   // f 算在第幾次的串裡、o 收尾打在哪
 // 主刀打完：強化、後面那幾段。o：從別的地方打（藍衝的起點）
 function fireRest(p, key, def, a, ids, f, o) {
   const at = o || p, mv = def.bk ? { key, a, x: Math.round(at.x), y: Math.round(at.y), ids: new Set() } : null;   // 整招打中誰（boostEnd）
@@ -1164,6 +1169,8 @@ function stepAct(p, dt) {
       if (ids.length && !act.back) p.recast = { t: act.def.back, x: act.x0, y: act.y0, rm: p.room };
     }
     if (act.kind === 'finrush') finRushEnd(p, act);
+    if (act.kind === 'finduo') finGo(p, act.due, act.key, act.def);
+    if (act.kind === 'finwait') finBack(p, act.key, act.def, act.origin);
     if (act.kind === 'ram' && act.def.roar) report(p, { k: 'roar' });
     if (act.kind === 'leap') report(p, { k: 'quake', key: act.key, x: Math.round(p.x), y: Math.round(p.y) });
     if (act.kind === 'roll') { p.rollT = act.def.keep; p.rollN = +((/#(\d)/.exec(act.key) || [])[1] || 0); }
@@ -1180,7 +1187,9 @@ function stepLater(p, dt) {
     if (L.end) { boostEnd(p, L.end); continue; }
     const def = moveDef(p, L.key);
     if (!def) continue;
-    boostHit(p, L.key, def, L.a, cardHit(p, L.key, def, L.a, false, 0, hitMore(def, L.f, L.o), L.o), L.mv, L.o);
+    if (L.on != null) { const e = enemyById(L.on); if (e) { const v = W.viewPos(e); L.o = finAt(p, { x: v.x, y: v.y }); } }
+    const ids = cardHit(p, L.key, def, L.a, false, 0, hitMore(def, L.f, L.o), L.o); boostHit(p, L.key, def, L.a, ids, L.mv, L.o);
+    if (def.duo && ids.length) emitLocal({ k: 'finduohit', s: p.slot, x: Math.round(L.o.x), y: Math.round(L.o.y), n: def.len });
     if (!L.q) emitLocal({ k: 'act', s: p.slot, key: L.key, a: +L.a.toFixed(2), x: Math.round((L.o || p).x), y: Math.round((L.o || p).y), col: 0 });
   }
   p.later = p.later.filter(L => !L.done);

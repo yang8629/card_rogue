@@ -165,7 +165,7 @@ const Fx = {
   banner(text, sub, line, life = 2, room = false) { this.banners.push({ text, sub, line, life, max: life, room }); if (this.banners.length > 3) this.banners.shift(); },
   add(ev) { safe(null, () => this.play(ev)); },   // 特效出錯不能讓模擬那一步斷在一半
   play(ev) {
-    if (!fxHere(ev)) return;
+    if (!fxHere(ev) || (ev.k === 'finduo' && ev.s === Net.mySlot && !ev.local)) return;   // finduo：自己的已經馬上畫了，房主轉回來的不再演
     for (const q of [FinUI, FinFx, Notice]) safe(null, () => q.add(ev));
     if (typeof Sfx !== 'undefined') Sfx.event(ev);
     const me = Net.mySlot, pl = s => playerBySlot(s);

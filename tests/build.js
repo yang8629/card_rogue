@@ -7,8 +7,9 @@ const COLS = ['R', 'B', 'Y'];
 //   color（smoke.js --color=紅|藍|黃）：招式三選一有那色就拿那色、最長那串要是那色（分數 ×3，只有 1 張時 ×1.5），其他照分數
 //   mixed（smoke.js --mix）：招式三選一隨機拿一張，不看顏色；其他照 mode 排
 //   mix2（smoke.js --mix2）：混色——左鍵排相鄰不同色（紅藍紅藍…，不成串、不放收尾），其他照 good 排
+//   duo（smoke.js --duo）：雙色——左鍵排剛好兩串、不同色、各 2 種招；mono（--mono）：左鍵排只有一種顏色（哪色都行）。其他照 good 排
 //   one（smoke.js --one）：只用開局有顏色的那一招：三選一、商店有同名的才拿，全部排成一整排，強化都插在上面
-function makeBuild(G, mode, color, { mix: mixed, mix2, one, cell } = {}) {
+function makeBuild(G, mode, color, { mix: mixed, mix2, one, cell, duo, mono } = {}) {
   const cellOld = cell === 'old';
   const { Run, RUN_OPS: O } = G, F = {};
   for (const k of ['deckLap', 'canBuy', 'myObj']) F[k] = G.vm(k);
@@ -48,12 +49,12 @@ function makeBuild(G, mode, color, { mix: mixed, mix2, one, cell } = {}) {
   }
   // 打 4 隻：要打的那隻在前面 60，另外 3 隻離牠 55、平均分開；轉 8 個方向取平均，這一下打到幾隻（照遊戲的形狀判定）
   const SIM = V('SHAPE_SIM'), PACK = { d: 60, gap: 55, r: 14 }, HITS = new Map();
-  function hitsOf(x, d) {
+  function hitsOf(x, d, near = 0) {   // near：旁邊的先拉近幾格（雙色前黃）
     if (x.one) return 1;
     const sh = x.shape || d.shape, D = x.shape ? x : Object.assign({}, x, { shape: sh }), R = x.range, onIt = sh === 'lob' || (d.fin && !d.self && (!d.rush || d.leap));   // 瓶子、收尾的砸和掃：圓心就在要打的那隻身上
-    const k = [sh, R, x.r, x.arc, x.width, x.reach, x.dirs && x.dirs.join(), onIt].join('|'); if (HITS.has(k)) return HITS.get(k);
-    const at = onIt ? 0 : sh === 'circle' ? D.reach || 0 : PACK.d, p = { x: 0, y: 0, r: 16 }; let n = 0;
-    for (let t = 0; t < 8; t++) for (let i = 0; i < 4; i++) { const a = (t / 8 + i) / 3 * Math.PI * 2, o = i === 3 ? { x: at, y: 0 } : { x: at + Math.cos(a) * PACK.gap, y: Math.sin(a) * PACK.gap }; if (sh === 'lob' ? Math.hypot(o.x, o.y) < (x.r || 50) + PACK.r : SIM[sh].inside(p, D, 0, o, PACK.r)) n++; }
+    const k = [sh, R, x.r, x.arc, x.width, x.reach, x.dirs && x.dirs.join(), onIt, near].join('|'); if (HITS.has(k)) return HITS.get(k);
+    const at = onIt ? 0 : sh === 'circle' ? D.reach || 0 : PACK.d, p = { x: 0, y: 0, r: 16 }, GAP = Math.max(28, PACK.gap - near); let n = 0;
+    for (let t = 0; t < 8; t++) for (let i = 0; i < 4; i++) { const a = (t / 8 + i) / 3 * Math.PI * 2, o = i === 3 ? { x: at, y: 0 } : { x: at + Math.cos(a) * GAP, y: Math.sin(a) * GAP }; if (sh === 'lob' ? Math.hypot(o.x, o.y) < (x.r || 50) + PACK.r : SIM[sh].inside(p, D, 0, o, PACK.r)) n++; }
     HITS.set(k, Math.max(1, n / 8)); return HITS.get(k);
   }
   // 單體和打 4 隻的數字差很多：各自除以開局牌組的分數再各算一半（最後乘回開局的單體，單位跟右鍵每秒一樣）
@@ -61,10 +62,16 @@ function makeBuild(G, mode, color, { mix: mixed, mix2, one, cell } = {}) {
   const colMul = slot => { if (!color) return 1; const L = V('finChains')(V('deckOf')(slot)), n = c => Math.max(0, ...L.filter(r => r.c === c).map(r => r.n)), me = n(color); return me < 1 || COLS.some(c => c !== color && n(c) > me) ? 1 : me > 1 ? 3 : 1.5; };
   // 混色：相鄰（基本牌不算）每多一張同色 ×0.1；整排只有一色 ×0.5
   const mixMul = slot => { if (!mix2) return 1; const L = V('finChains')(V('deckOf')(slot)); return 0.1 ** L.reduce((a, r) => a + r.us.length - 1, 0) * (new Set(L.map(r => r.c)).size > 1 ? 1 : 0.5); };
+  // 雙色：湊得出剛好 2＋2 之前，越接近分數越高；單色：每多一種顏色 ×0.1
+  const duoMul = slot => {
+    const L = V('finChains')(V('deckOf')(slot)); if (mono) return 0.1 ** Math.max(0, new Set(L.map(r => r.c)).size - 1); if (!duo) return 1;
+    const R = L.filter(r => r.n >= 2), ok = R.length === 2 && L.length === 2 && R[0].c !== R[1].c && R.every(r => r.n === 2);
+    return ok ? 1 : 0.02 * (1 + new Set(R.map(r => r.c)).size * 3 + new Set(L.map(r => r.c)).size) / (1 + Math.max(0, L.length - 2));
+  };
   function bscore(slot, rows, style) {
     base(slot);
     const real = Run.rows[slot]; Run.rows[slot] = rows; V('syncDeck')(slot);
-    try { const lap = F.deckLap(slot, hitsOf), v = mix(slot, lap) + (style === 'rmb' ? 8 : 1) * rmbEst(slot); return (style === 'good' ? feed(slot, v, lap) : v) * colMul(slot) * mixMul(slot); } finally { Run.rows[slot] = real; V('syncDeck')(slot); }
+    try { const lap = F.deckLap(slot, hitsOf), v = mix(slot, lap) + (style === 'rmb' ? 8 : 1) * rmbEst(slot); return (style === 'good' ? feed(slot, v, lap) : v) * colMul(slot) * mixMul(slot) * duoMul(slot); } finally { Run.rows[slot] = real; V('syncDeck')(slot); }
   }
   function bops(rw) {
     const ops = [], all = ROWZ.flatMap(z => rw[z]);
@@ -92,6 +99,15 @@ function makeBuild(G, mode, color, { mix: mixed, mix2, one, cell } = {}) {
       // 這色最好的 2～4 張，最好的放最後（強化插在最後一張，收尾也吃到）
       const one = run.map(g => ({ g, v: bscore(slot, Object.assign({}, rw, { left: [g.m] }), style) })).sort((x, y) => y.v - x.v).map(x => x.g), loose = join(G0).filter(isB);
       for (const n of [2, 3, 4]) { if (one.length < n) break; const L = one.slice(0, n).map(g => g.m).reverse(), at = new Set(L); starts.push(Object.assign({}, rw, { left: [...L, ...loose.slice(0, G.CFG.BOOST.eat)], bag: rw.bag.filter(x => !at.has(x)).concat(G0.map(g => g.m).filter(m => !at.has(m)), loose.slice(G.CFG.BOOST.eat)) })); }
+    }
+    // 雙色：每兩色各拿最好的 2 種，兩種順序都試（強化插在每串最後一張）
+    if (duo) {
+      const ms = G0.map(g => g.m).concat(pool), loose = finL(G0).filter(isB), one = {};
+      const best = c => one[c] || (one[c] = ms.filter(m => col[m.id] === c).map(m => ({ m, v: bscore(slot, Object.assign({}, rw, { left: [m] }), style) })).sort((x, y) => y.v - x.v).map(x => x.m).filter((m, i, A) => A.findIndex(q => q.id === m.id) === i).slice(0, 2).reverse());
+      for (const a of COLS) for (const b of COLS) if (a !== b && best(a).length === 2 && best(b).length === 2) {
+        const e = G.CFG.BOOST.eat, L = [...best(a), ...loose.slice(0, e), ...best(b), ...loose.slice(e, e * 2)], S = new Set(L);
+        starts.push(Object.assign({}, rw, { left: L, bag: rw.bag.filter(x => !S.has(x)).concat(G0.map(g => g.m).filter(m => !S.has(m)), loose.slice(e * 2)) }));
+      }
     }
     // 混色：兩色、三色輪流排（各拿最好的 1～3 張；強化先拿下來，再慢慢插）
     if (mix2) {

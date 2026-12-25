@@ -980,6 +980,49 @@ const UP_TESTS = {
       const w = lap('digger', 'spade spade', { each: (S, p, i, c) => { if (c === 2 && !p.recast && !p.hh) { p.hh = 1; S.G.vm('grabFoe')(p, S.G.vm('rmbDef')(p), S.W.enemies[0], 'rmb'); } } }); ok('收尾：掘墓人紅，鏟上的怪砸下去', !w.p.recast && !w.S.W.enemies[0].held && up(w) > 0);
       const y = lap('digger', 'stomp stomp', { es: [[650, 500], [560, 500]] }); ok('收尾：掘墓人黃，身邊的往外推', y.es[0].x > 690 && y.es[1].x < 520, y.es.map(e => e.x | 0).join()); }
   }
+  // 雙色收尾：同一輪前一串的收尾放完了，下一串的收尾多帶前一色的動作（CFG.FINISH.duo）。怪不會動、不會死；按住左鍵打 laps 輪
+  { const U = F.duo, C2 = { blade: { R: 'zap upper', B: 'swat pounce', Y: 'toss whirl' }, great: { R: 'allin heavy', B: 'gload gchase', Y: 'gspin maul' }, alch: { R: 'primer signal', B: 'chaseknife knife', Y: 'fog bigvial' }, guard: { R: 'wall crush', B: 'shove charge', Y: 'maul call' }, gunner: { R: 'aimshot volley', B: 'backshot pinshot', Y: 'scatter icicle' }, medic: { R: 'smite judge', B: 'loadstaff clamp', Y: 'scan sanct' }, digger: { R: 'spade dspade', B: 'dirt trench', Y: 'stomp pitline' } };
+    const FAR = ch => ch === 'alch' || ch === 'gunner', T = 1 / 60;
+    const duo = (ch, s, o = {}) => {
+      const S = arena(o.net ? ['blade', ch] : [ch]), { G, W, Run } = S, p = W.players[o.net ? 1 : 0], ev = [], act = [], A0 = G.vm('applyAct'), X = FAR(ch) ? 780 : 680, hits = [];
+      Run.rows[p.slot].left = row(G, s); G.vm('syncDeck')(p.slot); if (o.net) W.players[0].x = 200; Object.assign(p, { x: 600, y: 500 });
+      const es = (o.es || [[X, 500], [X + 30, 590]]).map(([x, y]) => Object.assign(foe(G, x, y), { stun: 99 }));
+      let i = 0, prev = ''; const finP = []; W.report = (q, m) => { if (m.k === 'play' && m.key[0] === 'f') act.push({ i, key: m.key }); const b = es.map(dmgOf), q0 = es.map(e => e.poison || 0); A0(q, o.net ? JSON.parse(J(m)) : m); if (m.k === 'hit') hits.push({ i, key: m.key, d: Math.max(...es.map((e, j) => dmgOf(e) - b[j])), all: es.map((e, j) => dmgOf(e) - b[j]), k: Math.max(...es.map((e, j) => (e.poison || 0) - q0[j])) }); };
+      W.onLocalFx = e => { if (/^fin(duo|duohit)$/.test(e.k)) ev.push(Object.assign({ i, at: es.map(q => [q.x, q.y]) }, e)); };
+      const N = Run.decks[p.slot].length, pos = [];
+      for (; i < (o.sec || 14) * 60; i++) { const lap = p.cstat.cards >= N * (o.laps || 1); if (!o.free && act.length < 2 * (o.laps || 1) && !ev.some(e => e.k === 'finduo' && e.i > i - 40) && !(p.act && p.act.def && p.act.def.fin) && !(p.act && /^fin/.test(p.act.kind))) {   // 收尾以外的時候怪釘在打得到的地方；前藍的近身：第二個收尾要放之前把牠放遠
+          const wait = act.length === 1 && o.away && (p.finQ || []).some(q => q.t != null), far = wait ? o.away : o.near || (FAR(ch) ? 180 : 55); es.forEach((e, j) => { if (!e.held && (j < 2 || o.es)) Object.assign(e, { x: p.x + far + (j ? (o.es ? o.es[j][0] - o.es[0][0] : 30) : 0), y: p.y + (j ? (o.es ? o.es[j][1] - o.es[0][1] : 90) : 0), kx: 0, ky: 0 }); }); }
+        G.stepPlayer(p, Object.assign({ mx: 0, my: 0, lmb: !lap, lmbP: !lap, aim: 0, ax: es[0].x, ay: es[0].y }, o.inp && o.inp(p, i, act)), T); p.inv = 9; G.worldUpdate(T); es.forEach(e => { e.stun = 99; }); pos.push([p.x, p.y, p.dInv > 0]); if (p.finPrev !== prev) finP.push(prev = p.finPrev); if (o.each) o.each(S, p, i, act); if (lap && !p.act && !(p.finQ || []).length && !p.later.length && (p.lcd || 0) <= 0 && !o.full) break; }
+      return { S, p, es, ev, act, hits, pos, finP, st: W.stats[p.slot].fin || {} };
+    };
+    const bad = { R: [], B: [], Y: [], n: [] };
+    for (const ch of Object.keys(C2)) for (const a of 'RBY') for (const b of 'RBY') { if (a === b) continue;
+      const v = duo(ch, `${C2[ch][a]} ${C2[ch][b]}`, a === 'B' && !FAR(ch) ? { away: 150 } : ch === 'alch' && b === 'B' ? { near: 55 } : {}), E = v.ev.filter(e => e.k === 'finduo'), who = `${ch}${a}${b}`; if (v.act.length !== 2) { bad.n.push(`${who}:${v.act.length}`); continue; }
+      const e = E[0], id = v.act[0].key.split('@')[1]; if (ch === 'digger' && a === 'B') { if (E.length || J(v.st.duos[a + b]) !== '[1,0]') bad.B.push(who + ':鏟著還衝'); continue; }   // 掘墓人的藍把牠鏟在手上，已經在身邊，不用衝
+      if (E.length !== 1 || e.c !== a) { bad[a].push(`${who}:${J(E.map(x => x.c))}`); continue; }
+      if (a === 'R') { const h = v.hits.find(q => q.key[0] === 'd'), F1 = v.hits.filter(q => q.key.split(/[.~%#]/)[0] === `f${v.act[0].key.slice(1).split('@')[0]}@${id.match(/\d+/)[0]}`), want = ch === 'alch' ? Math.round(Math.max(...F1.map(q => q.k)) * U.part) : Math.round(Math.max(...F1.map(q => q.d)) * U.part), got = h && (ch === 'alch' ? h.k : h.d); if (!h || Math.abs(got - want) > 1 || !(want > 0) || h.i - e.i < U.at * 60 - 1 || !v.ev.some(x => x.k === 'finduohit')) bad.R.push(`${who}:${h ? `${got}/${want} 隔${h.i - e.i}` : '沒砸'}`); }
+      if (a === 'B') { const go = Math.hypot(e.x1 - e.x, e.y1 - e.y), end = v.pos[e.i + 9], on = v.pos.slice(e.i + 1, e.i + 7).every(q => q[2]); if (FAR(ch) ? !(e.hop && Math.abs(go - U.hop) < 2 && e.x1 < e.x) : e.hop || go > U.rush + 1) bad.B.push(`${who}:走${Math.round(go)}`); if (!on) bad.B.push(who + ':沒無敵'); }
+      if (a === 'Y') { if (!e.ids.includes(v.es[1].id) || e.ids.length > 1) bad.Y.push(`${who}:${e.ids}`); }
+    }
+    ok('雙色：七個角色六種接法都放得出兩個收尾', !bad.n.length, bad.n.join(' '));
+    ok('雙色前紅：0.15 秒後再砸，＝前一個收尾最痛那隻的 40%（祕術師再上 40% 的毒）', !bad.R.length, bad.R.join(' '));
+    ok('雙色前藍：近身衝過去、遠程往後跳 70，路上無敵', !bad.B.length, bad.B.join(' '));
+    ok('雙色前黃：拉的是旁邊那隻，不是要打的', !bad.Y.length, bad.Y.join(' '));
+    { const v = duo('blade', 'swat pounce zap upper', { es: [[680, 500]], away: 150 }), e = v.ev[0]; ok('雙色前藍：停在牠前面 60', e && Math.abs(e.at[0][0] - e.x1 - U.stop) < 3 && v.hits.some(h => h.key === v.act[1].key && h.d > 0), e && `${Math.round(v.es[0].x)} ${e.x1}`); }
+    { const v = duo('great', 'gspin maul allin heavy', { es: [[680, 500], [680, 640], [560, 420]], each: (S, p, i, act) => { S.W.enemies[2].armor = 50; } }), e = v.ev[0], m = v.es.map((q, j) => Math.hypot(q.x - e.at[j][0], q.y - e.at[j][1])); ok('雙色前黃：拉近 70，有甲的不動', e.ids.join() === String(v.es[1].id) && Math.abs(m[1] - U.pull) < 8 && m[2] < 3, m.map(Math.round).join()); }
+    { const G = duo('blade', 'zap upper swat pounce', { net: 1 }), L = duo('blade', 'zap upper swat pounce'), d = v => v.hits.filter(h => h.key[0] === 'd').map(h => Math.round(h.d)); ok('雙色：隊友放的，房主算出一樣的傷害', d(G).length === 1 && d(G).join() === d(L).join(), `${d(G)} / ${d(L)}`);
+      ok('雙色：統計記次數和傷害，不算進收尾次數', L.st.n === 2 && J(L.st.duos) === J({ RB: [1, 1] }) && Math.round(L.st.duo) === d(L)[0], J(L.st));
+      const y = duo('medic', 'scan sanct smite judge', { net: 1 }); ok('雙色：隊友的前黃，房主拉得動', y.ev[0] && Math.hypot(y.es[1].x - y.ev[0].at[1][0], y.es[1].y - y.ev[0].at[1][1]) > 20, y.ev[0] && J([y.ev[0].at[1], y.es[1].x | 0, y.es[1].y | 0])); }
+    { const v = duo('blade', 'zap upper swat pounce'), h = v.hits.find(q => q.key[0] === 'd'), e = v.ev[0], back = v.pos[v.pos.length - 1], o = v.pos[v.act[1].i]; ok('雙色：竊影者紅接藍，砸完才跳回原位', Math.abs(v.pos[h.i][0] - o[0]) > 60 && Math.abs(back[0] - o[0]) < 25, [o[0], v.pos[h.i][0], back[0]].map(Math.round).join()); }
+    const n = v => v.ev.filter(e => e.k === 'finduo').map(e => e.c).join('');
+    ok('雙色：中間夾基本牌、湊不成串的照樣算', n(duo('blade', 'zap upper dagger swat pounce')) === 'R' && n(duo('blade', 'zap upper toss swat pounce')) === 'R');
+    ok('雙色：同色隔著湊不成的串不算；三串接著看前一串', n(duo('blade', 'zap upper toss storm flurry')) === '' && n(duo('blade', 'zap upper swat pounce toss whirl', { es: [[680, 500], [700, 560]] })) === 'RB'.slice(0, 2), n(duo('blade', 'zap upper swat pounce toss whirl', { es: [[680, 500], [700, 560]] })));
+    { const v = duo('blade', 'zap upper swat pounce', { laps: 2 }); ok('雙色：換一輪清掉，第二輪的第一串沒有', v.act.length === 4 && n(v) === 'RR' && v.finP.join() === 'R,B,,R,B', `${n(v)} ${v.finP}`); }
+    { let t = 0; const v = duo('blade', 'zap upper swat pounce', { sec: 6, full: 1, inp: (p, i, act) => (act.length === 1 && p.finPrev && t++ < 120 ? { lmb: false, lmbP: false } : {}) }); ok('雙色：停手清掉', v.finP.includes('') && v.p.finP === null || v.finP[1] === '', J(v.finP)); }
+    { const v = duo('blade', 'zap upper swat pounce', { sec: 5, full: 1, each: (S, p, i, act) => { if (p.finPrev === 'R' && !p.dn) { p.dn = 1; p.down = true; } } }); ok('雙色：倒地清掉', v.finP.join() === 'R,' && !n(v), v.finP.join()); }
+    { const S = arena(['blade']), G = S.G, L = row(G, 'zap+again@1 upper dagger swat pounce toss storm flurry'), D = G.vm('duoOf'), us = id => G.vm('finRuns')(L.filter(c => !G.vm('isBoost')(c))).find(r => r.us.includes(L.find(c => c.id === id).u)).us; ok('雙色：看牌排就知道這一串會帶哪一色', D(us('zap'), L) === null && D(us('swat'), L) === 'R' && D(us('storm'), L) === 'B', [D(us('zap'), L), D(us('swat'), L), D(us('storm'), L)].join()); }
+    { const S = arena(['blade']), G = S.G, p = S.p, lapv = s => { S.Run.rows[1].left = row(G, s); G.vm('syncDeck')(1); return G.vm('deckLap')(1); }, w = lapv('zap upper swat pounce'); G.CFG.FINISH.duo.part = 0; const z = lapv('zap upper swat pounce'); G.CFG.FINISH.duo.part = U.part; ok('雙色：電腦排牌的估分算到多的那一記', w.dmg > z.dmg, `${w.dmg | 0} ${z.dmg | 0}`); }
+  }
   // 同一招連放（AA）
   // 聖光彈：一直線上只打第一隻，打中掉光球
   { const S = arena(['medic']), p = S.W.players[0]; Object.assign(p, { x: 600, y: 500 }); S.Run.rows[1].left = row(S.G, 'holybolt'); S.G.vm('syncDeck')(1); const L = [[850, 500], [720, 500], [640, 700]].map(([x, y]) => Object.assign(S.G.vm('spawnEnemy')('charger', x, y), { spawnT: 0, stun: 99, hp: 900, maxhp: 900 })); S.W.enemies = L;

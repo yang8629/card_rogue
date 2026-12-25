@@ -264,6 +264,7 @@ const KEY_RE = /^c(\d+)(?:\.p(\d+))?(?:~([0-4]))?([!*^%&]*)(?:#(\d))?(\.q)?$/;  
 function moveDef(p, key) {
   if (!p || typeof key !== 'string') return null;
   if (key[0] === 'f') return finMoveDef(p, key);
+  if (key[0] === 'd') return duoDef(p, key);
   const rk = /^rmb(?:#(\d))?$/.exec(key);
   if (rk) { const n = +(rk[1] || 0); return n <= K.loadMax ? rmbDef(p, n) : null; }
   const m = KEY_RE.exec(key);
@@ -323,12 +324,13 @@ function fillPile(p, n) {
     const L = deck.map(c => ({ u: c.u, last: false, first: false }));
     if (hasRelic(p.slot, 'twin')) L.splice(1, 0, { u: L[0].u, last: false, first: false });
     L[L.length - 1].last = true; L[0].first = true;
-    L.forEach((x, i) => { x.i = i; x.n = L.length; });   // 這一輪的第幾張、一輪幾張（畫面用；雙起手會比牌組長）
+    p.lapN = (p.lapN || 0) + 1;   // 第幾輪（雙色收尾：同一輪才算）
+    L.forEach((x, i) => { x.i = i; x.n = L.length; x.lap = p.lapN; });   // 這一輪的第幾張、一輪幾張（畫面用；雙起手會比牌組長）
     p.pile.push(...L);
   }
 }
 // 從第一張重新開始（停手、歸位）
-function resetPile(p, why) { p.pile = []; p.owe = 0; finDrop(p, why); }   // why：正在打的那串斷了要寫的原因（不給就不寫）
+function resetPile(p, why) { p.pile = []; p.owe = 0; finDrop(p, why); duoClear(p); }   // why：正在打的那串斷了要寫的原因（不給就不寫）
 const takeTop = p => p.pile.shift();
 // 接下來的幾招（預覽用、出招用）：[{ card 打出去的那張, key, big 收尾, hv 重箭, ld 先手, last 一輪的最後一張, link 打完馬上出下一招（下一張沒換色） }]
 function peekCards(p, n) {
@@ -340,7 +342,7 @@ function peekCards(p, n) {
     if (!c) { out.push({ card: null, key: null, last: x.last }); continue; }
     const def = cardDef(c), ld = hasFx(def, 'lead'), hv = hasFx(def, 'heavyshot') && runEnd(deckOf(p.slot), c), big = x.last && hasRelic(p.slot, 'finale');
     const key = 'c' + c.u + (ld ? '^' : '') + (hv ? '*' : '') + (big ? '!' : '');
-    out.push({ card: c, key, big, hv, ld, last: x.last, link: !x.last && !!LK[x.u] });
+    out.push({ card: c, key, big, hv, ld, last: x.last, lap: x.lap, link: !x.last && !!LK[x.u] });
   }
   return out;
 }
@@ -358,7 +360,7 @@ const stopAfter = nx => (nx.link ? 0 : nx.last ? CFG.FINISH.lap : CFG.BOOST.gap)
 //   hitsOf(招式資料)：打一群時這一下打到幾隻（電腦排牌用，tests/build.js）；有給就多算一個 dps4
 function deckLap(slot, hitsOf) {
   const q = { slot, pile: [] }, many = B => (B ? (1 + B.quake) * (1 + B.pull * CFG.BOOST.est.pull) : 1), out = { dmg: 0, dmg4: 0, t: 0, n: 0, cards: 0, fin: 0, combos: [] };
-  let nock = 0, run = null; const pp = finPoison(playerBySlot(slot));
+  let nock = 0, run = null, prev = null; const pp = finPoison(playerBySlot(slot));
   for (let lap = 0, k = 0; lap < 2 && k < 400; k++) {
     const nx = drawCard(q);
     if (!nx) break;
@@ -380,10 +382,13 @@ function deckLap(slot, hitsOf) {
       if (!sp.i || !run) run = { sum: 0, pois: 0, arm: 0 };
       run.sum += one; run.pois += pois; run.arm += (hasFx(d, 'plate') ? K.plateArm : 0) + ((d.bst && d.bst.guard) || 0);
       let F = sp.last && finDef(slot, cardOwner(q), nx.card.u, run); if (F && hasFx(F, 'hold')) F = finDef(slot, cardOwner(q), nx.card.u, run, 4);   // 集氣算按滿
-      if (F) { const v = F.dmg * (1 + F.parts.length * CFG.BOOST.again) * boostEst(F.bst) + (F.poison || 0) * 3; dmg += v; if (hitsOf) dmg4 += (F.dmg * (1 + F.parts.length * CFG.BOOST.again) * many(F.bst) + (F.poison || 0) * 3) * hitsOf(F, F); out.fin += lap ? v : 0; t += F.cancel + (hasFx(F, 'hold') || hasFx(F, 'stance') ? CARD_FX[prepFx(F)].prep.dur(F) : 0) + (F.ret ? CFG.FINISH.kit.ret : 0); }
+      const U = CFG.FINISH.duo, P = F && prev && prev.c !== F.fin ? prev : null, hf = (x, d) => hitsOf(x, d, P && P.c === 'Y' ? U.pull : 0);   // 雙色：前紅多一記、前藍估成收尾的幾成、前黃先把旁邊的拉近
+      if (P) { if (P.c === 'R') { const v = P.dmg * U.part + P.pois * U.part * 3; dmg += v; if (hitsOf) dmg4 += v * hitsOf({ shape: 'ring', arc: RING, range: U.r }, { fin: 'R' }); if (F.ret) t += U.at; } else { t += U.t; if (P.c === 'B') { dmg += F.dmg * U.est; dmg4 += F.dmg * U.est; } } }
+      if (F) prev = { c: F.fin, dmg: F.dmg, pois: F.poison || 0 };
+      if (F) { const v = F.dmg * (1 + F.parts.length * CFG.BOOST.again) * boostEst(F.bst) + (F.poison || 0) * 3; dmg += v; if (hitsOf) dmg4 += (F.dmg * (1 + F.parts.length * CFG.BOOST.again) * many(F.bst) + (F.poison || 0) * 3) * hf(F, F); out.fin += lap ? v : 0; t += F.cancel + (hasFx(F, 'hold') || hasFx(F, 'stance') ? CARD_FX[prepFx(F)].prep.dur(F) : 0) + (F.ret ? CFG.FINISH.kit.ret : 0); }
     }
     if (lap === 1) { out.dmg += dmg; out.dmg4 += dmg4; out.t += t; out.n++; out.cards++; out.combos.push([{ key: nx.key }]); }
-    if (nx.last) lap++;
+    if (nx.last) { lap++; prev = null; }
   }
   out.dps = out.t > 0 ? out.dmg / out.t : 0; out.dps4 = out.t > 0 ? out.dmg4 / out.t : 0;
   return out;
