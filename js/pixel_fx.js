@@ -46,7 +46,7 @@ const motherCharge = m => (m.id === 'spit' && m.st === 'fire' && m.t < 1.14) || 
 // 照離中間多近排（一次打中好幾隻：光留給最中間那隻）
 const midFirst = (L, at) => { if (L.length < 2) return L; const P = L.map(at), mx = P.reduce((s, p) => s + p.x, 0) / P.length, my = P.reduce((s, p) => s + p.y, 0) / P.length; return L.map((v, i) => [Math.hypot(P[i].x - mx, P[i].y - my), v]).sort((a, b) => a[0] - b[0]).map(q => q[1]); };
 // 牌的 pic 欄位 → 打中的火花換哪組顏色
-const PIC_PAL = { dart: 'poison', thick: 'poison', bolt: 'light' };
+const PIC_PAL = { dart: 'poison', thick: 'poison', bolt: 'light', ray: 'light', halo: 'light' };
 const PFX = {
   list: [], max: 24, near: 8, mateLight: 0.6, keepLight: 0.5, again: 0.35, pause: false,   // again：自己打中後幾秒內房主送來的同一隻的數字不再噴（已經噴過）；pause：tests 截圖停住
   hitAt: new Map(), critAt: new Map(), bigAt: new Map(), critLit: [], vulnWas: new Map(), actors: new Map(), pend: [], t: 0,

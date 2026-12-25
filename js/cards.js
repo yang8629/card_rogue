@@ -127,6 +127,15 @@ const CARDS = {
   gload: { name: '蓄勢劈', shape: 'fan', dmg: 25, dz: 19, range: 108, arc: 2.2, dur: 0.46, hitAt: 0.14, cancel: 0.32, kb: 35, hitStop: 0.05, tr: ['load'], feel: '存起來，下一次跳劈跳更遠' },
   gchase: { name: '追身劈', shape: 'fan', dmg: 29, dz: 21, range: 110, arc: 2.3, dur: 0.49, hitAt: 0.14, cancel: 0.35, kb: 45, hitStop: 0.06, tr: ['chase'], feel: '衝刺完自動劈一刀' },
   gleap: { name: '躍斬', art: 'leap', mode: 'lunge', shape: 'circle', dmg: 28, dz: 33, reach: 70, range: 62, dur: 0.69, hitAt: 0.2, cancel: 0.55, kb: 45, hitStop: 0.07, tr: [], feel: '往前跳一段劈下・無敵' },
+  groundcut: { name: '破墓斬', shape: 'line', dmg: 58, dz: 64, range: 210, width: 40, dur: 0.72, hitAt: 0.24, cancel: 0.54, kb: 60, hitStop: 0.07, heavy: 1, pic: 'crack', tr: [], feel: '往前劈出一道地裂，一直線都打到' },
+  hookcut: { name: '勾劍', shape: 'fan', dmg: 35, dz: 33, range: 130, arc: 1.8, dur: 0.56, hitAt: 0.17, cancel: 0.42, hitStop: 0.05, pic: 'hook', tr: ['pull'], feel: '把前面的怪勾到身邊，好接重的' },
+  windcut: { name: '劍風', shape: 'fan', dmg: 25, dz: 30, range: 112, arc: 2.6, dur: 0.56, hitAt: 0.17, cancel: 0.42, kb: 45, hitStop: 0.05, pic: 'wind', tr: ['fly'], feel: '砍完劍風再往前飛一段' },
+  holyray: { name: '光柱', shape: 'line', dmg: 47, dz: 48, range: 240, width: 34, dur: 0.76, hitAt: 0.27, cancel: 0.6, kb: 60, hitStop: 0.05, heavy: 1, pic: 'ray', tr: [], feel: '一道光穿過一整排' },
+  halo: { name: '聖環', shape: 'ring', dmg: 29, dz: 33, range: 112, dur: 0.72, hitAt: 0.22, cancel: 0.55, kb: 50, hitStop: 0.04, pic: 'halo', tr: ['orb'], feel: '身邊一圈，打中的都掉光球' },
+  tridart: { name: '三毒鏢', shape: 'line', shot: 1, dmg: 6, dz: 16, range: 260, width: 12, poison: 3, dirs: [-0.2, 0, 0.2], dur: 0.45, hitAt: 0.08, cancel: 0.42, hitStop: 0.03, pic: 'dart', tr: [], feel: '三支毒鏢張開射，打一排' },
+  pushvial: { name: '震開瓶', shape: 'lob', dmg: 8, dz: 36, range: 300, r: 84, poison: 4, fly: 0.3, dur: 0.4, hitAt: 0.03, cancel: 0.6, hitStop: 0.03, pic: 'burst', tr: ['knock'], feel: '丟到腳邊，把圍上來的怪全部炸開' },
+  shieldslam: { name: '落盾', shape: 'circle', dmg: 15, dz: 50, reach: 64, range: 72, dur: 0.44, hitAt: 0.16, cancel: 0.5, kb: 60, hitStop: 0.05, heavy: 1, pic: 'dent', tr: ['plate'], feel: '往前砸一圈，打中變硬' },
+  hookspade: { name: '勾鏟', shape: 'ring', dmg: 22, dz: 45, range: 130, dur: 0.56, hitAt: 0.2, cancel: 0.44, hitStop: 0.04, pic: 'hook', tr: ['pull'], feel: '繞一圈把四周的怪勾到身邊' },
   gspin: { name: '迴身斬', art: 'turn', shape: 'ring', dmg: 28, dz: 33, range: 108, dur: 0.69, hitAt: 0.2, cancel: 0.55, kb: 45, hitStop: 0.06, tr: [], feel: '大劍轉一圈' },
   // 盜墓遊俠（shot：畫成子彈的光，不是刀光）
   //   遠程比近戰安全：出手間隔約近戰的 2 倍、不破盾

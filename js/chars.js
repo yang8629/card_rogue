@@ -25,7 +25,7 @@ const CHARS = {
     name: '祕術師', hp: 100, speed: 235, look: 'alch', group: 'ranged', sig: '#8cf06a', brief: '佈毒引爆',
     role: '遠程毒瓶疊毒，右鍵引爆',
     start: ['vial', 'knife'], basic: 'vial',
-    pool: ['vial', 'bigvial', 'knife', 'fog', 'primer', 'thickvial', 'dart', 'signal', 'toxmine', 'pullvial', 'plague', 'chaseknife'],
+    pool: ['tridart', 'pushvial', 'vial', 'bigvial', 'knife', 'fog', 'primer', 'thickvial', 'dart', 'signal', 'toxmine', 'pullvial', 'plague', 'chaseknife'],
     // 引爆以自己為中心：遠程佈毒、近身收割（不能一直躲在遠處）
     rmb: { kind: 'detonate', name: '引爆', dz: 50, cd: 7, r: 190, per: 4, full: 10, fullMul: 2, cap: 15 },   // 引爆：每層 per 傷害，那隻身上 full 層以上 ×fullMul，最多算 cap 層；毒留著
     rmbText: r => `引爆自己周圍 ${r.r} 內的毒：每層 ${r.per} 傷害，滿 ${r.full} 層${r.fullMul === 2 ? '加倍' : ` ×${r.fullMul}`}，最多算 ${r.cap} 層；毒不會消失・冷卻 ${r.cd} 秒`,
@@ -35,7 +35,7 @@ const CHARS = {
     name: '守墓騎士', hp: 140, speed: 228, look: 'guard', group: 'melee', sig: '#a8c0d8', brief: '擋了再反擊', shieldArc: 1.75,
     role: '近戰，血最多。右鍵衝撞，撞牆暈眩',
     start: ['bash', 'shove'], basic: 'bash',
-    pool: ['bash', 'shove', 'charge', 'spinshield', 'wall', 'crush', 'call', 'shieldup', 'maul', 'wrath', 'rift', 'loadbash', 'chasebash'],
+    pool: ['shieldslam', 'bash', 'shove', 'charge', 'spinshield', 'wall', 'crush', 'call', 'shieldup', 'maul', 'wrath', 'rift', 'loadbash', 'chasebash'],
     rmb: { kind: 'ram', name: '衝撞', dz: 175, grow: ['dist', 'quakeR'], cd: 6, dist: 300, dur: 0.34, dmg: 10, kb: 1500, push: 1, ignoreShield: 1, wallDmg: 30, wallStun: 1.5, quakeR: 140, quakeDmg: 20, quakeStun: 1 },
     rmbText: r => `舉盾衝 ${r.dist}，推怪 ${r.dmg} 傷害；怪撞牆 ${r.wallDmg} 傷害、暈 ${stunT(r.wallStun)} 秒，王直接受 ${r.wallDmg}；自己撞牆震一圈 ${r.quakeR}・傷害 ${r.quakeDmg}・暈 ${stunT(r.quakeStun)} 秒，墓碑撞碎・冷卻 ${r.cd} 秒`,
     passive: { hurtMul: 0.9, text: () => '受傷 −10%・盾擋正面子彈' },
@@ -56,7 +56,7 @@ const CHARS = {
     name: '驅魔神官', hp: 120, speed: 235, look: 'medic', group: 'melee', sig: '#ffe9a0', brief: '打怪掉光球回血',
     role: '近戰。打怪掉光球回血，右鍵吸球',
     start: ['wrench', 'clamp'], solo: ['wrench', 'bigwrench'], basic: 'wrench',   // solo：單人的開局（聖印是給隊友的）
-    pool: ['wrench', 'clamp', 'bigwrench', 'bind', 'callwr', 'scan', 'judge', 'ward', 'holybolt', 'smite', 'sanct', 'loadstaff'],
+    pool: ['holyray', 'halo', 'wrench', 'clamp', 'bigwrench', 'bind', 'callwr', 'scan', 'judge', 'ward', 'holybolt', 'smite', 'sanct', 'loadstaff'],
     rmb: { kind: 'repair', name: '祈禱', grow: ['pull', 'r'], cd: 5, pull: 320, r: 260, per: 4, lock: 0.5 },
     rmbText: r => `吸 ${r.pull} 內光球，每顆 ${r.r} 內隊友回 ${r.per} 血；定身 ${r.lock} 秒・沒光球放不出・冷卻 ${r.cd} 秒`,
     passive: { revive: 1.5, reviveHp: 0.6, text: () => '救人 +50%・救起 60% 血' },
@@ -66,7 +66,7 @@ const CHARS = {
     name: '葬劍士', hp: 130, speed: 228, look: 'great', group: 'melee', sig: '#ff8a3d', brief: '大劍、蓄力重擊',
     role: '近戰大劍，範圍大、出手慢。存連擊、蓄力重擊',
     start: ['slash', 'bigcharge'], basic: 'slash',
-    pool: ['slash', 'heavy', 'tricut', 'bigcharge', 'allin', 'quake', 'gload', 'gchase', 'gleap', 'gspin'],
+    pool: ['groundcut', 'hookcut', 'windcut', 'slash', 'heavy', 'tricut', 'bigcharge', 'allin', 'quake', 'gload', 'gchase', 'gleap', 'gspin'],
     rmb: { kind: 'leap', name: '跳劈', dz: 175, grow: ['dist', 'quakeR'], cd: 6, dist: 260, dur: 0.42, quakeR: 110, quakeDmg: 24, quakeStun: 1 },
     rmbText: r => `跳到準星，最遠 ${Math.round(r.dist)}・無敵；落地震一圈 ${Math.round(r.quakeR)}・傷害 ${r.quakeDmg}・暈 ${stunT(r.quakeStun)} 秒・冷卻 ${r.cd} 秒`,
     passive: { chargeHurt: 0.7, text: () => '蓄力時受傷 −30%' },
@@ -76,7 +76,7 @@ const CHARS = {
     name: '掘墓人', hp: 125, speed: 232, look: 'digger', group: 'melee', sig: '#d09a64', brief: '鏟起怪來打',
     role: '近戰鐵鏟。右鍵鏟起怪，左鍵必中，再按右鍵拋出',
     start: ['dig', 'spade'], basic: 'dig',
-    pool: ['dig', 'spade', 'dirt', 'stomp', 'trench', 'dspade', 'swing', 'smash', 'pitdig', 'pitline', 'lspade', 'cspade'],
+    pool: ['hookspade', 'dig', 'spade', 'dirt', 'stomp', 'trench', 'dspade', 'swing', 'smash', 'pitdig', 'pitline', 'lspade', 'cspade'],
     // hold 卡幾秒、reach 鏟得到多遠；拋出去：kb 推多大力、wallDmg／wallStun 撞到牆或別隻（兩隻都痛）；pryDmg 插在王身上再按右鍵撬一下、pinR 離王多遠就拔出來
     rmb: { kind: 'scoop', name: '鏟起', dz: 225, grow: ['hold', 'reach'], cd: 6, reach: 60, hold: 3, dmg: 8, kb: 1300, wallDmg: 30, wallStun: 1.2, pryDmg: 50, pinR: 150 },
     rmbText: r => `鏟起面前 ${Math.round(r.reach)} 內一隻怪，最多 ${+r.hold.toFixed(1)} 秒：擋子彈、左鍵必中；再按拋向準星，撞牆撞怪兩邊 ${r.wallDmg} 傷害、暈 ${stunT(r.wallStun)} 秒。王：鏟子插上，左鍵必中、再按撬 ${r.pryDmg}，離開 ${r.pinR} 拔出・冷卻 ${r.cd} 秒`,

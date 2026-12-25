@@ -173,7 +173,7 @@ const ART_TRAIT = {
   parry(set, c, O) { for (let i = -3; i <= 3; i++) set(O[0] + i, O[1] - 8, c); set(O[0] - 3, O[1] - 7, c); set(O[0] + 3, O[1] - 7, c); },
 };
 // 每種形狀在牌圖裡的擺法：角色站哪（o）、範圍多大（r）、元素點離角色多遠（el）
-const ART_LAYOUT = { ring: { o: [27, 19], r: 14, el: 13 }, fan: { r: 22 } }, ART_LAYOUT_BASE = { o: [27, 30], r: 27, el: 21 };
+const ART_LAYOUT = { ring: { o: [27, 19], r: 14, el: 13 }, fan: { r: 22 }, burst: { o: [27, 19], r: 17 } }, ART_LAYOUT_BASE = { o: [27, 30], r: 27, el: 21 };
 // 每種形狀的範圍怎麼塗（回傳那一格的顏色，不塗回 0）；沒列的形狀照扇形畫（範圍＋白刀光），新牌只改 CARDS 也不會空白
 const ART_AREA = {
   fan(u, v, dd, R, C) { const a = Math.atan2(u, -v), th = 1.2 + 2.6 * (1 - Math.abs(a) / 0.9); return dd <= R && Math.abs(a) <= 0.9 && v < 0 ? (dd > R - th ? C.rim : dd > R - th - 1.2 ? C.rim2 : C.lit) : 0; },
@@ -199,13 +199,47 @@ const ART_PIC = {
     ['.LL.', 'LWLG', 'LLLG', '.GG.'].forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') top(tip[0] + 9 + i, cy + 8 + j, { L: '#ffe08a', W: '#fff8e0', G: '#d0a650' }[ch]); }));
   },
   // 毒鏢：線的盡頭一支朝上的鏢，兩邊滴毒
-  dart(on, top, O, R, tip) {
+  dart(on, top, O, R, tip, d) {
+    if (d.dirs) {   // 三毒鏢：三支張開
+      for (let y = 0; y < O[1] - 5; y++) for (let x = 0; x < ART_W; x++) if (Math.abs(x - O[0]) < 18 && (y > 1 || x % 9)) on(x, y, ART_C.floor);
+      for (const q of [-0.62, 0, 0.62]) { const s = Math.sin(q), c = -Math.cos(q), P = (f, u, v, col) => f(O[0] + s * u - c * v, O[1] + c * u + s * v, col); for (let u = 8; u < 17; u += 0.7) P(on, u, 0, u < 12 ? '#4a9a2a' : '#8cf06a'); for (let u = 16; u < 26; u += 0.6) { P(top, u, 0, u > 22 ? '#f3e6cc' : '#a8977f'); if (u < 19 || u > 22.4 && u < 24.4) for (const v of [-1, 1]) P(top, u, v, u < 19 ? '#8cf06a' : '#dccfb8'); } }
+      return;
+    }
     for (let y = -4; y < 26; y++) for (let x = -3; x <= 3; x++) on(tip[0] + x, tip[1] + y, ART_C.floor);   // 先蓋掉直線那道白線，換成鏢＋毒綠的尾巴
     for (let y = 13; y < 24; y++) { on(tip[0], tip[1] + y, y < 18 ? '#c8ff9a' : '#8cf06a'); if (y < 19) for (const x of [-1, 1]) on(tip[0] + x, tip[1] + y, '#4a9a2a'); }
     ['...S...', '..SSS..', '..SGS..', '..SGS..', '...W...', '...W...', '...W...', '...W...', '.G.W.G.', '.GGWGG.', '.GG.GG.', '.G...G.'].forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') top(tip[0] - 3 + i, tip[1] - 1 + j, { S: '#f3e6cc', G: '#8cf06a', W: '#a8977f' }[ch]); }));
     for (const [x, y] of [[-5, 13], [5, 16], [-5, 20]]) { on(tip[0] + x, tip[1] + y, '#8cf06a'); on(tip[0] + x, tip[1] + y + 1, '#4a9a2a'); }
   },
+  // 破墓斬：一條鋸齒的黑裂縫往前開，兩邊翹起石刺
+  crack(on, top, O, R) {
+    for (let y = 1; y < O[1] - 5; y++) { const z = [0, 1, 2, 1, 0, -1, -2, -1][(y >> 1) % 8], x = O[0] + z, w = y < 5 ? 0 : 1; for (let i = -9; i <= 9; i++) if ((i + y * 3) % 5 && Math.abs(i) < 9 - (y < 4 ? 4 - y : 0)) on(O[0] + i, y, ART_C.lit); for (let i = -w - 1; i <= w + 1; i++) on(x + i, y, Math.abs(i) > w ? '#f4be78' : ART_C.ink); }
+    for (const [x, y, g] of [[-7, 9, -1], [7, 13, 1], [-7, 19, -1], [8, 22, 1], [-6, 1, -1], [6, 4, 1]]) for (let j = 0; j < 6; j++) for (let i = 0; i <= (5 - j) >> 1; i++) top(O[0] + x + g * ((j >> 1) - i), y + 3 - j, j > 3 ? '#f3e6cc' : i ? '#8f8a82' : '#c9c4ba');
+  },
+  // 勾劍、勾鏟：範圍裡一圈往自己收的箭頭（一面三個、一圈六個），後面拖一條痕
+  hook(on, top, O, R, tip, d) {
+    const V = (x, y, a, b, len) => { for (let k = 0; k < 4; k++) for (const w of [-1, 1]) for (const g of [0, 1]) top(x - a * (k + g) + b * k * w, y - b * (k + g) + a * k * w, '#f3e6cc'); for (let u = 2; u < len; u++) top(x - a * u, y - b * u, u < 5 ? '#f3e6cc' : '#a8977f'); };   // (a, b) 箭頭朝哪
+    if (d.arc < 6) { V(O[0], O[1] - 7, 0, 1, 10); V(O[0] - 11, O[1] - 9, 0, 1, 8); V(O[0] + 11, O[1] - 9, 0, 1, 8); }
+    else for (const [a, b] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) V(O[0] - a * 6, O[1] - b * (b > 0 ? 7 : 6), a, b, 7);
+  },
+  // 劍風：刀光前面再飛出去一道彎月，後面三條風
+  wind(on, top, O, R) { for (let x = -10; x <= 10; x++) { const y = 1 + Math.round(x * x / 26); top(O[0] + x, y, '#d4f0ff'); if (Math.abs(x) < 8) top(O[0] + x, y + 1, '#9fdcff'); } for (const [x, y, h] of [[-6, 5, 2], [0, 4, 3], [6, 5, 2]]) for (let i = 0; i < h; i++) top(O[0] + x, y + i, '#5f94b8'); },
+  // 光柱：一整道亮光，中間骨白、兩邊金
+  ray(on, top, O, R) { for (let y = 0; y < O[1] - 5; y++) for (let i = -7; i <= 7; i++) { const q = Math.abs(i); if (y > O[1] - 9 && q > (O[1] - 5 - y) * 2 - 1) continue; on(O[0] + i, y, q < 3 ? '#fff8e0' : q < 5 ? '#ffe08a' : q < 7 ? '#d0a650' : (y % 3 ? '#6e5824' : '#b0924a')); } for (const [x, y] of [[-12, 6], [12, 11], [-11, 18], [11, 2]]) for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) on(O[0] + x + i, y + j, i || j ? '#d0a650' : '#fff8e0'); },
+  // 聖環：金色的細雙圈＋往外的光芒，圈上兩顆光球
+  halo(on, top, O, R) {
+    for (let y = -R - 5; y <= R + 5; y++) for (let x = -R - 5; x <= R + 5; x++) { const e = Math.hypot(x, y), q = Math.abs((((Math.atan2(y, x) / 6.2832 * 12 + 12.5) % 1) - 0.5)) / 12 * 6.2832 * e; if (e <= R + 0.5) on(O[0] + x, O[1] + y, e > R - 1 ? '#fff0a0' : e > R - 3.4 ? ART_C.lit : e > R - 4.6 ? '#d0a650' : ART_C.lit); else if (e < R + 4.5 && q < 0.7) on(O[0] + x, O[1] + y, e < R + 3 ? '#ffe08a' : '#94702f'); }
+    for (const X of [-R - 7, R + 4]) ['.LL.', 'LWLG', 'LLLG', '.GG.'].forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') top(O[0] + X + i, O[1] + 4 + j, { L: '#ffe08a', W: '#fff8e0', G: '#d0a650' }[ch]); }));
+  },
+  // 震開瓶：站在毒圈中間，四面往外推的箭頭
+  burst(on, top, O, R) {
+    const r = 11; for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) { const e = Math.hypot(x, y); if (e <= R + 1) on(O[0] + x, O[1] + y, e < r ? (e > r - 1.4 ? '#8cf06a' : '#33402a') : ART_C.floor); }
+for (const [a, b] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) for (let k = 0; k < 4; k++) for (const w of [-1, 1]) for (const g of [0, 1, 2]) if (g < 2 || !k) top(O[0] + a * (17 - k - g) + b * k * w, O[1] + b * (17 - k - g) + a * k * w, '#c8ff9a');
+    for (const x of [-1, 1]) for (const y of [-1, 1]) for (let k = 0; k < 4; k++) { top(O[0] + x * 12, O[1] + y * (12 - k), '#c8ff9a'); top(O[0] + x * (12 - k), O[1] + y * 12, '#c8ff9a'); }
+  },
+  // 落盾：圈裡蓋一個盾
+  dent(on, top, O, R, tip) { ['WWWWWWWWW', 'WBBBSBBBW', 'WBBSSSBBW', 'WBBBSBBBW', 'WBBBSBBBW', '.WBBSBBW.', '..WBBBW..', '...WWW...'].forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') top(tip[0] - 4 + i, tip[1] - 4 + j, { W: '#f3e6cc', B: '#6b7f94', S: '#e6b450' }[ch]); })); },
 };
+const ART_OWN = { hook: 'pull', wind: 'fly', burst: 'knock' };   // 自己的圖已經畫了這個特性，不再疊小箭頭
 const ART_LANDS = { circle: 1, lob: 'arc' };   // 打在前面一點的：盡頭是圈中心；丟的多一條弧線   // 融過的：紅接的小幾成、藍接的四份多小、黃疊一樣大；主牌縮多少
 function drawCardArt(c) {
   const W = ART_W, H = ART_H, C = ART_C, px = new Array(W * H).fill(C.floor), ov = new Array(W * H).fill(null);
@@ -232,17 +266,17 @@ function drawCardArt(c) {
     }
     return { tip, ox, oy, R, rot };
   }
-  const lay = { ...ART_LAYOUT_BASE, ...ART_LAYOUT[d.shape] }, O = lay.o, R0 = lay.r;
+  const lay = { ...ART_LAYOUT_BASE, ...ART_LAYOUT[d.shape], ...ART_LAYOUT[CARDS[c.id].pic] }, O = lay.o, R0 = lay.r;
   let g = { tip: [27, 10], ox: 27, oy: 30, R: 20, rot: 0 };
   for (const r of d.dirs || [0]) g = area(d.shape, O[0], O[1], R0, r);
   const trs = c.tr.concat(CARDS[c.id].art || []);
   if (elem) for (const a of [-0.7, -0.2, 0.35, 0.8]) { const x = O[0] + Math.sin(a) * lay.el, y = O[1] - Math.cos(a) * lay.el; top(x, y, ART_ELEM[elem]); top(x + 1, y - 1, ART_ELEM[elem]); }
-  if (ART_PIC[CARDS[c.id].pic]) ART_PIC[CARDS[c.id].pic](put.bind(null, px), top, O, R0, g.tip);
+  if (ART_PIC[CARDS[c.id].pic]) ART_PIC[CARDS[c.id].pic](put.bind(null, px), top, O, R0, g.tip, d);
   // 角色：朝上，看到頭頂（帽兜＋身上一塊職業色）＋腳下平的影子
   for (let i = -3; i <= 3; i++) for (const j of [3, 4]) if (Math.abs(i) < (j === 4 ? 3 : 4)) put(px, O[0] + i, O[1] + j - 1, C.shade);
   const body = artBodyCol(c.id), SPR = ['..KKK..', '.KHHHK.', 'KHHHHHK', 'KHHHHHK', 'KBBBBBK', 'KBBBBBK', '.KBBBK.', '..K.K..'];
   SPR.forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') top(O[0] - 3 + i, O[1] - 5 + j, ch === 'K' ? C.ink : ch === 'H' ? C.hood : body); }));
-  for (const t of trs) if (ART_TRAIT[t]) ART_TRAIT[t](top, TRAITS[t] ? TRAITS[t].col : C.rim, O, R0, g.tip);
+  for (const t of trs) if (ART_TRAIT[t] && ART_OWN[CARDS[c.id].pic] !== t) ART_TRAIT[t](top, TRAITS[t] ? TRAITS[t].col : C.rim, O, R0, g.tip);
   // 疊上去的東西加 1 格黑邊（地上的範圍不加）
   const out = ov.slice();
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!get(ov, x, y) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => { const q = get(ov, x + a, y + b); return q && q !== C.ink; })) out[y * W + x] = C.ink;
