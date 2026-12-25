@@ -40,7 +40,7 @@ const FIGHT_KINDS = ['fight', 'elite', 'boss'];
 const EC = { lv: [], buy: {}, sell: 0, spent: 0, gold: [], relics: [], prize: {} };
 const FZ = { heal: 0, boost: 0 }, CELL = [0, 0];   // CELL：加格台拿格子幾次、升級強化幾次
 const NEWC = ['groundcut', 'hookcut', 'windcut', 'holyray', 'halo', 'tridart', 'pushvial', 'shieldslam', 'hookspade'], CN = id => loadGame().CARDS[id].name;   // 新牌：每張牌那行前面打 ★
-const LICH = {}, LHIT = {}, SHOT = {};
+const LICH = {}, LHIT = {}, SHOT = {}, MISS = {};
 let wins = 0; const times = [], ends = [], dmg = {}, assist = {}, taken = {}, heal = {}, downs = {}, played = {}, routes = [], bossLeft = [], levels = [], deckN = [], crit = {};
 let lastDecks = '', deckJson = {};
 const fightT = {}, HARD = { boss: [], elite: [] }, hardNow = { boss: [0, 0], elite: [0, 0] };   // 王房／精英房：每局打幾秒、全隊掉多少血   // 每間戰鬥房開打到清完幾秒（層:房）；每局清空前併進 fightAll
@@ -76,7 +76,9 @@ for (let g = 0; g < N; g++) {
     O.rest = (slot, op) => { const ok = rs(slot, op); if (ok) FZ[op.v]++; return ok; }; }
   if (args.elite) for (const F of G.CFG.FLOORS) F.elites = [args.elite];
   G.__build = BUILD ? makeBuild(G, BUILD, COLOR, Object.assign({}, args, { open: args.open && args.open[g % args.open.length] })) : G.runAuto; if (G.__build.cell) G.__build.cell = CELL;
-  W.__onSwing = (p, L) => { if (W.boss || !W.enemies.some(e => e.type === 'lich' && !e.dead)) return; const A = SHOT[p.char] = SHOT[p.char] || [0, 0, 0, 0, 0, 0]; A[0]++; const lich = (p.__bot || {}).at === 'lich', h = L.some(e => e.type === 'lich'); if (lich) { A[4]++; if (L.length && !h) A[5]++; } if (!L.length) return; A[L.some(e => e.type === 'lich') ? 1 : L.some(e => e.type === 'bones') ? 2 : 3]++; };   // 打屍巫：每一箭打中誰
+  W.__onSwing = (p, L, d) => {
+    { const M = MISS[p.char] = MISS[p.char] || [0, 0, 0, 0], k = W.t - (p.__finY == null ? -9 : p.__finY) < 1 ? 0 : 2; if (!d.fin) { M[k]++; if (!L.length) M[k + 1]++; } }   // 黃收尾後 1 秒內出的招打空幾成，跟平常比
+    if (W.boss || !W.enemies.some(e => e.type === 'lich' && !e.dead)) return; const A = SHOT[p.char] = SHOT[p.char] || [0, 0, 0, 0, 0, 0]; A[0]++; const lich = (p.__bot || {}).at === 'lich', h = L.some(e => e.type === 'lich'); if (lich) { A[4]++; if (L.length && !h) A[5]++; } if (!L.length) return; A[L.some(e => e.type === 'lich') ? 1 : L.some(e => e.type === 'bones') ? 2 : 3]++; };   // 打屍巫：每一箭打中誰
   G.worldStart(TEAM.map((c, i) => ({ slot: i + 1, name: c, char: c })));
   if (args.duo || args.mono) for (const p of W.players) {   // 開局直接發：--duo 隨便兩色各 2 種、--mono 隨便一色 3 種（那個角色湊得出來的顏色）；原本的牌放備用區，強化插好的留著
     const C = G.vm('CARD_COL'), solo = TEAM.length === 1, sh = L => L.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]), need = args.duo ? 2 : 3, of = c => G.CHARS[p.char].pool.filter(id => C[id] === c && !(solo && G.vm('teamCard')(id)));
@@ -291,6 +293,7 @@ console.log(`隊伍：${TEAM.join('＋')}，${N} 局：通關 ${wins}；平均 $
   if (COLOR) console.log(`只走${FT[COLOR].cn}（每局：三選一幾次／有${FT[COLOR].cn}牌幾次／拿${FT[COLOR].cn}幾張／最後場上${FT[COLOR].cn}幾張／備用區幾張／到第幾層／有沒有串）：${FN.own.map(x => x.join('/')).join('  ')}`);
   console.log(`招式三選一：拿了 ${FN.offer[0]}／${FN.offer[1]} 次`);
 }
+for (const [ch, M] of Object.entries(MISS)) if (M[0]) console.log(`黃收尾後 1 秒內出的招（${ch}）：打空 ${(100 * M[1] / M[0]).toFixed(0)}%（${M[0]} 下）；平常打空 ${(100 * M[3] / Math.max(1, M[2])).toFixed(0)}%（${M[2]} 下）`);
 for (const [ch, L] of Object.entries(LICH)) { const n = v => (v / L.n).toFixed(0), pc = (a, b) => (100 * a / Math.max(1e-9, b)).toFixed(0), H = LHIT[ch] || [0, 0, 0]; console.log(`打屍巫（${ch}，${L.n} 場）：血＋甲 ${n(L.hp)}、一場 ${n(L.t)} 秒；進場時整副牌每秒 ${n(L.dps)}，真的每秒打屍巫 ${(H[0] / L.t).toFixed(1)}、骷髏兵 ${(H[1] / L.t).toFixed(1)}；離屍巫平均 ${(L.d / L.t).toFixed(0)}、射程內 ${pc(L.near, L.t)}%、中間沒牆 ${pc(L.clear, L.t)}%；唸 ${(L.cast / L.n).toFixed(1)} 次、打斷 ${pc(L.stop, L.cast)}%、暈斷 ${pc(L.stun, L.cast)}%，一次唸咒打牠 ${(L.got / Math.max(1, L.cast)).toFixed(0)}（打斷要 ${n(L.need)}）；場上平均 ${(L.bones / L.t).toFixed(1)} 隻骷髏兵`);  const T0 = Object.values(L.why).reduce((a, b) => a + b, 0), A = SHOT[ch] || [0, 0, 0, 0, 0, 0]; console.log(`打屍巫時在做什麼（${ch}）：${Object.entries(L.why).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${pc(v, T0)}%`).join('、')}；每一箭（瓶）打中屍巫 ${pc(A[1], A[0])}%、只打中骷髏兵 ${pc(A[2], A[0])}%、只打中別的 ${pc(A[3], A[0])}%、沒打中 ${pc(A[0] - A[1] - A[2] - A[3], A[0])}%（每場 ${(A[0] / L.n).toFixed(0)} 箭）；瞄著屍巫的 ${pc(A[4], A[0])}%，其中被別隻擋掉 ${pc(A[5], A[4])}%`); }
 console.log('走過的房間：' + routes.join('  '));
 for (const [ch, R] of Object.entries(DPS)) { const av = L => (L.length ? (L.reduce((a, b) => a + b, 0) / L.length).toFixed(0) : '－'); console.log(`選牌 ${BUILD || '預設'}（${ch}）：整副牌每秒傷害 最後 ${av(R.end)}、剛進第 2 層 ${av(R.f2)}（${R.f2.length} 局）；每局被打 ${STAT.hurtOf(ch, N).toFixed(1)} 下`); }
