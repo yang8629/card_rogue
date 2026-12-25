@@ -4,7 +4,7 @@
 //   rmb 的欄位：cd 冷卻、dist 衝多遠、dur 多久、dmg 傷害、width 寬、r 範圍、per 每層多少、lock 定住幾秒；狀態：vuln 易傷秒數
 //     back 打中後幾秒內可以再按一次衝回去；kb 推多大力、wallDmg／wallStun 被推去撞牆的傷害和暈、quakeR／quakeDmg／quakeStun 自己撞到牆震一圈；keep 滾完幾秒內的下一箭變強、big 變粗幾倍
 //   passive：被動（跟著角色走，照搬 Cubeborn 的職業被動）；noSlow 出招時走路不減速、revive 救人速度倍率、reviveHp 救起來的血、
-//     rush [秒, 倍率] 衝刺後這麼多秒內出招加快、cdMul 右鍵冷卻倍率、hurtMul 受到傷害倍率；text 選角畫面寫的
+//     rush [秒, 倍率] 衝刺、突進斬後這麼多秒內出招加快、cdMul 右鍵冷卻倍率、hurtMul 受到傷害倍率；text 選角畫面寫的
 //   brief：選角色列表上的一句話
 //   流派只寫在 docs/開發規劃.md，不上畫面
 'use strict';
@@ -19,7 +19,7 @@ const CHARS = {
     pool: ['dagger', 'zap', 'flurry', 'storm', 'thrust', 'whirl', 'toss', 'upper', 'stepcut', 'double', 'parry', 'arcslash', 'relay', 'pounce', 'swat', 'loadcut', 'chasecut'],
     rmb: { kind: 'dashslash', name: '突進斬', dz: 40, grow: ['dist', 'width'], cd: 5, dist: 250, dur: 0.16, dmg: 26, width: 46, shock: 2, back: 3 },
     rmbText: r => `突進 ${r.dist}・傷害 ${r.dmg}・帶電 ${r.shock} 秒・無敵；打中後 ${r.back} 秒內再按衝回原地・冷卻 ${r.cd} 秒`,
-    passive: { rush: [1.5, 1.3], text: () => '衝刺後 1.5 秒出招 +30%' },
+    passive: { rush: [1.5, 1.3], text: () => '衝刺、突進斬後 1.5 秒出招 +30%' },
   },
   alch: {
     name: '祕術師', hp: 100, speed: 235, look: 'alch', group: 'ranged', sig: '#8cf06a', brief: '佈毒引爆',
@@ -28,7 +28,7 @@ const CHARS = {
     pool: ['vial', 'bigvial', 'knife', 'fog', 'primer', 'thickvial', 'dart', 'signal', 'toxmine', 'pullvial', 'plague', 'chaseknife'],
     // 引爆以自己為中心：遠程佈毒、近身收割（不能一直躲在遠處）
     rmb: { kind: 'detonate', name: '引爆', dz: 50, cd: 7, r: 190, per: 4 },
-    rmbText: r => `引爆自己周圍 ${r.r} 內的毒，每層 ${r.per} 傷害・冷卻 ${r.cd} 秒`,
+    rmbText: r => `引爆自己周圍 ${r.r} 內的毒：剩下會慢慢扣的血一次打出來・冷卻 ${r.cd} 秒`,
     passive: { cdMul: 0.9, text: () => '右鍵冷卻 −10%' },
   },
   guard: {
@@ -88,7 +88,7 @@ const charDmg = ch => (CFG.CHAR[ch] && CFG.CHAR[ch].dmg) || 1;
 const colDmg = (ch, id) => { const T = CFG.CHAR[ch] && CFG.CHAR[ch].col; return ((T && T[CARD_COL[id]]) || 1) * (CARD_COL[id] ? CFG.CARD.moveMul : 1); };   // 這個角色這個顏色的牌再乘多少（全部招式牌還有 CARD.moveMul）
 const charHp = ch => CHARS[ch].hp + ((CFG.CHAR[ch] && CFG.CHAR[ch].hp) || 0);
 // 右鍵裡算毒的傷害的數字：照 charDmg 乘（跟毒的層數一起變）
-const RMB_POISON = { detonate: ['per'] };
+const RMB_POISON = { detonate: ['per'] };   // per：收尾算傷害時一層毒當幾點（finish.js finPoison）；引爆本身照剩下的毒算（popDmg）
 
 // 右鍵升級：升級的三選一偶爾出現；拿了就一直有、會疊上去（不會換掉舊的）。mod 改那個人的右鍵資料
 const RMB_UPS = {
@@ -119,14 +119,17 @@ const upsOf = slot => (Run.ups && Run.ups[slot]) || [];
 // 這個人現在的右鍵（角色的右鍵＋拿到的升級）；房主和自己電腦都用這個算
 // n：蓄右鍵用掉幾層（grow 列的那幾個數字每層變大）
 // 招式牌＋強化牌：bst＝右鍵排吃到的強化（落地、撬王時照 sim.js 的 rmbSmash 做），快手直接減冷卻
-function rmbDef(p, n = 0) {
-  const base = CHARS[p.char].rmb, ups = upsOf(p.slot), B = Run.rows && Run.rows[p.slot] ? boostsOf(p.slot, 'rmb') : null;   // 選角畫面還沒有右鍵排
+//   c：收尾給的顏色（CFG.FINISH.rmb）——藍 冷卻減半、黃 範圍變大（跟強化「變大」相加）；紅在右鍵結束的地方再砸一下（sim.js rmbRed）
+function rmbDef(p, n = 0, c = '') {
+  const base = CHARS[p.char].rmb, ups = upsOf(p.slot), C = CFG.FINISH.rmb, B0 = Run.rows && Run.rows[p.slot] ? boostsOf(p.slot, 'rmb') : null, B = c === 'Y' ? Object.assign(B0 || boostSum([]), { big: (B0 ? B0.big : 0) + C.wide }) : B0;   // 選角畫面還沒有右鍵排
   const mul = charDmg(p.char), pf = mul !== 1 && RMB_POISON[base.kind];
-  if (!ups.length && !n && !B && !pf) return base;
+  if (!ups.length && !n && !B && !pf && !c) return base;
   const r = Object.assign({}, base);
   if (pf) for (const f of pf) r[f] = Math.round(r[f] * mul * 10) / 10;
   for (const id of ups) if (RMB_UPS[id] && RMB_UPS[id].ch === p.char) RMB_UPS[id].mod(r);
   if (n) for (const f of base.grow || []) r[f] *= 1 + CFG.CARD.loadPer * n;
+  if (c === 'B') r.cd *= C.cd;
+  if (c === 'Y') for (const f of ['pull'].concat(r.kind === 'roll' ? 'big' : [])) if (r[f]) r[f] *= 1 + C.wide;   // 光球吸更遠、滾完的箭更粗
   if (B) {
     r.bst = B; r.cd *= 1 - B.fast;
     for (const f of ['dmg', 'wallDmg', 'pryDmg', 'quakeDmg']) if (r[f]) r[f] *= CFG.BOOST.rmbMul[p.char] || 1;

@@ -34,7 +34,7 @@ function makeBuild(G, mode, color, { mix: mixed, mix2, one, cell, duo, mono } = 
     detonate(v, R, cd, lap, defs) {
       const layers = defs.reduce((a, d) => a + [d, ...(d.parts || [])].reduce((b, x) => b + (x.poison || 0), 0), 0) / lap.t;
       const n = Math.max(0, layers - 1 / G.CFG.STATUS.poison.every) * cd * (R.linger ? 2 : 1);
-      return v + n * R.per / cd;
+      return v + V('popDmg')(n) / cd;
     },
     repair(v, R, cd, lap, defs) {
       const K = G.CFG.CARD, orbs = defs.filter(d => V('hasFx')(d, 'orb')).length / lap.t, n = Math.min(orbs * Math.min(cd, K.orbLife), K.orbCap);

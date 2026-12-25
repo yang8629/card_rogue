@@ -267,9 +267,21 @@ function rmbBurst(p, R0, P, a) {
   if (B.fly) job(t0 + K.hop * B.again + 0.001, () => { emitFx(Object.assign({ k: 'land', r: Math.round(R) }, at));
     for (const o of foes()) if (within(o)) { if (o === W.boss) hitEnemy(o, dmg * B.fly, slot, { heavy: 1, ignoreShield: 1 }); else if (!o.held) launchFoe(o, Math.hypot(o.x - P.x, o.y - P.y) > 1 ? angTo(P, o) : a, { by: slot, dmg: Math.round(dmg * B.fly), grp }); } });
 }
+// 引爆 n 層：剩下的毒慢慢扣完是 n＋(n－1)＋…＋1，一次打出來；add 蓄爆每層多打的
+const popDmg = (n, add = 0) => n * (n + 1) / 2 + n * add;
+// 右鍵帶紅：在 at 再砸一下，傷害＝給顏色的那個收尾打最痛那隻的 CFG.FINISH.rmb.part；祕術師的紅收尾沒有傷害 → 引爆到的怪（pop）再上那個收尾幾成的毒。一個收尾只給一次
+function rmbRed(p, key, at, pop) {
+  const x = RMB_KEY.exec(String(key)), K = CFG.FINISH.rmb, H = x && rmbColOk(p, x[2], x[3]) === 'R' && p.finH && p.finH[x[3]]; if (!H || H.used) return;
+  H.used = 1; const st = W.stats[p.slot];
+  if (pop) { const k = Math.round(H.pois * K.part); if (k > 0) for (const e of pop) if (!e.dead && e.hp > 0) { hitEnemy(e, 0, p.slot, { poison: k, ignoreShield: 1 }); if (st) st.fin.rtox = (st.fin.rtox || 0) + k; } return; }
+  const v = Math.round(H.most * K.part); if (!(v > 0)) return;
+  emitFx({ k: 'land', x: Math.round(at.x), y: Math.round(at.y), r: K.r, rm: p.room });
+  for (const e of foesOf(p)) if (dist(e, at) < K.r + e.r) { const d = hitEnemy(e, v, p.slot, { duo: 'R', heavy: 1, noStr: 1, ignoreShield: 1 }); if (!e.dummy) finStat(p.slot, 'rred', d); }
+}
 function rmbLand(e, s, other, wall) {
   const p = playerBySlot(s.by), R0 = p && moveDef(p, s.land.key);
   if (R0) rmbSmash(p, R0, e, { x: e.x, y: e.y }, other, wall, s.land.a, 0);
+  if (p) rmbRed(p, s.land.key, { x: e.x, y: e.y });
 }
 // 右鍵吃到的強化（招式牌＋強化牌，R0.bst）：落地（或撬王 pin）時 先吸 → 砸 → 再一次每下 → 裂地每下各炸 → 最後才飛走；吸來的照原本的距離算，這一下打不到
 function rmbSmash(p, R0, e, P, other, wall, a, pin) {
@@ -626,9 +638,9 @@ const ACT_APPLY = {
   drop(p, m) {
     const e = enemyById(p.hold);
     if (!e || !e.held || e.held.by !== p.slot || e.held.pin) return;
-    p.hold = null; e.held = null;
+    const hk = e.held.key; p.hold = null; e.held = null;
     Object.assign(e, clampTo(e.dummy ? Run.rooms[e.room] : fightRoom(), +m.x || e.x, +m.y || e.y, e.r));
-    setStun(e, 0.6); e.st = 'move'; e.t = 0;
+    setStun(e, 0.6); e.st = 'move'; e.t = 0; rmbRed(p, hk, { x: e.x, y: e.y });
   },
   // 鏟起：小怪卡在鏟子上（e.held），王、精英插進去（e.held.pin）；p.hold 記著鏟到誰（受傷減免、拋的時候找牠）
   scoop(p, m) {
@@ -636,7 +648,7 @@ const ACT_APPLY = {
     if (!R0 || R0.kind !== 'scoop' || !e || e.dead || e.held || dist(e, p) > R0.reach + e.r + p.r + 60) return;
     p.hold = e.id;
     if (R0.bst && R0.bst.guard) p.armor = Math.min(S.armor.max, p.armor + R0.bst.guard);   // 護身（強化）
-    e.held = { by: p.slot, t: 0, life: R0.hold + 0.5, pin: e === W.boss || isElite(e) || braced(e) ? 1 : 0 };   // 王、精英、有甲或被骨鈴罩著的拿不起來：插進去撬
+    e.held = { by: p.slot, key: m.key, t: 0, life: R0.hold + 0.5, pin: e === W.boss || isElite(e) || braced(e) ? 1 : 0 };   // 王、精英、有甲或被骨鈴罩著的拿不起來：插進去撬
     if (e.held.pin) return;
     e.kx = e.ky = 0; e.slam = null;
     hitEnemy(e, R0.dmg, p.slot, { ignoreShield: 1, stun: R0.hold + 0.5 });
@@ -651,7 +663,7 @@ const ACT_APPLY = {
     if (pin) {
       if (m.soft) return;
       if (!B) { hitEnemy(e, R0.pryDmg, p.slot, { heavy: 1, ignoreShield: 1 }); bossDaze(e, R0.dz, p.slot, 'r'); emitFx({ k: 'wallslam', x: Math.round(e.x), y: Math.round(e.y) }); return; }
-      rmbSmash(p, R0, e, { x: e.x, y: e.y }, null, null, a, 1);
+      rmbSmash(p, R0, e, { x: e.x, y: e.y }, null, null, a, 1); rmbRed(p, m.key, { x: e.x, y: e.y });
       if (R0.flipUp && e !== W.boss && !(p.flipAt > W.t)) {   // 撬翻（右鍵升級）：精英停住（王看暈條）
         const K = CFG.BOOST; p.flipAt = W.t + K.flipCd;
         if (braced(e)) firmFx(e);
@@ -692,16 +704,20 @@ const ACT_APPLY = {
     if (!def || !F || !F.apply || !hasFx(def, m.f)) return;
     F.apply(p, m, def);
   },
-  detonate(p) {
+  // 右鍵帶收尾的顏色用掉一次（統計）；紅：右鍵結束的地方再砸一下
+  rcol(p, m) { const x = RMB_KEY.exec(String(m.key)), c = x && rmbColOk(p, x[2], x[3]), st = W.stats[p.slot]; if (c && st) { const F = st.fin = st.fin || { n: 0 }, U = F.rcol = F.rcol || { R: 0, B: 0, Y: 0 }; U[c]++; } },
+  rmbred(p, m) { const at = posOf(p, m); if (Math.hypot(at.x - p.x, at.y - p.y) <= 200) rmbRed(p, m.key, at); },
+  detonate(p, m) {
     // 蓄爆（特性）：存的層數讓這次每層毒多打，用完歸零
-    const D = moveDef(p, 'rmb'), r = D.r, got = foesOf(p).filter(e => e.poison > 0 && dist(e, p) <= r), per = D.per + (p.prime || 0) * CFG.CARD.primePer * charDmg(p.char);
+    const D = moveDef(p, (m && m.key) || 'rmb'), r = D.r, got = foesOf(p).filter(e => e.poison > 0 && dist(e, p) <= r), add = (p.prime || 0) * CFG.CARD.primePer * charDmg(p.char);
     p.prime = 0;
     emitFx({ k: 'detonate', x: Math.round(p.x), y: Math.round(p.y), r: Math.round(r), rm: p.room });
     for (const e of got) {
       const n = e.poison; e.poison = D.linger ? Math.floor(n / 2) : 0; e.popped = n;
       emitFx({ k: 'pop', x: Math.round(e.x), y: Math.round(e.y), n });
-      hitEnemy(e, n * per, p.slot, { ignoreShield: 1, heavy: 1, noStr: 1 }); dazeBy(e, D, p.slot);
+      hitEnemy(e, popDmg(n, add), p.slot, { ignoreShield: 1, heavy: 1, noStr: 1 }); dazeBy(e, D, p.slot);
     }
+    rmbRed(p, m && m.key, p, got);
     if (D.blast) for (const e of foesOf(p)) if (dist(e, p) <= r) hitEnemy(e, 0, p.slot, { kb: D.blast, from: p, ignoreShield: 1 });
   },
   // 右鍵結束的地方照右鍵排的強化炸（掘墓人以外；rmbBurst）
@@ -770,7 +786,7 @@ const ACT_APPLY = {
 };
 // 只有人在打架那間才算的招（打中、引爆）：剛走出去的那台電腦可能還送過來
 //   丟出去的（lob）不在這裡：哪間都丟得出去，飛到牆就停（lobLand），落在打架那間裡面才打得到怪
-const FIGHT_ACTS = new Set(['hit', 'kb', 'detonate', 'fx', 'quake', 'scoop', 'drop', 'burst']);
+const FIGHT_ACTS = new Set(['hit', 'kb', 'detonate', 'rmbred', 'fx', 'quake', 'scoop', 'drop', 'burst']);
 function applyAct(p, m) {
   if (!p || p.down || p.gone || W.mode !== 'fight' || !m || !ACT_APPLY[m.k]) return;
   if (FIGHT_ACTS.has(m.k) && p.room !== W.room && !dummiesIn(p.room).length) return;   // 起點房間打木樁也算
@@ -832,9 +848,9 @@ function stepPlayer(p, inp, dt) {
   p.bufR = inp.rmb ? B : Math.max(0, (p.bufR || 0) - dt);
   p.bufD = inp.dash ? B : Math.max(0, (p.bufD || 0) - dt);
   p.bufC = dashing && p.dashT <= 0 ? B : Math.max(0, (p.bufC || 0) - dt);   // 追身（特性）：衝完自動出牌組裡有追身的牌
-  if (p.down || p.gone) { p.vx = p.vy = p.kx = p.ky = 0; p.act = null; p.later = []; p.finQ = []; p.dashing = 0; resetPile(p, '倒地'); return; }
+  if (p.down || p.gone) { p.vx = p.vy = p.kx = p.ky = 0; p.act = null; p.later = []; p.finQ = []; p.dashing = 0; p.rmbC = null; resetPile(p, '倒地'); return; }
   // 換房間、清完房間才回到第一張（連擊這類存起來的不歸零）；打架中停多久都接著打：躲一次招不能讓湊到一半的串白湊
-  { const at = p.room, calm = roomCalm(roomOf(p)); if (at !== p.pileRm || (calm && !p.pileCalm)) resetPile(p); p.pileRm = at; p.pileCalm = calm; }
+  { const at = p.room, calm = roomCalm(roomOf(p)); if (at !== p.pileRm || (calm && !p.pileCalm)) { resetPile(p); p.rmbC = null; } p.pileRm = at; p.pileCalm = calm; }
   p.rollT = Math.max(0, (p.rollT || 0) - dt);
   if (p.recast) {
     const rc = p.recast, held = rc.scoop && enemyById(rc.scoop);
@@ -1022,7 +1038,7 @@ const hitMore = (def, f, o) => (def.bk || f || ((def.fin || def.duo) && o) ? Obj
 function fireRest(p, key, def, a, ids, f, o) {
   const at = o || p, mv = def.bk ? { key, a, x: Math.round(at.x), y: Math.round(at.y), ids: new Set() } : null;   // 整招打中誰（boostEnd）
   boostHit(p, key, def, a, ids, mv, o);
-  const base = key.replace(/~\d|[!*^%&<]|#\d/g, '');
+  const base = key.replace(/~\d|[!*^%&+<]|#\d/g, '');
   def.parts.forEach((pt, i) => p.later.push({ t: pt.at, key: base + '.p' + i, a, mv, f, o }));
   if (mv) p.later.push({ t: Math.max(0, ...def.parts.map(pt => pt.at)) + boostTail(def) + 0.02, end: mv });
 }
@@ -1039,7 +1055,7 @@ function boostEnd(p, mv) {
 }
 // 出手那一刻才定的代號：翻滾完的箭（&）、齊射搭著幾支（#）、掄擊鏟子上那隻多大（#）
 function finalKey(p, key) {
-  if (p.rollT > 0 && moveDef(p, key + '&')) { key += '&'.repeat(1 + (p.rollN || 0)); p.rollT = 0; }
+  if (p.rollT > 0 && moveDef(p, key + '&')) { key += '&'.repeat(1 + (p.rollN || 0)) + (p.rollY ? '+' : ''); p.rollT = 0; }
   if (p.nock > 0 && moveDef(p, key + '#' + p.nock)) { key += '#' + p.nock; p.nock = 0; }
   return heldKey(p, key);
 }
@@ -1052,6 +1068,7 @@ function heldKey(p, key) {
 
 // 衝過去的右鍵（突進斬、衝撞、翻滾）：照時間等速移動，衝的時候不會受傷、不轉向
 function rushAct(p, kind, R0, a, dist, dur, more, key = 'rmb') {
+  const rush = kind === 'dashslash' && passiveOf(p).rush; if (rush) p.rushT = dur + rush[0];   // 竊影者（被動）：突進斬也算衝刺
   p.act = Object.assign({ kind, key, def: R0, t: 0, dur, a, x0: p.x, y0: p.y, moveT: dur, vx: Math.cos(a) * dist / dur, vy: Math.sin(a) * dist / dur, lockAim: 1 }, more);
   p.dInv = Math.max(p.dInv, dur + 0.1);
 }
@@ -1077,7 +1094,7 @@ function recastRmb(p, mx, my) {
   if (rc.scoop) { fling(p); return; }
   p.recast = null;
   if (rc.x != null) { const d = Math.hypot(rc.x - p.x, rc.y - p.y); rushAct(p, 'dashslash', R0, Math.atan2(rc.y - p.y, rc.x - p.x), d, R0.dur, { back: 1 }); }
-  else rollAct(p, R0, mx, my);
+  else { rollAct(p, R0, mx, my); p.act.again = 1; }
   emitLocal({ k: 'act', s: p.slot, key: 'rmb', a: +p.act.a.toFixed(2), x: Math.round(p.x), y: Math.round(p.y) });
 }
 function rollAct(p, R0, mx, my, key) { rushAct(p, 'roll', R0, Math.hypot(mx, my) > 0.1 ? Math.atan2(my, mx) : p.aim + Math.PI, R0.dist, R0.dur, null, key); }
@@ -1088,7 +1105,7 @@ const RMB_START = {
   dashslash: { go(p, R0, a, mx, my, key) { rushAct(p, 'dashslash', R0, a, R0.dist, R0.dur, null, key); } },
   ram: { go(p, R0, a, mx, my, key) { rushAct(p, 'ram', R0, a, R0.dist, R0.dur, { got: [], quake: 1 }, key); } },
   roll: { go(p, R0, a, mx, my, key) { rollAct(p, R0, mx, my, key); if (R0.again) p.recast = { t: R0.again, rm: p.room }; } },
-  detonate: { go(p, R0, a) { p.act = { kind: 'cast', key: 'rmb', t: 0, dur: 0.25, a, rd: R0 }; report(p, { k: 'detonate' }); } },
+  detonate: { go(p, R0, a, mx, my, key) { p.act = { kind: 'cast', key, t: 0, dur: 0.25, a, rd: R0 }; report(p, { k: 'detonate', key }); } },
   // 跳劈：跳到準星（不超過 dist），落地震一圈（房主的 quake）
   leap: { go(p, R0, a, mx, my, key) { const d = clamp(Math.hypot(p.aimX - p.x, p.aimY - p.y), 40, R0.dist); rushAct(p, 'leap', R0, a, d, R0.dur, {}, key); } },
   // 鏟起：面前最近的一隻（王也行：插進去）；房主收到 scoop 才真的卡住。p.recast 記著鏟到誰，再按右鍵／時間到就拋出去
@@ -1108,11 +1125,11 @@ const RMB_START = {
 function startRmb(p, mx, my) {
   if (p.recast) { recastRmb(p, mx, my); return; }
   // 蓄右鍵：存的層數這一下全部用掉（招式代號 rmb#層數，房主照代號查變大後的右鍵）
-  const n = CHARS[p.char].rmb.grow ? Math.min(CFG.CARD.loadMax, p.load || 0) : 0, key = n ? 'rmb#' + n : 'rmb';
-  const R0 = rmbDef(p, n), a = p.aim, S0 = RMB_START[R0.kind];
+  const n = CHARS[p.char].rmb.grow ? Math.min(CFG.CARD.loadMax, p.load || 0) : 0, C = p.rmbC, key = (n ? 'rmb#' + n : 'rmb') + (C ? '=' + C.c + C.id : '');   // C：收尾給的顏色，這一次用掉
+  const R0 = rmbDef(p, n, C ? C.c : ''), a = p.aim, S0 = RMB_START[R0.kind];
   if (S0.ok && !S0.ok(p, R0)) { emitLocal({ k: S0.no, s: p.slot, x: Math.round(p.x), y: Math.round(p.y) }); return; }
   p.cd = R0.cd * (passiveOf(p).cdMul || 1);   // 祕術師（被動）；跟 rmbCd 同一個算法
-  p.load = 0;
+  p.load = 0; p.rmbC = null; if (C) report(p, { k: 'rcol', key });
   S0.go(p, R0, a, mx, my, key);
   if (hasRelic(p.slot, 'recall')) resetPile(p, '歸位');
   emitLocal({ k: 'act', s: p.slot, key, a: +a.toFixed(2), x: Math.round(p.x), y: Math.round(p.y) });
@@ -1177,8 +1194,9 @@ function stepAct(p, dt) {
     if (act.kind === 'finwait') finBack(p, act.key, act.def, act.origin);
     if (act.kind === 'ram' && act.def.roar) report(p, { k: 'roar' });
     if (act.kind === 'leap') report(p, { k: 'quake', key: act.key, x: Math.round(p.x), y: Math.round(p.y) });
-    if (act.kind === 'roll') { p.rollT = act.def.keep; p.rollN = +((/#(\d)/.exec(act.key) || [])[1] || 0); }
+    if (act.kind === 'roll') { p.rollT = act.def.keep; const x = RMB_KEY.exec(act.key) || []; p.rollN = +(x[1] || 0); p.rollY = x[2] === 'Y' || (act.again && p.rollY); }
     const rd = act.def || act.rd;   // rd：引爆、祈禱的右鍵（施法的 act 沒有 def）
+    if (rd && rd.kind !== 'detonate' && (RMB_KEY.exec(act.key || '') || [])[2] === 'R') report(p, { k: 'rmbred', key: act.key, x: Math.round(p.x), y: Math.round(p.y) });   // 引爆的紅在房主那邊一起上毒
     if (/^rmb/.test(act.key || '') && rd && rd.bst && CFG.BOOST.burst.dmg[rd.kind]) report(p, { k: 'burst', key: act.key, a: +act.a.toFixed(3), x: Math.round(p.x), y: Math.round(p.y) });
   }
 }

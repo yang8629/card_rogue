@@ -47,9 +47,9 @@ const FIN_KIT = {
     Y: { name: '凍', icon: ['W...W...W', '.W.WWW.W.', '..W.W.W..', '.W.WWW.W.', 'WWWW.WWWW', '.W.WWW.W.', '..W.W.W..', '.W.WWW.W.', 'W...W...W'], text: '落點一圈冰', mod(d, S, K) { d.chill = (d.chill || 0) + K.chill; } },
   },
   medic: {
-    R: { text: '隔一段距離砸一個聖錘', mod(d, S, K) { Object.assign(d, { one: 0, range: K.hammerR }); } },
+    R: { text: '隔一段距離砸一個聖錘，打中的怪掉光球', mod(d, S, K) { Object.assign(d, { one: 0, range: K.hammerR }); d.fx.push('forbs'); } },
     B: { text: '衝過去，打中的怪都掉光球', mod(d) { d.fx.push('forbs'); } },
-    Y: { text: '一圈聖光，上虛弱', mod(d, S, K) { d.weak = Math.max(d.weak || 0, K.weak); } },
+    Y: { text: '一圈聖光，上虛弱，打中的怪掉光球', mod(d, S, K) { d.weak = Math.max(d.weak || 0, K.weak); d.fx.push('forbs'); } },
   },
   digger: {
     R: { text: '鏟上有怪就砸下去，沒有就重鏟一下', mod(d, S, K) { Object.assign(d, { self: 1, one: 0, shape: 'circle', reach: K.spade, range: K.spadeR }); d.fx.push('fdrop'); } },
@@ -168,6 +168,7 @@ function finMoveDef(p, key) {
 
 // ---------- 出招（自己電腦） ----------
 //   p.strk：正在打的那一串 { id 第幾次, u0 哪一串, next 下一張該是第幾張 }
+//   p.rmbC：下一次右鍵帶的顏色 { c, id 哪一次收尾 }（收尾放完就換上，用掉、清完房間、換房間、倒地才清）
 //   p.finQ：打完了、等著出的收尾 [{ u, id, rm, t 還要等幾秒（最後一張打出去才有）, x, y, e 打中的怪 }]；等瓶子落地的時候照樣能出下一招，所以可能同時有兩個
 //   衝刺、右鍵、停手不會斷；從第一張重新開始（resetPile：換房間、清完、倒地、歸位）、沒照順序就作廢
 function finCard(p, u, lap) {   // 翻到這張：回傳這張算在第幾次的串裡（0＝不算）；lap 第幾輪
@@ -321,7 +322,7 @@ function duoStart(p, D, key, def) {
 // 收尾打出去了：記下來給下一串；前紅打中就排再砸的那一記。回傳有沒有要再砸
 function finDone(p, D, def, ids, at) {
   if (!D) return false;
-  p.finP = { c: def.fin, lap: D.lap, id: D.id, u: D.u, hit: ids.length > 0, was: D.duo ? { id: D.duo.id, u: D.duo.u } : null }; if (D.lap === p.finLap) p.finPrev = def.fin;
+  p.finP = { c: def.fin, lap: D.lap, id: D.id, u: D.u, hit: ids.length > 0, was: D.duo ? { id: D.duo.id, u: D.duo.u } : null }; p.rmbC = { c: def.fin, id: D.id }; if (D.lap === p.finLap) p.finPrev = def.fin;
   if (!ids.length || !D.duo || D.duo.c !== 'R' || !D.duo.hit) return false;
   // 砸在哪：圓心打在怪身上的、跳過去的＝那裡；衝過去、射的、從自己身上打的＝打中的那隻。頂著、鏟起來、往外推的會動，砸的時候再看牠在哪（on）
   const far = id => { const e = enemyById(id); return e ? dist(W.viewPos(e), p) : 1e9; }, scoop = hasFx(def, 'fscoop'), dash = def.rush && !def.leap && !def.flip;
@@ -365,8 +366,8 @@ function duoApply(p, m) {
 }
 
 // ---------- 房主：記每一串打了多少 ----------
-//   一下＝打中最痛那隻的傷害；上的毒＝上了幾層 × 右鍵引爆每層的傷害。裂地晚炸的不算
-const finPoison = p => { const D = moveDef(p, 'rmb'); return D && D.kind === 'detonate' ? D.per : 0; };   // 一層毒算多少＝右鍵引爆每層的傷害
+//   一下＝打中最痛那隻的傷害；上的毒＝上了幾層 × 右鍵的 per。裂地晚炸的不算
+const finPoison = p => { const D = moveDef(p, 'rmb'); return D && D.kind === 'detonate' ? D.per : 0; };   // 一層毒算多少（右鍵的 per）
 function finHurt(p, e, hit) { const n = e.poison || 0, v = hit(); const k = Math.max(0, (e.poison || 0) - n); return { v, k, all: v + k * finPoison(p) }; }
 //   v 傷害、k 毒幾層（最痛那隻）、arm 這一下多了幾點護甲
 function finGain(p, id, v, k, arm) {

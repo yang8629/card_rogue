@@ -327,8 +327,8 @@ function makeBots(G, opt = {}) {
   }
   // 站在 at 引爆划不划算：打到的血（不超過怪剩的）夠 80、王 100，或炸得死 2 隻、或炸完就清空
   function popWorth(c, at) {
-    const R0 = c.R0, per = R0.per + (c.p.prime || 0) * K.primePer; let sum = 0, kill = 0, boss = 0;
-    for (const e of c.es) if (e.poison > 0 && Math.hypot(e.x - at.x, e.y - at.y) <= R0.r - 10) { const v = e.poison * per * (e.vuln > 0 ? 1.5 : 1); sum += Math.min(v, e.hp); if (v >= e.hp) kill++; if (e === W.boss) boss = 1; }
+    const R0 = c.R0, add = (c.p.prime || 0) * K.primePer, pop = G.vm('popDmg'); let sum = 0, kill = 0, boss = 0;
+    for (const e of c.es) if (e.poison > 0 && Math.hypot(e.x - at.x, e.y - at.y) <= R0.r - 10) { const v = pop(e.poison, add) * (e.vuln > 0 ? 1.5 : 1); sum += Math.min(v, e.hp); if (v >= e.hp) kill++; if (e === W.boss) boss = 1; }
     return { sum, ok: sum >= (boss ? 100 : 80) || kill >= 2 || (kill > 0 && kill === c.es.length) };
   }
 

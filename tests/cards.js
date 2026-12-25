@@ -1114,5 +1114,31 @@ const UP_TESTS = {
   ok('暈條：兩人 ×1.8、四人 ×3.4', boss(arena(['blade', 'guard'])).dzMax === 1800 && boss(arena(['blade', 'guard', 'alch', 'medic'])).dzMax === 3400);
   { const fin = n => { const S = arena(['blade']), { G, Run, p } = S; Run.decks[1] = ['zap', 'storm', 'upper'].slice(0, n).map(x => G.makeCard(x)); Run.rows[1].left = Run.decks[1].slice(); p.finS = { 1: { sum: 50 } }; return G.vm('moveDef')(p, `f${Run.decks[1][n - 1].u}@1`).dz; }; const v = [fin(2), fin(3)]; ok('暈條：收尾 2 招 120、3 招 200', v.join() === '120,200', v.join()); }
 }
+{
+  // 右鍵接上左鍵：收尾放完，下一次右鍵帶那個顏色（紅再砸、藍冷卻減半、黃範圍 +60%），用掉一次；房主認收尾真的放過；清房、換房、倒地清掉
+  const C = loadGame().CFG.FINISH.rmb, go = (ch, c, o = {}) => {
+    const S = arena([ch]), { G, W, p } = S; if (o.pre) o.pre(S); const e = foe(G, p.x + (o.near || 90), p.y, 'mite', { hp: 9999, maxhp: 9999 }), keys = [], A0 = G.vm('applyAct'); W.report = (q, m) => { if (m.key) keys.push(m.k + ':' + m.key); A0(q, m); };
+    p.finH = { 7: { c: o.host || c, most: 100, pois: 10, all: 0, tox: 0, on: o.on == null ? 1 : o.on, duo: '' } }; p.rmbC = c ? { c, id: 7 } : null; p.pileRm = p.room; p.pileCalm = true; W.stats[1].fin = { n: 0 };
+    if (o.mob) o.mob(e, S); let cd = 0; const n = o.sec ? o.sec * 60 : 80; for (let i = 0; i < n; i++) { G.stepPlayer(p, { mx: 0, my: 0, rmb: i === 0 || i === o.again, aim: 0, ax: e.x, ay: e.y }, DT); p.inv = 9; if (i === 0) cd = p.cd; G.worldUpdate(DT); if (o.each) o.each(S, e, i); }
+    return { S, e, cd, keys, dmg: dmgOf(e), st: W.stats[1].fin, p, G };
+  };
+  const base = {}, bad = { cd: [], once: [], red: [] };
+  const O = { alch: { pre: () => {}, mob: e => { e.poison = 10; e.poisonBy = 1; } }, medic: { mob: (e, S) => { orbAt(S, S.p.x + 40, S.p.y); orbAt(S, S.p.x + 50, S.p.y); e.x = S.p.x + 50; } }, gunner: { near: -90 }, digger: { again: 20, near: 40 }, guard: { near: 60 }, blade: { near: 230 } };
+  for (const ch of loadGame().CHAR_IDS) { const o = O[ch] || {}, n = go(ch, null, o), b = go(ch, 'B', o); if (!(n.cd > 0) || Math.abs(b.cd / n.cd - C.cd) > 0.01) bad.cd.push(`${ch} ${n.cd}→${b.cd}`); if (b.p.rmbC || (b.st.rcol || {}).B !== 1) bad.once.push(ch);
+    const r = go(ch, 'R', o), d = Math.round(r.dmg - n.dmg); if (ch === 'alch' ? r.st.rtox !== 4 : d !== 100 * C.part) bad.red.push(`${ch} ${n.dmg | 0}→${r.dmg | 0} ${JSON.stringify(r.st)}`); }
+  ok('右鍵帶藍：七個角色冷卻都減半、用掉一次', !bad.cd.length && !bad.once.length, bad.cd.join() + bad.once.join());
+  ok('右鍵帶紅：右鍵結束的地方再砸 40%，祕術師引爆完再上 40% 的毒', !bad.red.length, bad.red.join('；'));
+  { const S = arena(['blade']), v = (ch, c) => { const S = arena([ch]); S.p.finH = { 7: { c: 'Y', on: 1 } }; return S.G.vm('moveDef')(S.p, 'rmb' + (c ? '=Y7' : '')); }, w = (ch, f) => +(v(ch, 1)[f] / v(ch, 0)[f]).toFixed(2), L = [w('blade', 'width'), w('guard', 'quakeR'), w('great', 'quakeR'), w('alch', 'r'), w('medic', 'r'), w('medic', 'pull'), w('gunner', 'big')];
+    ok('右鍵帶黃：範圍 +60%（遊俠的箭更粗、神官吸更遠）、掘墓人落地打一圈', L.every(x => Math.abs(x - 1.6) < 0.02) && v('digger', 1).bst.big === 0.6 && v('digger', 0).bst.big === 0, L.join()); }
+  { const S = arena(['blade']); S.p.finH = { 7: { c: 'Y', on: 1 } }; S.Run.rows[1].right = [S.G.vm('makeBoost')('big', 1)]; const m = S.G.vm('moveDef'), b = S.G.CHARS.blade.rmb.width, a = m(S.p, 'rmb').width, y = m(S.p, 'rmb=Y7').width, big = m(S.p, 'rmb').bst.big; ok('右鍵帶黃：跟強化「變大」相加', a === Math.round(b * (1 + big)) && y === Math.round(b * (1.6 + big)), [b, a, y].join()); }
+  { const x = go('blade', 'R', { on: 0 }), y = go('blade', 'R', { host: 'Y' }), n = go('blade', null); ok('右鍵帶顏色：收尾沒放過、顏色不對，房主不給', x.dmg === n.dmg && y.dmg === n.dmg && !x.st.rcol && !y.st.rcol); }
+  { const v = go('gunner', 'Y'), k = (v.G.vm('finalKey')(Object.assign(v.p, { rollT: 1 }), 'c' + v.S.Run.decks[1].find(c => v.G.CARDS[c.id].shot).u)), d = v.G.vm('moveDef')(v.p, k), w0 = v.G.vm('moveDef')(v.p, k.replace('+', '')).width; ok('右鍵帶黃：遊俠滾完那一箭更粗', /&\+$/.test(k) && Math.abs(d.width / w0 - 1.6) < 0.05, `${k} ${w0}→${d.width}`); }
+  { const v = go('medic', 'B'); ok('右鍵帶顏色：神官沒光球放不出來，顏色留著', v.p.rmbC && v.p.rmbC.c === 'B' && !(v.cd > 0)); }
+  { const v = go('blade', 'R', { again: 30 }); ok('右鍵帶顏色：突進斬衝回算同一次', v.keys.filter(k => /^rmbred/.test(k)).length === 1 && v.st.rcol.R === 1, v.keys.join()); }
+  { const S = arena(['blade']), { G, p } = S; p.pileCalm = false; p.pileRm = p.room; p.rmbC = { c: 'R', id: 1 }; const t = () => G.stepPlayer(p, { mx: 0, my: 0, aim: 0, ax: 0, ay: 0 }, DT); t(); const a = !!p.rmbC; G.vm('resetPile')(p); const b = !!p.rmbC; p.down = true; t(); ok('右鍵帶顏色：不限時間，倒地才清', a && b && !p.rmbC); }
+  { const v = go('blade', null, { sec: 0.5 }); ok('竊影者：突進斬後也出招 +30%', v.p.rushT > 1, v.p.rushT); }
+  { const f = n => { const S = arena(['alch']), e = foe(S.G, S.p.x + 60, S.p.y); e.poison = n; e.poisonBy = 1; S.G.vm('applyAct')(S.p, { k: 'detonate', key: 'rmb' }); return dmgOf(e); }; ok('引爆＝剩下的毒慢慢扣完的總共', f(10) === 55 && f(20) === 210, `${f(10)} ${f(20)}`); }
+  { const S = arena(['medic']), G = S.G, k = c => { G.Run.rows[1].left = c.split(' ').map(x => G.makeCard(x)); G.vm('syncDeck')(1); return G.vm('finDef')(1, 'medic', G.Run.decks[1][1].u, { sum: 50 }, 0).fx.includes('forbs'); }; ok('神官三色收尾都掉光球', k('smite judge') && k('ward holybolt') && k('scan bind')); }
+}
 console.log(bad ? `沒過 ${bad} 項` : '全部通過');
 process.exit(bad ? 1 : 0);

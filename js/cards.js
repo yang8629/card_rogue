@@ -261,13 +261,15 @@ const findCard = (slot, u) => deckOf(slot).find(c => c.u === u) || null;
 const baseCard = id => ({ u: 0, id, tr: CARDS[id].tr.slice() });
 
 // 招式代號 → 招式資料（自己電腦和房主用同一個算法）
-const KEY_RE = /^c(\d+)(?:\.p(\d+))?(?:~([0-4]))?([!*^%&]*)(?:#(\d))?(\.q)?$/;   // ~ 蓄力幾格；! 收尾、* 重箭、^ 先手、% 架勢反擊、& 翻滾完的箭；#n 齊射時搭著幾支、掄擊時鏟子上那隻多大；.q 裂地（強化）炸的那一下
+const KEY_RE = /^c(\d+)(?:\.p(\d+))?(?:~([0-4]))?([!*^%&+]*)(?:#(\d))?(\.q)?$/;   // ~ 蓄力幾格；! 收尾、* 重箭、^ 先手、% 架勢反擊、& 翻滾完的箭、+ 那次翻滾帶黃；#n 齊射時搭著幾支、掄擊時鏟子上那隻多大；.q 裂地（強化）炸的那一下
+// 右鍵的代號：rmb#蓄了幾層=顏色<哪一次收尾>；房主看那個收尾真的放過才給顏色（p.finH）
+const RMB_KEY = /^rmb(?:#(\d))?(?:=([RBY])(\d+))?$/, rmbColOk = (p, c, id) => (c && (!p.finH || (p.finH[id] && p.finH[id].on && p.finH[id].c === c)) ? c : '');
 function moveDef(p, key) {
   if (!p || typeof key !== 'string') return null;
   if (key[0] === 'f') return finMoveDef(p, key);
   if (key[0] === 'd') return duoDef(p, key);
-  const rk = /^rmb(?:#(\d))?$/.exec(key);
-  if (rk) { const n = +(rk[1] || 0); return n <= K.loadMax ? rmbDef(p, n) : null; }
+  const rk = RMB_KEY.exec(key);
+  if (rk) { const n = +(rk[1] || 0); return n <= K.loadMax ? rmbDef(p, n, rmbColOk(p, rk[2], rk[3])) : null; }
   const m = KEY_RE.exec(key);
   if (!m) return null;
   const c = findCard(p.slot, +m[1]);
@@ -282,7 +284,7 @@ function moveDef(p, key) {
   if (m[4].includes('*')) out = heavyDef(out);
   if (m[4].includes('!')) out = bigDef(out);
   const amp = (m[4].match(/&/g) || []).length;   // 翻滾完的箭：& 的個數－1＝那次翻滾用掉幾層蓄右鍵
-  if (amp) { const rb = rmbDef(p, Math.min(K.loadMax, amp - 1)); if (!rb.keep || !d.shot) return null; out = rolledDef(out, rb); }
+  if (amp) { const rb = rmbDef(p, Math.min(K.loadMax, amp - 1), m[4].includes('+') && (!p.finH || Object.values(p.finH).some(h => h.on && h.c === 'Y')) ? 'Y' : ''); if (!rb.keep || !d.shot) return null; out = rolledDef(out, rb); }
   if (m[5] != null) {
     const n = +m[5];
     if (hasFx(d, 'volley') && n >= 1 && n <= K.nockMax) out = volleyDef(out, n);
