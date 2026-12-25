@@ -39,7 +39,7 @@ async function open(ch) {
       const me = playerBySlot(1); PFX.reset(); Fx.reset(); W.enemies = []; W.lobs = []; W.stones = []; W.zones = []; W.orbs = []; W.tele = []; W.eb = []; me.armor = 0; me.recast = null; me.act = null; me.later = []; me.cd = 0; me.hold = null; me.held = null; me.x = spot.x; me.y = spot.y; me.vx = me.vy = 0; me.hitStop = 0; me.inv = 0; me.p0 = 0;
       Run.rows[1].left = o.left.map(([id, e, lv]) => (lv ? makeBoost(id, lv) : makeCard(id))); syncDeck(1); if (o.right) Run.rows[1].right = o.right.map(([id, e, lv]) => makeBoost(id, lv));
       const e = window.__e = spawnEnemy(o.type || 'shield', me.x + (o.d || 62), me.y + (o.dy || 0)); Object.assign(e, { hp: 1e5, maxhp: 1e5, spawnT: 0, stun: o.block || o.gap === 0 ? 0 : 99, a: o.block ? Math.PI : 0 });
-      ENEMIES[e.type].speed = 0; ENEMIES[e.type].dmg = 0; e.st = 'move'; R.cam = null; e.critUsed = null; step(2); return true;
+      ENEMIES[e.type].speed = 0; ENEMIES[e.type].dmg = 0; e.st = 'move'; R.cam = null; step(2); return true;
     };
     window.aim = (x, y) => { const s = R.toScreen(x, y); Input.mx = s.x; Input.my = s.y; };
     // 按住左鍵推到 until() 成立（最多 n 幀）；回傳過了幾幀，-1＝沒等到

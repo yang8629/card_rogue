@@ -41,7 +41,7 @@ const PFX_KIND = {
 // 一直掛著的狀態：哪個欄位有值就掛（怪、王都看快照有的欄位）
 const PFX_KEEP = { shock: e => e.shock > 0, poison: e => e.poison > 0, charge: e => e === W.boss && !!e.m && (e.kind === 'mother' ? motherCharge(e.m) : e.m.st === 'wind' && e.m.id !== 'slam') };   // 巨蟲甩尾用身體，不集氣
 // 蟲母的集氣球只給用嘴巴的招：吐酸（三波吐完為止）、長噴、酸雨。前腳打的看舉手，身體撞的看壓低刨土，生蟲看抬頭
-const motherCharge = m => (m.id === 'spit' && m.t < 1.14) || (m.id === 'jet' && m.st === 'wind') || (m.id === 'rain' && m.t < 0.35);
+const motherCharge = m => (m.id === 'spit' && m.st === 'fire' && m.t < 1.14) || (m.id === 'jet' && m.st === 'wind') || (m.id === 'rain' && m.t < 0.35);
 
 // 照離中間多近排（一次打中好幾隻：光留給最中間那隻）
 const midFirst = (L, at) => { if (L.length < 2) return L; const P = L.map(at), mx = P.reduce((s, p) => s + p.x, 0) / P.length, my = P.reduce((s, p) => s + p.y, 0) / P.length; return L.map((v, i) => [Math.hypot(P[i].x - mx, P[i].y - my), v]).sort((a, b) => a[0] - b[0]).map(q => q[1]); };
@@ -49,8 +49,8 @@ const midFirst = (L, at) => { if (L.length < 2) return L; const P = L.map(at), m
 const PIC_PAL = { dart: 'poison', thick: 'poison', bolt: 'light' };
 const PFX = {
   list: [], max: 24, near: 8, mateLight: 0.6, keepLight: 0.5, again: 0.35, pause: false,   // again：自己打中後幾秒內房主送來的同一隻的數字不再噴（已經噴過）；pause：tests 截圖停住
-  hitAt: new Map(), critAt: new Map(), critLit: [], vulnWas: new Map(), actors: new Map(), pend: [], t: 0,
-  reset() { this.list = []; this.pend = []; this.hitAt.clear(); this.critAt.clear(); this.critLit = []; this.vulnWas.clear(); },
+  hitAt: new Map(), critAt: new Map(), bigAt: new Map(), critLit: [], vulnWas: new Map(), actors: new Map(), pend: [], t: 0,
+  reset() { this.list = []; this.pend = []; this.hitAt.clear(); this.critAt.clear(); this.bigAt.clear(); this.critLit = []; this.vulnWas.clear(); },
   ok() { return typeof PIXELFX !== 'undefined'; },
   // o：{ on 跟著哪隻（'e'+id）, actor, flip, mate 隊友的, aim, height, reach }
   add(kind, x, y, o = {}) {
@@ -111,7 +111,7 @@ const PFX = {
     }
     if (ev.cr && this.t - (this.critAt.get(ev.id) ?? -9) > CFG.VIEW.numMerge) {
       this.critAt.set(ev.id, this.t); Feel.crit(e);
-      if (!vial) this.add('crit', v.x, v.y, { height: e ? this.heightOf(e) : 26, mate: !mine });
+      if (!vial && !(this.t - (this.bigAt.get(ev.id) ?? -9) < GAP_JOLT)) { this.bigAt.set(ev.id, this.t); this.add('crit', v.x, v.y, { height: e ? this.heightOf(e) : 26, mate: !mine }); }   // 破綻中每下都是爆擊：大的爆光隔一下才放一次
     }
   },
   // 打中點離地幾格：身體一半高

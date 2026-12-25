@@ -1,6 +1,7 @@
 // DECKSTRIKE · boss.js：每層的王（近戰和子彈都有，每招都有預兆）
 //   王的差別寫在 BOSSES（數值＋招式表 moves：從第幾階段開始、權重、start、update），updateBoss 只查表
 //   第 3 階段（phase3）：一招打完馬上接 link 那一招，兩招才休息一次；rest 每個階段休息幾秒
+//   pant：這招打完站著喘幾秒（破綻，st 'rec'）；第 3 階段兩招連著出時只有第二招之後才喘
 //   b.m = 正在出的招 { id, st, t, a, ... }；快照送 id／st／t／a，隊友照這幾個欄位畫預兆
 'use strict';
 
@@ -53,7 +54,7 @@ const BOSSES = {
       },
       // 酸液扇：連吐三波，每一波朝每個人各吐一扇
       spit: {
-        from: 1, w: 2,
+        from: 1, w: 2, pant: 0.8,
         start() { return { st: 'fire', t: 0, n: 0 }; },
         update(b, m, t) {
           if (m.n < 3 && m.t >= 0.3 + m.n * 0.42) {
@@ -185,7 +186,7 @@ const BOSSES = {
       },
       // 甩尾：身邊一大圈
       slam: {
-        from: 1, w: 3, near: 300,
+        from: 1, w: 3, near: 300, pant: 0.8,
         start(b) { W.tele.push({ id: nid(), x: b.x, y: b.y, r: grow(200), t: 0, dur: 1.0, dmg: bossHit('big'), kb: 520 }); return { st: 'wind', t: 0 }; },
         update(b, m) { return m.t >= 1.5; },
       },
@@ -246,10 +247,11 @@ function updateBoss(dt) {
   // 撞到玩家（鑽在地下時不會）
   if (!b.under) for (const p of fighters()) if (dist(p, b) < b.r + p.r) { if (hurtPlayer(p, B.touch, b)) pushPlayer(p, b.x, b.y, 380); }
   if (b.m) {
-    const m = b.m; m.t += dt;
-    if (B.moves[m.id].update(b, m, t, dt)) {
+    const m = b.m, V = B.moves[m.id], link = b.phase >= 3 && !m.linked && t; m.t += dt;
+    if (m.pant ? m.t >= V.pant : V.update(b, m, t, dt)) {
+      if (V.pant && !m.pant && !link) { Object.assign(m, { st: 'rec', t: 0, pant: 1 }); return; }
       b.last = m.id; b.m = null; b.cd = B.rest[b.phase - 1];
-      if (b.phase >= 3 && !m.linked && t) { const id = bossPickMove(b, t, B.link[m.id]); b.m = Object.assign({ id, linked: 1 }, B.moves[id].start(b, t)); }
+      if (link) { const id = bossPickMove(b, t, B.link[m.id]); b.m = Object.assign({ id, linked: 1 }, B.moves[id].start(b, t)); }
     }
     return;
   }

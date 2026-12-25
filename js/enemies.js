@@ -19,11 +19,11 @@ const ENEMIES = {
   // 屍巫：一直瞬移，一出現就射 bolts 發扇形；站定後在玩家附近畫紫圈，唸完圈裡爬出骷髏；唸的時候被打夠痛（breakDmg×最大血）就斷掉、圈消失
   lich: { name: '屍巫', elite: 1, cost: 18, hp: 460, r: 16, speed: 0, dmg: 7, ai: 'lich', idle: 1.12, cast: 1.7, rec: 0.56, breakDmg: 0.05, breakStun: 2, circle: 62, summon: ['bones', 'bones'], cap: 3, minionSolo: 1, bolts: 5, boltAt: 0.25, bulletSpeed: 360, near: [180, 360], nearY: 260 },
   // 縫屍屠夫：瞄最遠的人丟鉤子（先出紅線，柱子擋得住），鉤到拉到面前接一記大砍；血少到 tear 撕下一塊肉變屍蟲
-  butcher: { name: '縫屍屠夫', elite: 1, cost: 18, hp: 640, r: 22, speed: 72, dmg: 12, ai: 'hook', every: 1.3, hookCd: 4.5, aimT: 0.95, hookSpeed: 950, hookLen: 640, slashWind: 0.5, slash: 24, slashR: 115, swing: 2.4, rec: 0.88, tear: 0.4, tearN: 2 },
+  butcher: { name: '縫屍屠夫', elite: 1, cost: 18, hp: 640, r: 22, speed: 72, dmg: 12, ai: 'hook', every: 1.3, hookCd: 4.5, aimT: 0.95, hookSpeed: 950, hookLen: 640, slashWind: 0.5, slash: 24, slashR: 115, swing: 2.4, rec: 0.88, tear: 0.4, tearN: 2, gap: 1 },
   // 孵化母蟲：很肉、幾乎不動，一直在旁邊下卵（卵打得破，放著幾秒孵出屍蟲）；卵再 spitAt 秒就孵出來時往玩家吐酸（一批卵吐一次）
   brood: { name: '孵化母蟲', elite: 1, cost: 18, hp: 700, r: 28, speed: 26, dmg: 14, ai: 'brood', every: 1.2, lay: 3.4, wind: 0.6, eggs: 2, layR: [110, 280], cap: 6, spitAt: 1.2, spitWind: 0.5, spitN: 3, spitDmg: 9, spitGap: 0.2, bulletSpeed: 420 },
   // 巨角甲蟲：瞄準後直線衝到底；fake 的機率先假裝：瞄 fakeAt 秒停一下、重新瞄；撞到牆或柱子暈 stun 秒、殼打開，這段時間受到 openMul 倍傷害；沒撞到就只是停下來喘
-  horn: { name: '巨角甲蟲', elite: 1, cost: 18, hp: 600, r: 24, speed: 85, dmg: 22, ai: 'ram', every: 1.04, reach: 700, aimT: 1.0, lock: 0.75, fake: 0.3, fakeAt: 0.5, fakeRest: 0.3, ramSpeed: 820, ramMax: 1.5, stun: 2, openMul: 2, rec: 0.8 },
+  horn: { name: '巨角甲蟲', elite: 1, cost: 18, hp: 600, r: 24, speed: 85, dmg: 22, ai: 'ram', every: 1.04, reach: 700, aimT: 1.0, lock: 0.75, fake: 0.3, fakeAt: 0.5, fakeRest: 0.3, ramSpeed: 820, ramMax: 1.5, stun: 2, openMul: 2, rec: 0.8, gap: 1 },
   // 刺甲蟲：揮鐮刀腳；curlIn 秒內扣掉 curlPart×最大血就縮成刺球（傷害 ×curlMul、打牠會被刺），縮著瞄一下就滾過去，張開時射一圈刺、喘 rec 秒（破綻），張開後 curlCd 秒內不再縮
   spike: { name: '刺甲蟲', elite: 1, cost: 18, hp: 620, r: 24, speed: 90, dmg: 16, ai: 'spike', every: 1, clawWind: 0.5, clawR: 80, clawArc: 125 * Math.PI / 180, swipe: 0.35, curlIn: 1.5, curlPart: 0.05, curlCd: 4, wind: 0.2, curlMul: 0.2, thorn: 6, aimT: 0.8, lock: 0.75, rollLen: 500, rollSpeed: 640, roll: 20, quills: 8, quillDmg: 8, bulletSpeed: 300, rec: 1.5, gap: 1 },
   // 精英生的
@@ -147,17 +147,12 @@ function hopBack(e, dt) {
   return true;
 }
 
-// 破綻：怪不能還手的時候被打到那一下爆擊（CFG.CRIT）。只看快照裡有的欄位，隊友那邊算得一樣
-//   暈（含冰凍、撞牆、鏟起…都寫成 stun）／怪自己出完招在喘（ENEMIES 的 gap）／王：沒在出招（休息）或收招段
+// 破綻：怪暈住或在喘的時候，打牠每一下都爆擊（CFG.CRIT）。規則和畫面（gap_fx.js）都看這個；只看快照裡有的欄位，隊友那邊算得一樣
+//   暈（含冰凍、撞牆、鏟起…都寫成 stun；一開始就暈不到 stunMin 秒的不算，接著看牠是不是在喘）／怪自己出完招在喘（ENEMIES 的 gap）／王的收招段
 function gapOf(e) {
-  if (!e || e.dead || e.hp <= 0) return null;
-  if (e.type === 'boss') {
-    if (e.under) return null;
-    if (e.stun > 0) return { src: 'stun', left: e.stun };   // 甲被打破
-    if (!e.m) return { src: 'rest', left: Math.max(0, e.cd || 0) };
-    return e.m.st === 'rec' ? { src: 'rest', left: Infinity } : null;
-  }
-  if (e.stun > 0) return { src: 'stun', left: e.stun };
+  if (!e || e.dead || e.hp <= 0 || e.under) return null;
+  if (e.stun > 0 && !(e.stun0 > 0 && e.stun0 < CFG.CRIT.stunMin && e.stun <= e.stun0)) return { src: 'stun', left: e.stun };
+  if (e.type === 'boss') return e.m && e.m.st === 'rec' ? { src: 'rest', left: Infinity } : null;
   const T = ENEMIES[e.type];
   return T && T.gap && e.st === 'rec' ? { src: 'rec', left: T.rec - e.t } : null;
 }
@@ -331,7 +326,7 @@ Object.assign(ENEMY_AI, {
     } else if (e.st === 'wind') {
       if (e.taken >= T.breakDmg * e.maxhp) {   // 唸到一半被打斷：圈消失、暈一下
         emitFx({ k: 'interrupt', x: Math.round(e.tx), y: Math.round(e.ty) });
-        Object.assign(e, { st: 'rec', t: 0, tx: 0, ty: 0, stun: T.breakStun });
+        setStun(e, T.breakStun); Object.assign(e, { st: 'rec', t: 0, tx: 0, ty: 0 });
       } else if (e.t >= T.cast) {
         T.summon.slice(0, Math.max(0, T.cap - minions(e))).forEach((k, i) => { const a = i / T.summon.length * Math.PI * 2; spawnMinion(k, e.tx + Math.cos(a) * T.circle * 0.6, e.ty + Math.sin(a) * T.circle * 0.6, e); });
         Object.assign(e, { st: 'rec', t: 0, tx: 0, ty: 0 });
@@ -419,7 +414,7 @@ Object.assign(ENEMY_AI, {
       if (stuck || eliteBlocked(nx, ny, e.r * 0.7)) {   // 撞上去：暈、殼打開；撞到的是障礙物就撞碎
         const c = pillarAt(nx, ny, e.r * 0.7); if (c && c[3] != null) smashObstacle(c[3]);
         emitFx({ k: 'thud', x: Math.round(nx), y: Math.round(ny) });
-        Object.assign(e, { st: 'move', t: 0, cd: T.every + T.stun, stun: T.stun, open: T.stun });
+        setStun(e, T.stun); Object.assign(e, { st: 'move', t: 0, cd: T.every + T.stun, open: T.stun });
         return;
       }
       e.x = nx; e.y = ny;

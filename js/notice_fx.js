@@ -4,7 +4,7 @@
 
 const Notice = {
   shield: [], backs: new Map(), selfT: -9, hurts: [], blasts: [], red: new Map(), last: new Map(), bumped: false,   // shield { e 怪的 id, x, y, a, r, open, t }；hurts 自己頭上的字；red 剛打到我的怪 → 還要紅幾秒；selfT 上次該描自己的時間；backs 我正面打到的盾兵 → 幾秒前（牠背後畫箭頭）；bumped 正面打過盾（第一次教）
-  reset() { this.shield = []; this.hurts = []; this.blasts = []; this.backs.clear(); this.selfT = -9; this.red.clear(); this.last.clear(); gapAt.clear(); },
+  reset() { this.shield = []; this.hurts = []; this.blasts = []; this.backs.clear(); this.selfT = -9; this.red.clear(); this.last.clear(); gapAt.clear(); GapFx.reset(); },
   add(ev) {
     if (ev.k === 'block' && ev.e != null) {
       if (ev.s === Net.mySlot) { this.bumped = true; const t = this.backs.get(ev.e); this.backs.set(ev.e, t < 0.6 ? Math.min(t, 0.15) : 0); }   // 連著打：箭頭留著，盾不一直閃
@@ -15,7 +15,7 @@ const Notice = {
     } else if (ev.k === 'eboom' && ev.by === 'bomber') this.blasts.push({ x: ev.x, y: ev.y, r: ev.r, t: 0, id: Math.round(ev.x + ev.y) });
   },
   word(ev, open) { const e = enemyById(ev.e); if (e) this.shield.push({ id: ev.e, a: e.a, r: e.r, x: e.x, y: e.y, open, t: 0 }); },
-  rim(e) { return this.red.has(e.id) || (ENEMIES[e.type] && curled(e)) ? HURT_C : e.armor > 0 ? PLATE.rim : undefined; },   // 剛打到我的怪：白邊變紅；縮成刺球＝紅邊（打了會痛）、有甲＝黃邊（undefined＝照舊）
+  rim(e) { return this.red.has(e.id) || (ENEMIES[e.type] && curled(e)) ? HURT_C : e.armor > 0 ? PLATE.rim : gapOf(e) ? GAP_RIM.col : undefined; },   // 剛打到我的怪：白邊變紅；縮成刺球＝紅邊（打了會痛）、有甲＝黃邊（undefined＝照舊）
   update(dt) {
     for (const L of [this.shield, this.hurts, this.blasts]) for (const q of L) q.t += dt;
     this.shield = this.shield.filter(q => q.t < (q.open ? 0.6 : 0.5)); this.hurts = this.hurts.filter(q => q.t < 1.2); hurtRows(this.hurts, dt); this.blasts = this.blasts.filter(q => q.t < 2);
@@ -82,12 +82,12 @@ function drawShieldBack(ctx, v, e, t) {   // 貼地
   ctx.restore();
 }
 const shieldBackWord = (ctx, v, e, t) => { const G = 1 / CFG.VIEW.worldPx, d = e.r * 1.75 + 32 * G, x = v.x - Math.cos(e.a) * d, y = v.y - Math.sin(e.a) * d; wordLine(ctx, x, y - 14 * G, [{ t: '打後面', h: 11, c: '#f3e6cc' }], t < 0.9 ? 1 : Math.max(0, 1 - (t - 0.9) / 0.3)); };
-// ---------- 盾兵：「擋住」灰 11 格在盾面前、胸口高；「盾開了」骨白 13 格在頭上破綻記號的上面 4 格（貼身打才不蓋到自己的臉），盾面前 8 顆木屑。k 0→1 往上飄 8 格 ----------
+// ---------- 盾兵：「擋住」灰 11 格在盾面前、胸口高；「盾開了」骨白 13 格在頭上血條、字條的上面 4 格（貼身打才不蓋到自己的臉），盾面前 8 顆木屑。k 0→1 往上飄 8 格 ----------
 function drawShieldWord(ctx, e, v, open, k) {
   const G = 1 / CFG.VIEW.worldPx, x = v.x + Math.cos(e.a) * (e.r + (open ? 26 : 16) * G), y = v.y + Math.sin(e.a) * e.r;
   if (open && k < 0.6) for (let i = 0; i < 8; i++) { const a = e.a + (hash2(i, 1, e.id) - 0.5) * 2.4, u = k / 0.6, d = (6 + 20 * hash2(i, 2, e.id)) * G * (1 - (1 - u) ** 2); bluntBit(ctx, x + Math.cos(a) * d, y + Math.sin(a) * d, 8 + Math.sin(Math.PI * u) * 10, u < 0.75 ? 3 : 2, i % 2 ? '#8a5a34' : '#5a3a22'); }
-  const e1 = open && enemyById(e.id), at = e1 ? viewPos(e1) : v;   // 月牙中心往上約 8 格；記號的高度沒有壓扁，換成地面座標要除 tilt
-  wordLine(ctx, open ? at.x : x, open ? at.y - ((gapAt.get(e.id) || e.r + 40 * G) + (8 + 4 + 8 * k) * G) / CFG.VIEW.tilt : y - (28 + 8 * k) * G, [open ? { t: '盾開了', h: 13, c: '#f3e6cc' } : { t: '擋住', h: 11, c: '#b1a8a1' }], k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4);
+  const e1 = open && enemyById(e.id), at = e1 ? viewPos(e1) : v;   // 血條、字條的頂端再上去；高度沒有壓扁，換成地面座標要除 tilt
+  wordLine(ctx, open ? at.x : x, open ? at.y - ((gapAt.get(e.id) || e.r + 40 * G) + (5 + 8 * k) * G) / CFG.VIEW.tilt : y - (28 + 8 * k) * G, [open ? { t: '盾開了', h: 13, c: '#f3e6cc' } : { t: '擋住', h: 11, c: '#b1a8a1' }], k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4);
 }
 const HURT_C = '#ff3c5a';
 // ---------- 自己被打：一行一行往上疊，最新的在最下面；不再自己往上飄（飄了就會跟下一行疊到） ----------

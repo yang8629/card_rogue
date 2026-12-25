@@ -107,9 +107,10 @@ const Feel = {
     return P;
   },
   bossPose(b) {
-    const s = this.of(b), K = FEEL.boss, out = b.stun > 0; if (!out) s.outAt = null; else if (s.outAt == null) s.outAt = this.t;   // out：甲被打破停住
+    const s = this.of(b), K = FEEL.boss, out = b.stun > 0 && BossDaze.fallT(b) < BOSS_DAZE.up + 0.25; if (!out) s.outAt = null; else if (s.outAt == null) s.outAt = this.t;   // out：暈條滿了倒下（姿勢在 char_art.js，這裡只管閉眼）
     const d = this.t - (s.down ? s.downAt : s.outAt);
     if (!s.down && !out) return { down: false, sink: 0, eye: this.t - s.upAt < K.eyeT ? K.eye : 1 };
+    if (!s.down) return { down: true, sink: 0, eye: 0 };
     return { down: true, sink: d < K.dropT ? K.drop : K.rest + ((d - K.dropT) % K.breath >= K.breath / 2 ? 1 : 0), eye: 0 };
   },
   // 怪畫完記一張：被推得快時每 gap 秒留一個殘影

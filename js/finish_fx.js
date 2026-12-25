@@ -25,8 +25,8 @@ const FIN_LAND = {
 };
 
 const FinFx = {
-  kick: null, stars: [], glows: [], hold: null, carry: new Map(), flat: new Map(), t: 0,
-  reset() { this.kick = null; this.stars = []; this.glows = []; this.hold = null; this.carry.clear(); this.flat.clear(); },
+  kick: null, glows: [], hold: null, carry: new Map(), flat: new Map(), t: 0,
+  reset() { this.kick = null; this.glows = []; this.hold = null; this.carry.clear(); this.flat.clear(); },
   // ---------- 畫面怎麼震 ----------
   //   往一個方向：先往那邊、彈回來兩下，0.15 秒收掉
   jolt(n, to, a) {
@@ -41,7 +41,6 @@ const FinFx = {
   // 裂地：碎石火花用 pixelfx，光另外畫（pixelfx 的光會被畫布切成直邊）
   quake(v, r, o) { PFX.add('quake', v.x, v.y, Object.assign({ reach: r * CFG.VIEW.worldPx, light: 0 }, o)); this.glows.push({ x: v.x, y: v.y, r: Math.max(60, r * 1.3), t: 0 }); },
   drawGlows(ctx) { for (const g of this.glows) { glow(ctx, g.x, g.y, '#ff9a4d', g.r, 0.18 * (1 - g.t / 0.35)); } ctx.globalAlpha = 1; },
-  star(e, life) { this.stars = this.stars.filter(s => s.id !== e.id); this.stars.push({ id: e.id, t: 0, life }); },
 
   // ---------- 自己打中 ----------
   //   回傳 true＝這裡處理完了（一般的火花、推鏡頭不用再做）
@@ -59,7 +58,6 @@ const FinFx = {
       if (lean) Feel.hit(e, a, hv ? 1 : lean < 0 ? -1 : 0);
       this.sparkOn(e, v, a, d, ch, K, hv);
       const w = d.fin && FIN_WORD[ch] && FIN_WORD[ch][d.fin], W1 = w && w(d); if (W1) this.word(v, ...W1);
-      if (d.aa === 2 || (d.fin === 'B' && d.leap)) this.star(e, 0.3);
     }
     if (act.pass || blocked) return true;
     if (F) this.jolt(F.fullShake && /~4/.test(p.act ? p.act.key : '') ? F.fullShake : byLen(F.shake, d.len), F.to, act.a);
@@ -80,7 +78,7 @@ const FinFx = {
   wall(p, es, a, F) {
     const v = { x: p.x + Math.cos(a) * p.r * 2, y: p.y + Math.sin(a) * p.r * 2 };
     this.quake(v, 50); this.drops(v, 6, ['#9a8c78', '#6e6052']); this.jolt(F.wallShake, 'a', a);
-    for (const e of es) { Feel.hit(e, a, 1); this.star(e, 1); }
+    for (const e of es) { Feel.hit(e, a, 1); }
     if (es[0]) { const q = viewPos(es[0]); Fx.num({ x: q.x, y: q.y - 62 + 12 / CFG.VIEW.worldPx / CFG.VIEW.tilt, v: '暈 1 秒', c: '#ffd84d', life: 0.9, up: NUM_ANIM.riseBig }); }   // 跟「撞牆！」一起飛，在它下面 12 格
   },
   add(ev) {
@@ -95,7 +93,6 @@ const FinFx = {
   update(dt) {
     this.t += dt;
     if (this.kick && (this.kick.t += dt) > 0.15) this.kick = null;
-    for (const s of this.stars) s.t += dt; this.stars = this.stars.filter(s => s.t < s.life);
     for (const g of this.glows) g.t += dt; this.glows = this.glows.filter(g => g.t < 0.35);
     for (const [k, v] of this.flat) if (v < this.t) this.flat.delete(k);
     this.carry.clear();
@@ -150,15 +147,6 @@ const FinFx = {
     onTop(c => { c.save(); upright(c, x, y); c.font = `900 ${9 * G}px ${GAME_FONT}`; c.textAlign = 'center'; c.lineWidth = 2 * G; c.strokeStyle = INK; c.strokeText(t, x, y - 46 * G); c.fillStyle = BONE; c.fillText(t, x, y - 46 * G); c.restore(); });
   },
   // 頭上三顆燭光金星
-  drawStars(ctx) {
-    const G = 1 / CFG.VIEW.worldPx, px = ['..X..', '.XXX.', 'XXXXX', '.XXX.', '..X..'];
-    for (const s of this.stars) {
-      const e = enemyById(s.id); if (!e || e.dead) continue; const v = viewPos(e), y = v.y - (PFX.heightOf(e) * 2 + 8) * G;
-      ctx.save(); upright(ctx, v.x, v.y);
-      for (let i = 0; i < 3; i++) for (const [m, c] of [[1, INK], [0, '#ffd84d']]) { const X = v.x + ((i - 1) * 8 + Math.round(Math.sin(this.t * 10 + i * 2))) * G, Y = y - (i === 1 ? 3 : 0) * G; ctx.fillStyle = c; px.forEach((r, j) => [...r].forEach((q, u) => { if (q === 'X') ctx.fillRect(X + (u - 2.5 - m) * G, Y + (j - 2.5 - m) * G, (1 + 2 * m) * G, (1 + 2 * m) * G); })); }
-      ctx.restore();
-    }
-  },
 };
 // 連放：畫的時候怎麼改——第 2 張多的那下反手、小一點；第 3 張先蓄 wind 秒再揮、用重擊的畫法
 function aaShow(an, d) {

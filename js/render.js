@@ -174,7 +174,7 @@ const Fx = {
       case 'num': { PFX.num(ev);   // 同一隻怪同一下挨好幾段（多段的牌、再一次）：加進同一個數字、變大字、越多段震越兇
         const o = ev.id != null && this.nums.find(n => n.id === ev.id && n.max - n.life < CFG.VIEW.numMerge);
         if (o) { o.v += ev.v; o.n++; o.big = 1; o.g = o.g || ev.g; o.cr = o.cr || ev.cr; o.fin = o.fin || ev.fin; o.fl = o.fl || ev.fl; o.life = o.max = 1; this.shake = Math.max(this.shake, 3 + 2 * o.n); }
-        else { this.num({ id: ev.id, n: 1, g: ev.g, cr: ev.cr, fin: ev.fin, fl: ev.fl, x: ev.x, y: ev.y, v: ev.v, c: ev.c, life: ev.big ? 1 : 0.7, big: ev.big }); if (ev.big || ev.cr) this.shake = Math.max(this.shake, 5); }
+        else { this.num({ id: ev.id, n: 1, g: ev.g, cr: ev.cr, fin: ev.fin, fl: ev.fl, x: ev.x, y: ev.y, v: ev.v, c: ev.c, life: ev.big ? 1 : 0.7, big: ev.big }); if (ev.big || (ev.cr && GapFx.hit(ev.id, performance.now() / 1000))) this.shake = Math.max(this.shake, 5); }
       } break;
       case 'act': if (ev.s !== me || ev.local) {
         // 每一刀換邊揮（第二刀反手），後面那幾段（.p）跟著主刀的方向
@@ -342,8 +342,9 @@ function renderFight(dt) {
   if (me && !me.down) safe(ctx, () => { ctx.save(); upright(ctx, me.x, me.y); drawNextCards(ctx, me); ctx.restore(); });
   if (fightOn) for (const e of W.enemies.concat(W.boss && W.boss.hp > 0 ? [W.boss] : [])) safe(ctx, () => { const v = viewPos(e); ctx.save(); upright(ctx, v.x, v.y); drawEnemyStatus(ctx, e); ctx.restore(); });
   for (const d of W.dummies) if (near.some(r => r.id === d.room)) safe(ctx, () => { const v = R.ease.get('e' + d.id) || d; ctx.save(); upright(ctx, v.x, v.y); drawEnemyStatus(ctx, d); if (!Run.train) drawDpsPlate(ctx, d, v, me); ctx.restore(); });
+  safe(ctx, () => GapFx.draw(ctx));
   if (fightOn) safe(ctx, () => Notice.drawSelf(ctx, me));
-  for (const f of [() => DuoFx.draw(ctx, false), () => FinUI.drawNames(ctx), () => FinFx.drawStars(ctx), () => drawNums(ctx), () => Notice.drawWords(ctx)]) safe(ctx, f);
+  for (const f of [() => DuoFx.draw(ctx, false), () => FinUI.drawNames(ctx), () => drawNums(ctx), () => Notice.drawWords(ctx)]) safe(ctx, f);
   ctx.restore();
   safe(ctx, () => drawHud(ctx, me));
 }
@@ -1058,7 +1059,7 @@ function drawOutlined(ctx, key, e, box, draw, white, col = RIM_COL) {   // col�
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(S.L, bx, by); ctx.restore();
   if (RINGS.ctx === ctx && x1 >= 0) {
     ringsCut(new DOMMatrix(), 1, g => g.drawImage(S.wh, bx, by));   // 自己在前面：擋住後面的白邊
-    const arm = col === PLATE.rim; if (white > 0) ringsAdd(S, [x0, y0, x1, y1], (arm ? PLATE.w : RIM_W) * G, col, white * (arm ? PLATE.a : RIM_A));
+    const K = col === PLATE.rim ? PLATE : col === GAP_RIM.col ? GAP_RIM : null; if (white > 0) ringsAdd(S, [x0, y0, x1, y1], (K ? K.w : RIM_W) * G, col, white * (K ? K.a : RIM_A));
   }
 }
 // ---------- 白邊（泛光）：畫在原本解析度的一層（RINGS），不跟著像素放大，邊才圓滑（黑邊是像素的，在圖上） ----------
@@ -1495,9 +1496,9 @@ function drawEnemy(ctx, e, dt = 0) {
   const v0 = viewPos(e), L = MON_LOOK[e.type], r = e.r;
   const v = FinFx.carried(e, v0) || (e.held && !e.held.pin ? { x: v0.x, y: v0.y - r * 0.6 } : v0);   // 鏟子上的怪：被舉起來
   if (e.spawnT > 0) ctx.globalAlpha = (1 - e.spawnT / 0.8) * 0.6;
-  const shake = e.st === 'wind' && (e.type === 'charger' || e.type === 'bomber') ? rand(-1, 1) : 0, act = !(e.stun > 0) && MOB_ACT[e.type] ? MOB_ACT[e.type](e, ENEMIES[e.type]) : '';   // act：出招的動作
+  const shake = e.st === 'wind' && (e.type === 'charger' || e.type === 'bomber') ? rand(-1, 1) : 0, pa = panting(e) >= 0, act = (pa || !(e.stun > 0)) && MOB_ACT[e.type] ? MOB_ACT[e.type](e, ENEMIES[e.type]) : '';   // act：出招的動作
   const lift = e.type === 'leaper' && e.st === 'act' ? Math.sin(clamp(e.t / ENEMIES.leaper.air, 0, 1) * Math.PI) * MOB_FX.leapUp : hopUp(e), sh = 1 - lift / MOB_FX.leapUp * 0.35;   // 跳起來影子縮小
-  const face = Math.cos(e.a) < 0 ? -1 : 1, still = e.stun > 0 || e.spawnT > 0;
+  const face = Math.cos(e.a) < 0 ? -1 : 1, still = (e.stun > 0 && !pa) || e.spawnT > 0;
   const st = { t: W.t + e.id, age: e.t, fl: e.flash > 0, wind: e.st === 'wind', stun: e.stun > 0, open: e.open > 0, hook: e.st === 'hook', slash: e.st === 'slash', walk: still ? 0 : e.hopT > 0 ? 1 : Math.sin(W.t * 14 + e.id) };   // 往後跳：腳張著不走
   hopFx(e, v);
   pxShadow(ctx, v.x, v.y, r * 1.1 * L.size * sh, r * 0.55 * L.size * sh);
@@ -1509,6 +1510,7 @@ function drawEnemy(ctx, e, dt = 0) {
   ctx.save(); ctx.translate(v.x + shake, v.y - lift + F.sink * G); ctx.scale(face, 1);
   if (FinFx.flat.has(e.id)) ctx.scale(1.25, 0.55);   // 被掄下去壓扁
   blitLean(ctx, spr, F.up * face + hopLean(e), F.mid * face + hopLean(e) / 2);
+  if (spr.data) GapFx.puff(ctx, panting(e), (spr.data[0] * L.size) + 5 * G, spr.data[1] * L.size + 5 * G, ENEMIES[e.type].elite ? 1.4 : 1);   // 喘：嘴邊吐氣
   // 眼睛發光（不在圖上：光是半透明的）：看得出牠面向哪邊、還醒著（暈了就暗掉）
   if (!L.noEye && !still && spr.data) { const eye = spr.data; ctx.globalCompositeOperation = 'lighter'; glow(ctx, eye[0] * L.size + leanAt(spr, eye[1] * L.size, F.up, F.mid) * face * G, eye[1] * L.size, L.eye, (3 + r * 0.12) * F.eye, 0.3); ctx.globalCompositeOperation = 'source-over'; }
   ctx.restore();
@@ -1601,7 +1603,7 @@ function drawEnemyStatus(ctx, e) {
     x += 38;
   }
   ctx.globalAlpha = 1; ctx.textBaseline = 'alphabetic';
-  drawGapMark(ctx, e, v, top, tags.length);
+  gapAt.set(e.id, v.y - top + (tags.length ? 14 : -4)); GapFx.stars(e, v, top0);
   drawSteady(ctx, e.ward > 0 ? Object.assign({}, e, { firm: e.ward / ENEMIES.bell.ward * CFG.FIRM.keep }) : e, v, top0);   // 被骨鈴罩著也是「暈不了」：同一個秤砣
 }
 // 站穩記號（畫面規範.md「站穩記號」）：精英血條左邊一顆小秤砣，暈完那幾秒暈不了（sim.js stagger）；從上面一排一排變暗＝剩的時間，擋掉暈、擊退那一下閃白再跳一次
@@ -1624,29 +1626,9 @@ function drawSteady(ctx, e, v, top) {
   }));
   ctx.restore();
 }
-// 破綻記號：怪能被爆擊的時候頭上一道白月牙（跟爆擊數字後面那道同一種）；王放在圖框頂上、×1.5
-const GAP_MARK = { len: 24, thick: 6, up: 14, upTags: 30, boss: 1.5, bob: 2, bobT: 0.6, blinkAt: 0.3, blink: 0.08 };
-const gapSeen = new Map(), gapAt = new Map();   // gapAt：怪的 id → 記號在牠腳上面多高（notice_fx.js 的「盾開了」放在它上面）
-function drawGapMark(ctx, e, v, top, nTags) {
-  const K = GAP_MARK, key = e.type + e.id, gap = gapOf(e), now = performance.now() / 1000;
-  if (!gap) { gapSeen.delete(key); return; }
-  if (!gapSeen.has(key)) gapSeen.set(key, now);
-  if (gap.left < K.blinkAt && Math.floor(now / K.blink) % 2) return;
-  const G = 1 / CFG.VIEW.worldPx, boss = e.type === 'boss', sc = boss ? K.boss : 1, t = now - gapSeen.get(key);
-  const y = (boss ? v.y - bossTop(e) : top + 4 - (nTags ? K.upTags : K.up) * G - (nTags ? 2 : 0)) + Math.sin(t / K.bobT * Math.PI * 2) * K.bob * G;
-  gapAt.set(e.id, v.y - y);
-  ctx.save(); ctx.translate(v.x, y); ctx.scale(sc * popScale(t), sc * popScale(t));
-  moonPath(ctx, K.len * G, K.thick * G); ctx.lineJoin = 'round'; ctx.lineWidth = 2 * G; ctx.strokeStyle = '#0a0705'; ctx.stroke(); ctx.fillStyle = '#ffffff'; ctx.fill();
-  ctx.restore();
-}
+const gapAt = new Map();   // 怪的 id → 頭上的東西（血條、字條）頂端在牠腳上面多高（notice_fx.js 的「盾開了」放在它上面）
 // 王頭頂上：圖框（FRAME.boss）比畫出來的身體高很多，照身體半徑放（量過：2.5 個半徑在蟲母頭頂外面）
 const bossTop = b => b.r * 2.5;
-// 白月牙（刀光同一種：兩頭尖、中間粗＝thick），左下往右上斜 30°，中心在原點
-function moonPath(ctx, len, thick) {
-  const L = len / 2, T = thick, c = Math.cos(-Math.PI / 6), s = Math.sin(-Math.PI / 6);
-  const P = (x, y) => [x * c - (y + T * 0.6) * s, x * s + (y + T * 0.6) * c];
-  ctx.beginPath(); ctx.moveTo(...P(-L, 0)); ctx.quadraticCurveTo(...P(0, -T * 2.2), ...P(L, 0)); ctx.quadraticCurveTo(...P(0, -T * 0.2), ...P(-L, 0)); ctx.closePath();
-}
 // 跳出：pop 秒內放大到 over 倍再縮回（NUM_ANIM）
 function popScale(t, over = NUM_ANIM.over) {
   const K = NUM_ANIM;
@@ -1663,7 +1645,7 @@ function drawBoss(ctx, b, dt) {
   // 集氣：本來放在胸口（PFX.add 的 K.hand - chest），改成 K.hand - 嘴巴，每幀跟著頭
   const M = broodMouth(act), ch = PFX.actorOf(b).chest; for (const q of PFX.list) if (q.kind === 'charge') { const H = q.K.hand; if (q.oy0 == null) q.oy0 = q.oy - (H[1] - ch[1]); q.hx = H[0] - M[0]; q.oy = q.oy0 + H[1] - M[1]; }
   pxShadow(ctx, v.x - r * 0.2, v.y, r * 1.6 * sh, r * 0.62 * sh);
-  ctx.save(); ctx.translate(v.x, v.y - lift + F.sink / CFG.VIEW.worldPx); ctx.scale(face, 1); const spr = bossSprite(r, b.phase, fl, act, F.down); blit(ctx, spr, 0, 0); ctx.restore(); if (b.phase > 2 && !(b.stun > 0)) HardFx.rage(b, v, face); leapFx(b, v, spr, face, dt); jetFx(b, v);
+  ctx.save(); ctx.translate(v.x, v.y - lift + F.sink / CFG.VIEW.worldPx); ctx.scale(face, 1); const spr = bossSprite(r, b.phase, fl, act, F.down); { const w = BossDaze.sway(b); blitLean(ctx, spr, w[0], w[1]); } GapFx.head.set(b.id, BossDaze.motherHead(act, v, face)); { const p = panting(b), q = broodMouth(act), P = CFG.VIEW.worldPx; if (b.m && p >= 0) GapFx.puff(ctx, p - ({ sweep: 0.3, pounce: 0.3, jet: 0.42 }[b.m.id] || 0.14), q[0] / P, q[1] / P, 2); } ctx.restore(); if (b.phase > 2 && !(b.stun > 0)) HardFx.rage(b, v, face); leapFx(b, v, spr, face, dt); jetFx(b, v);
 }
 // 刺甲蟲張開時射出來的骨刺：一根尖的骨頭朝飛的方向，外面 1 格黑邊
 function quill(ctx, e) {
@@ -1710,7 +1692,7 @@ function drawFx(ctx) {
   if (fightRoom() && W.boss && W.boss.hp > 0) safe(ctx, () => drawJetSpout(ctx, W.boss, viewPos(W.boss), false));
 }
 // 跳出的字：pop 秒內跳出（放大到 over 倍再縮回），再往上飛 rise（大字 riseBig），飛到 fadeAt 開始淡出
-const NUM_ANIM = { pop: 0.12, over: 1.45, overCrit: 1.7, rise: 38, riseBig: 48, fadeAt: 0.55, critMoon: 0.25, critFade: 0.1 };
+const NUM_ANIM = { pop: 0.12, over: 1.45, overCrit: 1.7, rise: 38, riseBig: 48, fadeAt: 0.55 };
 function drawNums(ctx) {
   const K = NUM_ANIM, me = playerBySlot(Net.mySlot), clearY = me ? Notice.clear() / CFG.VIEW.tilt : 0;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -1733,10 +1715,6 @@ function drawNums(ctx) {
     const num = typeof n.v !== 'string', fh = (n.lg ? 24 : num && n.fl ? (n.cr ? 36 : 28) : num && n.cr ? (n.big ? 32 : 24) : n.big && num ? 24 : 15) / CFG.VIEW.worldPx; ctx.font = `900 ${fh}px ${GAME_FONT}`;   // 15／24 格高，爆擊大一級 24／32（docs/畫面規範.md 第六節）
     const nx = n.x + (me && !me.down && n.s !== me.slot ? dodgeSelf(n, n.x, y, ctx.measureText(n.v).width / 2 * Math.max(1, s), fh / 2 / CFG.VIEW.tilt, me) : 0);
     ctx.save(); upright(ctx, nx, y); ctx.translate(nx, y); ctx.scale(s, s);
-    if (num && n.cr && t < K.critMoon + K.critFade) {   // 爆擊：字後面一道白月牙刀光，0.25 秒後淡掉
-      const a = ctx.globalAlpha; ctx.globalAlpha = a * clamp(1 - (t - K.critMoon) / K.critFade, 0, 1);
-      moonPath(ctx, ctx.measureText(n.v).width * 2 + 24 / CFG.VIEW.worldPx, fh * 0.3); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.globalAlpha = a;
-    }
     if (num && n.fin) { ctx.lineJoin = 'round'; ctx.lineWidth = fh / 4 + 4 / CFG.VIEW.worldPx; ctx.strokeStyle = FIN_COLS[n.fin].col; ctx.strokeText(n.v, 0, 0); }   // 收尾打的：黑邊外再一圈 2 格串色
     ctx.lineWidth = typeof n.v === 'string' && !n.lg ? 4 / CFG.VIEW.worldPx : fh / 4; ctx.strokeStyle = '#0a0705'; ctx.strokeText(n.v, 0, 0); ctx.fillStyle = n.c; ctx.fillText(n.v, 0, 0);   // 字句（附近沒有光球…）只描 2px 黑邊
     ctx.restore();
@@ -2118,7 +2096,7 @@ function drawHud(ctx, me) {
   // 上方中間：王戰是王的血條、精英房是精英的血條，其他是房間牌（這間是什麼・還剩什麼）
   if (iFight() && b && b.hp > 0 || W.result && W.result.win) {
     const BB = BOSSES[b ? b.kind : 'mother'] || BOSSES.mother;
-    hpBar(ctx, w, BB.name + (b && b.under ? '・地下' : ''), b ? Math.max(0, b.hp) : 0, b ? b.maxhp : 1, topBarW(w, 680, 0.55), 'boss', b && b.phase > 2 ? '#ff8a3d' : UI_C.blood, b ? b.armor : 0, [BB.phase2, BB.phase3]);
+    hpBar(ctx, w, BB.name + (b && b.under ? '・地下' : ''), b ? Math.max(0, b.hp) : 0, b ? b.maxhp : 1, topBarW(w, 680, 0.55), 'boss', b && b.phase > 2 ? '#ff8a3d' : UI_C.blood, 0, [BB.phase2, BB.phase3]); if (b) BossDaze.bar(ctx, w, topBarW(w, 680, 0.55), b);
     if (b) drawStatusIcons(ctx, Object.assign({}, b, { armor: 0 }), (w - topBarW(w, 680, 0.55)) / 2, SY + 60, 16, 8);   // 王身上的狀態：血條左下
   } else {
     const wv = myRoom(), T = wv && ROOM_KINDS[wv.kind], left = W.enemies.length + (W.pending ? W.pending.length : 0);
@@ -2187,6 +2165,7 @@ const ST_HINT = (k, n, txt) => ({ id: 'st_' + k, when: () => W.enemies.some(e =>
 const HINTS = [
   { id: 'lap', when: me => me.lcd > 0 && me.lcdWhy === 'lap', dur: 5, keys: () => [['', `打完一輪停 ${CFG.FINISH.lap} 秒，再從第一張開始`]] },
   { id: 'shield', when: () => Notice.bumped, dur: 6, keys: me => { const c = deckOf(me.slot).find(x => CARDS[x.id].breakShield); return [['', `盾兵正面打不動：繞到側面打${c ? `，或用 ${CARDS[c.id].name} 打開` : ''}`]]; } },
+  { id: 'gap', when: me => W.enemies.concat(W.boss || []).some(e => gapOf(e) && dist(e, me) < 500), dur: 6, keys: () => [['', '怪暈住或在喘，這時候打比較痛']] },
   { id: 'move', when: () => Run.floor === 0, done: s => s.moved > 0.6, max: 25, keys: () => [['WASD', '移動']] },
   { id: 'attack', when: () => Run.floor === 0, done: s => s.lmb, max: 25, keys: () => [['左鍵', '照牌組順序出招，按住連出'], ['Tab', '排順序']] },
   { id: 'skill', when: me => !roomCalm(myRoom()), done: s => s.rmb && s.dash, max: 12, keys: me => [['右鍵', CHARS[me.char].rmb.name], ['Space', '衝刺・無敵']] },

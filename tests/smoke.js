@@ -266,7 +266,7 @@ if (PROBE) {
 }
 if (BUR.length) { const avg = i => (BUR.reduce((s, x) => s + (x[i] || 0), 0) / BUR.length).toFixed(0); console.log(`巨蟲鑽地打中 ${BUR.length} 次（圈 115，打中算 115＋人半徑一半）：圈出現時離圈心平均 ${avg(0)}（${BUR.map(x => x[0]).join(' ')}）；打中時平均 ${avg(1)}（${BUR.map(x => x[1]).join(' ')}）；打中時衝刺在冷卻 ${BUR.filter(x => x[2]).length} 次`); }
 for (const [ch, R] of Object.entries(RALLY)) console.log(`接力的連擊（${ch} 給隊友，每局）：給 ${(R.given / N).toFixed(1)} 層、被用掉 ${(R.used / N).toFixed(1)} 層（一層 +${G0.CFG.CARD.chainDmg}，打中幾隻加幾次：至少 ${(R.used * G0.CFG.CARD.chainDmg / N).toFixed(0)} 傷害）`);
-{ const SRC = { stun: '暈', rec: '怪喘', rest: '王休息' }, pc = (a, b) => b ? Math.round(a / b * 100) + '%' : '-';
+{ const SRC = { stun: '暈', rec: '怪喘', rest: '王收招' }, pc = (a, b) => b ? Math.round(a / b * 100) + '%' : '-';
   const one = c => c.crit ? `${pc(c.crit, c.all)}（${Object.keys(c.src).map(s => SRC[s] + ' ' + pc(c.src[s], c.all)).join('、')}）` : pc(0, c.all);
   console.log('爆擊佔傷害（爆擊那幾下的傷害／全部）：' + Object.keys(crit).map(k => `${k} 一般房 ${one(crit[k].room)}、王戰 ${one(crit[k].boss)}`).join('；')); }
 console.log('每局平均傷害：' + Object.keys(dmg).map(k => `${k} ${(dmg[k] / N).toFixed(0)}（幫隊友多打 ${(assist[k] / N).toFixed(0)}，受傷 ${(taken[k] / N).toFixed(0)}，倒地 ${(downs[k] / N).toFixed(1)}${heal[k] ? `，祈禱回血 ${(heal[k] / N).toFixed(0)}` : ''}）`).join('、'));

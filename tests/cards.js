@@ -656,7 +656,7 @@ const UP_TESTS = {
   const V = G.CARDS.volley.dmg, Sd = G.CARDS.shot.dmg;
   ok('一輪：搭箭兩支給齊射，齊射算多 2×0.5 支', Math.abs(withN.dmg - (V * 2 + Sd)) < 0.01 && Math.abs(without.dmg - (V + 2 * Sd)) < 0.01, `有搭箭 ${withN.dmg}、沒有 ${without.dmg}`); }
 
-// 爆擊：怪在破綻中（暈、自己出完招在喘、王休息和收招）被打到那一下 ×CRIT.mul；波及不算；數字事件帶 cr
+// 爆擊：怪在破綻中（暈、自己出完招在喘、王收招）每一下都 ×CRIT.mul；波及不算；數字事件帶 cr
 { const S = arena(), { G, W } = S, M = 1.5; G.CFG.CRIT.mul = M;
   const hit = G.vm('hitEnemy'), fx = []; W.onFx = ev => { if (ev.k === 'num') fx.push(ev); };
   const lost = (e, f) => { const h = e.hp; f(); return Math.round((h - e.hp) * 10) / 10; };
@@ -671,17 +671,19 @@ const UP_TESTS = {
   const sh = foe(G, 1100, 500, 'shield', { stun: 0, st: 'rec', t: 0, a: 0 });
   ok('爆擊：沒標 gap 的怪收招不算（骷髏盾兵）', lost(sh, () => hit(sh, 10, 1, { ignoreShield: 1 })) === 10);
   G.vm('spawnBoss')('mother'); const B = W.boss; Object.assign(B, { hp: 5000, maxhp: 5000, cd: 1 });
-  const ups = G.vm('updateStatuses');
-  const rest = lost(B, () => hit(B, 10, 1)); B.m = { id: 'sweep', st: 'wind', t: 0 }; ups(0); const wind = lost(B, () => hit(B, 10, 1)); B.m.st = 'rec'; const rec = lost(B, () => hit(B, 10, 1));
-  ok('爆擊：王休息、收招算，蓄力不算', rest === 10 * M && wind === 10 && rec === 10 * M, `休息 ${rest}、蓄力 ${wind}、收招 ${rec}`);
-  // 一個破綻每人只爆 perOpen 下；隊友另外算；同一下（grp，例：再一次、裂地）整下算；破綻結束後下一個重新算
-  const o = foe(G, 1300, 300), o1 = lost(o, () => hit(o, 10, 1)), o2 = lost(o, () => hit(o, 10, 1)), o3 = lost(o, () => hit(o, 10, 2));
-  ok('爆擊：同一個破綻自己只爆一下、隊友還能爆', o1 === 10 * M && o2 === 10 && o3 === 10 * M, `${o1}、${o2}、隊友 ${o3}`);
-  const y = foe(G, 1300, 500), ys = [7, 7, 8].map(g => lost(y, () => hit(y, 10, 1, { grp: g })));
-  ok('爆擊：同一下（grp）整下算、下一下不算', ys[0] === 10 * M && ys[1] === 10 * M && ys[2] === 10, ys.join('、'));
-  o.stun = 0; ups(0); o.stun = 99; const again = lost(o, () => hit(o, 10, 1));
-  ok('爆擊：破綻結束、下一個破綻重新算', again === 10 * M, String(again));
-  const cs = W.stats[1].crit; ok('爆擊：統計分一般房／王戰、照來源', cs.room.crit > 0 && cs.room.src.stun > 0 && cs.room.src.rec > 0 && cs.boss.src.rest === 20 * M, JSON.stringify(cs)); }
+  const walk = lost(B, () => hit(B, 10, 1)); B.m = { id: 'sweep', st: 'wind', t: 0 }; const wind = lost(B, () => hit(B, 10, 1)); B.m.st = 'rec'; const rec = lost(B, () => hit(B, 10, 1));
+  ok('爆擊：王只有收招算，走動、蓄力不算', walk === 10 && wind === 10 && rec === 10 * M, `走動 ${walk}、蓄力 ${wind}、收招 ${rec}`);
+  const o = foe(G, 1300, 300), os = [1, 1, 2, 1].map(s => lost(o, () => hit(o, 10, s)));
+  ok('爆擊：破綻中每一下都算（自己連打、隊友）', os.every(v => v === 10 * M), os.join('、'));
+  // 一開始就暈不到 stunMin 的不算；看一開始暈多久，不是看剩多久；隊友電腦（快照）看到的一樣
+  { const g = G.vm('gapOf'), stag = G.vm('stagger'), mk = (sec, t = 'mite', o = {}) => { const e = foe(G, 1300, 700, t, Object.assign({ stun: 0 }, o)); stag(e, sec); return e; }, mn = G.CFG.CRIT.stunMin, a = mk(mn - 0.01), b = mk(mn), c = mk(1); c.stun = 0.1; const at = [a, b, c].map(e => (g(e) ? 1 : 0)).join('');
+    stag(b, 0.05); stag(a, 1); ok('爆擊：暈不到 0.3 秒不算、剛好算；暈了 1 秒剩 0.1 還算；短的疊不掉長的', at === '011' && !!g(b) && !!g(a), at);
+    const p = mk(0.15, 'charger', { st: 'rec', t: 0.2 }), q = mk(1, 'charger', { st: 'rec', t: 0.2 }), w = mk(0.15, 'charger', { st: 'wind', t: 0.2 }); ok('爆擊：喘著被點暈一下照樣喘完（破綻不斷），暈久的才換成暈；蓄力被點還是打斷', g(p).src === 'rec' && p.st === 'rec' && p.stun > 0 && g(q).src === 'stun' && q.st === 'move' && w.st === 'move' && !g(w), [p.st, q.st, w.st].join()); }
+  ok('爆擊：會喘的怪', ['charger', 'leaper', 'spike', 'horn', 'butcher'].every(t => G.ENEMIES[t].gap && G.ENEMIES[t].rec > 0), '');
+  // 王多喘一段：蟲母吐完酸液扇、鑽地巨蟲甩尾完站著喘；第 3 段連著出時第一招不喘
+  { const end = (kind, id, phase, linked) => { const S = arena(), { G, W } = S; G.vm('spawnBoss')(kind); const b = W.boss; Object.assign(b, { armor: 0, x: 900, y: 500, phase, hp: b.maxhp * (phase === 3 ? 0.2 : 0.9) }); S.p.inv = 99; b.m = Object.assign({ id }, linked ? { linked: 1 } : null, G.BOSSES[kind].moves[id].start(b, S.p)); const m = b.m; let t = 0, rec = 0; while (b.m === m && t < 400) { S.p.hp = 999; G.vm('updateBoss')(DT); t++; if (b.m === m && G.vm('gapOf')(b)) rec++; } return Math.round(rec * DT * 10) / 10; };
+    const r = [['mother', 'spit', 1], ['worm', 'slam', 1], ['mother', 'spit', 3], ['worm', 'slam', 3], ['mother', 'spit', 3, 1], ['worm', 'slam', 3, 1], ['worm', 'spikes', 1]].map(a => end(...a)); ok('王：酸液扇、甩尾打完喘 0.8 秒（破綻），第 3 段連著出只有第二招之後才喘，地刺不喘', r.join() === '0.8,0.8,0,0,0.8,0.8,0', r.join()); }
+  const cs = W.stats[1].crit; ok('爆擊：統計分一般房／王戰、照來源', cs.room.crit > 0 && cs.room.src.stun > 0 && cs.room.src.rec > 0 && cs.boss.src.rest === 10 * M, JSON.stringify(cs)); }
 
 // ---------- 招式牌＋強化牌（規則：docs/設計方向.md） ----------
 { const duo = () => { const G = loadGame(); G.CFG.CHAR = {}; G.CFG.CARD.moveMul = 1; G.worldStart([{ slot: 1, name: 'a', char: 'blade' }, { slot: 2, name: 'b', char: 'digger' }]); return G; };
