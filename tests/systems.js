@@ -585,6 +585,14 @@ function eliteRoom(team = ['blade']) {
   { const { S, e, S: { G } } = done, T = G.ENEMIES.lich; let most = 0; for (let i = 0; i < 40; i++) { S.run(0.5); most = Math.max(most, S.kids(e).length); } ok('屍巫的骷髏同時最多 cap 隻', most === T.cap, `${most}／${T.cap}`); }
   const { S, e } = done; e.hp = 1; S.G.vm('hitEnemy')(e, 99, 1, {}); S.run(0.05);
   ok('屍巫死了，牠叫出來的骷髏一起死', S.kids(e).length === 0 && !S.W.enemies.some(m => m.type === 'bones'));
+  { // 骷髏兵被打死：屍巫扣 2%（先扣甲、算進打斷）；屍巫死了一起死的不算；別的精英生的不算
+    const S = eliteRoom(), { G, W } = S, V = G.vm, p = W.players[0]; S.put(p, 1100, 500); p.inv = 99;
+    const mk = (type, kid) => { const e = spawnAt(G, type, 500, 500); Object.assign(e, { spawnT: 0, st: 'wind', t: 0, taken: 0, armor: 30, arm0: 30 }); const m = V('spawnMinion')(kid, 700, 500, e); const k = m || W.enemies[W.enemies.length - 1]; k.spawnT = 0; return [e, k]; };
+    const [e, k] = mk('lich', 'bones'), h0 = e.hp, need = (e.maxhp + 30) * G.ENEMIES.lich.kinHurt; const evs = [], fx0 = W.onFx; W.onFx = ev => evs.push(ev); V('hitEnemy')(k, 9999, 1, {}); W.onFx = fx0; const souls = evs.filter(x => x.k === 'soul'), nums = evs.filter(x => x.k === 'num' && x.id === e.id);
+    const lost = h0 - e.hp + 30 - e.armor, tk = e.taken, [b, kb] = mk('brood', 'egg'), hb = b.hp; V('hitEnemy')(kb, 9999, 1, {});
+    const [d, kd] = mk('lich', 'bones'); V('hitEnemy')(d, 99999, 1, {}); const at = d.hp;
+    ok('屍巫：叫的骷髏兵被打死，牠扣 2%（先扣甲、算進打斷）；孵化母蟲沒有；屍巫死了一起死的不再扣', k.dead && e.armor === 0 && Math.abs(lost - need) < 0.01 && Math.abs(tk - need) < 0.01 && b.hp === hb && b.armor === 30 && kd.dead && d.hp === at, [need, lost, tk].map(v => v.toFixed(1)).join(' '));
+    ok('屍巫連著骷髏兵：發 soul（死在哪、扣多少），不再跳一般數字、不閃白', souls.length === 1 && souls[0].id === e.id && souls[0].v === Math.round(need) && souls[0].x === Math.round(k.x) && !nums.length && !(e.flash > 0), JSON.stringify(souls)); }
   // 瞬移
   const T = eliteRoom(), p = T.W.players[0]; T.put(p, 1100, 500); p.inv = 99;
   const l = spawnAt(T.G, 'lich', 500, 500); l.spawnT = 0; const x0 = l.x, y0 = l.y; T.run(4);

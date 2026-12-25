@@ -82,7 +82,8 @@ function hitEnemy(e, base, slot, mods = {}) {
   if (dmg > 0) {
     const arm0 = e.armor || 0; lost = wearDown(e, dmg, mods.stun || mods.kb || mods.wallStun || mods.breakShield);
     const shown = lost + arm0 - (e.armor || 0);
-    e.flash = 0.1; e.taken = (e.taken || 0) + dmg;
+    if (!mods.soul) e.flash = 0.1;   // 火飛到了才反應（soul_fx.js）
+    e.taken = (e.taken || 0) + dmg;
     if (T && T.curlIn) (e.hurtL = e.hurtL || []).push([W.t, shown]);   // 刺甲蟲：一小段時間被打掉太多就縮（毒自己扣的不算）
     if (fresh) {
       e.lastGrp = mods.grp;
@@ -93,7 +94,8 @@ function hitEnemy(e, base, slot, mods = {}) {
     if (e.dummy) dummyHit(e, slot, dmg, mods.from, mods.fin && 'fin');
     else if (vul > 1 && slot && e.vulnBy && e.vulnBy !== slot && W.stats[e.vulnBy]) W.stats[e.vulnBy].assist += dmg - dmg / vul;
     if (str && !e.dummy && P.strBy && P.strBy !== slot && W.stats[P.strBy]) W.stats[P.strBy].assist += str * S.str.per * vul;
-    emitFx({ k: 'num', id: e.id, x: Math.round(e.x + rand(-10, 10)), y: Math.round(e.y - e.r), v: Math.round(shown), c: vul > 1 ? '#ffb14a' : '#ffffff', big: mods.heavy || mods.big ? 1 : 0, g: mods.grp ? 1 : 0, cr: gap ? 1 : 0, fin: mods.fin || mods.duo, pop: mods.pop, fl: mods.fin === 'R' || mods.finLast ? 1 : undefined });   // g：黃的一組（畫面合成一個數字、加底線）；fin 哪色的收尾、fl 砸或衝的最後一隻（數字再大一級）
+    if (mods.soul) emitFx({ k: 'soul', x: mods.soul.x, y: mods.soul.y, id: e.id, v: Math.round(shown) });
+    else emitFx({ k: 'num', id: e.id, x: Math.round(e.x + rand(-10, 10)), y: Math.round(e.y - e.r), v: Math.round(shown), c: vul > 1 ? '#ffb14a' : '#ffffff', big: mods.heavy || mods.big ? 1 : 0, g: mods.grp ? 1 : 0, cr: gap ? 1 : 0, fin: mods.fin || mods.duo, pop: mods.pop, fl: mods.fin === 'R' || mods.finLast ? 1 : undefined });   // g：黃的一組（畫面合成一個數字、加底線）；fin 哪色的收尾、fl 砸或衝的最後一隻（數字再大一級）
   }
   if (mods.release && !mods.shared && RELEASE[mods.release].has(e)) RELEASE[mods.release].go(e, dmg, slot);
   if (mods.vuln) { e.vuln = Math.max(e.vuln, mods.vuln); e.vulnBy = slot; if (st) st.status.vuln++; }
@@ -350,6 +352,11 @@ function rmbSmash(p, R0, e, P, other, wall, a, pin) {
     if (R0.pushUp) for (const o of first) if (live(o) && o !== W.boss && !o.held) launchFoe(o, a, { by: slot, dmg, grp, chain: R0.chainUp });
   });
 }
+// 叫出來的被打死，叫的那隻扣血（ENEMIES 的 kinHurt）：當成一般打中（先扣甲、算進打斷、跳數字），不算誰打的；叫的那隻自己死了、一起死的不算
+function kinHurt(e) {
+  const m = e.from && enemyById(e.from), k = m && ENEMIES[m.type] && ENEMIES[m.type].kinHurt;
+  if (k && !m.dead) hitEnemy(m, (m.maxhp + (m.arm0 || 0)) * k, 0, Object.assign({ soul: { x: Math.round(e.x), y: Math.round(e.y) } }, SPLASH));
+}
 // boom：爆屍自己炸掉的（畫面不放一般死亡的白煙）
 function checkDeath(e, boom) {
   if (e.hp > 0 || e.dead || e === W.boss) return;
@@ -358,6 +365,7 @@ function checkDeath(e, boom) {
   if (e.xp) gainXp(e.xp);
   for (const m of W.enemies) if (m.from === e.id && !m.dead) { m.hp = 0; checkDeath(m); }   // 精英死了，牠生的一起死
   emitFx({ k: 'die', x: Math.round(e.x), y: Math.round(e.y), big: e.r > 14 ? 1 : 0, boom });
+  kinHurt(e);
 }
 
 const passiveOf = p => CHARS[p.char].passive || {};
