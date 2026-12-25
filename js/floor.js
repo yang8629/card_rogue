@@ -258,7 +258,7 @@ function startTravel(p, to, d, t = RN.soloWait) {
 }
 
 // ---------- 獎勵（每人自己的，排著等選） ----------
-//   offer = { k: 'card', list: [招式] } | { k: 'boost', list: [強化] } | { k: 'relic', list: [遺物] } | { k: 'up', list: [{ up }] }（右鍵升級）：都是選一個
+//   offer = { k: 'card', list: [招式], first 開局那次 } | { k: 'boost', list: [強化] } | { k: 'relic', list: [遺物] } | { k: 'up', list: [{ up }] }（右鍵升級）：都是選一個
 //   basic：三選一也會出基本牌（連放同一招用；商店不賣）
 function cardChoices(slot, n, basic) {
   // 一張一色：先抽 n 個顏色（最長那串的顏色 keep 一定在裡面；還沒有串＝手上最多種的那色）、再從那色抽牌；只出角色自己的招式；單人不出給隊友的牌
@@ -271,6 +271,14 @@ function cardChoices(slot, n, basic) {
   // 基本牌（連放用）：機率跟從整個牌池抽 n 張一樣，換掉一張不是 keep 那色的
   if (basic && Math.random() < n / (pool.length + 1)) { const at = ids.map((id, i) => (CARD_COL[id] === keep ? -1 : i)).filter(i => i >= 0); if (at.length) ids[pick(at)] = C.basic; }
   return shuffle(ids).map(id => makeCard(id));
+}
+// 開局：紅、藍、黃各一張選一張，選了直接裝進左鍵排，不能不選（沒選走不出第一間）
+//   要別的牌配合才有用的不出，那色扣完沒牌了才放寬
+const FIRST_NO = ['load', 'chase', 'slam', 'spread', 'prime'];
+function addFirstOffer(slot) {
+  const C = CHARS[Run.chars[slot]], pool = C.pool.filter(id => !(soloRun() && teamCard(id)));
+  const list = Object.keys(FIN_COLS).map(c => { const L = pool.filter(id => CARD_COL[id] === c), ok = L.filter(id => !CARDS[id].tr.some(t => FIRST_NO.includes(t))); return pick(ok.length ? ok : L); });
+  Run.offers[slot].push({ k: 'card', first: 1, list: list.map(id => makeCard(id)) });
 }
 // 強化三選一：名稱不重複、1 級
 const boostChoices = n => shuffle(Object.keys(BOOSTS)).slice(0, n).map(id => makeBoost(id, 1));
@@ -351,9 +359,11 @@ const RUN_OPS = {
     const L = Run.offers[slot], o = L && L[op.n];
     if (!o) return false;
     const c = o.list[op.c];
+    if (o.first && c == null) return false;
     if (c != null) {
       if (o.k === 'relic') { if (!hasRelic(slot, c)) Run.relics[slot].push(c); }
       else if (c.up) { if (!upsOf(slot).includes(c.up)) Run.ups[slot].push(c.up); }
+      else if (o.first) { Run.rows[slot].left.push(c); syncDeck(slot); }
       else gainCard(slot, c);
     }
     L.splice(op.n, 1);
@@ -407,12 +417,12 @@ function runOp(slot, op) {
 }
 
 // ---------- 電腦玩家（遊戲裡沒用到，測試的預設；有湊 build 的在 tests/build.js）：在平靜的房間把能做的都做掉 ----------
-//   拿第一個、加格台用掉、休息回血、備用區的強化放到左鍵排第一個會被吃到的位置
+//   拿第一個（開局那次隨便一色）、加格台用掉、休息回血、備用區的強化放到左鍵排第一個會被吃到的位置
 function runAuto(slot) {
   const p = playerBySlot(slot), r = roomOf(p);
   if (!r || !roomCalm(r) || !p) return;
   RUN_OPS.open(slot);
-  for (let k = 0; k < 40 && Run.offers[slot].length; k++) if (!RUN_OPS.pick(slot, { n: 0, c: 0 })) RUN_OPS.pick(slot, { n: 0, c: -1 });
+  for (let k = 0; k < 40 && Run.offers[slot].length; k++) if (!RUN_OPS.pick(slot, { n: 0, c: Run.offers[slot][0].first ? Math.floor(Math.random() * 3) : 0 })) RUN_OPS.pick(slot, { n: 0, c: -1 });
   const up2 = cellUps(slot).find(c => c.lv >= 2); RUN_OPS.cell(slot, up2 ? { u: up2.u } : null);   // 有 2 級的就升級，不然拿格子
   if (myObj(slot, 'rest')) RUN_OPS.rest(slot, { v: 'heal' });
   const ups = upsOf(slot).length;

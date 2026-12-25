@@ -17,4 +17,9 @@ function loadGame() {
   out.vm = name => vm.runInContext(name, ctx);   // 拿其他頂層的名字
   return out;
 }
-module.exports = { loadGame };
+// 測試用：開局那次選牌直接選好（每個角色固定一張，結果才會每次一樣），牌組＝基本牌＋這張
+const FIRST = { blade: 'zap', alch: 'knife', guard: 'shove', gunner: 'aimshot', medic: 'clamp', great: 'bigcharge', digger: 'spade' };
+function pickFirst(G) {
+  for (const s of G.Run.order) { G.Run.offers[s] = []; G.Run.rows[s].left.push(G.makeCard(FIRST[G.Run.chars[s]])); G.vm('syncDeck')(s); }
+}
+module.exports = { loadGame, pickFirst, FIRST };

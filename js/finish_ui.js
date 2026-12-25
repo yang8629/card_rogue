@@ -133,6 +133,14 @@ const FinUI = {
     return has ? tag(k, r.n >= min ? `${F.cn}串已有` : '已經有這招') : r ? tag(k, r.n >= min ? `${F.cn}串 +1 招` : `連成${F.cn}串`, 1) : tag(k, `還沒有${F.cn}串`);
   },
 
+  // 開局選第一張招式（offer 的 first）：牌底下畫出「這張＋再拿同色的＝多放一招什麼」，一句話寫這色的收尾做什麼；沒有「都不要」
+  firstStage(o, key) {
+    const ch = finCh(), need = Array(CFG.FINISH.min - 1).fill(0);
+    const items = o.list.map((c, i) => { const k = CARD_COL[c.id], F = FIN_COLS[k];
+      return `<div class="pick" data-pick="0,${i}">${cardHTML(c, 'l', '', '', '', { where: '選牌', ch })}<div class="fst" style="--cc:${F.col}"><div class="fs-eq"><span class="fs-run"><i class="fs-m" style="background-image:url(${cardArtURL(c)})"></i>${need.map(() => `<i class="fs-m want">＋${F.cn}</i>`).join('')}</span><i class="fs-ar"></i>${finImg(k)}<b>${finName(k, ch)}</b></div><div class="fs-say">${esc(((FIN_KIT[ch] || {})[k] || {}).say || F.name)}</div></div>${key(i)}</div>`; }).join('');
+    return ['選第一張招式', '<span class="fs-sub">先湊這個顏色：之後拿<b>同色</b>的排在一起，打完會<b>自動多放一招</b></span>', '', `<div class="picks first">${items}</div><div class="fs-foot">選了直接裝進左鍵排，才能往前走</div>`];
+  },
+
   // ---------- 戰鬥中 ----------
   add(ev) {   // render.js 的 Fx.add 先問這裡
     if (ev.k === 'finbreak' && ev.s === Net.mySlot) { const S = finSpot(ev.s, ev.u); if (S) this.brk = { c: S.run.c, n: S.n, done: ev.n, why: ev.why, t: 0 }; }

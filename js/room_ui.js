@@ -239,6 +239,7 @@ const RoomUI = {
   rewardStage(offers) {
     const o = offers[0], more = offers.length > 1 ? ` 還有 ${offers.length - 1} 個` : '', me = playerBySlot(Net.mySlot);
     const key = i => `<span class="key">${i + 1}</span>`;
+    if (o.first) return FinUI.firstStage(o, key);   // 開局那一次：紅藍黃選一張
     if (o.k === 'boost') {   // 招式牌＋強化牌：強化三選一（拿了進備用區）
       const items = o.list.map((c, i) => `<div class="pick" data-pick="0,${i}">${boostTile(c, '')}${FinUI.offerTag(c)}${key(i)}</div>`).join('');
       return ['選一張強化', more.trim() || '拿了先放備用區', '', `<div class="picks">${items}</div><button class="btn ghost" data-pick="0,-1">都不要</button>`];

@@ -6,6 +6,7 @@ import puppeteer from 'puppeteer-core';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath, pathToFileURL } from 'url';
+import { pickFirst } from './first.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), OUT = path.join(here, 'out'); fs.mkdirSync(OUT, { recursive: true });
 const CHROME = process.env.CHROME_PATH || ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p => fs.existsSync(p));
@@ -16,7 +17,7 @@ let p;
 async function open(ch = 'blade') {
   p = await browser.newPage(); p.on('pageerror', e => errors.push(String(e.stack || e)));
   await p.goto(pathToFileURL(path.join(here, '..', 'index.html')).href); await wait(700);
-  for (const s of ['#title', '#solo', `[data-char="${ch}"]`, '#go']) { await p.evaluate(s => document.querySelector(s).click(), s); await wait(300); }
+  for (const s of ['#title', '#solo', `[data-char="${ch}"]`, '#go']) { await p.evaluate(s => document.querySelector(s).click(), s); await wait(300); } await pickFirst(p);
   await wait(800);
   await p.evaluate(() => { window.ROW = s => { const L = s.split(' ').flatMap(x => { const [id, ...b] = x.split('+'); return [makeCard(id), ...b.map(q => makeBoost(q.split('@')[0], +q.split('@')[1]))]; }); Run.rows[1].left = L; syncDeck(1); resetPile(playerBySlot(1)); return L; }; });
 }

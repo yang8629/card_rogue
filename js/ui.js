@@ -86,7 +86,7 @@ const Settings = {
 // 圖鑑（Esc 選單裡）：每個角色一頁（右鍵、右鍵升級、被動、全部的牌），最後一頁遺物；開著時 Esc 回到選單
 const chip = (col, art, name, text) => `<div class="relic chip" style="--rc:${col}"><img class="r-art" src="${art}" alt=""><div><b>${name}</b><span>${esc(text)}</span></div></div>`;
 const codexChar = ch => {
-  const c = CHARS[ch], ids = [...new Set(c.start.concat(c.pool))];
+  const c = CHARS[ch], ids = [...new Set([c.basic].concat(c.pool))];
   const ups = Object.values(RMB_UPS).filter(u => u.ch === ch);
   // 左：角色像素圖、右鍵、被動、右鍵升級、滑鼠停著那張的說明；右：招式用牌組小牌排開（張數不限，往下捲）
   return `<div class="cx-char"><div class="cx-side"><div class="cx-scroll"><canvas class="cx-hero" data-portrait="${ch}" data-fit="1" data-max="2"></canvas>
@@ -195,7 +195,7 @@ const UI = {
       <div class="cs-info"><div class="role">${lines(c.role)}</div>${stat('血量', charHp(Lobby.myChar), maxHp, '#3fbf5f')}${stat('速度', c.speed, maxSp, '#9e9287')}
         <div class="skill"><span class="tg">右鍵</span><b>${c.rmb.name}</b><p class="two">${lines(c.rmbText(rmbDef({ char: Lobby.myChar, slot: 0 })))}</p></div>
         <div class="skill one"><span class="tg o">被動</span><p>${esc(c.passive.text())}</p></div>
-        <div class="cs-sec"><b>起始牌組</b><span>左鍵照這個順序翻，翻完回到第一招</span></div><div class="cs-start"><div class="hand-row cs-hand">${deck}</div><div class="hand-info">${INFO_EMPTY}</div></div>
+        <div class="cs-sec"><b>起始牌組</b><span>進去後從紅、藍、黃再選一張</span></div><div class="cs-start"><div class="hand-row cs-hand">${deck}</div><div class="hand-info">${INFO_EMPTY}</div></div>
         <div class="cs-pool">牌池 <b>${CHARS[Lobby.myChar].pool.length}</b> 招，全部在圖鑑</div></div>`;
     paintPortraits($('chars'), id => id === Lobby.myChar ? '#ffd84d' : '#c8b898');   // 選中的是金色版
   },

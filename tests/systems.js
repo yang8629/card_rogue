@@ -2,7 +2,7 @@
 //   休息、商店、密室、王房開洞往下一層、最後的王打倒就贏、鑽地、爆屍、墓穴蜘蛛
 //   node systems.js（牌、特性、遺物本身在 cards.js）
 'use strict';
-const { loadGame } = require('./load');
+const { loadGame, pickFirst } = require('./load');
 let bad = 0;
 const ok = (name, cond, info = '') => { if (!cond) bad++; console.log(`${cond ? '✓' : '✗'} ${name}${info ? '　' + info : ''}`); };
 const step = (G, sec) => { for (let i = 0; i < sec * 60; i++) G.worldUpdate(1 / 60); };
@@ -19,6 +19,7 @@ function pathDir(G, p, tx, ty) {
 function start(team = ['blade']) {
   const G = loadGame(), { W, Run } = G;
   G.worldStart(team.map((c, i) => ({ slot: i + 1, name: c, char: c })));
+  pickFirst(G);
   return { G, W, Run };
 }
 // 全隊進某一種房間（測試用：直接站進去）
@@ -743,8 +744,16 @@ function eliteRoom(team = ['blade']) {
     return { cards };
   };
   const one = loadGame().CHAR_IDS.map(c => roll([c])), multi = roll(['guard', 'medic', 'gunner']);
-  const deck = team => { const G = loadGame(); G.worldStart(team.map((c, i) => ({ slot: i + 1, name: c, char: c }))); return G.Run.decks[1].map(c => c.id).sort().join(','); };
-  ok('單人神官起始牌組：杖擊＋重杖（多人照舊帶聖印）', deck(['medic']) === 'bigwrench,wrench' && deck(['medic', 'blade']) === 'clamp,wrench', [deck(['medic']), deck(['medic', 'blade'])].join(' ／ '));
+  // 開局三選一：紅藍黃各一張、不出要別的牌配合的、單人不出給隊友的牌；選了進左鍵排；不能不選、沒選走不出去
+  { const NO = ['load', 'chase', 'slam', 'spread', 'prime'], bad = [], seen = new Set();
+    for (const ch of loadGame().CHAR_IDS) for (const team of [[ch], [ch, 'blade']]) for (let i = 0; i < 15; i++) {
+      const G = loadGame(); G.worldStart(team.map((c, k) => ({ slot: k + 1, name: c, char: c }))); const o = G.Run.offers[1], L = o[0].list; for (const c of L) seen.add(ch + c.id);
+      if (o.length !== 1 || L.map(c => G.vm('CARD_COL')[c.id]).join('') !== 'RBY' || L.some(c => c.tr.some(t => NO.includes(t)) || (team.length < 2 && G.vm('teamCard')(c.id)) || !G.CHARS[ch].pool.includes(c.id))) bad.push(ch + L.map(c => c.id));
+    }
+    ok('開局三選一：紅藍黃各一張，不出要配合的和（單人）給隊友的牌，每次重抽', !bad.length && seen.size > 40, bad.slice(0, 3).join(' ') || seen.size + ' 種');
+    const G = loadGame(); G.worldStart([{ slot: 1, name: 'a', char: 'blade' }, { slot: 2, name: 'b', char: 'great' }]); const { Run } = G, id = Run.offers[1][0].list[1].id;
+    const no = G.runOp(1, { k: 'pick', n: 0, c: -1 }), stay = G.vm('owesPick')(1), yes = G.runOp(1, { k: 'pick', n: 0, c: 1 });
+    ok('開局三選一：不能不選；選了排在基本牌後面、不進備用區；各選各的', !no && stay && yes && Run.decks[1].map(c => c.id).join() === `dagger,${id}` && !Run.rows[1].bag.length && !G.vm('owesPick')(1) && G.vm('owesPick')(2), Run.decks[1].map(c => c.id).join()); }
   ok('單人（一個人）拿牌、商店 300 次：給隊友的牌一次都不出；多人照舊會出', one.every(r => !r.cards) && multi.cards > 0, JSON.stringify({ one, multi }));
 }
 
@@ -807,12 +816,12 @@ function eliteRoom(team = ['blade']) {
   step(G, 3); ok('訓練場：一間空房、沒有怪、沒有獎勵、一隻假人', Run.rooms.length === 1 && !W.enemies.length && !W.boss && W.room == null && !Run.offers[1].length && W.dummies.length === 1 && W.mode === 'fight');
   p().inv = 0; p().hp = 5; V('hurtPlayer')(p(), 999, null); step(G, 1); ok('訓練場：血最少剩 1，不會倒', p().hp === 1 && !p().down && W.mode === 'fight');
   const all = G.CHAR_IDS.map(ch => { const a = op({ v: 'char', ch }), n = Run.uid, cards = V('trainCards')(ch), got = cards.every(id => op({ v: 'card', id })), ups = V('trainUps')(ch).every(id => op({ v: 'up', id }));
-    return a && got && ups && p().char === ch && Run.rows[1].left.length === cards.length + 2 && Run.ups[1].length === V('trainUps')(ch).length && Run.uid > n; });
+    return a && got && ups && p().char === ch && Run.rows[1].left.length === cards.length + 1 && Run.ups[1].length === V('trainUps')(ch).length && Run.uid > n; });
   ok('訓練場：七個角色都能換，每張牌、每個右鍵升級都拿得到', all.length === 7 && all.every(Boolean), J(all));
-  op({ v: 'char', ch: 'blade' }); ok('訓練場：換角色牌組回開局、升級清空', left() === 'dagger,zap' && !Run.ups[1].length && Run.rows[1].cap === G.CFG.TRAIN.cap);
-  const bs = Object.keys(V('BOOSTS')).every(id => op({ v: 'boost', id, lv: 3 })), n3 = V('finGroups')(Run.rows[1].left).map(g => g.b.length).join(); ok('訓練場：強化都拿得到、可選等級，插到最後一張有空格的、都滿了放備用區，格數沒有上限', bs && n3 === '3,3' && Run.rows[1].bag.length === 2 && Run.rows[1].bag.every(c => c.lv === 3), n3);
+  op({ v: 'char', ch: 'blade' }); ok('訓練場：換角色牌組回開局、升級清空', left() === 'dagger' && !Run.ups[1].length && Run.rows[1].cap === G.CFG.TRAIN.cap);
+  const bs = Object.keys(V('BOOSTS')).every(id => op({ v: 'boost', id, lv: 3 })), n3 = V('finGroups')(Run.rows[1].left).map(g => g.b.length).join(); ok('訓練場：強化都拿得到、可選等級，插到最後一張有空格的、都滿了放備用區，格數沒有上限', bs && n3 === '3' && Run.rows[1].bag.length === 5 && Run.rows[1].bag.every(c => c.lv === 3), n3);
   const no = [op({ v: 'card', id: 'slash' }), op({ v: 'boost', id: 'fast', lv: 4 }), op({ v: 'up', id: 'farleap' }), op({ v: 'char', ch: 'x' }), op({ v: 'constructor' }), op({ v: 'set', set: 'nine' })]; ok('訓練場：別的角色的牌、沒有的東西拿不到', no.every(x => !x), J(no));
-  op({ v: 'clear' }); ok('訓練場：一鍵清空', !Run.rows[1].left.length && !Run.rows[1].bag.length); op({ v: 'boost', id: 'fast', lv: 1 }); op({ v: 'reset' }); ok('訓練場：回開局牌組', left() === 'dagger,zap' && !Run.rows[1].bag.length);
+  op({ v: 'clear' }); ok('訓練場：一鍵清空', !Run.rows[1].left.length && !Run.rows[1].bag.length); op({ v: 'boost', id: 'fast', lv: 1 }); op({ v: 'reset' }); ok('訓練場：回開局牌組', left() === 'dagger' && !Run.rows[1].bag.length);
   const sizes = ['one', 'three', 'five'].map(set => op({ v: 'set', set }) && W.dummies.length); ok('訓練場：假人三種擺法 1／3／5 隻', J(sizes) === '[1,3,5]', J(sizes));
   op({ v: 'walk' }); op({ v: 'set', set: 'one' }); const d = W.dummies[0]; step(G, 2); const m = Math.hypot(d.x - d.ox, d.y - d.oy); op({ v: 'walk' }); step(G, 1); ok('訓練場：會走動繞圈、關掉回原位', Math.abs(m - G.CFG.TRAIN.walkR) < 5 && d.x === d.ox && d.y === d.oy, m.toFixed(1));
   // 反擊：近戰 2 秒一次、遠程 2.5 秒一次，打得到人；站遠近戰打不到；弄暈就斷；兩個都關就不打
@@ -871,7 +880,7 @@ function eliteRoom(team = ['blade']) {
 
 // ---------- 拿牌的地方：1P 掘墓人、2P 竊影者 ----------
 {
-  const mk = () => { const G = loadGame(); G.worldStart([{ slot: 1, name: 'a', char: 'digger' }, { slot: 2, name: 'b', char: 'blade' }]); return { G, W: G.W, Run: G.Run }; };
+  const mk = () => { const G = loadGame(); G.worldStart([{ slot: 1, name: 'a', char: 'digger' }, { slot: 2, name: 'b', char: 'blade' }]); pickFirst(G); return { G, W: G.W, Run: G.Run }; };
   const J = JSON.stringify, G0 = loadGame(), RB = G0.CFG.RUN.boost;
   { const { G, Run } = mk(), seen = [];
     for (let k = 0; k < 8; k++) { Run.offers[1] = []; Run.offers[2] = []; G.vm('gainXp')(G.vm('xpNeed')(Run.lv)); seen.push([Run.lv, Run.offers[1][0].k, Run.offers[2][0].k]); }

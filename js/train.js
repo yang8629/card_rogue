@@ -50,7 +50,7 @@ function trainDps() {
   return L.length ? L.reduce((a, x) => a + x[1], 0) / clamp(W.t - L[0][0], 1, CFG.DUMMY.win) : 0;
 }
 // ---------- 面板的操作 ----------
-const trainCards = ch => [...new Set(CHARS[ch].start.concat(CHARS[ch].pool))];   // 這個角色全部的招式（多人才有的也給）
+const trainCards = ch => [...new Set([CHARS[ch].basic].concat(CHARS[ch].pool))];   // 這個角色全部的招式（多人才有的也給）
 const trainUps = ch => Object.keys(RMB_UPS).filter(id => RMB_UPS[id].ch === ch);
 // 拿到的牌直接放左鍵排最後面；放不下就留在備用區
 function trainPut(slot, c) { gainCard(slot, c); rowOp(slot, 'place', { u: c.u, z: 'left' }); return true; }

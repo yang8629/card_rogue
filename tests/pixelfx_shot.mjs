@@ -6,6 +6,7 @@ import puppeteer from 'puppeteer-core';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath, pathToFileURL } from 'url';
+import { pickFirst } from './first.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(here, 'out'); fs.mkdirSync(OUT, { recursive: true });
@@ -20,7 +21,7 @@ page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
 await page.goto(GAME); await wait(600);
 await page.click('#title'); await wait(200);
 await page.click('#solo'); await page.click('[data-char="blade"]'); await wait(300);
-await page.click('#go'); await wait(1200);
+await page.click('#go'); await wait(1200); await pickFirst(page);
 await page.evaluate(() => { const d = openDoors(myRoom()).find(d => Run.rooms[myRoom().doors[d]].kind === 'fight'), me = playerBySlot(1), dp = doorEnd(myRoom(), d); me.x = dp.x; me.y = dp.y; });
 await wait(900);
 await page.evaluate(() => { playerBySlot(1).inv = 999; });

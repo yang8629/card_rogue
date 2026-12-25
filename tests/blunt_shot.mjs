@@ -8,6 +8,7 @@ import puppeteer from 'puppeteer-core';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath, pathToFileURL } from 'url';
+import { pickFirst } from './first.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), OUT = path.join(here, 'out'); fs.mkdirSync(OUT, { recursive: true });
 const GAME = pathToFileURL(path.join(here, '..', 'index.html')).href;
@@ -21,7 +22,7 @@ async function open(ch) {
   const p = await (await browser.createBrowserContext()).newPage(); p.on('pageerror', e => errors.push(`${ch}：${e}`));
   await p.goto(GAME); await wait(700);
   const click = s => p.evaluate(s => document.querySelector(s).click(), s);
-  await click('#title'); await wait(200); await click('#solo'); await wait(200); await click(`[data-char="${ch}"]`); await wait(200); await click('#go'); await wait(800);
+  await click('#title'); await wait(200); await click('#solo'); await wait(200); await click(`[data-char="${ch}"]`); await wait(200); await click('#go'); await wait(800); await pickFirst(p);
   await p.evaluate(() => {
     window.frame = () => {}; let T = App.last;   // 停掉自動跑，改用 step 推
     window.step = (n = 1) => { for (let i = 0; i < n; i++) { T += 1000 / 60; Fx.shake = 0; pump(T, true); } };

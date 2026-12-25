@@ -5,6 +5,7 @@ import puppeteer from 'puppeteer-core';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath, pathToFileURL } from 'url';
+import { pickFirst } from './first.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(here, 'out'); fs.mkdirSync(OUT, { recursive: true });
@@ -39,7 +40,7 @@ for (const pg of [m2, m3]) {
 let n = 0;
 for (let i = 0; i < 40 && n < 3; i++) { await wait(250); n = await host.evaluate(() => Lobby.list.filter(e => e.ready || e.slot === 1).length); }
 check(n === 3, '三人都在大廳、準備好');
-await host.click('#go'); await wait(1500);
+await host.click('#go'); await wait(1500); await pickFirst(host); await wait(300); for (const pg of [m2, m3]) await pickFirst(pg);
 const st = await Promise.all(all.map(pg => pg.evaluate(() => ({ screen: App.screen, n: W.players.length, room: myRoom().kind, slot: Net.mySlot }))));
 check(st.every(s => s.screen === 'fight' && s.n === 3 && s.room === 'start'), '三邊都在起點：' + JSON.stringify(st));
 

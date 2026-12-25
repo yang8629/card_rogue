@@ -140,7 +140,7 @@ const ART_POISON = ['#33402a', '#8cf06a'];
 const ART_HERO = { blade: '#B48CFF', great: '#FF8A3D', guard: '#A8C0D8', medic: '#FFE9A0', digger: '#D09A64', alch: '#8CF06A', gunner: '#8FD8FF' };
 let artOwner = null;
 function artBodyCol(id) {
-  if (!artOwner) { artOwner = {}; for (const ch of CHAR_IDS) for (const k of CHARS[ch].pool.concat(CHARS[ch].start)) artOwner[k] = artOwner[k] || ch; }
+  if (!artOwner) { artOwner = {}; for (const ch of CHAR_IDS) for (const k of CHARS[ch].pool.concat(CHARS[ch].basic)) artOwner[k] = artOwner[k] || ch; }
   const hex = ART_HERO[artOwner[id]]; if (!hex) return '#8c7a68';
   const n = parseInt(hex.slice(1), 16), m = (v, b) => Math.round(v * 0.55 + b * 0.45);
   return `rgb(${m(n >> 16, 0x2c)},${m((n >> 8) & 255, 0x25)},${m(n & 255, 0x1f)})`;

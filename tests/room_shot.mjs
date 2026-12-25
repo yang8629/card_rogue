@@ -5,6 +5,7 @@ import puppeteer from 'puppeteer-core';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath, pathToFileURL } from 'url';
+import { pickFirst } from './first.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), OUT = path.join(here, 'out'); fs.mkdirSync(OUT, { recursive: true });
 const CHROME = process.env.CHROME_PATH || ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p => fs.existsSync(p));
@@ -13,7 +14,7 @@ const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new'
 const open = async ch => {
   const p = await browser.newPage(); p.on('pageerror', e => errors.push(String(e.stack || e))); p.on('console', m => m.type() === 'error' && errors.push(m.text()));
   await p.goto(pathToFileURL(path.join(process.env.GAME || path.join(here, '..'), 'index.html')).href); await wait(700);
-  for (const s of ['#title', '#solo', `[data-char="${ch}"]`, '#go']) { await p.evaluate(s => document.querySelector(s).click(), s); await wait(300); }
+  for (const s of ['#title', '#solo', `[data-char="${ch}"]`, '#go']) { await p.evaluate(s => document.querySelector(s).click(), s); await wait(300); } await pickFirst(p);
   await wait(800);
   await p.evaluate(() => {
     window.frame = () => {}; let T = App.last; window.realNow = performance.now.bind(performance); performance.now = () => T;

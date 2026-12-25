@@ -4,6 +4,7 @@ import puppeteer from 'puppeteer-core';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath, pathToFileURL } from 'url';
+import { pickFirst } from './first.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)), OUT = path.join(here, 'out'); fs.mkdirSync(OUT, { recursive: true });
 const CHROME = process.env.CHROME_PATH || ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p => fs.existsSync(p));
 const wait = ms => new Promise(r => setTimeout(r, ms)), errors = [], bad = [];
@@ -11,7 +12,7 @@ const ok = (n, c, info = '') => { console.log(`${c ? '✓' : '✗'} ${n}${info !
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--allow-file-access-from-files'], defaultViewport: { width: 1280, height: 720, deviceScaleFactor: 1 } });
 const p = await browser.newPage(); p.on('pageerror', e => errors.push(String(e.stack || e)));
 await p.goto(pathToFileURL(path.join(here, '..', 'index.html')).href); await wait(700);
-for (const s of ['#title', '#solo', '[data-char="great"]', '#go']) { await p.evaluate(s => document.querySelector(s).click(), s); await wait(300); }
+for (const s of ['#title', '#solo', '[data-char="great"]', '#go']) { await p.evaluate(s => document.querySelector(s).click(), s); await wait(300); } await pickFirst(p);
 await wait(400); await p.evaluate(() => { window.requestAnimationFrame = () => 0; }); await wait(200);
 // 進王房（空的、夠大），放一隻怪或巨蟲，真的照規則演到第 t 秒停下來
 await p.evaluate(() => {

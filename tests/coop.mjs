@@ -41,6 +41,13 @@ check(await host.evaluate(() => !document.getElementById('go').disabled && Lobby
 await host.click('#go'); await wait(1500);
 const st = await mate.evaluate(() => ({ screen: App.screen, chars: W.players.map(p => p.char), slot: Net.mySlot, mode: W.mode }));
 check(st.screen === 'fight' && st.chars.join() === 'guard,blade' && st.slot === 2 && st.mode === 'fight', '隊友進入遊戲：' + JSON.stringify(st));
+// 開局三選一：兩邊各自跳出來、各選各的（用按的），選了排在基本牌後面
+const firstOf = pg => pg.evaluate(() => ({ on: RoomUI.on, ids: (Run.offers[Net.mySlot][0] || { list: [] }).list.map(c => c.id), t: document.getElementById('panel').innerText.includes('先湊這個顏色'), no: !!document.querySelector('#panel [data-pick="0,-1"]') }));
+const f1 = await firstOf(host), f2 = await firstOf(mate); check(f1.on && f2.on && f1.t && f2.t && !f1.no && !f2.no && f1.ids.length === 3 && f2.ids.length === 3, '開局：兩邊自己跳出紅藍黃三選一、沒有「都不要」：' + JSON.stringify([f1, f2]));
+await host.keyboard.press('1'); await mate.keyboard.press('2'); await wait(500);
+const decks = pg => pg.evaluate(() => [1, 2].map(s => deckOf(s).map(c => c.id).join()).join('／')), want = `bash,${f1.ids[0]}／dagger,${f2.ids[1]}`;
+check(await decks(host) === want && await decks(mate) === want, `開局：各選各的，兩邊看到一樣的牌組 ${want}`);
+for (const pg of [host, mate]) await pg.evaluate(() => { Run.rows[1].left[1].id = 'shove'; Run.rows[2].left[1].id = 'zap'; for (const s of [1, 2]) { const c = Run.rows[s].left[1]; c.tr = CARDS[c.id].tr.slice(); syncDeck(s); } RoomUI.close(); });   // 後面照固定的牌組測
 const mapOf = pg => pg.evaluate(() => JSON.stringify(Run.rooms.map(r => [r.kind, r.gx, r.gy])) + '@' + myRoom().id);
 check(await mapOf(host) === await mapOf(mate), '兩邊是同一張地圖、在同一間房');
 // 起點的練習木樁：隊友那邊收得到；隊友打它，房主算傷害（每人分開）、不算進統計，隊友那邊的牌照快照顯示自己的
@@ -54,8 +61,6 @@ check(await mapOf(host) === await mapOf(mate), '兩邊是同一張地圖、在�
     check(h.dps[2] > 0 && !h.dps[1] && !h.dmg && m > 0, `隊友打木樁：房主算到隊友的每秒傷害、不算進統計，隊友那邊看得到：${JSON.stringify(h)}／${m}`);
   }
 }
-// 起始牌組＝start 照順序
-check(await mate.evaluate(() => [[1, 'guard'], [2, 'blade']].every(([s, ch]) => deckOf(s).map(c => c.id).join() === CHARS[ch].start.join())), '兩邊都看得到每個人的起始牌組');
 
 // 隊友自己走進門（往戰鬥房）：只有隊友過去，房主留在起點；房主再走同一個門進去幫忙
 const doorTo = (pg, kind) => pg.evaluate(k => openDoors(myRoom()).find(d => Run.rooms[myRoom().doors[d]].kind === k) || null, kind);

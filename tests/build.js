@@ -150,6 +150,7 @@ function makeBuild(G, mode, color, { mix: mixed, mix2, one, cell, duo, mono, nor
     const picks = () => { for (let k = 0; k < 40 && Run.offers[slot].length; k++) {
       const o = Run.offers[slot][0], L = o.list || [];
       let c = 0;
+      if (o.first) { const at = L.findIndex(x => V('CARD_COL')[x.id] === color); O.pick(slot, { n: 0, c: at >= 0 ? at : Math.floor(Math.random() * L.length) }); continue; }   // 開局：隨機選色，不然每個角色每局都選同一色
       if (one && o.k === 'card') { O.pick(slot, { n: 0, c: L.findIndex(x => (oneOf(slot) ? x.id === oneOf(slot) : V('CARD_COL')[x.id])) }); continue; }
       if (o.k === 'relic' || (mixed && o.k === 'card')) c = Math.floor(Math.random() * L.length);
       else if (o.k === 'boost' || o.k === 'card') { const vs = L.map(x => barrange(slot, style, withBag(Run.rows[slot], x)).v); const own = o.k === 'card' && color ? L.map(x => V('CARD_COL')[x.id] === color) : null; if (own && own.some(Boolean)) own.forEach((y, i) => { if (!y) vs[i] = -1; }); if (tri && o.k === 'card' && L.some(x => lack(slot, x.id))) L.forEach((x, i) => { if (!lack(slot, x.id)) vs[i] = -1; }); c = vs.indexOf(Math.max(...vs)); }

@@ -5,6 +5,7 @@ import puppeteer from 'puppeteer-core';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath, pathToFileURL } from 'url';
+import { pickFirst } from './first.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), OUT = path.join(here, 'out'); fs.mkdirSync(OUT, { recursive: true });
 const CHROME = process.env.CHROME_PATH || ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p => fs.existsSync(p));
@@ -12,7 +13,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms)), errors = [], cells = [],
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--allow-file-access-from-files'], defaultViewport: { width: 1200, height: 800, deviceScaleFactor: 2 } });
 const p = await browser.newPage(); p.on('pageerror', e => errors.push(String(e)));
 await p.goto(pathToFileURL(path.join(here, '..', 'index.html')).href); await wait(700);
-for (const s of ['#title', '#solo', '[data-char="guard"]', '#go']) { await p.evaluate(s => document.querySelector(s).click(), s); await wait(300); }
+for (const s of ['#title', '#solo', '[data-char="guard"]', '#go']) { await p.evaluate(s => document.querySelector(s).click(), s); await wait(300); } await pickFirst(p);
 await wait(600);
 await p.evaluate(() => {
   window.frame = () => {}; let T = App.last; performance.now = () => T;   // 記號的跳出、閃白看真實時間：時鐘跟著推

@@ -5,6 +5,7 @@ import puppeteer from 'puppeteer-core';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath, pathToFileURL } from 'url';
+import { pickFirst } from './first.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const GAME = pathToFileURL(path.join(here, '..', 'index.html')).href;
@@ -18,7 +19,7 @@ const bad = [];
 const open = async ch => {
   const page = await browser.newPage(), errs = []; page.on('pageerror', e => errs.push(String(e)));
   await page.goto(GAME); await wait(400); await page.click('#title'); await wait(100);
-  await page.click('#solo'); await page.click(`[data-char="${ch}"]`); await wait(150); await page.click('#go'); await wait(1500);
+  await page.click('#solo'); await page.click(`[data-char="${ch}"]`); await wait(150); await page.click('#go'); await wait(1500); await pickFirst(page);
   await page.evaluate(() => { const me = playerBySlot(1); me.hp = me.maxhp = 1e6; RIM.measure = 1; });
   return { page, errs };
 };

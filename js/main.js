@@ -15,7 +15,7 @@ const App = {
   enter(start) {
     Fx.reset(); R.ease.clear(); Input.clear(); App.clock.acc = 0; Lerp.prev.clear();
     start();
-    App.screen = 'fight'; App.endT = 0; UI.show('none');
+    App.screen = 'fight'; App.endT = 0; RoomUI.offerN = 0; UI.show('none');
   },
 };
 

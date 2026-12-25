@@ -4,6 +4,7 @@ import puppeteer from 'puppeteer-core';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath, pathToFileURL } from 'url';
+import { pickFirst } from './first.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)), OUT = path.join(here, 'out'); fs.mkdirSync(OUT, { recursive: true });
 const CHROME = process.env.CHROME_PATH || ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p => fs.existsSync(p));
 const wait = ms => new Promise(r => setTimeout(r, ms)), errors = [], bad = [];
@@ -11,7 +12,7 @@ const ok = (n, c, info = '') => { console.log(`${c ? '✓' : '✗'} ${n}${info !
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--allow-file-access-from-files'], defaultViewport: { width: 1280, height: 720, deviceScaleFactor: 1 } });
 const p = await browser.newPage(); p.on('pageerror', e => errors.push(String(e.stack || e)));
 await p.goto(pathToFileURL(path.join(here, '..', 'index.html')).href); await wait(700);
-for (const s of ['#title', '#solo', '[data-char="blade"]', '#go']) { await p.evaluate(s => document.querySelector(s).click(), s); await wait(300); }
+for (const s of ['#title', '#solo', '[data-char="blade"]', '#go']) { await p.evaluate(s => document.querySelector(s).click(), s); await wait(300); } await pickFirst(p);
 await wait(800);
 const shot = (n, clip) => p.screenshot({ path: path.join(OUT, `notice_${n}.png`), clip });
 const text = s => p.evaluate(s => [...document.querySelectorAll(s)].map(e => e.innerText.replace(/\s+/g, ' ').trim()).join('｜'), s);
@@ -88,7 +89,7 @@ await p.evaluate(() => { window.VEND = 1; const me = playerBySlot(1); Run.chars[
 // 打完房間按 Tab 拿獎勵：門還沒開就按、剛好自己跳出來時按，選牌畫面都要開著
 for (const when of ['門還沒開就按', '自己跳出來的同一瞬間按']) {   // 開新的一局，房間流程才是真的
   const q = await browser.newPage(); q.on('pageerror', e => errors.push(String(e.stack || e))); await q.goto(pathToFileURL(path.join(here, '..', 'index.html')).href); await wait(700);
-  for (const s of ['#title', '#solo', '[data-char="alch"]', '#go']) { await q.evaluate(s => document.querySelector(s).click(), s); await wait(300); } await wait(600);
+  for (const s of ['#title', '#solo', '[data-char="alch"]', '#go']) { await q.evaluate(s => document.querySelector(s).click(), s); await wait(300); } await wait(600); await pickFirst(q);
   await q.evaluate(() => { const me = playerBySlot(1); enterRoom(me, Run.rooms.find(x => x.kind === 'fight').id, null); setInterval(() => { me.inv = 9; W.pending = []; for (const e of W.enemies) if (!e.dead) { e.hp = 0; checkDeath(e); } }, 50); });
   await q.waitForFunction(auto => { const r = myRoom(); return auto ? RoomUI.on : r && ROOM_FLOW[r.kind] && ROOM_FLOW[r.kind][r.step] === 'after'; }, { polling: 'raf', timeout: 20000 }, when[0] === '自'); await q.keyboard.press('Tab'); await wait(2500);
   ok(`拿獎勵按 Tab：${when}，選牌畫面開著`, await q.evaluate(() => RoomUI.on && Run.offers[1].length > 0)); await q.close(); }

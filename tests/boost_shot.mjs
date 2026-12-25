@@ -2,6 +2,7 @@
 //   node boost_shot.mjs　印放下、合成後的排法、字放不下的牌、頁面錯誤
 import puppeteer from 'puppeteer-core';
 import path from 'path'; import fs from 'fs'; import { fileURLToPath, pathToFileURL } from 'url';
+import { pickFirst } from './first.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)), OUT = path.join(here, 'out');
 const GAME = pathToFileURL(path.join(here, '..', 'index.html')).href;
 const CHROME = process.env.CHROME_PATH || ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p => fs.existsSync(p));
@@ -11,7 +12,7 @@ const page = await browser.newPage(); const errors = [];
 page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
 const shot = (n, clip) => page.screenshot({ path: path.join(OUT, 'b5_' + n + '.png'), clip });
 await page.goto(GAME); await wait(500);
-await page.click('#title'); await wait(150); await page.click('#solo'); await page.click('[data-char="digger"]'); await wait(200); await page.click('#go'); await wait(1200);
+await page.click('#title'); await wait(150); await page.click('#solo'); await page.click('[data-char="digger"]'); await wait(200); await page.click('#go'); await wait(1200); await pickFirst(page);
 await page.evaluate(() => {
   const rw = Run.rows[1]; rw.cap = 6;
   rw.left.push(makeCard('stomp'), makeBoost('fast', 1), makeBoost('again', 1), makeCard('smash'), makeCard('cspade'), makeBoost('quake', 2));

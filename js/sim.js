@@ -42,7 +42,7 @@ function worldStart(roster, train) {   // train：訓練場（train.js），不�
   W.stats = {};
   for (const p of W.players) W.stats[p.slot] = { dmg: 0, assist: 0, poison: 0, taken: 0, downs: 0, heal: 0, status: { vuln: 0, weak: 0, poison: 0, chill: 0, shock: 0, str: 0 }, played: {}, crit: { room: { all: 0, crit: 0, src: {} }, boss: { all: 0, crit: 0, src: {} } } };
   Run.init(roster);
-  if (train) trainRoom(train); else startFloor(0);
+  if (train) trainRoom(train); else { for (const s of Run.order) addFirstOffer(s); startFloor(0); }
 }
 
 const alivePlayers = () => W.players.filter(p => !p.down && !p.gone);

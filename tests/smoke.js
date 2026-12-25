@@ -60,10 +60,12 @@ const eliteRec = {}, eliteLost = {};   // eliteLost：輸給牠的每局 [進房
 const BST = { got: {}, used: {}, cells: [], cap: [], bag: [], n: [] }, bstGot = {};   // 精英：[打贏, 死在牠手上]
 for (let g = 0; g < N; g++) {
   const G = loadGame(), { W, Run } = G; PB.gi = g; finSet(G);
+  const openC = {};   // 開局選了什麼色
   { const O = G.vm('RUN_OPS'), rs = O.rest;
     const pk = O.pick, by = O.buy, sl = O.sellBoost;
     O.pick = (slot, op) => { const o = (Run.offers[slot] || [])[op.n], c = o && o.list && o.list[op.c], ok = pk(slot, op);
       if (ok && o && o.k === 'card') { FN.offer[1]++; if (c) FN.offer[0]++; if (COLOR) { const CC = G.vm('CARD_COL'), R = FN.own[g] = FN.own[g] || [0, 0, 0, 0]; R[0]++; if ((o.list || []).some(x => CC[x.id] === COLOR)) R[1]++; if (c && CC[c.id] === COLOR) R[2]++; } }
+      if (ok && c && o.first) openC[slot] = G.vm('CARD_COL')[c.id];
       if (ok && c) { BST.got[o.k] = (BST.got[o.k] || 0) + 1; if (c.u != null) bstGot[c.u] = o.k; }
       if (ok && o && (o.k === 'boost' || o.k === 'card') && GROWTH) growRec(G, slot, ++growAt[slot]);   // 每拿一張算一欄
       return ok; };
@@ -206,6 +208,7 @@ for (let g = 0; g < N; g++) {
     { const X = D.rm = D.rm || { d: [0, 0], c: { R: 0, B: 0, Y: 0 }, red: 0, tox: 0 }, q = G.vm('__rd')[p.slot] || [0, 0]; X.d[0] += q[0]; X.d[1] += q[1]; for (const c in f.rcol || {}) X.c[c] += f.rcol[c]; X.red += f.rred || 0; X.tox += f.rtox || 0; }
     { const X = D.x = D.x || { pop: [0, 0, 0, 0, 0], by: [0, 0, 0], land: 0, heal: 0, roll: 0, kinds: [], right: 0, ups: 0 }, q = G.vm('__x'), rw = Run.rows[p.slot]; q.pop.forEach((v, i) => { X.pop[i] += v; }); q.by.forEach((v, i) => { X.by[i] += v; }); for (const k of ['land', 'heal', 'roll']) X[k] += q[k];
       X.right += rw.right.length; X.ups += G.vm('upsOf')(p.slot).length; X.kinds.push(kinds3(p)); triSee(); (X.tri = X.tri || []).push(triAt[p.slot] ? Math.round(triAt[p.slot]) : '－'); }
+    { const ks = kinds3(p), m = Math.max(...ks), mainC = r ? r.c : m ? FCOLS[ks.indexOf(m)] : '無'; (D.open = D.open || []).push([openC[p.slot], mainC, w ? 1 : 0]); }
     ownSee(); D.got = D.got || {}; for (const id of p.ownAll.values()) D.got[id] = (D.got[id] || 0) + 1;
     { const X = D.cards = D.cards || {}, T = G.vm('__cd')[p.slot] || {}, own = [...Run.rows[p.slot].left, ...Run.rows[p.slot].bag]; for (const id in T) { const r = X[id] = X[id] || [0, 0, 0, 0]; r[0] += T[id][0]; r[1] += T[id][1] * G.vm('finPoison')(p); r[2]++; } for (const id of new Set(own.map(c => c.id))) if (X[id]) X[id][3]++;
       const C = G.vm('CARD_COL'), L = {}; for (const c of Run.rows[p.slot].left) if (C[c.id]) (L[C[c.id]] = L[C[c.id]] || new Set()).add(c.id); (D.k4 = D.k4 || []).push(Math.max(0, ...Object.values(L).map(s => s.size))); }
@@ -263,6 +266,7 @@ console.log(`隊伍：${TEAM.join('＋')}，${N} 局：通關 ${wins}；平均 $
   for (const [ch, D] of Object.entries(FN.dmg)) { const X = D.x, all = Math.max(1, D.all), pc = v => (100 * v / all).toFixed(0), [n, lay, k, v, big] = X.pop;
     console.log(`右鍵排（${ch}）：平均插 ${(X.right / N).toFixed(1)} 張強化、拿到 ${(X.ups / N).toFixed(1)} 個右鍵升級`);
     console.log(`最後手上每色幾種（${ch}，左鍵＋備用，${FCOLS.map(c => FT[c].cn).join('/')}）：${X.kinds.map(q => q.join('/')).join(' ')}；三色都 2 種以上 ${X.kinds.filter(q => q.every(c => c >= 2)).length} 局；打完第幾間湊滿 ${X.tri.join(' ')}`);
+    console.log(`開局選的色（${ch}）：${FCOLS.map(c => { const L = D.open.filter(q => q[0] === c); return `${FT[c].cn} ${L.length} 局、通關 ${L.filter(q => q[2]).length}、最後主色 ${[...FCOLS, '無'].map(m => [FT[m] ? FT[m].cn : m, L.filter(q => q[1] === m).length]).filter(q => q[1]).map(q => q.join('')).join(' ') || '－'}`; }).join('；')}`);
     console.log(`左鍵排最多同色幾種（${ch}）：${D.k4.join(' ')}；4 種以上 ${D.k4.filter(k => k >= 4).length} 局`);
     console.log(`每張牌（${ch}，有打過的局數／佔傷害%／毒照引爆算%）：${Object.entries(D.cards).sort((a, b) => b[1][0] + b[1][1] - a[1][0] - a[1][1]).map(([id, r]) => `${NEWC.includes(id) ? '★' : ''}${CN(id)} ${r[2]}/${pc(r[0])}${r[1] ? '/' + pc(r[1]) : ''}`).join('、')}`);
     console.log(`每張牌拿幾次（${ch}，含開局）：${Object.entries(D.got).sort((a, b) => b[1] - a[1]).map(([id, v]) => `${NEWC.includes(id) ? '★' : ''}${CN(id)} ${v}`).join('、')}`);

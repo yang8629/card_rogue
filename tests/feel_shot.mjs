@@ -6,6 +6,7 @@ import puppeteer from 'puppeteer-core';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath, pathToFileURL } from 'url';
+import { pickFirst } from './first.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), OUT = path.join(here, 'out'); fs.mkdirSync(OUT, { recursive: true });
 const CHROME = process.env.CHROME_PATH || ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p => fs.existsSync(p));
@@ -16,7 +17,7 @@ let p;
 async function open(kind) {
 p = await browser.newPage(); p.on('pageerror', e => errors.push(String(e)));
 await p.goto(pathToFileURL(path.join(here, '..', 'index.html')).href); await wait(700);
-for (const s of ['#title', '#solo', '[data-char="great"]', '#go']) { await p.evaluate(s => document.querySelector(s).click(), s); await wait(300); }
+for (const s of ['#title', '#solo', '[data-char="great"]', '#go']) { await p.evaluate(s => document.querySelector(s).click(), s); await wait(300); } await pickFirst(p);
 await wait(600);
 await p.evaluate(() => {
   window.frame = () => {}; let T = App.last; performance.now = () => T;

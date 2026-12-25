@@ -6,6 +6,7 @@ import puppeteer from 'puppeteer-core';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath, pathToFileURL } from 'url';
+import { pickFirst } from './first.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(here, 'out'); fs.mkdirSync(OUT, { recursive: true });
@@ -56,7 +57,7 @@ await shot('2_選角色');
   note('選角起始牌組', d); if (!d.cards || !d.info || d.flip) note('錯誤', '選角的起始牌組沒畫出來、滑過沒有說明，或出現翻面鈕');
   await page.mouse.move(10, 10);
 }
-await page.click('#go'); await wait(1200);
+await page.click('#go'); await wait(1200); await pickFirst(page);
 await shot('3_起點');
 // 地面圖集（每層一張）：之後換手繪圖的範本
 for (const [k, url] of await page.evaluate(() => FLOOR_LOOK.map((L, k) => [k + 1, tileSet(L).cv.toDataURL()]))) fs.writeFileSync(path.join(OUT, `tileset_${k}.png`), Buffer.from(url.split(',')[1], 'base64'));

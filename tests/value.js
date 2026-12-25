@@ -5,7 +5,7 @@
 //   --decks=角色代號：印那個角色 smoke 存的每一副牌一輪怎麼出
 //   超過標準的行尾標「超」（太低標「低」）：單張 95～125%（蓄力牌單張 ≥ 60）
 //   沒算進去的：連擊、強化、遺物、牌的特殊效果（搭箭給齊射的箭有算：一輪用遊戲的 deckLap）；一輪只算單體（不乘打到幾隻）
-const { loadGame } = require('./load');
+const { loadGame, pickFirst } = require('./load');
 const fs = require('fs'), path = require('path');
 let SMOKE = {};
 try { SMOKE = JSON.parse(fs.readFileSync(path.join(__dirname, 'out', 'smoke_decks.json'), 'utf8')); } catch (e) { }
@@ -68,6 +68,7 @@ for (const ch of G.CHAR_IDS) {
 function lap(ch, deck) {
   const g = loadGame();
   g.worldStart([{ slot: 1, name: ch, char: ch }]);
+  pickFirst(g);
   if (deck) g.Run.decks[1] = JSON.parse(JSON.stringify(deck));
   const r = g.vm('deckLap')(1), KR = g.vm('KEY_RE'), find = g.vm('findCard'), p = { slot: 1 };
   const name = key => { const x = KR.exec(key), c = x && find(1, +x[1]); return c ? CARDS[c.id].name : key; };

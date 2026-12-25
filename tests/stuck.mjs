@@ -7,6 +7,7 @@ import puppeteer from 'puppeteer-core';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath, pathToFileURL } from 'url';
+import { pickFirst } from './first.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(here, 'out'); fs.mkdirSync(OUT, { recursive: true });
@@ -24,7 +25,7 @@ await p.goto(GAME); await wait(600); await p.click('#title'); await wait(100);
 
 // 單人進戰鬥房，自己擺怪（不會動、不會死），身上掛著帶電
 await ev(() => { Net.leave(); Net.mySlot = 1; Lobby.myChar = 'blade'; UI.lobby(); App.startHost(); });
-await wait(400);
+await wait(400); await pickFirst(page);
 await ev(() => {
   window.__n = { lost: 0, back: 0 };
   addEventListener('contextlost', () => __n.lost++, true); addEventListener('contextrestored', () => __n.back++, true);

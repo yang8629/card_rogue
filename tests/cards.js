@@ -1,7 +1,7 @@
 // 牌的檢查：每個特性、每個遺物「有」和「沒有」各跑一次，結果要不一樣（新增的沒寫檢查會失敗）；招式牌＋強化牌；多人（隊友的牌房主查得到）
 //   node cards.js
 'use strict';
-const { loadGame } = require('./load');
+const { loadGame, pickFirst, FIRST } = require('./load');
 let bad = 0;
 const ok = (name, cond, info = '') => { if (!cond) bad++; console.log(`${cond ? '✓' : '✗'} ${name}${info ? '　' + info : ''}`); };
 const DT = 1 / 60;
@@ -12,6 +12,7 @@ function arena(team = ['blade'], pre) {
   G.CFG.CHAR = {}; G.CFG.CARD.moveMul = 1; G.CFG.FINISH.finChar = {}; G.CFG.FINISH.aa.max = 1;   // 牌的數字照沒有角色倍率比，倍率、連放（aa）另外測
   if (pre) pre(G);   // 開局前改設定
   G.worldStart(team.map((c, i) => ({ slot: i + 1, name: c, char: c })));
+  pickFirst(G);
   const r = Run.rooms.find(x => x.kind === 'fight');
   // 牌的測試把打架那間搬到地圖原點，座標照房間裡的寫（不在原點的房間由 systems.js、smoke.js 測）
   //   房型全部用 throne（整片長方形、四根柱子）：座標照以前的寫法，房型另外在 systems.js 測
@@ -70,8 +71,8 @@ const dmgOf = e => e.maxhp - e.hp;
   for (const id of Object.keys(G.CARDS)) { const d = G.cardDef({ id, tr: G.CARDS[id].tr }); if (d && (d.dmg > 0 || G.hasFx(d, 'nock')) && d.range > 0 && d.dur > 0 && G.cardText({ id, tr: G.CARDS[id].tr })) n++; }
   ok('每張牌都有招式資料和說明', n === Object.keys(G.CARDS).length, `${n} 張`);
   let poolOk = true;
-  for (const ch of G.CHAR_IDS) for (const id of G.CHARS[ch].pool.concat(G.CHARS[ch].start)) if (!G.CARDS[id]) poolOk = false;
-  ok('角色的起始牌組、牌池都是存在的牌', poolOk);
+  for (const ch of G.CHAR_IDS) for (const id of G.CHARS[ch].pool.concat(G.CHARS[ch].basic)) if (!G.CARDS[id]) poolOk = false;
+  ok('角色的基本牌、牌池都是存在的牌', poolOk);
   // 特性的圖示（card_art.js 的 TRAIT_ART，畫面檔不在 node 載入，照原始碼找）：沒有的話卡片徽章是空的
   const art = require('fs').readFileSync(__dirname + '/../js/card_art.js', 'utf8'), noArt = Object.keys(G.TRAITS).filter(t => !new RegExp('^  ' + t + ': \\{$', 'm').test(art));
   ok('每個特性都有圖示（TRAIT_ART）', !noArt.length, noArt.join('、'));
@@ -622,7 +623,7 @@ const UP_TESTS = {
   const G = loadGame(), heavyMul = G.CFG.CARD.heavyMul;
   const ranged = id => { const k = G.CHARS[id].basic; return !!G.CARDS[k].shot || G.CARDS[k].shape === 'lob'; };   // 基本牌是射的、丟的＝遠程
   // 起始牌組照順序翻一輪：每秒傷害＝總傷害÷總出手間隔（重箭：一輪的最後一張 ×heavyMul）
-  const startDps = id => { const L = G.CHARS[id].start.map(k => G.cardDef(G.makeCard(k))); let dmg = 0, t = 0; L.forEach((d, i) => { dmg += d.dmg * (d.dirs || [0]).length * (d.heavyshot && i === L.length - 1 ? heavyMul : 1); t += d.cancel; }); return dmg / t; };
+  const startDps = id => { const L = [G.CHARS[id].basic, FIRST[id]].map(k => G.cardDef(G.makeCard(k))); let dmg = 0, t = 0; L.forEach((d, i) => { dmg += d.dmg * (d.dirs || [0]).length * (d.heavyshot && i === L.length - 1 ? heavyMul : 1); t += d.cancel; }); return dmg / t; };
   const R = G.CHAR_IDS.filter(ranged), pierce = R.flatMap(id => G.CHARS[id].pool.filter(k => G.cardDef(G.makeCard(k)).ignoreShield));
   ok('遠程角色的牌都不穿盾', R.length >= 2 && !pierce.length, `遠程：${R.join('、')}　穿盾的：${pierce.join('、') || '沒有'}`);
   const g = startDps('gunner'), b = startDps('blade');
@@ -686,12 +687,12 @@ const UP_TESTS = {
   const cs = W.stats[1].crit; ok('爆擊：統計分一般房／王戰、照來源', cs.room.crit > 0 && cs.room.src.stun > 0 && cs.room.src.rec > 0 && cs.boss.src.rest === 10 * M, JSON.stringify(cs)); }
 
 // ---------- 招式牌＋強化牌（規則：docs/設計方向.md） ----------
-{ const duo = () => { const G = loadGame(); G.CFG.CHAR = {}; G.CFG.CARD.moveMul = 1; G.worldStart([{ slot: 1, name: 'a', char: 'blade' }, { slot: 2, name: 'b', char: 'digger' }]); return G; };
+{ const duo = () => { const G = loadGame(); G.CFG.CHAR = {}; G.CFG.CARD.moveMul = 1; G.worldStart([{ slot: 1, name: 'a', char: 'blade' }, { slot: 2, name: 'b', char: 'digger' }]); pickFirst(G); return G; };
   const G = duo(), { Run, CHARS } = G, B = G.CFG.BOOST, eatOf = G.vm('eatOf'), boostSum = G.vm('boostSum'), BOOSTS = G.vm('BOOSTS'), R = () => Run.rows[2], J = JSON.stringify;
   const row = s => s.split(' ').map(id => (id[0] === 'b' ? { u: id, k: 'b', id: 'again', lv: 1 } : { u: id, id: 'dig', tr: [] }));   // 小寫 b 開頭＝強化
   const eat = (s, ups = 0, right = '') => eatOf({ left: s ? row(s) : [], right: right ? row(right) : [], bag: [] }, ups);
   ok('強化：同一隊每個人都有', !!Run.rows[1] && !!Run.rows[2] && Run.decks[1].length === 2);
-  ok('強化：開局基本牌、起始那張各一張，不帶強化、強化格 3', G.CHAR_IDS.every(ch => G.vm('startRows')(ch).left.map(c => c.id).join() === CHARS[ch].start.join()) && R().left.every(c => c.k !== 'b') && R().cap === 3, J(R().left.map(c => c.id)));
+  ok('強化：開局只有一張基本牌，不帶強化、強化格 3', G.CHAR_IDS.every(ch => G.vm('startRows')(ch).left.map(c => c.id).join() === CHARS[ch].basic) && R().left.every(c => c.k !== 'b') && R().cap === 3, J(R().left.map(c => c.id)));
   { const f = eat('A b1 b2 C D b3'); ok('強化：緊跟在招式後面的才插在那張上', J(f.eat) === J({ A: ['b1', 'b2'], C: [], D: ['b3'], rmb: [] }) && J(f.to.b1) === '["A"]', J(f.eat)); }
   { const f = eat('b0 A b1 b2 b3 b4'); ok('強化：沒吃到的原因分已滿、沒招式', f.why.b4 === 'full' && f.why.b0 === 'loose' && !f.why.b1 && f.eat.A.length === B.eat, J(f.why)); }
   { const n = u => eat('', u, 'b1 b2 b3 b4 b5 b6 b7').eat.rmb.length; ok('強化：右鍵最多 3 張，每個右鍵升級 +1，最多 6', n(0) === 3 && n(1) === 4 && n(3) === 6 && n(5) === 6); }
@@ -1082,9 +1083,9 @@ const UP_TESTS = {
     ok('收尾：招式三選一至少一張是最長那串的顏色', Array.from({ length: 60 }, () => G.vm('cardChoices')(1, 3)).every(L => L.length === 3 && new Set(L.map(c => c.id)).size === 3 && L.some(c => G.vm('CARD_COL')[c.id] === 'Y')));
     { const col = c => G.vm('CARD_COL')[c.id] || '－', L = Array.from({ length: 300 }, () => G.vm('cardChoices')(1, 3, true).map(col)); ok('招式三選一：三張各一色，出基本牌也不換掉最長那串的顏色', L.every(x => x.length === 3 && new Set(x).size === 3 && x.includes('Y')) && L.some(x => x.includes('－'))); }
     // 保底：第一次三選一一定湊得出一串（手上那色、還沒有的招）；基本牌不會換掉那張；那色全拿過了照舊
-    { const bad = []; for (const team of [[0], [0, 1]]) for (const ch of Object.keys(G.CHARS)) { const g = loadGame(); g.worldStart(team.map(i => ({ slot: i + 1, name: ch, char: i ? 'blade' : ch }))); const C = g.vm('CARD_COL'), own = g.Run.rows[1].left.filter(c => C[c.id]).map(c => c.id);
-        for (let i = 0; i < 300; i++) if (!g.vm('cardChoices')(1, 3, true).some(c => own.some(o => o !== c.id && C[o] === C[c.id]))) { bad.push(ch + team.length); break; } }
-      ok('招式三選一：每個角色第一次就一定湊得出一串', !bad.length, bad.join());
+    { const bad = []; for (const team of [[0], [0, 1]]) for (const ch of Object.keys(G.CHARS)) for (const f of [0, 1, 2]) { const g = loadGame(); g.worldStart(team.map(i => ({ slot: i + 1, name: ch, char: i ? 'blade' : ch }))); g.runOp(1, { k: 'pick', n: 0, c: f }); const C = g.vm('CARD_COL'), own = g.Run.rows[1].left.filter(c => C[c.id]).map(c => c.id);
+        for (let i = 0; i < 100; i++) if (!g.vm('cardChoices')(1, 3, true).some(c => own.some(o => o !== c.id && C[o] === C[c.id]))) { bad.push(ch + team.length + 'RBY'[f]); break; } }
+      ok('招式三選一：每個角色、開局選哪色，第一次就一定湊得出一串', !bad.length, bad.join());
       const Y = S.G.CHARS.blade.pool.filter(id => G.vm('CARD_COL')[id] === 'Y'), have = Y.slice(1); Run.rows[1].left = row(G, 'storm'); Run.rows[1].bag = have.filter(id => id !== 'storm').map(id => G.makeCard(id)); G.vm('syncDeck')(1); const mine = new Set(['storm', ...have]), left = Y.filter(id => !mine.has(id));
       const got = Array.from({ length: 200 }, () => G.vm('cardChoices')(1, 3, true).find(c => G.vm('CARD_COL')[c.id] === 'Y')); ok('招式三選一：那色出手上（含備用區）還沒有的招', left.length > 0 && got.every(c => c && left.includes(c.id)), left.join());
       Run.rows[1].bag.push(...left.map(id => G.makeCard(id))); ok('招式三選一：那色全拿過了照樣出得了', Array.from({ length: 50 }, () => G.vm('cardChoices')(1, 3, true)).every(L => L.length === 3 && L.some(c => G.vm('CARD_COL')[c.id] === 'Y')));
