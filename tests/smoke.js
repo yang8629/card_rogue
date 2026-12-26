@@ -47,7 +47,8 @@ const NEWC = ['groundcut', 'hookcut', 'windcut', 'holyray', 'halo', 'tridart', '
 const LICH = {}, LHIT = {}, SHOT = {}, MISS = {};
 let wins = 0; const times = [], ends = [], dmg = {}, assist = {}, taken = {}, heal = {}, downs = {}, played = {}, routes = [], bossLeft = [], levels = [], deckN = [], crit = {};
 let lastDecks = '', deckJson = {};
-const fightT = {}, HARD = { boss: [], elite: [] }, hardNow = { boss: [0, 0], elite: [0, 0] };   // 王房／精英房：每局打幾秒、全隊掉多少血   // 每間戰鬥房開打到清完幾秒（層:房）；每局清空前併進 fightAll
+const fightT = {}, HARD = { boss: [], elite: [] }, hardNow = { boss: [0, 0], elite: [0, 0] }, HP_IN = {}, hpSeen = new Set();   // HP_IN：進王房、精英房那一刻全隊平均剩幾 %（層＋房 → 每場 [剩幾 %, 過了沒]）
+   // 王房／精英房：每局打幾秒、全隊掉多少血   // 每間戰鬥房開打到清完幾秒（層:房）；每局清空前併進 fightAll
 const fightAll = [];
 const FIELD = { n: 0, frames: 0, near: 0, pf: 0 }, MV = { cur: null, list: [] };   // 一般戰鬥場上幾隻、每人身邊 250 內幾隻（每幀取樣）；王的每一招（--probe：打中幾個人）
 // 步驟 6（企劃要的證據）：輸在哪（房型＋第幾層）、受傷照怪的種類分、護甲擋掉多少、接力給隊友的連擊用掉幾層
@@ -217,6 +218,7 @@ for (let g = 0; g < N; g++) {
     }
     const fr0 = W.room != null ? G.fightRoom() : null, hk = fr0 && HARD[fr0.kind] && !G.flowDone(fr0) ? fr0.kind : null, tk0 = hk ? W.players.reduce((v, q) => v + W.stats[q.slot].taken, 0) : 0;
     G.worldUpdate(DT); t += DT; stat(DT);
+    if (hk) { const k = Run.floor + hk; if (!hpSeen.has(k)) { hpSeen.add(k); (HP_IN[k] = HP_IN[k] || []).push([Math.round(100 * W.players.reduce((v, p) => v + (p.down ? 0 : p.hp / p.maxhp), 0) / W.players.length), 0]); } if (G.flowDone(fr0) || W.result && W.result.win) HP_IN[k][HP_IN[k].length - 1][1] = 1; }
     if (hk) smashNow[hk][Run.floor] = (fr0.broke || []).length;
     if (hk === 'boss') { const k = Run.floor, X = bf[k] = bf[k] || { t: 0, hurt: 0 }; if (W.boss) X.name = G.BOSSES[W.boss.kind].name; X.t += DT; X.hurt += W.players.reduce((v, q) => v + W.stats[q.slot].taken, 0) - tk0; X.win = G.flowDone(fr0) || !!(W.result && W.result.win) || !W.boss; }
     if (hk) { hardNow[hk][0] += DT; hardNow[hk][1] += W.players.reduce((v, q) => v + W.stats[q.slot].taken, 0) - tk0; }
@@ -262,6 +264,7 @@ for (let g = 0; g < N; g++) {
     // 死在哪：第幾層、第幾間（這層打到第幾間架）、死的時候場上是哪幾組、被誰打倒
     const on = [...new Set(W.enemies.filter(e => !e.dead && e.pack).map(e => G.vm('packOf')(e.pack).name))], who = W.boss ? G.BOSSES[W.boss.kind].name : r && r.kind === 'elite' ? G.ENEMIES[r.list[0][0]].name : on.join('＋') || '沒有怪', by = W.stats[1].downBy;
     DIED.push(`${Run.floor + 1}層第${Run.rooms.filter(x => x.cleared && G.ROOM_KINDS[x.kind].fight).length + 1}間 ${who}（倒在 ${G.vm('foeName')(by) || '其他'}）`); }
+  hpSeen.clear();
   for (const k in HARD) { HARD[k].push(hardNow[k].slice()); hardNow[k] = [0, 0]; SMASH[k].push(...Object.values(smashNow[k])); smashNow[k] = {}; }
   fightAll.push(...Object.values(fightT)); for (const k in fightT) delete fightT[k];
   EC.lv.push(Run.lv); for (const r of Run.rooms) if (r.prize) EC.prize[r.prize] = (EC.prize[r.prize] || 0) + 1;
@@ -345,6 +348,7 @@ if (PROBE) { const H = {}; for (const [bn, m] of MV.list) { const k = `${bn}・$
 if (fightAll.length) console.log(`戰鬥房：${fightAll.length} 間，平均 ${(fightAll.reduce((a, b) => a + b, 0) / fightAll.length).toFixed(0)} 秒，最久 ${Math.max(...fightAll).toFixed(0)} 秒`);
 console.log('碎掉的障礙物（每間）：' + Object.entries({ boss: '王房', elite: '精英房' }).map(([k, n]) => `${n} 平均 ${(SMASH[k].reduce((a, b) => a + b, 0) / Math.max(1, SMASH[k].length)).toFixed(1)}（${SMASH[k].join(' ')}）`).join('；'));
 if (Object.keys(eliteRec).length) console.log('精英：' + Object.entries(eliteRec).map(([k, [w, l]]) => `${G0.ENEMIES[k].name} 贏 ${w} 輸 ${l}`).join('、'));
+console.log('進房時全隊平均剩幾 %（* 打贏）：' + Object.keys(HP_IN).sort().map(k => { const L = HP_IN[k]; return `第 ${+k[0] + 1} 層${k.slice(1) === 'boss' ? '王' : '精英'} 平均 ${Math.round(L.reduce((v, x) => v + x[0], 0) / L.length)}%（${L.map(x => (x[1] ? '*' : '') + x[0]).join(' ')}）`; }).join('、'));
 if (Object.keys(eliteLost).length) console.log('輸給精英的（進房時自己剩幾 %／精英剩幾 %／打幾秒）：' + Object.entries(eliteLost).map(([k, L]) => `${G0.ENEMIES[k].name} ${L.join(' ')}`).join('、'));
 console.log(`最後升到：${levels.join(' ')}；1P 最後幾張牌：${deckN.join(' ')}`);
 if (BST.cells.length) { const av = L => (L.reduce((a, b) => a + b, 0) / L.length).toFixed(1);

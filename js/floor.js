@@ -80,12 +80,12 @@ const ROOM_STEPS = {
   },
   // 進來先喘口氣再出怪
   intro: { tick: () => W.stepT >= RN.intro },
-  // 小怪一隻一隻補上來（場上最多每人 perHead 隻），殺光、沒有排隊的就完成
+  // 小怪一隻一隻補上來（場上最多 WAVES.field 隻，照人數查），殺光、沒有排隊的就完成
   waves: {
     start(room) { emitFx({ k: 'wave', id: room.id }); W.pending = roomQueue(room); spawnQueued(); W.waveT = W.t; },
     tick() {
       const alive = W.enemies.filter(e => !e.dead).length, K = CFG.WAVES;
-      if (W.pending.length && alive < K.perHead * W.players.length && W.t - W.waveT >= K.gap / W.players.length) { spawnQueued(); W.waveT = W.t; }   // 每個人每 gap 秒補一隻
+      if (W.pending.length && alive < byCount(K.field, W.players.length) && W.t - W.waveT >= K.gap / W.players.length) { spawnQueued(); W.waveT = W.t; }   // 每個人每 gap 秒補一隻
       return !alive && !W.pending.length;
     },
   },

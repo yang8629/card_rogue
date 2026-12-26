@@ -441,7 +441,7 @@ function newEnemy(o) {
 
 // 房間的蟲：人越多隻數越多，一組接一組出來（g 第幾組、pack 哪一種組）；沒有分組的（精英房）打亂
 function roomQueue(room) {
-  const many = k => Math.round(k * (1 + CFG.WAVES.perPlayer * (W.players.length - 1))), rows = (list, o) => list.flatMap(([type, k]) => Array.from({ length: many(k) }, () => Object.assign({ type }, o)));
+  const many = k => Math.round(k * byCount(CFG.WAVES.count, W.players.length)), rows = (list, o) => list.flatMap(([type, k]) => Array.from({ length: many(k) }, () => Object.assign({ type }, o)));
   W.packAt = {};
   return room.packs ? room.packs.flatMap((pack, i) => rows(packOf(pack).list, { g: i + 1, pack })) : shuffle(rows(room.list));
 }
@@ -463,7 +463,7 @@ function spawnSpot(q) {
 //   甲（CFG.ARMOR）：精英、第 2 層的怪出來時帶著；精英和王生的沒有
 //   王生出來的蟲不走這裡、沒有經驗（不然打王可以一直刷）
 function spawnQueued(k = 1) {
-  const n = Math.min(W.pending.length, k), share = 1 + CFG.WAVES.perPlayer * (W.players.length - 1);
+  const n = Math.min(W.pending.length, k), share = byCount(CFG.WAVES.count, W.players.length);
   for (const q of W.pending.splice(0, n)) {
     const s = spawnSpot(q), e = spawnEnemy(q.type, s.x, s.y);
     Object.assign(e, { xp: (ENEMY_COST[q.type] || ENEMIES[q.type].cost) / share, g: q.g || 0, pack: q.pack });

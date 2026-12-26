@@ -541,7 +541,7 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   const spawn = G.vm('spawnEnemy'), e0 = spawn('mite', 300, 300);
   kill(e0);
   ok('王生的蟲（不是房間的）打死沒有經驗', Run.xp === 0);
-  // 一隻屍蟲的經驗照人數攤（WAVES.perPlayer 越大越少）：經驗只差一點點
+  // 一隻屍蟲的經驗照人數攤（WAVES.count 越大越少）：經驗只差一點點
   Run.xp = need(0) - 0.05; W.pending = [{ type: 'mite' }]; G.vm('spawnQueued')(); kill(W.enemies[W.enemies.length - 1]);
   ok('經驗滿了升級：每人排一個強化三選一、經驗扣掉這級要的', Run.lv === 1 && Run.offers[1].filter(o => o.k === 'boost').length === 1 && Run.offers[2].filter(o => o.k === 'boost').length === 1 && Run.xp < need(1), `Lv ${Run.lv} 經驗 ${Run.xp.toFixed(2)}`);
   ok('下一級要的經驗比較多', need(1) > need(0));
@@ -854,13 +854,13 @@ function eliteRoom(team = ['blade']) {
   G.worldStart([{ slot: 1, name: 'a', char: 'blade' }]); ok('離開訓練場開一局：照常蓋地圖、訓練場的操作沒用', !Run.train && Run.rooms.length > 5 && !op({ v: 'card', id: 'zap' }) && Run.rows[1].cap === G.CFG.BOOST.cells);
 }
 
-// 22. 人數難度：戰鬥房場上最多每人 perHead 隻、每 gap 秒補一隻；王的招照人數（單人跟以前一樣）
+// 22. 人數難度：戰鬥房場上最多 field 隻、隻數 ×count（照人數查）、每 gap 秒補一隻；王的招照人數（單人跟以前一樣）
 {
   const field = n => { const { G, W } = start(Array(n).fill('blade')), r = goto(G, 'fight'); r.packs = null; r.list = [['mite', 30]];
     for (const p of W.players) Object.assign(p, { inv: 999, hp: 9999, maxhp: 9999 });
-    step(G, G.CFG.RUN.intro + 0.02); const first = W.enemies.length; step(G, 0.3); const early = W.enemies.length; step(G, 6); return { first, early, full: W.enemies.length }; };
-  const f1 = field(1), f2 = field(2), K = loadGame().CFG.WAVES;
-  ok(`戰鬥房一隻一隻補（每 ${K.gap}／人數 秒：單人 0.3 秒時還只有 1 隻、兩人已經 2 隻），場上上限＝每人 ${K.perHead} 隻`, f1.first === 1 && f1.early === 1 && f2.early === 2 && f1.full === K.perHead && f2.full === K.perHead * 2, JSON.stringify({ f1, f2 }));
+    step(G, G.CFG.RUN.intro + 0.02); const first = W.enemies.length; step(G, 0.3); const early = W.enemies.length; step(G, 7); return { first, early, full: W.enemies.length, all: W.enemies.length + W.pending.length }; };
+  const f1 = field(1), f2 = field(2), f3 = field(3), f4 = field(4), K = loadGame().CFG.WAVES;
+  ok(`戰鬥房一隻一隻補（每 ${K.gap}／人數 秒：單人 0.3 秒時還只有 1 隻、兩人已經 2 隻），場上上限 ${K.field.join('／')} 隻、總隻數 ×${K.count.join('／')}`, f1.first === 1 && f1.early === 1 && f2.early === 2 && [f1, f2, f3, f4].every((f, i) => f.full === K.field[i] && f.all === Math.round(30 * K.count[i])), JSON.stringify({ f1, f2, f3, f4 }));
   // 王：n 個人站開，叫王出某一招，數紅圈、子彈、半徑
   const boss = (n, floor = 0) => { const S = start(Array(n).fill('blade')), { G, W, Run } = S; Run.floor = floor; goto(G, 'boss'); step(G, 1.5);
     W.players.forEach((p, i) => Object.assign(p, { inv: 999, hp: 9999, maxhp: 9999 }, here(G, 300 + 330 * i, 800)));
