@@ -36,8 +36,9 @@ const CFG = {
   CRIT: { mul: 1.25, stunMin: 0.3 },   // 爆擊：怪在破綻中（gapOf）每一下的倍率，乘在最後；stunMin：一開始就暈不到這麼久的不算破綻（斬每下暈 0.15 秒，會一直閃）
   STUN: { foe: 1.2 },   // 招式寫的暈幾秒，打在小怪、精英身上除以它（說明 stunT 寫除完的；凍住、埋進坑、鏟在鏟子上不算）
   // 王的暈條（sim.js bossDaze）：打中王漲多少看牌的 dz、收尾 fin（[2 招, 3 招以上]）、雙色再砸 duo、右鍵 CHARS.rmb.dz；again 再一次多的那下算幾成
+  //   unite 爆殼（sim.js finUnite）：王倒著時兩個人的收尾都打中，兩下加起來的幾成再打一次
   //   滿 first × n[人數－1] 倒下 down 秒，之後每次 ×grow
-  DAZE: { first: 1000, n: [1, 1.8, 2.6, 3.4], grow: 1.5, down: 2.5, fin: [120, 200], duo: 40, again: 0.5 },
+  DAZE: { first: 1000, n: [1, 1.8, 2.6, 3.4], grow: 1.5, down: 2.5, fin: [120, 200], duo: 40, again: 0.5, unite: 1 },
   // 站穩（只有精英，sim.js stagger）：被玩家弄暈一次後，暈的時間＋keep 秒內不會再暈，擊退力道 ×kb；短於 min 秒的暈對精英不算；show：擋掉多大力的擊退記號才閃（斬的 45 這種小推不閃）
   // 甲：第 from 層（0 起算）以後的怪、所有精英出來時帶著血量 part 的甲。有甲時暈不了、推不動、拉不動，傷害先扣甲；會暈、會推的招打甲 ×breakMul；打破暈 stun 秒，不會再長回來
   ARMOR: { from: 1, part: 0.4, breakMul: 2, stun: 2 },

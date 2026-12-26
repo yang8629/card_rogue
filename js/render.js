@@ -120,8 +120,8 @@ const STATUS_C = { vuln: '#ffb14a', weak: '#7aa8ff', poison: '#8cff5a', chill: '
 // ---------- 特效 ----------
 const Fx = {
   bursts: [],   // 震開瓶落地往外推的箭頭（drawBurst）
+  whits: [], spills: [],   // 武器打中、瓶子濺開（weapon_fx.js）
   flares: [],   // 聖光彈打中的十字閃光（drawFlare）
-  splats: [],   // 濃毒瓶砸開的毒漿（drawSplat）
   waves: [],   // 地上的衝擊波、重擊的地裂（drawWave）
   parts: [], chunks: [], rings: [], nums: [], banners: [], arcs: [], slashes: [], bolts: [], shake: 0, hurtFlash: 0,
   anims: [], flip: {},
@@ -129,7 +129,7 @@ const Fx = {
   // 房間收尾的動畫還要演多久（怪死掉的爆開、王倒下、「清完了」的大字）：演完才算這間結束，選牌畫面才跳出來
   endT: 0,
   settled() { return this.endT <= 0; },   // 出招的動畫：[{ s 誰, key 招式代號, a 方向, x, y 出手的位置, t, dir 這一刀往哪邊揮 }]（一個人可以同時有好幾個：主刀＋飛出去的刀光）
-  reset() { this.flares = []; this.bursts = []; this.splats = []; this.waves = []; this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; FinUI.reset(); FinFx.reset(); DuoFx.reset(); TriFx.reset(); RmbFx.reset(); PopFx.reset(); SoulFx.reset(); Notice.reset(); Dash.reset(); PFX.reset(); Feel.reset(); },
+  reset() { this.whits = []; this.spills = []; this.flares = []; this.bursts = []; this.waves = []; this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; FinUI.reset(); FinFx.reset(); DuoFx.reset(); TriFx.reset(); RmbFx.reset(); PopFx.reset(); SoulFx.reset(); UniteFx.reset(); Notice.reset(); Dash.reset(); PFX.reset(); Feel.reset(); },
   burst(x, y, n, color, sp, life, size) { for (let i = 0; i < n; i++) { const a = rand(0, 7), v = rand(sp * 0.3, sp); this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life, max: life, size: rand(size * 0.5, size), color }); } },
   // 跳出的字（傷害、提示）：一律跳出放大 → 往上飛 → 淡出（drawNums）；life＝留多久
   num(o) { TriFx.tag(o); o.max = o.life; o.y0 = o.y; this.nums.push(o); },
@@ -146,7 +146,7 @@ const Fx = {
   quakeWave(x, y, r) { this.waves.push({ x, y, r, t: 0, K: BLUNT.quake, hv: 1, up: 0.15, out: 0.4 }); PFX.add('quake', x, y, { reach: r * CFG.VIEW.worldPx }); },
   // 濃毒瓶落地：地上一灘毒漿、12 滴濺出去（落點都在圈裡）、三片碎玻璃；有打中才在那群怪上面跳一次大字「毒 +n」（一隻跳一個會疊成一團）
   splat(ev) {
-    this.splats.push({ x: ev.x, y: ev.y, r: ev.r, t: 0, seed: (ev.x * 7 + ev.y) | 0 }); this.shake = Math.max(this.shake, 2);
+    this.spills.push({ x: ev.x, y: ev.y, r: ev.r, t: 0, thick: 1, n: (ev.x * 7 + ev.y * 3) % 97 | 0 }); this.shake = Math.max(this.shake, 2);
     for (let i = 0; i < 15; i++) { const a = i / 15 * 6.28 + rand(-0.15, 0.15), up = rand(0.12, 0.2), v = ev.r * rand(0.55, 0.9) / (up * 2); this.chunks.push({ x: ev.x, y: ev.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, z: 6, vz: RUBBLE.fly.g * up, t: 0, n: i % 5 === 2 ? 2 : 3 + i % 3, color: i % 5 === 2 ? '#9ac8a8' : ['#8cff5a', '#4a9a2a', '#c8ff9a'][i % 3] }); }
     const hit = allEnemies().concat(W.dummies).map(e => Object.assign({ r: e.r }, viewPos(e))).filter(v => Math.hypot(v.x - ev.x, v.y - ev.y) < ev.r + v.r); if (!hit.length) return;
     const y = Math.min(...hit.map(v => v.y)) - 122, o = this.nums.find(n => n.lg && n.max - n.life < 0.7 && Math.abs(n.x - ev.x) < 60 && Math.abs(n.y0 - y) < 60);   // 同一處連丟：加進同一個字、重新跳一次
@@ -155,8 +155,8 @@ const Fx = {
   // 鈍器重擊打中：怪腳下的地裂（不畫外圈，會被看成攻擊範圍）
   crackAt(v, K) { this.waves.push({ x: v.x, y: v.y, r: 30 / CFG.VIEW.worldPx, t: 0, K, crack: 1, up: 0.06, out: 0.3 }); },
   // 打中：像素火光（pixel_fx.js），K＝哪種鈍器（bluntOf）。被盾擋住：鈍器是灰方塊＋小圈，有刃的沿著揮的方向噴灰色刀屑＋一道斜的閃光（刀痕）
-  hitSpark(v, a, heavy, blocked, e, K, pal) {
-    if (!blocked && e && PFX.ok()) return PFX.hit(e, v, a, K, heavy, pal);
+  hitSpark(v, a, heavy, blocked, e, K, pal, w) {
+    if (!blocked && e && PFX.ok()) return PFX.hit(e, v, a, K, heavy, pal, w);
     if (blocked && K) return this.block(v.x + Math.cos(e.a) * e.r, v.y + Math.sin(e.a) * e.r);
     const c = blocked ? '#c5b7aa' : heavy ? '#ffd2a0' : '#ffffff';
     for (let i = 0; i < (heavy ? 14 : 7); i++) { const q = a + rand(-0.7, 0.7), sp = rand(150, heavy ? 520 : 360); this.parts.push({ x: v.x, y: v.y, vx: Math.cos(q) * sp, vy: Math.sin(q) * sp, life: 0.22, max: 0.22, size: rand(2, heavy ? 5 : 3.5), color: c }); }
@@ -167,7 +167,7 @@ const Fx = {
   add(ev) { safe(null, () => this.play(ev)); },   // 特效出錯不能讓模擬那一步斷在一半
   play(ev) {
     if (!fxHere(ev) || (/^(finduo|fintri|rmbuse)$/.test(ev.k) && ev.s === Net.mySlot && !ev.local)) return;   // finduo、fintri、rmbuse：自己的已經馬上畫了，房主轉回來的不再演
-    for (const q of [FinUI, FinFx, DuoFx, TriFx, RmbFx, PopFx, SoulFx, Notice]) safe(null, () => q.add(ev));
+    for (const q of [FinUI, FinFx, DuoFx, TriFx, RmbFx, PopFx, SoulFx, UniteFx, Notice]) safe(null, () => q.add(ev));
     if (typeof Sfx !== 'undefined') Sfx.event(ev);
     const me = Net.mySlot, pl = s => playerBySlot(s);
     switch (ev.k) {
@@ -202,8 +202,8 @@ const Fx = {
         if (!slam) { this.ring(ev.x, ev.y, 10, 80, 0.4, '#ffd84d', 7); this.num({ x: ev.x, y: ev.y - 62, v: '撞牆！', c: '#ffd84d', life: 0.9, big: 1, slam: 1 }); }
         this.burst(ev.x, ev.y, 14, '#d8c8b0', 260, 0.4, 4); this.shake = Math.max(this.shake, 9); break;
       case 'zap': this.bolts.push({ x0: ev.x0, y0: ev.y0, x1: ev.x1, y1: ev.y1, life: 0.18, max: 0.18, c: STATUS_C.shock }); PFX.add('zap', ev.x1, ev.y1); break;
-      case 'spread': this.ring(ev.x, ev.y, 10, ev.r, 0.4, STATUS_C.poison, 4); this.burst(ev.x, ev.y, 12, STATUS_C.poison, 220, 0.45, 4); break;
-      case 'shatter': this.ring(ev.x, ev.y, 8, ev.r, 0.3, STATUS_C.chill, 5); PFX.add('shatter', ev.x, ev.y); this.num({ x: ev.x, y: ev.y - 40, v: '碎冰', c: STATUS_C.chill, life: 0.7 }); break;
+      case 'spread': this.spills.push({ k: 'mist', x: ev.x, y: ev.y, r: ev.r, t: 0, n: ev.x % 97 | 0 }); break;
+      case 'shatter': this.spills.push({ k: 'ice', x: ev.x, y: ev.y, r: ev.r, t: 0, n: ev.x % 97 | 0 }); PFX.add('shatter', ev.x, ev.y); this.num({ x: ev.x, y: ev.y - 40, v: '碎冰', c: STATUS_C.chill, life: 0.7 }); break;
       case 'freeze': this.num({ x: ev.x, y: ev.y - 40, v: '凍住', c: STATUS_C.chill, life: 0.8 }); break;
       case 'bury': this.num({ x: ev.x, y: ev.y - 40, v: '埋住', c: '#c8a070', life: 0.8 }); break;
       case 'reap': { const q = W.players.find(x => x.slot === ev.s); if (ev.s === me && q) this.num({ x: ev.x, y: ev.y - 56, v: CHARS[q.char].rmb.name + '好了', c: UP_COL, life: 0.8 }); break; }
@@ -217,7 +217,7 @@ const Fx = {
       case 'hurt': HardFx.thorn(ev); this.burst(ev.x, ev.y, 10, ev.arm ? '#ece1d8' : '#ff5470', 200, 0.35, 4); if (ev.s === me) { this.hurtFlash = ev.arm && !ev.v ? 0.12 : 0.35; this.shake = Math.max(this.shake, 7); } break;
       case 'down': this.ring(ev.x, ev.y, 10, 90, 0.6, '#ff5470', 5); { const p = pl(ev.s); this.banner((p ? p.name : '') + ' 倒地', W.players.length > 1 ? '靠近他就能救起來' : '', null, 1.8); } break;
       case 'revive': this.ring(ev.x, ev.y, 10, 90, 0.6, '#6bff8f', 5); this.burst(ev.x, ev.y, 20, '#6bff8f', 200, 0.5, 4); break;
-      case 'splash': if (ev.n) { this.splat(ev); break; } if (ev.out) this.bursts.push({ x: ev.x, y: ev.y, r: ev.r, t: 0 }); this.ring(ev.x, ev.y, 8, ev.r, 0.3, '#8cff5a', 5); this.burst(ev.x, ev.y, 14, '#8cff5a', ev.r * 3, 0.45, 4); break;
+      case 'splash': if (ev.n) { this.splat(ev); break; } if (ev.out) this.bursts.push({ x: ev.x, y: ev.y, r: ev.r, t: 0 }); this.spills.push({ x: ev.x, y: ev.y, r: ev.r, t: 0, n: (ev.x * 7 + ev.y * 3) % 97 | 0 }); break;
       case 'repair': this.ring(ev.x, ev.y, 16, ev.r, 0.6, '#ffe8a0', 6); this.burst(ev.x, ev.y, 10 + ev.n * 4, '#ffe8a0', 160, 0.6, 4); this.num({ x: ev.x, y: ev.y - 70, v: `祈禱！光球 ${ev.n} 顆`, c: '#ffe8a0', life: 1.1, big: 1 });
         for (const [x, y] of ev.from || []) this.burst(x, y, 6, '#fff0a0', 120, 0.4, 3);
         break;
@@ -271,9 +271,9 @@ const Fx = {
     for (const q of this.waves) q.t += dt; this.waves = this.waves.filter(q => q.t < q.up + q.out);
     for (const r of this.rings) r.life -= dt; this.rings = this.rings.filter(r => r.life > 0);
     for (const c of this.chunks) { c.t += dt; if (c.z > 0 || c.vz > 0) { c.x += c.vx * dt; c.y += c.vy * dt; c.vz -= RUBBLE.fly.g * dt; c.z = Math.max(0, c.z + c.vz * dt); if (!c.z) { c.vz = 0; c.land = c.t; } } }
+    for (const q of this.whits) q.t += dt; this.whits = this.whits.filter(q => q.t < 0.45); for (const q of this.spills) q.t += dt; this.spills = this.spills.filter(q => q.t < 0.5);
     for (const q of this.flares) q.t += dt; this.flares = this.flares.filter(q => q.t < 0.5);
     for (const q of this.bursts) q.t += dt; this.bursts = this.bursts.filter(q => q.t < 0.3);
-    for (const q of this.splats) q.t += dt; this.splats = this.splats.filter(q => q.t < SPLAT.end);
     this.chunks = this.chunks.filter(c => c.land == null || c.t - c.land < RUBBLE.fly.stay + RUBBLE.fly.fade);
     for (const a of this.arcs) a.life -= dt; this.arcs = this.arcs.filter(a => a.life > 0);
     for (const s of this.slashes) s.life -= dt; this.slashes = this.slashes.filter(s => s.life > 0);
@@ -293,7 +293,7 @@ const SERIF_FONT = '"Noto Serif TC", "Songti TC", serif';   // 角色名、牌�
 // ---------- 畫一幀 ----------
 function renderFight(dt) {
   const main = R.ctx, me = playerBySlot(Net.mySlot);
-  PXC.frame(); for (const q of [Fx, PFX, Feel, FinUI, FinFx, DuoFx, TriFx, RmbFx, PopFx, SoulFx, Notice]) safe(null, () => q.update(dt));
+  PXC.frame(); for (const q of [Fx, PFX, Feel, FinUI, FinFx, DuoFx, TriFx, RmbFx, PopFx, SoulFx, UniteFx, Notice]) safe(null, () => q.update(dt));
   const pxs = R.pxs(), PX = CFG.VIEW.worldPx;
   R.Z = pxs * CFG.VIEW.worldPx;   // 鏡頭：至少看到 res／worldPx（1200×750）的範圍
   const T = CFG.VIEW.tilt, vw = R.w / R.Z, vh = R.h / (R.Z * T), fx = me ? me.x : A.w / 2, fy = me ? me.y : A.h / 2;
@@ -344,9 +344,9 @@ function renderFight(dt) {
   if (fightOn) for (const e of W.enemies.concat(W.boss && W.boss.hp > 0 ? [W.boss] : [])) safe(ctx, () => { const v = viewPos(e); ctx.save(); upright(ctx, v.x, v.y); drawEnemyStatus(ctx, e); ctx.restore(); });
   for (const d of W.dummies) if (near.some(r => r.id === d.room)) safe(ctx, () => { const v = R.ease.get('e' + d.id) || d; ctx.save(); upright(ctx, v.x, v.y); drawEnemyStatus(ctx, d); if (!Run.train) drawDpsPlate(ctx, d, v, me); ctx.restore(); });
   safe(ctx, () => GapFx.draw(ctx));
-  safe(ctx, () => TriFx.draw(ctx, false)); safe(ctx, () => TriFx.hands(ctx)); safe(ctx, () => RmbFx.draw(ctx, false)); safe(ctx, () => PopFx.draw(ctx, false));   // 在自己前面畫：自己永遠疊在光上面
+  safe(ctx, () => TriFx.draw(ctx, false)); safe(ctx, () => UniteFx.draw(ctx, false)); safe(ctx, () => UniteFx.mark(ctx)); safe(ctx, () => TriFx.hands(ctx)); safe(ctx, () => RmbFx.draw(ctx, false)); safe(ctx, () => PopFx.draw(ctx, false));   // 在自己前面畫：自己永遠疊在光上面
   if (fightOn) safe(ctx, () => Notice.drawSelf(ctx, me));
-  for (const f of [() => DuoFx.draw(ctx, false), () => FinUI.drawNames(ctx), () => drawNums(ctx), () => SoulFx.drawNum(ctx), () => Notice.drawWords(ctx)]) safe(ctx, f);
+  for (const f of [() => DuoFx.draw(ctx, false), () => FinUI.drawNames(ctx), () => UniteFx.shrink(), () => drawNums(ctx), () => UniteFx.num(ctx), () => SoulFx.drawNum(ctx), () => Notice.drawWords(ctx)]) safe(ctx, f);
   ctx.restore();
   safe(ctx, () => drawHud(ctx, me));
 }
@@ -366,9 +366,9 @@ function drawRoomGround(ctx, room, me) {
 function drawMarks(ctx, fightOn, dt) {
   safe(ctx, () => TriFx.drawDark(ctx));
   for (const p of W.players) if (!p.gone && !p.down) for (const an of Fx.anims) if (an.s === p.slot) safe(ctx, () => drawSlash(ctx, p, an.part ? an : p.slot !== Net.mySlot && R.ease.get('p' + p.slot) || p, an, true));
-  for (const q of Fx.splats) safe(ctx, () => drawSplat(ctx, q));
   for (const q of Fx.waves) safe(ctx, () => drawWave(ctx, q));
-  for (const f of [() => TriFx.draw(ctx, true), () => RmbFx.draw(ctx, true), () => PopFx.draw(ctx, true)]) safe(ctx, f);   // 大片的光：在紅圈下面
+  for (const q of Fx.spills) safe(ctx, () => drawSpill(ctx, q));
+  for (const f of [() => TriFx.draw(ctx, true), () => UniteFx.draw(ctx, true), () => RmbFx.draw(ctx, true), () => PopFx.draw(ctx, true)]) safe(ctx, f);   // 大片的光：在紅圈下面
   if (Run.train) for (const d of W.dummies) drawDummyTele(ctx, d);
   if (fightOn) {
     for (const c of W.tele) safe(ctx, () => drawTele(ctx, c));
@@ -382,23 +382,6 @@ function drawMarks(ctx, fightOn, dt) {
   for (const f of [() => Notice.drawGround(ctx), () => FinFx.drawGlows(ctx), () => DuoFx.draw(ctx, true), () => TriFx.feet(ctx), () => PFX.draw(ctx, 'ground')]) safe(ctx, f);
   if (fightOn && W.boss && W.boss.hp > 0) safe(ctx, () => { const v = viewPos(W.boss); drawJetGround(ctx, W.boss, v); drawJetSpout(ctx, W.boss, v, true); });
   if (fightOn) safe(ctx, () => Feel.drawDust(ctx));
-}
-// 濃毒瓶的毒漿：0.09 秒攤到圈邊，最長那條剛好碰到打得到的圈；停一下再從外往內散成點
-const SPLAT = { grow: 0.09, stay: 0.38, end: 0.75 };
-function drawSplat(ctx, q) {
-  const k = clamp(q.t / SPLAT.grow, 0, 1), f = clamp((SPLAT.end - q.t) / (SPLAT.end - SPLAT.stay), 0, 1), R1 = q.r * (0.35 + 0.65 * k * (2 - k)), G = 1 / CFG.VIEW.worldPx, N = 13, sd = Math.abs(q.seed) % 97;
-  pxFx(ctx, q.x, q.y, R1 + 2, R1 + 2, 'poison', (dx, dy) => {
-    const r = rad(dx, dy), a = Math.atan2(dy, dx), s = (a / TAU + 1) * N, i = Math.floor(s) % N, h = hash2(i, sd, 5), u = Math.abs(s - Math.floor(s) - 0.5) * 2, z = r / R1;
-    const pool = 0.66 + 0.07 * Math.sin(a * 2 + sd) + 0.05 * Math.sin(a * 5 + sd * 3) + 0.03 * Math.sin(a * 9 + sd), arm = i === sd % N ? 0.99 : h > 0.6 ? 0.55 + 0.42 * h : 0;   // 一灘＋幾條長短不一的舌頭（根部寬、往外收），最長那條碰到圈邊
-    const inArm = arm > pool && z < arm && u < (0.5 + 0.5 * h) * Math.sqrt(1 - Math.max(0, (z - pool) / (arm - pool)));
-    const da = (hash2(i, sd, 7) - 0.5) * 0.5, dz = 0.84 + 0.1 * hash2(i, sd, 8), drop = !arm && h > 0.25 && Math.hypot((s - Math.floor(s) - 0.5 - da) / N * TAU * z, z - dz) < 0.03 + 0.03 * h;   // 沒舌頭的那幾格：散開的一滴
-    if (z > pool && !inArm && !drop) return 0; if (drop) return 0.7 * (0.25 + 0.75 * f);
-    const b = z > pool ? 0 : (pool - z) * R1;
-    if (b < 2 * G) return (z > pool ? 0.55 : inArm ? 0.5 : 0.85) * (0.25 + 0.75 * f);
-    const hx = Math.floor(dx / G / 7), hy = Math.floor(dy * CFG.VIEW.tilt / G / 7), bub = hash2(hx, hy, 9) > 0.86 && mod(dx / G, 7) < 3 && mod(dy * CFG.VIEW.tilt / G, 7) < 2;
-    return bub ? 0.8 * f : (0.4 + 0.25 * (1 - k) - 0.12 * r / R1) * f * (r > q.r * (0.3 + 0.7 * f) ? 0.5 : 1);
-  }, { k: q });
-  if (q.t < 0.2) pxRing(ctx, q.x, q.y, q.r, 1 - q.t / 0.2, 'poison', 2, 5, { k: q.seed + 'sr' });
 }
 // 聖域：地上一片暗金的磨石光，邊上每隔一段一個小十字，光點往上飄；快消失時變淡
 function drawZone(ctx, z) {
@@ -414,8 +397,8 @@ function drawZone(ctx, z) {
 // 站著的東西照前後排（下面的蓋住上面的）；鑽地巨蟲是趴在地上的長條，不拉高
 function drawStanding(ctx, near, fightOn, me, dt) {
   const stand = [], boss = fightOn && W.boss && W.boss.hp > 0;
-  if (fightOn) for (const e of W.enemies) stand.push([viewPos(e).y, () => { const v = R.eased('e' + e.id, e.x, e.y, dt); spawnRing(ctx, e, v); Feel.drawGhosts(ctx, e); PFX.drawOn(ctx, 'e' + e.id, 'back', v); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'e' + e.id, v, monBox(e.type), g => drawEnemy(g, e, dt), 1, Notice.rim(e)); if (e.buried > 0) drawMound(ctx, v, e.r, e); if (e.frozen > 0) drawIce(ctx, v, e.r, e); ctx.restore(); PFX.drawOn(ctx, 'e' + e.id, 'front', v); }]);
-  if (boss) stand.push([W.boss.y, () => { const B = W.boss, flat = B.kind === 'worm', v = R.eased('b' + B.id, B.x, B.y, dt); ctx.save(); if (flat) { drawWormAll(ctx, B, v); } else { drawLeapTrail(ctx); PFX.drawOn(ctx, 'e' + B.id, 'back', v); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'boss', v, BOSS_BOX, g => drawBoss(g, B, dt), 1, Notice.rim(B)); ctx.restore(); PFX.drawOn(ctx, 'e' + B.id, 'front', v); } ctx.restore(); }]);   // 鑽地巨蟲是貼地的長條：小圖開大、腳底放中間；鑽在地下只有土堆，不描
+  if (fightOn) for (const e of W.enemies) stand.push([viewPos(e).y, () => { const v = R.eased('e' + e.id, e.x, e.y, dt); spawnRing(ctx, e, v); Feel.drawGhosts(ctx, e); PFX.drawOn(ctx, 'e' + e.id, 'back', v); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'e' + e.id, v, monBox(e.type), g => drawEnemy(g, e, dt), 1, Notice.rim(e)); if (e.buried > 0) drawMound(ctx, v, e.r, e); if (e.frozen > 0) drawIce(ctx, v, e.r, e); ctx.restore(); if (e.chill > 0 && !(e.frozen > 0)) drawChill(ctx, v, e.r, e.chill); PFX.drawOn(ctx, 'e' + e.id, 'front', v); }]);
+  if (boss) stand.push([W.boss.y, () => { const B = W.boss, flat = B.kind === 'worm', v = R.eased('b' + B.id, B.x, B.y, dt); ctx.save(); if (flat) { drawWormAll(ctx, B, v); } else { drawLeapTrail(ctx); PFX.drawOn(ctx, 'e' + B.id, 'back', v); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'boss', v, BOSS_BOX, g => { drawBoss(g, B, dt); UniteFx.shell(g, B); }, 1, Notice.rim(B)); ctx.restore(); if (B.chill > 0) drawChill(ctx, v, B.r, B.chill); PFX.drawOn(ctx, 'e' + B.id, 'front', v); } ctx.restore(); }]);   // 鑽地巨蟲是貼地的長條：小圖開大、腳底放中間；鑽在地下只有土堆，不描
   for (const d of W.dummies) if (near.some(r => r.id === d.room)) stand.push([viewPos(d).y, () => drawDummy(ctx, d, dt)]);
   for (const p of W.players) if (!p.gone) stand.push([p.y, () => drawPlayer(ctx, p, p === me, dt)]);
   for (const r of near) (terrain().obs[r.id] || []).forEach((o, i) => { if (!(r.broke || []).includes(i)) stand.push([o.y, () => drawObstacle(ctx, o)]); });
@@ -1203,7 +1186,8 @@ function drawSlash(ctx, p, e0, anim, ground = false) {
   // 裂地炸的是地面：不管拿什麼武器都用鈍器的畫法
   const K = def.quake ? BLUNT.quake : bluntOf(p, def), B = K && BLUNT_DRAW[def.shape];
   const X = !def.quake && CARD_LOOK[def.pic];   // 自己有一種樣子的牌（card_fx.js）：貼地、身上兩層各畫一次
-  if (!X && !!(B && (def.quake || B.ground)) !== ground) return;
+  const WX = !X && WPN.swing(p, def);   // 這把武器自己的揮法（weapon_fx.js）；沒有＝照形狀
+  if (!X && !!(WX && WX.ground || B && (def.quake || B.ground)) !== ground) return;
   if (def.quake) { drawQuake(ctx, p, e0, anim, def, D, B); return; }
   if (!D.slash || def.dist || hasFx(def, 'nock')) return;
   const e = { x: e0.x, y: e0.y - SLASH_LIFT / CFG.VIEW.tilt };
@@ -1215,7 +1199,7 @@ function drawSlash(ctx, p, e0, anim, ground = false) {
   }
   if (def.wind && anim.t < def.wind) return;
   [anim, def] = aaShow(...V0); anim = Object.assign({}, anim, { len: def.pic === 'bolt' ? q => boltLen(p, V0[0], e0, def, q, len(q)) : len });
-  if (X) { X.draw(ctx, e, e0, anim, def, ground, K); ctx.globalAlpha = 1; } else if (B) bluntPx(ctx, B, e, e0, anim, def, K); else D.slash(ctx, e, e0, anim, def);
+  if (X) { X.draw(ctx, e, e0, anim, def, ground, K); ctx.globalAlpha = 1; } else if (WX) { WX(ctx, e, e0, anim, def, anim.px); ctx.globalAlpha = 1; } else if (B) bluntPx(ctx, B, e, e0, anim, def, K); else D.slash(ctx, e, e0, anim, def);
 }
 // 裂地（強化）：炸之前地上裂開、縫裡越來越亮，時間到在同一個地方用裂地色再炸一次（貼地）
 function drawQuake(ctx, p, e0, anim, def, D, B) {
@@ -1563,7 +1547,7 @@ function drawDummy(ctx, d, dt) {
   blit(ctx, spr, v.x, v.y - lift);
   if (d.buried > 0) drawMound(ctx, v, d.r);
   if (d.frozen > 0) drawIce(ctx, v, d.r);
-  ctx.restore();
+  ctx.restore(); if (d.chill > 0 && !(d.frozen > 0)) drawChill(ctx, v, d.r, d.chill);
   drawDummyArms(ctx, d, v, playerBySlot(Net.mySlot));
 }
 // 每秒傷害牌：放腳下（頭上是傷害數字往上飄的路），只顯示自己打的
@@ -1698,6 +1682,7 @@ function drawFx(ctx) {
   PFX.draw(ctx, 'slash');
   for (const q of Fx.bursts) safe(ctx, () => drawBurst(ctx, q));
   for (const q of Fx.flares) safe(ctx, () => drawFlare(ctx, q));
+  safe(ctx, () => WpnHits.draw(ctx));
   if (fightRoom() && W.boss && W.boss.hp > 0) safe(ctx, () => drawJetSpout(ctx, W.boss, viewPos(W.boss), false));
 }
 // 跳出的字：pop 秒內跳出（放大到 over 倍再縮回），再往上飛 rise（大字 riseBig），飛到 fadeAt 開始淡出
@@ -2147,7 +2132,7 @@ function drawHud(ctx, me) {
   ctx.font = '700 13px ' + GAME_FONT; ctx.textAlign = 'right'; ctx.fillStyle = '#9e9287';
   ctx.fillText(`第 ${Run.floor + 1}／${CFG.FLOORS.length} 層・王：${BOSSES[CFG.FLOORS[Run.floor].boss].name}・${fmtTime(W.t)}`, w - SX, SY + 6 + mh + 22); if (me && !me.down) drawMapTip(ctx, w - SX, SY + 6 + mh + 34, mh + 12); }
   // 左上：自己的面板＋狀態列；隊友在下面一人一行（顏色點、職業名、細血條、小狀態圖示）
-  let ty = SY + MY_PANEL_H + 8 + STATUS_S + 12;
+  let ty = SY + MY_PANEL_H + 8 + STATUS_S + 12; HudL.w = me ? statusList(me).length * (STATUS_S + 8) : 0;
   for (const p of W.players) {
     if (p === me) continue;
     const pr = roomOf(p), where = me && pr && p.room !== me.room ? `・在${ROOM_KINDS[pr.kind].name}` : '';
@@ -2159,7 +2144,7 @@ function drawHud(ctx, me) {
     ctx.fillStyle = '#16100c'; ctx.fillRect(bx, ty + 12, bw, 6);
     ctx.fillStyle = p.gone ? '#555' : '#3fbf5f'; ctx.fillRect(bx, ty + 12, bw * (p.gone ? 1 : clamp(p.hp / p.maxhp, 0, 1)), 6);
     drawStatusIcons(ctx, p, bx + bw + 8, ty + 7, 16, 4);
-    ty += 36;
+    ty += 36; HudL.w = Math.max(HudL.w, bx + bw + (n ? n * 20 + 6 : 0) + 12 - SX);
   }
   if (Net.silent()) drawLine(ctx, w, '房主沒有回應');
   if (!me) return;
@@ -2256,7 +2241,7 @@ const safeX = () => Math.round(R.w * 0.05), safeY = () => Math.round(R.h * 0.05)
 // HUD 的高度：鏡頭在房間下緣時多讓出這麼多，南邊的門和怪不會被擋住
 const HUD_H = () => 146 + safeY();
 // 左上：自己（上緣玩家顏色；頭像、職業名＋Lv、血條每 10% 一格、經驗細條、金幣、一行操作提示）；加成、弱化在下面的狀態列
-const XP_C = '#f3e6cc', MY_PANEL_H = 96;
+const XP_C = '#f3e6cc', MY_PANEL_H = 96, HudL = { w: 0 };   // HudL.w：左上角血條框下面（狀態圖示、隊友列）這一幀畫多寬，跳字要避開（unite_fx.js）
 function drawMyPanel(ctx, me) {
   const x = safeX(), y = safeY(), C = CHARS[me.char];
   plate(ctx, x, y, 320, MY_PANEL_H, me.color, 14);

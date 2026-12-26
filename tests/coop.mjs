@@ -105,7 +105,7 @@ await mate.evaluate(() => { Object.assign(playerBySlot(2), inRoom(myRoom(), 800,
 // 隊友的牌組換成重斬（葬劍士的，上易傷）：翻牌出招、上易傷
 await host.evaluate(() => { Run.decks[2] = [makeCard('heavy'), makeCard('heavy')]; Run.changed(); });
 // pixelfx 特效：記兩邊觸發了哪些（隊友的打中在房主那邊算隊友的、畫淡；上易傷兩邊都閃）
-const pfxSpy = pg => pg.evaluate(() => { const add = PFX.add, seen = window.__pfx = {}; PFX.add = function (k, x, y, o = {}) { const n = k + (o.mate ? '(隊友)' : ''); seen[n] = (seen[n] || 0) + 1; return add.call(this, k, x, y, o); }; });
+const pfxSpy = pg => pg.evaluate(() => { const add = PFX.add, seen = window.__pfx = {}; PFX.add = function (k, x, y, o = {}) { const n = k + (o.mate ? '(隊友)' : ''); seen[n] = (seen[n] || 0) + 1; return add.call(this, k, x, y, o); }; const wa = WpnHits.add; WpnHits.add = function (...a) { const n = a[3] + (a[6] ? '(隊友)' : ''); seen[n] = (seen[n] || 0) + 1; return wa.apply(this, a); }; });   // 打中的樣子照武器（weapon_fx.js）
 await pfxSpy(host); await pfxSpy(mate);
 await wait(500);
 let s = await roomScreen(mate, 860, 600);
@@ -116,7 +116,7 @@ const e1 = await host.evaluate(() => { const e = enemyById(777); return { hp: Ma
 check(e1.hp < 3000, `隊友在自己電腦翻牌出招，房主那邊的怪掉血（剩 ${e1.hp}）`);
 check(e1.vulnBy === 2 && (e1.played.heavy || 0) > 0, `隊友的重斬：易傷算隊友上的、房主記到翻了幾張：${JSON.stringify(e1.played)}`);
 { const fh = await host.evaluate(() => window.__pfx), fm = await mate.evaluate(() => window.__pfx);
-  check(fh['hit(隊友)'] > 0 && fh.vuln > 0 && fm.hit > 0 && !fm['hit(隊友)'] && fm.vuln > 0, `隊友打中：房主畫隊友的打中火花（淡）、兩邊都閃易傷；隊友自己的火花不重複：${JSON.stringify(fh)}／${JSON.stringify(fm)}`); }
+  check(fh['dagger(隊友)'] > 0 && fh.vuln > 0 && fm.dagger > 0 && !fm['dagger(隊友)'] && fm.vuln > 0, `隊友打中：房主畫隊友的打中火花（淡）、兩邊都閃易傷；隊友自己的火花不重複：${JSON.stringify(fh)}／${JSON.stringify(fm)}`); }
 // 隊友走路的速度、要出重招：房主那邊收得到（怪的預判、往後跳用）；刺甲蟲的骨刺：隊友那邊認得出來
 { await mate.keyboard.down('a'); await wait(300); const v = await host.evaluate(() => (playerBySlot(2).mv || [])[0]); await mate.keyboard.up('a'); await wait(200);
   const s = await host.evaluate(() => { const q = playerBySlot(2), e = { x: q.x - 300, y: q.y - 200, r: 24, id: 780, type: 'spike' }; enemyShoot(e, -1.5, 5, 0, 6); Object.assign(W.eb[W.eb.length - 1], { x: q.x, y: q.y - 120, dmg: 0 }); return playerBySlot(2).mv; });
@@ -150,7 +150,7 @@ check(e1.vulnBy === 2 && (e1.played.heavy || 0) > 0, `隊友的重斬：易傷�
   let shot = false, swing = false;
   for (let i = 0; i < 60; i++) {
     await host.evaluate(() => { const e = Object.assign(enemyById(777), inRoom(fightRoom(), 860, 600)); e.kx = e.ky = 0; });
-    const r = await mate.evaluate(() => { const an = Fx.anims.find(a => a.s === 1), def = an && moveDef(playerBySlot(1), an.key); return { sw: !!def && bluntOf(playerBySlot(1), def) === BLUNT.shield, pfx: PFX.list.some(q => q.kind === 'blunt' && q.mate && q.fx.t < 0.15) }; });
+    const r = await mate.evaluate(() => { const an = Fx.anims.find(a => a.s === 1), def = an && moveDef(playerBySlot(1), an.key); return { sw: !!def && bluntOf(playerBySlot(1), def) === BLUNT.shield, pfx: Fx.whits.some(q => q.w === 'shield' && q.al < 1 && q.t < 0.15) }; });
     swing = swing || r.sw;
     if (r.pfx && !shot) { shot = true; const c = await roomScreen(mate, 830, 590); await mate.screenshot({ path: path.join(OUT, 'blunt_連線隊友.png'), clip: { x: c.x - 130, y: c.y - 110, width: 260, height: 190 }, captureBeyondViewport: false }); }
     if (shot && i > 20) break;
@@ -158,7 +158,7 @@ check(e1.vulnBy === 2 && (e1.played.heavy || 0) > 0, `隊友的重斬：易傷�
   }
   await host.mouse.up(); await wait(300);
   const m = await mate.evaluate(() => ({ pfx: window.__pfx, crack: window.__crack }));
-  check(keep > 0 && swing && shot && m.pfx['blunt(隊友)'] > 0 && !m.pfx.blunt && !m.pfx['hit(隊友)'] && m.crack > 0, `房主的盾打重擊：隊友那邊看得到揮擊、鈍器的打中和地裂：揮 ${swing}、${JSON.stringify(m)}`);
+  check(keep > 0 && swing && shot && m.pfx['shield(隊友)'] > 0 && !m.pfx.shield && !m.pfx['hit(隊友)'] && m.crack > 0, `房主的盾打重擊：隊友那邊看得到揮擊、鈍器的打中和地裂：揮 ${swing}、${JSON.stringify(m)}`);
   await host.evaluate(() => { Run.decks[1] = window.__deck1; Run.changed(); Object.assign(playerBySlot(1), inRoom(fightRoom(), 760, 600)); });
   await mate.evaluate(() => { Object.assign(playerBySlot(2), inRoom(fightRoom(), 800, 600)); });
 }
@@ -307,6 +307,17 @@ check(await mapOf(host) === await mapOf(mate), '第 2 層兩邊也是同一張�
 await host.evaluate(() => { const r = Run.rooms.find(x => x.kind === 'boss'); for (const q of W.players) enterRoom(q, r.id, null); });
 await wait(2000);
 check(await mate.evaluate(() => W.boss && W.boss.kind) === 'worm', '隊友看到第 2 層的王：鑽地巨蟲');
+// 爆殼：王倒著，房主的收尾先中、隊友的收尾（隊友那台真的送出去）再中 → 兩邊都收到記號和爆殼
+await host.evaluate(() => { [['bash', 'shieldslam', 'crush'], ['dagger', 'pounce', 'parry']].forEach((L, i) => { Run.rows[i + 1].left = L.map(x => makeCard(x)); syncDeck(i + 1); playerBySlot(i + 1).finS = { 91: { sum: 100 } }; }); Run.changed(); }); await wait(500);
+for (const pg of [host, mate]) await pg.evaluate(() => { window.__uni = []; const o = Fx.add; Fx.add = function (ev) { if (ev.k === 'mark' || ev.k === 'unite') window.__uni.push(ev); return o.call(this, ev); }; });
+for (const pg of [host, mate]) await pg.evaluate(() => { const b = W.boss, me = playerBySlot(Net.mySlot); if (Net.role === 'host') { Object.assign(b, { under: false, cd: 99, m: null }); } Object.assign(me, { x: b.x + (Net.mySlot === 1 ? -110 : 40), y: b.y + 90, inv: 9 }); Fx.banners = []; Hint.cur = null; }); await wait(1500);   // 站好、鏡頭跟上再拍
+const lastFin = `(s => { const L = deckOf(s); return 'f' + L[L.length - 1].u + '@91'; })`;
+await host.evaluate(f => { const b = W.boss, p = playerBySlot(1); b.hp = b.maxhp; b.under = false; b.stun = 0; bossDaze(b, b.dzMax, 1, 'c'); for (const q of W.players) q.inv = 9; report(p, { k: 'hit', key: eval(f)(1), ids: [b.id], a: 0 }); }, lastFin); await wait(400);
+await mate.screenshot({ path: path.join(OUT, 'coop_爆殼_隊友_裂縫.png') });
+await mate.evaluate(f => { const p = playerBySlot(2), b = W.boss; report(p, { k: 'hit', key: eval(f)(2), ids: [b.id], a: 0 }); }, lastFin); await wait(120);
+await Promise.all([[host, '房主'], [mate, '隊友']].map(([pg, n]) => pg.screenshot({ path: path.join(OUT, `coop_爆殼_${n}_爆開.png`) }))); await wait(500);
+const uni = await Promise.all([host, mate].map(pg => pg.evaluate(() => JSON.stringify(window.__uni)))), U1 = JSON.parse(uni[1]);
+check(uni[0] === uni[1] && U1.length === 2 && U1[0].k === 'mark' && U1[0].slot === 1 && U1[0].t > 2 && U1[1].k === 'unite' && U1[1].a === 1 && U1[1].b === 2 && U1[1].ca === 'R' && U1[1].cb === 'B' && U1[1].v > 0, '爆殼：房主、隊友的收尾先後打中倒著的王 → 兩邊都收到記號和爆殼：' + uni[1]);
 await host.evaluate(() => { W.boss.hp = 0; });
 await wait(2800);
 const endM = await mate.evaluate(() => ({ screen: App.screen, title: document.getElementById('resTitle').textContent }));

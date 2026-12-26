@@ -75,8 +75,8 @@ const JOBS = {
   async guard(p) {
     if (want('揮擊')) { for (const [id, n, d, w] of [['bash', '盾擊', 60, 190], ['shove', '盾推・重擊', 50, 190], ['spinshield', '盾旋・一圈', 70, 260], ['rift', '裂碑・直線', 100, 300]]) await swing(p, '揮擊', n, { left: [[id, 'RR']], d, gap: 0, dx: id === 'rift' ? 90 : 25 }, w, HIT); }
     if (want('打中')) {
-      await swing(p, '打中', '盾擊', { left: [['bash', 'RR']], d: 60, dx: 30, gap: 0, clean: 1 }, 170, [['0.03 秒', "PFX.list.some(q => q.kind === 'blunt' && q.fx.t > 0.02)"], ['0.1 秒', "PFX.list.some(q => q.kind === 'blunt' && q.fx.t > 0.1)"]]);
-      await swing(p, '打中', '盾推重擊', { left: [['shove', 'RR']], d: 50, dx: 30, gap: 0, clean: 1 }, 170, [['0.03 秒', "PFX.list.some(q => q.kind === 'blunt' && q.fx.t > 0.02)"], ['0.1 秒', "PFX.list.some(q => q.kind === 'blunt' && q.fx.t > 0.1)"]]);
+      await swing(p, '打中', '盾擊', { left: [['bash', 'RR']], d: 60, dx: 30, gap: 0, clean: 1 }, 170, [['0.03 秒', "Fx.whits.some(q => q.t > 0.02)"], ['0.1 秒', "Fx.whits.some(q => q.t > 0.1)"]]);
+      await swing(p, '打中', '盾推重擊', { left: [['shove', 'RR']], d: 50, dx: 30, gap: 0, clean: 1 }, 170, [['0.03 秒', "Fx.whits.some(q => q.t > 0.02)"], ['0.1 秒', "Fx.whits.some(q => q.t > 0.1)"]]);
       await swing(p, '打中', '爆擊（怪暈著）', { left: [['bash', 'RR']], d: 60, dx: 30 }, 190, [['0.03 秒', "PFX.list.some(q => q.kind === 'crit' && q.fx.t > 0.03)"], ['0.12 秒', "PFX.list.some(q => q.kind === 'crit' && q.fx.t > 0.12)"]]);
       await swing(p, '打中', '被盾擋', { left: [['wall', 'RR']], d: 60, dx: 30, block: 1 }, 170, [['0.03 秒', 'Fx.parts.length > 0'], ['0.08 秒', 'a.t > d.hitAt + 0.08']]);
     }
@@ -95,7 +95,7 @@ const JOBS = {
   },
   async medic(p) {
     if (want('揮擊')) for (const [id, n, d, w] of [['wrench', '杖擊', 60, 190], ['bigwrench', '重杖・重擊', 55, 190], ['scan', '聖光波・一圈', 70, 270], ['sanct', '聖域・圓圈', 80, 290]]) await swing(p, '揮擊', n, { left: [[id, 'RR']], d, gap: 0, dx: id === 'sanct' ? 60 : id === 'scan' ? 0 : 25 }, w, HIT);
-    if (want('打中')) await swing(p, '打中', '重杖', { left: [['bigwrench', 'RR']], d: 55, dx: 30, gap: 0, clean: 1 }, 170, [['0.03 秒', "PFX.list.some(q => q.kind === 'blunt' && q.fx.t > 0.02)"]]);
+    if (want('打中')) await swing(p, '打中', '重杖', { left: [['bigwrench', 'RR']], d: 55, dx: 30, gap: 0, clean: 1 }, 170, [['0.03 秒', "Fx.whits.some(q => q.t > 0.02)"]]);
     if (want('中毒')) for (const [type, n] of [['mite', '屍蟲'], ['butcher', '精英'], ['shield', '骷髏']]) { await p.evaluate(type => { put({ left: [['wrench', 'RR']], d: 80, type, gap: 0 }); __e.poison = 10; __e.poisonT = -99; step(80); }, type); await cell(p, '中毒', n, 190, { dx: 60, up: 0.75 }); }
   },
   async digger(p) {
@@ -124,7 +124,7 @@ const JOBS = {
   },
   async blade(p) {
     if (want('揮擊')) await swing(p, '揮擊', '短刀・對照', { left: [['dagger', 'RR']], d: 50, dx: 25, gap: 0 }, 190, HIT);
-    if (want('打中')) { await swing(p, '打中', '短刀・對照', { left: [['dagger', 'RR']], d: 50, dx: 30, gap: 0, clean: 1 }, 170, [['0.03 秒', "PFX.list.some(q => q.kind === 'hit' && q.fx.t > 0.02)"]]); await swing(p, '打中', '短刀被盾擋・對照', { left: [['dagger', 'RR']], d: 50, dx: 30, block: 1 }, 170, [['0.03 秒', 'Fx.parts.length > 0']]); }
+    if (want('打中')) { await swing(p, '打中', '短刀・對照', { left: [['dagger', 'RR']], d: 50, dx: 30, gap: 0, clean: 1 }, 170, [['0.03 秒', "Fx.whits.some(q => q.t > 0.02)"]]); await swing(p, '打中', '短刀被盾擋・對照', { left: [['dagger', 'RR']], d: 50, dx: 30, block: 1 }, 170, [['0.03 秒', 'Fx.parts.length > 0']]); }
     if (want('裂地')) await swing(p, '裂地', '短刀＋裂地', { left: [['dagger', 'RB'], ['quake', 'BR', 1]], d: 50, dx: 25 }, 210, QK);
   },
   async great(p) {

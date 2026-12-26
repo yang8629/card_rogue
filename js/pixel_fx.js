@@ -66,6 +66,8 @@ const PFX = {
     if (ring) { ox = Math.ceil(ring); w = 2 * ox; }
     if (K.pad) { w += 2 * K.pad; h += 2 * K.pad; ox += K.pad; oy += K.pad; }
     if (K.padDown) h += K.padDown;
+    // 整個身體會閃的（帶電、易傷）：緩衝比那隻小的話，身體會被切成一塊方形（蟲母）
+    if (K.actor && o.actor) { const B = o.actor.box, L = Math.max(ox, -B.x + 2, B.x + B.w + 2), up = Math.max(oy, -B.y + 2), dn = Math.max(h - oy, B.y + B.h + 2); w = Math.max(w, 2 * L); ox = Math.max(ox, L); h = up + dn; oy = up; }
     const opts = Object.assign({ palette: PFX_PAL[o.pal || K.pal], seed: (Math.random() * 1e6) | 0 }, K.opt, { x: ox, y: oy, flip: !!o.flip });
     for (const k of ['aim', 'height', 'reach', 'actor']) if (o[k] != null) opts[k] = o[k];
     if (K.keep) opts.light = this.keepLight; else if (K.light || o.mate) opts.light = (K.light || 1) * (o.mate ? this.mateLight : 1);
@@ -83,11 +85,13 @@ const PFX = {
     return q;
   },
   // 自己的刀打中（馬上畫）：a＝打的方向（地上的角度）；K＝哪種鈍器（bluntOf），沒有＝有刃的
-  hit(e, v, a, K, heavy, pal) {
+  hit(e, v, a, K, heavy, pal, w) {
     this.hitAt.set(e.id, this.t);
-    this.spark(v, a, this.heightOf(e), K, heavy, false, pal);
+    this.spark(v, a, this.heightOf(e), K, heavy, false, pal, w);
   },
-  spark(v, a, height, K, heavy, mate, pal) {   // pal：換色盤（毒鏢噴毒綠；聖光彈多一道十字閃光）
+  spark(v, a, height, K, heavy, mate, pal, w) {   // w：{ k 武器, def }＝用那把武器自己的打中（weapon_fx.js）
+    if (w && w.k && WPN_HIT[w.k]) { if (pal === 'light') { Fx.flares.push({ x: v.x, y: v.y, h: height, t: 0 }); return; } WpnHits.add(v, a, height, w.k, w.def, heavy, mate); if (K && heavy > 0) Fx.crackAt(v, K); return; }
+     // pal：換色盤（毒鏢噴毒綠；聖光彈多一道十字閃光）
     if (pal === 'light') Fx.flares.push({ x: v.x, y: v.y, h: height, t: 0 });
     if (!K) { this.add('hit', v.x, v.y, { aim: viewAng(a), height, mate, pal }); return; }
     this.add('blunt', v.x, v.y, { height, mate });
@@ -106,7 +110,7 @@ const PFX = {
       let by = null, bd = 1e9; for (const p of W.players) { const d = Math.hypot(p.x - v.x, p.y - v.y); if (!p.gone && d < bd) { bd = d; by = p; } }
       const an = by && Fx.anims.filter(q => q.s === by.slot).pop(), def = (an && moveDef(by, an.key)) || {};
       const hv = def.heavy || def.aa === 2;
-      this.spark(v, by ? angTo(by, v) : 0, e ? this.heightOf(e) : 20, by && bluntOf(by, def), hv && !vial, true, PIC_PAL[def.pic]);
+      this.spark(v, by ? angTo(by, v) : 0, e ? this.heightOf(e) : 20, by && bluntOf(by, def), hv && !vial, true, PIC_PAL[def.pic], { k: WPN.key(by, def), def });
       if (!def.fin || finFeel(cardOwner(by), def.fin).lean) Feel.hit(e, by ? angTo(by, v) : 0, def.twin ? -1 : hv);
     }
     if (ev.cr && this.t - (this.critAt.get(ev.id) ?? -9) > CFG.VIEW.numMerge) {
@@ -120,16 +124,18 @@ const PFX = {
     const L = MON_LOOK[e.type];
     return Math.round(clamp(e.r * (L ? L.size : 1) * CFG.VIEW.worldPx * 1.1, 10, 40));
   },
-  // 外形：那種怪站著那張圖（腳底在 0,0），每種做一次
+  // 外形：那種怪站著那張圖（腳底在 0,0），每種做一次；蟲母倒下、爬起來時每一格各一張，不然身上會閃一隻站著的
   actorOf(e) {
-    const boss = e === W.boss, key = boss ? `B|${e.r}|${e.phase || 1}` : `${e.type}|${e.r}`;
-    let A = this.actors.get(key); if (A) return A;
-    const s = boss ? bossSprite(e.r, e.phase || 1, false, 'idle/0', false) : monSprite(e.type, e.r, MON_STAND), w = s.cv.width, h = s.cv.height;
+    const boss = e === W.boss, dn = boss ? BossDaze.fallT(e) : -1, act = dn >= 0 ? broodDown(dn) : 'idle/0', key = boss ? `B|${e.r}|${e.phase || 1}|${act}` : `${e.type}|${e.r}`;
+    let A = this.actors.get(key); if (A) return boss && UniteFx.cracked(e) ? A.bare : A;
+    const s = boss ? bossSprite(e.r, e.phase || 1, false, act, false) : monSprite(e.type, e.r, MON_STAND), w = s.cv.width, h = s.cv.height;
     const px = new Uint32Array(s.cv.getContext('2d').getImageData(0, 0, w, h).data.buffer), data = new Uint8Array(w * h);
     for (let i = 0; i < w * h; i++) if (px[i] >>> 24) { data[i] = 1; px[i] |= 0xff000000; } else px[i] = 0;
     A = { mask: { w, h, data }, pixels: px, x: -s.ax, y: -s.ay, w, h, k: 2, head: [0, -s.ay], chest: [0, Math.round(-s.ay * 0.6)] };
+    if (boss) { const [l, , up, dn] = frameBox(FRAME.boss); A.box = { x: -l, y: -up, w: 2 * l, h: up + dn }; } else A.box = A;   // 蟲母的姿勢會換，照最大的框開
+    A.bare = Object.assign({}, A, { pixels: new Uint32Array(w * h) });   // 身體不閃，只留電弧、外框：殼上有裂縫、破口的時候用，不然會蓋掉
     this.actors.set(key, A);
-    return A;
+    return boss && UniteFx.cracked(e) ? A.bare : A;
   },
   // 每幀：一直掛著的狀態照快照開關、上易傷的那一下閃，效果往前走一步，畫進各自的小緩衝
   update(dt) {
@@ -152,7 +158,7 @@ const PFX = {
     }
     const alive = new Map(foes.map(e => [key(e), e]));
     for (const q of this.list) {
-      if (q.on) { const e = alive.get(q.on); if (e) q.fx.options.flip = face(e); else if (!q.off) { q.off = 1; q.fx.stop(); } }
+      if (q.on) { const e = alive.get(q.on); if (e) { q.fx.options.flip = face(e); if (e === W.boss && q.K.keep) q.fx.options.actor = this.actorOf(e); } else if (!q.off) { q.off = 1; q.fx.stop(); } }
       if (q.K.keep && !q.off && !want.has(q.kind + q.on)) { q.off = 1; q.fx.stop(); }
       if (!this.pause && !q.bad) q.bad = !safe(null, () => q.fx.update(dt));   // bad：算錯、畫錯的，不再碰它
       if ((q.stop || q.K.stop) && !q.off && q.fx.t >= (q.stop || q.K.stop)) { q.off = 1; q.fx.stop(); }

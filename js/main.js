@@ -106,7 +106,7 @@ addEventListener('load', () => {
   W.onLocalHit = (p, ids, act, blocked) => {
     if (act.def.duo) return;   // 雙色再砸的那一記：看 finduohit（duo_fx.js）
     if (FinFx.hit(p, ids, act, blocked)) return;   // 收尾、連放、躍斬和迴身斬有自己的打擊感（finish_fx.js）
-    for (const id of ids) { const e = enemyById(id); if (!e) continue; const v = viewPos(e), stop = !act.def.ignoreShield && shieldBlocks(e, p); Fx.hitSpark(v, act.a, !!act.def.heavy, stop, e, bluntOf(p, act.def), PIC_PAL[act.def.pic]); if (!stop) Feel.hit(e, angTo(p, v), !!act.def.heavy); }
+    for (const id of ids) { const e = enemyById(id); if (!e) continue; const v = viewPos(e), stop = !act.def.ignoreShield && shieldBlocks(e, p); Fx.hitSpark(v, act.a, !!act.def.heavy, stop, e, bluntOf(p, act.def), PIC_PAL[act.def.pic], { k: WPN.key(p, act.def), def: act.def }); if (!stop) Feel.hit(e, angTo(p, v), !!act.def.heavy); }
     if (!blocked) Feel.nudge(act.a, act.def);
     if (act.def.heavy && !blocked) Fx.shake = Math.max(Fx.shake, 3);   // 只有重擊震一點點，輕刀不震（會像畫面在抖）
   };

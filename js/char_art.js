@@ -400,9 +400,10 @@ function broodBody(g, r, phase, fl, act, down) {
 const bossSprite = (r, phase, fl, act, down) => spriteOf(`B|${r}|${phase}|${fl ? 1 : 0}${down ? 1 : 0}|${act}`, r * 2.2, g => broodBody(g, r, phase, fl, act, down), { frame: frameBox(FRAME.boss) });
 // 現在該畫哪一張。走路的拍子照畫面上走了多遠算（s.go），停下來就回待機
 const BroodGait = { x: null, y: 0, go: 0, still: 9 };
+const broodDown = t => 'down/down/' + Math.min(Math.floor(t * BROOD_FPS + 1e-6), 37);   // 倒下 t 秒時哪一張
 function broodAct(b, v, dt, down) {
   const G = BroodGait, far = G.x == null ? 0 : Math.hypot(v.x - G.x, v.y - G.y); G.x = v.x; G.y = v.y; if (far < 60) G.go += far; G.still = far > 0.2 ? 0 : G.still + dt;
-  const beat = Math.floor(G.go / BROOD_STEP * 8) % 8, m = b.m, dn = BossDaze.fallT(b); if (dn >= 0) return 'down/down/' + Math.min(Math.floor(dn * BROOD_FPS + 1e-6), 37); if (down) return 'idle/0';
+  const beat = Math.floor(G.go / BROOD_STEP * 8) % 8, m = b.m, dn = BossDaze.fallT(b); if (dn >= 0) return broodDown(dn); if (down) return 'idle/0';
   if (m && BROOD_ACT[m.id] && BROOD_ACT[m.id][m.st]) { const L = BROOD_ACT[m.id][m.st]; return `${m.id}/${m.st}/${m.st === 'dash' ? Math.floor(m.t * 24) % 8 : Math.min(Math.floor(m.t * BROOD_FPS + 1e-6), Math.ceil(L[L.length - 1][0] * BROOD_FPS))}`; }
   return G.still < 0.12 ? 'walk/' + beat : 'idle/' + animF(8, 16);
 }

@@ -79,12 +79,13 @@ console.log('24 個效果一幀 PFX.update：', await page.evaluate(() => { PFX.
 const real = await page.evaluate(async () => {
   PFX.pause = false; PFX.reset(); const seen = {}, add = PFX.add; let most = 0;
   PFX.add = function (k, ...r) { seen[k] = (seen[k] || 0) + 1; if (r[2] && r[2].mate) seen[k + '(隊友)'] = (seen[k + '(隊友)'] || 0) + 1; const q = add.call(this, k, ...r); most = Math.max(most, this.list.length); return q; };
+  const wa = WpnHits.add; WpnHits.add = function (...a) { const n = '武器打中' + (a[6] ? '(隊友)' : ''); seen[n] = (seen[n] || 0) + 1; return wa.apply(this, a); };
   const me = playerBySlot(1);
   for (const o of W.enemies) { o.stun = 0; o.hp = o.maxhp = 30; o.x = me.x + 60 + Math.random() * 40; o.y = me.y + Math.random() * 30 - 15; }
   window.__seen = seen; window.__most = () => most;
   return true;
 });
 { const s = await page.evaluate(() => R.toScreen(window.__e.x, window.__e.y)); await page.mouse.move(s.x, s.y); await page.mouse.down(); await wait(3000); await page.mouse.up(); }
-{ const r = await page.evaluate(() => ({ seen: window.__seen, most: window.__most(), now: PFX.list.length })); console.log('實際打：', r, r.seen.hit && !r.seen['hit(隊友)'] ? '' : '✗ 單人打中應該有火花、沒有隊友的（重複）'); }
+{ const r = await page.evaluate(() => ({ seen: window.__seen, most: window.__most(), now: PFX.list.length })); console.log('實際打：', r, r.seen.武器打中 && !r.seen['武器打中(隊友)'] ? '' : '✗ 單人打中應該有火花、沒有隊友的（重複）'); }
 console.log(errors.length ? '頁面錯誤：\n' + errors.join('\n') : '沒有頁面錯誤');
 await browser.close();
