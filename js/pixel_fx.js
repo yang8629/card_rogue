@@ -85,11 +85,13 @@ const PFX = {
     return q;
   },
   // 自己的刀打中（馬上畫）：a＝打的方向（地上的角度）；K＝哪種鈍器（bluntOf），沒有＝有刃的
-  hit(e, v, a, K, heavy, pal) {
+  hit(e, v, a, K, heavy, pal, w) {
     this.hitAt.set(e.id, this.t);
-    this.spark(v, a, this.heightOf(e), K, heavy, false, pal);
+    this.spark(v, a, this.heightOf(e), K, heavy, false, pal, w);
   },
-  spark(v, a, height, K, heavy, mate, pal) {   // pal：換色盤（毒鏢噴毒綠；聖光彈多一道十字閃光）
+  spark(v, a, height, K, heavy, mate, pal, w) {   // w：{ k 武器, def }＝用那把武器自己的打中（weapon_fx.js）
+    if (w && w.k && WPN_HIT[w.k]) { if (pal === 'light') { Fx.flares.push({ x: v.x, y: v.y, h: height, t: 0 }); return; } WpnHits.add(v, a, height, w.k, w.def, heavy, mate); if (K && heavy > 0) Fx.crackAt(v, K); return; }
+     // pal：換色盤（毒鏢噴毒綠；聖光彈多一道十字閃光）
     if (pal === 'light') Fx.flares.push({ x: v.x, y: v.y, h: height, t: 0 });
     if (!K) { this.add('hit', v.x, v.y, { aim: viewAng(a), height, mate, pal }); return; }
     this.add('blunt', v.x, v.y, { height, mate });
@@ -108,7 +110,7 @@ const PFX = {
       let by = null, bd = 1e9; for (const p of W.players) { const d = Math.hypot(p.x - v.x, p.y - v.y); if (!p.gone && d < bd) { bd = d; by = p; } }
       const an = by && Fx.anims.filter(q => q.s === by.slot).pop(), def = (an && moveDef(by, an.key)) || {};
       const hv = def.heavy || def.aa === 2;
-      this.spark(v, by ? angTo(by, v) : 0, e ? this.heightOf(e) : 20, by && bluntOf(by, def), hv && !vial, true, PIC_PAL[def.pic]);
+      this.spark(v, by ? angTo(by, v) : 0, e ? this.heightOf(e) : 20, by && bluntOf(by, def), hv && !vial, true, PIC_PAL[def.pic], { k: WPN.key(by, def), def });
       if (!def.fin || finFeel(cardOwner(by), def.fin).lean) Feel.hit(e, by ? angTo(by, v) : 0, def.twin ? -1 : hv);
     }
     if (ev.cr && this.t - (this.critAt.get(ev.id) ?? -9) > CFG.VIEW.numMerge) {

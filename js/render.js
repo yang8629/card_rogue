@@ -120,6 +120,7 @@ const STATUS_C = { vuln: '#ffb14a', weak: '#7aa8ff', poison: '#8cff5a', chill: '
 // ---------- 特效 ----------
 const Fx = {
   bursts: [],   // 震開瓶落地往外推的箭頭（drawBurst）
+  whits: [], spills: [],   // 武器打中、瓶子濺開（weapon_fx.js）
   flares: [],   // 聖光彈打中的十字閃光（drawFlare）
   splats: [],   // 濃毒瓶砸開的毒漿（drawSplat）
   waves: [],   // 地上的衝擊波、重擊的地裂（drawWave）
@@ -129,7 +130,7 @@ const Fx = {
   // 房間收尾的動畫還要演多久（怪死掉的爆開、王倒下、「清完了」的大字）：演完才算這間結束，選牌畫面才跳出來
   endT: 0,
   settled() { return this.endT <= 0; },   // 出招的動畫：[{ s 誰, key 招式代號, a 方向, x, y 出手的位置, t, dir 這一刀往哪邊揮 }]（一個人可以同時有好幾個：主刀＋飛出去的刀光）
-  reset() { this.flares = []; this.bursts = []; this.splats = []; this.waves = []; this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; FinUI.reset(); FinFx.reset(); DuoFx.reset(); TriFx.reset(); RmbFx.reset(); PopFx.reset(); SoulFx.reset(); UniteFx.reset(); Notice.reset(); Dash.reset(); PFX.reset(); Feel.reset(); },
+  reset() { this.whits = []; this.spills = []; this.flares = []; this.bursts = []; this.splats = []; this.waves = []; this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; FinUI.reset(); FinFx.reset(); DuoFx.reset(); TriFx.reset(); RmbFx.reset(); PopFx.reset(); SoulFx.reset(); UniteFx.reset(); Notice.reset(); Dash.reset(); PFX.reset(); Feel.reset(); },
   burst(x, y, n, color, sp, life, size) { for (let i = 0; i < n; i++) { const a = rand(0, 7), v = rand(sp * 0.3, sp); this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life, max: life, size: rand(size * 0.5, size), color }); } },
   // 跳出的字（傷害、提示）：一律跳出放大 → 往上飛 → 淡出（drawNums）；life＝留多久
   num(o) { TriFx.tag(o); o.max = o.life; o.y0 = o.y; this.nums.push(o); },
@@ -155,8 +156,8 @@ const Fx = {
   // 鈍器重擊打中：怪腳下的地裂（不畫外圈，會被看成攻擊範圍）
   crackAt(v, K) { this.waves.push({ x: v.x, y: v.y, r: 30 / CFG.VIEW.worldPx, t: 0, K, crack: 1, up: 0.06, out: 0.3 }); },
   // 打中：像素火光（pixel_fx.js），K＝哪種鈍器（bluntOf）。被盾擋住：鈍器是灰方塊＋小圈，有刃的沿著揮的方向噴灰色刀屑＋一道斜的閃光（刀痕）
-  hitSpark(v, a, heavy, blocked, e, K, pal) {
-    if (!blocked && e && PFX.ok()) return PFX.hit(e, v, a, K, heavy, pal);
+  hitSpark(v, a, heavy, blocked, e, K, pal, w) {
+    if (!blocked && e && PFX.ok()) return PFX.hit(e, v, a, K, heavy, pal, w);
     if (blocked && K) return this.block(v.x + Math.cos(e.a) * e.r, v.y + Math.sin(e.a) * e.r);
     const c = blocked ? '#c5b7aa' : heavy ? '#ffd2a0' : '#ffffff';
     for (let i = 0; i < (heavy ? 14 : 7); i++) { const q = a + rand(-0.7, 0.7), sp = rand(150, heavy ? 520 : 360); this.parts.push({ x: v.x, y: v.y, vx: Math.cos(q) * sp, vy: Math.sin(q) * sp, life: 0.22, max: 0.22, size: rand(2, heavy ? 5 : 3.5), color: c }); }
@@ -217,7 +218,7 @@ const Fx = {
       case 'hurt': HardFx.thorn(ev); this.burst(ev.x, ev.y, 10, ev.arm ? '#ece1d8' : '#ff5470', 200, 0.35, 4); if (ev.s === me) { this.hurtFlash = ev.arm && !ev.v ? 0.12 : 0.35; this.shake = Math.max(this.shake, 7); } break;
       case 'down': this.ring(ev.x, ev.y, 10, 90, 0.6, '#ff5470', 5); { const p = pl(ev.s); this.banner((p ? p.name : '') + ' 倒地', W.players.length > 1 ? '靠近他就能救起來' : '', null, 1.8); } break;
       case 'revive': this.ring(ev.x, ev.y, 10, 90, 0.6, '#6bff8f', 5); this.burst(ev.x, ev.y, 20, '#6bff8f', 200, 0.5, 4); break;
-      case 'splash': if (ev.n) { this.splat(ev); break; } if (ev.out) this.bursts.push({ x: ev.x, y: ev.y, r: ev.r, t: 0 }); this.ring(ev.x, ev.y, 8, ev.r, 0.3, '#8cff5a', 5); this.burst(ev.x, ev.y, 14, '#8cff5a', ev.r * 3, 0.45, 4); break;
+      case 'splash': if (ev.n) { this.splat(ev); break; } if (ev.out) this.bursts.push({ x: ev.x, y: ev.y, r: ev.r, t: 0 }); this.spills.push({ x: ev.x, y: ev.y, r: ev.r, t: 0, n: (ev.x * 7 + ev.y * 3) % 97 | 0 }); break;
       case 'repair': this.ring(ev.x, ev.y, 16, ev.r, 0.6, '#ffe8a0', 6); this.burst(ev.x, ev.y, 10 + ev.n * 4, '#ffe8a0', 160, 0.6, 4); this.num({ x: ev.x, y: ev.y - 70, v: `祈禱！光球 ${ev.n} 顆`, c: '#ffe8a0', life: 1.1, big: 1 });
         for (const [x, y] of ev.from || []) this.burst(x, y, 6, '#fff0a0', 120, 0.4, 3);
         break;
@@ -271,6 +272,7 @@ const Fx = {
     for (const q of this.waves) q.t += dt; this.waves = this.waves.filter(q => q.t < q.up + q.out);
     for (const r of this.rings) r.life -= dt; this.rings = this.rings.filter(r => r.life > 0);
     for (const c of this.chunks) { c.t += dt; if (c.z > 0 || c.vz > 0) { c.x += c.vx * dt; c.y += c.vy * dt; c.vz -= RUBBLE.fly.g * dt; c.z = Math.max(0, c.z + c.vz * dt); if (!c.z) { c.vz = 0; c.land = c.t; } } }
+    for (const q of this.whits) q.t += dt; this.whits = this.whits.filter(q => q.t < 0.45); for (const q of this.spills) q.t += dt; this.spills = this.spills.filter(q => q.t < 0.5);
     for (const q of this.flares) q.t += dt; this.flares = this.flares.filter(q => q.t < 0.5);
     for (const q of this.bursts) q.t += dt; this.bursts = this.bursts.filter(q => q.t < 0.3);
     for (const q of this.splats) q.t += dt; this.splats = this.splats.filter(q => q.t < SPLAT.end);
@@ -368,6 +370,7 @@ function drawMarks(ctx, fightOn, dt) {
   for (const p of W.players) if (!p.gone && !p.down) for (const an of Fx.anims) if (an.s === p.slot) safe(ctx, () => drawSlash(ctx, p, an.part ? an : p.slot !== Net.mySlot && R.ease.get('p' + p.slot) || p, an, true));
   for (const q of Fx.splats) safe(ctx, () => drawSplat(ctx, q));
   for (const q of Fx.waves) safe(ctx, () => drawWave(ctx, q));
+  for (const q of Fx.spills) safe(ctx, () => drawSpill(ctx, q));
   for (const f of [() => TriFx.draw(ctx, true), () => UniteFx.draw(ctx, true), () => RmbFx.draw(ctx, true), () => PopFx.draw(ctx, true)]) safe(ctx, f);   // 大片的光：在紅圈下面
   if (Run.train) for (const d of W.dummies) drawDummyTele(ctx, d);
   if (fightOn) {
@@ -1203,7 +1206,8 @@ function drawSlash(ctx, p, e0, anim, ground = false) {
   // 裂地炸的是地面：不管拿什麼武器都用鈍器的畫法
   const K = def.quake ? BLUNT.quake : bluntOf(p, def), B = K && BLUNT_DRAW[def.shape];
   const X = !def.quake && CARD_LOOK[def.pic];   // 自己有一種樣子的牌（card_fx.js）：貼地、身上兩層各畫一次
-  if (!X && !!(B && (def.quake || B.ground)) !== ground) return;
+  const WX = !X && WPN.swing(p, def);   // 這把武器自己的揮法（weapon_fx.js）；沒有＝照形狀
+  if (!X && !!(WX && WX.ground || B && (def.quake || B.ground)) !== ground) return;
   if (def.quake) { drawQuake(ctx, p, e0, anim, def, D, B); return; }
   if (!D.slash || def.dist || hasFx(def, 'nock')) return;
   const e = { x: e0.x, y: e0.y - SLASH_LIFT / CFG.VIEW.tilt };
@@ -1215,7 +1219,7 @@ function drawSlash(ctx, p, e0, anim, ground = false) {
   }
   if (def.wind && anim.t < def.wind) return;
   [anim, def] = aaShow(...V0); anim = Object.assign({}, anim, { len: def.pic === 'bolt' ? q => boltLen(p, V0[0], e0, def, q, len(q)) : len });
-  if (X) { X.draw(ctx, e, e0, anim, def, ground, K); ctx.globalAlpha = 1; } else if (B) bluntPx(ctx, B, e, e0, anim, def, K); else D.slash(ctx, e, e0, anim, def);
+  if (X) { X.draw(ctx, e, e0, anim, def, ground, K); ctx.globalAlpha = 1; } else if (WX) { WX(ctx, e, e0, anim, def, anim.px); ctx.globalAlpha = 1; } else if (B) bluntPx(ctx, B, e, e0, anim, def, K); else D.slash(ctx, e, e0, anim, def);
 }
 // 裂地（強化）：炸之前地上裂開、縫裡越來越亮，時間到在同一個地方用裂地色再炸一次（貼地）
 function drawQuake(ctx, p, e0, anim, def, D, B) {
@@ -1698,6 +1702,7 @@ function drawFx(ctx) {
   PFX.draw(ctx, 'slash');
   for (const q of Fx.bursts) safe(ctx, () => drawBurst(ctx, q));
   for (const q of Fx.flares) safe(ctx, () => drawFlare(ctx, q));
+  safe(ctx, () => WpnHits.draw(ctx));
   if (fightRoom() && W.boss && W.boss.hp > 0) safe(ctx, () => drawJetSpout(ctx, W.boss, viewPos(W.boss), false));
 }
 // 跳出的字：pop 秒內跳出（放大到 over 倍再縮回），再往上飛 rise（大字 riseBig），飛到 fadeAt 開始淡出
