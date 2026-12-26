@@ -402,7 +402,6 @@ function hurtPlayer(p, dmg, src, by = foeKind(src), dot = 0) {
   }
   if (p.inv > 0 || p.dInv > 0) return false;
   dmg *= hurtMulOf(by);
-  const team = byCount(CFG.HIT.team, W.players.length); if (team !== 1) dmg = BOSSES[by] && !dot ? Math.max(1, Math.round(dmg * team)) : dmg * team;   // 照人數打折；王打人一格一格算，乘完一樣是整數
   if (p.exposeT > W.t) dmg *= CFG.CARD.exposeMul;   // 空門（代價）
   if (src && src.weak > 0) dmg *= S.weak.mul;
   dmg *= passiveOf(p).hurtMul || 1;   // 守墓騎士（被動）

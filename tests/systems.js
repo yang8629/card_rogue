@@ -888,11 +888,6 @@ function eliteRoom(team = ['blade']) {
   { const S = boss(1), { G, Run } = S, p = S.W.players[0], M = G.CFG.HIT.mul, hit = (by, fl) => { Run.floor = fl; Object.assign(p, { inv: 0, dInv: 0, armor: 0, hp: 9999, maxhp: 9999 }); G.vm('hurtPlayer')(p, 100, null, by); return +((9999 - p.hp) / 100).toFixed(3); };
     const got = [0, 1].map(fl => ['mother', 'worm', 'mite', 'horn'].map(k => hit(k, fl))), want = [[M.mother, M.worm, 1, 1], [M.mother, M.worm, M.foe2, M.elite2]];
     ok('打人的倍率：兩隻王每層都乘；小怪、精英只有第 2 層乘', JSON.stringify(got) === JSON.stringify(want) && M.mother > 1 && M.foe2 > 1, JSON.stringify(got)); }
-  // 照人數打折：所有打到玩家的都乘（怪、精英、王、反彈、酸），王打的是整數；單人跟以前一樣
-  { const T = G0T => G0T.CFG.HIT.team, hits = n => { const { G, W, Run } = start(Array(n).fill('blade')), p = W.players[0]; Run.floor = 1; const hit = (d, by, dot) => { Object.assign(p, { inv: 0, dInv: 0, armor: 0, hp: 9999, maxhp: 9999 }); G.vm('hurtPlayer')(p, d, null, by, dot); return +(9999 - p.hp).toFixed(3); };
-      return { t: T(G), foe: hit(100, 'mite', 0), elite: hit(100, 'horn', 0), thorn: hit(4, 'spike', 1), acid: hit(3, 'slug', 1), big: hit(G.vm('bossHit("big")'), 'worm', 0), shot: hit(G.vm('bossHit("shot")'), 'mother', 0), tiny: hit(0.3, 'mother', 0) }; };
-    const L = [1, 2, 3, 4].map(hits), one = L[0], near = (a, b) => Math.abs(a - b) < 0.002;
-    ok(`受到的傷害照人數乘 ${one.t.join('／')}：小怪、精英、反彈、酸、王都算；王打的乘完是整數、不會變 0；單人不變`, one.t[0] === 1 && near(one.big, 30 * 1.15) && near(one.foe, 115) && L.every((r, i) => ['foe', 'elite', 'thorn', 'acid'].every(k => near(r[k], one[k] * r.t[i])) && (i === 0 || ['big', 'shot'].every(k => r[k] === Math.round(one[k] * r.t[i])) && r.tiny === 1)), JSON.stringify(L)); }
   const owners = (S, tele) => new Set(tele.map(c => S.W.players.findIndex(p => Math.hypot(p.x - c.x, p.y - c.y) < 90)).filter(i => i >= 0)).size;
   { const A = boss(1), B = boss(3), pa = A.run('pounce', 4).tele.filter(c => c.r === 105), pb = B.run('pounce', 6).tele.filter(c => c.r === 105);
     ok('蟲母撲擊：單人撲 1 次；三人連撲 3 次、每人腳下各一次', pa.length === 1 && pb.length === 3 && owners(B, pb) === 3, `${pa.length}／${pb.length}（${owners(B, pb)} 人）`);
