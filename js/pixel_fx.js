@@ -66,6 +66,8 @@ const PFX = {
     if (ring) { ox = Math.ceil(ring); w = 2 * ox; }
     if (K.pad) { w += 2 * K.pad; h += 2 * K.pad; ox += K.pad; oy += K.pad; }
     if (K.padDown) h += K.padDown;
+    // 整個身體會閃的（帶電、易傷）：緩衝比那隻小的話，身體會被切成一塊方形（蟲母）
+    if (K.actor && o.actor) { const B = o.actor.box, L = Math.max(ox, -B.x + 2, B.x + B.w + 2), up = Math.max(oy, -B.y + 2), dn = Math.max(h - oy, B.y + B.h + 2); w = Math.max(w, 2 * L); ox = Math.max(ox, L); h = up + dn; oy = up; }
     const opts = Object.assign({ palette: PFX_PAL[o.pal || K.pal], seed: (Math.random() * 1e6) | 0 }, K.opt, { x: ox, y: oy, flip: !!o.flip });
     for (const k of ['aim', 'height', 'reach', 'actor']) if (o[k] != null) opts[k] = o[k];
     if (K.keep) opts.light = this.keepLight; else if (K.light || o.mate) opts.light = (K.light || 1) * (o.mate ? this.mateLight : 1);
@@ -120,14 +122,15 @@ const PFX = {
     const L = MON_LOOK[e.type];
     return Math.round(clamp(e.r * (L ? L.size : 1) * CFG.VIEW.worldPx * 1.1, 10, 40));
   },
-  // 外形：那種怪站著那張圖（腳底在 0,0），每種做一次
+  // 外形：那種怪站著那張圖（腳底在 0,0），每種做一次；蟲母倒下、爬起來時每一格各一張，不然身上會閃一隻站著的
   actorOf(e) {
-    const boss = e === W.boss, key = boss ? `B|${e.r}|${e.phase || 1}` : `${e.type}|${e.r}`;
+    const boss = e === W.boss, dn = boss ? BossDaze.fallT(e) : -1, act = dn >= 0 ? broodDown(dn) : 'idle/0', key = boss ? `B|${e.r}|${e.phase || 1}|${act}` : `${e.type}|${e.r}`;
     let A = this.actors.get(key); if (A) return A;
-    const s = boss ? bossSprite(e.r, e.phase || 1, false, 'idle/0', false) : monSprite(e.type, e.r, MON_STAND), w = s.cv.width, h = s.cv.height;
+    const s = boss ? bossSprite(e.r, e.phase || 1, false, act, false) : monSprite(e.type, e.r, MON_STAND), w = s.cv.width, h = s.cv.height;
     const px = new Uint32Array(s.cv.getContext('2d').getImageData(0, 0, w, h).data.buffer), data = new Uint8Array(w * h);
     for (let i = 0; i < w * h; i++) if (px[i] >>> 24) { data[i] = 1; px[i] |= 0xff000000; } else px[i] = 0;
     A = { mask: { w, h, data }, pixels: px, x: -s.ax, y: -s.ay, w, h, k: 2, head: [0, -s.ay], chest: [0, Math.round(-s.ay * 0.6)] };
+    if (boss) { const [l, , up, dn] = frameBox(FRAME.boss); A.box = { x: -l, y: -up, w: 2 * l, h: up + dn }; } else A.box = A;   // 蟲母的姿勢會換，照最大的框開
     this.actors.set(key, A);
     return A;
   },
@@ -152,7 +155,7 @@ const PFX = {
     }
     const alive = new Map(foes.map(e => [key(e), e]));
     for (const q of this.list) {
-      if (q.on) { const e = alive.get(q.on); if (e) q.fx.options.flip = face(e); else if (!q.off) { q.off = 1; q.fx.stop(); } }
+      if (q.on) { const e = alive.get(q.on); if (e) { q.fx.options.flip = face(e); if (e === W.boss && q.K.keep) q.fx.options.actor = this.actorOf(e); } else if (!q.off) { q.off = 1; q.fx.stop(); } }
       if (q.K.keep && !q.off && !want.has(q.kind + q.on)) { q.off = 1; q.fx.stop(); }
       if (!this.pause && !q.bad) q.bad = !safe(null, () => q.fx.update(dt));   // bad：算錯、畫錯的，不再碰它
       if ((q.stop || q.K.stop) && !q.off && q.fx.t >= (q.stop || q.K.stop)) { q.off = 1; q.fx.stop(); }
