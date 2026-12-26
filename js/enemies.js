@@ -297,7 +297,7 @@ function updateAcids(dt) {
   }
 }
 
-// 精英生小怪：記是誰生的（牠死了一起死、算數量上限），打死沒經驗。血照人數乘幾倍看生牠的那隻的 minionMul（spawnEnemy 的 mul），沒寫＝跟一般怪一樣照人數
+// 精英生小怪：記是誰生的（牠死了一起死、算數量上限），打死沒經驗。血照人數乘幾倍看生牠的那隻的 minionMul（spawnEnemy 的 mul），沒寫＝跟精英一樣照人數（HP_N）
 function spawnMinion(type, x, y, from) {
   const c = clampTo(fightRoom(), x, y, ENEMIES[type].r), T = ENEMIES[from.type], m = spawnEnemy(type, c.x, c.y, T && T.minionMul != null ? T.minionMul : W.hpMul);
   m.from = from.id; m.spawnT = 0.5;
@@ -428,8 +428,8 @@ function enemyShoot(e, a, speed, dmg, r) {
   W.eb.push({ x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: r || 7, dmg, life: 4, from: e.id, by: foeKind(e) });
 }
 
-// mul：血照人數乘幾倍；1＝跟單人一樣；0＝不照人數、也不乘怪血和房型倍率，只照深度（屍巫叫的骷髏兵）
-function spawnEnemy(type, x, y, mul = W.hpMul) {
+// mul：血照人數乘幾倍（沒給：精英照 HP_N、小怪照 HP_MOB）；1＝跟單人一樣；0＝不照人數、也不乘怪血和房型倍率，只照深度（屍巫叫的骷髏兵）
+function spawnEnemy(type, x, y, mul = ENEMIES[type].elite ? W.hpMul : W.mobMul) {
   const T = ENEMIES[type], room = fightRoom(), hp = Math.round(T.hp * (T.hpTeam && W.players.length > 1 ? T.hpTeam : 1) * (mul ? mul * CFG.WAVES.hp * (room && ROOM_KINDS[room.kind].hp || 1) : 1) * (1 + CFG.WAVES.hpPerDepth * (room ? room.depth : 0)));
   const e = newEnemy({ type, x, y, r: T.r, hp, maxhp: hp, spawnT: 0.8, elite: room && room.kind === 'elite' ? 1 : 0 });
   W.enemies.push(e);

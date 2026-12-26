@@ -7,7 +7,7 @@
 const W = {
   mode: 'idle',      // 'fight'（在房間裡，打仗或整理）| 'end'
   t: 0, players: [], enemies: [], boss: null, eb: [], lobs: [], jobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], acids: [], packAt: {},
-  waveT: 0, started: false, pending: [], hpMul: 1, nextId: 1, stats: {}, result: null,
+  waveT: 0, started: false, pending: [], hpMul: 1, mobMul: 1, nextId: 1, stats: {}, result: null,
   dummies: [],       // 練習木樁（起點房間；不在 enemies：不鎖門、不給經驗、電腦玩家不理）
   room: null,        // 正在打架（走流程）的房間；同時只有一間。怪、子彈、預兆都屬於這間
   stepOn: false, stepT: 0,   // 流程現在這一步開始了沒、開始多久
@@ -23,7 +23,7 @@ const A = CFG.ARENA, S = CFG.STATUS;
 
 function worldStart(roster, train) {   // train：訓練場（train.js），不蓋一層地圖
   const n = roster.length;
-  Object.assign(W, { mode: 'fight', t: 0, enemies: [], boss: null, eb: [], lobs: [], jobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], acids: [], nextId: 1, result: null, hpMul: byCount(CFG.HP_N, n), pending: [], room: null, stepOn: false, stepT: 0 });
+  Object.assign(W, { mode: 'fight', t: 0, enemies: [], boss: null, eb: [], lobs: [], jobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], acids: [], nextId: 1, result: null, hpMul: byCount(CFG.HP_N, n), mobMul: byCount(CFG.HP_MOB, n), pending: [], room: null, stepOn: false, stepT: 0 });
   W.players = roster.map((r, i) => {
     const ch = CHARS[r.char] ? r.char : 'blade', C = CHARS[ch];
     return {
