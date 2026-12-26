@@ -6,7 +6,7 @@
 const REACT = [0.2, 0.35];          // 看到危險後幾秒才反應
 const DS = 0.05, NS = 20;           // 往後看 1 秒，每 0.05 秒一格
 const THINK = 3;                    // 走位每幾步重想一次
-const NEAR = 45, BITE = 0.8;        // 追著人咬的小怪（屍蟲、骷髏兵）：離身體多近才算危險；一口看輕一點，才敢繼續出手
+const NEAR = 45, BITE = 0.8;        // 追著人咬的小怪（屍蟲、骷髏兵、腐液蛞蝓）：離身體多近才算危險；一口看輕一點，才敢繼續出手
 const RING = 150, PULL = 8;         // 近身：這麼近的怪算進「有沒有被圍」；被圍時往人少那邊退的分數
 const TAU = Math.PI * 2, HALF = Math.PI / 2;
 const DIRS = Array.from({ length: 16 }, (_, i) => i * TAU / 16);
@@ -74,7 +74,7 @@ function makeBots(G, opt = {}) {
     for (const e of G.allEnemies()) {
       if (e === W.boss || e.stun > 0 || (e.held && !e.held.pin)) continue;
       const T = ENEMIES[e.type], at = now - e.t, id = e.id + ':' + at.toFixed(1), body = e.r + R + 5, mk = ['wind', 'aim', 'slash'].includes(e.st) ? windOf(e, at) : winds.has(e) ? windOf(e) : null;
-      if (T.ai === 'chase') {
+      if (T.ai === 'chase' || T.ai === 'slug') {   // 蛞蝓也是追著人咬，只是一路滴酸
         const q = W.players.filter(p => !p.down && !p.gone && p.room === W.room).sort((x, y) => dist(x, e) - dist(y, e))[0];
         if (!q || dist(q, e) > e.r + R + NEAR) close.delete(e);
         else { if (!close.has(e)) close.set(e, now); add({ k: 'h', id: 'n' + e.id + ':' + close.get(e).toFixed(2), x: e.x, y: e.y, v: T.speed, r: e.r + R + 2, t0: Math.max(0, e.cd), every: T.every, dmg: T.dmg, w: BITE, at: close.get(e) }); }
