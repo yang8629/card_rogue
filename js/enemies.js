@@ -16,16 +16,16 @@ const ENEMIES = {
   slug: { name: '腐液蛞蝓', hp: 90, r: 15, speed: 55, dmg: 8, ai: 'slug', every: 0.8, drip: 0.5, acid: { r: 22, life: 4, dmg: 4 }, surround: 1 },
   leaper: { name: '墓穴蜘蛛', aim: 'far', hp: 55, r: 13, speed: 150, dmg: 15, ai: 'leap', reach: 420, wind: 0.55, air: 0.5, rec: 0.8, rest: 1.2, blast: 66, gap: 1 },
   // 精英：精英房只有一隻（這層的 CFG.FLOORS[n].elites 抽一隻），小怪是牠自己生的（打死沒經驗；牠死了一起死）；cost＝打死拿的經驗
-  // 屍巫：一直瞬移，一出現就射 bolts 發扇形；站定後在玩家附近畫紫圈，唸完圈裡爬出骷髏；唸的時候被打夠痛（breakDmg×最大血）就斷掉、圈消失；牠叫的骷髏兵被打死，牠扣 kinHurt×（最大血＋甲）（sim.js kinHurt）
-  lich: { name: '屍巫', elite: 1, cost: 18, hp: 460, r: 16, speed: 0, dmg: 7, ai: 'lich', idle: 1.12, cast: 1.7, rec: 0.56, breakDmg: 0.05, breakStun: 2, kinHurt: 0.02, circle: 62, summon: ['bones', 'bones'], cap: 3, minionSolo: 1, bolts: 5, boltAt: 0.25, bulletSpeed: 360, near: [180, 360], nearY: 260 },
+  // 屍巫：一直瞬移，一出現就射 bolts 發扇形；站定後在玩家附近畫紫圈，唸完圈裡爬出骷髏；唸的時候被打夠痛（breakDmg×最大血）就斷掉、圈消失；牠叫的骷髏兵被打死，牠扣 kinHurt÷人數×（最大血＋甲）（人多殺得快，不除光這樣就扣光；sim.js kinHurt）；minionMul 看 spawnMinion
+  lich: { name: '屍巫', elite: 1, cost: 18, hp: 460, r: 16, speed: 0, dmg: 7, ai: 'lich', idle: 1.12, cast: 1.7, rec: 0.56, breakDmg: 0.05, breakStun: 2, kinHurt: 0.02, circle: 62, summon: ['bones', 'bones'], cap: 3, minionMul: 0, bolts: 5, boltAt: 0.25, bulletSpeed: 360, near: [180, 360], nearY: 260 },
   // 縫屍屠夫：瞄最遠的人丟鉤子（先出紅線，柱子擋得住），鉤到拉到面前接一記大砍；血少到 tear 撕下一塊肉變屍蟲
   butcher: { name: '縫屍屠夫', elite: 1, cost: 18, hp: 640, r: 22, speed: 72, dmg: 12, ai: 'hook', every: 1.3, hookCd: 4.5, aimT: 0.95, hookSpeed: 950, hookLen: 640, slashWind: 0.5, slash: 24, slashR: 115, swing: 2.4, rec: 0.88, tear: 0.4, tearN: 2, gap: 1 },
   // 孵化母蟲：很肉、幾乎不動，一直在旁邊下卵（卵打得破，放著幾秒孵出屍蟲）；卵再 spitAt 秒就孵出來時往玩家吐酸（一批卵吐一次）
-  brood: { name: '孵化母蟲', elite: 1, cost: 18, hp: 700, r: 28, speed: 26, dmg: 14, ai: 'brood', every: 1.2, lay: 3.4, wind: 0.6, eggs: 2, layR: [110, 280], cap: 6, spitAt: 1.2, spitWind: 0.5, spitN: 3, spitDmg: 9, spitGap: 0.2, bulletSpeed: 420 },
+  brood: { name: '孵化母蟲', elite: 1, cost: 18, hp: 700, r: 28, speed: 26, dmg: 14, ai: 'brood', every: 1.2, lay: 3.4, wind: 0.6, eggs: 2, layR: [110, 280], cap: 6, minionMul: 1, spitAt: 1.2, spitWind: 0.5, spitN: 3, spitDmg: 9, spitGap: 0.2, bulletSpeed: 420 },
   // 巨角甲蟲：瞄準後直線衝到底；fake 的機率先假裝：瞄 fakeAt 秒停一下、重新瞄；撞到牆或柱子暈 stun 秒、殼打開，這段時間受到 openMul 倍傷害；沒撞到就只是停下來喘
   horn: { name: '巨角甲蟲', elite: 1, cost: 18, hp: 600, r: 24, speed: 85, dmg: 22, ai: 'ram', every: 1.04, reach: 700, aimT: 1.0, lock: 0.75, fake: 0.3, fakeAt: 0.5, fakeRest: 0.3, ramSpeed: 820, ramMax: 1.5, stun: 2, openMul: 2, rec: 0.8, gap: 1 },
-  // 刺甲蟲：揮鐮刀腳；curlIn 秒內扣掉 curlPart×最大血就縮成刺球（傷害 ×curlMul、打牠會被刺 thorn，一次縮起來每個人最多被刺 thornMax 下），縮著瞄一下就滾過去，張開時射一圈刺、喘 rec 秒（破綻），張開後 curlCd 秒內不再縮
-  spike: { name: '刺甲蟲', elite: 1, cost: 18, hp: 620, r: 24, speed: 90, dmg: 16, ai: 'spike', every: 1, clawWind: 0.5, clawR: 80, clawArc: 125 * Math.PI / 180, swipe: 0.35, curlIn: 1.5, curlPart: 0.05, curlCd: 4, wind: 0.2, curlMul: 0.2, thorn: 6, thornMax: 3, aimT: 0.8, lock: 0.75, rollLen: 500, rollSpeed: 640, roll: 20, quills: 8, quillDmg: 8, bulletSpeed: 300, rec: 1.5, gap: 1 },
+  // 刺甲蟲：揮鐮刀腳；curlIn 秒內扣掉 curlPart×最大血就縮成刺球（傷害 ×curlMul、打牠會被刺 thorn，一次縮起來每個人最多被刺 thornMax 下），縮著瞄一下就滾過去，張開時射一圈刺、喘 rec 秒（破綻），張開後 curlCd 秒內不再縮；hpTeam 兩人以上血再乘多少
+  spike: { name: '刺甲蟲', elite: 1, cost: 18, hp: 620, hpTeam: 0.7, r: 24, speed: 90, dmg: 16, ai: 'spike', every: 1, clawWind: 0.5, clawR: 80, clawArc: 125 * Math.PI / 180, swipe: 0.35, curlIn: 1.5, curlPart: 0.05, curlCd: 4, wind: 0.2, curlMul: 0.2, thorn: 6, thornMax: 3, aimT: 0.8, lock: 0.75, rollLen: 500, rollSpeed: 640, roll: 20, quills: 8, quillDmg: 8, bulletSpeed: 300, rec: 1.5, gap: 1 },
   // 精英生的
   bones: { name: '骷髏兵', hp: 20, r: 11, speed: 150, dmg: 7, ai: 'chase', every: 0.9, surround: 1, hop: 1 },
   egg: { name: '蟲卵', hp: 18, r: 11, speed: 0, dmg: 0, ai: 'egg', hatch: 4.5, into: ['mite', 'mite'] },
@@ -297,9 +297,9 @@ function updateAcids(dt) {
   }
 }
 
-// 精英生小怪：記是誰生的（牠死了一起死、算數量上限），打死沒經驗
+// 精英生小怪：記是誰生的（牠死了一起死、算數量上限），打死沒經驗。血照人數乘幾倍看生牠的那隻的 minionMul（spawnEnemy 的 mul），沒寫＝跟一般怪一樣照人數
 function spawnMinion(type, x, y, from) {
-  const c = clampTo(fightRoom(), x, y, ENEMIES[type].r), T = ENEMIES[from.type], m = spawnEnemy(type, c.x, c.y, T && T.minionSolo ? 0 : W.hpMul);
+  const c = clampTo(fightRoom(), x, y, ENEMIES[type].r), T = ENEMIES[from.type], m = spawnEnemy(type, c.x, c.y, T && T.minionMul != null ? T.minionMul : W.hpMul);
   m.from = from.id; m.spawnT = 0.5;
   return m;
 }
@@ -428,9 +428,9 @@ function enemyShoot(e, a, speed, dmg, r) {
   W.eb.push({ x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: r || 7, dmg, life: 4, from: e.id, by: foeKind(e) });
 }
 
-// mul：血照人數乘幾倍；0＝不照人數、也不乘怪血和房型倍率，只照深度（屍巫叫的骷髏兵，minionSolo）
+// mul：血照人數乘幾倍；1＝跟單人一樣；0＝不照人數、也不乘怪血和房型倍率，只照深度（屍巫叫的骷髏兵）
 function spawnEnemy(type, x, y, mul = W.hpMul) {
-  const T = ENEMIES[type], room = fightRoom(), hp = Math.round(T.hp * (mul ? mul * CFG.WAVES.hp * (room && ROOM_KINDS[room.kind].hp || 1) : 1) * (1 + CFG.WAVES.hpPerDepth * (room ? room.depth : 0)));
+  const T = ENEMIES[type], room = fightRoom(), hp = Math.round(T.hp * (T.hpTeam && W.players.length > 1 ? T.hpTeam : 1) * (mul ? mul * CFG.WAVES.hp * (room && ROOM_KINDS[room.kind].hp || 1) : 1) * (1 + CFG.WAVES.hpPerDepth * (room ? room.depth : 0)));
   const e = newEnemy({ type, x, y, r: T.r, hp, maxhp: hp, spawnT: 0.8, elite: room && room.kind === 'elite' ? 1 : 0 });
   W.enemies.push(e);
   return e;
