@@ -297,9 +297,9 @@ function updateAcids(dt) {
   }
 }
 
-// 精英生小怪：記是誰生的（牠死了一起死、算數量上限），打死沒經驗。血照人數乘幾倍看生牠的那隻的 minionMul（spawnEnemy 的 mul），沒寫＝跟精英一樣照人數（HP_N）
+// 精英生小怪：記是誰生的（牠死了一起死、算數量上限），打死沒經驗。血照人數乘幾倍看生牠的那隻的 minionMul（spawnEnemy 的 mul），沒寫＝照一般小怪（HP_MOB）
 function spawnMinion(type, x, y, from) {
-  const c = clampTo(fightRoom(), x, y, ENEMIES[type].r), T = ENEMIES[from.type], m = spawnEnemy(type, c.x, c.y, T && T.minionMul != null ? T.minionMul : W.hpMul);
+  const c = clampTo(fightRoom(), x, y, ENEMIES[type].r), T = ENEMIES[from.type], m = spawnEnemy(type, c.x, c.y, T ? T.minionMul : undefined);
   m.from = from.id; m.spawnT = 0.5;
   return m;
 }
