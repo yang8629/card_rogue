@@ -131,8 +131,8 @@ for (let g = 0; g < N; g++) {
       if (rm && e && (e.stun || 0) > st0) e.__rs = W.t + e.stun;
       if (out && st) { const v = st.dmg - d0; if (lich && !W.boss) __lh[(slot === 1 ? tp === 'lich' ? 0 : tp === 'bones' ? 1 : 2 : 2) + (Run.floor > 0 ? 3 : 0)] += v; if (rm) (__rd[slot] = __rd[slot] || [0, 0])[W.boss ? 1 : 0] += v; if (rm || on || daze) __x.by[rm ? 0 : on ? 1 : 2] += v; if (arrow && !rm) __x.roll += v; }
       return r; }; }`);
-  G.vm(`var __dz = []; { const o = bossDaze; bossDaze = function (e, v, slot, src) { if (e !== W.boss) return; let R = __dz.find(x => x.b === e); if (!R) return o(e, v, slot, src); const s0 = e.stun, d0 = e.dz, m0 = e.dzMax; o(e, v, slot, src); if (e.dzMax !== m0) R.down.push(W.t - R.t0); if (e.dz !== d0 || e.dzMax !== m0) R[src] += v; }; }
-    { const o = spawnBoss; spawnBoss = function (k) { o(k); __dz.push({ b: W.boss, kind: W.boss.kind, t0: W.t, down: [], c: 0, f: 0, r: 0 }); }; }`);   // 王的暈條：每場倒幾次、第一次幾秒、從牌／收尾／右鍵漲多少
+  G.vm(`var __dz = []; { const o = bossDaze; bossDaze = function (e, v, slot, src) { if (e !== W.boss) return; let R = __dz.find(x => x.b === e); if (!R) return o(e, v, slot, src); const s0 = e.stun, d0 = e.dz, m0 = e.dzMax; o(e, v, slot, src); if (e.dzMax !== m0) { R.down.push(W.t - R.t0); R.uni.push(e.uni); } if (e.dz !== d0 || e.dzMax !== m0) R[src] += v; }; }
+    { const o = spawnBoss; spawnBoss = function (k) { o(k); __dz.push({ b: W.boss, kind: W.boss.kind, t0: W.t, down: [], uni: [], hp: W.boss.maxhp, c: 0, f: 0, r: 0 }); }; }`);   // 王的暈條：每場倒幾次、第一次幾秒、從牌／收尾／右鍵漲多少
   G.vm(`{ const o = kinHurt; kinHurt = e => { const m = e.from && enemyById(e.from), t0 = m && m.type === 'lich' && !m.dead ? m.hp + (m.armor || 0) : null; o(e); if (t0 != null && W.__liL) { W.__liL.kin++; W.__liL.kinV += t0 - Math.max(0, m.hp) - (m.armor || 0); } }; }`);   // 骷髏兵被打死幾隻、扣掉屍巫多少
   const cuOf = G.vm('globalThis').__cuOf = e => { if (e.__pk !== e.pricks) { e.__pk = e.pricks; CURL.push(e.__cu = { ch: W.players[0].char, n: 0, go: 0, old: 0, by: {} }); } return e.__cu; };   // 每縮一次遊戲換一個新的 pricks，照它分才不會把下一次的頭一下算進上一次
   // 刺甲蟲反彈：每次縮起來被彈幾下、哪種東西彈的、是不是縮之前就按下的招（__curl：每次縮 { n, by, old, st }）
@@ -234,7 +234,7 @@ for (let g = 0; g < N; g++) {
   if (eliteNow && !(W.result && W.result.win)) { const e = W.enemies.find(x => x.type === eliteNow[1]); (eliteLost[eliteNow[1]] = eliteLost[eliteNow[1]] || []).push(`${eliteNow[2]}/${e ? Math.round(100 * e.hp / e.maxhp) : 0}/${Math.round(t - eliteNow[3])}`); (eliteRec[eliteNow[1]] = eliteRec[eliteNow[1]] || [0, 0])[1]++; eliteNow = null; }
   BF.push(...Object.values(bf)); { const Q = G.vm('__pry'); Q.forEach((v, i) => { PRY[i] += v; }); }
   triSee(); for (const p of W.players) CG.push(Object.assign({ ch: p.char, tri: triRoom[p.slot], all: been.size, win: W.result && W.result.win ? 1 : 0 }, cgOf(p.slot)));
-  FN.dz.push(...G.vm('__dz').map(R => Object.assign({}, R, { b: null, name: G.BOSSES[R.kind].name })));
+  FN.dz.push(...G.vm('__dz').map(R => Object.assign({}, R, { b: null, cut: R.b.hp <= 0 && R.b.stun > 0 ? 1 : 0, name: G.BOSSES[R.kind].name })));
   { const Q = G.vm('__par'); FN.par[0] += Q[0]; FN.par[1] += Q[1]; }
   { const Q = G.vm('__brk'); for (const k in Q) if (k) FN.brk[k] = (FN.brk[k] || 0) + Q[k]; for (const p of W.players) FN.runs += p.finN || 0; }
   for (const p of W.players) {
@@ -294,7 +294,9 @@ console.log(`隊伍：${TEAM.join('＋')}，${N} 局：通關 ${wins}；平均 $
   { const E = Object.entries(FN.brk).sort((a, b) => b[1] - a[1]), n = E.reduce((a, x) => a + x[1], 0); console.log(`沒打完就斷的串（打架中，每局）：${(n / N).toFixed(1)}（開始過 ${(FN.runs / N).toFixed(0)} 串）${E.map(([k, v]) => ` ${k} ${(v / N).toFixed(1)}`).join('、')}`); }
   if (FN.dz.length) for (const k of [...new Set(FN.dz.map(R => R.name)), '']) { const L = FN.dz.filter(R => !k || R.name === k), n = L.length; if (!n) continue;
     const s = x => L.reduce((a, R) => a + R[x], 0), all = s('c') + s('f') + s('r') || 1, f1 = L.filter(R => R.down.length).map(R => R.down[0]), pc = x => (100 * s(x) / all).toFixed(0);
-    console.log(`王的暈條（${k || '全部'}，${n} 場）：每場倒 ${(L.reduce((a, R) => a + R.down.length, 0) / n).toFixed(1)} 次（${L.map(R => R.down.length).join(' ')}）；第一次平均 ${f1.length ? (f1.reduce((a, b) => a + b, 0) / f1.length).toFixed(0) : '－'} 秒；從牌 ${pc('c')}%、收尾 ${pc('f')}%、右鍵 ${pc('r')}%`); }
+    console.log(`王的暈條（${k || '全部'}，${n} 場）：每場倒 ${(L.reduce((a, R) => a + R.down.length, 0) / n).toFixed(1)} 次（${L.map(R => R.down.length).join(' ')}）；第一次平均 ${f1.length ? (f1.reduce((a, b) => a + b, 0) / f1.length).toFixed(0) : '－'} 秒；從牌 ${pc('c')}%、收尾 ${pc('f')}%、右鍵 ${pc('r')}%`);
+    if (TEAM.length > 1) { const U = L.flatMap(R => R.uni.map(u => ({ u, hp: R.hp }))), D = U.filter(x => x.u.v), avg = f => (D.length ? D.reduce((a, x) => a + f(x), 0) / D.length : 0), one = U.filter(x => x.u.slot && !x.u.v).length;
+      console.log(`雙人合體（${k || '全部'}）：倒 ${U.length} 次，接出 ${D.length}（${(100 * D.length / Math.max(1, U.length)).toFixed(0)}%）、只有一個人的收尾打中 ${one}、都沒有 ${U.length - D.length - one}（其中倒著就被打死 ${L.reduce((a, R) => a + R.cut, 0)} 次）；一次平均 ${avg(x => x.u.v).toFixed(0)}＝王血 ${avg(x => 100 * x.u.v / x.hp).toFixed(1)}%；每場合計王血 ${(D.reduce((a, x) => a + 100 * x.u.v / x.hp, 0) / n).toFixed(1)}%`); } }
   if (FN.par[1]) console.log(`守墓騎士黃的收尾：擋到 ${FN.par[0]}／總共 ${FN.par[1]} 次`);
   const NM = Object.assign({ 無: '沒有串' }, Object.fromEntries(FCOLS.map(k => [k, FT[k].cn + FT[k].name]))), sh = C => Object.entries(C || {}).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${NM[k]} ${n}`).join('、') || '－';
   for (const [ch, D] of Object.entries(FN.dmg)) { const s = FCOLS.reduce((a, k) => a + D[k], 0); console.log(`收尾（${ch}）：佔全部傷害 ${(100 * s / Math.max(1, D.all)).toFixed(1)}%（每局 ${FCOLS.map(k => `${NM[k]} ${(D[k] / N).toFixed(0)}`).join('、')}${D.tox ? `；加的毒照引爆算每局 ${(D.tox / N).toFixed(0)}＝再多 ${(100 * D.tox / Math.max(1, D.all)).toFixed(1)}%` : ''}；出 ${(D.n / N).toFixed(0)} 次、每次平均 ${(s / Math.max(1, D.n)).toFixed(0)}）；最後最長的串 ${FN.len[ch].join(' ')}；主色 全部局：${sh(FN.col.all[ch])}｜贏的局：${sh(FN.col.win[ch])}`); }

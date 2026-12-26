@@ -75,9 +75,9 @@ function hitEnemy(e, base, slot, mods = {}) {
   }
   const str = P && P.str > 0 && !mods.noStr ? P.str : 0;
   const vul = e.vuln > 0 ? S.vuln.mul : 1, open = e.open > 0 ? ENEMIES[e.type].openMul : 1;   // open：巨角甲蟲撞牆殼打開
-  const gap = base > 0 && !mods.shared && !mods.duo ? gapOf(e) : null, crit = gap ? CFG.CRIT.mul : 1;   // 波及（帶電分出去、碎冰）不算「被打到那一下」
+  const gap = base > 0 && !mods.shared && !mods.duo && !mods.unite ? gapOf(e) : null, crit = gap ? CFG.CRIT.mul : 1;   // 波及（帶電分出去、碎冰）不算「被打到那一下」
   const T = ENEMIES[e.type], ball = curled(e), fresh = !!slot && !mods.shared && (!mods.grp || mods.grp !== e.lastGrp);   // fresh：黃的一組、波及不重複算（刺甲蟲反彈）
-  const dmg = mods.duo ? base : (base + str * S.str.per) * vul * open * crit * (ball ? T.curlMul : 1);   // 雙色多的那一記：前一個收尾已經乘過易傷、爆擊了，不再乘一次
+  const dmg = mods.duo || mods.unite ? base : (base + str * S.str.per) * vul * open * crit * (ball ? T.curlMul : 1);   // 雙色多的那一記：前一個收尾已經乘過易傷、爆擊了，不再乘一次（雙人合體也是）
   let lost = dmg;
   if (dmg > 0) {
     const arm0 = e.armor || 0; lost = wearDown(e, dmg, mods.stun || mods.kb || mods.wallStun || mods.breakShield);
@@ -98,7 +98,7 @@ function hitEnemy(e, base, slot, mods = {}) {
     else if (vul > 1 && slot && e.vulnBy && e.vulnBy !== slot && W.stats[e.vulnBy]) W.stats[e.vulnBy].assist += dmg - dmg / vul;
     if (str && !e.dummy && P.strBy && P.strBy !== slot && W.stats[P.strBy]) W.stats[P.strBy].assist += str * S.str.per * vul;
     if (mods.soul) emitFx({ k: 'soul', x: mods.soul.x, y: mods.soul.y, id: e.id, v: Math.round(shown) });
-    else emitFx({ k: 'num', id: e.id, x: Math.round(e.x + rand(-10, 10)), y: Math.round(e.y - e.r), v: Math.round(shown), c: vul > 1 ? '#ffb14a' : '#ffffff', big: mods.heavy || mods.big ? 1 : 0, g: mods.grp ? 1 : 0, cr: gap ? 1 : 0, fin: mods.fin || mods.duo, pop: mods.pop, fl: mods.fin === 'R' || mods.finLast ? 1 : undefined });   // g：黃的一組（畫面合成一個數字、加底線）；fin 哪色的收尾、fl 砸或衝的最後一隻（數字再大一級）
+    else if (!mods.unite) emitFx({ k: 'num', id: e.id, x: Math.round(e.x + rand(-10, 10)), y: Math.round(e.y - e.r), v: Math.round(shown), c: vul > 1 ? '#ffb14a' : '#ffffff', big: mods.heavy || mods.big ? 1 : 0, g: mods.grp ? 1 : 0, cr: gap ? 1 : 0, fin: mods.fin || mods.duo, pop: mods.pop, fl: mods.fin === 'R' || mods.finLast ? 1 : undefined });   // g：黃的一組（畫面合成一個數字、加底線）；fin 哪色的收尾、fl 砸或衝的最後一隻（數字再大一級）
   }
   if (mods.release && !mods.shared && RELEASE[mods.release].has(e)) RELEASE[mods.release].go(e, dmg, slot);
   if (mods.vuln) { e.vuln = Math.max(e.vuln, mods.vuln); e.vulnBy = slot; if (st) st.status.vuln++; }
@@ -134,8 +134,22 @@ function bossDaze(e, v, slot, src) {
   if (e !== W.boss || !(v > 0) || e.dead || e.hp <= 0 || e.stun > 0 || deep(e)) return;
   e.dz += v; if (e.dz < e.dzMax) return;
   const K = CFG.DAZE; Object.assign(e, { dz: 0, dzMax: Math.round(e.dzMax * K.grow), m: null, under: false, cd: BOSSES[e.kind].rest[e.phase - 1] });
-  setStun(e, K.down); W.tele = W.tele.filter(c => c.src != null);
+  e.uni = {}; setStun(e, K.down); W.tele = W.tele.filter(c => c.src != null);
   pushOutOfPillars(e); Object.assign(e, clampTo(fightRoom(), e.x, e.y, e.r)); emitFx({ k: 'bossdown', x: Math.round(e.x), y: Math.round(e.y) });
+}
+// 雙人合體：王倒著的時候，兩個不同的人的收尾都打中 → 兩下加起來再打一次。每倒一次只有一次（e.uni 倒下時換新的）；要在 dazeBy 之後叫，把王打倒的那一下才算得到
+//   v：這一下打了多少。收尾多的那幾段、雙色再砸的不算另一次；傷害照兩個人各自的那份記功
+const UNITE = { unite: 1, shared: 1, noStr: 1, ignoreShield: 1 };
+function finUnite(e, def, slot, v) {
+  const U = e.uni; if (!def.fin || e !== W.boss || !U || U.v || !(e.stun > 0) || e.hp <= 0) return;
+  if (!U.slot) {
+    if (W.players.filter(p => !p.gone).length < 2) return;
+    Object.assign(U, { slot, col: def.fin, dmg: v }); emitFx({ k: 'mark', id: e.id, slot, col: def.fin, t: +e.stun.toFixed(2) }); return;
+  }
+  if (U.slot === slot) return;
+  const k = CFG.DAZE.unite; U.v = Math.max(1, Math.round((U.dmg + v) * k));
+  hitEnemy(e, U.dmg * k, U.slot, UNITE); hitEnemy(e, v * k, slot, UNITE);
+  emitFx({ k: 'unite', id: e.id, x: Math.round(e.x), y: Math.round(e.y), a: U.slot, b: slot, ca: U.col, cb: def.fin, v: U.v });
 }
 const dazeBy = (e, def, slot) => { bossDaze(e, def.dz, slot, def.fin || def.duo ? 'f' : def.kind ? 'r' : 'c'); bossDaze(e, def.dzR, slot, 'r'); };
 // 站得住：有甲、或被骨鈴罩著，暈不了、推不動、拉不動
@@ -658,7 +672,7 @@ const ACT_APPLY = {
       if (def.three && v) finStat(p.slot, 'tri', v); if (def.three && k) finStat(p.slot, 'tritox', all - v);
       if (def.duo && v) finStat(p.slot, 'duo', v); if (def.duo && k) finStat(p.slot, 'duotox', all - v);
       if (def.wallDmg && e === W.boss) slamHit(e, def.wallDmg, 0, p.slot);
-      dazeBy(e, def, p.slot);
+      dazeBy(e, def, p.slot); finUnite(e, def, p.slot, v);
     }
     if (String(m.key).startsWith('rmb')) rmbHitNote(p, m.key, got);
     if (p.redArrow && /^c.*&/.test(m.key)) { const k = p.redArrow; p.redArrow = ''; rmbRed(p, k, nearOf(p, got)); }   // 滾完那一箭打中：帶紅的砸在這裡
