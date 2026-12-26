@@ -17,9 +17,35 @@ function makeBuild(G, mode, color, { mix: mixed, mix2, one, cell, duo, mono, nor
   for (const k of ['deckLap', 'canBuy', 'myObj']) F[k] = G.vm(k);
   const any = L => L[Math.floor(Math.random() * L.length)];
   const top = L => L.reduce((a, b) => (b && (!a || b.v > a.v) ? b : a), null);
+  // ---------- 算過的記起來（只為了快：排出來的牌、分數跟不記一模一樣） ----------
+  //   分數只看：角色、遺物、右鍵升級、左鍵排和右鍵排（種類、特性、級數，不看編號）→ 同樣的排法只算一次（MEMO）
+  //   還沒算過的：fast() 期間把遊戲的 moveDef 等換成會記的，出來就換回去。記的東西分兩種：
+  //     照內容記（整局有效）：一招吃了哪些強化的資料、強化加總；照這一次的排法記（NOW，每次算分清掉）：誰吃到誰、哪些成一串
+  const NAMES = ['moveDef', 'boostsOf', 'boostSum', 'finChains', 'finLinks', 'eatOf'], VC = new Map(), MEMO = new Map(), MOVE = new Map(), SUM = new Map(); let on = 0, NOW = null;
+  const tag = c => (c.k === 'b' ? '+' + c.id + c.lv : c.id + (c.tr && c.tr.length ? '/' + c.tr.join('/') : '')), tags = L => { let s = ''; for (const c of L) s += tag(c) + ' '; return s; };
+  const keep = (M, k, f) => { let v = M.get(k); if (v === undefined) M.set(k, v = f()); return v; };
+  const whoOf = slot => Run.chars[slot] + '|' + ((Run.relics && Run.relics[slot]) || []).join() + '|' + ((Run.ups && Run.ups[slot]) || []).join();
+  const fresh = slot => { NOW = { slot, who: whoOf(slot), eat: null, by: new Map(), chain: new Map(), link: new Map(), bst: new Map(), aa: new Map(), rmb: undefined }; };
+  const swap = G.vm('(f => { ({ ' + NAMES.join(', ') + ' } = f); })'), raws = G.vm('() => ({ ' + NAMES.join(', ') + ' })'); let raw = null;
+  const MINE = {
+    eatOf: (rw, ups) => (NOW && rw === Run.rows[NOW.slot] ? NOW.eat || (NOW.eat = raw.eatOf(rw, ups)) : raw.eatOf(rw, ups)),
+    boostSum: (L, ch) => keep(SUM, (ch || '') + '|' + tags(L), () => raw.boostSum(L, ch)),
+    boostsOf: (slot, u, u2) => (NOW && slot === NOW.slot ? keep(NOW.bst, u2 == null ? u : u + '+' + u2, () => raw.boostsOf(slot, u, u2)) : raw.boostsOf(slot, u, u2)),
+    finChains: L => (NOW ? keep(NOW.chain, L, () => raw.finChains(L)) : raw.finChains(L)),
+    finLinks: L => (NOW ? keep(NOW.link, L, () => raw.finLinks(L)) : raw.finLinks(L)),
+    moveDef(p, key) {
+      if (!NOW || !p || p.slot !== NOW.slot) return raw.moveDef(p, key);
+      if (key === 'rmb') return NOW.rmb === undefined ? (NOW.rmb = raw.moveDef(p, key)) : NOW.rmb;
+      const m = /^c(\d+)([\^*!]*)$/.exec(key); if (!m) return raw.moveDef(p, key);
+      const u = +m[1], c = keep(NOW.by, u, () => V('findCard')(p.slot, u)); if (!c) return raw.moveDef(p, key);
+      const eat = V('eatOf')(Run.rows[p.slot], V('upsOf')(p.slot).length).eat[u] || [], rw = Run.rows[p.slot];
+      return keep(MOVE, (p.char || Run.chars[p.slot]) + '|' + tag(c) + '|' + V('aaSpot')(p.slot, u) + '|' + eat.map(x => tag(rw.left.find(b => b.u === x))).join('') + '|' + m[2], () => raw.moveDef(p, key));
+    },
+  };
+  const fast = f => (...a) => { if (on) return f(...a); raw = raws(); on = 1; VC.clear(); swap(MINE); try { return f(...a); } finally { on = 0; NOW = null; swap(raw); } };
   // ---------- 招式牌＋強化牌 ----------
   //   分數＝左鍵排打一輪的每秒（deckLap，強化照 CFG.BOOST.est 估；單體、打 4 隻各除以開局牌組的，各算一半）＋右鍵每秒（下面 RE 估）× 權重（右鍵流 8 倍）
-  const V = k => G.vm(k), BRE = { again: 0.6, big: 1, quake: 1, pull: 1 / 150, fly: 2, vuln: 0.05, guard: 0.02 };
+  const V = k => { if (!on) return G.vm(k); let f = VC.get(k); if (f === undefined) VC.set(k, f = G.vm(k)); return f; }, BRE = { again: 0.6, big: 1, quake: 1, pull: 1 / 150, fly: 2, vuln: 0.05, guard: 0.02 };
   const isB = c => c.k === 'b', ROWZ = ['left', 'right', 'bag'];
   // 右鍵每秒估值：鏟起照落地（BRE 倍率），其他右鍵＝本身的傷害＋結束那裡炸的（CFG.BOOST.burst）
   function rmbEst(slot) {
@@ -71,10 +97,11 @@ function makeBuild(G, mode, color, { mix: mixed, mix2, one, cell, duo, mono, nor
     const R = L.filter(r => r.n >= 2), ok = R.length === 2 && L.length === 2 && R[0].c !== R[1].c && R.every(r => r.n === 2);
     return ok ? 1 : 0.02 * (1 + new Set(R.map(r => r.c)).size * 3 + new Set(L.map(r => r.c)).size) / (1 + Math.max(0, L.length - 2));
   };
-  function bscore(slot, rows, style) {
-    base(slot);
-    const real = Run.rows[slot]; Run.rows[slot] = rows; V('syncDeck')(slot);
-    try { const lap = F.deckLap(slot, hitsOf); if (normb) return mix(slot, lap) * colMul(slot) * mixMul(slot) * duoMul(slot); const v = mix(slot, lap) + (style === 'rmb' ? 8 : 1) * rmbEst(slot); return feed(slot, v, lap, style) * colMul(slot) * mixMul(slot) * duoMul(slot); } finally { Run.rows[slot] = real; V('syncDeck')(slot); }
+  const bscore = fast((slot, rows, style) => keep(MEMO, slot + style + '|' + whoOf(slot) + '|' + tags(rows.left) + '|' + tags(rows.right), () => scoreNow(slot, rows, style)));
+  function scoreNow(slot, rows, style) {
+    if (!BASE[slot]) { NOW = null; base(slot); }
+    const real = Run.rows[slot]; Run.rows[slot] = rows; V('syncDeck')(slot); fresh(slot);
+    try { const lap = F.deckLap(slot, hitsOf); if (normb) return mix(slot, lap) * colMul(slot) * mixMul(slot) * duoMul(slot); const v = mix(slot, lap) + (style === 'rmb' ? 8 : 1) * rmbEst(slot); return feed(slot, v, lap, style) * colMul(slot) * mixMul(slot) * duoMul(slot); } finally { NOW = null; Run.rows[slot] = real; V('syncDeck')(slot); }
   }
   function bops(rw) {
     const ops = [], all = ROWZ.flatMap(z => rw[z]);
@@ -87,7 +114,8 @@ function makeBuild(G, mode, color, { mix: mixed, mix2, one, cell, duo, mono, nor
     return ops;
   }
   // 排：每次試全部的放法，有變強就照做再重試（最多 12 次）
-  function barrange(slot, style, rw = Run.rows[slot]) {
+  const barrange = fast((slot, style, rw = Run.rows[slot]) => arrange(slot, style, rw));
+  function arrange(slot, style, rw) {
     if (one && oneOf(slot)) {   // 同一招全部排成一整排，只試強化怎麼插
       const all = [...rw.left, ...rw.bag], id = oneOf(slot), L = all.filter(c => !isB(c) && c.id === id), B = r => bops(r).filter(([, op]) => op.z !== 'right' && isB([...r.left, ...r.bag].find(c => c.u === op.u) || {}));
       const inL = V('finGroups')(rw.left).filter(g => g.m.id === id), S = new Set(inL.flatMap(g => [g.m, ...g.b])), more = L.filter(c => !S.has(c));
@@ -130,7 +158,8 @@ function makeBuild(G, mode, color, { mix: mixed, mix2, one, cell, duo, mono, nor
     const top2 = starts.map(r => ({ r, v: bscore(slot, r, style) })).sort((a, b) => b.v - a.v).slice(0, 2);
     return top2.map(x => climb(slot, style, x.r)).reduce((a, b) => (b.v > a.v ? b : a));
   }
-  function climb(slot, style, rw, ops = bops) {
+  const climb = fast((slot, style, rw, ops = bops) => climbNow(slot, style, rw, ops));
+  function climbNow(slot, style, rw, ops) {
     const ups = G.vm('upsOf')(slot).length, after = V('rowsAfter');
     let v = bscore(slot, rw, style);
     for (let pass = 0; pass < 12; pass++) {
