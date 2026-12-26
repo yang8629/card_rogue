@@ -208,11 +208,14 @@ function makeBots(G, opt = {}) {
   const ahead = (e, t) => { const v = vOf(e); return { x: e.x + v.vx * t, y: e.y + v.vy * t, r: e.r }; };
   // 盾擋得住這一刀嗎（把牠轉過來的時間也算進去）
   const shielded = (p, e, n) => e.type === 'shield' && !(e.stun > 0) && !n.pierce && Math.abs(angDiff(e.a, angTo(e, p))) < ENEMIES.shield.arc / 2 + (e.st === 'move' ? ENEMIES.shield.turn : ENEMIES.shield.atkTurn) * n.hitAt;
-  const balled = e => !!ENEMIES[e.type]?.curlMul && !(e.stun > 0) && (e.st === 'wind' || e.st === 'act' || e.st === 'roll');   // 刺甲蟲縮成球：停手等牠張開
+  const balled = e => !!ENEMIES[e.type]?.curlMul && !(e.stun > 0) && (e.st === 'wind' || e.st === 'act' || e.st === 'roll');   // 刺甲蟲縮成球（開始縮就算）
+  // 這個人看到牠縮了：停手等牠張開。看到的時間跟躲招一樣要 react 秒（從開始縮算起）
+  const curlAt = new WeakMap();
+  const ball = (p, e) => { if (!balled(e) || !curlAt.has(e)) return false; const m = mem[p.slot].react, at = curlAt.get(e), k = 'q' + e.id + ':' + at.toFixed(1); if (!m.has(k)) m.set(k, rnd(...react)); return W.t - at >= m.get(k); };
   // 現在出手，打中的那一刻打得到這隻嗎；ext：蓄力先開始蓄，算蓄滿時
   function canHit(p, e, n, far) {
     if (n.only) return true;
-    if (balled(e)) return false;
+    if (ball(p, e)) return false;
     const lead = n.hitAt + (n.hold || 0) + (n.stance ? 0.4 : 0) + (n.lob ? n.fly : 0), v = vOf(e), d0 = dist(e, p);
     if (Math.hypot(v.vx, v.vy) > 300) return false;   // 正在衝的：打到的時候早就不在那裡了
     if (n.hold && d0 - e.r > n.reach + 40) return false;
@@ -232,7 +235,7 @@ function makeBots(G, opt = {}) {
       if (shielded(p, e, n)) v += 120;
       if (e.type === 'lich' && e.st === 'wind') v -= 300;
       if (e.type === 'bell') v -= 150;   // 骨鈴祭司先打
-      if (balled(e)) v += 250;
+      if (ball(p, e)) v += 250;
       if (e.id === b.tgt) v -= 40;
       if (v < bv) { bv = v; best = e; }
     }
@@ -336,6 +339,7 @@ function makeBots(G, opt = {}) {
   let velT = -1;
   function track(dt) {   // 怪走多快（預測打中那一刻在哪）
     if (velT === W.t) return; velT = W.t;
+    for (const e of G.allEnemies()) if (!balled(e)) curlAt.delete(e); else if (!curlAt.has(e)) curlAt.set(e, W.t - (e.st === 'wind' ? e.t : 0));
     for (const e of G.allEnemies()) { const v = vel.get(e); if (!v) { vel.set(e, { x: e.x, y: e.y, vx: 0, vy: 0 }); continue; } const dx = e.x - v.x, dy = e.y - v.y; if (Math.hypot(dx, dy) > 40) { v.vx = v.vy = 0; } else { v.vx += (dx / dt - v.vx) * 0.2; v.vy += (dy / dt - v.vy) * 0.2; } v.x = e.x; v.y = e.y; }
   }
   return function step(p, dt) {
@@ -349,7 +353,7 @@ function makeBots(G, opt = {}) {
     b.wait = p.cd <= 0 && !p.recast && es.length ? b.wait + dt : 0;
     const t = pickTarget(p, b, es, n, far), holding = p.recast && p.recast.scoop && es.find(e => e.id === p.recast.scoop), pinned = holding && holding.held && holding.held.pin;
     // 這一刀朝誰：目標打得到就打牠；打不到就看有沒有別隻打得到
-    const hitT = holding ? t || holding : t && canHit(p, t, n, far) ? t : es.filter(e => canHit(p, e, n, far)).sort((x, y) => dist(x, p) - dist(y, p))[0] || null;
+    const hitT = holding && !ball(p, holding) ? (t && !ball(p, t) ? t : holding) : t && canHit(p, t, n, far) ? t : es.filter(e => canHit(p, e, n, far)).sort((x, y) => dist(x, p) - dist(y, p))[0] || null;
     const face = hitT || t;
     if (face) {
       const q = n.lob ? ahead(face, n.hitAt + n.fly) : ahead(face, n.hitAt * 0.8);
@@ -427,9 +431,10 @@ function makeBots(G, opt = {}) {
     const openR = p.dashT <= 0 && (p.cd <= 0 || p.recast) && ((!p.act || (p.act.kind === 'card' && p.act.t >= (p.act.cancel || 0) && !p.hitStop)) || (F.breathing(p) && (b.wait > 1 || P.walk.r >= 3 || p.recast)));
     if (b.hold && W.t < b.hold.t) { inp.aim = b.hold.a; inp.ax = b.hold.x; inp.ay = b.hold.y; }
     if (openR && es.length) {
-      const c = { p, b, es, L: P.L, inv, R0, wait: b.wait, walk: P.walk, aim: inp.aim,
+      const hit = es.filter(e => !ball(p, e));   // 右鍵也不打縮著的
+      const c = { p, b, es: hit, L: P.L, inv, R0, wait: b.wait, walk: P.walk, aim: inp.aim,
         end: (a, d, dur) => { trace(p, a, v, v, 0, { t: dur, v: d / dur, after: 0 }); return risk(P.L, Math.max(inv, dur + 0.1)).r; },
-        near: r => es.filter(e => !e.held && dist(e, p) - e.r - p.r <= r - 3).sort((x, y) => dist(x, p) - x.r - dist(y, p) + y.r)[0] };
+        near: r => hit.filter(e => !e.held && dist(e, p) - e.r - p.r <= r - 3).sort((x, y) => dist(x, p) - x.r - dist(y, p) + y.r)[0] };
       const m = RMB[p.char](c);
       if (m) {
         inp.rmb = true; inp.lmb = !!charging; inp.aim = m.a; inp.ax = p.x + Math.cos(m.a) * m.d; inp.ay = p.y + Math.sin(m.a) * m.d;
@@ -446,7 +451,7 @@ function makeBots(G, opt = {}) {
       inp.lmb = !(near && p.dashT <= 0 && ((P.walk.r >= 3 && p.act.t > p.act.dur * 0.4) || dist(p, ahead(t, n.hitAt + 0.25)) > n.reach + t.r - 6));
     } else {
       b.late = es.length && !hitT && !b.flank && t && dist(t, p) < 320 ? (b.late || 0) + dt : 0;
-      inp.lmb = P.ok && !!es.length && (!!hitT || (far && b.late > 1.5));   // 遠程走不近（牌的順序是固定的）：空揮過牌，不要卡在那張
+      inp.lmb = P.ok && !!es.length && (!!hitT || (far && b.late > 1.5 && !(t && ball(p, t))));   // 遠程走不近（牌的順序是固定的）：空揮過牌，不要卡在那張
     }
     // 掘墓人：下一下就是掄擊、砸地而且鏟得了，先貼上去鏟起來再打
     if (inp.lmb && !p.act && p.char === 'digger' && p.cd <= 0 && !p.recast && b.wait < 2.5 && t && dist(t, p) < 200 && (special(p) || { t: 1 }).t === 0) inp.lmb = false;

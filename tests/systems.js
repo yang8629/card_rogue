@@ -593,13 +593,17 @@ function eliteRoom(team = ['blade']) {
     const [d, kd] = mk('lich', 'bones'); V('hitEnemy')(d, 99999, 1, {}); const at = d.hp;
     ok('屍巫：叫的骷髏兵被打死，牠扣 2%（先扣甲、算進打斷）；孵化母蟲沒有；屍巫死了一起死的不再扣', k.dead && e.armor === 0 && Math.abs(lost - need) < 0.01 && Math.abs(tk - need) < 0.01 && b.hp === hb && b.armor === 30 && kd.dead && d.hp === at, [need, lost, tk].map(v => v.toFixed(1)).join(' '));
     ok('屍巫連著骷髏兵：發 soul（死在哪、扣多少），不再跳一般數字、不閃白', souls.length === 1 && souls[0].id === e.id && souls[0].v === Math.round(need) && souls[0].x === Math.round(k.x) && !nums.length && !(e.flash > 0), JSON.stringify(souls)); }
-  { // 三隻精英照人數：孵化母蟲生的跟單人一樣多血、刺甲蟲和牠自己兩人以上 ×0.7（縮球門檻照新的最大血）、屍巫的 2% 除以人數；一般小怪照 HP_MOB
+  { // 精英房幾個人都只有一隻精英、經驗給全份；小怪照人數變多
+    const L = [1, 2, 3, 4].map(n => { const { G, W } = start(Array(n).fill('blade')); goto(G, 'elite'); let most = 0, xp = 0; for (let i = 0; i < 600; i++) { G.worldUpdate(1 / 60); for (const p of W.players) p.hp = p.maxhp; const L = W.enemies.filter(e => G.ENEMIES[e.type].elite); most = Math.max(most, L.length + W.pending.filter(q => G.ENEMIES[q.type].elite).length); if (L[0]) xp = L[0].xp / G.ENEMIES[L[0].type].cost; }
+      return [most, xp, G.vm('roomQueue')({ list: [['mite', 4]] }).length]; }), C = loadGame().CFG.WAVES.count;
+    ok('精英房：1～4 人都只有一隻精英、經驗全份；小怪照人數', L.every((x, i) => x[0] === 1 && x[1] === 1 && x[2] === Math.round(4 * C[i])), JSON.stringify(L)); }
+  { // 照人數：孵化母蟲生的跟單人一樣多血；精英照 HP_N、一般小怪照 HP_MOB；屍巫的 2% 不照人數
     const N = [1, 2, 3, 4].map(n => { const S = start(Array(n).fill('blade')), { G, W } = S, V = G.vm; goto(G, 'elite').depth = 3; step(G, 0.1); W.enemies = []; W.pending = [];
       const mk = t => spawnAt(G, t, 500, 500), b = mk('brood'), l = mk('lich'), s = mk('spike'), kid = t => V('spawnMinion')(t, 600, 500, b).maxhp; l.armor = 0; const h = l.hp, k = V('spawnMinion')('bones', 700, 500, l); k.spawnT = 0; V('hitEnemy')(k, 9999, 1, {});
       return { egg: kid('egg'), mite: kid('mite'), free: mk('mite').maxhp, spike: s.maxhp, brood: b.maxhp, kin: +(100 * (h - l.hp) / l.maxhp).toFixed(2), bones: k.maxhp }; }), L0 = loadGame(), H = L0.CFG.HP_N, HM = L0.CFG.HP_MOB, E = L0.ENEMIES, near = (a, b) => Math.abs(a - b) <= 2, all = f => N.every((x, i) => f(x, i, H[i]));
-    ok('孵化母蟲生的蛋、屍蟲血不照人數；母蟲自己和一般屍蟲照人數', all((x, i, h) => x.egg === N[0].egg && x.mite === N[0].mite && near(x.brood, N[0].brood * h * (i ? E.brood.hpTeam : 1)) && near(x.free, N[0].free * HM[i])) && N[0].mite === N[0].free, JSON.stringify(N.map(x => [x.egg, x.mite, x.free])));
-    ok('刺甲蟲、孵化母蟲：兩人以上血再 ×0.7，單人不變', E.spike.hpTeam === 0.7 && E.brood.hpTeam === 0.7 && all((x, i, h) => near(x.spike, N[0].spike * h * (i ? 0.7 : 1))) && near(N[0].spike / N[0].brood * E.brood.hp, E.spike.hp), N.map(x => x.spike).join());
-    ok('屍巫：骷髏兵死掉扣的 2% 除以人數', all((x, i) => Math.abs(x.kin - 2 / (i + 1)) < 0.02 && x.bones === N[0].bones), N.map(x => x.kin).join()); }
+    ok('孵化母蟲生的蛋、屍蟲血不照人數；母蟲自己和一般屍蟲照人數', all((x, i, h) => x.egg === N[0].egg && x.mite === N[0].mite && near(x.brood, N[0].brood * h) && near(x.free, N[0].free * HM[i])) && N[0].mite === N[0].free, JSON.stringify(N.map(x => [x.egg, x.mite, x.free])));
+    ok('刺甲蟲、孵化母蟲：血跟別的精英一樣照人數（HP_N）', all((x, i, h) => near(x.spike, N[0].spike * h) && near(x.brood, N[0].brood * h)) && near(N[0].spike / N[0].brood * E.brood.hp, E.spike.hp), N.map(x => [x.spike, x.brood]).join(' '));
+    ok('屍巫：骷髏兵死掉扣 2%（幾個人都一樣）', all((x, i) => Math.abs(x.kin - 2) < 0.02 && x.bones === N[0].bones), N.map(x => x.kin).join()); }
   // 瞬移
   const T = eliteRoom(), p = T.W.players[0]; T.put(p, 1100, 500); p.inv = 99;
   const l = spawnAt(T.G, 'lich', 500, 500); l.spawnT = 0; const x0 = l.x, y0 = l.y; T.run(4);

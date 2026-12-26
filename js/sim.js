@@ -372,7 +372,7 @@ function rmbSmash(p, R0, e, P, other, wall, a, pin) {
 // 叫出來的被打死，叫的那隻扣血（ENEMIES 的 kinHurt ÷ 人數）：當成一般打中（先扣甲、算進打斷、跳數字），不算誰打的；叫的那隻自己死了、一起死的不算
 function kinHurt(e) {
   const m = e.from && enemyById(e.from), k = m && ENEMIES[m.type] && ENEMIES[m.type].kinHurt;
-  if (k && !m.dead) hitEnemy(m, (m.maxhp + (m.arm0 || 0)) * k / W.players.length, 0, Object.assign({ soul: { x: Math.round(e.x), y: Math.round(e.y) } }, SPLASH));
+  if (k && !m.dead) hitEnemy(m, (m.maxhp + (m.arm0 || 0)) * k, 0, Object.assign({ soul: { x: Math.round(e.x), y: Math.round(e.y) } }, SPLASH));
 }
 // boom：爆屍自己炸掉的（畫面不放一般死亡的白煙）
 function checkDeath(e, boom) {
