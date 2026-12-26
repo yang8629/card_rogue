@@ -48,7 +48,7 @@ const CFG = {
   ACID: { every: 0.5 },   // 地上的酸每幾秒痛一次
   FIRM: { keep: 3, kb: 0.25, min: 0.2, show: 100 },
   REVIVE: { r: 70, time: 2.2, hp: 0.4, inv: 1.5 },
-  HP_N: [1, 1.5, 3, 4],              // 精英的血照全隊人數乘幾倍（1～4 人；王的在 BOSSES 的 hp）。三、四人會互相救，跳得比較多
+  HP_N: [1, 2, 4, 6],                // 精英的血照全隊人數乘幾倍（1～4 人；王的在 BOSSES 的 hp）。三、四人會互相救，跳得比較多
   HP_MOB: [1, 1.3, 2.4, 3.5],        // 小怪的血照全隊人數乘幾倍：隻數（WAVES.count）已經照人數變多，兩個會乘在一起，所以比精英低
   // 房間裡的蟲：點數 budget＋budgetPer×深度，人越多隻數越多（照人數查 count，乘在隻數上）；場上最多 field 隻（照人數查），少於就每 gap／人數 秒補一隻（每個人身邊一直有怪）
   WAVES: { hp: 2, count: [1, 2.5, 4, 4.5], budget: 6, budgetPer: 2.2, field: [5, 10, 15, 17], gap: 0.4, hpPerDepth: 0.12 },

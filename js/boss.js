@@ -136,7 +136,7 @@ const BOSSES = {
   },
   // 第 2 層：鑽地巨蟲（鑽到地下看不見時打不到）
   worm: {
-    name: '鑽地巨蟲', col: '#ffb14a', hp: [4550, 10000, 18000, 27500], r: 44, speed: 125, phase2: 0.5, phase3: 0.3, rest: [1.0, 0.7, 0.49], touch: 7,
+    name: '鑽地巨蟲', col: '#ffb14a', hp: [4550, 10000, 21000, 34000], r: 44, speed: 125, phase2: 0.5, phase3: 0.3, rest: [1.0, 0.7, 0.49], touch: 7,
     link: { burrow: 'slam', spikes: 'ring', ring: 'burrow', slam: 'spikes', brood: 'spikes' },
     intro: '牠鑽到地下時打不到：看地上的紅圈躲開，牠鑽出來後有破綻', p2: '新招式：連鑽兩次、生爆屍；酸液變三圈', p3: '兩招連著出，休息更短',
     moves: {
