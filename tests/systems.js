@@ -860,24 +860,24 @@ function eliteRoom(team = ['blade']) {
     const b = W.boss; b.cd = 99; b.m = null; Object.assign(b, here(G, 800, 480)); W.tele = []; W.eb = [];
     S.run = (id, sec, phase = 1) => { b.phase = phase; W.tele = []; W.eb = []; b.m = Object.assign({ id }, G.BOSSES[b.kind].moves[id].start(b, W.players[0])); const m = b.m, tele = []; for (let i = 0; i < sec * 60 && b.m; i++) { step(G, 1 / 60); for (const c of W.tele) if (!tele.includes(c)) tele.push(c); } b.m = null; b.cd = 99; return { m, tele }; };
     return S; };
-  // 雙人合體：王倒著、兩個不同的人的收尾都打中 → 加起來再打一次
+  // 爆殼：王倒著、兩個不同的人的收尾都打中 → 加起來再打一次
   { const mk = (n, sum = [100, 60]) => { const S = boss(n), { G, W, Run } = S, b = W.boss, ev = []; Object.assign(b, { hp: 1e6, maxhp: 1e6 }); W.onFx = e => ev.push(e); let id = 0;
       W.players.forEach((p, i) => { const L = (i % 2 ? ['pounce', 'parry', 'knife'] : ['zap', 'storm']).slice(0, 3).map(x => G.makeCard(x)); Run.rows[p.slot].left = L; Run.rows[p.slot].right = []; G.vm('syncDeck')(p.slot); p.u = L[L.length - 1].u; });
-      const fin = (i, o = '') => { const p = W.players[i]; p.finS = Object.assign(p.finS || {}, { [++id]: { sum: sum[i % 2] } }); Object.assign(p, { x: b.x - 60, y: b.y }); const h = b.hp; G.vm('applyAct')(p, { k: 'hit', key: `f${p.u}@${id}${o}`, ids: [b.id], a: 0 }); return h - b.hp; };
+      const fin = (i, o = '') => { const p = W.players[i]; p.finS = Object.assign(p.finS || {}, { [++id]: { sum: sum[i % 2] } }); Object.assign(p, { x: b.x + (i % 2 ? 60 : -60), y: b.y }); const h = b.hp; G.vm('applyAct')(p, { k: 'hit', key: `f${p.u}@${id}${o}`, ids: [b.id], a: i % 2 ? Math.PI : 0 }); return h - b.hp; };
       const down = () => { b.stun = 0; G.vm('bossDaze')(b, b.dzMax, 1, 'c'); }, n1 = k => ev.filter(e => e.k === k);
       return { S, G, W, b, ev, fin, down, n: n1 }; };
     { const T = mk(2), { G, W, b } = T; const z = [T.fin(0), T.fin(1)]; T.down(); b.stun = 1.2; const one = T.fin(0), same = T.fin(0), m = T.n('mark'), dmg0 = [1, 2].map(s => W.stats[s].dmg); T.ev.length = 0; const two = T.fin(1), u = T.n('unite'), num = T.n('num').length, add = [1, 2].map((s, i) => W.stats[s].dmg - dmg0[i]), q = two - (two - one) / 2, more = T.fin(0) + T.fin(1), base = z[1] * G.CFG.CRIT.mul;
-      ok('雙人合體：第一個人的收尾留記號（剩幾秒），同一個人再打一次不算', m.length === 1 && m[0].id === b.id && m[0].slot === 1 && m[0].col === 'R' && m[0].t === 1.2 && Math.abs(one - same) < 1e-6 && !!q, JSON.stringify(m));
-      ok('雙人合體：第二個人打中 → 兩下加起來再打一次（不再乘破綻），事件寫誰、哪一色、多少，不另外發數字', u.length === 1 && Math.abs(two - (base + one + base)) < 1e-6 && u[0].a === 1 && u[0].b === 2 && u[0].ca === 'R' && u[0].cb === 'B' && u[0].v === Math.round(one + base) && u[0].id === b.id && num === 1, JSON.stringify({ u, two, one, base, num }));
-      ok('雙人合體：傷害照兩個人各自那份記功', Math.abs(add[0] - one) < 1e-6 && Math.abs(add[1] - 2 * base) < 1e-6, add.join());
-      ok('雙人合體：王每倒一次只出一次，下次倒又能出', T.n('unite').length === 1 && T.n('mark').length === 0 && Math.abs(more - one - base) < 1e-6 && (() => { T.down(); T.fin(1); T.fin(0); const L = T.n('unite'); return L.length === 2 && L[1].a === 2 && L[1].b === 1; })());
-      T.down(); T.fin(0); b.stun = 0; T.fin(1); T.ev.length = 0; T.down(); T.fin(1); ok('雙人合體：王爬起來就沒了，記號不留到下一次倒下', T.n('unite').length === 0 && T.n('mark')[0].slot === 2); }
-    { const T = mk(2); T.b.dz = T.b.dzMax - 1; T.fin(0); const m = T.n('mark').length, d = T.b.stun === T.G.CFG.DAZE.down; T.fin(1); ok('雙人合體：把王打倒的那一下是收尾，也算第一個', d && m === 1 && T.n('unite').length === 1); }
-    { const T = mk(1); T.down(); T.fin(0); T.fin(0); ok('雙人合體：一個人玩沒有記號', !T.n('mark').length && !T.n('unite').length); }
-    { const T = mk(3); T.down(); T.fin(2); T.fin(1); T.fin(0); const u = T.n('unite'); ok('雙人合體：三個人也是前兩個就出、只出一次', u.length === 1 && u[0].a === 3 && u[0].b === 2, JSON.stringify(u)); }
+      ok('爆殼：第一個人的收尾留記號（剩幾秒），同一個人再打一次不算', m.length === 1 && m[0].id === b.id && m[0].slot === 1 && m[0].col === 'R' && m[0].t === 1.2 && m[0].x === -b.r && m[0].y === 0 && Math.abs(one - same) < 1e-6 && !!q, JSON.stringify(m));
+      ok('爆殼：第二個人打中 → 兩下加起來再打一次（不再乘破綻），事件寫誰、哪一色、多少、打在王的哪一邊，不另外發數字', u.length === 1 && Math.abs(two - (base + one + base)) < 1e-6 && u[0].a === 1 && u[0].b === 2 && u[0].ca === 'R' && u[0].cb === 'B' && u[0].v === Math.round(one + base) && u[0].id === b.id && u[0].x === b.r && u[0].y === 0 && u[0].bx === Math.round(b.x) && num === 1, JSON.stringify({ u, two, one, base, num }));
+      ok('爆殼：傷害照兩個人各自那份記功', Math.abs(add[0] - one) < 1e-6 && Math.abs(add[1] - 2 * base) < 1e-6, add.join());
+      ok('爆殼：王每倒一次只出一次，下次倒又能出', T.n('unite').length === 1 && T.n('mark').length === 0 && Math.abs(more - one - base) < 1e-6 && (() => { T.down(); T.fin(1); T.fin(0); const L = T.n('unite'); return L.length === 2 && L[1].a === 2 && L[1].b === 1; })());
+      T.down(); T.fin(0); b.stun = 0; T.fin(1); T.ev.length = 0; T.down(); T.fin(1); ok('爆殼：王爬起來就沒了，記號不留到下一次倒下', T.n('unite').length === 0 && T.n('mark')[0].slot === 2); }
+    { const T = mk(2); T.b.dz = T.b.dzMax - 1; T.fin(0); const m = T.n('mark').length, d = T.b.stun === T.G.CFG.DAZE.down; T.fin(1); ok('爆殼：把王打倒的那一下是收尾，也算第一個', d && m === 1 && T.n('unite').length === 1); }
+    { const T = mk(1); T.down(); T.fin(0); T.fin(0); ok('爆殼：一個人玩沒有記號', !T.n('mark').length && !T.n('unite').length); }
+    { const T = mk(3); T.down(); T.fin(2); T.fin(1); T.fin(0); const u = T.n('unite'); ok('爆殼：三個人也是前兩個就出、只出一次', u.length === 1 && u[0].a === 3 && u[0].b === 2, JSON.stringify(u)); }
     { const T = mk(2), { G, W } = T, p = W.players[0]; T.down(); const e = spawnAt(G, 'mite', 700, 480); Object.assign(e, { hp: 1e5, maxhp: 1e5, spawnT: 0, stun: 2 }); W.players.forEach((q, i) => { q.finS = { 1: { sum: 50 } }; Object.assign(q, { x: e.x - 30, y: e.y }); G.vm('applyAct')(q, { k: 'hit', key: `f${q.u}@1`, ids: [e.id], a: 0 }); });
-      const L = G.vm('findCard')(p.slot, p.u); Object.assign(p, { x: T.b.x - 60, y: T.b.y }); G.vm('applyAct')(p, { k: 'hit', key: `c${L.u}`, ids: [T.b.id], a: 0 }); ok('雙人合體：打小怪、一般的牌打王都不留記號', e.hp < 1e5 && T.b.hp < 1e6 && !T.n('mark').length && !T.n('unite').length); }
-    { const T = mk(2); T.down(); T.fin(0); T.b.hp = 100; T.fin(1); step(T.G, 0.2); ok('雙人合體：可以靠合體打死王', T.n('unite').length === 1 && !(T.W.boss && T.W.boss.hp > 0)); } }
+      const L = G.vm('findCard')(p.slot, p.u); Object.assign(p, { x: T.b.x - 60, y: T.b.y }); G.vm('applyAct')(p, { k: 'hit', key: `c${L.u}`, ids: [T.b.id], a: 0 }); ok('爆殼：打小怪、一般的牌打王都不留記號', e.hp < 1e5 && T.b.hp < 1e6 && !T.n('mark').length && !T.n('unite').length); }
+    { const T = mk(2); T.down(); T.fin(0); T.b.hp = 100; T.fin(1); step(T.G, 0.2); ok('爆殼：可以靠爆殼打死王', T.n('unite').length === 1 && !(T.W.boss && T.W.boss.hp > 0)); } }
   { const S = boss(1), { G, Run } = S, p = S.W.players[0], M = G.CFG.HIT.mul, hit = (by, fl) => { Run.floor = fl; Object.assign(p, { inv: 0, dInv: 0, armor: 0, hp: 9999, maxhp: 9999 }); G.vm('hurtPlayer')(p, 100, null, by); return +((9999 - p.hp) / 100).toFixed(3); };
     const got = [0, 1].map(fl => ['mother', 'worm', 'mite', 'horn'].map(k => hit(k, fl))), want = [[M.mother, M.worm, 1, 1], [M.mother, M.worm, M.foe2, M.elite2]];
     ok('打人的倍率：兩隻王每層都乘；小怪、精英只有第 2 層乘', JSON.stringify(got) === JSON.stringify(want) && M.mother > 1 && M.foe2 > 1, JSON.stringify(got)); }
