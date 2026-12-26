@@ -10,14 +10,14 @@ const cfChop = back => (anim, def) => {
 };
 // 往內收的一道：先一條細線亮在外緣，打中後整道帶著尖齒往自己收，後面留拖痕（扇形、一圈同一套）
 function cfHook(ctx, x, y, anim, def, ramp, id) {
-  const { k, late } = cfHit(anim, def), G = 1 / CFG.VIEW.worldPx, R1 = def.range, all = def.arc >= 6, A = Math.min(TAU, def.arc), n = Math.max(3, Math.round(A * R1 / 46)), u = clamp(late / 0.2, 0, 1), f = clamp((late - 0.12) / 0.16, 0, 1), dir = anim.dir || 1; if (f >= 1) return;
+  const { k, late } = cfHit(anim, def), G = 1 / CFG.VIEW.worldPx, R1 = def.range, all = def.arc >= 6, A = Math.min(TAU, def.arc), n = Math.max(3, Math.round(A * R1 / 46)), u = clamp(late / 0.2, 0, 1), f = clamp((late - 0.12) / 0.16, 0, 1), dir = anim.dir || 1, dim = all ? 0.62 : 1; if (f >= 1) return;   // dim：一圈的壓暗，不比收尾亮
   const r0 = lerp(R1, R1 * 0.34, u * u * (3 - 2 * u)), th = (late > 0 ? 7 : 3) * G;
   pxFx(ctx, x, y, R1 + 2, R1 + 2, ramp, (dx, dy) => {
     const r = rad(dx, dy); if (r > R1) return 0; let q = mod(Math.atan2(dy, dx) - anim.a + A / 2, TAU) / A; if (q > 1) return 0; if (dir < 0) q = 1 - q;
     if (late <= 0) return q > k ? 0 : R1 - r < th ? 0.35 + 0.6 * q / Math.max(k, 0.01) : 0;
     const s = q * n, c = Math.abs(s - Math.floor(s) - 0.5) * 2, edge = all ? 1 : Math.min(1, Math.min(q, 1 - q) * 8);   // c 0＝齒尖正中、1＝兩齒中間
     const tooth = r0 - (1 - c) * 20 * G * edge, b = r - tooth;   // 齒尖朝自己
-    if (b >= 0 && r < r0 + th * edge) return (1.05 - 0.5 * b / (r0 + th - tooth)) * (1 - f);
+    if (b >= 0 && r < r0 + th * edge) return (1.05 - 0.5 * b / (r0 + th - tooth)) * (1 - f) * dim;
     if (r > r0 && c < 0.16) return 0.55 * (1 - (r - r0) / Math.max(1, R1 - r0)) * (1 - f) + 0.12;   // 每一齒後面一條拖痕
     return R1 - r < G * 1.2 ? 0.5 * (1 - f) : 0;   // 打得到的邊留一條淡的
   }, { k: id, r0: Math.max(0, R1 * 0.34 - 22 * G) });
@@ -59,8 +59,8 @@ const CARD_LOOK = {
       const on = clamp((t - hit * 0.75) / (hit * 0.25), 0, 1), f = clamp((t - hit - 0.08) / 0.24, 0, 1); if (f >= 1) return; const o = ground ? e0 : e, H = x0 + (L - x0) * on, w = (ground ? W1 : W1 * 0.62) * (1 - f * 0.85), m = (x0 + L) / 2;
       pxFx(ctx, o.x, o.y, Math.abs(c) * m + W1 + 4, Math.abs(s) * m + W1 + 4, 'light', (dx, dy) => {
         const u = dx * c + dy * s + m, v = Math.abs(-dx * s + dy * c); if (u < x0 - w * 0.3 || u > H || v > w) return 0; const q = v / w, end = Math.min(1, (H - u) / 10, (u - x0 + w * 0.3) / 12); if (q > 0.55 + 0.45 * end) return 0;
-        if (ground) return (v > w - 1.6 ? 0.6 : 0.24 + 0.1 * noise2(u / 16 - t * 9, v / 5, 2)) * (1 - f);   // 地上：打得到的寬
-        return (q < 0.34 ? 1.1 : q < 0.6 ? 0.82 : 0.5 * (1.4 - q) + 0.18 * noise2(u / 22 - t * 14, v / 3, 1)) * (1 - 0.5 * f);
+        if (ground) return (v > w - 1.6 ? 0.55 : 0.12 + 0.1 * noise2(u / 16 - t * 9, v / 5, 2)) * (1 - f);   // 地上：打得到的寬
+        return (q < 0.2 ? 0.85 : q < 0.5 ? 0.5 : 0.3 * (1.4 - q) + 0.18 * noise2(u / 22 - t * 14, v / 3, 1)) * (1 - 0.5 * f);
       }, { ox: c * m, oy: s * m, k: id + (ground ? 'g' : 'b') + j });
       if (!ground) for (let i = 0; i < 9; i++) { const z = t - hit - i * 0.015; if (z < 0 || z > 0.3) continue; cfMote(ctx, e.x + c * (x0 + (L - x0) * (i + 0.5) / 9) - s * W1 * (hash2(i, 1, 4) - 0.5) * 1.4, e.y + s * (x0 + (L - x0) * (i + 0.5) / 9) + c * W1 * (hash2(i, 1, 4) - 0.5) * 1.4, z); }
     }); ctx.globalAlpha = 1;
@@ -75,7 +75,7 @@ const CARD_LOOK = {
   dent: { pose: cfChop(0.3), draw(ctx, e, e0, anim, def, ground, K) {
     if (!ground) return; bluntCircle(ctx, e0, anim, def, K || BLUNT.shield); const late = anim.t - (def.hitAt || 0), f = clamp((late - 0.14) / 0.24, 0, 1); if (late < 0 || f >= 1) return;
     const c = shapeCenter(e0, def, anim.a), G = 1 / CFG.VIEW.worldPx, H = def.range * 0.78, W2 = H * 0.6, big = 1 + 0.25 * clamp(1 - late / 0.06, 0, 1);
-    pxFx(ctx, c.x, c.y, W2 * 1.4, H * 1.4, 'guardline', (dx, dy) => { const y = dy / H / big, x = Math.abs(dx) / W2 / big, w = y < 0.1 ? 1 - 0.06 * (1 - Math.abs(y + 0.4)) : 1 - ((y - 0.1) / 0.9) ** 2; if (y < -0.9 || y > 1 || x > w) return 0; const b = Math.min((w - x) * W2, (y + 0.9) * H, (1 - y) * H); return (b < 3 * G ? 1 : x * W2 < 2 * G || Math.abs(y + 0.25) * H < 1.4 * G / CFG.VIEW.tilt ? 0.8 : 0.42) * (1 - f); }, { k: anim.px + 'd' });
+    pxFx(ctx, c.x, c.y, W2 * 1.4, H * 1.4, 'guardline', (dx, dy) => { const y = dy / H / big, x = Math.abs(dx) / W2 / big, w = y < 0.1 ? 1 - 0.06 * (1 - Math.abs(y + 0.4)) : 1 - ((y - 0.1) / 0.9) ** 2; if (y < -0.9 || y > 1 || x > w) return 0; const b = Math.min((w - x) * W2, (y + 0.9) * H, (1 - y) * H); return (b < 2.4 * G ? 0.5 : x * W2 < 2 * G || Math.abs(y + 0.25) * H < 1.4 * G / CFG.VIEW.tilt ? 0.8 : 0.42) * (1 - f); }, { k: anim.px + 'd' });
   } },
 };
 // 一根石刺（站著的）：k 冒出幾成、h 高幾格、lean 往哪邊斜、v 深淺

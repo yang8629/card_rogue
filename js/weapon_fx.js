@@ -5,10 +5,10 @@
 
 const WPN = {
   key: (p, def) => (!p || !def || def.fin || def.quake || def.duo ? null : def.look === 'blade' ? 'dagger' : def.look || (HERO_LOOK[p.char] || {}).weapon || null),
-  elem: def => (def.poison ? 'poison' : def.chill ? 'chill' : def.shock ? 'shock' : def.vuln ? 'vuln' : def.weak ? 'weak' : null),
+  elem: def => (def.release ? def.release : def.poison ? 'poison' : def.chill ? 'chill' : def.shock ? 'shock' : def.vuln ? 'vuln' : def.weak ? 'weak' : null),
   // 這一招的揮法；沒有＝照舊（箭只管射出去的直線；弓、瓶子的扇形和一圈也算）
-  swing(p, def) { const k = this.key(p, def); if (!k) return null; if (def.shot) return def.pic ? null : WPN_ARROW; return def.arc && !(SHAPE_DRAW[def.shape] || {}).thrust ? WPN_SWING[k] || null : null; },
-  ramp: def => rampOf(def),
+  swing(p, def) { const k = this.key(p, def); if (!k) return null; if (def.shot) return def.pic ? null : WPN_ARROW; if (def.width && !def.arc) return (SHAPE_DRAW[def.shape] || {}).thrust ? WPN_LINE[k] || null : null; if (def.reach && !def.arc) return WPN_CIRCLE[k] || null; return def.arc && !(SHAPE_DRAW[def.shape] || {}).thrust ? WPN_SWING[k] || null : null; },
+  ramp: def => def.release || rampOf(def),   // 放掉電、毒、冰的牌也用那個屬性的色
   // 掃到哪：q 0 尾巴 → 1 頭（武器現在的位置）；回傳給 pxFx 用的取角度函式
   arc(anim, def, out = 0.16) {
     const s = swingInfo(anim, def), end = (def.hitAt || 0) + 0.03, span = s.cur - s.start, A = Math.min(TAU, Math.abs(span)), d = span < 0 ? -1 : 1, all = Math.min(TAU, def.arc);
@@ -88,16 +88,55 @@ const WPN_SWING = {
   bow(...a) { WPN_SWING.cloud(...a); },
   cloud(ctx, e, e0, anim, def, id) { const { k, f } = bluntT(anim, def, 0.3); if (k > 0 && f < 1) (def.chill ? iceRing : mistRing)(ctx, e0.x, e0.y, def.range, 0.3 + 0.7 * k, f, id, WPN.seed(anim), WPN.ramp(def)); },
 };
-// 冰的一圈：一根一根朝外的冰尖＋打得到的邊（踏霜）；g 長到幾成、f 散掉幾成
+// 冰的一圈：一根一根朝外的冰尖＋打得到的邊（踏霜、冰雨、碎冰共用）；g 長到幾成、f 散掉幾成
 function iceRing(ctx, x, y, R1, g, f, id, sd) {
   const G = 1 / CFG.VIEW.worldPx, r1 = R1 * g, n = Math.max(10, Math.round(R1 / 6));
   pxFx(ctx, x, y, R1 + 2, R1 + 2, 'chill', (dx, dy) => { const r = rad(dx, dy), a = mod(Math.atan2(dy, dx), TAU) / TAU * n, i = Math.floor(a), c = Math.abs(a - i - 0.5) * 2, b = r1 - r; if (b < 0) return 0; if (b < G * 1.2 && g > 0.9) return 0.5 * (1 - f); const L = r1 * (0.2 + 0.2 * hash2(i, 3, sd)), v = c / n * Math.PI * r, w = 4.5 * G * (1 - b / L); return b < L && v < w ? (v < w * 0.4 ? 0.95 : 0.55) * (1 - f) : 0; }, { k: id, r0: r1 * 0.5, r1: R1 });
 }
-// 毒的一圈：一團一團往外滾的霧（毒霧）
+// 毒的一圈：一團一團往外滾的霧（毒霧、毒擴散共用）
 function mistRing(ctx, x, y, R1, g, f, id, sd, ramp = 'poison') {
   const G = 1 / CFG.VIEW.worldPx, r1 = R1 * g, n = Math.max(10, Math.round(R1 / 6));
   pxFx(ctx, x, y, R1 + 2, R1 + 2, ramp, (dx, dy) => { const r = rad(dx, dy), a = mod(Math.atan2(dy, dx), TAU) / TAU * n, i = Math.floor(a), c = Math.abs(a - i - 0.5) * 2, b = r1 - r; if (b < 0) return 0; if (b < G * 1.2 && g > 0.9) return 0.5 * (1 - f); const L = r1 * (0.24 + 0.1 * hash2(i, 3, sd)) * (1 - 0.3 * f), p = noise2(dx / (7 * G), dy / (7 * G), sd); return b < L * (1 - c * c * 0.5) && p > 0.3 + 0.5 * f ? (0.25 + 0.5 * p) * (1 - b / L * 0.6) * (1 - 0.7 * f) : 0; }, { k: id, r0: r1 * 0.5, r1: R1 });
 }
+// 砸在前面的一個圓（鏟、盾照舊：鈍器的裂地圓）。打中前：慢慢收到打得到的邊的虛線
+const cMark = (ctx, c, anim, def, col, id) => { const k = anim.t / Math.max(def.hitAt || 0, 0.01); pxDots(ctx, c.x, c.y, def.range * (1.4 - 0.4 * k), col, 0.3 + 0.5 * k, 6, 2, { k: id }); };
+const WPN_CIRCLE = {
+  // 大劍（躍斬）：地面被劈開——中間一道黑裂口、往外幾條細裂，外緣一圈亮邊；沒有白光
+  greatsword(ctx, e, e0, anim, def, id) {
+    const c = shapeCenter(e0, def, anim.a), G = 1 / CFG.VIEW.worldPx, R1 = def.range, sd = WPN.seed(anim), late = anim.t - (def.hitAt || 0); if (late < 0) { cMark(ctx, c, anim, def, 'steel', id); return; } const f = clamp((late - 0.12) / 0.26, 0, 1), k = 1 - (1 - Math.min(1, late / 0.07)) ** 2; if (f >= 1) return;
+    pxFx(ctx, c.x, c.y, R1 + 2, R1 + 2, 'ash', (dx, dy) => { const r = rad(dx, dy), b = R1 - r; if (b < 0) return 0; if (b < 2.6 * G) return 0.95 * (1 - f);
+      const u = dx * Math.cos(anim.a) + dy * Math.sin(anim.a), v = -dx * Math.sin(anim.a) + dy * Math.cos(anim.a), z = (noise2(u / 9, sd, 1) - 0.5) * 9, w = 7 * (1 - Math.abs(u) / R1) * k, q = Math.abs(v - z); if (q < w * 0.6) return 0; if (q < w) return 0.9 * (1 - f);
+      const a = mod(Math.atan2(dy, dx) / TAU * 9 + (noise2(r / 8, sd, 2) - 0.5) * 0.5, 1), off = Math.abs(a - 0.5) / 9 * TAU * r; return off < 1.6 * G * (1 - r / R1) + 0.3 * G && r < R1 * 0.85 * k ? 0.6 * (1 - f) : 0.13 * (1 - f); }, { k: id + 'c' });
+    for (let i = 0; i < 10; i++) { const h = hash2(i, 5, sd), u = late / (0.24 + 0.12 * h); if (u >= 1) continue; const a = i / 10 * TAU + h, r = R1 * (0.2 + 0.6 * h * u + 0.15 * u); WPN.bit(ctx, c.x + Math.cos(a) * r, c.y + Math.sin(a) * r, Math.sin(Math.PI * u) * (10 + 9 * h), 3 + i % 2, ['#8a7a66', '#6e6052', '#dccfb8'][i % 3]); }
+  },
+  // 杖（聖錘、聖域）：落下來的彩繪玻璃圓窗，跟揮的光環同一套
+  scepter(ctx, e, e0, anim, def, id) {
+    const c = shapeCenter(e0, def, anim.a), G = 1 / CFG.VIEW.worldPx, R1 = def.range, late = anim.t - (def.hitAt || 0), hv = def.heavy; if (late < 0) { cMark(ctx, c, anim, def, 'light', id); return; } const f = clamp((late - 0.1) / 0.28, 0, 1), n = 16, r2 = R1 * 0.72, r3 = R1 * 0.3; if (f >= 1) return;
+    pxFx(ctx, c.x, c.y, R1 + 2, R1 + 2, 'light', (dx, dy) => { const r = rad(dx, dy), b = R1 - r; if (b < 0) return 0; if (b < (hv ? 3 : 2.2) * G) return 0.72 * (1 - 0.8 * f); if (Math.abs(r - r2) < G || Math.abs(r - r3) < G) return 0.45 * (1 - f);
+      const m = r > r2 ? n : n / 2, q = Math.abs(mod(Math.atan2(dy, dx) / TAU * m, 1) - 0.5) / m * TAU * r; if (r > r3 && q < G) return 0.4 * (1 - f); if (r < r3 && (Math.abs(dx) < 1.6 * G || Math.abs(dy) < 1.6 * G)) return 0.8 * (1 - f); return (r > r2 ? 0.08 : 0.15) * (1 - f); }, { k: id + 'c' });
+    const col = WPN.elem(def); for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * TAU, x = c.x + Math.cos(a) * R1 * 0.86, y = c.y + Math.sin(a) * R1 * 0.86, m = late < 0.08 ? 3 : late < 0.2 ? 2 : 1; ctx.save(); upright(ctx, x, y); ctx.fillStyle = col ? fxStep(col, 3) : '#ffe08a'; const h = Math.round(late * 60) * G; ctx.fillRect(x - m * G, y - h, (2 * m + 1) * G, G); ctx.fillRect(x, y - m * G - h, G, (2 * m + 1) * G); ctx.restore(); }
+  },
+  // 弓（冰雨）：冰錐從上面掉下來插在圈裡，地上一圈冰尖
+  bow(ctx, e, e0, anim, def, id) {
+    const c = shapeCenter(e0, def, anim.a), G = 1 / CFG.VIEW.worldPx, hit = def.hitAt || 0, R1 = def.range, late = anim.t - hit, sd = WPN.seed(anim); if (late < 0) cMark(ctx, c, anim, def, WPN.ramp(def), id); const f = clamp((late - 0.12) / 0.3, 0, 1); if (f >= 1) return;
+    if (late >= 0) iceRing(ctx, c.x, c.y, R1, 0.5 + 0.5 * Math.min(1, late / 0.06), f, id + 'c', sd);
+    for (let i = 0; i < 9; i++) { const h = hash2(i, 5, sd), a = i * 2.4 + h, d = R1 * 0.66 * Math.sqrt((i + 0.5) / 9), z = Math.max(0, -late - 0.012 * (i % 4)) * 900; if (z > 90) continue; ctx.globalAlpha = 1 - f; icicle(ctx, c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, z, 11 + Math.round(6 * h), late >= 0); ctx.globalAlpha = 1; }
+  },
+};
+WPN_CIRCLE.greatsword.ground = WPN_CIRCLE.scepter.ground = 1;
+// 一根冰錐：掉下來尖朝下，插住以後尖朝上（跟怪腳邊的冰同一種）；n 幾格高
+function icicle(ctx, x, y, z, n, up) {
+  const G = 1 / CFG.VIEW.worldPx; ctx.save(); upright(ctx, x, y); x = Math.round(x / G) * G; y = Math.round(y / G) * G - Math.round(z) * G;
+  for (const [m, c] of [[1, INK], [0, '#5fb4dc']]) { ctx.fillStyle = c; for (let j = 0; j < n; j++) { const w = Math.max(1, Math.round((up ? 1 - j / n : j / n) * n * 0.45)); ctx.fillRect(x + (-(w >> 1) - m) * G, y - (j + 1 + m) * G, (w + 2 * m) * G, (1 + 2 * m) * G); } }
+  ctx.fillStyle = '#e8f8ff'; for (let j = 1; j < n - 1; j++) { const w = Math.round((up ? 1 - j / n : j / n) * n * 0.45); if (w > 1) ctx.fillRect(x - (w >> 1) * G, y - (j + 1) * G, G * (w > 3 ? 2 : 1), G); } ctx.restore();
+}
+// 怪身上的冰冷：腳邊長出冰錐，一層多一根（凍住＝整塊冰，照舊）。電＝身上竄電、毒＝冒毒煙，本來就有
+function drawChill(ctx, v, r, n) { for (let i = 0; i < Math.min(5, n + 1); i++) { const a = [0.9, 2.3, 1.55, 0.35, 2.85][i]; icicle(ctx, v.x + Math.cos(a) * r * 1.05, v.y + Math.sin(a) * r * 0.75, 0, [9, 8, 6, 7, 6][i], true); } }
+// 直線（突刺、連刺）：一長兩短三道細線，跟短刀揮的同一套；大劍那種重的照舊
+const WPN_LINE = { dagger(ctx, e, e0, anim, def, id) {
+  const end = (def.hitAt || 0) + 0.03, k = clamp(anim.t / end, 0, 1), f = clamp((anim.t - end) / 0.12, 0, 1), G = 1 / CFG.VIEW.worldPx; if (f >= 1) return;
+  (def.dirs || [0]).forEach((off, i) => { const a = anim.a + off, L = animLen(anim, def, a) * k; [[0, 1, 0.1, 5], [-5, 0.8, 0.25, 3], [5, 0.7, 0.3, 3]].forEach(([v, m, s, w], j) => { const x0 = Math.max(20, L * lerp(s, m * 0.75, f)); if (L * m > x0 + 4) pxStreak(ctx, e.x - Math.sin(a) * v * G, e.y + Math.cos(a) * v * G, a, x0, L * m, w, WPN.ramp(def), 1 - f * f, { k: id + i + j }); }); });
+} };
 // 箭：真的一支箭（羽毛、箭桿、箭頭）飛過去，後面一條很細的風線。重箭大一號
 const ARROW = ['FFF...........K....', '.FFF..........HK...', '..FFFKKKKKKKKKHHK..', '..KWWWWWWWWWWWWHHHK', '..FFFKKKKKKKKKHHK..', '.FFF..........HK...', 'FFF...........K....'], ARROW_C = { K: INK, W: '#c89a62' };
 function arrowPic(big, ramp, a) {   // 照 32 個方向各做一張
@@ -133,23 +172,31 @@ const WPN_HIT = {
   // 瓶子：碎玻璃一片一片、毒漿滴下來
   flask(ctx, q, B, G) { for (let i = 0; i < 6; i++) { const s = q.t - i * 0.015; if (s < 0 || s > 0.3) continue; const x = Math.round((i - 2.5) * 6 + (hash2(i, 3, q.n) - 0.5) * 6), y = Math.round(-9 + 8 * hash2(i, 7, q.n) + 260 * s * s), L = 2 + Math.round(Math.min(4, s * 34)); ctx.fillStyle = fxStep(q.el || 'poison', s < 0.12 ? 3 : 2); ctx.fillRect(x * G, (y - L) * G, 2 * G, L * G); ctx.fillStyle = fxStep(q.el || 'poison', 1); ctx.fillRect(x * G, y * G, 2 * G, G); } },
 };
+// 屬性的碎點：不管哪把武器、放掉的那一下都一樣。電＝短折線、毒＝往下滴、冰＝小冰片
+const ELEM_BIT = {
+  shock(ctx, q, G) { if (q.t > 0.2) return; const s = Math.floor(q.t * 25); for (let i = 0; i < 4; i++) { let x = 0, y = 0, a = i * 1.57 + hash2(i, s, q.n) * 1.2; x = Math.cos(a) * 9; y = Math.sin(a) * 7; for (let j = 0; j < 3; j++) { a += (j % 2 ? 1 : -1) * 0.9; for (let m = 0; m < 5; m++) { x += Math.cos(a); y += Math.sin(a); ctx.fillStyle = q.t < 0.08 ? '#f0e8ff' : '#b48ae0'; ctx.fillRect(Math.round(x) * G, Math.round(y) * G, G * (j ? 1 : 2), G); } } } },
+  poison(ctx, q, G) { WPN_HIT.flask(ctx, q, null, G); },
+  chill(ctx, q, G) { const u = q.t / 0.3; if (u >= 1) return; for (let i = 0; i < 6; i++) { const a = i * 1.05 + hash2(i, 2, q.n), d = 8 + 20 * (1 - (1 - u) ** 2) * (0.6 + 0.4 * hash2(i, 4, q.n)), x = Math.round(Math.cos(a) * d), y = Math.round(Math.sin(a) * d * 0.7 + 14 * u * u), n = u < 0.6 ? 2 : 1; ctx.fillStyle = '#5fb4dc'; ctx.fillRect((x - n) * G, y * G, (2 * n + 1) * G, G); ctx.fillRect(x * G, (y - n) * G, G, (2 * n + 1) * G); ctx.fillStyle = '#e8f8ff'; ctx.fillRect(x * G, y * G, G, G); } },
+};
 const WpnHits = {
   // v 打中誰的位置；a 地上的角度；z 大小
   add(v, a, h, w, def, heavy, mate) { if (Fx.whits.length > 40) Fx.whits.shift(); this.n = (this.n || 0) + 1; Fx.whits.push({ x: v.x, y: v.y, h, a: viewAng(a), w, z: heavy > 0 ? 1.4 : def.twin ? 0.8 : 1, hv: heavy > 0, el: WPN.elem(def), al: mate ? 0.6 : 1, t: 0, n: this.n % 97, id: 'wh' + this.n }); },
   draw(ctx) {
     const G = 1 / CFG.VIEW.worldPx;
     for (const q of Fx.whits) { const D = WPN_HIT[q.w]; if (!D || q.t > WPN_HIT.life[q.w]) continue; ctx.save(); upright(ctx, q.x, q.y); ctx.translate(q.x, q.y - q.h * G); ctx.globalAlpha = q.al;
+      if (ELEM_BIT[q.el]) ELEM_BIT[q.el](ctx, q, G);
       // 碎屑：往打的方向 ±50° 飛、跳起來掉下去；far 幾格遠、n 幾格大
       D(ctx, q, (i, far, n, c, life, hop) => { const u = q.t / life; if (u >= 1) return; const h = hash2(i, 9, q.n), b = q.a + (hash2(i, 4, q.n) - 0.5) * 1.8, d = far * q.z * (0.5 + 0.6 * h) * (1 - (1 - u) ** 2), m = Math.max(1, Math.round(n * q.z * (u > 0.75 ? 0.6 : 1))), x = Math.round(Math.cos(b) * d), y = Math.round(Math.sin(b) * d * 0.6 - Math.sin(Math.PI * u) * 12 * hop * (0.6 + 0.5 * h) + u * q.h * 0.7); ctx.fillStyle = INK; ctx.fillRect((x - 1) * G, (y - 1) * G, (m + 2) * G, (m + 2) * G); ctx.fillStyle = c; ctx.fillRect(x * G, y * G, m * G, m * G); }, G); ctx.restore(); }
   },
 };
 // 瓶子落地：碎玻璃＋一灘濺開的毒漿（邊到打得到的範圍），換掉原本那圈光和圓點。q：{ x, y, r, t }，放 Fx.spills
 function drawSpill(ctx, q) {
+  if (q.k) { const g = 1 - (1 - Math.min(1, q.t / 0.16)) ** 3, f = clamp((q.t - 0.14) / 0.34, 0, 1); if (f < 1) (q.k === 'ice' ? iceRing : mistRing)(ctx, q.x, q.y, q.r, 0.25 + 0.75 * g, f, q, q.n); return; }   // 放掉：碎冰、毒擴散
   const u = q.t / 0.5; if (u >= 1) return; const G = 1 / CFG.VIEW.worldPx, k = 1 - (1 - Math.min(1, q.t / 0.09)) ** 2, f = clamp((q.t - 0.18) / 0.32, 0, 1), R1 = q.r;
   pxFx(ctx, q.x, q.y, R1 + 2, R1 + 2, 'poison', (dx, dy) => {
     const r = rad(dx, dy), t = r / (R1 * k); if (t > 1) return 0; if (R1 * k - r < 2 * G) return 0.8 * (1 - f);   // 打得到的邊：亮
     const hole = clamp((t - 0.38) / 0.22, 0, 1), v = 0.42 + noise2(dx / 11 + 40, dy / 11 + 40, q.n) * 0.62 - t;   // 中間空出來看得到怪
-    if (v > 0) return (v < 0.08 ? 0.5 : 0.17 + 0.1 * noise2(dx / 6, dy / 6, q.n)) * hole * (1 - f);
+    if (v > 0) return (v < 0.08 ? 0.5 : (q.thick ? 0.3 : 0.17) + 0.1 * noise2(dx / 6, dy / 6, q.n)) * hole * (1 - f);
     return t > 0.5 && noise2(dx / 4 + 9, dy / 4 + 9, q.n + 5) > 0.83 ? 0.5 * (1 - f) : 0;   // 外面幾滴
   }, { k: q });
   for (let i = 0; i < 9; i++) { const h = hash2(i, 6, q.n), t = q.t / (0.26 + 0.14 * h); if (t >= 1) continue; const a = (i + h) / 9 * TAU, d = R1 * (0.35 + 0.55 * h) * t, z = Math.sin(Math.PI * t) * (12 + 12 * h) + 4 * (1 - t), x = q.x + Math.cos(a) * d, y = q.y + Math.sin(a) * d; ctx.save(); upright(ctx, x, y); const s = i % 2 ? 1 : -1, y0 = y - z * G; for (const [m, c] of [[1, INK], [0, i % 3 ? '#9ac8a8' : '#5a7a6a']]) { ctx.fillStyle = c; for (let j = 0; j < 4; j++) ctx.fillRect(x + (s * j * 0.5 - (4 - j) / 2 - m) * G, y0 + (j - m) * G, (4 - j + 2 * m) * G, (1 + 2 * m) * G); } ctx.fillStyle = '#d8f0e0'; ctx.fillRect(x - G, y0, G, G); ctx.restore(); }
