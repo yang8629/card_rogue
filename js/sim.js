@@ -138,19 +138,18 @@ function bossDaze(e, v, slot, src) {
   pushOutOfPillars(e); Object.assign(e, clampTo(fightRoom(), e.x, e.y, e.r)); emitFx({ k: 'bossdown', x: Math.round(e.x), y: Math.round(e.y) });
 }
 // 爆殼（雙人合體收尾）：王倒著的時候，兩個不同的人的收尾都打中 → 兩下加起來再打一次。每倒一次只有一次（e.uni 倒下時換新的）；要在 dazeBy 之後叫，把王打倒的那一下才算得到
-//   v：這一下打了多少；from：從哪打過來的（王是大圓，收尾的圓心常常就在王中心，所以打中的點取王身上朝那邊的邊緣；事件的 x、y 是相對王的位置，王會被推開）。收尾多的那幾段、雙色再砸的不算另一次；傷害照兩個人各自的那份記功
+//   v：這一下打了多少。收尾多的那幾段、雙色再砸的不算另一次；傷害照兩個人各自的那份記功
 const UNITE = { unite: 1, shared: 1, noStr: 1, ignoreShield: 1 };
-function finUnite(e, def, slot, v, from) {
+function finUnite(e, def, slot, v) {
   const U = e.uni; if (!def.fin || e !== W.boss || !U || U.v || !(e.stun > 0) || e.hp <= 0) return;
-  const a = angTo(e, from), at = { x: Math.round(Math.cos(a) * e.r), y: Math.round(Math.sin(a) * e.r) };
   if (!U.slot) {
     if (W.players.filter(p => !p.gone).length < 2) return;
-    Object.assign(U, { slot, col: def.fin, dmg: v }); emitFx(Object.assign({ k: 'mark', id: e.id, slot, col: def.fin, t: +e.stun.toFixed(2) }, at)); return;
+    Object.assign(U, { slot, col: def.fin, dmg: v }); emitFx({ k: 'mark', id: e.id, slot, col: def.fin, t: +e.stun.toFixed(2) }); return;
   }
   if (U.slot === slot) return;
   const k = CFG.DAZE.unite; U.v = Math.max(1, Math.round((U.dmg + v) * k));
   hitEnemy(e, U.dmg * k, U.slot, UNITE); hitEnemy(e, v * k, slot, UNITE);
-  emitFx(Object.assign({ k: 'unite', id: e.id, bx: Math.round(e.x), by: Math.round(e.y), a: U.slot, b: slot, ca: U.col, cb: def.fin, v: U.v }, at));   // bx、by：王在哪（這一下打死王，畫面就找不到牠了）
+  emitFx({ k: 'unite', id: e.id, x: Math.round(e.x), y: Math.round(e.y), a: U.slot, b: slot, ca: U.col, cb: def.fin, v: U.v });   // x、y：王在哪（這一下打死王，畫面就找不到牠了）
 }
 const dazeBy = (e, def, slot) => { bossDaze(e, def.dz, slot, def.fin || def.duo ? 'f' : def.kind ? 'r' : 'c'); bossDaze(e, def.dzR, slot, 'r'); };
 // 站得住：有甲、或被骨鈴罩著，暈不了、推不動、拉不動
@@ -673,7 +672,7 @@ const ACT_APPLY = {
       if (def.three && v) finStat(p.slot, 'tri', v); if (def.three && k) finStat(p.slot, 'tritox', all - v);
       if (def.duo && v) finStat(p.slot, 'duo', v); if (def.duo && k) finStat(p.slot, 'duotox', all - v);
       if (def.wallDmg && e === W.boss) slamHit(e, def.wallDmg, 0, p.slot);
-      dazeBy(e, def, p.slot); finUnite(e, def, p.slot, v, from);
+      dazeBy(e, def, p.slot); finUnite(e, def, p.slot, v);
     }
     if (String(m.key).startsWith('rmb')) rmbHitNote(p, m.key, got);
     if (p.redArrow && /^c.*&/.test(m.key)) { const k = p.redArrow; p.redArrow = ''; rmbRed(p, k, nearOf(p, got)); }   // 滾完那一箭打中：帶紅的砸在這裡
