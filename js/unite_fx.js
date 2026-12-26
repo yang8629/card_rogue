@@ -19,14 +19,20 @@ const UniteFx = {
   update(dt) { if (W.boss) this.was = { kind: W.boss.kind, ph: clamp(W.boss.phase, 1, 3) }; const m = this.mk; if (m) { m.t -= dt; m.age += dt; const b = W.boss; if (m.t <= 0 || !b || b.hp <= 0 || !(b.stun > 0)) this.mk = null; } if (this.u && (this.u.t += dt) > 1.5) this.u = null; if (this.hole && ((this.hole.t += dt), !W.boss || !(W.boss.stun > 0))) this.hole = null; },
   // 爆殼時，同一下的收尾數字從第一格就是一般爆擊的大小（24 格）、不跳大（每次畫數字之前叫；後面幾段加進來也一樣），最大的只有爆殼的數字
   shrink() { const u = this.u; if (!u || u.t >= 0.6) return; const near = n => typeof n.v !== 'string' && Math.hypot(n.x - u.x, n.y - u.y) < 160;
-    Fx.nums = Fx.nums.filter(n => !near(n) || n.fin || n.uni || n.max - n.life < u.t + 0.02);   // 前幾刀還沒散掉的數字讓開
+    Fx.nums = Fx.nums.filter(n => { const age = n.max - n.life; return !near(n) || n.uni || age < u.t - 0.001 || (n.fin && age < u.t + 0.02); });   // 爆開那一刻只留這一下的收尾數字，之前的（前一個收尾的也是）都收掉；之後新打的照跳
     for (const n of Fx.nums) if (near(n) && (n.fin || n.uni)) { Object.assign(n, { uni: 1, fin: 0, pop: 0, big: 0, cr: 1, fl: 0, tri: null, top: null, lay: null }); n.life = Math.min(n.life, n.max - NUM_ANIM.pop); } },
-  // 印、數字放哪：王的上面；上面放不下（會碰到血條）就放旁邊，離開頭的那一側。up 離身體中心幾格、top 自己往上佔幾格、side 放旁邊時離多遠
-  spot(id, x, y, up, top, side, dx = 0) {
-    const G = 1 / CFG.VIEW.worldPx, H = GapFx.head.get(id) || [x, y], s = -Math.sign(H[0] - x || 1), Y = y - up * G / CFG.VIEW.tilt, scr = R.toScreen(x, Y).y - top * CFG.VIEW.worldPx * (R.toScreen(x + 1, Y).x - R.toScreen(x, Y).x) * G;
-    return scr > safeY() + 62 ? [x + s * dx * G, Y] : [x + s * side * G, y - (side < 150 ? 84 : 22) * G / CFG.VIEW.tilt];
+  // 印、數字放哪：王的上面；上面放不下（會碰到王的血條）就放旁邊，離開頭的那一側；那一側會碰到左上角（自己的血條框、狀態圖示、隊友列）或小地圖就換另一側，兩側都碰到才往下移
+  //   up 離身體中心幾格、dx 往旁邊幾格、side 放旁邊時離多遠；box＝[左右半寬, 往上, 往下] 佔幾格；o.side 記住放哪一側（鏡頭在動也不會跳來跳去）
+  spot(o, id, x, y, up, side, dx, box) {
+    const G = 1 / CFG.VIEW.worldPx, T = CFG.VIEW.tilt, H = GapFx.head.get(id) || [x, y], s = o.side || -Math.sign(H[0] - x || 1), K = R.Z * G, at = (X, Y) => { const c = R.toScreen(X, Y); return [c.x - box[0] * K, c.y - box[1] * K, c.x + box[0] * K, c.y + box[2] * K]; };
+    const SX = safeX(), SY = safeY(), mates = W.players.length - 1, map = MINI.size + 12, bar = topBarW(R.w, 680, 0.55), hud = [[SX, SY, SX + 320, SY + MY_PANEL_H], [SX, SY, SX + HudL.w, SY + MY_PANEL_H + 8 + STATUS_S + 12 + mates * 36], [(R.w - bar) / 2, SY, (R.w + bar) / 2, SY + 62], [R.w - SX - map, SY, R.w - SX, SY + map]], free = b => b[0] > 8 && b[1] > 8 && b[2] < R.w - 8 && !hud.some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
+    const top = [x + s * dx * G, y - up * G / T], b0 = at(...top); if (!o.side && b0[1] > SY + 62 && free(b0)) return top;
+    const Y = y - (side < 150 ? 84 : 22) * G / T, put = (k, d = 0) => [x + k * side * G, Y + d];
+    for (const k of [s, -s]) if (free(at(...put(k)))) { o.side = k; return put(k); }
+    for (let d = 8; d < 500; d += 8) for (const k of [s, -s]) if (free(at(...put(k, d)))) { o.side = k; return put(k, d); }
+    return put(s);
   },
-  at(b) { const v = viewPos(b); return this.spot(b.id, v.x, v.y, 150, 28, 124, 30); },
+  at(b) { const v = viewPos(b); return this.spot(this.mk, b.id, v.x, v.y, 150, 124, 30, [46, 28, 28]); },
   half(ctx, x, y, side, p, G) {   // 半個印：那個人的顏色＋他的頭
     const R = this.R; ctx.fillStyle = mixHex(p.color, '#fff6e6', 0.45); for (let j = -R; j <= R; j++) { const w = Math.floor(Math.sqrt(R * R - j * j)); ctx.fillRect(x + (side < 0 ? -w : 1) * G, y + j * G, w * G, G); }
     ctx.save(); ctx.beginPath(); for (let j = -R; j <= R; j++) { const w = Math.floor(Math.sqrt(R * R - j * j)); ctx.rect(x + (side < 0 ? -w : 1) * G, y + j * G, w * G, G); } ctx.clip(); drawHero(ctx, { ...p, bare: 1, vx: 0, vy: 0, aim: side < 0 ? 0 : Math.PI }, x + side * 10 * G, y + 28 * G, false, null); ctx.restore();
@@ -95,7 +101,7 @@ const UniteFx = {
     this.bits(ctx, u, A, B, G); ctx.restore();
   },
   num(ctx) {   // 「爆殼」＋數字：王的上面；白字黑邊，外圈左半第一個人的顏色、右半第二個人的
-    const u = this.u; if (!u) return; const A = playerBySlot(u.a), B = playerBySlot(u.b), G = 1 / CFG.VIEW.worldPx, t = u.t; if (!A || !B) return; const h = 62 * G, s = 1 + 0.3 * Math.max(0, 1 - t / 0.16)   /* 第一格就是最大的，再縮回來 */, al = t < 1.05 ? 1 : 1 - (t - 1.05) / 0.35; if (al <= 0) return; if (!u.at) u.at = this.spot(u.id, u.x, u.y, 160, 80, 190); const x = u.at[0], y = u.at[1] - 16 * clamp(t, 0, 1) * G;
+    const u = this.u; if (!u) return; const A = playerBySlot(u.a), B = playerBySlot(u.b), G = 1 / CFG.VIEW.worldPx, t = u.t; if (!A || !B) return; const h = 62 * G, s = 1 + 0.3 * Math.max(0, 1 - t / 0.16)   /* 第一格就是最大的，再縮回來 */, al = t < 1.05 ? 1 : 1 - (t - 1.05) / 0.35; if (al <= 0) return; if (!u.at) u.at = this.spot(u, u.id, u.x, u.y, 160, 190, 0, [Math.max(30, 18 * String(u.v).length) + 14, 68, 46]); const x = u.at[0], y = u.at[1] - 16 * clamp(t, 0, 1) * G;
     ctx.save(); ctx.globalAlpha = al; upright(ctx, x, y); ctx.translate(x, y); ctx.scale(s, s); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.font = `900 ${h}px ${GAME_FONT}`;
     const g = ctx.createLinearGradient(-1, 0, 1, 0); for (const [o, c] of [[0, A.color], [0.5, A.color], [0.5, B.color], [1, B.color]]) g.addColorStop(o, c); ctx.lineWidth = h / 4 + 8 * G; ctx.strokeStyle = g; ctx.strokeText(u.v, 0, 0); ctx.lineWidth = h / 4; ctx.strokeStyle = '#0a0705'; ctx.strokeText(u.v, 0, 0); ctx.fillStyle = '#ffffff'; ctx.fillText(u.v, 0, 0);
     ctx.font = `900 ${25 * G}px ${SERIF_FONT}`; for (const [c, X, q] of [['爆', -14, A], ['殼', 14, B]]) { ctx.lineWidth = 6 * G; ctx.strokeStyle = '#0a0705'; ctx.strokeText(c, X * G, -49 * G); ctx.fillStyle = q.color; ctx.fillText(c, X * G, -49 * G); }

@@ -2147,7 +2147,7 @@ function drawHud(ctx, me) {
   ctx.font = '700 13px ' + GAME_FONT; ctx.textAlign = 'right'; ctx.fillStyle = '#9e9287';
   ctx.fillText(`第 ${Run.floor + 1}／${CFG.FLOORS.length} 層・王：${BOSSES[CFG.FLOORS[Run.floor].boss].name}・${fmtTime(W.t)}`, w - SX, SY + 6 + mh + 22); if (me && !me.down) drawMapTip(ctx, w - SX, SY + 6 + mh + 34, mh + 12); }
   // 左上：自己的面板＋狀態列；隊友在下面一人一行（顏色點、職業名、細血條、小狀態圖示）
-  let ty = SY + MY_PANEL_H + 8 + STATUS_S + 12;
+  let ty = SY + MY_PANEL_H + 8 + STATUS_S + 12; HudL.w = me ? statusList(me).length * (STATUS_S + 8) : 0;
   for (const p of W.players) {
     if (p === me) continue;
     const pr = roomOf(p), where = me && pr && p.room !== me.room ? `・在${ROOM_KINDS[pr.kind].name}` : '';
@@ -2159,7 +2159,7 @@ function drawHud(ctx, me) {
     ctx.fillStyle = '#16100c'; ctx.fillRect(bx, ty + 12, bw, 6);
     ctx.fillStyle = p.gone ? '#555' : '#3fbf5f'; ctx.fillRect(bx, ty + 12, bw * (p.gone ? 1 : clamp(p.hp / p.maxhp, 0, 1)), 6);
     drawStatusIcons(ctx, p, bx + bw + 8, ty + 7, 16, 4);
-    ty += 36;
+    ty += 36; HudL.w = Math.max(HudL.w, bx + bw + (n ? n * 20 + 6 : 0) + 12 - SX);
   }
   if (Net.silent()) drawLine(ctx, w, '房主沒有回應');
   if (!me) return;
@@ -2256,7 +2256,7 @@ const safeX = () => Math.round(R.w * 0.05), safeY = () => Math.round(R.h * 0.05)
 // HUD 的高度：鏡頭在房間下緣時多讓出這麼多，南邊的門和怪不會被擋住
 const HUD_H = () => 146 + safeY();
 // 左上：自己（上緣玩家顏色；頭像、職業名＋Lv、血條每 10% 一格、經驗細條、金幣、一行操作提示）；加成、弱化在下面的狀態列
-const XP_C = '#f3e6cc', MY_PANEL_H = 96;
+const XP_C = '#f3e6cc', MY_PANEL_H = 96, HudL = { w: 0 };   // HudL.w：左上角血條框下面（狀態圖示、隊友列）這一幀畫多寬，跳字要避開（unite_fx.js）
 function drawMyPanel(ctx, me) {
   const x = safeX(), y = safeY(), C = CHARS[me.char];
   plate(ctx, x, y, 320, MY_PANEL_H, me.color, 14);
