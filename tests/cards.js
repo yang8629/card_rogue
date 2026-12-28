@@ -310,9 +310,9 @@ const MODE_TESTS = {
   ok('祈禱：附近沒有光球放不出來（不回血、不進冷卻、照常走）', f0.me === 20 && f0.cd === 0 && f0.moved > 0 && f0.orbs === 2, JSON.stringify(f0));
   ok('祈禱：房主照地上真的有的光球算（地上沒有，隊友亂送也不回血）', (() => { const S = arena(['medic']), { G, p } = S; p.hp = 10; G.applyAct(p, { k: 'repair', n: 99 }); return Math.round(p.hp) === 10; })());
   // 撿光球：受傷的人走過去回 orbHeal 血；滿血的人撿不起來（留給隊友）；放久了消失
-  const pick = (hp, wait = 0.1) => { const S = arena(['blade']), { G, W, p } = S; p.hp = hp; W.orbs.push({ id: 990, slot: p.slot, rm: p.room, x: p.x + 10, y: p.y, t: 0 }); for (let i = 0; i < wait * 60; i++) G.worldUpdate(DT); return { hp: Math.round(p.hp), left: W.orbs.length }; };
-  const K = loadGame().CFG.CARD, hurtP = pick(50), fullP = pick(110), old = (() => { const S = arena(['blade']), { G, W, p } = S; W.orbs.push({ id: 991, slot: 1, rm: p.room, x: p.x + 400, y: p.y, t: 0 }); for (let i = 0; i < (K.orbLife + 0.5) * 60; i++) G.worldUpdate(DT); return W.orbs.length; })();
-  ok('光球：受傷的人走過去撿回血；滿血撿不起來；放久了消失', hurtP.hp === 50 + K.orbHeal && hurtP.left === 0 && fullP.hp === 110 && fullP.left === 1 && old === 0, `受傷 ${JSON.stringify(hurtP)}　滿血 ${JSON.stringify(fullP)}　放久剩 ${old}`);
+  const pick = (hp, wait = 0.1) => { const S = arena(['blade']), { G, W, p } = S; p.hp = hp || p.maxhp; W.orbs.push({ id: 990, slot: p.slot, rm: p.room, x: p.x + 10, y: p.y, t: 0 }); for (let i = 0; i < wait * 60; i++) G.worldUpdate(DT); return { hp: Math.round(p.hp), max: p.maxhp, left: W.orbs.length }; };
+  const K = loadGame().CFG.CARD, hurtP = pick(50), fullP = pick(0), old = (() => { const S = arena(['blade']), { G, W, p } = S; W.orbs.push({ id: 991, slot: 1, rm: p.room, x: p.x + 400, y: p.y, t: 0 }); for (let i = 0; i < (K.orbLife + 0.5) * 60; i++) G.worldUpdate(DT); return W.orbs.length; })();
+  ok('光球：受傷的人走過去撿回血；滿血撿不起來；放久了消失', hurtP.hp === 50 + K.orbHeal && hurtP.left === 0 && fullP.hp === fullP.max && fullP.left === 1 && old === 0, `受傷 ${JSON.stringify(hurtP)}　滿血 ${JSON.stringify(fullP)}　放久剩 ${old}`);
   // 被動（照搬 Cubeborn 的三個職業）：同一件事換角色做，有被動的跟沒有的比
   const hurt = ch => { const S = arena([ch]), { G, p } = S; p.inv = 0; p.dInv = 0; p.armor = 0; const h0 = p.hp; G.vm('hurtPlayer')(p, 20, null); return Math.round((h0 - p.hp) * 10) / 10; };
   ok('守墓騎士被動：受到傷害 −10%（竊影者照算）', hurt('guard') === 18 && hurt('blade') === 20, `守墓騎士 ${hurt('guard')}　竊影者 ${hurt('blade')}`);
