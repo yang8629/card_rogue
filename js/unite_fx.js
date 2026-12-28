@@ -6,6 +6,8 @@ const UNITE_AT = { worm: 0.42, mother: [-46, -34], king: [3, -24] };   // 裂在
 const UNITE_FIT = { king: { z: 0.7, top: -33 } };   // 裂縫縮多小、離腳幾格以上不畫（墓王：只裂在胸甲和腰，臉要看得到）
 const UNITE_SHELL = { worm: [['#d8c8a4', '#a48c68', '#5f4a34'], ['#d8c8a4', '#a48c68', '#5f4a34'], ['#c08a68', '#86543c', '#4a2a20']], mother: [['#e0d4b4', '#b4a488', '#74644e'], ['#d08c80', '#a8645c', '#643834'], ['#94484a', '#5e2428', '#381418']] };   // 碎殼的顏色：三段血各一組（亮、本色、暗）
 UNITE_SHELL.king = ['#8f929e', '#5a5c66', '#33353d'].reduce((o, c) => o.map(q => [...q, c]), [[], [], []]);   // 墓王：跪著的胸甲，鐵的顏色
+// 墓王的破洞：空的胸腔，看得到脊椎和肋骨（i、j 離洞中心幾格）
+const ribHole = (i, j) => { const a = Math.abs(i), q = mod(j - Math.round(a * a / 22) + 1, 5); return a < 2 ? (q === 3 ? '#6f6352' : '#b8a88f') : q < 2 && a < 10 ? (q ? '#6f6352' : a > 6 ? '#9c8d76' : '#cdbd9a') : '#1a1a24'; };
 const UniteFx = {
   mk: null, u: null, hole: null, P: null, was: null, R: 20,   // was：上次看到的王 { kind, ph }（爆殼打死王，隊友電腦收到事件時王已經不在了）
   reset() { this.mk = this.u = this.hole = this.P = this.was = null; },
@@ -72,8 +74,8 @@ const UniteFx = {
       for (const [w, c] of [[10, INK], [7, p.color], [2.4, on ? '#ffffff' : mixHex(p.color, '#ffffff', 0.5)]]) CR.forEach((L, i) => this.line(ctx, P, L, k, sc, (i ? w * 0.7 : w) * z, c, G));
     } else {
       const A = playerBySlot(h.a), B = playerBySlot(h.b), g = clamp(1 - h.t / 0.7, 0, 1); CR.forEach((L, i) => this.line(ctx, P, L, 1, sc, i ? 3 : 4, INK, G));
-      const R = a => (15 + 5 * hash2(Math.round((a + 7) * 2.6), 3, 11)) * sc * z, blob = (add, col) => { for (let j = -24; j <= 24; j++) for (let i = -26; i <= 26; i++) { const d = Math.hypot(i / 1.15, j), a = Math.atan2(j, i); if (d < R(a) + add) { ctx.fillStyle = typeof col === 'string' ? col : col(i, j, d, a); ctx.fillRect(P[0] + i * G, P[1] + j * G, G, G); } } };
-      blob(4, INK); blob(2.6, i => (g > 0 ? mixHex(i * P[2] < 0 === P[2] > 0 ? A.color : B.color, '#6a543c', 1 - g * 0.9) : '#6a543c')); blob(0, '#1c090b'); blob(-3, (i, j) => (q => (q > 0.62 ? '#8a3434' : q > 0.4 ? '#5e1e22' : '#3c1216'))(noise2(i / 5 + 40, j / 4 + 40, 5) + j / 60));
+      const RIM = Z ? '#7c7e8a' : '#6a543c', R = a => (15 + 5 * hash2(Math.round((a + 7) * 2.6), 3, 11)) * sc * z, blob = (add, col) => { for (let j = -24; j <= 24; j++) for (let i = -26; i <= 26; i++) { const d = Math.hypot(i / 1.15, j), a = Math.atan2(j, i); if (d < R(a) + add) { ctx.fillStyle = typeof col === 'string' ? col : col(i, j, d, a); ctx.fillRect(P[0] + i * G, P[1] + j * G, G, G); } } };
+      blob(4, INK); blob(2.6, i => (g > 0 ? mixHex(i * P[2] < 0 === P[2] > 0 ? A.color : B.color, RIM, 1 - g * 0.9) : RIM)); if (Z) { blob(0, '#0e0e14'); blob(-1, ribHole); } else { blob(0, '#1c090b'); blob(-3, (i, j) => (q => (q > 0.62 ? '#8a3434' : q > 0.4 ? '#5e1e22' : '#3c1216'))(noise2(i / 5 + 40, j / 4 + 40, 5) + j / 60)); }
     }
     ctx.restore();
   },
