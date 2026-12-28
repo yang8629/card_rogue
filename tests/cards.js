@@ -433,9 +433,10 @@ const RELIC_TESTS = {
     ok('左右開弓：一起打的那張算進串、往下一張走', v.keys.slice(0, 3).map(k => k[0]).join('') === 'ccc' && new Set(v.keys.slice(0, 3)).size === 3 && is(v, 0, PCT[1]), show(v));
     ok('左右開弓：神官沒光球，右鍵放不出來就不觸發', !m.keys.length, m.keys.join()); }
   // 封棺：打 4 輪存 3 個，按右鍵才放
-  { const s = 'zap upper', press = i => ({ rmb: i === 300, lmb: i < 290, lmbP: i < 290 }), v = go(['seal'], s, 460, press), f = v.fins, none = go(['seal'], s, 290);
-    ok('封棺：不自動放、最多存 3 個', !none.fins.length && none.p.seal.length === 3, `${none.p.seal.length} 個`);
-    ok('封棺：按右鍵全放，照先後、隔 0.2 秒以上，傷害照存的時候', f.length === 3 && f[0].i >= 300 && f[1].i - f[0].i >= F.seal.gap * 60 - 1 && f[2].i - f[1].i >= F.seal.gap * 60 - 1 && f.every((q, i) => is(v, i, PCT[0])) && +/@(\d+)/.exec(f[0].key)[1] < +/@(\d+)/.exec(f[2].key)[1] && !v.p.seal.length, `${f.map(q => q.i)} ${show(v)}`);
+  { const s = 'zap upper', press = i => ({ rmb: i === 300, lmb: i < 290, lmbP: i < 290 }), v = go(['seal'], s, 460, press), f = v.fins.slice(1), none = go(['seal'], s, 290), no = q => +/@(\d+)/.exec(q.key)[1];
+    const few = go(['seal'], s, 110); ok('封棺：沒存滿不自動放', !few.fins.length && few.p.seal.length > 0 && few.p.seal.length < 4, `${few.p.seal.length} 個`);
+    ok('封棺：最多存 3 個，再收尾就放最舊的（一個都沒少）', none.p.seal.length === 3 && none.fins.length > 0 && [...none.fins.map(no), ...none.p.seal.map(D => D.id)].every((n, i) => n === i + 1) && none.fins.every((q, i) => is(none, i, PCT[0])), `放第 ${none.fins.map(no)} 次、存第 ${none.p.seal.map(D => D.id)} 次`);
+    ok('封棺：按右鍵全放，照先後、隔 0.2 秒以上，傷害照存的時候', f.length === 3 && f[0].i >= 300 && f[1].i - f[0].i >= F.seal.gap * 60 - 1 && f[2].i - f[1].i >= F.seal.gap * 60 - 1 && f.every((q, i) => is(v, i + 1, PCT[0])) && no(f[0]) < no(f[2]) && !v.p.seal.length, `${f.map(q => q.i)} ${show(v)}`);
     ok('封棺：放完右鍵才出，帶最後那個的顏色', v.p.cd > 0 && !v.p.rmbC);
     none.p.room = none.S.Run.rooms.find(r => r.id !== none.p.room).id; tickOne(none.S, { mx: 0, my: 0, aim: 0, ax: 0, ay: 0 }); ok('封棺：換房間就清掉', !none.p.seal.length); }
   { const v = go(['thick'], 'zap upper storm flurry toss whirl', 200), a = v.fins; ok('厚葬：4 種放兩次，第二次 0.3 秒後、六成；2 種不收', a.length === 2 && is(v, 0, PCT[2]) && is(v, 1, PCT[2] * F.thick.part) && a[1].i - a[0].i >= F.thick.at * 60 - 1, `${a.map(q => q.i)} ${show(v)}`); }

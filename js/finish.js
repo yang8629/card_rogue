@@ -243,9 +243,9 @@ function finStart(p, D) {
   if (def.three && !D.told) { const S = triRow(deckOf(p.slot), rowRule(p.slot)), v = finAim(p, D); D.told = 1; p.finTri = 0; emitLocal({ k: 'fintri', s: p.slot, cs: S.P.map(r => r.c).join('') + S.r.c, x: Math.round(v.x), y: Math.round(v.y) }); }
   return duoStart(p, D, key, def) || finGo(p, D, key, def);
 }
-// 封棺（遺物）：收尾先存著，按右鍵一次全放（stepPlayer），朝滑鼠、最遠到存的時候那一下打中的距離
+// 封棺（遺物）：收尾先存著，按右鍵一次全放（stepPlayer），朝滑鼠、最遠到存的時候那一下打中的距離；滿了再存，最舊的當場放出來
 function finSeal(p, D) {
-  D.reach = Math.max(CFG.FINISH.front, dist(p, finAim(p, D))); p.seal = [...(p.seal || []), D].slice(-CFG.FINISH.seal.max);
+  D.reach = Math.max(CFG.FINISH.front, dist(p, finAim(p, D))); p.seal = [...(p.seal || []), D]; if (p.seal.length > CFG.FINISH.seal.max) p.finQ = [...p.finQ, Object.assign(p.seal.shift(), { out: 1, t: 0 })];
   emitLocal({ k: 'finseal', s: p.slot, c: finSpot(p.slot, D.u).run.c, n: p.seal.length, x: Math.round(p.x), y: Math.round(p.y) });
 }
 function finRelease(p) {
