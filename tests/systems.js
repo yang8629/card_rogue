@@ -691,6 +691,9 @@ function eliteRoom(team = ['blade']) {
   { // 巨角甲蟲：第一次撞牆不暈、0.5 秒後再衝，第二次才暈；換兇後撞牆每人附近掉石頭
     const go = rage => { const S = lab('horn', { st: 'act', t: 0, a: 0, hit: {}, lx: null, two: 0, rage }, ['blade', 'great']), { G, W, e } = S; for (const p of W.players) { S.put(p, 700, 650); p.inv = 999; } const L = []; let again = 0; const rock = new Set(); for (let i = 0; i < 400 && !(e.stun > 0); i++) { G.worldUpdate(1 / 60); if (e.st === 'again') again += 1 / 60; if (L[L.length - 1] !== e.st) L.push(e.st); for (const c of W.tele) if (c.look === 'rock') rock.add(c.id + ':' + c.dur + ':' + c.r); } return { L: L.join('>'), again: +again.toFixed(1), stun: e.stun > 0, open: e.open > 0, rock: rock.size, spec: [...rock].every(x => x.endsWith(':0.8:50')) }; }, a = go(0), b = go(1);
     ok('巨角甲蟲：第一次撞牆轉身瞄 0.5 秒再衝，第二次撞牆才暈、殼打開', a.L === 'act>again>act>move' && a.again === 0.5 && a.stun && a.open && a.rock === 0, JSON.stringify(a)); ok('巨角甲蟲換兇：每次撞牆每個人附近掉一塊石頭', b.rock === 4 && b.spec, JSON.stringify(b)); }
+  { // 最後一個人在牠要挑招的那一步被碰倒：不能當掉（母蟲、屠夫都是碰到就痛）
+    const bad = []; for (const type of ['brood', 'butcher', 'horn', 'lich']) { const S = lab(type, { cd: 0, nx: 0, lay: 99 }), { G, W, p, e } = S; G.worldUpdate(1 / 60); Object.assign(e, { st: 'move', t: 0, cd: 0, nx: 0, last: '' }); Object.assign(p, { x: e.x + e.r + p.r, y: e.y, hp: 1, inv: 0, dInv: 0, armor: 0 }); try { for (let i = 0; i < 120; i++) G.worldUpdate(1 / 60); } catch (err) { bad.push(type + '：' + err.message); } }
+    ok('最後一個人被精英碰倒的那一步：不會當掉', !bad.length, bad.join('；')); }
   // 一直打 60 秒：記每次出的招，不連續同一招；半血只吼一次、吼的時候不打人
   const NAME = { butcher: { aim: 'hook', sweep: 'sweep', chain: 'chain', stuck: 'yank' }, lich: { volley: 'bolts', wind: 'summon', flame: 'flame' }, brood: { wind: 'lay', aim: 'spit', spray: 'spray', toss: 'toss', scream: 'scream' }, horn: { wind: 'ram', gore: 'gore', stomp: 'stomp' } };
   for (const type in NAME) for (const d of [70, 230]) {

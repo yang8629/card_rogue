@@ -331,7 +331,7 @@ const inCrack = (e, a, T, p) => { const dx = p.x - e.x, dy = p.y - e.y, f = dx *
 const crackAngles = (e, T) => Array.from({ length: T.cracks }, (_, i) => e.a + i / T.cracks * Math.PI * 2);
 // 精英丟到地上的圈（look：畫成什麼；acid：落地留酸）
 const dropTele = (e, x, y, r, dur, dmg, look, o) => W.tele.push(Object.assign({ id: nid(), x, y, r, t: 0, dur, dmg, src: e.id, by: e.type, look }, o));
-const nearestTo = e => fighters().reduce((b, p) => (!b || dist(p, e) < dist(b, e) ? p : b), null);
+const nearestTo = (e, t) => fighters().reduce((b, p) => (dist(p, e) < dist(b, e) ? p : b), t);   // t：現在盯著的；最後一個人剛好在這一步倒下時還有人可以比
 
 Object.assign(ENEMY_AI, {
   lich(e, T, t, dt) {
@@ -387,7 +387,7 @@ Object.assign(ENEMY_AI, {
     if (e.st === 'move') {
       const far = fighters().reduce((b, p) => (dist(p, e) > dist(b, e) ? p : b), t);
       if (e.nx <= 0) {
-        const n = nearestTo(e), d = dist(n, e), k = pickMove(e, [['hook', e.hk <= 0 && dist(far, e) > T.slashR + 120], ['sweep', d < T.sweepR], ['chain', d < T.chainR[1]]], dt);
+        const n = nearestTo(e, t), d = dist(n, e), k = pickMove(e, [['hook', e.hk <= 0 && dist(far, e) > T.slashR + 120], ['sweep', d < T.sweepR], ['chain', d < T.chainR[1]]], dt);
         if (k === 'hook') return void goSt(e, 'aim', { tgt: far.slot });
         if (k) return void goSt(e, k, { a: angTo(e, n) });
       }
@@ -461,7 +461,7 @@ Object.assign(ENEMY_AI, {
       if (eggs.length) { for (const m of eggs) m.spat = 1; return void goSt(e, 'aim', { last: 'spit' }); }
       if (e.lay <= 0 && e.last !== 'lay') { e.lay = T.lay; if (minions(e) < T.cap) return void goSt(e, 'wind', { last: 'lay' }); }
       if (e.nx > 0) return;
-      const k = pickMove(e, [['spray', dist(nearestTo(e), e) < T.sprayAt], ['toss', 1]], dt);
+      const k = pickMove(e, [['spray', dist(nearestTo(e, t), e) < T.sprayAt], ['toss', 1]], dt);
       if (k) goSt(e, k);
       if (k === 'toss') for (const p of fighters()) dropTele(e, p.x, p.y, T.ballR, T.ballT, T.ball, 'ball', { acid: { r: T.ballR, life: T.ballLife, dmg: T.acid } });
     } else if (e.st === 'aim') {
@@ -494,7 +494,7 @@ Object.assign(ENEMY_AI, {
     } else if (e.st === 'move') {
       e.a = angTo(e, t); walk(e, e.a, T.speed, dt);
       if (e.cd > 0) return;
-      const n = nearestTo(e), d = dist(n, e), k = pickMove(e, [['ram', dist(e, t) < T.reach], ['gore', d < T.goreR], ['stomp', d < T.crackLen]], dt);
+      const n = nearestTo(e, t), d = dist(n, e), k = pickMove(e, [['ram', dist(e, t) < T.reach], ['gore', d < T.goreR], ['stomp', d < T.crackLen]], dt);
       if (k === 'ram') goSt(e, 'wind', { sham: Math.random() < T.fake ? 1 : 0 }); else if (k) goSt(e, k, { a: angTo(e, n) });
     } else if (e.st === 'fake') { e.a = angTo(e, t); if (e.t >= T.fakeRest) { e.st = 'wind'; e.t = 0; } }   // 假衝完停一下，重新瞄（這次是真的）
     else if (e.st === 'wind') {
