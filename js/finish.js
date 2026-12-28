@@ -245,8 +245,9 @@ function finStart(p, D) {
 }
 // 封棺（遺物）：收尾先存著，按右鍵一次全放（stepPlayer），朝滑鼠、最遠到存的時候那一下打中的距離；滿了再存，最舊的當場放出來
 function finSeal(p, D) {
+  const s = finSpot(p.slot, D.u); if (!s) return;   // 等著放的時候牌組改了、那張不在串裡了：這個收尾不算（跟沒有封棺一樣）
   D.reach = Math.max(CFG.FINISH.front, dist(p, finAim(p, D))); p.seal = [...(p.seal || []), D]; if (p.seal.length > CFG.FINISH.seal.max) p.finQ = [...p.finQ, Object.assign(p.seal.shift(), { out: 1, t: 0 })];
-  emitLocal({ k: 'finseal', s: p.slot, c: finSpot(p.slot, D.u).run.c, n: p.seal.length, x: Math.round(p.x), y: Math.round(p.y) });
+  emitLocal({ k: 'finseal', s: p.slot, c: s.run.c, n: p.seal.length, x: Math.round(p.x), y: Math.round(p.y) });
 }
 function finRelease(p) {
   p.finQ = [...(p.finQ || []), ...p.seal.map((D, i) => Object.assign(D, { out: 1, t: i * CFG.FINISH.seal.gap }))]; p.seal = [];
