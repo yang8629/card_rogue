@@ -12,7 +12,7 @@ const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new'
 async function open(name) {
   const page = await (await browser.createBrowserContext()).newPage(); await page.setViewport({ width: 1280, height: 800 }); page.on('pageerror', e => errors.push(name + ': ' + (e.stack || e)));
   await page.goto(GAME); await wait(500); await page.click('#title'); await wait(100);
-  await page.evaluate(n => { const el = document.getElementById('name'); el.value = n; el.dispatchEvent(new Event('input')); Save.d = Save.clean({ v: 1, xp: { guard: 800, great: 800 } }); Save.put(); }, name); return page;
+  await page.evaluate(n => { const el = document.getElementById('name'); el.value = n; el.dispatchEvent(new Event('input')); Save.d = Save.clean({ v: 1, xp: { guard: 320, great: 320 } }); Save.put(); }, name); return page;
 }
 // 單人（訓練場）：按 R 就能放；打中那一下整個世界停 0.12 秒，那時候按的衝刺停完才衝
 { const s = await open('單人'); await s.evaluate(() => { App.toHut(); Lobby.myChar = 'great'; App.startTrain(); }); await wait(400);
@@ -24,7 +24,7 @@ let code = ''; for (let i = 0; i < 40 && !code; i++) { await wait(250); code = a
 await mate.type('#code', code); await mate.click('#joinBtn'); for (let i = 0; i < 60; i++) { await wait(250); if (await mate.evaluate(() => Net.mySlot > 1 && !!Run.hut)) break; }
 await wait(500); await be(mate, 'great'); await wait(600);
 await depart(host); await wait(1500); await pickFirst(host); await wait(300); await pickFirst(mate); await wait(800);
-check(await host.evaluate(() => metaOf(1).lv === 10 && metaOf(2).lv === 10), '兩個人都是 10 級');
+check(await host.evaluate(() => metaOf(1).lv === 5 && metaOf(2).lv === 5), '兩個人都是 5 級');
 const d = await host.evaluate(() => openDoors(myRoom()).find(d => Run.rooms[myRoom().doors[d]].kind === 'fight'));
 for (const pg of [host, mate]) await pg.evaluate(d => { const p = playerBySlot(Net.mySlot), q = doorEnd(myRoom(), d); p.x = q.x; p.y = q.y; }, d); await wait(1500);
 await host.evaluate(() => { const r = fightRoom(); r.step = ROOM_FLOW[r.kind].indexOf('intro'); W.stepOn = true; W.stepT = -1e9; W.enemies = []; W.pending = []; ENEMIES.mite.speed = 0; ENEMIES.mite.dmg = 0; const c = roomMid(r); window.F = Object.assign(spawnEnemy('mite', c.x + 90, c.y), { spawnT: 0, hp: 9000, maxhp: 9000, stun: 999, cd: 999 }); for (const p of W.players) p.inv = 0; });

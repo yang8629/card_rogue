@@ -95,7 +95,8 @@ for (let g = 0; g < N; g++) {
     if (W.boss || !W.enemies.some(e => e.type === 'lich' && !e.dead)) return; const SK = `${p.char} 第 ${Run.floor + 1} 層`, A = SHOT[SK] = SHOT[SK] || [0, 0, 0, 0, 0, 0]; A[0]++; const lich = (p.__bot || {}).at === 'lich', h = L.some(e => e.type === 'lich'); if (lich) { A[4]++; if (L.length && !h) A[5]++; } if (!L.length) return; A[L.some(e => e.type === 'lich') ? 1 : L.some(e => e.type === 'bones') ? 2 : 3]++; };   // 打屍巫：每一箭打中誰
   // 場外成長：沒給＝什麼都沒有；--s2 沒給 --meta 時只有那個角色 4 級（只比開局）
   const LK = G.vm('lockedRelics')(), META0 = { half: { hp: 2, dmg: 1, pot: 1, lv: 5, relics: ['quick', 'cloth', 'loop', 'both', 'joint'] }, max: { hp: 3, dmg: 3, pot: 1, lv: 9, relics: LK, relic: 'coffin' } }[args.meta] || (args.s2 ? { lv: 4 } : {});
-  if (args.lv) META0.lv = +args.lv;   // --lv=10：只改角色等級（10 級有專屬大招；--meta=max 是 9 級）
+  if (args.lv) META0.lv = +args.lv;   // --lv=5：只改角色等級
+  if (args.noult) G.vm('META').at.ult = 99;   // --noult：沒有專屬大招（跟有的比）
   G.worldStart(TEAM.map((c, i) => ({ slot: i + 1, name: c, char: c, grade: +args.grade || 0, meta: Object.assign({ top: 5, s2: args.s2 ? 1 : 0 }, META0) })));
   // --relic=id,id@2：開局就帶（量一個遺物值多少）；@n＝到第 n 層才給（有代價的只有王掉）
   const giveRelic = fl => { if (args.relic) for (const x of args.relic.split(',')) { const [id, at] = x.split('@'); if ((+at || 1) === fl) for (const p of W.players) { G.vm('gainRelic')(p.slot, id); if (fl > 1) G.__build(p.slot); } } };

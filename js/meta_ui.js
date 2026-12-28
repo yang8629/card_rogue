@@ -9,7 +9,7 @@ const PIX_DIE = mpx(['.KKKKKKKKKK.', 'KBBBBBBBBBbK', 'KBKKBBBKKBbK', 'KBKKBBBKKB
 const PIX_DIE2 = mpx(['.......KKKKK', '.......KBBBK', '..KKKKKKKBKK', '.KBBBBBBKBBK', '.KBKBBKBKKBK', '.KBBBBBBKBBK', '.KBBBBBBKKKK', '.KBKBBKBK...', '.KBBBBBBK...', '..KKKKKK....', '............', '............']);
 const PIX_FOUR = mpx(['KKK.KKK.KKK.KKKK', 'KBK.KBK.KBK.KXXK', 'KBK.KBK.KBK.KXXK', 'KBK.KBK.KBK.KXXK', 'KBK.KBK.KBK.KXXK', 'KBK.KBK.KBK.KXXK', 'KKK.KKK.KKK.KKKK']);
 const PIX_BAG = mpx(['...KK..KK...', '..KWWKKWWK..', '...KWWWWK...', '..KKGGGGKK..', '...KWWWWK...', '..KWWWWWDK..', '.KWWWBBWWDK.', '.KWWBBBBWDK.', '.KWWWBBWWDK.', '.KWWWBBWWDK.', '..KDDDDDDK..', '...KKKKKK...']);
-// 專屬大招（10 級）：圖示、一句說明
+// 專屬大招（META.at.ult 級）：圖示、一句說明
 const PIX_ULT = {
   blade: mpx(['.......5......','......4.......','.....54......5','...344.....45.','...44.....454.','..44.3...454..','.45...34454...','.4....4454...5','5.....4544.45.','.....45443454.','....454..454..','...454..4543..','...54...54....','..5....5......']),
   great: mpx(['......KK......', '.....K5HK.....', '.....K5HK.....', '.....K5HK.....', '..KKKK5HKKKK..', '.KHHHK5HKhhhK.', '.KHHHK5HKhhhK.', '.KHHHX5HXhhhK.', '.KHhHX5HXhShK.', '.KHHHXXXXhhhK.', '.KHHX.KK.XhhK.', '.KHX..KK..XhK.', '.KX...GG...XK.', 'KKK..KKKK..KKK']),
@@ -33,13 +33,15 @@ const metaRows = ch => { const K = CHAR_META[ch], S = K.start, c = CARD_COL[S[0]
   [META.at.pick4, PIX_FOUR, '開局多一張可選', '第一次選招 3 選 1 → 4 選 1'],
   [META.at.unlock, `<img src="${relicArtURL(K.relic, 48)}" alt="">`, T.name, '遺物解鎖'],
   [META.at.start2, `<span class="g2">${S.map(id => `<i style="--cc:${FIN_COLS[c].col};background-image:url(${cardArtURL(makeCard(id))})"></i>`).join('')}</span>`, '第二種開局', `${S.map(id => CARDS[id].name).join('＋')}，一開始就是${FIN_COLS[c].cn}串`],
+  [META.at.ult, PIX_ULT[ch], `大招：${CHARS[ch].ult.name}`, `放 ${CHARS[ch].ult.need} 個收尾集滿，按 R`],
   [META.at.reroll, PIX_DIE, '重抽 1 次', '三選一不喜歡，換一批'],
   [META.at.up, `<img src="${relicArtURL('_up', 48)}" alt="">`, '開局右鍵先升一級', '從右鍵升級裡 3 選 1'],
   [META.at.boost, `<img class="px" src="${boostIconURL('big')}" alt="">`, '開局帶一張強化', '1 級，3 選 1'],
   [META.at.relic, PIX_BAG, '開局帶一個遺物', '解鎖過的自己挑（有代價的不行）'],
   [META.at.reroll2, PIX_DIE2, '重抽再多 1 次', rr(2)],
-  [META.at.ult, PIX_ULT[ch], `大招：${CHARS[ch].ult.name}`, `放 ${CHARS[ch].ult.need} 個收尾集滿，按 R`],
 ]; };
+// 下一級給的（一級可能不只一樣）：{ lv, ic 第一樣的圖示, t 名字 }；練滿了沒有
+const nextUp = (ch, lv) => { const L = metaRows(ch).filter(r => r[0] > lv), a = L[0]; return a && { lv: a[0], ic: a[1], t: L.filter(r => r[0] === a[0]).map(r => (r[0] === META.at.unlock ? `解鎖遺物：${r[2]}` : r[2])).join('＋') }; };
 const xpIn = xp => (lvOf(xp) >= META.maxLv ? META.xp : (xp || 0) % META.xp);   // 這一級裡練了多少
 const MetaUI = {
   // 結算：表格下面一條，只寫自己的（Save.summary）

@@ -1,4 +1,4 @@
-// DECKSTRIKE · ult.js：角色 10 級的專屬大招（規則；每個角色的數字在 chars.js 的 ult）
+// DECKSTRIKE · ult.js：角色 5 級（META.at.ult）的專屬大招（規則；每個角色的數字在 chars.js 的 ult）
 //   集：打架時每放出一個收尾集一格（房主算 p.ult，快照送給大家），集滿按 R 放；換房間、換層、倒地都留著，新的一局從 0 開始
 //   痛不痛：照集的這段時間裡最痛的那個收尾 p.ultX（打最痛那隻）。易傷、爆擊、變強那時候已經算過，不再乘一次（mods.ult）
 //   流程：自己電腦 startUlt（站住、無敵、不能衝刺出招）→ 回報 { k: 'ult', x, y 準星 } → 房主 ultApply 扣掉、照 ULT_GO 打（過幾秒的排進 W.jobs）
@@ -7,7 +7,7 @@
 
 const ultOf = p => CHARS[p.char].ult;
 const ultHas = p => !!Run.train || metaOf(p.slot).lv >= META.at.ult;
-// 訓練場：不用 10 級，進去就滿，放完 3 秒再滿；最痛的收尾留著，不用每次重打
+// 訓練場：不用練到，進去就滿，放完 3 秒再滿；最痛的收尾留著，不用每次重打
 const ultFull = p => ultHas(p) && (p.ult || 0) >= ultOf(p).need;
 // 這時候放有沒有用：這間有怪；復甦是有人倒地也行
 const ultCan = p => foesOf(p).length > 0 || (p.char === 'medic' && W.players.some(q => q.down && !q.gone));
