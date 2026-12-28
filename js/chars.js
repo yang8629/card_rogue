@@ -74,7 +74,7 @@ const CHARS = {
     pool: ['groundcut', 'hookcut', 'windcut', 'slash', 'heavy', 'tricut', 'bigcharge', 'allin', 'quake', 'gload', 'gchase', 'gleap', 'gspin'],
     rmb: { kind: 'leap', name: '跳劈', dz: 175, grow: ['dist', 'quakeR'], cd: 6, dist: 260, dur: 0.42, quakeR: 110, quakeDmg: 24, quakeStun: 1 },
     rmbText: r => `跳到準星，最遠 ${Math.round(r.dist)}・無敵；落地震一圈 ${Math.round(r.quakeR)}・傷害 ${r.quakeDmg}・暈 ${stunT(r.quakeStun)} 秒・冷卻 ${r.cd} 秒`,
-    ult: { name: '斷墓', need: 7, at: 0.8, lock: 1.1, len: 420, width: 120, k: 2.5, stun: 1.5, daze: 0.15 },
+    ult: { name: '斷墓', need: 7, at: 0.8, lock: 1.1, len: 420, width: 120, k: 1.8, stun: 1.5, daze: 0.15 },
     passive: { chargeHurt: 0.7, text: () => '蓄力時受傷 −30%' },
   },
   // 掘墓人（學 Cubeborn 的掘墓人、鐵鏟）：右鍵把怪鏟起來卡在鏟子上，左鍵每一刀都打得到牠
