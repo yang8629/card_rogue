@@ -8,6 +8,7 @@ MON_LOOK.general.body = TOMB_C.bronze; MON_LOOK.general.dark = TOMB_C.cloth; MON
 const TOMB_STAND = { general: () => genSprite('idle', false, 0, false, true), skull: () => genHeadSprite(false, false, 0) };
 const TOMB_BAR = { general: TOMB_TOP.gen, skull: TOMB_TOP.ghead };   // 血條離腳底多高
 const TOMB_KEEP = 0.3, TOMB_LINK = 0.2;   // 打出來那一下的姿勢留幾秒；後面還有下一下的留短一點
+const SHADE_RUN = 0.2, SHADE_SIDE = [34, 10], SHADE_NEAR = [30, 50];   // 影子衝過去幾秒；跟王疊在一起時往王背後、往上移多少（離王多近全移、多遠不移；只移畫面）
 const TOSS_AT = 0.35;   // 擲頭：預兆的前幾成還舉在手上，之後才飛出去
 const FACE = a => (Math.cos(a) < 0 ? -1 : 1);
 
@@ -24,8 +25,8 @@ const SHADE_ACT = { slash: ['w1', 'w2', 'w3'], dash: ['aim'], graves: ['call'], 
 const kingWarm = () => { const L = []; for (const fl of [false, true]) for (const ph of [1, 2, 3]) for (const act in KING_POSE) for (let fr = 0; fr < 12; fr++) L.push(() => kingSprite(act, ph, fl, fr)); for (const ph of [1, 2, 3]) for (let i = 0; i < TOMB_STEP; i++) L.push(() => kingSprite('walk', ph, false, 0, i)); for (const act in KING_POSE) for (let fr = 0; fr < 12; fr++) L.push(() => shadeSprite(act, fr, 1)); return L; };
 
 const TombView = {
-  acts: new Map(), walks: new Map(), shade: null, shot: null, rubble: [], broke: -9,
-  reset() { this.acts.clear(); this.walks.clear(); this.shade = this.shot = null; this.rubble = []; this.broke = -9; },
+  acts: new Map(), walks: new Map(), shade: null, shot: null, rubble: [], runs: [], broke: -9,   // runs：正在衝的那一條光（每幀照衝了多遠畫，衝到了交給 TombFx 散掉）
+  reset() { this.acts.clear(); this.walks.clear(); this.shade = this.shot = null; this.rubble = []; this.runs = []; this.broke = -9; },
   act(id, pose, dur) { this.acts.set(id, { pose, t: W.t, dur }); },
   pose(id) { const q = this.acts.get(id); return q && W.t >= q.t && W.t - q.t < q.dur ? q.pose : ''; },
   // 走路第幾步：照畫面上走了多遠；停下來 0.12 秒就站好
@@ -64,18 +65,25 @@ const TombView = {
   },
   draw(ctx, top) {
     if (!fightRoom()) return;
-    if (!top) { for (const o of W.moons) safe(ctx, () => TOMB_HIT.wave(ctx, { x: o.x, y: o.y, a: o.a, w: o.half, id: o.id }, false)); return; }
+    if (!top) { for (const q of this.runs) safe(ctx, () => this.run(ctx, q)); this.runs = this.runs.filter(q => !q.done); for (const o of W.moons) safe(ctx, () => TOMB_HIT.wave(ctx, { x: o.x, y: o.y, a: o.a, w: o.half, id: o.id }, false)); return; }
     for (const c of W.tele) safe(ctx, () => this.ring(ctx, c, true));
     for (const e of W.enemies) if (WARN[e.type] && !e.dead) safe(ctx, () => this.foe(ctx, e, true));
     if (W.boss && W.boss.kind === 'king' && W.boss.hp > 0) safe(ctx, () => this.king(ctx, W.boss, true));
   },
+  // 衝：far 最遠到哪、gone() 身體衝了多遠、end() 衝完了沒；r 光的頭比腳往前多少
+  run(ctx, q) {
+    const o = { x: q.x, y: q.y, a: q.a, L: clamp(q.gone() + q.r, 1, q.far), w: q.w, ghost: q.ghost, k: 0, id: q.id };
+    if (W.t < q.t || W.t - q.t > 0.6 || W.t - q.t > 0.06 && q.end()) { q.done = 1; TombFx.hit('rush', { x: o.x, y: o.y, a: o.a, L: o.L, w: o.w, ghost: o.ghost }); } else TOMB_HIT.rush(ctx, o, false);
+  },
+  shadeGone: h => clamp((W.t - h.t) / SHADE_RUN, 0, 1) * Math.max(0, h.len - BOSSES.king.r),   // 影子直衝：身體衝到哪
   // ---------- 站著的：影子、碎掉的碑 ----------
   // 影子現在在哪、什麼姿勢：剛打完的留 TOMB_KEEP 秒，再來是下一下
   now() {
     const b = W.boss, q = W.echo && W.echo.L[0], h = this.shot; if (!b || b.kind !== 'king' || b.hp <= 0 || b.stun > 0) return null;
-    if (h && W.t >= h.t && W.t - h.t < (q ? TOMB_LINK : TOMB_KEEP)) return { x: h.x, y: h.y, a: h.a, act: SHADE_HIT[h.mv][h.n || 0] };
-    return q ? { x: q.x, y: q.y, a: q.a, act: q.left <= q.dur ? SHADE_ACT[q.mv][q.n || 0] : 'idle' } : null;
+    if (h && W.t >= h.t && W.t - h.t < (h.mv === 'dash' ? SHADE_RUN + TOMB_KEEP : q ? TOMB_LINK : TOMB_KEEP)) { const d = h.mv === 'dash' ? this.shadeGone(h) : 0; return this.aside(b, { x: h.x + Math.cos(h.a) * d, y: h.y + Math.sin(h.a) * d, a: h.a, act: SHADE_HIT[h.mv][h.n || 0] }); }
+    return q ? this.aside(b, { x: q.x, y: q.y, a: q.a, act: q.left <= q.dur ? SHADE_ACT[q.mv][q.n || 0] : 'idle' }) : null;
   },
+  aside(b, s) { const v = viewPos(b), k = clamp((SHADE_NEAR[1] - Math.hypot(s.x - v.x, s.y - v.y)) / (SHADE_NEAR[1] - SHADE_NEAR[0]), 0, 1); s.x -= FACE(b.m && b.m.a != null ? b.m.a : b.a) * SHADE_SIDE[0] * k; s.y -= SHADE_SIDE[1] * k; return s; },
   stand(ctx, L, fightOn) {
     this.rubble = this.rubble.filter(r => W.t >= r.t && W.t - r.t < 2.5);
     const s = fightOn && this.now();
@@ -98,7 +106,8 @@ const TombView = {
       if (king) { TombFx.hit('chop', { x, y, r: ev.r }); return true; }
       return false;
     }
-    if (ev.k === 'lunge') { const ph = W.boss ? W.boss.phase : 1, me = king ? W.boss : W.enemies.find(e => e.id === ev.id); TombFx.hit('rush', { x, y, a, L: ev.len, w: ev.w / 2, gone: () => (me ? Math.hypot(viewPos(me).x - x, viewPos(me).y - y) : 1e9), ghost: king ? () => kingSprite('dash', ph, false, 0) : () => genSprite('lunge', false, 0, false, false) }); }
+    if (ev.k === 'lunge') { const ph = W.boss ? W.boss.phase : 1, me = king ? W.boss : W.enemies.find(e => e.id === ev.id); this.runs.push({ x, y, a, far: ev.len, r: king ? BOSSES.king.r : ENEMIES.general.r, w: ev.w / 2, t: W.t, id: ev.id, gone: () => (me ? Math.hypot(viewPos(me).x - x, viewPos(me).y - y) : ev.len), end: () => (king ? !me || !me.m || me.m.st !== 'dash' : !me || me.dead || me.st !== 'lunge'), ghost: king ? () => kingSprite('dash', ph, false, 0) : () => genSprite('lunge', false, 0, false, false) }); }
+    if (ev.k === 'gaze') { for (const e of W.enemies) if (e.type === 'skull' && !e.dead && dist(e, ev) < 40) this.act(e.id, 'mad', TOMB_T.gaze); }
     if (ev.k === 'gaze') TombFx.hit('gaze', { x, y, a, L: ev.len, w: ev.w / 2 });
     if (ev.k === 'phase' && W.boss && W.boss.kind === 'king') { this.act(W.boss.id, 'howl', 0.7); EliteFx.hit('howl', { x: W.boss.x, y: W.boss.y }); Fx.shake = Math.max(Fx.shake, 4); }
     if (ev.k === 'echohit') this.echo(ev);
@@ -109,9 +118,9 @@ const TombView = {
   },
   // 影子打的那一下
   echo(ev) {
-    const { x, y, a, mv, n } = ev, V = BOSSES.king.moves; this.shot = { x, y, a, mv, n, t: W.t };
+    const { x, y, a, mv, n } = ev, V = BOSSES.king.moves; this.shot = { x, y, a, mv, n, len: ev.len, t: W.t }; const h = this.shot;
     if (mv === 'slash') TombFx.hit(n === 2 ? 'smash' : 'slash', { x, y, a, r: V.slash.r + 16, arc: V.slash.arc, dir: n === 1 ? -1 : 1, shade: 1 });
-    if (mv === 'dash') TombFx.hit('rush', { x, y, a, L: ev.len, w: V.dash.wide / 2, ghost: () => shadeSprite('dash', 0, 1) });
+    if (mv === 'dash') this.runs.push({ x, y, a, far: ev.len, r: BOSSES.king.r, w: V.dash.wide / 2, t: W.t, id: 7, gone: () => this.shadeGone(h), end: () => W.t - h.t >= SHADE_RUN, ghost: () => shadeSprite('dash', 0, 1) });
     if (mv === 'doom') TombFx.hit('chop', { x, y, r: V.doom.r });
     if (mv === 'graves') for (const [X, Y] of ev.at) TombFx.hit('stele', { x: X, y: Y, r: V.graves.r });
   },
@@ -164,5 +173,5 @@ const TOMB_DRAW = {
     if (e.rage) { const mad = e.gt != null; drawTomb(ctx, 'ghead', v.x + T.floatX, v.y, { a: mad ? e.ga : e.a, id: e.id, fl, mad: 1, up: 24 + Math.sin(W.t * 3) * 2 }); }
     ctx.globalAlpha = 1;
   },
-  skull(ctx, e) { const F = Feel.pose(e), face = FACE(e.a), spr = genHeadSprite(e.flash > 0, e.st === 'gaze', kingFr(W.t + e.id * 0.3)); Feel.saw(e, viewPos(e), spr, face); TombView.put(ctx, 'ghead', spr, viewPos(e), face, 0, [F.up * face, F.mid * face]); },
+  skull(ctx, e) { const F = Feel.pose(e), face = FACE(e.a), spr = genHeadSprite(e.flash > 0, e.st === 'gaze' || TombView.pose(e.id) === 'mad', kingFr(W.t + e.id * 0.3)); Feel.saw(e, viewPos(e), spr, face); TombView.put(ctx, 'ghead', spr, viewPos(e), face, 0, [F.up * face, F.mid * face]); },
 };

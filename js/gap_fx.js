@@ -4,6 +4,7 @@
 
 const DAZE_STAR = {
   n: { mob: 2, elite: 3, boss: 3 }, r: { mob: 0.75, elite: 0.65, boss: 0.42 },   // 幾顆；繞的圈半徑＝身體半徑的幾倍
+  low: { general: 16 },                  // 星星再往下幾格：將軍沒有頭，貼在脖子斷口上面
   flat: 0.32, t: 1.1,                    // 圈壓多扁；轉一圈幾秒
   px: ['..X..', '..X..', 'XXXXX', '..X..', '..X..'], big: ['...X...', '...X...', '..XXX..', 'XXXXXXX', '..XXX..', '...X...', '...X...'], far: ['.X.', 'XXX', '.X.'],   // 小怪精英、王；轉到頭後面的縮小
   col: '#ffd84d', core: '#ffffff', back: '#b8903c',
@@ -27,7 +28,7 @@ const GapFx = {
   drawStars(ctx, e, v, top) {
     if (!(e.stun > 0) || e.frozen > 0 || e.held || e.buried > 0) return; const g = gapOf(e); if (!g || g.src !== 'stun') return;
     const S = DAZE_STAR, G = 1 / CFG.VIEW.worldPx, boss = e.type === 'boss', k = boss ? 'boss' : (ENEMIES[e.type] || {}).elite ? 'elite' : 'mob', H = boss && this.head.get(e.id); if (boss && !H) return;
-    const R = clamp(e.r * S.r[k] / G, 9, 20), cx = boss ? H[0] : v.x, cy = boss ? H[1] - 9 * G : top + 9 * G;
+    const R = clamp(e.r * S.r[k] / G, 9, 20), cx = boss ? H[0] : v.x, cy = boss ? H[1] - 9 * G : top + (9 + (S.low[e.type] || 0)) * G;
     for (let i = 0; i < S.n[k]; i++) {
       const a = (W.t / S.t + i / S.n[k] + (e.id * 0.37) % 1) * TAU, far = Math.sin(a) < -0.2, px = far ? S.far : boss ? S.big : S.px, o = (px.length - 1) / 2, x = cx + Math.round(Math.cos(a) * R) * G, y = cy + Math.round(Math.sin(a) * R * S.flat) * G;
       for (const [m, c] of [[1, INK], [0, far ? S.back : S.col]]) { ctx.fillStyle = c; px.forEach((r, j) => [...r].forEach((q, u) => { if (q === 'X') ctx.fillRect(x + (u - o - m - 0.5) * G, y + (j - o - m - 0.5) * G, (1 + 2 * m) * G, (1 + 2 * m) * G); })); }

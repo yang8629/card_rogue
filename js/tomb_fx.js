@@ -37,9 +37,9 @@ const TOMB_HIT = {
     TOMB_HIT.slash(ctx, Object.assign({}, o, { dirt: 1 }), top); if (top) return; const x = o.x + Math.cos(o.a) * o.r * 0.56, y = o.y + Math.sin(o.a) * o.r * 0.56;
     pxSplit(ctx, x, y, o.r * 0.5, o.k * 0.6, 'slate', 9, { k: 'sm' + o.id }); pxRing(ctx, x, y, o.r * (0.2 + 0.26 * efxOut(o.k)), 1 - o.k, 'ash', 4, 4, { k: 'sr' + o.id });
   },
-  // 直衝、突刺：整條路上的殘光，頭亮尾巴暗，兩邊細紅線＝打得到的寬。ghost 淡的那兩個；gone 身體已經衝多遠（還沒衝到的地方不畫淡的）
+  // 直衝、突刺：整條路上的殘光，頭亮尾巴暗，兩邊細紅線＝打得到的寬。ghost 淡的那兩個。衝的途中每幀叫、L＝已經衝了多遠，到了再 hit 播散掉（tomb_view.js 的 runs）
   rush(ctx, o, top) {
-    if (top) return; const f = 1 - o.k; for (const [u, al] of [[0.42, 0.22], [0.7, 0.42]]) if (o.ghost && !(o.gone && o.gone() < o.L * u)) { const gx = o.x + Math.cos(o.a) * o.L * u, gy = o.y + Math.sin(o.a) * o.L * u; ctx.save(); upright(ctx, gx, gy); ctx.translate(gx, gy); ctx.scale(Math.cos(o.a) < 0 ? -1 : 1, 1); ctx.globalAlpha = al * f; blit(ctx, o.ghost(), 0, 0); ctx.restore(); }
+    if (top) return; const f = 1 - o.k; for (const [u, al] of [[0.42, 0.22], [0.7, 0.42]]) if (o.ghost) { const gx = o.x + Math.cos(o.a) * o.L * u, gy = o.y + Math.sin(o.a) * o.L * u; ctx.save(); upright(ctx, gx, gy); ctx.translate(gx, gy); ctx.scale(Math.cos(o.a) < 0 ? -1 : 1, 1); ctx.globalAlpha = al * f; blit(ctx, o.ghost(), 0, 0); ctx.restore(); }
     tombBeam(ctx, o.x, o.y, o.a, o.L, o.w, 'danger', f, { rise: 1.6, k: 'rs' + o.id });
   },
   // 落碑砸地：紅邊＝打得到的範圍、石粉一圈
@@ -68,5 +68,6 @@ const TombFx = {
   hit(kind, o) { this.list.push(Object.assign({ a: 0 }, o, { kind, t: 0, k: 0, id: ++this.n + 2e5 })); Fx.shake = Math.max(Fx.shake, TOMB_SHAKE[kind] || 0); },
   update(dt) { for (const o of this.list) { o.t += dt; o.k = o.t / TOMB_T[o.kind]; } this.list = this.list.filter(o => o.k < 1); },
   tele(ctx, kind, o, top) { TOMB_TELE[kind](ctx, o, top); },
-  draw(ctx, top) { for (const o of this.list) safe(ctx, () => TOMB_HIT[o.kind](ctx, o, top)); },
+  // shade：影子的刀光疊在王的紅色預兆上面（不然會染成粉紫色），還是在人和怪下面
+  draw(ctx, top, shade) { for (const o of this.list) if (top || !o.shade === !shade) safe(ctx, () => TOMB_HIT[o.kind](ctx, o, top)); },
 };

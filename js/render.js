@@ -379,6 +379,7 @@ function drawMarks(ctx, fightOn, dt) {
     safe(ctx, () => TombView.souls(ctx));
     for (const e of W.enemies) safe(ctx, () => drawEnemyTelegraph(ctx, e, dt));
     if (W.boss && W.boss.hp > 0) safe(ctx, () => drawBossTelegraph(ctx, W.boss));
+    safe(ctx, () => TombFx.draw(ctx, false, true));
   }
   for (const o of W.lobs) safe(ctx, () => drawLobShadow(ctx, o));
   for (const z of W.zones || []) safe(ctx, () => drawZone(ctx, z));
