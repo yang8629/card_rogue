@@ -21,28 +21,31 @@ const nid = () => W.nextId++;
 const byCount = (L, n) => L[clamp(n, 1, L.length) - 1];   // 照人數查的表（1 人在第一格）
 const A = CFG.ARENA, S = CFG.STATUS;
 
-function worldStart(roster, train) {   // train：訓練場（train.js），不蓋一層地圖
+// 一個人剛進來的樣子：i 第幾個、n 幾個人（排開站）
+function newPlayer(r, i, n) {
+  const ch = CHARS[r.char] ? r.char : 'blade', C = CHARS[ch];
+  return {
+    slot: r.slot, name: r.name, char: ch, color: CFG.COLORS[(r.slot - 1) % CFG.COLORS.length],
+    x: A.w / 2 + (i - (n - 1) / 2) * 70, y: A.h / 2 + 120, r: CFG.PLAYER.r, aim: -Math.PI / 2, aimX: A.w / 2, aimY: 0,
+    vx: 0, vy: 0, kx: 0, ky: 0, dashT: 0, dashCd: 0, dInv: 0, inv: 1, hp: charHp(ch), maxhp: charHp(ch), down: false, rev: 0, gone: false,
+    str: 0, strT: 0, strBy: 0, strL: [], armor: 0, cd: 0, act: null,
+    // 牌（自己電腦）：牌堆、被打中換來的下一張（反擊架式）、打中後再出手的那幾段、問門的冷卻
+    pile: [], owe: 0, guardNext: 0, later: [], nock: 0, load: 0, askT: 0, lcd: 0, lcdMax: 0, lcdWhy: '',   // lcdWhy 為什麼停（畫面寫）：lap 一輪打完、cd 牌自己的冷卻、gap 換色；lcd：左鍵還要等幾秒
+    cstat: { combos: 0, cards: 0, laps: 0 },   // 一招的統計（自己電腦，只給 smoke.js 看）
+    prime: 0,   // 蓄爆存了幾層（房主算，快照送）
+    chain: 0,   // 連擊存了幾層（自己電腦算，跟牌堆一樣；用掉時跟著打中的回報一起送給房主）
+    room: 0, go: null, enterT: 0,   // 在哪間、正在往哪走（{ to, d, t }）、什麼時候進來的
+  };
+}
+const newStats = () => ({ dmg: 0, assist: 0, poison: 0, taken: 0, downs: 0, heal: 0, status: { vuln: 0, weak: 0, poison: 0, chill: 0, shock: 0, str: 0 }, played: {}, crit: { room: { all: 0, crit: 0, src: {} }, boss: { all: 0, crit: 0, src: {} } } });
+function worldStart(roster, train) {   // train：訓練場（train.js）或小屋（hut.js，{ hut: 1 }），不蓋一層地圖
   const n = roster.length;
   Object.assign(W, { mode: 'fight', t: 0, enemies: [], boss: null, eb: [], lobs: [], jobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], acids: [], souls: [], moons: [], echo: null, nextId: 1, result: null, hpMul: byCount(CFG.HP_N, n), mobMul: byCount(CFG.HP_MOB, n), pending: [], room: null, stepOn: false, stepT: 0 });
-  W.players = roster.map((r, i) => {
-    const ch = CHARS[r.char] ? r.char : 'blade', C = CHARS[ch];
-    return {
-      slot: r.slot, name: r.name, char: ch, color: CFG.COLORS[(r.slot - 1) % CFG.COLORS.length],
-      x: A.w / 2 + (i - (n - 1) / 2) * 70, y: A.h / 2 + 120, r: CFG.PLAYER.r, aim: -Math.PI / 2, aimX: A.w / 2, aimY: 0,
-      vx: 0, vy: 0, kx: 0, ky: 0, dashT: 0, dashCd: 0, dInv: 0, inv: 1, hp: charHp(ch), maxhp: charHp(ch), down: false, rev: 0, gone: false,
-      str: 0, strT: 0, strBy: 0, strL: [], armor: 0, cd: 0, act: null,
-      // 牌（自己電腦）：牌堆、被打中換來的下一張（反擊架式）、打中後再出手的那幾段、問門的冷卻
-      pile: [], owe: 0, guardNext: 0, later: [], nock: 0, load: 0, askT: 0, lcd: 0, lcdMax: 0, lcdWhy: '',   // lcdWhy 為什麼停（畫面寫）：lap 一輪打完、cd 牌自己的冷卻、gap 換色；lcd：左鍵還要等幾秒
-      cstat: { combos: 0, cards: 0, laps: 0 },   // 一招的統計（自己電腦，只給 smoke.js 看）
-      prime: 0,   // 蓄爆存了幾層（房主算，快照送）
-      chain: 0,   // 連擊存了幾層（自己電腦算，跟牌堆一樣；用掉時跟著打中的回報一起送給房主）
-      room: 0, go: null, enterT: 0,   // 在哪間、正在往哪走（{ to, d, t }）、什麼時候進來的
-    };
-  });
+  W.players = roster.map((r, i) => newPlayer(r, i, n));
   W.stats = {};
-  for (const p of W.players) W.stats[p.slot] = { dmg: 0, assist: 0, poison: 0, taken: 0, downs: 0, heal: 0, status: { vuln: 0, weak: 0, poison: 0, chill: 0, shock: 0, str: 0 }, played: {}, crit: { room: { all: 0, crit: 0, src: {} }, boss: { all: 0, crit: 0, src: {} } } };
+  for (const p of W.players) W.stats[p.slot] = newStats();
   Run.init(roster);
-  if (train) trainRoom(train); else { for (const s of Run.order) metaStart(s); startFloor(0); }
+  if (train && train.hut) hutRoom(roster, train.look); else if (train) trainRoom(train); else { for (const s of Run.order) metaStart(s); startFloor(0); }
   for (const p of W.players) { p.maxhp = 0; p.hp = 0; syncMaxHp(p); }   // 變強、開局帶的遺物加的血
 }
 
@@ -420,7 +423,7 @@ function hurtPlayer(p, dmg, src, by = foeKind(src), dot = 0) {
   const absorbed = Math.min(p.armor, dmg);
   p.armor -= absorbed; dmg -= absorbed;
   p.hp -= dmg; if (!dot) p.inv = CFG.PLAYER.hitInv;
-  if (Run.train) p.hp = Math.max(1, p.hp);   // 訓練場不會死
+  if (Run.train || Run.hut) p.hp = Math.max(1, p.hp);   // 訓練場不會死
   W.stats[p.slot].taken += dmg;
   emitFx({ k: 'hurt', s: p.slot, x: Math.round(p.x), y: Math.round(p.y), v: Math.round(dmg), arm: absorbed > 0 ? 1 : 0, by, e: src ? src.id : undefined, dot: dot || undefined });
   if (!dot) onMyHurt(p);   // 隊友的角色：他的電腦收到 hurt 事件再做一次（OWN_FX）
@@ -1401,6 +1404,7 @@ function worldUpdate(dt) {
     p.inv = Math.max(0, p.inv - dt);
     if (p.strL && p.strL.length) { for (const L of p.strL) L.t -= dt; p.strL = p.strL.filter(L => L.t > 0); syncStr(p); }   // 隊友電腦沒有 strL：str／strT 照快照
   }
+  if (Run.hut) { hutStep(dt); if (!Run.hut) return; }   // 小屋：倒數完就換成新的一局了
   updateRoom(dt);
   updateStatuses(dt);
   for (const e of W.enemies) if (!e.dead) {

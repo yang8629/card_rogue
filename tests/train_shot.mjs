@@ -13,7 +13,7 @@ const p = await browser.newPage(); p.on('pageerror', e => errors.push(String(e.s
 await p.evaluateOnNewDocument(() => { try { localStorage.setItem('bossdump.char', '"great"'); } catch (e) { } });
 await p.goto(pathToFileURL(path.join(here, '..', 'index.html')).href); await wait(700);
 const shot = n => p.screenshot({ path: path.join(OUT, `train_${n}.png`) }), op = o => p.evaluate(o => runOp(1, Object.assign({ k: 'train' }, o)), o);
-await p.evaluate(() => document.getElementById('title').click()); await wait(400); await shot('menu'); await p.click('#train'); await wait(900);
+await p.evaluate(() => document.getElementById('title').click()); await wait(400); await shot('menu'); await p.evaluate(() => { App.toHut(); App.startTrain(); }); await wait(900);
 ok('主選單直接進，用上次玩的角色', await p.evaluate(() => App.screen === 'fight' && !!Run.train && W.players[0].char === 'great'));
 await op({ v: 'set', set: 'five' }); for (const id of ['bigcharge', 'heavy', 'allin']) await op({ v: 'card', id });
 await p.evaluate(() => { const q = W.players[0], d = W.dummies[0]; q.x = d.x - 70; q.y = d.y + 40; }); await p.mouse.move(700, 330); await p.mouse.down(); await wait(3500); await shot('hit'); await p.mouse.up();

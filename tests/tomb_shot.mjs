@@ -1,6 +1,7 @@
 // 第 3 層的截圖（要網路）：真的連線，隊友那台電腦看到的怪、墓王、影子 → out/tomb_*.png；沒有頁面錯誤
 //   node tomb_shot.mjs
 import puppeteer from 'puppeteer-core';
+import { be, depart } from './first.mjs';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath, pathToFileURL } from 'url';
@@ -15,11 +16,11 @@ async function open(name) {
   await page.goto(GAME); await wait(500); await page.click('#title'); await wait(100); return page;
 }
 const host = await open('房主'), mate = await open('隊友');
-await host.click('#hostBtn'); await host.click('[data-char="guard"]'); let code = '';
+await host.click('#hostBtn'); await be(host, 'guard'); let code = '';
 for (let i = 0; i < 40 && !code; i++) { await wait(250); code = await host.evaluate(() => Net.peer && Net.peer.open ? Net.code : ''); }
 await mate.type('#code', code); await mate.click('#joinBtn');
 for (let i = 0; i < 60 && await host.evaluate(() => Lobby.list.length) < 2; i++) await wait(250);
-await mate.click('[data-char="blade"]'); await mate.click('#go'); await wait(800); await host.click('#go'); await wait(1500);
+await wait(500); await be(mate, 'blade'); await wait(800); await depart(host); await wait(1500);
 await host.keyboard.press('1'); await mate.keyboard.press('1'); await wait(500);
 for (const pg of [host, mate]) await pg.evaluate(() => { RoomUI.close(); for (const h of HINTS) Hint.seen.add(h.id); Hint.cur = null; });
 // 直接到第 3 層的王房；王先不出招，要什麼自己放

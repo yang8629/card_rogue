@@ -8,7 +8,7 @@ const Net = {
   role: null,        // null = 單人；'host'；'client'
   peer: null, conn: null, peers: [],   // 房主：peers = [{ conn, slot }]
   code: '', mySlot: 1, acc: 0, fxBuf: [], quiet: 0,   // quiet：隊友多久沒收到房主的東西（秒）
-  onLobby: null, onRun: null, onStart: null, onToLobby: null, onClose: null, onStatus: null,
+  onLobby: null, onRun: null, onStart: null, onHut: null, onClose: null, onStatus: null,
 
   active() { return !!this.role; },
   isClient() { return this.role === 'client'; },
@@ -26,7 +26,7 @@ const Net = {
       conn.on('open', () => {
         const used = [1, ...this.peers.map(q => q.slot)];
         let slot = 2; while (used.includes(slot)) slot++;
-        if (slot > CFG.MAX_PLAYERS || App.screen === 'fight') { conn.send({ t: 'full', why: slot > CFG.MAX_PLAYERS ? '房間滿了' : '戰鬥進行中，等這場打完再加入' }); setTimeout(() => conn.close(), 300); return; }
+        if (slot > CFG.MAX_PLAYERS || (App.screen === 'fight' && !Run.hut)) { conn.send({ t: 'full', why: slot > CFG.MAX_PLAYERS ? '房間滿了' : '戰鬥進行中，等這場打完再加入' }); setTimeout(() => conn.close(), 300); return; }
         const q = { conn, slot };
         this.peers.push(q);
         conn.send({ t: 'welcome', slot });
@@ -75,7 +75,7 @@ const Net = {
   // ---------- 房主收到 ----------
   onHostMsg(q, m) {
     if (!m || typeof m !== 'object') return;
-    if (m.t === 'load') { Lobby.set(q.slot, m.name, m.char, m.ready, m.meta); this.broadcastLobby(); return; }
+    if (m.t === 'load') { Lobby.set(q.slot, m.name, m.char, m.meta); this.broadcastLobby(); return; }
     if (m.t === 'rop') { runOp(q.slot, m.op); return; }   // 隊友整理牌組、用房間的東西
     const p = playerBySlot(q.slot);
     if (!p || W.mode !== 'fight') return;
@@ -90,17 +90,17 @@ const Net = {
   },
   broadcastLobby() { if (this.role === 'host') this.broadcast({ t: 'lobby', list: Lobby.list }); if (this.onLobby) this.onLobby(); },
   startFight(roster) { this.broadcast({ t: 'start', roster }); },
-  toLobby() { this.broadcast({ t: 'toLobby' }); },
+  sendHut(roster, look, late) { this.broadcast({ t: 'hut', roster, look, late: late ? 1 : 0 }); },   // 小屋：進去、名單變了都送整份
 
   // ---------- 隊友收到 ----------
   onClientMsg(m) {
     if (!m || typeof m !== 'object') return;
     this.quiet = 0;
-    if (m.t === 'welcome') { this.mySlot = m.slot; Lobby.sendMine(); }
+    if (m.t === 'welcome') { this.mySlot = m.slot; Lobby.sendMine(); this.status('已加入，等房主回小屋'); }
     else if (m.t === 'full') { this.leave(); if (this.onClose) this.onClose(m.why); }
     else if (m.t === 'lobby') { Lobby.list = m.list; if (this.onLobby) this.onLobby(); }
     else if (m.t === 'start') { if (this.onStart) this.onStart(m.roster); }
-    else if (m.t === 'toLobby') { if (this.onToLobby) this.onToLobby(); }
+    else if (m.t === 'hut') { if (this.onHut) this.onHut(m.roster, m.look, m.late); }
     else if (m.t === 's') applySnap(m);
     else if (m.t === 'run') { Run.unpack(m.f); if (this.onRun) this.onRun(); }
   },
@@ -147,6 +147,7 @@ function packSnap(fx) {
     lo: W.lobs.map(o => [o.id, r1(o.x0), r1(o.y0), r1(o.x1), r1(o.y1), r2(o.t), r2(o.dur), o.slot, o.key, r2(o.fz || 0)]),
     tg: W.tele.map(c => [c.id, r1(c.x), r1(c.y), c.r, r2(c.t), c.dur, c.look || 0]),
     st: W.mode === 'end' ? W.stats : undefined,
+    hu: Run.hut ? r2(W.hutT) : undefined,   // 小屋：全隊站在門口幾秒了
     xp: [r2(Run.xp), Run.lv],   // 經驗條每殺一隻就變，不為它整包廣播 Run
     fx,
   };
@@ -154,6 +155,7 @@ function packSnap(fx) {
 
 function applySnap(s) {
   if (!W.players.length) return;
+  W.hutT = s.hu || 0;
   if (s.xp) { Run.xp = s.xp[0]; Run.lv = s.xp[1]; }
   W.t = s.tm; W.mode = s.mode; W.result = s.res; W.room = s.rm; W.pending = new Array(s.pd || 0).fill(0);
   for (const a of s.p) {

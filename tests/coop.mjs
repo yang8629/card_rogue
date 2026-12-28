@@ -4,6 +4,7 @@
 //   隊友在加格台加一格 → 隊友對裂牆揮刀打開密室 → 王 → 隊友跳進洞、兩邊到第 2 層 → 結算 → 再打一次
 //   node coop.mjs
 import puppeteer from 'puppeteer-core';
+import { be } from './first.mjs';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath, pathToFileURL } from 'url';
@@ -28,7 +29,7 @@ async function open(name) {
   return page;
 }
 const host = await open('守墓騎士'), mate = await open('竊影者');
-await host.click('#hostBtn'); await host.click('[data-char="guard"]');
+await host.click('#hostBtn'); await be(host, 'guard');
 let code = '';
 for (let i = 0; i < 40 && !code; i++) { await wait(250); code = await host.evaluate(() => Net.peer && Net.peer.open ? Net.code : ''); }
 check(!!code, '房主開房（房號 ' + code + '）');
@@ -36,9 +37,17 @@ await mate.type('#code', code); await mate.click('#joinBtn');
 let n = 0;
 for (let i = 0; i < 60 && n < 2; i++) { await wait(250); n = await host.evaluate(() => Lobby.list.length); }
 check(n === 2, '隊友加入，大廳有 2 人');
-await mate.click('[data-char="blade"]'); await mate.click('#go'); await wait(800);
-check(await host.evaluate(() => !document.getElementById('go').disabled && Lobby.list.find(e => e.slot === 2).char === 'blade'), '隊友選竊影者、準備好後房主可以出發');
-await host.click('#go'); await wait(1500);
+// 小屋：隊友出現在門邊；隊友換角色，兩邊都當場變；隊友變強只花自己的；兩邊看到同一支拉桿；一個人站門口不會走，兩個都到才倒數
+const hut = pg => pg.evaluate(() => ({ hut: !!Run.hut, room: myRoom().kind, who: W.players.map(p => p.char).join(), n: W.players.length, hp: W.players.map(p => p.maxhp).join(), grade: Run.hut && Run.hut.grade, y: Math.round(playerBySlot(2).y) }));
+await wait(800); let H = [await hut(host), await hut(mate)]; check(H.every(q => q.hut && q.room === 'hut' && q.n === 2) && H[1].y < 420, '兩邊都站在小屋裡，隊友在門邊：' + JSON.stringify(H));
+await be(mate, 'great'); await wait(500); H = [await hut(host), await hut(mate)]; check(H.every(q => q.who === 'guard,great'), '隊友換角色，兩邊當場都變：' + H.map(q => q.who).join('／'));
+await mate.evaluate(() => { Save.d.souls = 350; Save.buy('hp'); Save.buy('hp'); Lobby.sendMine(); }); await be(mate, 'blade'); await wait(500); H = [await hut(host), await hut(mate)];
+const hp0 = await host.evaluate(() => [Math.round(CHARS.guard.hp * 1.1), Math.round(CHARS.blade.hp * 1.2)].join()); check(H.every(q => q.hp === hp0) && await host.evaluate(() => Save.d.souls === 0 && !Save.d.up.hp), `隊友血變強 2 級，房主補到一半（1 級），花的是隊友自己的魂：${H.map(q => q.hp).join('／')}`);
+await host.evaluate(() => { Save.d.top = 2; Lobby.sendMine(); HutUI.use({ k: 'lever' }); }); await mate.evaluate(() => HutUI.use({ k: 'lever' })); await wait(400); H = [await hut(host), await hut(mate)]; check(H.every(q => q.grade === 1), '難度房主拉、兩邊一樣，隊友拉不動：' + H.map(q => q.grade).join('／'));
+await host.evaluate(() => { HutUI.use({ k: 'lever' }); HutUI.use({ k: 'lever' }); });
+const toGate = pg => pg.evaluate(() => { const q = inRoom(Run.rooms[0], HUT.gate.x, HUT.gate.y + 20), p = playerBySlot(Net.mySlot); p.x = q.x; p.y = q.y; });
+await toGate(mate); await wait(3000); check((await hut(host)).hut, '只有隊友在門口：不會開始');
+await toGate(host); await wait(1000); const go = await mate.evaluate(() => W.hutT); check((await hut(host)).hut && go > 0.3, `兩個都到門口：倒數，隊友也看得到（${go}）`); await wait(3000);
 const st = await mate.evaluate(() => ({ screen: App.screen, chars: W.players.map(p => p.char), slot: Net.mySlot, mode: W.mode }));
 check(st.screen === 'fight' && st.chars.join() === 'guard,blade' && st.slot === 2 && st.mode === 'fight', '隊友進入遊戲：' + JSON.stringify(st));
 // 開局三選一：兩邊各自跳出來、各選各的（用按的），選了排在基本牌後面
@@ -330,8 +339,9 @@ await wait(2800);
 const endM = await mate.evaluate(() => ({ screen: App.screen, title: document.getElementById('resTitle').textContent }));
 check(endM.screen === 'result' && endM.title.includes('通關'), '隊友看到結算：' + endM.title);
 await mate.screenshot({ path: path.join(OUT, 'coop_結算.png') });
+const soul = await mate.evaluate(() => [Save.d.souls, Save.d.xp.blade, Save.d.multi, Save.d.win, document.getElementById('resMeta') ? 1 : 0]); check(soul[0] > 350 && soul[1] === soul[0] - 350 && soul[2] && soul[3] && soul[4], '隊友自己的存檔：魂、竊影者的經驗、打完多人、通關都記了：' + soul);
 await host.click('#again'); await wait(800);
-check(await mate.evaluate(() => App.screen) === 'lobby', '房主按再打一次，隊友回到大廳');
+H = [await hut(host), await hut(mate)]; check(H.every(q => q.hut && q.n === 2) && await mate.evaluate(() => App.screen === 'fight'), '房主按回小屋，隊友一起回去');
 console.log(errors.length ? '頁面錯誤：\n' + errors.join('\n') : '沒有頁面錯誤');
 console.log(fails.length ? `沒過 ${fails.length} 項` : '全部通過');
 await browser.close();

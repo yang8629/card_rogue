@@ -368,7 +368,8 @@ function mouseIcon(ctx, x, y, col) {
   ctx.strokeStyle = '#d8c8b8'; ctx.beginPath(); ctx.moveTo(x, y - 11); ctx.lineTo(x, y - 2); ctx.moveTo(x - 8, y - 2); ctx.lineTo(x + 8, y - 2); ctx.stroke();
 }
 const RELIC_PAL = { K: '#0a0705', B: '#f3e6cc', b: '#b8a88c', W: '#8a6a48', L: '#b08a5c', D: '#5a4430', C: '#3a2a1c', Y: '#ffb02e', O: '#ff6a1a', S: '#8fd8ff', s: '#4f86a8', R: '#e5484d', r: '#8c2a28', H: '#9a9ea8', h: '#5e626c', G: '#d8a040', g: '#8f6224', A: '#4fa3ff', N: '#c8cbd0' };
-const relicPix = (g, rows) => rows.forEach((r, y) => [...r].forEach((ch, x) => { if (RELIC_PAL[ch]) { g.fillStyle = RELIC_PAL[ch]; g.fillRect(6.25 * (x + 1), 6.25 * (y + 1), 6.4, 6.4); } }));
+// 每格的邊對到整數像素（圖常常縮放，6.25 一格會留下一條一條的細線）
+const relicPix = (g, rows) => { const k = g.getTransform().a, q = v => Math.round(v * k) / k, e = i => q(6.25 * (i + 1)); rows.forEach((r, y) => [...r].forEach((ch, x) => { if (RELIC_PAL[ch]) { g.fillStyle = RELIC_PAL[ch]; g.fillRect(e(x), e(y), e(x + 1) - e(x), e(y + 1) - e(y)); } })); };
 const RELIC_ART = {
   // 要解鎖的九個：14×14 的實物
   quick: ctx => relicPix(ctx, ['.........Y....', '.....O...Y...O', '......Y.YBY.Y.', 'SSSS...YBBBY..', '......YBBBBBY.', 'SSSSSYYBBBBBYY', '......YBBBBBY.', '.sss...YBBBY..', '......Y.YBY.Y.', '.SSS.O...Y...O', '.........Y....', '...sss........', '..............', '..............']),

@@ -5,7 +5,7 @@ import puppeteer from 'puppeteer-core';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath, pathToFileURL } from 'url';
-import { pickFirst } from './first.mjs';
+import { pickFirst, quickStart } from './first.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)), OUT = path.join(here, 'out'); fs.mkdirSync(OUT, { recursive: true });
 const CHROME = process.env.CHROME_PATH || ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p => fs.existsSync(p));
 const wait = ms => new Promise(r => setTimeout(r, ms)), errors = [], bad = [], KINDS = (process.argv[2] || 'mother,worm').split(',');
@@ -13,7 +13,7 @@ const ok = (n, c, info = '') => { console.log(`${c ? '✓' : '✗'} ${n}${info !
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--allow-file-access-from-files'], defaultViewport: { width: 1440, height: 900, deviceScaleFactor: 1 } });
 const p = await browser.newPage(); p.on('pageerror', e => errors.push(String(e.stack || e))); p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
 await p.goto(pathToFileURL(path.join(here, '..', 'index.html')).href); await wait(700);
-for (const s of ['#title', '#solo', '[data-char="blade"]', '#go']) { await p.evaluate(s => document.querySelector(s).click(), s); await wait(300); } await pickFirst(p);
+await quickStart(p, 'blade'); await pickFirst(p);
 await wait(300);
 await p.evaluate(() => {
   window.frame = () => {}; let T = App.last; performance.now = () => T; for (const h of HINTS) Hint.seen.add(h.id); Hint.cur = null;

@@ -6,7 +6,7 @@ import puppeteer from 'puppeteer-core';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath, pathToFileURL } from 'url';
-import { pickFirst } from './first.mjs';
+import { pickFirst, depart } from './first.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(here, 'out'); fs.mkdirSync(OUT, { recursive: true });
@@ -27,8 +27,8 @@ await page.goto(GAME); await wait(600);
 await shot('0_標題');
 await page.click('#title'); await wait(200);
 await shot('1_選單');
-// 初始畫面也開得到圖鑑
-await page.click('#codexBtn'); await wait(200);
+// 圖鑑（小屋的書架打開）
+await page.evaluate(() => Codex.open()); await wait(200);
 await shot('1c_圖鑑');
 note('初始畫面的圖鑑', await page.evaluate(() => ({ on: Codex.on, cards: document.querySelectorAll('#codex .card').length })));
 await page.keyboard.press('Escape'); await wait(150);
@@ -41,7 +41,7 @@ note('設定', await page.evaluate(() => ({ mute: Sfx.mute, saved: localStorage.
 await page.evaluate(() => document.querySelector('#settings [data-set="0"][data-v="0"]').click());
 await page.keyboard.press('Escape'); await wait(150);
 note('設定關掉', await page.evaluate(() => ({ open: Settings.on, mute: Sfx.mute })));
-await page.click('#solo');
+await page.click('#solo'); await wait(300); await page.evaluate(() => HutUI.open()); await wait(150);
 await page.click(`[data-char="${CH}"]`); await wait(300);
 // 選角色同一個畫面：左名單、中站台、右說明（牌池只寫張數）；網頁不能捲、出發固定在最下面
 const lobby = await page.evaluate(() => { const L = document.getElementById('lobby'), go = document.getElementById('go').getBoundingClientRect();
@@ -57,7 +57,7 @@ await shot('2_選角色');
   note('選角起始牌組', d); if (!d.cards || !d.info || d.flip) note('錯誤', '選角的起始牌組沒畫出來、滑過沒有說明，或出現翻面鈕');
   await page.mouse.move(10, 10);
 }
-await page.click('#go'); await wait(1200); await pickFirst(page);
+await page.click('#go'); await wait(200); await depart(page); await wait(1200); await pickFirst(page);
 await shot('3_起點');
 // 地面圖集（每層一張）：之後換手繪圖的範本
 for (const [k, url] of await page.evaluate(() => FLOOR_LOOK.map((L, k) => [k + 1, tileSet(L).cv.toDataURL()]))) fs.writeFileSync(path.join(OUT, `tileset_${k}.png`), Buffer.from(url.split(',')[1], 'base64'));

@@ -1168,7 +1168,7 @@ function eliteRoom(team = ['blade']) {
   Net.role = 'client'; W.mode = 'fight'; const quiet = sec => { for (let i = 0; i < sec * 60; i++) Net.tick(1 / 60); return Net.silent(); };
   const a = quiet(2.9), b = quiet(0.2); Net.onClientMsg({ t: 'lobby', list: [] }); const c = Net.silent(); quiet(4); Net.role = 'host'; const d = Net.silent(); Net.role = 'client'; Net.leave();
   ok('3 秒收不到房主：2.9 秒還不算、3.1 秒算、收到就消失；房主自己、離開後都不算', !a && b && !c && !d && Net.quiet === 0, [a, b, c, d].join());
-  const names = L => { Lobby.list = []; L.forEach(([slot, n, ch]) => Lobby.set(slot, n, ch, 1)); return Lobby.roster().map(e => e.name).join(); };
+  const names = L => { Lobby.list = []; L.forEach(([slot, n, ch]) => Lobby.set(slot, n, ch)); return Lobby.roster().map(e => e.name).join(); };
   ok('沒取名字用角色名，同角色加 1P、2P，取了名字照自己的', names([[1, '', 'blade'], [2, '', 'guard']]) === '竊影者,守墓騎士' && names([[1, '', 'blade'], [2, '', 'blade']]) === '竊影者 1P,竊影者 2P' && names([[1, '阿明', 'blade'], [2, '', 'blade']]) === '阿明,竊影者', names([[1, '', 'blade'], [2, '', 'blade']]));
 }
 console.log(bad ? `沒過 ${bad} 項` : '全部通過');

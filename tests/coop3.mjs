@@ -5,7 +5,7 @@ import puppeteer from 'puppeteer-core';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath, pathToFileURL } from 'url';
-import { pickFirst } from './first.mjs';
+import { pickFirst, be, depart } from './first.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(here, 'out'); fs.mkdirSync(OUT, { recursive: true });
@@ -28,19 +28,19 @@ async function open(name) {
 }
 const host = await open('祕術師'), m2 = await open('竊影者A'), m3 = await open('竊影者B');
 const all = [host, m2, m3];
-await host.click('#hostBtn'); await host.click('[data-char="alch"]');
+await host.click('#hostBtn'); await be(host, 'alch');
 let code = '';
 for (let i = 0; i < 40 && !code; i++) { await wait(250); code = await host.evaluate(() => Net.peer && Net.peer.open ? Net.code : ''); }
 check(!!code, '房主開房（房號 ' + code + '）');
 for (const pg of [m2, m3]) {
   await pg.type('#code', code); await pg.click('#joinBtn');
-  for (let i = 0; i < 60; i++) { await wait(250); if (await pg.evaluate(() => Net.mySlot > 1 && document.querySelector('[data-char]') != null)) break; }
-  await wait(500); await pg.click('[data-char="blade"]'); await pg.click('#go'); await wait(600);
+  for (let i = 0; i < 60; i++) { await wait(250); if (await pg.evaluate(() => Net.mySlot > 1 && !!Run.hut)) break; }
+  await wait(500); await be(pg, 'blade'); await wait(600);
 }
 let n = 0;
-for (let i = 0; i < 40 && n < 3; i++) { await wait(250); n = await host.evaluate(() => Lobby.list.filter(e => e.ready || e.slot === 1).length); }
-check(n === 3, '三人都在大廳、準備好');
-await host.click('#go'); await wait(1500); await pickFirst(host); await wait(300); for (const pg of [m2, m3]) await pickFirst(pg);
+for (let i = 0; i < 40 && n < 3; i++) { await wait(250); n = await host.evaluate(() => W.players.length); }
+check(n === 3, '三人都在小屋');
+await depart(host); await wait(1500); await pickFirst(host); await wait(300); for (const pg of [m2, m3]) await pickFirst(pg);
 const st = await Promise.all(all.map(pg => pg.evaluate(() => ({ screen: App.screen, n: W.players.length, room: myRoom().kind, slot: Net.mySlot }))));
 check(st.every(s => s.screen === 'fight' && s.n === 3 && s.room === 'start'), '三邊都在起點：' + JSON.stringify(st));
 

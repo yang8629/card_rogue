@@ -4,13 +4,13 @@ import puppeteer from 'puppeteer-core';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath, pathToFileURL } from 'url';
-import { pickFirst } from './first.mjs';
+import { pickFirst, quickStart } from './first.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)), OUT = path.join(here, 'out', 'tomb_look'), ONLY = process.argv[2] || ''; fs.mkdirSync(OUT, { recursive: true });
 const CHROME = process.env.CHROME_PATH || ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p => fs.existsSync(p));
 const wait = ms => new Promise(r => setTimeout(r, ms)), errors = [], fails = [];
 const b = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--allow-file-access-from-files'], defaultViewport: { width: 1280, height: 800 } });
 const p = await b.newPage(); p.on('pageerror', e => errors.push(String(e))); p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-await p.goto(pathToFileURL(path.join(here, '..', 'index.html')).href); await wait(400); await p.click('#title'); await wait(100); await p.click('#solo'); await p.click('[data-char="guard"]'); await wait(150); await p.click('#go'); await wait(1500); await pickFirst(p);
+await p.goto(pathToFileURL(path.join(here, '..', 'index.html')).href); await wait(400); await quickStart(p, 'guard'); await wait(1500); await pickFirst(p);
 await p.evaluate(() => { startFloor(2); const r = Run.rooms.find(x => x.kind === 'boss'); for (const q of W.players) enterRoom(q, r.id, null); }); await wait(7000);
 await p.evaluate(() => {
   const me = W.players[0]; RIM.measure = 1; me.maxhp = me.hp = 9999; setInterval(() => { me.hp = 9999; me.inv = 9; }, 100);

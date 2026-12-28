@@ -34,11 +34,20 @@ const Save = {
   lv(ch) { return lvOf(this.d.xp[ch]); },
   relics() { return lockedRelics().filter(id => (id === 'joint' ? this.d.multi : id === 'light' ? this.d.win : CHAR_IDS.some(c => CHAR_META[c].relic === id && this.lv(c) >= META.at.unlock))); },
   meta(ch) { const d = this.d; return cleanMeta(Object.assign({}, d.up, d.pick[ch], { lv: this.lv(ch), relics: this.relics(), top: d.top })); },
+  start2(ch, on) { const q = this.d.pick[ch] = Object.assign({ s2: 0, relic: '' }, this.d.pick[ch]); if (this.lv(ch) < META.at.start2) return false; q.s2 = on ? 1 : 0; this.put(); return true; },   // 用第幾種開局
+  carry(ch, id) {   // 帶一個遺物／放回去
+    const q = Object.assign({ s2: 0, relic: '' }, this.d.pick[ch]); if (q.relic === id) q.relic = ''; else if (this.canCarry(ch, id)) q.relic = id; else return false;
+    this.d.pick[ch] = q; this.put(); return true;
+  },
+  has(id) { return !RELICS[id].lock || this.relics().includes(id); },
+  canCarry(ch, id) { return this.lv(ch) >= META.at.relic && !RELICS[id].king && this.has(id); },
+  setGrade(n) { this.d.grade = int(n, 0, META.grades); this.put(); },
+  look() { return { up: this.d.up, relics: this.relics(), slain: this.d.slain, lv: Object.values(this.d.xp).reduce((a, x) => a + lvOf(x) - 1, 0) }; },   // 房主的小屋長怎樣（畫面用）
   // ---------- 一局裡 ----------
   begin() { this.run = { got: 0, end: 0 }; },
   // Run 有改就來對：多出來的魂馬上存；結束了記多人、通關、開下一級數。回傳這次多了什麼（結算畫面用）
   sync(me, over) {
-    const R0 = this.run, ch = Run.chars[me]; if (!R0 || !ch || Run.train) return;
+    const R0 = this.run, ch = Run.chars[me]; if (!R0 || !ch || Run.train || Run.hut) return;
     const v = Run.souls - R0.got, d = this.d;
     if (v > 0) { R0.lv0 = R0.lv0 || this.lv(ch); R0.rel0 = R0.rel0 || this.relics(); R0.got = Run.souls; d.souls += v; d.xp[ch] = (d.xp[ch] || 0) + v; d.slain = Math.max(d.slain, Run.slain || 0); this.put(); }
     if (over && !R0.end) {
@@ -51,5 +60,6 @@ const Save = {
   // ---------- 備份碼：DS1-內容-檢查碼 ----------
   sum: s => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h.toString(36); },
   code() { const s = btoa(JSON.stringify(this.d)); return `DS${SAVE_V}-${s}-${this.sum(s)}`; },
-  restore(code) { const m = /^DS\d+-([A-Za-z0-9+/=]+)-([a-z0-9]+)$/.exec(String(code).replace(/\s/g, '')); if (!m || this.sum(m[1]) !== m[2]) return false; let d = null; try { d = this.parse(atob(m[1])); } catch (e) { } if (!d) return false; this.d = d; this.put(); return true; },
+  read(code) { const m = /^DS\d+-([A-Za-z0-9+/=]+)-([a-z0-9]+)$/.exec(String(code).replace(/\s/g, '')); if (!m || this.sum(m[1]) !== m[2]) return null; try { return this.parse(atob(m[1])); } catch (e) { return null; } },   // 看懂了回傳那份，看不懂 null
+  restore(code) { const d = this.read(code); if (!d) return false; this.d = d; this.put(); return true; },
 };

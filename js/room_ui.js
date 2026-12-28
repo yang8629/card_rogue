@@ -124,6 +124,7 @@ const RoomUI = {
 
   // 每幀：Tab／E／Esc；房間打起來、開始走門、離開戰鬥畫面就關掉
   sync() {
+    if (Run.hut) { this.close(); this.offerN = 0; Input.take('tabQ'); Input.take('mapQ'); return; }   // 小屋：按鍵歸 hut_ui.js
     const me = playerBySlot(Net.mySlot), ok = App.screen === 'fight' && W.mode === 'fight' && me && roomCalm(roomOf(me)) && !me.go;
     const tab = Input.take('tabQ'), use = Input.take('useQ'), esc = Input.take('escQ'), map = Input.take('mapQ');
     // 打完有獎勵：等這間的流程走完（怪死光、死掉的動畫和「清完了」演完）選牌畫面自己跳出來；按 Esc 關掉就不再彈，要選再按 Tab

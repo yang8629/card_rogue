@@ -24,7 +24,7 @@ const shot = n => p.screenshot({ path: path.join(OUT, `stuck_${n}.png`) });
 await p.goto(GAME); await wait(600); await p.click('#title'); await wait(100);
 
 // 單人進戰鬥房，自己擺怪（不會動、不會死），身上掛著帶電
-await ev(() => { Net.leave(); Net.mySlot = 1; Lobby.myChar = 'blade'; UI.lobby(); App.startHost(); });
+await ev(() => { Net.leave(); Net.mySlot = 1; Lobby.myChar = 'blade'; App.toHut(); App.startHost(); });
 await wait(400); await pickFirst(page);
 await ev(() => {
   window.__n = { lost: 0, back: 0 };

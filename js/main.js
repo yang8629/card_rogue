@@ -10,8 +10,20 @@ const App = {
     Net.startFight(roster);
     this.startFight(roster);
   },
+  // 小屋：單人、房主自己進去，隊友收到名單跟著進去（onHut）。late：全隊已經在裡面、我是後來加入的
+  toHut() {
+    if (!Net.active()) Lobby.list = [];
+    Run.hut = null; Lobby.sendMine(); const r = Lobby.roster(), look = Save.look();
+    Net.sendHut(r, look); this.enter(() => hutStart(r, look)); HutUI.bar(); Run.changed();
+  },
+  onHut(roster, look, late) {
+    if (this.screen === 'fight' && Run.hut) return hutSync(roster, look);
+    this.enter(() => { hutStart(roster, look); const i = W.players.findIndex(p => p.slot === Net.mySlot); if (late && i >= 0) hutPlace(W.players[i], i, 1); }); HutUI.bar();
+  },
+  // 名單變了（房主、單人）：人在小屋就照新的名單改
+  onLobby() { HutUI.bar(); if (!Net.isClient() && this.screen === 'fight' && Run.hut) { const r = Lobby.roster(), look = Save.look(); Net.sendHut(r, look, 1); hutSync(r, look); } },
   startFight(roster) { this.enter(() => worldStart(roster)); Save.begin(); },
-  // 訓練場：主選單直接進，不經過選角；角色用上次玩的（沒有就竊影者），在裡面換
+  // 訓練場：小屋的木樁進去（只有單人），離開回小屋；角色用現在的，在裡面換
   startTrain() { Net.leave(); Net.mySlot = 1; this.enter(() => trainStart(Lobby.myChar)); },
   enter(start) {
     Fx.reset(); R.ease.clear(); Input.clear(); App.clock.acc = 0; Lerp.prev.clear();
@@ -24,7 +36,7 @@ const App = {
 function localControl(p, dt) {
   const wp = R.toWorld(Input.mx, Input.my), mv = Input.move();
   // 牌組畫面開著：角色站著不動（按鍵照樣吃掉，關掉之後不會突然衝出去）
-  const ui = RoomUI.on || GameMenu.on, dash = Input.take('dashQ'), lmbP = Input.take('lmbQ'), rmb = Input.take('rmbQ'), potion = Input.take('potQ');
+  const ui = RoomUI.on || GameMenu.on || HutUI.on || Codex.on, dash = Input.take('dashQ'), lmbP = Input.take('lmbQ'), rmb = Input.take('rmbQ'), potion = Input.take('potQ');
   stepPlayer(p, ui ? { mx: 0, my: 0, aim: p.aim, ax: p.x, ay: p.y } : { mx: mv.mx, my: mv.my, dash, lmb: Input.lmb, lmbP, rmb, potion, aim: Math.atan2(wp.y - p.y, wp.x - p.x), ax: wp.x, ay: wp.y }, dt);
 }
 
@@ -48,6 +60,7 @@ function pump(now, draw) {
   App.last = now;
   if (App.screen === 'fight' || App.screen === 'result') {
     if (App.screen === 'fight' && !RoomUI.on && Input.take('escQ')) GameMenu.open();
+    HutUI.sync();
     RoomUI.sync();
     const paused = GameMenu.paused() || (RoomUI.on && !!Run.train);   // 訓練場開著面板也停
     if (!paused) runSteps(App.clock, real, draw ? CFG.SIM.maxLag : CFG.SIM.bgLag, dt => {
@@ -62,6 +75,7 @@ function pump(now, draw) {
     Net.tick(real);   // 送快照照實際時間（每秒 30 次）
     if (draw) Lerp.draw(paused ? 1 : Math.min(1, App.clock.acc / CFG.SIM.step), () => renderFight(paused ? 0 : Math.min(real, 0.1)));
   } else if (draw) {
+    HutUI.sync();   // 離開小屋：說明、房號收掉
     const { ctx } = R;
     ctx.setTransform(R.dpr, 0, 0, R.dpr, 0, 0);
     ctx.fillStyle = '#05070f'; ctx.fillRect(0, 0, R.w, R.h);
@@ -88,7 +102,8 @@ function startBgTimer() {
 
 addEventListener('load', () => {
   const cv = document.getElementById('cv');
-  Save.load(); R.init(cv); Input.init(cv); Sfx.init(); UI.init(); Settings.init(); Codex.init(); GameMenu.init(); RoomUI.init();
+  Save.load(); R.init(cv); Input.init(cv); Sfx.init(); UI.init(); Settings.init(); Codex.init(); GameMenu.init(); RoomUI.init(); HutUI.init();
+  W.onDepart = () => App.startHost();   // 小屋：全隊到門口了
   // 一局的狀態（地圖、牌組、遺物、金幣、獎勵）改了：房主廣播給隊友；面板重畫
   Run.onChange = () => { if (Net.role === 'host') Net.broadcast({ t: 'run', f: Run.pack() }); Save.sync(Net.mySlot); RoomUI.refresh(); };
   Net.onRun = () => { Save.sync(Net.mySlot); RoomUI.refresh(); if (App.screen === 'result') MetaUI.result(); };

@@ -80,7 +80,6 @@
   #roomCode { font-size: 16px; color: #9e9287; } #roomCode b { font-size: 28px; color: #f3e6cc; letter-spacing: 6px; margin-left: 6px; }
   #roomCode .copy { margin-left: 10px; padding: 4px 10px; font-size: 15px; --cut: 6px; vertical-align: 4px; min-width: 64px; }   /* 一般按鈕的小尺寸 */
   #netStatus { font-size: 15px; color: #9e9287; }
-  .l-boss { right: 80px; top: 45px; font-size: 16px; color: #9e9287; } .l-boss b { font-family: "Noto Serif TC", serif; font-size: 24px; color: #f3e6cc; margin-left: 6px; }   /* 開局就公開這層的王 */
   #chars { inset: 0; pointer-events: none; } #chars > * { position: absolute; pointer-events: auto; }
   .cs-list { left: 80px; top: 104px; width: 280px; display: flex; flex-direction: column; gap: 16px; }
   .cs-grp > span { font-size: 15px; letter-spacing: 4px; color: #9e9287; }
@@ -110,10 +109,6 @@
   .cs-info .hand-info { margin-top: 0; min-height: 96px; }
   .cs-pool { font-size: 15px; color: #9e9287; } .cs-pool b { font-size: 16px; color: #f3e6cc; }
   .l-foot { left: 80px; right: 80px; bottom: 45px; display: flex; justify-content: space-between; align-items: center; }
-  #team { display: flex; gap: 10px; }
-  .mate { width: 220px; padding: 10px 14px; background: linear-gradient(180deg, #31261d, #1c150f); box-shadow: inset 4px 0 0 var(--mc), inset 0 0 0 1px #4a3e32; }   /* 左邊色條＝玩家顏色 */
-  .mate b { color: var(--mc); } .mate span { margin-left: 8px; color: #f3e6cc; } .mate i { display: block; margin-top: 2px; font-size: 15px; font-style: normal; color: #9e9287; } .mate i.ok { color: #6bff8f; }
-  .mate.wait { width: 170px; height: 58px; display: flex; align-items: center; justify-content: center; color: #6e5b4a; background: none; box-shadow: inset 0 0 0 2px #2e251d; }
   .l-foot .btn.main { min-width: 200px; font-size: 24px; }
   #code { text-transform: uppercase; letter-spacing: 6px; }
   #menuMsg { color: #ff8098; min-height: 1.2em; font-weight: 700; }
@@ -145,6 +140,7 @@
   .set-row { display: flex; justify-content: space-between; align-items: center; font-size: 16px; font-weight: 700; color: #dacdc2; }
   .set-opts { display: flex; gap: 6px; } .set-opts button { min-width: 64px; padding: 6px 12px; font-weight: 900; background: #1c150f; border: 1px solid #6e5b4a; color: var(--dim); cursor: pointer; }
   .set-opts button.on { background: var(--gold); border-color: var(--gold); color: #0d0a07; }
+  #bakCode { flex: 1; min-width: 0; margin-right: 10px; } .set-box p.dim { margin: 0; font-size: 14px; color: #cbbeb3; }
   .set-box .ghost { align-self: center; min-width: 140px; }
 
   /* ---------- 大廳（選角色） ---------- */
@@ -699,6 +695,11 @@
   /* 標題畫面：按鍵跟別處同一種（金色只留給選中和錢）*/
   .t-press .kc { padding: 2px 12px; font-size: 18px; color: #ece0d6; background: #2b231c; box-shadow: inset 0 0 0 1px #9f7f63; }
   .mcard { --s: calc(var(--cut) / 3); clip-path: polygon(0 var(--cut), var(--s) var(--cut), var(--s) calc(var(--s) * 2), calc(var(--s) * 2) calc(var(--s) * 2), calc(var(--s) * 2) var(--s), var(--cut) var(--s), var(--cut) 0, calc(100% - var(--cut)) 0, calc(100% - var(--cut)) var(--s), calc(100% - var(--s) * 2) var(--s), calc(100% - var(--s) * 2) calc(var(--s) * 2), calc(100% - var(--s)) calc(var(--s) * 2), calc(100% - var(--s)) var(--cut), 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--s)) calc(100% - var(--cut)), calc(100% - var(--s)) calc(100% - var(--s) * 2), calc(100% - var(--s) * 2) calc(100% - var(--s) * 2), calc(100% - var(--s) * 2) calc(100% - var(--s)), calc(100% - var(--cut)) calc(100% - var(--s)), calc(100% - var(--cut)) 100%, var(--cut) 100%, var(--cut) calc(100% - var(--s)), calc(var(--s) * 2) calc(100% - var(--s)), calc(var(--s) * 2) calc(100% - var(--s) * 2), var(--s) calc(100% - var(--s) * 2), var(--s) calc(100% - var(--cut)), 0 calc(100% - var(--cut))); }
+  /* 小屋（hut_ui.js；先用最簡單的樣子） */
+  #hutBar { position: fixed; right: 5vw; top: 5vh; display: flex; gap: 14px; align-items: center; pointer-events: none; } #hutBar button { pointer-events: auto; }
+  #hutTip { position: fixed; left: 50%; bottom: 25vh; transform: translateX(-50%); min-width: 260px; max-width: 420px; padding: 12px 20px; text-align: center; pointer-events: none; background: #1c150fee; box-shadow: inset 0 0 0 2px #4a3e32, 0 0 0 1px #0a0705; } #hutTip > b { font: 900 20px/28px "Noto Serif TC", serif; color: #f3e6cc; } #hutTip p { margin: 4px 0 0; font-size: 15px; line-height: 1.5; color: #ece0d6; } #hutTip .hk { margin-top: 8px; font-size: 15px; font-weight: 700; color: #f3e6cc; } #hutTip .hk .key { margin-right: 8px; } #hutTip .hk.no { color: #9e9287; }
+  .cs-start.three .hand-row { grid-template-columns: repeat(3, 156px); zoom: 0.8; width: 480px; }   /* 第二種開局三張：縮小排一列 */
+  .cs-lv { display: flex; gap: 12px; align-items: baseline; font-size: 15px; color: #cbbeb3; } .cs-lv b { font: 900 18px "Noto Serif TC", serif; color: #f3e6cc; } .cs-sec .btn { padding: 2px 10px; font-size: 14px; --cut: 5px; } .cs-sec .btn.on { box-shadow: inset 0 0 0 2px var(--gold); }
   /* 場外成長：結算那一條、重抽、開局 4 選 1（meta_ui.js） */
   .gi { flex: none; width: 56px; height: 56px; display: grid; place-items: center; background: #16100c; box-shadow: inset 2px 2px 0 #0a0705, inset -1px -1px 0 #4a3e32; }
   .gi .pix { width: 36px; height: 36px; }
@@ -750,14 +751,15 @@
       <div class="mops"><button id="hostBtn" class="btn">開房間</button><div class="join"><input id="code" maxlength="4" placeholder="房號"><button id="joinBtn" class="btn">加入</button></div></div></div>
   </div>
   <div id="menuMsg"></div>
-  <div class="m-foot"><button id="train" class="btn">訓練場</button><button id="codexBtn" class="btn">圖鑑</button><button id="menuSet" class="btn">設定</button><button id="toTitle" class="btn">回標題</button></div>
+  <div class="m-foot"><button id="menuSet" class="btn">設定</button><button id="toTitle" class="btn">回標題</button></div>
 </div></div>
 
 <div id="lobby" class="screen"><div class="stage">
-  <div class="l-head"><h2>選擇角色</h2><span id="roomCode"></span><span id="netStatus"></span></div>
-  <div id="bossInfo" class="l-boss"></div>
+  <div class="l-head"><h2>選擇角色</h2></div>
   <div id="chars"></div>
-  <div class="l-foot"><div id="team"></div><div class="bar"><button id="back" class="btn ghost">離開</button><button id="go" class="btn main">出發</button></div></div>
+  <div class="l-foot"><div class="bar"><button id="go" class="btn main">選好了</button></div></div>
+</div></div>
+<div id="hutBar" style="display:none"><span id="roomCode"></span><span id="netStatus"></span></div><div id="hutTip" style="display:none"></div>
 </div></div>
 
 <div id="result" class="screen">
@@ -766,7 +768,7 @@
   <div id="resTip"></div>
   <div id="resTable"></div>
   <div id="resNote" class="res-note">幫隊友多打：你上的易傷、你給的力量，讓隊友多打出來的傷害</div>
-  <div class="bar"><button id="resMenu" class="btn ghost">回選單</button><span id="resWait" class="dim">等房主按「再打一次」</span><button id="again" class="btn main">再打一次</button></div>
+  <div class="bar"><button id="resMenu" class="btn ghost">回選單</button><span id="resWait" class="dim">等房主回小屋</span><button id="again" class="btn main">回小屋</button></div>
 </div>
 
 <div id="panel"></div>
@@ -791,6 +793,7 @@
 <script src="js/boss.js"></script>
 <script src="js/king.js"></script>
 <script src="js/train.js"></script>
+<script src="js/hut.js"></script>
 <script src="js/save.js"></script>
 <script src="js/net.js"></script>
 <script src="js/input.js"></script>
@@ -821,6 +824,7 @@
 <script src="js/worm_art.js"></script>
 <script src="js/finish_ui.js"></script>
 <script src="js/meta_ui.js"></script>
+<script src="js/hut_ui.js"></script>
 <script src="js/dash_fx.js"></script>
 <script src="js/finish_fx.js"></script>
 <script src="js/duo_fx.js"></script>

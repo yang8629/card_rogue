@@ -8,14 +8,13 @@ const store = {
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const okChar = c => (CHARS[c] ? c : 'blade');
 
-// 大廳：每個人的名字、角色、準備好了沒（房主是正本，廣播給大家）
+// 名單：每個人的名字、角色、場外成長（房主是正本，廣播給大家）
 const Lobby = {
   list: [],
   myName: (n => (n === '玩家' ? '' : n))(store.get('name', '')),   // 沒取＝空的；以前沒取會存成「玩家」
   myChar: okChar(store.get('char', 'blade')),
-  myReady: false,
-  set(slot, name, char, ready, meta) {   // meta：場外成長帶進來的（meta.js cleanMeta 夾過）
-    const e = { slot, name: String(name || '').slice(0, 10), char: okChar(char), ready: !!ready, meta: cleanMeta(meta) };
+  set(slot, name, char, meta) {   // meta：場外成長帶進來的（meta.js cleanMeta 夾過）
+    const e = { slot, name: String(name || '').slice(0, 10), char: okChar(char), meta: cleanMeta(meta) };
     const i = this.list.findIndex(x => x.slot === slot);
     if (i >= 0) this.list[i] = e; else this.list.push(e);
     this.list.sort((a, b) => a.slot - b.slot);
@@ -23,8 +22,8 @@ const Lobby = {
   remove(slot) { this.list = this.list.filter(x => x.slot !== slot); },
   sendMine() {
     store.set('name', this.myName); store.set('char', this.myChar);
-    if (Net.isClient()) Net.send({ t: 'load', name: this.myName, char: this.myChar, ready: this.myReady, meta: Save.meta(this.myChar) });
-    else { this.set(Net.mySlot, this.myName, this.myChar, true, Save.meta(this.myChar)); Net.broadcastLobby(); }
+    if (Net.isClient()) Net.send({ t: 'load', name: this.myName, char: this.myChar, meta: Save.meta(this.myChar) });
+    else { this.set(Net.mySlot, this.myName, this.myChar, Save.meta(this.myChar)); Net.broadcastLobby(); }
   },
   // 顯示的名字：沒取就用角色名；跟別人撞名（同角色）加 1P、2P（第幾位，跟玩家顏色同一個順序）
   nameOf(e) {
@@ -64,23 +63,33 @@ function paintPortraits(root, colOf) {
 }
 // 標題畫面站在門口的角色：腳底的位置（照設計稿 1600×900）
 const TITLE_HEROES = [[456, 718], [636, 734], [820, 734], [1000, 718]];
+// 備份碼（save.js）：複製出來、貼到別台電腦；貼上先給看是什麼再換（會蓋掉現在的進度）
 const Settings = {
-  on: false,
+  on: false, bak: null, msg: '',   // bak：貼上來、還沒確定要換的那份
   init() {
     $('setBtn').onclick = e => { e.currentTarget.blur(); this.open(); };   // 戰鬥中藏起來（左上放血量），從 Esc 選單進
     $('settings').addEventListener('click', e => {
       const b = e.target.closest('button');
       if (e.target.id === 'settings' || (b && b.dataset.close != null)) return this.close();
+      if (b && b.dataset.bk) return this.backup(b.dataset.bk);
       if (b && b.dataset.set != null) { SETTINGS[+b.dataset.set].set(+b.dataset.v); this.draw(); }
     });
     // 開著時按鍵不給遊戲（不會邊看設定邊走路）；Esc 關掉
     addEventListener('keydown', e => { if (!this.on) return; e.stopImmediatePropagation(); if (e.key === 'Escape') this.close(); }, true);   // Immediate：不然 Esc 會連後面的選單一起關
   },
-  open() { this.on = true; $('settings').classList.add('on'); this.draw(); },
+  backup(k) {
+    const say = d => `${d.souls} 魂、角色最高 ${Math.max(...CHAR_IDS.map(c => lvOf(d.xp[c])))} 級`;
+    if (k === 'copy') return copyText(Save.code(), () => { this.msg = '已複製，貼到別台電腦的這裡'; this.draw(); });
+    if (k === 'read') { this.code = $('bakCode').value; const d = Save.read(this.code); this.bak = d; this.msg = d ? `這份：${say(d)}。會蓋掉現在的（${say(Save.d)}）` : '這串看不懂，沒有複製完整？'; }
+    if (k === 'use') { Save.restore(this.code); this.bak = null; this.msg = '換好了'; if (Run.hut && App.screen === 'fight') Lobby.sendMine(); }
+    this.draw();
+  },
+  open() { this.on = true; this.bak = null; this.msg = ''; $('settings').classList.add('on'); this.draw(); },
   close() { this.on = false; $('settings').classList.remove('on'); },
   draw() {
     const rows = SETTINGS.map((S, i) => `<div class="set-row"><span>${S.name}</span><div class="set-opts">${S.opts.map(([t, v]) => `<button class="${S.get() === v ? 'on' : ''}" data-set="${i}" data-v="${v}">${t}</button>`).join('')}</div></div>`).join('');
-    $('settings').innerHTML = `<div class="set-box"><h2>設定</h2>${rows}<button class="ghost" data-close><span class="key">Esc</span> 關閉</button></div>`;
+    $('settings').innerHTML = `<div class="set-box"><h2>設定</h2>${rows}<div class="set-row"><span>進度備份</span><div class="set-opts"><button data-bk="copy">複製備份碼</button></div></div>
+      <div class="set-row"><input id="bakCode" placeholder="貼上備份碼"><div class="set-opts">${this.bak ? '<button data-bk="use">換成這份</button>' : '<button data-bk="read">讀取</button>'}</div></div>${this.msg ? `<p class="dim">${esc(this.msg)}</p>` : ''}<button class="ghost" data-close><span class="key">Esc</span> 關閉</button></div>`;
   },
 };
 // 圖鑑（Esc 選單裡）：每個角色一頁（右鍵、右鍵升級、被動、全部的牌），最後一頁遺物；開著時 Esc 回到選單
@@ -132,6 +141,8 @@ const GameMenu = {
       if (b.dataset.go === 'resume') this.close();
       else if (b.dataset.go === 'settings') Settings.open();
       else if (b.dataset.go === 'codex') Codex.open();
+      else if (b.dataset.go === 'menu') { this.close(); Net.leave(); UI.menu(); }
+      else if (b.dataset.go === 'hut') { this.close(); App.toHut(); }
       else if (b.dataset.go === 'quit') { const me = playerBySlot(Net.mySlot); this.close(); if (me) report(me, { k: 'quit' }); }
     });
     addEventListener('keydown', e => { if (!this.on) return; e.stopPropagation(); if (e.key === 'Escape') this.close(); }, true);
@@ -140,7 +151,7 @@ const GameMenu = {
     this.on = true; Input.clear(); Input.keys = {}; Input.lmb = false;
     $('pause').innerHTML = `<div class="set-box"><h2>${Net.active() ? '選單' : '暫停'}</h2>${Net.active() ? '<p class="dim">多人時遊戲不會停</p>' : ''}
       <button class="btn main" data-go="resume"><span class="key">Esc</span> 繼續</button><button class="btn" data-go="codex">圖鑑</button><button class="btn" data-go="settings">設定</button>
-      <hr class="sep">${Net.isClient() ? '<p class="dim">只有房主能結束這局</p>' : `<button class="btn quit" data-go="quit">結束這局${Net.active() ? '（全隊）' : ''}</button>`}</div>`;
+      <hr class="sep">${Run.hut ? `<button class="btn quit" data-go="menu">${Net.role === 'host' ? '關掉房間' : '回選模式'}</button>` : Run.train ? '<button class="btn quit" data-go="hut">回小屋</button>' : Net.isClient() ? '<p class="dim">只有房主能結束這局</p>' : `<button class="btn quit" data-go="quit">結束這局${Net.active() ? '（全隊）' : ''}</button>`}</div>`;
     $('pause').classList.add('on');
   },
   close() { this.on = false; $('pause').classList.remove('on'); },
@@ -170,16 +181,6 @@ const UI = {
     $('menuMsg').textContent = msg || '';
   },
 
-  lobby() {
-    App.screen = 'lobby'; W.mode = 'idle';
-    $('bossInfo').innerHTML = `第 1 層的王：<b>${BOSSES[CFG.FLOORS[0].boss].name}</b>`;
-    Lobby.myReady = false;
-    this.show('lobby');
-    if (!Net.active()) Lobby.list = [];
-    if (Net.role === 'host') for (const e of Lobby.list) if (e.slot !== 1) e.ready = false;  // 回大廳要重新按準備
-    Lobby.sendMine();
-    this.renderChars(); this.renderLobby();
-  },
   // 選角色：左邊名單（近戰、遠程各一欄，從 CHARS 長出來）、中間站台、右邊只放帶進戰鬥的東西
   renderChars() {
     const c = CHARS[Lobby.myChar], maxHp = Math.max(...CHAR_IDS.map(charHp)), maxSp = Math.max(...CHAR_IDS.map(id => CHARS[id].speed));
@@ -187,7 +188,8 @@ const UI = {
       `<div class="crow${id === Lobby.myChar ? ' on' : ''}" data-char="${id}"><canvas data-portrait="${id}" data-bust="1"></canvas><b>${CHARS[id].name}</b><span>${esc(CHARS[id].brief)}</span></div>`).join('')}</div></div>`).join('');
     const stat = (n, v, max, col) => `<div class="stat"><span>${n}</span><i style="--v:${Math.round(v / max * 100)}%;--c:${col}"></i><b>${v}</b></div>`;
     // 一張一張排（第幾張＝左鍵翻的順序），照開局的左鍵排（startRows）
-    const D = startRows(Lobby.myChar).left.filter(x => !isBoost(x)).map((x, i) => Object.assign(x, { u: i + 1 }));
+    const lv = Save.lv(Lobby.myChar), xp = Save.d.xp[Lobby.myChar] || 0, s2 = lv >= META.at.start2 && (Save.d.pick[Lobby.myChar] || {}).s2 ? 1 : 0, nx = metaRows(Lobby.myChar).find(q => q[0] > lv);
+    const D = [...startRows(Lobby.myChar).left, ...(s2 ? CHAR_META[Lobby.myChar].start.map(makeCard) : [])].map((x, i) => Object.assign(x, { u: i + 1 }));
     const deck = D.map((x, i) => `<div class="slotw" data-slot="${x.u}"><span class="ord">${i ? i + 1 : '第 1 招'}</span>${cardHTML(x, 'h', '', '', '', { row: D, where: `第 ${i + 1} 招`, ch: Lobby.myChar })}</div>`).join('');
     const lines = s => s.replace('・冷卻', '；冷卻').split(/[；。]/).filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('');   // 一句一行
     $('chars').innerHTML = `<div class="cs-list">${list}</div>
@@ -195,22 +197,11 @@ const UI = {
       <div class="cs-info"><div class="role">${lines(c.role)}</div>${stat('血量', charHp(Lobby.myChar), maxHp, '#3fbf5f')}${stat('速度', c.speed, maxSp, '#9e9287')}
         <div class="skill"><span class="tg">右鍵</span><b>${c.rmb.name}</b><p class="two">${lines(c.rmbText(rmbDef({ char: Lobby.myChar, slot: 0 })))}</p></div>
         <div class="skill one"><span class="tg o">被動</span><p>${esc(c.passive.text())}</p></div>
-        <div class="cs-sec"><b>起始牌組</b><span>進去後從紅、藍、黃再選一張</span></div><div class="cs-start"><div class="hand-row cs-hand">${deck}</div><div class="hand-info">${INFO_EMPTY}</div></div>
+        <div class="cs-lv"><b>${lv} 級</b><span>${nx ? `再 ${META.xp - xpIn(xp)} 經驗 → ${nx[0]} 級：${nx[2]}` : '練滿了'}</span></div>
+        <div class="cs-sec"><b>起始牌組</b>${lv >= META.at.start2 ? [0, 1].map(k => `<button class="btn${s2 === k ? ' on' : ''}" data-s2="${k}">第${k ? '二' : '一'}種</button>`).join('') : ''}<span>${s2 ? '一開始就有一串，第一間前不能選招' : `進去後從紅、藍、黃${lv >= META.at.pick4 ? '（多一張可選）' : ''}再選一張`}</span></div><div class="cs-start${D.length > 2 ? ' three' : ''}"><div class="hand-row cs-hand">${deck}</div><div class="hand-info">${INFO_EMPTY}</div></div>
         <div class="cs-pool">牌池 <b>${CHARS[Lobby.myChar].pool.length}</b> 招，全部在圖鑑</div></div>`;
     paintPortraits($('chars'), id => id === Lobby.myChar ? '#ffd84d' : '#c8b898');   // 選中的是金色版
   },
-  renderLobby() {
-    if (App.screen !== 'lobby') return;
-    const me = Net.mySlot;
-    const copy = Net.code && Net.active() ? `<button class="copy" data-copy>${performance.now() < (this.copiedT || 0) ? '已複製' : '複製'}</button>` : '';
-    $('roomCode').innerHTML = Net.role === 'host' ? `房號 <b>${Net.code || '…'}</b>` + copy : Net.role === 'client' ? `房間 <b>${Net.code}</b>` + copy : '';   // 單人不顯示房號
-    $('team').innerHTML = Lobby.list.map(e => `<div class="mate" style="--mc:${CFG.COLORS[(e.slot - 1) % 4]}"><b>${esc(Lobby.nameOf(e))}${e.slot === me ? '（你）' : ''}</b>${e.name ? `<span>${CHARS[e.char].name}</span>` : ''}${e.slot === 1 && Net.active() ? '<i>房主</i>' : e.ready ? '<i class="ok">準備好了</i>' : Net.active() ? '<i>選角色中</i>' : '<i class="ok">準備好了</i>'}</div>`).join('')
-      + (Net.active() ? '<div class="mate wait">等待隊友</div>'.repeat(Math.max(0, CFG.MAX_PLAYERS - Lobby.list.length)) : '');
-    const btn = $('go');
-    if (Net.isClient()) { btn.textContent = Lobby.myReady ? '取消準備' : '準備好了'; btn.disabled = false; }
-    else { const wait = Lobby.list.filter(e => e.slot !== 1 && !e.ready).length; btn.textContent = wait ? `等 ${wait} 人準備` : '出發'; btn.disabled = !!wait; }
-  },
-
   result() {
     App.screen = 'result';
     this.show('result');
@@ -245,8 +236,6 @@ const UI = {
 
   init() {
     $('name').addEventListener('input', e => { Lobby.myName = e.target.value.trim().slice(0, 10); store.set('name', Lobby.myName); });
-    $('train').onclick = () => App.startTrain();
-    $('codexBtn').onclick = () => Codex.open();
     $('menuSet').onclick = () => Settings.open();
     $('toTitle').onclick = () => this.title();
     $('title').onclick = () => this.menu();
@@ -254,33 +243,22 @@ const UI = {
     $('mCols').textContent = `最多 ${CFG.MAX_PLAYERS} 人一起打`; $('tMax').textContent = CFG.MAX_PLAYERS;
     const fit = () => document.documentElement.style.setProperty('--ts', Math.min(innerWidth / 1600, innerHeight / 900));   // 標題、選模式、選角照 1600×900 排，整塊縮放
     fit(); addEventListener('resize', fit);
-    $('solo').onclick = () => { Net.leave(); Net.mySlot = 1; this.lobby(); };
-    $('hostBtn').onclick = () => { Net.host(); this.lobby(); };
-    $('joinBtn').onclick = () => { const c = $('code').value.trim(); if (c.length < 4) { $('menuMsg').textContent = '請輸入 4 碼房號'; return; } Net.join(c); this.lobby(); };
+    $('solo').onclick = () => { Net.leave(); Net.mySlot = 1; App.toHut(); };
+    $('hostBtn').onclick = () => { Net.host(); App.toHut(); };
+    $('joinBtn').onclick = () => { const c = $('code').value.trim(); if (c.length < 4) { $('menuMsg').textContent = '請輸入 4 碼房號'; return; } Net.join(c); };
     $('code').addEventListener('keydown', e => { if (e.key === 'Enter') $('joinBtn').click(); });
-    $('back').onclick = () => { Net.leave(); this.menu(); };
     $('chars').onmouseover = e => { const box = $('chars').querySelector('.hand-info'); if (box) { const c = e.target.closest('[data-info]'); box.innerHTML = c ? c.dataset.info : INFO_EMPTY; } };   // 起始牌組：滑鼠停著寫那張的說明
     $('chars').onclick = e => {
-      const c = e.target.closest('[data-char]'); if (!c) return;
-      Lobby.myChar = c.dataset.char; Lobby.sendMine(); this.renderChars(); this.renderLobby();
-    };
-    $('go').onclick = () => {
-      if (Net.isClient()) { Lobby.myReady = !Lobby.myReady; Lobby.sendMine(); this.renderLobby(); return; }
-      App.startHost();
+      const s = e.target.closest('[data-s2]'); if (s) return HutUI.start2(+s.dataset.s2);
+      const c = e.target.closest('[data-char]'); if (c) HutUI.be(c.dataset.char);
     };
     $('resTable').onclick = e => ResUI.click(e);
-    $('again').onclick = () => { Net.toLobby(); this.lobby(); };
+    $('again').onclick = () => App.toHut();
     $('resMenu').onclick = () => { Net.leave(); this.menu(); };
-    // 房號旁的「複製」：複製 4 碼，按鈕寫「已複製」1.2 秒
-    $('roomCode').addEventListener('click', e => {
-      if (!e.target.closest('[data-copy]') || !Net.code) return;
-      const done = () => { this.copiedT = performance.now() + 1200; this.renderLobby(); setTimeout(() => this.renderLobby(), 1250); };
-      copyText(Net.code, done);
-    });
-    Net.onStatus = s => { $('netStatus').textContent = s; this.renderLobby(); };
-    Net.onLobby = () => this.renderLobby();
+    Net.onStatus = s => { $('netStatus').textContent = s; if (App.screen === 'menu') $('menuMsg').textContent = s; HutUI.bar(); };
+    Net.onLobby = () => App.onLobby();
     Net.onStart = roster => App.startFight(roster);
-    Net.onToLobby = () => this.lobby();
+    Net.onHut = (roster, look, late) => App.onHut(roster, look, late);
     Net.onClose = why => this.menu(why);
     // 卡片的完整說明：滑鼠移上去才出現（大卡、面板下面的牌組本來就寫在卡上）；固定在那張牌正上方，不蓋住旁邊的牌（上面放不下就放下面）
     const tip = $('tip');
