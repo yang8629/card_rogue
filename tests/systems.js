@@ -1023,7 +1023,7 @@ function eliteRoom(team = ['blade']) {
     ok('拿牌：密室 強化那間給強化三選一', Run.offers[1][0] && Run.offers[1][0].k === 'boost', `${Run.offers[1].map(o => o.k)}`); }
   { const { G, Run, W } = mk(), got = new Set();
     for (let i = 0; i < 200; i++) { Run.offers[1] = []; G.vm('addRelicOffer')(1, 3); for (const id of Run.offers[1][0].list) got.add(id); }
-    ok('拿牌：遺物 每種都出得到', G.RELIC_IDS.every(id => got.has(id)), [...got].join());
+    ok('拿牌：遺物 每種都出得到（有代價的只有王掉，cards.js 測）', G.RELIC_IDS.every(id => got.has(id) === !G.RELICS[id].king), [...got].join());
     const p = W.players[0], hp0 = p.maxhp; Run.relics[1].push('coffin'); G.vm('syncMaxHp')(p);
     ok('拿牌：遺物 厚棺 血量上限 +25', p.maxhp === hp0 + 25, `${hp0} → ${p.maxhp}`); }
 }

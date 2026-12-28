@@ -348,14 +348,15 @@ const takeTop = p => p.pile.shift();
 // 接下來的幾招（預覽用、出招用）：[{ card 打出去的那張, key, big 收尾, hv 重箭, ld 先手, last 一輪的最後一張, link 打完馬上出下一招（下一張沒換色） }]
 function peekCards(p, n) {
   fillPile(p, n);
-  const out = [], LK = finLinks(deckOf(p.slot));
+  const out = [], L = deckOf(p.slot), LK = finLinks(L), R = rowRule(p.slot), light = hasRelic(p.slot, 'light') ? 1 : 0;
+  if (light && L.length) { const f = CARD_COL[L[0].id], e = L.filter(c => CARD_COL[c.id]).pop(); LK[L[L.length - 1].u] = !f || !e || f === CARD_COL[e.id]; }   // 輕裝（遺物）：一輪打完不停，照下一輪第一張有沒有換色
   for (const x of p.pile) {
     if (out.length >= n) break;
     const c = findCard(p.slot, x.u);
     if (!c) { out.push({ card: null, key: null, last: x.last }); continue; }
-    const def = cardDef(c), ld = hasFx(def, 'lead'), hv = hasFx(def, 'heavyshot') && runEnd(deckOf(p.slot), c), big = x.last && hasRelic(p.slot, 'finale');
+    const def = cardDef(c), ld = hasFx(def, 'lead'), hv = hasFx(def, 'heavyshot') && runEnd(L, c, R), big = x.last && hasRelic(p.slot, 'finale');
     const key = 'c' + c.u + (ld ? '^' : '') + (hv ? '*' : '') + (big ? '!' : '');
-    out.push({ card: c, key, big, hv, ld, last: x.last, lap: x.lap, link: !x.last && !!LK[x.u] });
+    out.push({ card: c, key, big, hv, ld, last: x.last, lap: x.lap, light, link: (!x.last || !!light) && !!LK[x.u] });
   }
   return out;
 }
@@ -369,10 +370,11 @@ function drawCard(p) {
 // 整副牌打一輪的單體每秒（電腦排牌、tests/value.js 用）：每招 打中＋喘（蓄力 ×2 多 1 秒、易傷 ×1.5）、冷卻、換色多停；
 //   搭箭存的箭給下一張齊射。跑兩輪算第二輪（上一輪剩的箭會帶過來）。沒算連擊、遺物
 // 這一招打完停多久：同一串、基本牌不停；換色停 gap；一輪打完停 FINISH.lap（只打一張、一直重複的每下都要付）
-const stopAfter = nx => (nx.link ? 0 : nx.last ? CFG.FINISH.lap : CFG.BOOST.gap);
+const stopAfter = nx => (nx.link ? 0 : nx.last && !nx.light ? CFG.FINISH.lap : CFG.BOOST.gap);
 //   hitsOf(招式資料)：打一群時這一下打到幾隻（電腦排牌用，tests/build.js）；有給就多算一個 dps4
 function deckLap(slot, hitsOf) {
   const q = { slot, pile: [] }, many = B => (B ? (1 + B.quake) * (1 + B.pull * CFG.BOOST.est.pull) : 1), out = { dmg: 0, dmg4: 0, t: 0, n: 0, cards: 0, fin: 0, combos: [] };
+  const U0 = CFG.FINISH.thick, thick = hasRelic(slot, 'thick');   // 厚葬：收尾放兩次
   let nock = 0, run = null, prev = null; const pp = finPoison(playerBySlot(slot));
   for (let lap = 0, k = 0; lap < 2 && k < 400; k++) {
     const nx = drawCard(q);
@@ -396,10 +398,10 @@ function deckLap(slot, hitsOf) {
       run.sum += one; run.pois += pois; run.arm += (hasFx(d, 'plate') ? K.plateArm : 0) + ((d.bst && d.bst.guard) || 0);
       const J = prev && prev.c !== sp.run.c ? prev.run : null, J2 = J && prev.was;   // J2：三色大招的第一串
       let F = sp.last && finDef(slot, cardOwner(q), nx.card.u, run, 0, J, J2); if (F && hasFx(F, 'hold')) F = finDef(slot, cardOwner(q), nx.card.u, run, 4, J, J2);   // 集氣算按滿
-      const U = CFG.FINISH.duo, P = F && prev && prev.c !== F.fin ? prev : null, hf = (x, d) => hitsOf(x, d, P && P.c === 'Y' ? U.pull : 0);   // 雙色：前紅多一記、前藍估成收尾的幾成、前黃先把旁邊的拉近
+      const U = CFG.FINISH.duo, P = F && prev && prev.c !== F.fin ? prev : null, TK = thick ? 1 + U0.part : 1, hf = (x, d) => hitsOf(x, d, P && P.c === 'Y' ? U.pull : 0);   // 雙色：前紅多一記、前藍估成收尾的幾成、前黃先把旁邊的拉近
       if (P) { if (P.c === 'R') { const v = P.dmg * U.part + P.pois * U.part * 3; dmg += v; if (hitsOf) dmg4 += v * hitsOf({ shape: 'ring', arc: RING, range: U.r }, { fin: 'R' }); if (F.ret) t += U.at; } else { t += U.t; if (P.c === 'B') { dmg += F.dmg * U.est; dmg4 += F.dmg * U.est; } } }
       if (F) prev = { c: F.fin, run, dmg: F.dmg, pois: F.poison || 0, was: J };
-      if (F) { const v = F.dmg * (1 + F.parts.length * CFG.BOOST.again) * boostEst(F.bst) + (F.poison || 0) * 3; dmg += v; if (hitsOf) dmg4 += (F.dmg * (1 + F.parts.length * CFG.BOOST.again) * many(F.bst) + (F.poison || 0) * 3) * hf(F, F); out.fin += lap ? v : 0; t += F.cancel + (hasFx(F, 'hold') || hasFx(F, 'stance') ? CARD_FX[prepFx(F)].prep.dur(F) : 0) + (F.ret ? CFG.FINISH.kit.ret : 0); }
+      if (F) { const v = (F.dmg * (1 + F.parts.length * CFG.BOOST.again) * boostEst(F.bst) + (F.poison || 0) * 3) * TK; dmg += v; if (hitsOf) dmg4 += TK * (F.dmg * (1 + F.parts.length * CFG.BOOST.again) * many(F.bst) + (F.poison || 0) * 3) * hf(F, F); out.fin += lap ? v : 0; t += F.cancel * (thick ? 2 : 1) + (hasFx(F, 'hold') || hasFx(F, 'stance') ? CARD_FX[prepFx(F)].prep.dur(F) : 0) + (F.ret ? CFG.FINISH.kit.ret : 0); }
     }
     if (lap === 1) { out.dmg += dmg; out.dmg4 += dmg4; out.t += t; out.n++; out.cards++; out.combos.push([{ key: nx.key }]); }
     if (nx.last) { lap++; prev = null; }
@@ -413,7 +415,7 @@ const boostEst = B => (1 + B.quake) * (1 + CFG.BOOST.est.big * B.big) * (1 + B.p
 function skipCard(p) { fillPile(p, 1); finSkip(p); takeTop(p); }
 
 // ---------- 招式牌＋強化牌（規則：docs/設計方向.md） ----------
-//   Run.rows[slot] = { left 左鍵排, right 右鍵排（只存強化，右鍵卡固定在最前面）, bag 備用區, cap 強化格幾格 }
+//   Run.rows[slot] = { left 左鍵排, right 右鍵排（只存強化，右鍵卡固定在最前面）, bag 備用區, cap 強化格幾格, max 左鍵最多幾張招式（輕裝才有） }
 //   招式牌＝makeCard 的牌；強化牌 { u, k: 'b', id, lv 1～3 }。左鍵排裡緊跟在一張招式後面的強化＝插在那張招式上（每張最多 CFG.BOOST.eat 張）
 //   Run.decks[slot] 是左鍵排的招式照順序抄出來的（syncDeck）：翻牌、moveDef 照舊讀它
 // 強化：v 1～3 級的數字、rv 右鍵的數字不一樣時；max 疊加時取最大的（其他相加）、cap 疊加上限；l／r 左鍵、右鍵的說明
@@ -489,7 +491,7 @@ function boostDef(d, fx) {
 }
 // 裂地炸的那一下：同一個範圍、只有傷害（不推、不暈、不上狀態、不再裂）
 const quakeDef = d => Object.assign({}, d, { dmg: Math.round(d.dmg * d.bst.quake), dz: 0, dzR: 0, hitAt: 0, parts: [], fx: [], kb: 0, stun: 0, push: 0, wallDmg: 0, breakShield: 0, release: null, vuln: 0, weak: 0, poison: 0, shock: 0, chill: 0, hitStop: 0, quake: 1, bst: null, bk: 0 });
-// 排牌：從現在的 rw 算出排完的樣子，不動原本的（房主照它改、畫面拿它預覽）；回傳 { rows } 或 { err: 'full' 強化格滿了｜'last' 左鍵排最後一張招式｜'no' 不能這樣放 }
+// 排牌：從現在的 rw 算出排完的樣子，不動原本的（房主照它改、畫面拿它預覽）；回傳 { rows } 或 { err: 'full' 強化格滿了｜'max' 招式排滿了（輕裝）｜'last' 左鍵排最後一張招式｜'no' 不能這樣放 }
 const ROWS = ['left', 'right', 'bag'];
 const seatOf = (rw, u) => { for (const z of ROWS) { const i = rw[z].findIndex(c => c.u === u); if (i >= 0) return { z, i, c: rw[z][i] }; } return null; };
 //   place：強化 { u, on 插在哪張招式 } 或 { u, z, i }（左鍵排插在第 i 張前面那張招式上）；招式帶著插在上面的強化一起走，拿回備用區時強化也回去
@@ -526,6 +528,7 @@ function rowsAfter(rw, k, op, ups) {
   const a = seatOf(N, op.u), r = a && ROW_OPS[k](N, a, op);
   if (r !== true) return { err: r || 'no' };
   if (finFull(N)) return { err: 'full' };
+  const cnt = r => r.left.filter(c => !isBoost(c)).length; if (rw.max && cnt(N) > rw.max && cnt(N) > cnt(rw)) return { err: 'max' };   // 輕裝（遺物）
   const n = cellsUsed(N, ups);
   return n > N.cap && n > cellsUsed(rw, ups) ? { err: 'full' } : { rows: N };
 }

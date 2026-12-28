@@ -752,7 +752,7 @@ const ACT_APPLY = {
   play(p, m) {
     const x = KEY_RE.exec(String(m.key)), c = x && findCard(p.slot, +x[1]);
     if (c && CARDS[c.id]) { const P = W.stats[p.slot].played; P[c.id] = (P[c.id] || 0) + 1; }
-    const d = moveDef(p, String(m.key)); if (d && d.fin) { finStat(p.slot, d.fin); if (d.three) W.stats[p.slot].fin.tris = (W.stats[p.slot].fin.tris || 0) + 1; duoNote(p, String(m.key), d); }
+    const d = moveDef(p, String(m.key)); if (d && d.fin) { finStat(p.slot, d.fin); if (d.three) W.stats[p.slot].fin.tris = (W.stats[p.slot].fin.tris || 0) + 1; duoNote(p, String(m.key), d); finMates(p, d.fin); }
     if (d) runFx(d, 'played', { p, def: d });
     runBoost(d, 'played', { p, def: d, c: x ? x[1] : guardId(String(m.key)) });
   },
@@ -882,6 +882,7 @@ const OWN_FX = {
   },
   hurt(p, ev) { if (ev.s === p.slot && !ev.dot) onMyHurt(p); },
   reap(p, ev) { if (ev.s === p.slot) p.cd = 0; },
+  mate(p, ev) { if (ev.s === p.slot) p.mateC = { c: ev.c, t: CFG.FINISH.mate }; },   // 隊友放了收尾（合葬）
   counter(p, ev) { if (ev.s === p.slot && p.act && p.act.kind === 'stance') p.act.hit = 1; },
   // 隊友給我的東西裡，在我自己電腦算的（連擊）
   gift(p, ev) { if (ev.s === p.slot && GIFTS[ev.g] && GIFTS[ev.g].own) GIFTS[ev.g].give(p, playerBySlot(ev.by) || p, ev.v); },
@@ -909,9 +910,9 @@ function stepPlayer(p, inp, dt) {
   p.bufR = inp.rmb ? B : Math.max(0, (p.bufR || 0) - dt);
   p.bufD = inp.dash ? B : Math.max(0, (p.bufD || 0) - dt);
   p.bufC = dashing && p.dashT <= 0 ? B : Math.max(0, (p.bufC || 0) - dt);   // 追身（特性）：衝完自動出牌組裡有追身的牌
-  if (p.down || p.gone) { p.vx = p.vy = p.kx = p.ky = 0; p.act = null; p.later = []; p.finQ = []; p.dashing = 0; p.rmbC = null; resetPile(p, '倒地'); return; }
+  if (p.down || p.gone) { p.vx = p.vy = p.kx = p.ky = 0; p.act = null; p.later = []; p.finQ = []; p.seal = []; p.dashing = 0; p.rmbC = null; resetPile(p, '倒地'); return; }
   // 換房間、清完房間才回到第一張（連擊這類存起來的不歸零）；打架中停多久都接著打：躲一次招不能讓湊到一半的串白湊
-  { const at = p.room, calm = roomCalm(roomOf(p)); if (at !== p.pileRm || (calm && !p.pileCalm)) { resetPile(p); p.rmbC = null; } p.pileRm = at; p.pileCalm = calm; }
+  { const at = p.room, calm = roomCalm(roomOf(p)); if (at !== p.pileRm || (calm && !p.pileCalm)) { resetPile(p); p.rmbC = null; if (at !== p.pileRm) p.seal = []; } p.pileRm = at; p.pileCalm = calm; }
   p.rollT = Math.max(0, (p.rollT || 0) - dt);
   if (p.recast) {
     const rc = p.recast, held = rc.scoop && enemyById(rc.scoop);
@@ -929,6 +930,7 @@ function stepPlayer(p, inp, dt) {
   if (p.bufD > 0 && p.dashCd <= 0 && !(p.act && p.act.lockAim)) {
     if (p.act && p.act.due && !p.act.done && p.act.kind !== 'hold') p.finQ = [...(p.finQ || []), p.act.due];   // 收尾還沒打出去就衝刺：衝完再放
     if (!(p.act && p.act.kind === 'hold')) p.act = null;
+    if (hasRelic(p.slot, 'quick')) finQuick(p);   // 急收（遺物）
     // 閃身（遺物）：跳過下一張
     if (hasRelic(p.slot, 'sidestep')) { skipCard(p); emitLocal({ k: 'skip', s: p.slot, x: Math.round(p.x), y: Math.round(p.y) }); }
     p.bufD = 0; p.hitStop = 0;
@@ -940,9 +942,12 @@ function stepPlayer(p, inp, dt) {
   // 左鍵冷卻（大招）：從這一招出完才開始算，衝刺中也照算
   const free = (!p.act || (p.act.kind === 'card' && p.act.t >= (p.act.cancel || p.act.def.cancel) && !p.hitStop));
   if (free) p.lcd = Math.max(0, (p.lcd || 0) - dt);
-  const fin = finReady(p, dt);
+  if (inp.rmb && p.seal && p.seal.length) finRelease(p);   // 封棺（遺物）：按右鍵把存著的收尾全放掉，放完才輪到右鍵、左鍵
+  const fin = finReady(p, dt), out = !!p.finQ && p.finQ.some(D => D.out);
+  if (out && p.bufR > 0) p.bufR = B;
   if (p.dashT <= 0) {
     if (fin && free && finStart(p, fin)) ;
+    else if (out) ;
     else if (p.bufR > 0 && (p.cd <= 0 || p.recast) && (free || breathing(p))) { p.bufR = 0; startRmb(p, mx, my); }
     else if ((inp.lmb || p.bufL > 0) && free && !(p.lcd > 0)) { p.bufL = 0; startCard(p); }
     else if (p.bufC > 0 && free && chaseCard(p)) p.bufC = 0;
@@ -1034,14 +1039,24 @@ function pushOutOfEnemies(p) {
 // ---------- 一招（自己電腦）：翻一張打出去 ----------
 //   下一張沒換色（peekCards 的 link）喘完馬上能出下一招，牌自己的「出完等」先欠著（p.owe）；換色、一輪打完才停，欠的一起等
 const rooted = p => !!p.act && (p.act.root || (p.act.def && p.act.def.stiff && p.act.kind === 'card' && p.act.t >= p.act.dur - p.act.def.stiff));
-function startCard(p) {
+// 翻一張、算在哪一串、該停多久（出招的時候、左右開弓）
+function cardTurn(p) {
   const nx = drawCard(p);
-  if (!nx || !nx.card) return;
+  if (!nx || !nx.card) return null;
   const cd = ((moveDef(p, nx.key) || {}).cd || 0) + (p.owe || 0), stop = stopAfter(nx), pay = stop > 0;
-  p.owe = pay ? 0 : cd; p.lcd = p.lcdMax = pay ? stop + cd : 0; p.lcdWhy = nx.last ? 'lap' : cd > 0 ? 'cd' : 'gap'; p.cardF = finCard(p, nx.card.u, nx.lap);
+  p.owe = pay ? 0 : cd; p.lcd = p.lcdMax = pay ? stop + cd : 0; p.lcdWhy = nx.last && !nx.light ? 'lap' : cd > 0 ? 'cd' : 'gap'; p.cardF = finCard(p, nx.card.u, nx.lap);
   if (nx.lap !== p.finLap) { p.finLap = nx.lap; p.finPrev = ''; p.finTri = 0; }   // 換一輪：雙色收尾重新算
   const C = p.cstat; C.combos++; C.cards++; if (nx.last) C.laps++;
-  startBeat(p, nx.key);
+  return nx;
+}
+function startCard(p) { const nx = cardTurn(p); if (nx) startBeat(p, nx.key); }
+// 左右開弓（遺物）：右鍵的動作照做，左鍵的下一張同時打出去（蓄力、架勢的不用準備，直接打）
+function sideCard(p) {
+  const nx = cardTurn(p), key = nx && nx.key, def = key && moveDef(p, key); if (!def) return;
+  runFx(def, 'play', { p, def, key, a: p.aim, act: p.act || {}, o: p });
+  report(p, { k: 'play', key }); runBoost(def, 'play', { p, def, key, a: p.aim });
+  p.later.push({ t: def.hitAt, card: { kind: 'card', key, def, a: p.aim, f: p.cardF || 0 } });
+  emitLocal({ k: 'act', s: p.slot, key: heldKey(p, key), a: +p.aim.toFixed(2), x: Math.round(p.x), y: Math.round(p.y) });
 }
 // 喘的時候：這一下打出去了、還沒到能出下一招（可以按右鍵）
 const breathing = p => !!p.act && !!p.act.segs && p.act.done;
@@ -1193,6 +1208,7 @@ function startRmb(p, mx, my) {
   p.cd = R0.cd * (passiveOf(p).cdMul || 1);   // 祕術師（被動）；跟 rmbCd 同一個算法
   p.load = 0; p.rmbC = null; if (C) { emitLocal(rmbUse(p, C.c, R0)); report(p, { k: 'rcol', key }); }
   S0.go(p, R0, a, mx, my, key);
+  if (hasRelic(p.slot, 'both')) sideCard(p);
   if (hasRelic(p.slot, 'recall')) resetPile(p, '歸位');
   emitLocal({ k: 'act', s: p.slot, key, a: +a.toFixed(2), x: Math.round(p.x), y: Math.round(p.y) });
 }
@@ -1274,6 +1290,7 @@ function stepLater(p, dt) {
     if (L.t > 0) continue;
     L.done = true;
     if (L.end) { boostEnd(p, L.end); continue; }
+    if (L.card) { fireBeat(p, L.card); continue; }   // 左右開弓
     const def = moveDef(p, L.key);
     if (!def) continue;
     if (L.on != null) { const e = enemyById(L.on); if (e) { const v = W.viewPos(e); L.o = finAt(p, { x: v.x, y: v.y }); } }

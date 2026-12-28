@@ -330,6 +330,7 @@
   .qrail { position: relative; height: 6px; margin: 6px calc(-1 * var(--qg)) 0 0; background: var(--cc); box-shadow: 0 0 0 1px #0a0705; } .qrail.end { margin-right: 0; } .qrail.none { background: none; box-shadow: none; }
   .qrail.wrap { margin-right: -4px; } .qrail.wrap::after { content: ''; position: absolute; right: -10px; top: -3px; width: 8px; height: 12px; background: var(--cc); clip-path: polygon(0 0, 100% 50%, 0 100%); }
   .qrail.one { height: 2px; margin: 8px 0 0; box-shadow: none; background: repeating-linear-gradient(90deg, var(--cc) 0 6px, transparent 6px 10px); } .qrail.one.lost { background: repeating-linear-gradient(90deg, #9e9287 0 6px, transparent 6px 10px); }
+  .qshort { position: absolute; right: 0; top: 4px; font-size: 11px; color: #9e9287; white-space: nowrap; }
   .qrail.prev::before { content: ''; position: absolute; inset: -3px; border: 1px dashed #ff8a3d; } .qrail.prev { background: color-mix(in srgb, var(--cc) 55%, #1c150f); }
   .qfin { position: absolute; right: -2px; top: 9px; height: 22px; display: flex; align-items: center; gap: 4px; padding: 0 6px 0 4px; background: #16100c; box-shadow: inset 0 0 0 2px var(--cc); white-space: nowrap; z-index: 2; } .qfin.new { box-shadow: inset 0 0 0 2px var(--cc), 0 0 0 2px #ff8a3d; }
   .qfin > .px:first-child { margin: -2px; clip-path: inset(2px); }   /* 收尾圖示 18×18：裁掉黑邊，不蓋到框 */

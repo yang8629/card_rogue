@@ -3,6 +3,8 @@
 //   每人自己的，存在 Run.relics[slot]（房主是正本）。效果寫在用到的地方，這裡只放表和查詢：
 //     sidestep：stepPlayer 衝刺時 skipCard　finale：peekCards 標 big
 //     riposte：自己被打中時（onMyHurt）下一張加格擋　twin：fillPile 排一輪時　recall：startRmb
+//     quick：衝刺時 finQuick　cloth、loop、bones、thick：哪裡算一串（rowRule → finish.js finChains）　both：startRmb　joint：隊友收尾時記 p.mateC、duoStart 帶　seal：finStart 先存、按右鍵 finRelease　light：peekCards、rowsAfter（rows.max）
+//     king 有代價的（只有王掉、三選一裡最多一個）　team 只在多人出　not 有了它就不出　got 拿到的時候做一次
 //     stat：加數值（relicStats），血量上限、防禦、走路、衝刺急速
 'use strict';
 
@@ -16,11 +18,28 @@ const RELICS = {
   bonemail: { name: '骨甲', col: '#d8d0c0', stat: { def: 20 }, text: () => '防禦 +20（受傷 ×100/120）' },
   boots: { name: '輕靴', col: '#8fd8ff', stat: { speed: 0.12 }, text: () => '走路 +12%' },
   gale: { name: '疾風', col: '#6bffd0', stat: { dash: 25 }, text: () => '衝刺急速 +25（衝刺冷卻 ×100/125）' },
+  quick: { name: '急收', col: '#ff6a5a', text: () => '一串打了 2 招以上時衝刺：馬上放這串的收尾，剩下的算新的一串' },
+  cloth: { name: '染血布', col: '#d04848', text: () => '基本牌算前一張的顏色，也算進串裡' },
+  loop: { name: '頭尾相連', col: '#7fb4ff', text: () => '最後一串和下一輪第一串同色：接成一串，停手就斷' },
+  both: { name: '左右開弓', col: '#ffb060', text: () => '按右鍵時，左鍵的下一張一起打出去' },
+  bones: { name: '雙生骨', col: '#efe6d0', text: () => '同一招重複放，也算串的招數' },
+  joint: { name: '合葬', col: '#b8a0ff', team: 1, text: () => `隊友放完收尾 ${CFG.FINISH.mate} 秒內，你的收尾多帶那一色的動作` },
+  seal: { name: '封棺', col: '#a8854a', king: 1, text: () => `收尾先存著（最多 ${CFG.FINISH.seal.max} 個），按右鍵朝滑鼠一次全放` },
+  thick: { name: '厚葬', col: '#8a6a4a', king: 1, not: 'light', text: () => `要 ${CFG.FINISH.thick.min} 招以上的串才有收尾，但會放兩次，第二次 ${CFG.FINISH.thick.part * 10} 成傷害` },
+  light: { name: '輕裝', col: '#c0f0d0', king: 1, not: 'thick', text: () => `左鍵最多排 ${CFG.FINISH.light} 張招式，打完一輪不用停`,
+    got(slot) { const rw = Run.rows[slot], G = finGroups(rw.left); rw.max = CFG.FINISH.light; rw.left = finFlat(G.slice(0, rw.max)); rw.bag.push(...finFlat(G.slice(rw.max))); syncDeck(slot); } },
 };
 const RELIC_IDS = Object.keys(RELICS);
 
 const relicsOf = slot => (Run.relics && Run.relics[slot]) || [];
 const hasRelic = (slot, id) => relicsOf(slot).includes(id);
+// 遺物改了哪裡算一串（finish.js finChains 的 R）；slot 直接給一副牌（還沒開局）＝沒有遺物
+const ROW_RULES = { cloth: 'c', bones: 'b', loop: 'o', thick: 't', quick: 'q' };
+const rowRule = slot => { let s = ''; for (const id of relicsOf(slot)) s += ROW_RULES[id] || ''; return s; };
+// 這個人現在抽得到哪些：boss 王掉的（有代價的只有王掉）
+const relicFits = (id, boss) => { const X = RELICS[id]; return (!X.king || !!boss) && !(X.team && soloRun()); };
+const relicPool = (slot, boss) => RELIC_IDS.filter(id => relicFits(id, boss) && !hasRelic(slot, id) && !hasRelic(slot, RELICS[id].not));
+function gainRelic(slot, id) { if (hasRelic(slot, id)) return false; Run.relics[slot].push(id); if (RELICS[id].got) RELICS[id].got(slot); return true; }
 const previewN = () => CFG.DECK.preview;
 
 // 自己被打中（自己電腦收到 hurt 事件時）：反擊架式

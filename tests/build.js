@@ -31,7 +31,7 @@ function makeBuild(G, mode, color, { mix: mixed, mix2, one, cell, duo, mono, nor
     eatOf: (rw, ups) => (NOW && rw === Run.rows[NOW.slot] ? NOW.eat || (NOW.eat = raw.eatOf(rw, ups)) : raw.eatOf(rw, ups)),
     boostSum: (L, ch) => keep(SUM, (ch || '') + '|' + tags(L), () => raw.boostSum(L, ch)),
     boostsOf: (slot, u, u2) => (NOW && slot === NOW.slot ? keep(NOW.bst, u2 == null ? u : u + '+' + u2, () => raw.boostsOf(slot, u, u2)) : raw.boostsOf(slot, u, u2)),
-    finChains: L => (NOW ? keep(NOW.chain, L, () => raw.finChains(L)) : raw.finChains(L)),
+    finChains: (L, R) => (NOW ? keep(NOW.chain, L, () => raw.finChains(L, R)) : raw.finChains(L, R)),   // 遺物改的規則 R 一次算分裡不會變
     finLinks: L => (NOW ? keep(NOW.link, L, () => raw.finLinks(L)) : raw.finLinks(L)),
     moveDef(p, key) {
       if (!NOW || !p || p.slot !== NOW.slot) return raw.moveDef(p, key);
@@ -88,12 +88,13 @@ function makeBuild(G, mode, color, { mix: mixed, mix2, one, cell, duo, mono, nor
   }
   // 單體和打 4 隻的數字差很多：各自除以開局牌組的分數再各算一半（最後乘回開局的單體，單位跟右鍵每秒一樣）
   const BASE = {}, base = slot => BASE[slot] || (BASE[slot] = F.deckLap(slot, hitsOf)), mix = (slot, lap) => (lap.dps + lap.dps4 * base(slot).dps / base(slot).dps4) / 2;
-  const colMul = slot => { if (!color) return 1; const L = V('finChains')(V('deckOf')(slot)), n = c => Math.max(0, ...L.filter(r => r.c === c).map(r => r.n)), me = n(color); return me < 1 || COLS.some(c => c !== color && n(c) > me) ? 1 : me > 1 ? 3 : 1.5; };
+  const chains = slot => V('finChains')(V('deckOf')(slot), V('rowRule')(slot));
+  const colMul = slot => { if (!color) return 1; const L = chains(slot), n = c => Math.max(0, ...L.filter(r => r.c === c).map(r => r.n)), me = n(color); return me < 1 || COLS.some(c => c !== color && n(c) > me) ? 1 : me > 1 ? 3 : 1.5; };
   // 混色：相鄰（基本牌不算）每多一張同色 ×0.1；整排只有一色 ×0.5
-  const mixMul = slot => { if (!mix2) return 1; const L = V('finChains')(V('deckOf')(slot)); return 0.1 ** L.reduce((a, r) => a + r.us.length - 1, 0) * (new Set(L.map(r => r.c)).size > 1 ? 1 : 0.5); };
+  const mixMul = slot => { if (!mix2) return 1; const L = chains(slot); return 0.1 ** L.reduce((a, r) => a + r.us.length - 1, 0) * (new Set(L.map(r => r.c)).size > 1 ? 1 : 0.5); };
   // 雙色：湊得出剛好 2＋2 之前，越接近分數越高；單色：每多一種顏色 ×0.1
   const duoMul = slot => {
-    const L = V('finChains')(V('deckOf')(slot)); if (mono) return 0.1 ** Math.max(0, new Set(L.map(r => r.c)).size - 1); if (!duo) return 1;
+    const L = chains(slot); if (mono) return 0.1 ** Math.max(0, new Set(L.map(r => r.c)).size - 1); if (!duo) return 1;
     const R = L.filter(r => r.n >= 2), ok = R.length === 2 && L.length === 2 && R[0].c !== R[1].c && R.every(r => r.n === 2);
     return ok ? 1 : 0.02 * (1 + new Set(R.map(r => r.c)).size * 3 + new Set(L.map(r => r.c)).size) / (1 + Math.max(0, L.length - 2));
   };
@@ -151,10 +152,14 @@ function makeBuild(G, mode, color, { mix: mixed, mix2, one, cell, duo, mono, nor
     // 同一招連放（AA）：有兩張以上同名的，試試排在一起（場上的、手上的）
     const all = G0.map(g => g.m).concat(pool);
     for (const id of new Set(all.map(m => m.id))) {
-      const same = all.filter(m => m.id === id).slice(0, G.CFG.FINISH.aa.max); if (same.length < 2) continue;
+      const same = all.filter(m => m.id === id).slice(0, V('hasRelic')(slot, 'bones') ? 9 : G.CFG.FINISH.aa.max); if (same.length < 2) continue;
       const S = new Set(same), rest = G0.filter(g => !S.has(g.m)), run = same.map(m => G0.find(g => g.m === m) || { m, b: [] }), join = L => L.flatMap(g => [g.m, ...g.b]), bag = rw.bag.filter(x => !S.has(x));
       starts.push(Object.assign({}, rw, { left: join([...run, ...rest]), bag }), Object.assign({}, rw, { left: join([...rest, ...run]), bag }), Object.assign({}, rw, { left: join(run), bag: bag.concat(join(rest)) }));
     }
+    // 頭尾相連（遺物）：一色拆到排頭和排尾，中間夾別色
+    if (V('hasRelic')(slot, 'loop')) for (const r of starts.slice()) { const L = V('finGroups')(r.left), i = L.findIndex((g, k) => k > 0 && col[g.m.id] !== col[L[0].m.id]); if (i > 1) starts.push(Object.assign({}, r, { left: finL([...L.slice(i - 1), ...L.slice(0, i - 1)]) }), Object.assign({}, r, { left: finL([...L.slice(1), L[0]]) })); }
+    // 輕裝（遺物）：左鍵只放得下幾張，多的放回備用區
+    if (rw.max) starts.forEach((r, i) => { const L = V('finGroups')(r.left); if (L.length > rw.max) starts[i] = Object.assign({}, r, { left: finL(L.slice(0, rw.max)), bag: r.bag.concat(finL(L.slice(rw.max))) }); });
     const top2 = starts.map(r => ({ r, v: bscore(slot, r, style) })).sort((a, b) => b.v - a.v).slice(0, 2);
     return top2.map(x => climb(slot, style, x.r)).reduce((a, b) => (b.v > a.v ? b : a));
   }
@@ -175,6 +180,12 @@ function makeBuild(G, mode, color, { mix: mixed, mix2, one, cell, duo, mono, nor
   const oneId = {}, oneOf = slot => oneId[slot] || (oneId[slot] = ([...Run.rows[slot].left, ...Run.rows[slot].bag].find(c => V('CARD_COL')[c.id]) || {}).id);   // 看開局真的拿到的；沒有顏色牌（單人神官：杖擊兩張）就等拿到第一張有顏色的
   const withBag = (rw, c) => Object.assign({}, rw, { bag: rw.bag.concat(c) });
   const bset = (slot, rw) => { Run.rows[slot] = rw; V('syncDeck')(slot); };
+  // 拿這個遺物以後整副牌重排是幾倍：改排牌規則的真的試排；其他的當 1.06 倍（跟商店買遺物同一個數）
+  function relicTry(slot, style, id, v0) {
+    if (!['cloth', 'loop', 'bones', 'thick', 'light'].includes(id)) return 1.06;
+    const R0 = Run.relics[slot], W0 = Run.rows[slot]; Run.relics[slot] = R0.slice(); Run.rows[slot] = Object.assign({}, W0, { left: W0.left.slice(), bag: W0.bag.slice() });
+    try { G.vm('gainRelic')(slot, id); return barrange(slot, style).v / v0; } finally { Run.relics[slot] = R0; Run.rows[slot] = W0; V('syncDeck')(slot); }
+  }
   function boostGood(slot, p, r, style) {
     O.open(slot);
     const picks = () => { for (let k = 0; k < 40 && Run.offers[slot].length; k++) {
@@ -182,7 +193,8 @@ function makeBuild(G, mode, color, { mix: mixed, mix2, one, cell, duo, mono, nor
       let c = 0;
       if (o.first) { const at = L.findIndex(x => V('CARD_COL')[x.id] === (open || color)); O.pick(slot, { n: 0, c: at >= 0 ? at : Math.floor(Math.random() * L.length) }); continue; }   // 開局：隨機選色，不然每個角色每局都選同一色
       if (one && o.k === 'card') { O.pick(slot, { n: 0, c: L.findIndex(x => (oneOf(slot) ? x.id === oneOf(slot) : V('CARD_COL')[x.id])) }); continue; }
-      if (o.k === 'relic' || (mixed && o.k === 'card')) c = Math.floor(Math.random() * L.length);
+      if (o.k === 'relic') { const v0 = barrange(slot, style).v, vs = L.map(id => relicTry(slot, style, id, v0) * (1 + Math.random() * 0.02)); c = vs.indexOf(Math.max(...vs)); }
+      else if (mixed && o.k === 'card') c = Math.floor(Math.random() * L.length);
       else if (o.k === 'boost' || o.k === 'card') { const vs = L.map(x => barrange(slot, style, withBag(Run.rows[slot], x)).v); const own = o.k === 'card' && color ? L.map(x => V('CARD_COL')[x.id] === color) : null; if (own && own.some(Boolean)) own.forEach((y, i) => { if (!y) vs[i] = -1; }); if (tri && o.k === 'card' && L.some(x => lack(slot, x.id))) L.forEach((x, i) => { if (!lack(slot, x.id)) vs[i] = -1; }); c = vs.indexOf(Math.max(...vs)); }
       if (!O.pick(slot, { n: 0, c })) O.pick(slot, { n: 0, c: -1 });
     } };

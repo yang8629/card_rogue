@@ -165,7 +165,7 @@ const BoostUI = {
     this.dropLine(d.T);
     let t = '', bad = false, sw = false;   // 只寫不能放的原因、合成、換掉哪張；放下去會怎樣看串框
     if (T && T.err) { t = T.err; bad = true; }
-    else if (res && res.err) { t = { full: T.op.on != null && finGroups(Run.rows[me].left).some(g => g.m && g.m.u === T.op.on && g.b.length >= CFG.BOOST.eat) ? '這張插滿了' : '強化格滿了', last: '左鍵至少留 1 招' }[res.err] || '不能這樣放'; bad = true; }
+    else if (res && res.err) { t = { full: T.op.on != null && finGroups(Run.rows[me].left).some(g => g.m && g.m.u === T.op.on && g.b.length >= CFG.BOOST.eat) ? '這張插滿了' : '強化格滿了', last: '左鍵至少留 1 招', max: '輕裝：左鍵最多 ' + CFG.FINISH.light + ' 招' }[res.err] || '不能這樣放'; bad = true; }
     else if (T && T.k === 'merge') { document.querySelector(`#panel [data-bu="${T.op.v}"]`).classList.add('mg'); t = `合成 ${c.lv + 1} 級`; }
     else if (d.T && T.k === 'swap') { t = this.swapWho(T).t; sw = true; }
     const say = G.querySelector('.say'); say.textContent = t; say.classList.toggle('bad', bad); say.classList.toggle('sw', sw);

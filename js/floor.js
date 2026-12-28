@@ -113,7 +113,7 @@ const ROOM_STEPS = {
       for (const slot of Run.order) {
         if (first) addCardOffer(slot);   // 整局第一間戰鬥房：另外給一次招式三選一（前期拿牌太少，湊不出同色）
         if (T.gold) Run.gold[slot] = (Run.gold[slot] || 0) + RN.gold[T.gold];
-        if (T.relic) addRelicOffer(slot, T.boss ? RN.bossRelicOffer : RN.relicOffer);
+        if (T.relic) addRelicOffer(slot, T.boss ? RN.bossRelicOffer : RN.relicOffer, T.boss);
         if (T.boss) addBoostOffer(slot);   // 王另外給強化三選一
         if (T.ups) { const left = upsLeft(slot); if (left.length) Run.offers[slot].push({ k: 'up', list: left.map(up => ({ up })) }); else addBoostOffer(slot); }   // 精英：還沒拿的右鍵升級選一個，拿完了給強化
         if (T.card) addCardOffer(slot);   // 精英：再給一次招式三選一（只靠升級、寶箱、商店，三色湊不齊）
@@ -301,9 +301,9 @@ function addCardOffer(slot) { Run.offers[slot].push({ k: 'card', list: cardChoic
 // 升級：第 3、6、9…級招式三選一，其他級強化三選一
 function addLevelOffer(slot) { if (Run.lv % RN.boost.moveEvery === 0) addCardOffer(slot); else addBoostOffer(slot); }
 const upsLeft = slot => Object.keys(RMB_UPS).filter(id => RMB_UPS[id].ch === Run.chars[slot] && !upsOf(slot).includes(id) && !Run.offers[slot].some(o => (o.list || []).some(c => c && c.up === id)));
-function addRelicOffer(slot, n = RN.relicOffer) {
-  const left = RELIC_IDS.filter(id => !hasRelic(slot, id) && !Run.offers[slot].some(o => o.k === 'relic' && o.list.includes(id)));
-  if (left.length) Run.offers[slot].push({ k: 'relic', list: shuffle(left).slice(0, n) });
+function addRelicOffer(slot, n = RN.relicOffer, boss) {
+  const left = shuffle(relicPool(slot, boss).filter(id => !Run.offers[slot].some(o => o.k === 'relic' && o.list.includes(id)))), k = left.find(id => RELICS[id].king);   // 有代價的一次最多一個
+  if (left.length) Run.offers[slot].push({ k: 'relic', list: left.filter(id => !RELICS[id].king || id === k).slice(0, n) });
 }
 // 商店：招式每人自己一份（cards[slot]）；goods[slot]：每人自己的強化；紅水瓶、遺物全隊一個貨架（wares），誰買走了別人就沒得買
 function makeShop() {
@@ -313,7 +313,7 @@ function makeShop() {
     goods[s] = boostChoices(B.shopBoosts).map(c => ({ k: 'boost', c, cost: B.price.boost }));
   }
   for (let i = 0; i < RN.shopPotions; i++) wares.push({ k: 'potion', cost: RN.price.potion });
-  for (const id of shuffle(RELIC_IDS.slice()).slice(0, RN.shopRelics)) wares.push({ k: 'relic', id, cost: RN.price.relic });
+  for (const id of shuffle(RELIC_IDS.filter(id => relicFits(id))).slice(0, RN.shopRelics)) wares.push({ k: 'relic', id, cost: RN.price.relic });
   return { cards, goods, wares };
 }
 // 買不買得了：錢、紅水瓶帶滿了、遺物已經有了
@@ -323,7 +323,7 @@ const BUY_GOT = {
   boost: (slot, it) => gainCard(slot, it.c),
   card: (slot, it) => gainCard(slot, it.c),
   potion: slot => Run.potions[slot]++,
-  relic: (slot, it) => Run.relics[slot].push(it.id),
+  relic: (slot, it) => gainRelic(slot, it.id),
 };
 
 // ---------- 操作（房主算；隊友送 rop 過來） ----------
@@ -363,7 +363,7 @@ const RUN_OPS = {
     const c = o.list[op.c];
     if (o.first && c == null) return false;
     if (c != null) {
-      if (o.k === 'relic') { if (!hasRelic(slot, c)) Run.relics[slot].push(c); }
+      if (o.k === 'relic') gainRelic(slot, c);
       else if (c.up) { if (!upsOf(slot).includes(c.up)) Run.ups[slot].push(c.up); }
       else if (o.first) { Run.rows[slot].left.push(c); syncDeck(slot); }
       else gainCard(slot, c);

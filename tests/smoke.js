@@ -2,7 +2,7 @@
 //   平靜的房間：電腦把能做的都做掉（runAuto：拿牌、遺物、融合、休息、商店），然後選一個門走（autoDoor：先走沒去過的，都去過就去王房）
 //   一半的機會去打開密室的裂牆
 //   印出：通關幾局、打多久、走過的房間、升到幾級、每人最後的牌組和遺物、每種牌翻到幾次、一招的統計（幾張、紅藍黃、斷招、打完一輪）
-//   node smoke.js [--n=5] [--team=blade,alch,guard] [--elite=lich] [--probe] [--growth] [--build=good|random|rmb] [--mix 招式三選一隨機拿] [--mix2 左鍵排相鄰不同色，不放收尾] [--duo 剛好兩串不同色、各 2 招，開局就發] [--tri 選牌買牌先湊滿三色各 2 種招] [--mono 左鍵排只有一種顏色，開局發 3 招] [--one 只拿開局那一招的同名牌、強化全插它] [--cell=old 加格台都拿格子] [--react=0.3,0.5] [--miss=0.25]（--build：有湊 build／隨便選，見 build.js；--react：幾秒後才反應；--miss：每個危險有多少機會沒注意到；--elite：每層的精英都換成這一隻，看打不打得過；--elite=brood@2 只換第 2 層；--growth：每次升級選完印整副牌每秒傷害表）
+//   node smoke.js [--n=5] [--team=blade,alch,guard] [--elite=lich] [--probe] [--growth] [--build=good|random|rmb] [--mix 招式三選一隨機拿] [--mix2 左鍵排相鄰不同色，不放收尾] [--duo 剛好兩串不同色、各 2 招，開局就發] [--tri 選牌買牌先湊滿三色各 2 種招] [--mono 左鍵排只有一種顏色，開局發 3 招] [--one 只拿開局那一招的同名牌、強化全插它] [--relic=quick,thick@2 開局（或到第 2 層）就帶這些遺物] [--cell=old 加格台都拿格子] [--react=0.3,0.5] [--miss=0.25]（--build：有湊 build／隨便選，見 build.js；--react：幾秒後才反應；--miss：每個危險有多少機會沒注意到；--elite：每層的精英都換成這一隻，看打不打得過；--elite=brood@2 只換第 2 層；--growth：每次升級選完印整副牌每秒傷害表）
 //   電腦玩家怎麼打在 bot.js、打得怎樣的數字在 bot_stats.js
 'use strict';
 const { loadGame } = require('./load'), { makeBots } = require('./bot'), { makeBuild } = require('./build'), STAT = require('./bot_stats');
@@ -94,6 +94,9 @@ for (let g = 0; g < N; g++) {
     { const M = MISS[p.char] = MISS[p.char] || [0, 0, 0, 0], k = W.t - (p.__finY == null ? -9 : p.__finY) < 1 ? 0 : 2; if (!d.fin) { M[k]++; if (!L.length) M[k + 1]++; } }   // 黃收尾後 1 秒內出的招打空幾成，跟平常比
     if (W.boss || !W.enemies.some(e => e.type === 'lich' && !e.dead)) return; const SK = `${p.char} 第 ${Run.floor + 1} 層`, A = SHOT[SK] = SHOT[SK] || [0, 0, 0, 0, 0, 0]; A[0]++; const lich = (p.__bot || {}).at === 'lich', h = L.some(e => e.type === 'lich'); if (lich) { A[4]++; if (L.length && !h) A[5]++; } if (!L.length) return; A[L.some(e => e.type === 'lich') ? 1 : L.some(e => e.type === 'bones') ? 2 : 3]++; };   // 打屍巫：每一箭打中誰
   G.worldStart(TEAM.map((c, i) => ({ slot: i + 1, name: c, char: c })));
+  // --relic=id,id@2：開局就帶（量一個遺物值多少）；@n＝到第 n 層才給（有代價的只有王掉）
+  const giveRelic = fl => { if (args.relic) for (const x of args.relic.split(',')) { const [id, at] = x.split('@'); if ((+at || 1) === fl) for (const p of W.players) { G.vm('gainRelic')(p.slot, id); if (fl > 1) G.__build(p.slot); } } };
+  giveRelic(1);
   if (args.duo || args.mono) for (const p of W.players) {   // 開局直接發：--duo 隨便兩色各 2 種、--mono 隨便一色 3 種（那個角色湊得出來的顏色）；原本的牌放備用區，強化插好的留著
     const C = G.vm('CARD_COL'), solo = TEAM.length === 1, sh = L => L.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]), need = args.duo ? 2 : 3, of = c => G.CHARS[p.char].pool.filter(id => C[id] === c && !(solo && G.vm('teamCard')(id)));
     const cs = sh(['R', 'B', 'Y'].filter(c => of(c).length >= need)).slice(0, args.duo ? 2 : 1), rw = Run.rows[p.slot]; if (cs.length < (args.duo ? 2 : 1)) throw new Error(`${p.char} 湊不出開局的牌`);
@@ -209,11 +212,11 @@ for (let g = 0; g < N; g++) {
   const bf = {}; let t = 0, route = '', lastRoom = -1, lastFloor = -1, eliteNow = null;
   while (W.mode === 'fight' && t < 2400) {
     const lead = W.players.find(q => !q.gone) || W.players[0];
-    if (lead.room !== lastRoom || Run.floor !== lastFloor) { triSee(); ownSee(); lastRoom = lead.room; if (Run.floor !== lastFloor) { if (lastFloor === 0) for (const q of W.players) dpsAdd(q.char, 'f2', G.vm('deckLap')(q.slot).dps); route += (route ? '｜' : ''); lastFloor = Run.floor; } route += G.ROOM_KINDS[G.roomOf(lead).kind].mark; }
+    if (lead.room !== lastRoom || Run.floor !== lastFloor) { triSee(); ownSee(); lastRoom = lead.room; if (Run.floor !== lastFloor) { if (lastFloor === 0) for (const q of W.players) dpsAdd(q.char, 'f2', G.vm('deckLap')(q.slot).dps); route += (route ? '｜' : ''); lastFloor = Run.floor; if (lastFloor) giveRelic(lastFloor + 1); } route += G.ROOM_KINDS[G.roomOf(lead).kind].mark; }
     if (G.roomOf(lead).kind !== 'start') been.add(Run.floor + ':' + lead.room);
     if (G.roomCalm(G.roomOf(lead)) && !lead.go && W.players.every(q => q.gone || q.room === lead.room)) calm(G, crack, lead);
     W.players.forEach(p => { if (NORMB) p.cd = 99; G.stepPlayer(p, bot(p, DT), DT); });   // --normb：讓電腦以為右鍵一直在冷卻，不然牠會一直等著放、左鍵也不按
-    for (const p of W.players) { const D = FN.duo[p.char] = FN.duo[p.char] || [0, 0], n = (W.stats[p.slot].fin || {}).n || 0; if (n > (p.finSeen || 0) && G.vm('duoRow')(G.vm('deckOf')(p.slot))) { D[0] += n - (p.finSeen || 0); } p.finSeen = n; if (p.cstat && p.lapSeen !== p.cstat.laps) { p.lapSeen = p.cstat.laps; D[1] += G.vm('duoRow')(G.vm('deckOf')(p.slot)) ? 1 : 0; } }
+    for (const p of W.players) { const D = FN.duo[p.char] = FN.duo[p.char] || [0, 0], n = (W.stats[p.slot].fin || {}).n || 0; if (n > (p.finSeen || 0) && G.vm('duoRow')(G.vm('deckOf')(p.slot), G.vm('rowRule')(p.slot))) { D[0] += n - (p.finSeen || 0); } p.finSeen = n; if (p.cstat && p.lapSeen !== p.cstat.laps) { p.lapSeen = p.cstat.laps; D[1] += G.vm('duoRow')(G.vm('deckOf')(p.slot), G.vm('rowRule')(p.slot)) ? 1 : 0; } }
     W.__chainSync(); lichSee();
     for (const e of W.enemies) if (e.type === 'spike') { if (e.pricks) cuOf(e); if (e.__cu && G.vm('curled')(e) && W.players[0].act && W.players[0].act !== e.__a) e.__cu.go++; e.__a = W.players[0].act; }
     for (const c of W.tele) if (c.r === 115 && !TELE0[c.id]) { TELE0[c.id] = {}; for (const q of W.players) TELE0[c.id][q.slot] = Math.round(Math.hypot(c.x - q.x, c.y - q.y)); }   // 鑽地的圈出現那一刻人在哪
@@ -252,7 +255,7 @@ for (let g = 0; g < N; g++) {
     for (const t of w ? ['all', 'win'] : ['all']) { const C = FN.col[t][p.char] = FN.col[t][p.char] || {}; C[k] = (C[k] || 0) + 1; }
     { const n = new Set(G.vm('deckOf')(p.slot).map(x => G.vm('CARD_COL')[x.id]).filter(Boolean)).size, M = FN.mix[p.char] = FN.mix[p.char] || [0, 0, 0, 0]; M[n]++; const L = Run.rows[p.slot].left, b = L.filter(c => c.k === 'b').length; FN.row[p.char] = (FN.row[p.char] || 0) + L.length - b; FN.bst[p.char] = (FN.bst[p.char] || 0) + b; }   // 結束時左鍵排有幾種顏色
     (FN.len[p.char] = FN.len[p.char] || []).push(r ? r.c + r.n : '0'); for (const x of [...FCOLS, 'n', 'tox']) D[x] = (D[x] || 0) + (f[x] || 0); D.all += W.stats[p.slot].dmg;
-    { const L = G.vm('deckOf')(p.slot); (FN.shape[p.char] = FN.shape[p.char] || []).push([G.vm('finRuns')(L).map(r => r.c + r.n).join('') || '沒串', L.length, w ? 1 : 0]); }
+    { const L = G.vm('deckOf')(p.slot); (FN.shape[p.char] = FN.shape[p.char] || []).push([G.vm('finRuns')(L, G.vm('rowRule')(p.slot)).map(r => r.c + r.n).join('') || '沒串', L.length, w ? 1 : 0]); }
     { const X = D.rm = D.rm || { d: [0, 0], c: { R: 0, B: 0, Y: 0 }, red: 0, tox: 0 }, q = G.vm('__rd')[p.slot] || [0, 0]; X.d[0] += q[0]; X.d[1] += q[1]; for (const c in f.rcol || {}) X.c[c] += f.rcol[c]; X.red += f.rred || 0; X.tox += f.rtox || 0; }
     { const X = D.x = D.x || { pop: [0, 0, 0, 0, 0], by: [0, 0, 0], land: 0, heal: 0, roll: 0, kinds: [], right: 0, ups: 0 }, q = G.vm('__x'), rw = Run.rows[p.slot]; q.pop.forEach((v, i) => { X.pop[i] += v; }); q.by.forEach((v, i) => { X.by[i] += v; }); for (const k of ['land', 'heal', 'roll']) X[k] += q[k];
       X.right += rw.right.length; X.ups += G.vm('upsOf')(p.slot).length; X.kinds.push(kinds3(p)); triSee(); (X.tri = X.tri || []).push(triAt[p.slot] ? Math.round(triAt[p.slot]) : '－'); }
@@ -261,8 +264,8 @@ for (let g = 0; g < N; g++) {
     { const X = D.cards = D.cards || {}, T = G.vm('__cd')[p.slot] || {}, own = [...Run.rows[p.slot].left, ...Run.rows[p.slot].bag]; for (const id in T) { const r = X[id] = X[id] || [0, 0, 0, 0]; r[0] += T[id][0]; r[1] += T[id][1] * G.vm('finPoison')(p); r[2]++; } for (const id of new Set(own.map(c => c.id))) if (X[id]) X[id][3]++;
       const C = G.vm('CARD_COL'), L = {}; for (const c of Run.rows[p.slot].left) if (C[c.id]) (L[C[c.id]] = L[C[c.id]] || new Set()).add(c.id); (D.k4 = D.k4 || []).push(Math.max(0, ...Object.values(L).map(s => s.size))); }
     { const X = D.tri = D.tri || { n: 0, v: 0, tox: 0 }; X.n += f.tris || 0; X.v += f.tri || 0; X.tox += f.tritox || 0;
-      const k = new Set(G.vm('finRuns')(G.vm('deckOf')(p.slot)).map(x => x.c)).size, C = FN.cn[k] = FN.cn[k] || [0, 0]; C[0]++; if (w) C[1]++; }
-    { const U = D.duo = D.duo || { v: 0, tox: 0, by: {}, row: [0, 0] }; U.v += f.duo || 0; U.tox += f.duotox || 0; for (const k in f.duos || {}) { const q = U.by[k] = U.by[k] || [0, 0]; q[0] += f.duos[k][0]; q[1] += f.duos[k][1]; } if (G.vm('duoRow')(G.vm('deckOf')(p.slot))) { U.row[0]++; if (w) U.row[1]++; } }
+      const k = new Set(G.vm('finRuns')(G.vm('deckOf')(p.slot), G.vm('rowRule')(p.slot)).map(x => x.c)).size, C = FN.cn[k] = FN.cn[k] || [0, 0]; C[0]++; if (w) C[1]++; }
+    { const U = D.duo = D.duo || { v: 0, tox: 0, by: {}, row: [0, 0] }; U.v += f.duo || 0; U.tox += f.duotox || 0; for (const k in f.duos || {}) { const q = U.by[k] = U.by[k] || [0, 0]; q[0] += f.duos[k][0]; q[1] += f.duos[k][1]; } if (G.vm('duoRow')(G.vm('deckOf')(p.slot), G.vm('rowRule')(p.slot))) { U.row[0]++; if (w) U.row[1]++; } }
   }
   G.vm('__lh').forEach((v, i) => { const k = `${W.players[0].char} 第 ${i < 3 ? 1 : 2} 層`, H = LHIT[k] = LHIT[k] || [0, 0, 0]; H[i % 3] += v; });
   if (W.result && W.result.win) wins++;

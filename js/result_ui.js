@@ -18,7 +18,7 @@ const ResUI = {
   tip(slot) {
     const rw = Run.rows[slot]; if (!rw) return '';
     const ms = rw.left.filter(c => !isBoost(c)), bag = rw.bag || [], ch = Run.chars[slot], kinds = L => new Set(L.map(c => c.id)).size, red = (k, t) => `<b style="color:${FIN_COLS[k].col}">${t}</b>`;
-    const of = (L, k) => L.filter(c => !isBoost(c) && CARD_COL[c.id] === k), runs = finChains(ms), long = k => Math.max(0, ...runs.filter(r => r.c === k).map(r => r.n));
+    const of = (L, k) => L.filter(c => !isBoost(c) && CARD_COL[c.id] === k), runs = finChains(ms, rowRule(slot)), long = k => Math.max(0, ...runs.filter(r => r.c === k).map(r => r.n));
     const ks = Object.keys(FIN_COLS).sort((a, b) => of(ms, b).length - of(ms, a).length);
     let k = ks.find(k => kinds(of(ms, k)) >= CFG.FINISH.min && long(k) < kinds(of(ms, k))); if (k) return `有 ${of(ms, k).length} 張${red(k, FIN_COLS[k].cn + '牌')}沒排在一起，排成一串${long(k) >= CFG.FINISH.min ? `，「${finName(k, ch)}」會更痛` : `會多放一招「${finName(k, ch)}」`}`;
     k = ks.find(k => { const has = of(ms, k).map(c => c.id), L = of(bag, k).filter(c => !has.includes(c.id)); return L.length && kinds([...of(ms, k), ...L]) >= CFG.FINISH.min; }); if (k) return `備用區還有${red(k, FIN_COLS[k].cn + '牌')}，排到左鍵的${FIN_COLS[k].cn}牌旁邊，「${finName(k, ch)}」會更痛`;

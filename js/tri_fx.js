@@ -5,7 +5,7 @@
 'use strict';
 
 const triWord = (c, ch) => '三色' + finName(c, ch);   // 三色砸、三色衝、三色掃…：三個字各一個顏色
-const triSet = L => { const S = triRow(L); return S && Object.assign(S, { cs: S.P.map(q => q.c).join('') + S.r.c }); };   // 這副牌排的那一組：r 第三串、P 前兩串、cs 三個顏色
+const triSet = (L, R = rowRule(Net.mySlot)) => { const S = triRow(L, R); return S && Object.assign(S, { cs: S.P.map(q => q.c).join('') + S.r.c }); };   // 這副牌排的那一組：r 第三串、P 前兩串、cs 三個顏色
 const triChip = (cs, ch, cls = '') => `<em class="trichip${cls}">${[...triWord(cs[2], ch)].map((t, i) => `<i style="background:${FIN_COLS[cs[i]].col}">${t}</i>`).join('')}</em>`;
 
 const TriFx = {

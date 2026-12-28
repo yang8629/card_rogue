@@ -360,6 +360,21 @@ const MODE_TESTS = {
 const drawIds = (G, S, ids, n) => { const { p, Run } = S; Run.decks[1] = ids.map(id => G.makeCard(id)); p.pile = []; return Array.from({ length: n }, () => G.vm('drawCard')(p).card.id).join(','); };
 // 牌組裡第一張箭、滾完射出去的招式代號（& 結尾）
 const rolledKey = (G, S) => 'c' + S.Run.decks[1].find(c => G.CARDS[c.id].shot).u + '&';
+// 照這排牌按住左鍵打 n 步，回傳打出去的招（c＝招式、f…＝收尾）；怪不會動、不會死。inp(第幾步, 出了幾張) 改按鍵
+const playLog = (G, S, s, n, inp, raw) => {
+  const { W, Run, p } = S, log = [], A = G.vm('applyAct'); Run.rows[1].left = s.split(' ').map(id => G.makeCard(id)); if (Run.rows[1].max) G.RELICS.light.got(1); G.vm('syncDeck')(1); Object.assign(p, { x: 600, y: 500 });
+  const e = foe(G, 650, 500); W.report = (q, m) => { if (m.k === 'play') log.push(raw ? { i: S.i, key: m.key, d: () => m.dmg } : m.key[0] === 'c' ? 'c' : m.key.replace(/^f\d+@\d+/, 'f')); const b = dmgOf(e); A(q, m); if (raw && m.k === 'hit') log.push({ i: S.i, hit: m.key, v: dmgOf(e) - b }); };
+  for (S.i = 0; S.i < n; S.i++) { Object.assign(e, { x: 650, y: 500, kx: 0, ky: 0, stun: 99 }); p.inv = 9; if (raw && !(p.dashT > 0) && !(p.act && p.act.lockAim)) Object.assign(p, { x: 600, y: 500 }); tickOne(S, Object.assign({ mx: 0, my: 0, lmb: true, lmbP: true, aim: G.angTo(p, e), ax: e.x, ay: e.y }, inp && inp(S.i, log.filter(k => k === 'c' || (k.key || '')[0] === 'c').length))); }
+  return raw ? log : log.join(' ');
+};
+const tickOne = (S, inp) => { S.G.stepPlayer(S.p, inp, DT); S.G.worldUpdate(DT); };
+// 隊友（1 號）先放紅收尾，我（2 號）馬上放黃收尾：回傳我這邊出了什麼
+const mateLog = X => {
+  const { G, W, Run } = X, me = W.players[1], ev = []; Run.rows[2].left = ['toss', 'whirl'].map(id => G.makeCard(id)); G.vm('syncDeck')(2); const e = foe(G, 650, 500); Object.assign(me, { x: 600, y: 500 }); W.players[0].x = 200;
+  W.onLocalFx = q => { if (q.k === 'finduo' && q.s === 2) ev.push('帶' + q.c); }; const A = G.vm('applyAct'); W.report = (q, m) => { const b = dmgOf(e); A(q, m); if (m.k === 'hit' && q === me) ev.push(m.key.replace(/\d+@/, '@') + '=' + Math.round(dmgOf(e) - b)); };
+  let told = 0; for (let i = 0; i < 150; i++) { Object.assign(e, { x: 650, y: 500, kx: 0, ky: 0, stun: 99 }); me.inv = 9; if (!told && me.cstat.cards === 2) { told = 1; G.vm('finMates')(W.players[0], 'R'); } const go = me.cstat.cards < 2; G.stepPlayer(me, { mx: 0, my: 0, lmb: go, lmbP: go, aim: 0, ax: 650, ay: 500 }, DT); G.worldUpdate(DT); }
+  return ev.join(' ');
+};
 const RELIC_TESTS = {
   // 加數值的（relicStats）
   coffin(G, S) { G.vm('syncMaxHp')(S.p); return S.p.maxhp; },
@@ -372,16 +387,71 @@ const RELIC_TESTS = {
   riposte(G, S) { const { p } = S; p.inv = 0; p.dInv = 0; G.vm('hurtPlayer')(p, 5, null); const inv = []; for (let k = 0; k < 2; k++) { p.dInv = 0; p.act = null; p.lcd = 0; G.vm('startCard')(p); inv.push(p.dInv > 0 ? 1 : 0); } return inv.join(','); },
   // 翻牌的順序：照牌組翻 n 張，回傳牌的代號
   twin(G, S) { return drawIds(G, S, ['slash', 'heavy'], 3); },
+  // 打一段看出了哪些招（playLog）
+  quick(G, S) { return playLog(G, S, 'slash zap upper storm', 90, (i, n) => ({ dash: n === 3 && !S.dashed && (S.dashed = 1), mx: 0, my: 1 })); },
+  cloth(G, S) { return playLog(G, S, 'zap slash', 80); },
+  loop(G, S) { return playLog(G, S, 'zap upper toss storm', 260); },
+  both(G, S) { return playLog(G, S, 'slash slash', 40, i => ({ rmb: i === 0, lmb: false, lmbP: false })); },
+  bones(G, S) { return playLog(G, S, 'zap zap zap', 120); },
+  joint() { const X = arena(['great', 'blade']); if (this.on) X.Run.relics[2].push('joint'); return mateLog(X); },
+  seal(G, S) { return playLog(G, S, 'zap upper', 70); },
+  thick(G, S) { return playLog(G, S, 'zap upper storm flurry toss whirl', 420); },
+  light(G, S) { return playLog(G, S, 'slash slash slash slash', 150); },
   recall(G, S) { const { p, Run } = S; Run.decks[1] = ['slash', 'heavy', 'thrust'].map(id => G.makeCard(id)); p.pile = []; G.vm('drawCard')(p); G.vm('startRmb')(p, 0, 0); return G.vm('peekCards')(p, 1)[0].card.id; },
 };
 {
   const G = loadGame();
   for (const id of G.RELIC_IDS) {
     if (!RELIC_TESTS[id]) { ok(`遺物「${G.RELICS[id].name}」有檢查`, false, '在 tests/cards.js 的 RELIC_TESTS 加一個'); continue; }
-    const S0 = arena(), without = RELIC_TESTS[id](S0.G, S0);
-    const S1 = arena(); S1.Run.relics[1].push(id); const withIt = RELIC_TESTS[id](S1.G, S1);
+    RELIC_TESTS.on = false; const S0 = arena(), without = RELIC_TESTS[id](S0.G, S0);
+    RELIC_TESTS.on = true; const S1 = arena(); S1.G.vm('gainRelic')(1, id); const withIt = RELIC_TESTS[id](S1.G, S1);
     ok(`遺物「${G.RELICS[id].name}」有／沒有不一樣`, JSON.stringify(without) !== JSON.stringify(withIt), `沒有 ${without}　有 ${withIt}`);
   }
+}
+
+// 新遺物的細節：比例、斷不斷、存幾個、誰掉
+{
+  const F = loadGame().CFG.FINISH, PCT = loadGame().vm('FIN_COLS').R.pct;
+  const go = (rel, s, n, inp, o = {}) => { const S = arena([o.ch || 'blade']); for (const r of rel) S.G.vm('gainRelic')(1, r); if (o.pre) o.pre(S); const log = playLog(S.G, S, s, n, inp && ((i, c) => inp(i, c, S)), 1); return { S, p: S.p, log, keys: log.filter(x => x.key).map(x => x.key), fins: log.filter(x => x.key && x.key[0] === 'f'), dmg: k => log.filter(x => x.hit === k).reduce((a, x) => a + x.v, 0) }; };
+  const share = (v, k) => { const m = /^f\d+@(\d+)/.exec(k); const q = (v.p.finS || {})[m[1]]; return q ? v.dmg(k) / q.sum : -1; }, near = (a, b) => Math.abs(a - b) < 0.03, is = (v, i, x) => v.fins[i] && near(share(v, v.fins[i].key), x), show = v => `${v.keys.join(' ')}｜${v.fins.map(q => share(v, q.key).toFixed(2))}`;
+  const dashAt = k => (i, n, S) => ({ lmb: n < 5, lmbP: n < 5, dash: n === k && !S.dd && !!(S.dd = 1), mx: 0, my: 1 });
+  { const v = go(['quick'], 'zap upper storm flurry groundcut', 200, dashAt(2)), w = go(['quick'], 'zap upper storm flurry groundcut', 200, dashAt(4)), x = go(['quick'], 'zap upper storm flurry groundcut', 200, dashAt(1)), y = go([], 'zap upper storm flurry groundcut', 200, dashAt(2));
+    ok('急收：5 張紅打 2 張衝刺＝35%，剩下 3 張另外一串 60%', v.fins.length === 2 && is(v, 0, PCT[0]) && is(v, 1, PCT[1]), show(v));
+    ok('急收：剩 1 張就沒有第二個；才打 1 張衝刺不斷串；沒有這個遺物照舊', w.fins.length === 1 && is(w, 0, PCT[2]) && x.fins.length === 1 && is(x, 0, PCT[3]) && y.fins.length === 1 && is(y, 0, PCT[3]), [w, x, y].map(show).join(' / '));
+    ok('急收：沒有遺物的人送這種代號不收', y.S.G.moveDef(y.p, y.fins[0].key.replace(/@\d+/, '$&:2')) === null); }
+  { const R = (s, r) => { const S = arena(['blade']), L = s.split(' ').map((id, u) => ({ id, u })); return S.G.vm('finChains')(L, r).map(q => q.c + q.n + (q.head ? 'h' + q.head : '')).join(); };
+    ok('染血布：基本牌算前一張的顏色、同名只算一種、前面沒有顏色的不算', R('dagger zap dagger dagger toss', 'c') === 'R2,Y1' && R('dagger zap upper', 'c') === 'R2', R('dagger zap dagger dagger toss', 'c'));
+    ok('雙生骨：同名也算；跟染血布一起，每張普攻都算', R('zap zap zap', 'b') === 'R3' && R('zap dagger dagger', 'cb') === 'R3');
+    ok('頭尾相連：頭尾同色併成一串，整排同一色不併', R('zap toss upper', 'o') === 'R2h1,Y1' && R('zap upper storm', 'o') === 'R3' && R('zap toss swat', 'o') === 'R1,Y1,B1'); }
+  { const v = go(['bones'], 'zap zap zap', 100); ok('雙生骨：3 張同名＝60%', v.fins.length && is(v, 0, PCT[1]), show(v)); }
+  // 頭尾相連：紅紅黃黃紅。第一輪排頭照常 35%，之後 1＋2 三種 60%，不帶前一串的黃；後面的黃照樣接紅
+  { const s = 'zap upper toss whirl storm', v = go(['loop'], s, 420), k = v.fins.map(q => q.key), st = go(['loop'], s, 400, (i, n, S) => (n === 5 && (S.w = (S.w || 0) + 1) < 150 ? { lmb: false, lmbP: false } : {})), one = go(['loop'], 'zap upper', 200);
+    ok('頭尾相連：第一輪排頭 35%，接起來的 60%、不帶前一色，後面那串帶它的顏色', is(v, 0, PCT[0]) && /-/.test(k[1]) && !/-/.test(k[2]) && is(v, 2, PCT[1]) && /-/.test(k[3]), show(v));
+    ok('頭尾相連：停手就斷，下一輪當排頭重來', st.fins[2] && is(st, 2, PCT[0]), show(st));
+    ok('頭尾相連：整排同一色照舊每輪收一次', one.fins.length >= 2 && one.fins.every((q, i) => is(one, i, PCT[0])), show(one)); }
+  { const v = go(['both'], 'zap upper storm', 90, i => ({ rmb: i === 0, lmb: i > 0, lmbP: i > 0 })), m = go(['both'], 'zap upper', 40, i => ({ rmb: i === 0, lmb: false, lmbP: false }), { ch: 'medic' });
+    ok('左右開弓：一起打的那張算進串、往下一張走', v.keys.slice(0, 3).map(k => k[0]).join('') === 'ccc' && new Set(v.keys.slice(0, 3)).size === 3 && is(v, 0, PCT[1]), show(v));
+    ok('左右開弓：神官沒光球，右鍵放不出來就不觸發', !m.keys.length, m.keys.join()); }
+  // 封棺：打 4 輪存 3 個，按右鍵才放
+  { const s = 'zap upper', press = i => ({ rmb: i === 300, lmb: i < 290, lmbP: i < 290 }), v = go(['seal'], s, 460, press), f = v.fins, none = go(['seal'], s, 290);
+    ok('封棺：不自動放、最多存 3 個', !none.fins.length && none.p.seal.length === 3, `${none.p.seal.length} 個`);
+    ok('封棺：按右鍵全放，照先後、隔 0.2 秒以上，傷害照存的時候', f.length === 3 && f[0].i >= 300 && f[1].i - f[0].i >= F.seal.gap * 60 - 1 && f[2].i - f[1].i >= F.seal.gap * 60 - 1 && f.every((q, i) => is(v, i, PCT[0])) && +/@(\d+)/.exec(f[0].key)[1] < +/@(\d+)/.exec(f[2].key)[1] && !v.p.seal.length, `${f.map(q => q.i)} ${show(v)}`);
+    ok('封棺：放完右鍵才出，帶最後那個的顏色', v.p.cd > 0 && !v.p.rmbC);
+    none.p.room = none.S.Run.rooms.find(r => r.id !== none.p.room).id; tickOne(none.S, { mx: 0, my: 0, aim: 0, ax: 0, ay: 0 }); ok('封棺：換房間就清掉', !none.p.seal.length); }
+  { const v = go(['thick'], 'zap upper storm flurry toss whirl', 200), a = v.fins; ok('厚葬：4 種放兩次，第二次 0.3 秒後、六成；2 種不收', a.length === 2 && is(v, 0, PCT[2]) && is(v, 1, PCT[2] * F.thick.part) && a[1].i - a[0].i >= F.thick.at * 60 - 1, `${a.map(q => q.i)} ${show(v)}`); }
+  { const v = go(['light'], 'zap dagger zap', 200), G = v.S.G, rw = v.S.Run.rows[1]; rw.bag.push(G.makeCard('toss')); const t = rw.bag[0].u;
+    ok('輕裝：第 4 張排不進去，換得進去', G.vm('rowsAfter')(rw, 'place', { u: t, z: 'left', i: 0 }, 0).err === 'max' && !!G.vm('rowsAfter')(rw, 'swap', { u: t, v: rw.left[0].u }, 0).rows);
+    const S = arena(['blade']); S.Run.rows[1].left = 'zap upper toss whirl swat'.split(' ').map(id => S.G.makeCard(id)); S.G.vm('gainRelic')(1, 'light'); ok('輕裝：拿到的時候多的進備用區', S.Run.decks[1].length === 3 && S.Run.rows[1].bag.length === 2);
+    const st = s => { const X = arena(['blade']); X.G.vm('gainRelic')(1, 'light'); X.Run.rows[1].left = s.split(' ').map(id => X.G.makeCard(id)); X.G.vm('syncDeck')(1); return X.G.vm('peekCards')({ slot: 1, pile: [] }, X.Run.decks[1].length).map(X.G.vm('stopAfter')).join(); };
+    ok('輕裝：一輪打完不停，換色照停', st('zap upper') === '0,0' && st('zap toss') === `${loadGame().CFG.BOOST.gap},${loadGame().CFG.BOOST.gap}`, st('zap toss')); }
+  { const X = () => { const S = arena(['great', 'blade']); S.Run.relics[2].push('joint'); return S; }, log = f => { const S = X(); if (f) f(S); return mateLog(S); };
+    ok('合葬：隊友的顏色跟自己這串一樣就不帶；沒有遺物的人送也不算', !/帶/.test(log(S => { const m = S.G.vm('finMates'); S.W.players[1].x = 0; S.G.vm('(f => { finMates = f; })')((p, c) => m(p, 'Y')); })) && (() => { const S = arena(['great', 'blade']); mateLog(S); return S.G.vm('duoDef')(S.W.players[1], `d${S.Run.decks[2][1].u}@1-0`)?.dmg || 0; })() === 0); }
+  // 誰掉、抽得到誰
+  { const S = arena(['blade']), { G, Run } = S, P = (b, s = 1) => G.vm('relicPool')(s, b), king = id => G.RELICS[id].king; let bad = 0, seen = new Set();
+    for (let i = 0; i < 300; i++) { Run.offers[1] = []; G.vm('addRelicOffer')(1, 3, 1); const L = Run.offers[1][0].list; if (L.filter(king).length > 1 || L.length !== 3) bad++; L.filter(king).forEach(id => seen.add(id)); }
+    ok('有代價的遺物：只有王掉、三選一裡最多一個、三個都抽得到', !bad && seen.size === 3 && !P(0).some(king), `${bad} ${[...seen]}`);
+    G.vm('gainRelic')(1, 'thick'); ok('厚葬、輕裝互斥；合葬單人不出、多人才出', !P(1).includes('light') && !P(1).includes('joint') && arena(['blade', 'great']).G.vm('relicPool')(1, 0).includes('joint'));
+    let w = 0; for (let i = 0; i < 100; i++) if (G.vm('makeShop')().wares.some(x => x.k === 'relic' && (king(x.id) || x.id === 'joint'))) w++; ok('商店不賣有代價的、單人不賣合葬', !w); }
 }
 
 // ---------- 5a. 守墓騎士的地形：裂地在盡頭冒出墓碑（擋怪、擋子彈）；衝撞自己撞到牆、柱子、墓碑就震一圈、墓碑碎掉 ----------
