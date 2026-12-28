@@ -58,7 +58,7 @@ function hutDeck(slot) {
 }
 // 名單變了（有人加入、離開、換角色、變強、換帶的東西）：沒變的人留在原地繼續走；換角色的當場變；新來的站在門邊
 function hutSync(roster, look) {
-  const old = Run.meta, was = new Map(W.players.map(p => [p.slot, p])), key = m => JSON.stringify([m.hp, m.dmg, m.pot, m.s2, m.relic]), n = roster.length;
+  const old = Run.meta, was = new Map(W.players.map(p => [p.slot, p])), key = m => JSON.stringify([m.hp, m.dmg, m.pot, m.s2, m.relic, m.lv, m.alt]), n = roster.length;
   Run.meta = teamMeta(roster); Run.order = roster.map(r => r.slot);
   W.players = roster.map((r, i) => {
     const o = was.get(r.slot), ch = CHARS[r.char] ? r.char : 'blade'; if (o && !o.gone && o.char === ch) { o.name = r.name; return o; }

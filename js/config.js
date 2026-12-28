@@ -76,11 +76,11 @@ const CFG = {
     // 右鍵接上左鍵（一次右鍵帶一個收尾的顏色）：紅＝at 秒後在右鍵打中最近那隻身上砸 r 內，part＝那個收尾最痛那隻的幾成（祕術師是毒）；藍＝冷卻 ×cd；黃＝範圍 +wide
     rmb: { part: 0.4, r: 60, at: 0.15, cd: 0.5, wide: 0.6 }, duo: { pct: 0.6, tri: 0.8, at: 0.15, r: 50, part: 0.4, feel: 0.7, t: 0.12, rush: 120, stop: 60, hop: 70, carry: 180, pullR: 150, pull: 70, est: 0.1 },
     time: { R: { hitAt: 0.14, cancel: 0.3, dur: 0.4, hitStop: 0.08 }, B: { hitAt: 0, cancel: 0.2, dur: 0.2, hitStop: 0.05 }, Y: { hitAt: 0.12, cancel: 0.28, dur: 0.38, hitStop: 0.05 } } },
-  // 場外成長（meta.js）：cost 變強一級幾魂；up 每種最多幾級、每級加多少；xp 角色一級幾經驗、maxLv 最高幾級；at 第幾級給什麼（relic 開局帶一個遺物…）；
+  // 場外成長（meta.js）：cost 變強一級幾魂；up 每種最多幾級、每級加多少；xp 角色一級幾經驗、maxLv 最高幾級；at 第幾級給什麼（relic 開局帶一個遺物、dash／trait／fin 新打法 alt.js、ultUp 大招變強…）；was 等級表重排之前比較早給的：那時候已經練到的人照舊有；
   //   soul 打完一間拿多少魂（王照第幾層）、soulGrade 每一級數多幾成；grades 最高第幾級數；grade 各級數的數字：phase2 蟲母巨蟲剩幾成血進第二段、foe 第幾級怪和王的血、打人乘多少（第 0 級 ×1）、heal 回血乘多少、twin 精英兩隻時各幾成血
   // 專屬大招（ult.js）：stop 打中的那一下停幾秒（單人整個世界、多人只有畫面和放的人）、back 多人的怪幾秒補回真的位置；train 訓練場放完幾秒再滿
   ULT: { stop: 0.12, back: 0.1, train: 3 },
-  META: { cost: 100, up: { hp: { max: 3, per: 0.1 }, dmg: { max: 3, per: 0.08 }, pot: { max: 1 } }, xp: 80, maxLv: 9, at: { pick4: 2, unlock: 3, start2: 4, reroll: 5, ult: 5, up: 6, boost: 7, relic: 8, reroll2: 9 },
+  META: { cost: 100, up: { hp: { max: 3, per: 0.1 }, dmg: { max: 3, per: 0.08 }, pot: { max: 1 } }, xp: 80, maxLv: 10, at: { start2: 2, dash: 3, unlock: 3, pick4: 4, reroll: 4, ult: 5, boost: 6, up: 6, trait: 7, relic: 8, fin: 9, reroll2: 10, ultUp: 10 }, was: { pick4: 2, reroll2: 9 },
     soul: { fight: 3, elite: 8, boss: [20, 25, 40] }, soulGrade: 0.25, grades: 5, grade: { phase2: 0.65, foe: [1, 1.1, 1.25, 1.4, 1.45, 1.5], heal: 0.5, twin: 0.6 } },
   // 角色倍率（chars.js charDmg）：dmg 左鍵牌的傷害、毒的層數、引爆每層的傷害（右鍵其他的傷害看 BOOST.rmbMul）；col 那個顏色的牌再乘多少（傷害、毒）；沒寫的 ×1。血量只寫在 chars.js
   CHAR: { blade: { dmg: 1.35, col: { R: 1.2, B: 1.32 } }, great: { dmg: 0.97, col: { R: 1.2, B: 1.5, Y: 0.9 } }, alch: { dmg: 0.66 }, guard: { dmg: 0.73, col: { R: 1.2, B: 0.7 } }, gunner: { dmg: 1.26, col: { R: 0.7, B: 1.15, Y: 1.35 } }, medic: { dmg: 0.82, col: { R: 1.15, B: 0.82, Y: 1.25 } }, digger: { col: { R: 1.15, B: 1.38, Y: 1.6 } } },

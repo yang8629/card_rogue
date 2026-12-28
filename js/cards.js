@@ -278,6 +278,7 @@ function moveDef(p, key) {
   if (!p || typeof key !== 'string') return null;
   if (key[0] === 'f') return finMoveDef(p, key);
   if (key[0] === 'd') return duoDef(p, key);
+  if (key[0] === 'e' || key[0] === 's') return altDef(p, key);   // 新打法（alt.js）：影子、站定的那一箭
   const rk = RMB_KEY.exec(key);
   if (rk) { const n = +(rk[1] || 0); return n <= K.loadMax ? rmbDef(p, n, rmbColOk(p, rk[2], rk[3])) : null; }
   const m = KEY_RE.exec(key);

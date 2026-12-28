@@ -1,12 +1,12 @@
 // DECKSTRIKE · save.js：場外成長的存檔（自己電腦的瀏覽器）；規則在 meta.js
-//   存的東西 { v 版本, souls 總共拿過多少魂（花掉的照變強幾級算，退掉重買不扣）, up: { hp, dmg, pot }, xp: { 角色: 經驗 }, multi 打完過多人的一局, win 通關過, slain 打倒過前幾隻王（蟲母 1、巨蟲 2、墓王 3；小屋牆上的戰利品）, top 開到第幾級數, grade 這次選第幾級數, pick: { 角色: { s2, relic } } }
+//   存的東西 { v 版本, souls 總共拿過多少魂（花掉的照變強幾級算，退掉重買不扣）, up: { hp, dmg, pot }, xp: { 角色: 經驗 }, multi 打完過多人的一局, win 通關過, slain 打倒過前幾隻王（蟲母 1、巨蟲 2、墓王 3；小屋牆上的戰利品）, top 開到第幾級數, grade 這次選第幾級數, pick: { 角色: { s2, relic, alt: { dash, trait, fin } } }, tb 第幾版的等級表, old: { 角色: 換等級表的時候幾級 }（那時候有的好處照舊有，meta.js gotAt） }
 //   沒有、壞掉、認不得的都當全新的（不能讓遊戲開不了）；壞掉的那份另外留著
 'use strict';
 
 const SAVE_V = 1, SAVE_KEY = 'deckstrike.save';
 const Save = {
   d: null, run: null,   // run：這局已經存了多少魂、有沒有結算過
-  blank: () => ({ v: SAVE_V, souls: 0, up: { hp: 0, dmg: 0, pot: 0 }, xp: {}, multi: 0, win: 0, slain: 0, top: 0, grade: 0, pick: {} }),
+  blank: () => ({ v: SAVE_V, souls: 0, up: { hp: 0, dmg: 0, pot: 0 }, xp: {}, multi: 0, win: 0, slain: 0, top: 0, grade: 0, pick: {}, tb: 2, old: {} }),
   // 一格一格撿認得的、夾在範圍內；整份看不懂回傳 null
   clean(o) {
     if (!o || typeof o !== 'object' || o.v !== SAVE_V) return null;
@@ -14,7 +14,7 @@ const Save = {
     d.souls = int(o.souls, 0, big); d.multi = o.multi ? 1 : 0; d.win = o.win ? 1 : 0; d.slain = int(o.slain, 0, CFG.FLOORS.length); d.top = int(o.top, 0, META.grades); d.grade = int(o.grade, 0, d.top);
     for (const k in d.up) d.up[k] = int(sub('up')[k], 0, META.up[k].max);
     if (this.spent(d) > d.souls) for (const k in d.up) d.up[k] = 0;   // 花的比拿的多：全退
-    for (const c of CHAR_IDS) { const x = int(sub('xp')[c], 0, big), q = sub('pick')[c]; if (x) d.xp[c] = x; if (q && typeof q === 'object') d.pick[c] = { s2: q.s2 ? 1 : 0, relic: RELIC_IDS.includes(q.relic) ? q.relic : '' }; }
+    for (const c of CHAR_IDS) { const x = int(sub('xp')[c], 0, big), q = sub('pick')[c]; if (x) d.xp[c] = x; if (q && typeof q === 'object') d.pick[c] = { s2: q.s2 ? 1 : 0, relic: RELIC_IDS.includes(q.relic) ? q.relic : '', alt: Object.fromEntries(ALT_KINDS.map(k => [k, q.alt && q.alt[k] ? 1 : 0])) }; const w = o.tb === 2 ? int(sub('old')[c], 0, 9) : x ? Math.min(9, lvOf(x)) : 0; if (w > 1) d.old[c] = w; }
     return d;
   },
   parse(s) { try { return this.clean(JSON.parse(s)); } catch (e) { return null; } },
@@ -33,8 +33,9 @@ const Save = {
   // ---------- 解鎖、開局 ----------
   lv(ch) { return lvOf(this.d.xp[ch]); },
   relics() { return lockedRelics().filter(id => (id === 'joint' ? this.d.multi : id === 'light' ? this.d.win : CHAR_IDS.some(c => CHAR_META[c].relic === id && this.lv(c) >= META.at.unlock))); },
-  meta(ch) { const d = this.d; return cleanMeta(Object.assign({}, d.up, d.pick[ch], { lv: this.lv(ch), relics: this.relics(), top: d.top })); },
+  meta(ch) { const d = this.d; return cleanMeta(Object.assign({}, d.up, d.pick[ch], { lv: this.lv(ch), old: d.old[ch], relics: this.relics(), top: d.top })); },
   start2(ch, on) { const q = this.d.pick[ch] = Object.assign({ s2: 0, relic: '' }, this.d.pick[ch]); if (this.lv(ch) < META.at.start2) return false; q.s2 = on ? 1 : 0; this.put(); return true; },   // 用第幾種開局
+  alt(ch, k, on) { const q = this.d.pick[ch] = Object.assign({ s2: 0, relic: '' }, this.d.pick[ch]); if (!ALT_KINDS.includes(k) || this.lv(ch) < META.at[k]) return false; q.alt = Object.assign({}, q.alt, { [k]: on ? 1 : 0 }); this.put(); return true; },   // 換新打法／換回原本的
   carry(ch, id) {   // 帶一個遺物／放回去
     const q = Object.assign({ s2: 0, relic: '' }, this.d.pick[ch]); if (q.relic === id) q.relic = ''; else if (this.canCarry(ch, id)) q.relic = id; else return false;
     this.d.pick[ch] = q; this.put(); return true;

@@ -96,6 +96,7 @@ for (let g = 0; g < N; g++) {
   // 場外成長：沒給＝什麼都沒有；--s2 沒給 --meta 時只有那個角色 4 級（只比開局）
   const LK = G.vm('lockedRelics')(), META0 = { half: { hp: 2, dmg: 1, pot: 1, lv: 5, relics: ['quick', 'cloth', 'loop', 'both', 'joint'] }, max: { hp: 3, dmg: 3, pot: 1, lv: 9, relics: LK, relic: 'coffin' } }[args.meta] || (args.s2 ? { lv: 4 } : {});
   if (args.lv) META0.lv = +args.lv;   // --lv=5：只改角色等級
+  if (args.alt) META0.alt = Object.fromEntries((args.alt === true || args.alt === 'all' ? 'dash,trait,fin' : String(args.alt)).split(',').map(k => { if (!G.vm('ALT_KINDS').includes(k)) throw new Error(`--alt 只有 dash,trait,fin：${k}`); return [k, 1]; }));   // --alt=dash|trait|fin（可以逗號連）|all：用新打法（要 3／7／9 級，配 --meta=max）
   if (args.noult) G.vm('META').at.ult = 99;   // --noult：沒有專屬大招（跟有的比）
   G.worldStart(TEAM.map((c, i) => ({ slot: i + 1, name: c, char: c, grade: +args.grade || 0, meta: Object.assign({ top: 5, s2: args.s2 ? 1 : 0 }, META0) })));
   // --relic=id,id@2：開局就帶（量一個遺物值多少）；@n＝到第 n 層才給（有代價的只有王掉）

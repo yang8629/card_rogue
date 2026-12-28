@@ -36,21 +36,21 @@ const foe = (G, type = 'mite') => { const o = G.vm('roomOrg')(G.fightRoom()); re
   const T = mk([{ hp: 3, dmg: 2 }, null, { hp: 1, dmg: 0 }]), m = T.Run.meta; ok('多人：血、傷害補到隊裡最高的一半（進位），水瓶不補', m[2].hp === 2 && m[2].dmg === 1 && m[3].hp === 2 && m[3].dmg === 1 && m[1].hp === 3 && m[2].pot === 0, J([m[2], m[3]]));
   const X = V('cleanMeta')({ hp: 99, dmg: 9, pot: 9, lv: 99, top: 99, relics: ['quick', 'nope', 'coffin'], relic: 'thick', s2: 1 });
   ok('送來的數字夾在上限內、不認得的丟掉、有代價的不能開局帶', X.hp === K.up.hp.max && X.dmg === K.up.dmg.max && X.pot === 1 && X.lv === K.maxLv && X.top === K.grades && J(X.relics) === '["quick"]' && X.relic === '');
-  ok('等級不夠：第二種開局、開局帶遺物、重抽都沒有', (x => !x.s2 && !x.relic && !x.rr)(V('cleanMeta')({ lv: 3, s2: 1, relic: 'twin' })));
+  ok('等級不夠：第二種開局、開局帶遺物、重抽都沒有', (x => !x.s2 && !x.relic && !x.rr && !x.alt.dash)(V('cleanMeta')({ lv: 1, s2: 1, relic: 'twin', alt: { dash: 1 } })));
 }
 // ---------- 3. 角色等級 ----------
 {
   const at = (lv, o) => mk([Object.assign({ lv }, o)]), n = G => G.Run.offers[1].map(o => o.k + (o.first ? '1' : '') + o.list.length).join();
-  let dup = 0; for (let i = 0; i < 60; i++) { const L = at(2).Run.offers[1][0].list.map(c => c.id); if (L.length !== 4 || new Set(L).size !== 4) dup++; }
-  ok('2 級：第一次選招 4 選 1，不同名', !dup && n(at(1)) === 'card13' && n(at(5)) === 'card14');
-  ok('6、7 級：開局先選右鍵升級、一張 1 級強化', n(at(6)) === 'card14,up3' && n(at(7)) === 'card14,up3,boost3' && at(7).Run.offers[1][2].list.every(b => b.lv === 1), n(at(7)));
+  let dup = 0; for (let i = 0; i < 60; i++) { const L = at(4).Run.offers[1][0].list.map(c => c.id); if (L.length !== 4 || new Set(L).size !== 4) dup++; }
+  ok('4 級：第一次選招 4 選 1，不同名', !dup && n(at(3)) === 'card13' && n(at(5)) === 'card14');
+  ok('6 級：開局先選右鍵升級、一張 1 級強化', n(at(5)) === 'card14' && n(at(6)) === 'card14,up3,boost3' && at(6).Run.offers[1][2].list.every(b => b.lv === 1), n(at(6)));
   const R = at(8, { relic: 'boots', relics: [] }), C = at(8, { relic: 'coffin' }); ok('8 級：開局帶一個遺物，加血的馬上算', R.Run.relics[1].join() === 'boots' && C.p.maxhp === C.CHARS.blade.hp + 25 && C.p.hp === C.p.maxhp && !at(8, { relic: 'quick' }).Run.relics[1].length);
   const G0 = loadGame(), CM = G0.vm('CHAR_META'), COL = G0.vm('CARD_COL');
-  ok('第二種開局：基本牌＋兩張同色、不同名、自己牌池的牌，第一間前不選招', G0.CHAR_IDS.every(ch => { const S = CM[ch].start, G = mk([{ lv: 4, s2: 1 }], 0, [ch]); return S.length === 2 && S[0] !== S[1] && COL[S[0]] && COL[S[0]] === COL[S[1]] && S.every(id => G0.CHARS[ch].pool.includes(id)) && G.Run.decks[1].map(c => c.id).join() === [G0.CHARS[ch].basic, ...S].join() && !G.Run.offers[1].length; }));
+  ok('第二種開局：基本牌＋兩張同色、不同名、自己牌池的牌，第一間前不選招', G0.CHAR_IDS.every(ch => { const S = CM[ch].start, G = mk([{ lv: 2, s2: 1 }], 0, [ch]); return S.length === 2 && S[0] !== S[1] && COL[S[0]] && COL[S[0]] === COL[S[1]] && S.every(id => G0.CHARS[ch].pool.includes(id)) && G.Run.decks[1].map(c => c.id).join() === [G0.CHARS[ch].basic, ...S].join() && !G.Run.offers[1].length; }));
   ok('3 級解鎖：七個角色各一個、不重複、都是要解鎖的', new Set(G0.CHAR_IDS.map(c => CM[c].relic)).size === 7 && G0.CHAR_IDS.every(c => G0.RELICS[CM[c].relic].lock));
   // 重抽
   { const G = at(5), { Run } = G, op = k => G.runOp(1, { k: 'reroll', n: k }); { const F = Run.offers[1][0], a = F.list.map(c => c.id).join(), r = op(0), C = F.list.map(c => G.vm('CARD_COL')[c.id]); ok('重抽：開局選第一張也行，照樣紅藍黃各一張＋第四張', r && !op(0) && C.length === 4 && C.slice(0, 3).join() === 'R,B,Y' && F.list.map(c => c.id).join() !== a); Run.meta[1].rr = 1; }
-    ok('5 級：重抽一次、9 級兩次', Run.meta[1].rr === 1 && at(9).Run.meta[1].rr === 2 && at(4).Run.meta[1].rr === 0);
+    ok('4 級：重抽一次、10 級兩次', Run.meta[1].rr === 1 && at(9).Run.meta[1].rr === 1 && at(10).Run.meta[1].rr === 2 && at(3).Run.meta[1].rr === 0);
     const kinds = { card: () => G.vm('addCardOffer')(1), boost: () => G.vm('addBoostOffer')(1), relic: () => G.vm('addRelicOffer')(1, 3) }, out = {};
     for (const k in kinds) { Run.offers[1] = []; Run.meta[1].rr = 1; kinds[k](); const id = c => c.id || c, a = Run.offers[1][0].list.map(id), r = op(0), b = Run.offers[1][0].list.map(id); out[k] = r && !op(0) && b.length === a.length && new Set(b).size === b.length && b.filter(x => a.includes(x)).length < a.length; }
     ok('重抽：招式、強化、遺物都行，換成別的，用完就沒了', Object.values(out).every(Boolean), J(out));

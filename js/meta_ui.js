@@ -28,27 +28,34 @@ const ultU = ch => CHARS[ch].ult, ULT_TXT = {   // 數字照 chars.js 的 ult
   medic: '倒地的隊友全部站起來，每個人回血，身邊的怪變虛弱',
   get digger() { return `滑鼠那裡挖一個大坑，小怪埋 ${ultU('digger').bury} 秒再整座炸開`; },
 };
-// 每一級給什麼：[級, 圖示, 名字, 說明]
+// 10 級大招變強一句說明（數字照 chars.js 的 ult.up）
+const ULT_UP_TXT = (U => ({ blade: `砍 ${U('blade').n} 刀，最後的電跳更遠`, great: `裂縫 ${U('great').after} 秒後再炸一次`, alch: '毒疊滿後自己先引爆一次', guard: `罩子更大，撐 ${U('guard').wall} 秒`, gunner: '箭雨跟著滑鼠走', medic: '集滿時被打倒，自動放、自己站起來', digger: '坑裡的怪炸飛出去，撞到別隻也痛' }))(ch => CHARS[ch].ult.up);
+const PIX_ALT = mpx(['.....XX.....', '....XXXX....', '...XXXXXX...', '..XX.XX.XX..', '.....XX.....', '.....XX.....', '.....GG.....', '.....GG.....', '..GG.GG.GG..', '...GGGGGG...', '....GGGG....', '.....GG.....']);   // 新打法：可以換的（先用上下箭頭，等遊戲視覺的圖）
+// 每一級給什麼：[級, 圖示, 名字, 說明, 1＝解鎖遺物的那行]
 const metaRows = ch => { const K = CHAR_META[ch], S = K.start, c = CARD_COL[S[0]], T = RELICS[K.relic], rr = n => `一局一共 ${n} 次`; return [
-  [META.at.pick4, PIX_FOUR, '開局多一張可選', '第一次選招 3 選 1 → 4 選 1'],
-  [META.at.unlock, `<img src="${relicArtURL(K.relic, 48)}" alt="">`, T.name, '遺物解鎖'],
   [META.at.start2, `<span class="g2">${S.map(id => `<i style="--cc:${FIN_COLS[c].col};background-image:url(${cardArtURL(makeCard(id))})"></i>`).join('')}</span>`, '第二種開局', `${S.map(id => CARDS[id].name).join('＋')}，一開始就是${FIN_COLS[c].cn}串`],
-  [META.at.ult, PIX_ULT[ch], `大招：${CHARS[ch].ult.name}`, `放 ${CHARS[ch].ult.need} 個收尾集滿，按 R`],
+  [META.at.dash, PIX_ALT, `新衝刺：${ALT[ch].dash.name}`, ALT[ch].dash.text(ALT[ch].dash)],
+  [META.at.unlock, `<img src="${relicArtURL(K.relic, 48)}" alt="">`, T.name, '遺物解鎖', 1],
+  [META.at.pick4, PIX_FOUR, '開局多一張可選', '第一次選招 3 選 1 → 4 選 1'],
   [META.at.reroll, PIX_DIE, '重抽 1 次', '三選一不喜歡，換一批'],
+  [META.at.ult, PIX_ULT[ch], `大招：${CHARS[ch].ult.name}`, `放 ${CHARS[ch].ult.need} 個收尾集滿，按 R`],
   [META.at.up, `<img src="${relicArtURL('_up', 48)}" alt="">`, '開局右鍵先升一級', '從右鍵升級裡 3 選 1'],
   [META.at.boost, `<img class="px" src="${boostIconURL('big')}" alt="">`, '開局帶一張強化', '1 級，3 選 1'],
+  [META.at.trait, PIX_ALT, `新特色：${ALT[ch].trait.name}`, ALT[ch].trait.text(ALT[ch].trait)],
   [META.at.relic, PIX_BAG, '開局帶一個遺物', '解鎖過的自己挑（有代價的不行）'],
+  [META.at.fin, PIX_ALT, `新收尾：${ALT[ch].fin.name}`, ALT[ch].fin.text(ALT[ch].fin)],
+  [META.at.ultUp, PIX_ULT[ch], `${CHARS[ch].ult.name}變強`, ULT_UP_TXT[ch]],
   [META.at.reroll2, PIX_DIE2, '重抽再多 1 次', rr(2)],
 ]; };
 // 下一級給的（一級可能不只一樣）：{ lv, ic 第一樣的圖示, t 名字 }；練滿了沒有
-const nextUp = (ch, lv) => { const L = metaRows(ch).filter(r => r[0] > lv), a = L[0]; return a && { lv: a[0], ic: a[1], t: L.filter(r => r[0] === a[0]).map(r => (r[0] === META.at.unlock ? `解鎖遺物：${r[2]}` : r[2])).join('＋') }; };
+const nextUp = (ch, lv) => { const L = metaRows(ch).filter(r => r[0] > lv), a = L[0]; return a && { lv: a[0], ic: a[1], t: L.filter(r => r[0] === a[0]).map(r => (r[4] ? `解鎖遺物：${r[2]}` : r[2])).join('＋') }; };
 const xpIn = xp => (lvOf(xp) >= META.maxLv ? META.xp : (xp || 0) % META.xp);   // 這一級裡練了多少
 const MetaUI = {
   // 結算：表格下面一條，只寫自己的（Save.summary）
   result() {
     const old = $('resMeta'), R = Save.summary(Net.mySlot); if (old) old.remove(); if (!R) return;
     const a = R.from, b = R.to, own = CHAR_META[R.ch].relic, rel = R.relics.filter(id => id !== own);
-    const it = [...metaRows(R.ch).filter(r => r[0] > a && r[0] <= b).map(([l, ic, n, t]) => [ic, n, l === META.at.unlock ? t : `${l} 級`]), ...rel.map(id => [`<img src="${relicArtURL(id, 48)}" alt="">`, RELICS[id].name, '遺物解鎖']), ...(R.top ? [[`<b class="gd">${R.top}</b>`, `難度 ${R.top}`, '可以選了']] : [])];
+    const it = [...metaRows(R.ch).filter(r => r[0] > a && r[0] <= b).map(([l, ic, n, t, r]) => [ic, n, r ? t : `${l} 級`]), ...rel.map(id => [`<img src="${relicArtURL(id, 48)}" alt="">`, RELICS[id].name, '遺物解鎖']), ...(R.top ? [[`<b class="gd">${R.top}</b>`, `難度 ${R.top}`, '可以選了']] : [])];
     $('resTable').insertAdjacentHTML('afterend', `<div id="resMeta"><div class="rs">${PIX_SOUL}<b>+${R.got}</b><span>魂</span></div><div class="rl"><b>${a === b ? `${b} 級` : `${a}<u></u>${b} 級`}</b><i class="gbar"><i style="width:${xpIn(R.xp1) / META.xp * 100}%"></i>${a === b ? `<i class="old" style="width:${xpIn(R.xp0) / META.xp * 100}%"></i>` : ''}</i><small>${b >= META.maxLv ? '練滿了' : `下一級還差 ${META.xp - xpIn(R.xp1)}`}</small></div>${it.map(([ic, n, t]) => `<div class="rn"><span class="gi">${ic}</span><b>${n}</b><span>${t}</span></div>`).join('')}</div>`);
   },
   // 三選一最下面那排：重抽（還有次數才有）＋都不要（no 沒有就不放）

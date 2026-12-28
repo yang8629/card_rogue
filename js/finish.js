@@ -159,6 +159,7 @@ function finDef(slot, ch, u, S, n, J, J2, kind, half) {
   const feel = finFeel(ch, s.run.c); Object.assign(d, { hitStop: byLen(feel.stop, len), kb: feel.kb || 0, len, each: feel.each || 0 });
   if (feel.full) d.hitStop = lerp(d.hitStop, feel.full, (n || 0) / 4);
   const kit = FIN_KIT[ch] && FIN_KIT[ch][s.run.c]; if (kit) kit.mod(d, S, CFG.FINISH.kit);
+  const A2 = altOf({ slot, char: ch }, 'fin'); if (A2) { d.dmg = Math.round(d.dmg * A2.body); if (kit && kit.tox) d.poison = Math.round((d.poison || 0) * A2.body); }   // 9 級的新收尾（alt.js）：本體輕一點
   if (T) d.three = 1;
   d.dz = byLen(CFG.DAZE.fin, N);   // 照自己這串幾招（雙色不加前一串的）
   return boostDef(d, boostsOf(slot, u, A ? A.us[A.us.length - 1] : null));
@@ -265,7 +266,7 @@ function finGo(p, D, key, def) {
   }
   const a = def.flip ? p.aim + Math.PI : p.aim, far = def.leap ? clamp(Math.hypot(p.aimX - p.x, p.aimY - p.y), 40, def.dist) : def.dist;
   const spot = def.spot ? finAt(p, finAim(p, D)) : null;
-  rushAct(p, 'finrush', def, a, far, def.dur, Object.assign({ origin: finAt(p), spot, due: D }, def.push ? { got: [] } : def.leap || def.flip ? null : { cut: [] }), key);
+  rushAct(p, 'finrush', def, a, far, def.dur, Object.assign({ origin: finAt(p), spot, due: D }, def.push ? { got: [] } : def.leap || def.flip ? null : { cut: [] }), key); if (!D.again) altPull(p, key, { x: p.x + Math.cos(a) * far, y: p.y + Math.sin(a) * far });
   report(p, { k: 'play', key }); runBoost(def, 'play', { p, def, key, a, o: spot || undefined });
   emitLocal(Object.assign({ k: 'act', s: p.slot, key, a: +a.toFixed(2), x: Math.round(p.x), y: Math.round(p.y) }, spot ? { sx: Math.round(spot.x), sy: Math.round(spot.y) } : null));
   return true;
@@ -277,6 +278,7 @@ function finStrike(p, D, key) {
   const F = def && finFeel(cardOwner(p), def.fin);
   if (F && F.parry && key.includes('%')) { p.hitStop = Math.max(p.hitStop || 0, F.parry); emitLocal({ k: 'finparry', s: p.slot, x: Math.round(p.x), y: Math.round(p.y) }); }
   if (F && F.full && key.includes('~4')) { p.hitStop = Math.max(p.hitStop || 0, 0.05); emitLocal({ k: 'finfull', s: p.slot, x: Math.round(p.x), y: Math.round(p.y) }); }
+  if (def && !D.again) altPull(p, key, v);
   strikeBeat(p, key, def && def.self ? Object.assign(finAt(p), { a: angTo(p, v), self: 1 }) : finAt(p, v)); if (p.act) p.act.due = D;
 }
 // 集氣中被打：這次收尾沒了（relics.js onMyHurt）
@@ -297,7 +299,7 @@ function finRushEnd(p, act) {
   const F = finFeel(cardOwner(p), def.fin); if (F.wall && act.got && act.got.length && Math.hypot(p.x - o.x, p.y - o.y) < def.dist * 0.9) { p.hitStop = Math.max(p.hitStop || 0, F.wall); if (W.onLocalHit) W.onLocalHit(p, act.got, { a, def, wall: 1 }, false); }   // 頂到牆
   runFx(def, 'hit', { p, def, key: act.key, a, ids, o: at });
   fireRest(p, act.key, def, a, ids, 0, at);
-  const again = finDone(p, act.due, def, ids, at);
+  const again = finDone(p, act.due, def, ids, at, a);
   if (def.ret && again) { const t = CFG.FINISH.duo.at + 2 * CFG.SIM.step; p.act = { kind: 'finwait', key: act.key, def, t: 0, dur: t, a: act.a, root: 1, lockAim: 1, origin: o }; p.dInv = Math.max(p.dInv, t); }   // 前紅：在砍到的地方砸完再跳回去
   else finBack(p, act.key, def, o);
 }
@@ -367,8 +369,9 @@ function duoStart(p, D, key, def) {
   return false;
 }
 // 收尾打出去了：記下來給下一串；前紅打中就排再砸的那一記。回傳有沒有要再砸
-function finDone(p, D, def, ids, at) {
+function finDone(p, D, def, ids, at, a) {
   if (!D || D.again) return false;
+  altFin(p, D.key, def, ids, at || finAt(p), a);   // 9 級的新收尾
   if (hasRelic(p.slot, 'thick')) p.finQ = [...(p.finQ || []), Object.assign({}, D, { again: 1, t: CFG.FINISH.thick.at, key: D.key.replace(FIN_PART, m => m + 'x') })];   // 厚葬（遺物）：再放一次
   p.finP = { c: def.fin, lap: D.lap, id: D.id, u: D.u, hit: ids.length > 0, was: D.own ? { id: D.own.id, u: D.own.u } : null }; p.rmbC = { c: def.fin, id: D.id }; if (D.lap === p.finLap) p.finPrev = def.fin;
   const S = D.lap === p.finLap && triRow(deckOf(p.slot), rowRule(p.slot)), n = S ? S.P.findIndex(r => r.us.includes(D.u)) : -1; p.finTri = n === 0 ? 1 : n === 1 && D.own ? 2 : 0;

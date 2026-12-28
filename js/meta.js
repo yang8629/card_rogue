@@ -1,5 +1,5 @@
 // DECKSTRIKE · meta.js：場外成長的規則（規則：docs/設計方向.md；數字：CFG.META）。不碰存檔、畫面、網路
-//   每個人帶進來的一份 meta：{ hp, dmg, pot 變強幾級, lv 這個角色幾級, relics 解鎖了哪些新遺物, top 開到第幾級數, s2 用第二種開局, relic 開局帶哪個遺物 }
+//   每個人帶進來的一份 meta：{ hp, dmg, pot 變強幾級, lv 這個角色幾級, relics 解鎖了哪些新遺物, top 開到第幾級數, s2 用第二種開局, relic 開局帶哪個遺物, alt 用哪幾種新打法 { dash, trait, fin }（alt.js）, old 等級表重排的時候已經幾級 }
 //     自己電腦的由 save.js 算出來，跟著開局名單送給房主；沒給＝什麼都沒有（數字跟沒有場外成長一模一樣）
 //   一局裡：Run.meta[slot]（Run.init 用 teamMeta 整理過的，多一個 rr 還能重抽幾次）、Run.grade 第幾級數、Run.souls 這局到現在拿了多少魂（每個人都一樣多）、Run.slain 打倒了幾隻王
 'use strict';
@@ -18,14 +18,16 @@ const CHAR_META = {
 const lockedRelics = () => RELIC_IDS.filter(id => RELICS[id].lock);
 const lvOf = xp => Math.min(META.maxLv, 1 + Math.floor((xp || 0) / META.xp));
 const int = (v, a, b) => (Number.isFinite(+v) ? clamp(Math.floor(+v), a, b) : a);
+const gotAt = (m, k) => m.lv >= META.at[k] || (META.was[k] > 0 && m.old >= META.was[k]);   // 這一級的好處有沒有（重排以前就練到的照舊有）
 // 別台電腦送來的、存檔算出來的都過這裡：超過上限的夾回來、不認得的丟掉、等級不夠的拿掉
 function cleanMeta(m) {
   m = m && typeof m === 'object' ? m : {};
   const o = { hp: int(m.hp, 0, META.up.hp.max), dmg: int(m.dmg, 0, META.up.dmg.max), pot: int(m.pot, 0, META.up.pot.max), lv: int(m.lv, 1, META.maxLv), top: int(m.top, 0, META.grades), s2: 0, relic: '' };
+  o.old = int(m.old, 0, o.lv); const L = m.alt && typeof m.alt === 'object' ? m.alt : {}; o.alt = {}; for (const k of ALT_KINDS) o.alt[k] = L[k] && o.lv >= META.at[k] ? 1 : 0;
   o.relics = lockedRelics().filter(id => Array.isArray(m.relics) && m.relics.includes(id));
   if (o.lv >= META.at.start2 && m.s2) o.s2 = 1;
   if (o.lv >= META.at.relic && typeof m.relic === 'string' && RELIC_IDS.includes(m.relic) && !RELICS[m.relic].king && (!RELICS[m.relic].lock || o.relics.includes(m.relic))) o.relic = m.relic;
-  o.rr = (o.lv >= META.at.reroll ? 1 : 0) + (o.lv >= META.at.reroll2 ? 1 : 0);
+  o.rr = (gotAt(o, 'reroll') ? 1 : 0) + (gotAt(o, 'reroll2') ? 1 : 0);
   return o;
 }
 // 全隊的：血量、傷害補到隊裡最高那個人的一半（無條件進位），只在這一局
@@ -47,7 +49,7 @@ const healUp = () => (gradeAt(4) ? META.grade.heal : 1);   // 休息、往下一
 // 開局多給的：第二種開局的牌（第一間前不能選招）、右鍵升級、一張強化、帶一個遺物
 function metaStart(slot) {
   const m = metaOf(slot), L = Run.offers[slot];
-  if (m.s2) { Run.rows[slot].left.push(...CHAR_META[Run.chars[slot]].start.map(makeCard)); syncDeck(slot); } else addFirstOffer(slot, m.lv >= META.at.pick4 ? 1 : 0);
+  if (m.s2) { Run.rows[slot].left.push(...CHAR_META[Run.chars[slot]].start.map(makeCard)); syncDeck(slot); } else addFirstOffer(slot, gotAt(m, 'pick4') ? 1 : 0);
   if (m.relic) gainRelic(slot, m.relic);
   if (m.lv >= META.at.up) { const up = shuffle(upsLeft(slot)).slice(0, RN.offer); if (up.length) L.push({ k: 'up', list: up.map(id => ({ up: id })) }); }
   if (m.lv >= META.at.boost) addBoostOffer(slot);

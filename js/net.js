@@ -81,6 +81,7 @@ const Net = {
     if (!p || W.mode !== 'fight') return;
     if (m.t === 'in') {
       if (!p.down && (m.rm == null || m.rm === p.room)) Object.assign(p, clampTo(roomOf(p), +m.x || 0, +m.y || 0, -(CFG.RUN.hall + 80)));
+      if (Array.isArray(m.ax)) { p.aimX = +m.ax[0] || 0; p.aimY = +m.ax[1] || 0; }   // 箭雨跟著滑鼠走的時候才送
       p.aim = +m.a || 0; p.dInv = +m.di || 0; p.stance = m.st ? 1 : 0; p.charging = m.ch ? 1 : 0; p.dashing = m.ds ? 1 : 0; p.brew = +m.bw || 0; p.mv = Array.isArray(m.mv) ? [+m.mv[0] || 0, +m.mv[1] || 0] : null;
     } else if (m.t === 'act') applyAct(p, m.m);           // 隊友的招打中誰
     else if (m.t === 'prep') emitFx({ k: 'prep', s: p.slot, m: m.m === 'stance' ? 'stance' : 'hold', x: +m.x || p.x, y: +m.y || p.y });   // 隊友開始蓄力／擺架勢：轉給其他人畫
@@ -115,7 +116,7 @@ const Net = {
     if (this.role === 'host') { const s = packSnap(this.fxBuf); this.fxBuf = []; this.broadcast(s); }
     else {
       const p = playerBySlot(this.mySlot);
-      if (p) this.send({ t: 'in', rm: p.room, x: Math.round(p.x), y: Math.round(p.y), a: +p.aim.toFixed(3), di: +(p.dInv || 0).toFixed(2), st: p.stance ? 1 : 0, ch: p.charging ? 1 : 0, ds: p.dashing ? 1 : 0, bw: p.brew || 0, mv: (p.mv || [0, 0]).map(Math.round) });
+      if (p) this.send({ t: 'in', rm: p.room, x: Math.round(p.x), y: Math.round(p.y), a: +p.aim.toFixed(3), di: +(p.dInv || 0).toFixed(2), st: p.stance ? 1 : 0, ch: p.charging ? 1 : 0, ds: p.dashing ? 1 : 0, bw: p.brew || 0, mv: (p.mv || [0, 0]).map(Math.round), ax: p.rain ? [Math.round(p.aimX), Math.round(p.aimY)] : undefined });
     }
   },
   queueFx(ev) { if (this.role === 'host' && this.peers.length && this.fxBuf.length < 300) this.fxBuf.push(ev); },
@@ -131,7 +132,7 @@ function packSnap(fx) {
   return {
     t: 's', tm: r2(W.t), mode: W.mode, res: W.result, rm: W.room, pd: W.pending.length,
     // 每個人：…、在哪間、正在往哪走（[去哪, 哪個門, 剩幾秒]）、蓄爆幾層、正在衝
-    p: W.players.map(p => [p.slot, r1(p.x), r1(p.y), r2(p.aim), Math.ceil(p.hp), p.down ? 1 : 0, r2(p.rev), p.gone ? 1 : 0, r2(p.inv), p.str, r2(p.strT), Math.round(p.armor), p.room, p.go ? [p.go.to, p.go.d || '', r2(p.go.t)] : 0, p.prime || 0, p.dashing ? 1 : 0, p.maxhp, p.ult || 0, p.wall ? r2(p.wall.t) : 0]),
+    p: W.players.map(p => [p.slot, r1(p.x), r1(p.y), r2(p.aim), Math.ceil(p.hp), p.down ? 1 : 0, r2(p.rev), p.gone ? 1 : 0, r2(p.inv), p.str, r2(p.strT), Math.round(p.armor), p.room, p.go ? [p.go.to, p.go.d || '', r2(p.go.t)] : 0, p.prime || 0, p.dashing ? 1 : 0, p.maxhp, p.ult || 0, p.wall ? r2(p.wall.t) : 0, Math.round(p.grudge || 0), p.rain ? [r1(p.rain.x), r1(p.rain.y), r2(p.rain.t)] : 0]),
     e: W.enemies.map(packEnemy),
     dm: W.dummies.map(d => packEnemy(d).concat([d.room, r2(d.hitT), d.hitDir, d.dps, d.hx, d.hy])),   // 練習木樁：在哪間、上次被打（晃）、每人的每秒傷害
     b: b ? packEnemy(b).concat([b.phase, b.m ? b.m.id : '', b.m ? b.m.st : '', b.m ? r2(b.m.t) : 0, b.m && b.m.a != null ? r2(b.m.a) : null, b.kind, b.under ? 1 : 0, r2(b.cd || 0), b.m && b.m.as ? b.m.as.map(r2) : 0, Math.round(b.dz), b.dzMax]) : null,
@@ -140,6 +141,7 @@ function packSnap(fx) {
     sn: W.stones.map(s => [s.id, r1(s.x), r1(s.y), s.rm, s.r, r2(s.t), s.life]),   // 隊友自己電腦算走路要被擋
     zn: W.zones.map(z => [z.id, r1(z.x), r1(z.y), z.r, r2(z.t), z.life]),   // 聖域：隊友要畫
     pt: W.pits.map(q => [q.id, r1(q.x), r1(q.y), q.r, r2(q.t), q.life]),   // 坑
+    mk: W.marks.length ? W.marks.map(m => [m.id, m.k, m.slot, m.rm, r1(m.x), r1(m.y), r1(m.x1), r1(m.y1), m.r, r2(m.t), m.life]) : undefined,   // 新打法留在地上的（alt.js）
     ac: W.acids.map(c => [c.id, r1(c.x), r1(c.y), c.r, r2(c.t), c.life]),   // 地上的酸
     mo: W.moons.map(o => [o.id, r1(o.x), r1(o.y), r2(o.a), o.half, o.sp, r1(o.go), o.w]),   // 墓王的月牙
     ec: W.echo ? W.echo.L.map(q => [q.mv, r1(q.x), r1(q.y), r2(q.a), r2(q.left), q.dur, q.S.map(packShape), q.n]) : 0,   // 墓王的影子
@@ -164,7 +166,7 @@ function applySnap(s) {
     const mine = a[0] === Net.mySlot;
     if (!mine || a[5]) { p.x = a[1]; p.y = a[2]; }   // 自己的位置自己算；倒地時照房主的
     if (!mine) { p.aim = a[3]; p.dashing = a[15] || 0; }
-    Object.assign(p, { hp: a[4], maxhp: a[16] || p.maxhp, down: !!a[5], rev: a[6], gone: !!a[7], inv: a[8], str: a[9], strT: a[10], armor: a[11], room: a[12], go: a[13] ? { to: a[13][0], d: a[13][1], t: a[13][2] } : null, prime: a[14] || 0, ult: a[17] || 0, wall: a[18] ? { t: a[18] } : null });
+    Object.assign(p, { hp: a[4], maxhp: a[16] || p.maxhp, down: !!a[5], rev: a[6], gone: !!a[7], inv: a[8], str: a[9], strT: a[10], armor: a[11], room: a[12], go: a[13] ? { to: a[13][0], d: a[13][1], t: a[13][2] } : null, prime: a[14] || 0, ult: a[17] || 0, wall: a[18] ? { t: a[18] } : null, grudge: a[19] || 0, rain: a[20] ? { x: a[20][0], y: a[20][1], t: a[20][2] } : null });
   }
   W.enemies = s.e.map(unpackEnemy);
   W.dummies = (s.dm || []).map(a => { const o = a.length - 6; return Object.assign(unpackEnemy(a), { dummy: 1, room: a[o], hitT: a[o + 1], hitDir: a[o + 2], dps: a[o + 3] || {}, hx: a[o + 4], hy: a[o + 5] }); });
@@ -180,6 +182,7 @@ function applySnap(s) {
   W.stones = (s.sn || []).map(a => ({ id: a[0], x: a[1], y: a[2], rm: a[3], r: a[4], t: a[5], life: a[6] }));
   W.zones = (s.zn || []).map(a => ({ id: a[0], x: a[1], y: a[2], r: a[3], t: a[4], life: a[5] }));
   W.pits = (s.pt || []).map(a => ({ id: a[0], x: a[1], y: a[2], r: a[3], t: a[4], life: a[5] }));
+  W.marks = (s.mk || []).map(a => ({ id: a[0], k: a[1], slot: a[2], rm: a[3], x: a[4], y: a[5], x1: a[6], y1: a[7], r: a[8], t: a[9], life: a[10] }));
   W.acids = (s.ac || []).map(a => ({ id: a[0], x: a[1], y: a[2], r: a[3], t: a[4], life: a[5] }));
   W.moons = (s.mo || []).map(a => ({ id: a[0], x: a[1], y: a[2], a: a[3], half: a[4], sp: a[5], go: a[6], w: a[7] }));
   W.echo = s.ec ? { L: s.ec.map(a => ({ mv: a[0], x: a[1], y: a[2], a: a[3], left: a[4], dur: a[5], S: a[6], n: a[7] })) } : null;
@@ -199,7 +202,7 @@ function clientExtrapolate(dt) {
   for (const e of W.eb) { e.x += e.vx * dt; e.y += e.vy * dt; }
   for (const o of W.lobs) o.t = Math.min(o.dur + (o.fz || 0), o.t + dt);
   for (const z of W.zones) z.t = Math.min(z.life, z.t + dt);
-  for (const q of W.pits.concat(W.acids)) q.t = Math.min(q.life, q.t + dt);
+  for (const q of W.pits.concat(W.acids, W.marks)) q.t = Math.min(q.life, q.t + dt);
   for (const c of W.tele) c.t += dt;
   for (const o of W.moons) { const s = Math.min(o.go, o.sp * dt); o.x += Math.cos(o.a) * s; o.y += Math.sin(o.a) * s; o.go -= s; }
   if (W.echo) for (const q of W.echo.L) q.left -= dt;
