@@ -32,7 +32,7 @@ function newPlayer(r, i, n) {
     // 牌（自己電腦）：牌堆、被打中換來的下一張（反擊架式）、打中後再出手的那幾段、問門的冷卻
     pile: [], owe: 0, guardNext: 0, later: [], nock: 0, load: 0, askT: 0, lcd: 0, lcdMax: 0, lcdWhy: '',   // lcdWhy 為什麼停（畫面寫）：lap 一輪打完、cd 牌自己的冷卻、gap 換色；lcd：左鍵還要等幾秒
     cstat: { combos: 0, cards: 0, laps: 0 },   // 一招的統計（自己電腦，只給 smoke.js 看）
-    ult: 0, ultX: 0, ultWait: 0, wall: null,   // 大招（ult.js）：集了幾格、最痛的收尾、剛按下等房主、守墓騎士插著盾
+    ult: 0, ultX: 0, ultWait: 0, ultT: 0, halt: 0, wall: null,   // 大招（ult.js）：集了幾格、最痛的收尾、剛按下等房主、訓練場幾秒後再滿、打中停幾秒、守墓騎士插著盾
     prime: 0,   // 蓄爆存了幾層（房主算，快照送）
     chain: 0,   // 連擊存了幾層（自己電腦算，跟牌堆一樣；用掉時跟著打中的回報一起送給房主）
     room: 0, go: null, enterT: 0,   // 在哪間、正在往哪走（{ to, d, t }）、什麼時候進來的
@@ -890,6 +890,7 @@ const OWN_FX = {
     [p.x, p.y] = at; p.act = null; p.later = []; p.kx = p.ky = 0; p.inv = Math.max(p.inv, 1); p.askT = 1; p.chain = 0; p.nock = 0; p.load = 0;
   },
   hurt(p, ev) { if (ev.s === p.slot && !ev.dot) onMyHurt(p); },
+  ultstop(p, ev) { if (ev.s === p.slot) p.halt = CFG.ULT.stop; },   // 我的大招打中了
   reap(p, ev) { if (ev.s === p.slot) p.cd = 0; },
   mate(p, ev) { if (ev.s === p.slot) p.mateC = { c: ev.c, t: CFG.FINISH.mate }; },   // 隊友放了收尾（合葬）
   counter(p, ev) { if (ev.s === p.slot && p.act && p.act.kind === 'stance') p.act.hit = 1; },
@@ -909,6 +910,7 @@ function brewing(p) {
 }
 function stepPlayer(p, inp, dt) {
   const P = CFG.PLAYER, D = P.dash, C = CHARS[p.char];
+  if (p.halt > 0) { p.halt -= dt; if (p.act && p.act.kind === 'ult') return; }   // 多人：大招打中，自己的動作停一下（單人整個世界停，main.js）
   const dashing = p.dashT > 0;
   p.dashCd = Math.max(0, p.dashCd - dt); p.dashT = Math.max(0, p.dashT - dt); p.rushT = Math.max(0, (p.rushT || 0) - dt); p.dInv = Math.max(0, p.dInv - dt);
   p.cd = Math.max(0, p.cd - dt); p.askT = Math.max(0, p.askT - dt);

@@ -177,7 +177,7 @@ const TombView = {
 function tombMob(ctx, e, type, act, o = {}, puff) {
   const v0 = viewPos(e), v = e.held && !e.held.pin ? { x: v0.x, y: v0.y - e.r * 0.6 } : v0, a = o.a != null ? o.a : e.a, face = FACE(a), P = CFG.VIEW.worldPx, F = Feel.pose(e), daze = e.stun > 0; if (e.spawnT > 0) ctx.globalAlpha = (1 - e.spawnT / 0.8) * 0.6;
   let wk = o.wk; if (!act || wk === true) { const d = daze || e.frozen > 0 ? null : TombView.step(e.id, v, mobWk); wk = d == null ? undefined : d; act = act || (wk != null ? 'walk' : 'idle'); }
-  const up = o.up || 0, q = Object.assign({}, o, { act: daze ? 'daze' : act, a, fl: e.flash > 0, wk: daze ? undefined : wk }), spr = TOMB_ART[type](q, kingFr(W.t + e.id * 0.3)); Feel.saw(e, { x: v.x, y: v.y - up }, spr, face);
+  const up = o.up || 0, q = Object.assign({}, o, { act: daze ? 'daze' : act, a, fl: (e.flash > 0 || UltFx.white(e)), wk: daze ? undefined : wk }), spr = TOMB_ART[type](q, kingFr(W.t + e.id * 0.3)); Feel.saw(e, { x: v.x, y: v.y - up }, spr, face);
   TombView.put(ctx, type, spr, v, face, up, [F.up * face, F.mid * face], F.sink);
   if (puff && panting(e) >= 0) { ctx.save(); ctx.translate(v.x, v.y); ctx.scale(face, 1); GapFx.puff(ctx, panting(e), puff[0] / P, puff[1] / P, 1.4); ctx.restore(); }
   ctx.globalAlpha = 1;
@@ -195,14 +195,14 @@ const TOMB_DRAW = {
     tombMob(ctx, e, 'maw', act, { rage: e.rage ? 1 : 0, up, roll: e.st === 'roll' ? e.t * T.rollSpeed : 0 }, [28, -48]);
   },
   king(ctx, b) {
-    const v = viewPos(b), m = b.m, a = m && m.a != null ? m.a : b.a, face = FACE(a), fl = b.flash > 0, F = Feel.bossPose(b), P = CFG.VIEW.worldPx, wk = TombView.step(b.id, v);
+    const v = viewPos(b), m = b.m, a = m && m.a != null ? m.a : b.a, face = FACE(a), fl = (b.flash > 0 || UltFx.white(b)), F = Feel.bossPose(b), P = CFG.VIEW.worldPx, wk = TombView.step(b.id, v);
     const act = F.down ? 'daze' : (m && KING_ACT[m.id] && KING_ACT[m.id](m)) || TombView.pose(b.id) || (wk != null ? 'walk' : 'idle'), D = KING_POSE[act], up = act === 'leap' ? Math.sin(clamp(m.t / BOSSES.king.moves.doom.air, 0, 1) * Math.PI) * 70 : 0;
     TombView.put(ctx, 'king', kingSprite(act, clamp(b.phase || 1, 1, 3), fl, kingFr(W.t + b.id * 0.3), act === 'walk' ? wk : undefined), v, face, up, BossDaze.sway(b));
     const hx = (D.x || 0) + (D.h ? D.h[0] : 0) + 3, hy = (D.y || 0) + (D.h ? D.h[1] : 0) - 73; GapFx.head.set(b.id, [v.x + face * hx / P, v.y - up + (hy - 16) / P]);
     if (m && panting(b) >= 0) { ctx.save(); ctx.translate(v.x, v.y); ctx.scale(face, 1); GapFx.puff(ctx, panting(b), (hx + 9) / P, (hy + 6) / P, 2); ctx.restore(); }
   },
   general(ctx, e) {
-    const v0 = viewPos(e), v = e.held && !e.held.pin ? { x: v0.x, y: v0.y - e.r * 0.6 } : v0, T = ENEMIES.general, face = FACE(e.a), P = CFG.VIEW.worldPx, F = Feel.pose(e), stun = e.stun > 0 || e.frozen > 0, wk = stun ? null : TombView.step(e.id, v), fl = e.flash > 0, fr = kingFr(W.t + e.id * 0.3);
+    const v0 = viewPos(e), v = e.held && !e.held.pin ? { x: v0.x, y: v0.y - e.r * 0.6 } : v0, T = ENEMIES.general, face = FACE(e.a), P = CFG.VIEW.worldPx, F = Feel.pose(e), stun = e.stun > 0 || e.frozen > 0, wk = stun ? null : TombView.step(e.id, v), fl = (e.flash > 0 || UltFx.white(e)), fr = kingFr(W.t + e.id * 0.3);
     const act = (e.stun > 0 ? 'daze' : '') || TombView.pose(e.id) || { cut: e.n === 2 ? 'w3' : 'w1', toss: e.t < T.tossT * TOSS_AT ? 'wind' : 'toss', blind: 'grope', flail: 'reel', thrust: 'aim', lunge: 'lunge', roar: 'howl' }[e.st] || (wk != null ? 'walk' : 'idle');
     const out = W.enemies.some(o => o.type === 'skull' && !o.dead), held = !e.rage && !out && act !== 'toss'; if (e.spawnT > 0) ctx.globalAlpha = (1 - e.spawnT / 0.8) * 0.6;
     const spr = genSprite(act, fl, fr, e.rage ? 1 : 0, held, act === 'walk' || act === 'grope' && wk != null ? wk : undefined); Feel.saw(e, v, spr, face);
@@ -212,5 +212,5 @@ const TOMB_DRAW = {
     if (e.rage) { const mad = e.gt != null; drawTomb(ctx, 'ghead', v.x + T.floatX, v.y, { a: mad ? e.ga : e.a, id: e.id, fl, mad: 1, up: 24 + Math.sin(W.t * 3) * 2 }); }
     ctx.globalAlpha = 1;
   },
-  skull(ctx, e) { const F = Feel.pose(e), face = FACE(e.a), spr = genHeadSprite(e.flash > 0, e.st === 'gaze' || TombView.pose(e.id) === 'mad', kingFr(W.t + e.id * 0.3)); Feel.saw(e, viewPos(e), spr, face); TombView.put(ctx, 'ghead', spr, viewPos(e), face, 0, [F.up * face, F.mid * face]); },
+  skull(ctx, e) { const F = Feel.pose(e), face = FACE(e.a), spr = genHeadSprite((e.flash > 0 || UltFx.white(e)), e.st === 'gaze' || TombView.pose(e.id) === 'mad', kingFr(W.t + e.id * 0.3)); Feel.saw(e, viewPos(e), spr, face); TombView.put(ctx, 'ghead', spr, viewPos(e), face, 0, [F.up * face, F.mid * face]); },
 };

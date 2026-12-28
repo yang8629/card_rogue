@@ -42,7 +42,7 @@ const CHARS = {
     pool: ['shieldslam', 'bash', 'shove', 'charge', 'spinshield', 'wall', 'crush', 'call', 'shieldup', 'maul', 'wrath', 'rift', 'loadbash', 'chasebash'],
     rmb: { kind: 'ram', name: '衝撞', dz: 175, grow: ['dist', 'quakeR'], cd: 6, dist: 300, dur: 0.34, dmg: 10, kb: 1500, push: 1, ignoreShield: 1, wallDmg: 30, wallStun: 1.5, quakeR: 140, quakeDmg: 20, quakeStun: 1 },
     rmbText: r => `舉盾衝 ${r.dist}，推怪 ${r.dmg} 傷害；怪撞牆 ${r.wallDmg} 傷害、暈 ${stunT(r.wallStun)} 秒，王直接受 ${r.wallDmg}；自己撞牆震一圈 ${r.quakeR}・傷害 ${r.quakeDmg}・暈 ${stunT(r.quakeStun)} 秒，墓碑撞碎・冷卻 ${r.cd} 秒`,
-    ult: { name: '不動', need: 12, at: 0.15, lock: 3.15, walk: 1, wall: 3, r: 170, k: 1.5, per: 0.25, max: 3 },
+    ult: { name: '不動', need: 12, at: 0.15, lock: 3.25, walk: 1, wall: 3, r: 170, k: 1.5, per: 0.25, max: 3 },
     ultText: u => `插盾 ${u.wall} 秒，身邊 ${u.r} 內的隊友都不會受傷；結束炸一圈，最痛收尾的 ${u.k} 倍，擋越多越痛（最多 ${u.max} 倍）`,
     passive: { hurtMul: 0.9, text: () => '受傷 −10%・盾擋正面子彈' },
   },

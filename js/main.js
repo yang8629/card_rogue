@@ -66,6 +66,7 @@ function pump(now, draw) {
     if (!paused) runSteps(App.clock, real, draw ? CFG.SIM.maxLag : CFG.SIM.bgLag, dt => {
       if (draw) Lerp.save();
       const me = playerBySlot(Net.mySlot);
+      if (!Net.active() && me && me.halt > 0) { me.halt -= dt; return; }   // 單人：大招打中，整個世界停一下（這時候按的鍵留著，停完才算）
       if (App.screen === 'fight' && me && W.mode === 'fight') localControl(me, dt);
       // 單人時打中的停頓連整個世界一起停（多人只停自己的招，不影響別人）
       const wdt = !Net.active() && me && me.hitStop > 0 ? dt * 0.08 : dt;
@@ -117,7 +118,7 @@ addEventListener('load', () => {
   // 自己的招打中誰：隊友送給房主，單人／房主直接套用
   W.report = (p, m) => { if (Net.isClient()) Net.send({ t: 'act', m }); else applyAct(p, m); };
   // 出招判定照畫面上的敵人位置（隊友那邊快照之間會補位，看到什麼就打到什麼）
-  W.viewPos = e => (Net.isClient() ? viewPos(e) : e);
+  W.viewPos = e => (Net.isClient() ? easePos(e) : e);
   // 自己的刀打中：馬上畫火花、震一下（傷害數字等房主算完才出現）
   W.onLocalHit = (p, ids, act, blocked) => {
     if (act.def.duo) return;   // 雙色再砸的那一記：看 finduohit（duo_fx.js）

@@ -2,11 +2,12 @@
 //   集：打架時每放出一個收尾集一格（房主算 p.ult，快照送給大家），集滿按 R 放；換房間、換層、倒地都留著，新的一局從 0 開始
 //   痛不痛：照集的這段時間裡最痛的那個收尾 p.ultX（打最痛那隻）。易傷、爆擊、變強那時候已經算過，不再乘一次（mods.ult）
 //   流程：自己電腦 startUlt（站住、無敵、不能衝刺出招）→ 回報 { k: 'ult', x, y 準星 } → 房主 ultApply 扣掉、照 ULT_GO 打（過幾秒的排進 W.jobs）
-//   事件：ult 放了（x、y 人、tx、ty 準星、t 幾秒後打到）；ultend 打到了（x、y、r）；ultcut 千刃砍一刀（id）。左鍵的串、收尾的顏色都不動
+//   事件：ult 放了（x、y 人、tx、ty 準星、t 幾秒後打到）；ultend 打到了（x、y、r）；ultcut 千刃砍一刀（id）；ultstop 最重的那一下打中了（ids）：定格（CFG.ULT，ult_fx.js）。左鍵的串、收尾的顏色都不動
 'use strict';
 
 const ultOf = p => CHARS[p.char].ult;
-const ultHas = p => metaOf(p.slot).lv >= META.at.ult;
+const ultHas = p => !!Run.train || metaOf(p.slot).lv >= META.at.ult;
+// 訓練場：不用 10 級，進去就滿，放完 3 秒再滿；最痛的收尾留著，不用每次重打
 const ultFull = p => ultHas(p) && (p.ult || 0) >= ultOf(p).need;
 // 這時候放有沒有用：這間有怪；復甦是有人倒地也行
 const ultCan = p => foesOf(p).length > 0 || (p.char === 'medic' && W.players.some(q => q.down && !q.gone));
@@ -24,11 +25,12 @@ function startUlt(p) {
 function ultGain(p, key) { const x = FIN_PART.exec(key); if (ultHas(p) && x && !x[2] && p.room === W.room && !roomCalm(roomOf(p))) p.ult = Math.min(ultOf(p).need, (p.ult || 0) + 1); }
 const ultNote = (p, v) => { if (v > (p.ultX || 0)) p.ultX = v; };
 const ultHit = (p, e, v, more) => hitEnemy(e, v, p.slot, Object.assign({ ult: 1, ignoreShield: 1, heavy: 1 }, more));
+const ultStop = (p, L) => { p.halt = CFG.ULT.stop; emitFx({ k: 'ultstop', s: p.slot, ids: L.map(e => e.id), rm: p.room }); };
 const ultDaze = (p, k) => { const b = W.boss; if (b) bossDaze(b, b.dzMax * k, p.slot, 'u'); };
 function ultApply(p, m) {
   const U = ultOf(p); if (!ultFull(p) || !ultCan(p)) return;
   const q = posOf(p, m), at = dist(q, p) <= 900 ? q : { x: p.x, y: p.y }, X = Math.max(p.ultX || 0, cardDef(makeUltBase(p)).dmg), rm = p.room, st = W.stats[p.slot];
-  p.ult = 0; p.ultX = 0; p.dInv = Math.max(p.dInv, U.wall ? U.at : U.lock); if (st) { st.ult = st.ult || { n: 0, dmg: 0 }; st.ult.n++; }
+  p.ult = 0; if (Run.train) p.ultT = U.at + (U.t || U.wall || U.bury || 0) + CFG.ULT.train; else p.ultX = 0; p.dInv = Math.max(p.dInv, U.wall ? U.at : U.lock); if (st) { st.ult = st.ult || { n: 0, dmg: 0 }; st.ult.n++; }
   emitFx({ k: 'ult', s: p.slot, x: Math.round(p.x), y: Math.round(p.y), tx: Math.round(at.x), ty: Math.round(at.y), t: U.at, rm });
   const foes = () => (p.room === rm && !p.gone ? foesOf(p).filter(e => !e.dead && e.hp > 0) : []), end = (c, r) => emitFx({ k: 'ultend', s: p.slot, x: Math.round(c.x), y: Math.round(c.y), r: Math.round(r), rm });
   job(U.at, () => { if (!p.gone) ULT_GO[p.char](p, U, X, { x: at.x, y: at.y }, foes, end); });
@@ -42,38 +44,38 @@ const ULT_GO = {
     for (let i = 0; i < U.n; i++) job(U.t / U.n * i, () => {
       const e = near()[0]; if (!e) return; cut.set(e, (cut.get(e) || 0) + 1);
       emitFx({ k: 'ultcut', s: p.slot, id: e.id, i, x: Math.round(e.x), y: Math.round(e.y) }); ultHit(p, e, X * U.k / U.n, { from: at });
-      if (i === U.n - 1) { for (const o of near()) ultHit(p, o, 0, { shock: U.shock }); end(at, U.r); }
+      if (i === U.n - 1) { const L = near(); for (const o of L) ultHit(p, o, 0, { shock: U.shock }); ultStop(p, L); end(at, U.r); }
     });
   },
   // 斷墓：劈的時候看準星在哪邊（舉劍時可以轉）
   great(p, U, X, at, foes, end) {
     const c = { x: p.x + Math.cos(p.aim) * U.len, y: p.y + Math.sin(p.aim) * U.len }, ids = new Set(segmentHits(foes(), p.x, p.y, c.x, c.y, U.width / 2));
-    for (const e of foes()) if (ids.has(e.id)) { ultHit(p, e, X * U.k, { stun: U.stun, keep: 1 }); if (e === W.boss) ultDaze(p, U.daze); }
-    end(c, U.width / 2);
+    const L = foes().filter(e => ids.has(e.id)); for (const e of L) { ultHit(p, e, X * U.k, { stun: U.stun, keep: 1 }); if (e === W.boss) ultDaze(p, U.daze); }
+    ultStop(p, L);     end(c, U.width / 2);
   },
   // 瘟疫：補到 full 層，已經有的多 more 層；接著的引爆算大招打的（統計）
   alch(p, U, X, at, foes, end) {
-    for (const e of foes()) if (dist(e, p) <= U.r + e.r) ultHit(p, e, 0, { poison: e.poison >= U.full ? U.more : U.full - e.poison });
-    p.ultPop = W.t + U.pop; end(p, U.r);
+    const L = foes().filter(e => dist(e, p) <= U.r + e.r); for (const e of L) ultHit(p, e, 0, { poison: e.poison >= U.full ? U.more : U.full - e.poison });
+    ultStop(p, L); p.ultPop = W.t + U.pop; end(p, U.r);
   },
   // 不動：圈跟著人走，圈裡的人都不會受傷（hurtPlayer → ultGuard）；時間到炸一圈，擋越多越痛
   guard(p, U, X) { p.wall = { t: U.wall, n: 0, X }; },
   gunner(p, U, X, at, foes, end) {
-    for (let i = 0; i < U.n; i++) job(U.t / U.n * i, () => { for (const e of foes()) if (dist(e, at) <= U.r + e.r) ultHit(p, e, X * U.k / U.n, { from: at, chill: i % 2 ? 0 : 1 }); });
+    for (let i = 0; i < U.n; i++) job(U.t / U.n * i, () => { const L = foes().filter(e => dist(e, at) <= U.r + e.r); for (const e of L) ultHit(p, e, X * U.k / U.n, { from: at, chill: i % 2 ? 0 : 1 }); if (i === U.n - 1) ultStop(p, L); });
     end(at, U.r);
   },
   // 復甦：站著的先回血，倒地的再站起來（在哪間都算）
   medic(p, U, X, at, foes, end) {
     for (const q of alivePlayers()) healBy(q, q.maxhp * U.heal, p.slot);
     for (const q of W.players) if (q.down && !q.gone) { Object.assign(q, { down: false, rev: 0, hp: q.maxhp * U.hp, inv: CFG.REVIVE.inv }); emitFx({ k: 'revive', s: q.slot, x: Math.round(q.x), y: Math.round(q.y), rm: q.room }); }
-    for (const e of foes()) if (dist(e, p) <= U.r + e.r) ultHit(p, e, X * U.k, { weak: U.weak, from: p });
-    end(p, U.r);
+    const L = foes().filter(e => dist(e, p) <= U.r + e.r); for (const e of L) ultHit(p, e, X * U.k, { weak: U.weak, from: p });
+    ultStop(p, L); end(p, U.r);
   },
   // 大墳：小怪埋著不能動，時間到一起炸；王、站得住的不會掉，站在坑裡照樣被炸
   digger(p, U, X, at, foes, end) {
     const got = new Set(), inPit = e => dist(e, at) <= U.r + e.r * 0.3;
     for (const e of foes()) if (e !== W.boss && !e.held && !(e.buried > 0) && inPit(e) && stagger(e, U.bury, 1)) { Object.assign(e, { kx: 0, ky: 0, slam: null, pull: null, buried: U.bury + 0.1 }); got.add(e); emitFx({ k: 'bury', x: Math.round(e.x), y: Math.round(e.y) }); }
-    job(U.bury, () => { for (const e of foes()) if (got.has(e) || inPit(e)) { if (got.has(e)) e.buried = 0; ultHit(p, e, X * U.k, { from: at }); if (e === W.boss) ultDaze(p, U.daze); } end(at, U.r); });
+    job(U.bury, () => { const L = foes().filter(e => got.has(e) || inPit(e)); for (const e of L) { if (got.has(e)) e.buried = 0; ultHit(p, e, X * U.k, { from: at }); if (e === W.boss) ultDaze(p, U.daze); } ultStop(p, L); end(at, U.r); });
   },
 };
 // 有人插著盾、q 站在圈裡：這一下不痛（擋一下，每人 0.5 秒最多算一次；dot 站在酸上這種不算次數）
@@ -83,10 +85,11 @@ function ultGuard(q, dot) {
   return true;
 }
 function ultStep(dt) {
+  if (Run.train) for (const p of W.players) if (!ultFull(p) && (p.ultT -= dt) <= 0) p.ult = ultOf(p).need;
   for (const p of W.players) if (p.wall) {
     const B = p.wall, U = ultOf(p); if (p.down || p.gone || !U.wall) { p.wall = null; continue; }
     if ((B.t -= dt) > 0) continue;
-    const v = B.X * Math.min(U.max, U.k + U.per * B.n); p.wall = null; for (const e of foesOf(p)) if (dist(e, p) <= U.r + e.r) ultHit(p, e, v, { from: p });
+    const v = B.X * Math.min(U.max, U.k + U.per * B.n); p.wall = null; const L = foesOf(p).filter(e => !e.dead && dist(e, p) <= U.r + e.r); for (const e of L) ultHit(p, e, v, { from: p }); ultStop(p, L);
     emitFx({ k: 'ultend', s: p.slot, x: Math.round(p.x), y: Math.round(p.y), r: U.r, rm: p.room });
   }
 }

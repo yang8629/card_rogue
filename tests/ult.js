@@ -32,7 +32,7 @@ function arena(team, lv = 10, meta = {}) {
 // ---------- 出手的時候：無敵、不能動、不能衝刺出招，串不會斷 ----------
 for (const ch of loadGame().CHAR_IDS) {
   const S = arena([ch]), { G, p, U } = S; const e = S.foe(800, 500); S.run(0.1); p.strk = { id: 7, u0: 1, from: 0, next: 1, u: 0, at: null, idle: 0 }; const x0 = p.x, K = p.strk; S.full(); let safe = 1, acts = 0; const hp0 = p.hp;
-  for (let i = 0; i < Math.round((U.lock - 0.05) * 60); i++) { S.run(DT, () => ({ ult: i === 0, mx: -1, dash: i === 5, lmb: i > 3, lmbP: i > 3, rmb: i === 6 })); if (p.act && p.act.kind !== 'ult') acts++; G.vm('hurtPlayer')(p, 5, e); if (p.hp < hp0) safe = 0; }
+  for (let i = 0; i < Math.round(((U.wall ? U.wall + U.at : U.lock) - 0.05) * 60); i++) { S.run(DT, () => ({ ult: i === 0, mx: -1, dash: i === 5, lmb: i > 3, lmbP: i > 3, rmb: i === 6 })); if (p.act && p.act.kind !== 'ult') acts++; G.vm('hurtPlayer')(p, 5, e); if (p.hp < hp0) safe = 0; }
   const d = Math.round(x0 - p.x); ok(`${U.name}：出手時不會受傷、不能衝刺出招，左鍵的串沒斷`, safe && !acts && p.strk === K && (U.walk ? d > 0 && d < 220 * U.lock : d === 0), U.walk ? `可以慢慢走 ${d}` : '站住');
 }
 // ---------- 每個角色 ----------
@@ -51,6 +51,10 @@ for (const ch of loadGame().CHAR_IDS) {
   ok('復甦：倒地的站起來一半血、其他人回 15%、斷線的不動', !a.down && near(a.hp, a.maxhp / 2) && near(b.hp, 50 + b.maxhp * 0.15) && c.down, `${Math.round(a.hp)}、${Math.round(b.hp)}`); ok('復甦：身邊的怪虛弱、1.5 倍', near(S.lost(e), 150) && e.weak > 3 && !S.lost(far));
   const N = arena(['medic', 'blade']); N.W.players[1].down = true; N.cast(0.6); ok('復甦：沒有怪但有人倒地也能放', !N.W.players[1].down && !N.p.ult); }
 { const S = arena(['digger']), a = S.foe(800, 500), far = S.foe(1100, 500), b = S.boss('mother'), z0 = b.dz, M = b.dzMax; S.cast(1); const mid = [a.buried > 0, S.lost(a)]; S.run(2); ok('大墳：小怪埋 2 秒再炸 2.5 倍；王不會掉、照樣被炸、暈條 +15%', mid[0] && !mid[1] && near(S.lost(a), 250) && !(a.buried > 0) && !S.lost(far) && near(S.lost(b), 250) && near(b.dz - z0, M * 0.15, 1), `${S.lost(a)}、王 ${S.lost(b)}`); }
+// ---------- 打中的定格：每個角色一次、多人只停放的人自己的動作（單人停整個世界在 main.js） ----------
+for (const ch of loadGame().CHAR_IDS) { const S = arena([ch, 'blade']), [p, q] = S.W.players, e = S.foe(700, 500), t0 = S.W.t, x0 = q.x; S.at.x = 700; S.full(); for (let i = 0; i < 240; i++) { S.G.stepPlayer(p, { mx: 0, my: 0, ult: i === 0, aim: 0, ax: 700, ay: 500 }, DT); S.G.stepPlayer(q, { mx: 0, my: -1, aim: 0, ax: 700, ay: 500 }, DT); S.G.worldUpdate(DT); if (i === 60) S.y1 = q.y; if (i === 120) S.y2 = q.y; } const L = S.evs.filter(v => v.k === 'ultstop'); ok(`${S.U.name}：打中定格一次、有那隻怪；世界照走`, L.length === 1 && L[0].ids.includes(e.id) && near(S.W.t - t0, 4, 0.01) && !(p.halt > 0)); }
+// ---------- 訓練場：不用 10 級，進去就滿，放完 3 秒再滿 ----------
+for (const ch of loadGame().CHAR_IDS) { const G = loadGame(), { W } = G; G.vm('trainStart')(ch); const p = W.players[0], d = W.dummies[0], U = G.CHARS[ch].ult, step = i => { Object.assign(p, { x: d.hx - 90, y: d.hy }); G.stepPlayer(p, { mx: 0, my: 0, ult: i === 0, aim: 0, ax: d.x, ay: d.y }, DT); G.worldUpdate(DT); }; G.worldUpdate(DT); const full = p.ult === U.need; for (let i = 0; i < 30; i++) step(i); const used = p.ult === 0; let t = 0.5; for (; t < 12 && !p.ult; t += DT) step(1); ok(`訓練場 ${U.name}：進去就滿、放完再滿、打得到假人`, full && used && p.ult === U.need && t < U.at + (U.t || U.wall || U.bury || 0) + 3.1 && (ch === 'alch' ? true : W.train.dmg > 0), `${t.toFixed(1)} 秒後再滿、傷害 ${Math.round(W.train.dmg)}`); }
 // ---------- 易傷、變強不會再乘一次；一個收尾都沒打中照基本牌 ----------
 { const S = arena(['great'], 10, { dmg: 3 }), a = S.foe(900, 500, 'mite', { vuln: 9 }); S.cast(1.2); ok('易傷、變強：照最痛的收尾算，不再乘一次', near(S.lost(a), 250), S.lost(a));
   const Z = arena(['great']), e = Z.foe(900, 500); Z.full(); Z.p.ultX = 0; Z.run(1.2, i => ({ ult: i === 0 })); ok('集滿但都沒打中：照基本牌的傷害', near(Z.lost(e), 23 * 2.5, 1), Z.lost(e)); }

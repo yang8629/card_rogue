@@ -133,7 +133,7 @@ const wormTailNode = (p, t, R, i) => { const n = wormNode(p, t, [0, 0, -1], R, i
 // 畫一層（已經 upright 過）。back：影子、洞後半圈的土；hump：後面露出來的背；body：身體、頭、尾巴；front：洞前半圈的土；over：彎到土前面的那幾節再蓋回來
 function drawWorm(ctx, b, layer) {
   const v = viewPos(b), G = 1 / CFG.VIEW.worldPx, T = CFG.VIEW.tilt; Worm.step(b, v);
-  const S = Worm.pose, dig = Worm.dig, dg = dig ? W.t - dig.t : 9, fl = b.flash > 0, p3 = b.phase > 2, sway = BossDaze.sway(b)[0] * 1.8, a = Worm.a + (S.spin || 0), ca = Math.cos(a), sa = Math.sin(a), sunk = S.sink > 60;
+  const S = Worm.pose, dig = Worm.dig, dg = dig ? W.t - dig.t : 9, fl = (b.flash > 0 || UltFx.white(b)), p3 = b.phase > 2, sway = BossDaze.sway(b)[0] * 1.8, a = Worm.a + (S.spin || 0), ca = Math.cos(a), sa = Math.sin(a), sunk = S.sink > 60;
   const O = { x: v.x, y: v.y, ca, sa, S }, at = (o, f, h, l = 0) => [o.x + (f * o.ca - l * o.sa + sway * Math.max(0, h) / 95) * G, o.y + ((f * o.sa + l * o.ca) * T - h) * G];
   if (layer === 'hump' || layer === 'humpFront' || layer === 'humpBack') {
     const H = -6 + S.hump - (b.under ? 60 : 0) - (S.tail != null && S.tail ? 60 : 0) - S.sink * 0.3; if (H < -26) return; const o = Object.assign({}, O, { ca: Math.cos(Worm.ah), sa: Math.sin(Worm.ah) }), c = [-78, 0];

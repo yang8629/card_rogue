@@ -23,7 +23,7 @@ const R = {
     let e = this.ease.get(key);
     if (!e || Math.hypot(e.x - x, e.y - y) > 220) { e = { x, y }; this.ease.set(key, e); }
     const k = 1 - Math.exp(-18 * dt), dx = (x - e.x) * k, dy = (y - e.y) * k; e.x += dx; e.y += dy; if (dt > 0) e.sp = Math.hypot(dx, dy) / dt;   // sp：畫面上每秒走幾格（隊友的腳照這個動）
-    return e;
+    return UltFx.at(key, e);   // 大招打中的定格
   },
 };
 // ---------- 畫錯、圖被清空 ----------
@@ -82,7 +82,7 @@ function fxHere(ev) {
   return x >= o.x && y >= o.y && x <= o.x + A.w && y <= o.y + A.h;
 }
 // 敵人畫面上的位置（隊友出招判定也用這個：看到什麼就打到什麼）
-const viewPos = e => R.ease.get((e.type === 'boss' ? 'b' : 'e') + e.id) || e;
+const viewKey = e => (e.type === 'boss' ? 'b' : 'e') + e.id, easePos = e => R.ease.get(viewKey(e)) || e, viewPos = e => UltFx.at(viewKey(e), easePos(e));   // easePos：不算大招的定格
 
 const glowCache = new Map();
 function glowSprite(color, r) {
@@ -129,7 +129,7 @@ const Fx = {
   // 房間收尾的動畫還要演多久（怪死掉的爆開、王倒下、「清完了」的大字）：演完才算這間結束，選牌畫面才跳出來
   endT: 0,
   settled() { return this.endT <= 0; },   // 出招的動畫：[{ s 誰, key 招式代號, a 方向, x, y 出手的位置, t, dir 這一刀往哪邊揮 }]（一個人可以同時有好幾個：主刀＋飛出去的刀光）
-  reset() { EliteFx.reset(); TombFx.reset(); TombView.reset(); this.whits = []; this.spills = []; this.flares = []; this.bursts = []; this.waves = []; this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; FinUI.reset(); FinFx.reset(); DuoFx.reset(); TriFx.reset(); RmbFx.reset(); PopFx.reset(); SoulFx.reset(); UniteFx.reset(); Notice.reset(); Dash.reset(); PFX.reset(); Feel.reset(); },
+  reset() { EliteFx.reset(); UltFx.reset(); TombFx.reset(); TombView.reset(); this.whits = []; this.spills = []; this.flares = []; this.bursts = []; this.waves = []; this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; FinUI.reset(); FinFx.reset(); DuoFx.reset(); TriFx.reset(); RmbFx.reset(); PopFx.reset(); SoulFx.reset(); UniteFx.reset(); Notice.reset(); Dash.reset(); PFX.reset(); Feel.reset(); },
   burst(x, y, n, color, sp, life, size) { for (let i = 0; i < n; i++) { const a = rand(0, 7), v = rand(sp * 0.3, sp); this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life, max: life, size: rand(size * 0.5, size), color }); } },
   // 跳出的字（傷害、提示）：一律跳出放大 → 往上飛 → 淡出（drawNums）；life＝留多久
   num(o) { TriFx.tag(o); o.max = o.life; o.y0 = o.y; this.nums.push(o); },
@@ -167,7 +167,7 @@ const Fx = {
   add(ev) { safe(null, () => this.play(ev)); },   // 特效出錯不能讓模擬那一步斷在一半
   play(ev) {
     if (!fxHere(ev) || (/^(finduo|fintri|rmbuse)$/.test(ev.k) && ev.s === Net.mySlot && !ev.local)) return;   // finduo、fintri、rmbuse：自己的已經馬上畫了，房主轉回來的不再演
-    for (const q of [FinUI, FinFx, DuoFx, TriFx, RmbFx, PopFx, SoulFx, UniteFx, Notice]) safe(null, () => q.add(ev));
+    for (const q of [FinUI, FinFx, DuoFx, TriFx, RmbFx, PopFx, SoulFx, UniteFx, UltFx, Notice]) safe(null, () => q.add(ev));
     if (typeof Sfx !== 'undefined') Sfx.event(ev);
     const me = Net.mySlot, pl = s => playerBySlot(s);
     switch (ev.k) {
@@ -295,7 +295,7 @@ const SERIF_FONT = '"Noto Serif TC", "Songti TC", serif';   // 角色名、牌�
 // ---------- 畫一幀 ----------
 function renderFight(dt) {
   const main = R.ctx, me = playerBySlot(Net.mySlot);
-  PXC.frame(); for (const q of [Fx, PFX, Feel, FinUI, FinFx, DuoFx, TriFx, RmbFx, PopFx, SoulFx, UniteFx, EliteFx, TombFx, Notice, HutArt]) safe(null, () => q.update(dt));
+  PXC.frame(); for (const q of [Fx, PFX, Feel, FinUI, FinFx, DuoFx, TriFx, RmbFx, PopFx, SoulFx, UniteFx, UltFx, EliteFx, TombFx, Notice, HutArt]) safe(null, () => q.update(dt));
   const pxs = R.pxs(), PX = CFG.VIEW.worldPx;
   R.Z = pxs * CFG.VIEW.worldPx;   // 鏡頭：至少看到 res／worldPx（1200×750）的範圍
   const T = CFG.VIEW.tilt, vw = R.w / R.Z, vh = R.h / (R.Z * T), fx = me ? me.x : A.w / 2, fy = me ? me.y : A.h / 2;
@@ -1541,7 +1541,7 @@ function drawEnemy(ctx, e, dt = 0) {
   const shake = e.st === 'wind' && (e.type === 'charger' || e.type === 'bomber') ? rand(-1, 1) : 0, pa = panting(e) >= 0, act = (pa || !(e.stun > 0)) && MOB_ACT[e.type] ? MOB_ACT[e.type](e, ENEMIES[e.type]) : '', rage = e.rage ? '!' : '';   // act：出招的動作
   const lift = e.type === 'leaper' && e.st === 'act' ? Math.sin(clamp(e.t / ENEMIES.leaper.air, 0, 1) * Math.PI) * MOB_FX.leapUp : hopUp(e), sh = 1 - lift / MOB_FX.leapUp * 0.35;   // 跳起來影子縮小
   const face = Math.cos(e.a) < 0 ? -1 : 1, still = (e.stun > 0 && !pa) || e.spawnT > 0;
-  const st = { t: W.t + e.id, age: e.t, fl: e.flash > 0, wind: e.st === 'wind', stun: e.stun > 0, open: e.open > 0, hook: e.st === 'hook', slash: e.st === 'slash', walk: still ? 0 : e.hopT > 0 ? 1 : Math.sin(W.t * 14 + e.id) };   // 往後跳：腳張著不走
+  const st = { t: W.t + e.id, age: e.t, fl: (e.flash > 0 || UltFx.white(e)), wind: e.st === 'wind', stun: e.stun > 0, open: e.open > 0, hook: e.st === 'hook', slash: e.st === 'slash', walk: still ? 0 : e.hopT > 0 ? 1 : Math.sin(W.t * 14 + e.id) };   // 往後跳：腳張著不走
   hopFx(e, v);
   pxShadow(ctx, v.x, v.y, r * 1.1 * L.size * sh, r * 0.55 * L.size * sh);
   // 用圖：動作切成一秒 8 格、2 秒一輪（每隻錯開），同一格同一張圖
@@ -1685,7 +1685,7 @@ function drawBoss(ctx, b, dt) {
   const v = viewPos(b), r = b.r,
      up = leapUp(b), lift = up * LEAP.up, sh = 1 - up * LEAP.shadow;
   // 面向照這招瞄的方向
-  const ang = b.m && b.m.a != null ? b.m.a : b.a, face = Math.cos(ang) < 0 ? -1 : 1, fl = b.flash > 0, F = Feel.bossPose(b), act = broodAct(b, v, dt, F.down);
+  const ang = b.m && b.m.a != null ? b.m.a : b.a, face = Math.cos(ang) < 0 ? -1 : 1, fl = (b.flash > 0 || UltFx.white(b)), F = Feel.bossPose(b), act = broodAct(b, v, dt, F.down);
   // 集氣：本來放在胸口（PFX.add 的 K.hand - chest），改成 K.hand - 嘴巴，每幀跟著頭
   const M = broodMouth(act), ch = PFX.actorOf(b).chest; for (const q of PFX.list) if (q.kind === 'charge') { const H = q.K.hand; if (q.oy0 == null) q.oy0 = q.oy - (H[1] - ch[1]); q.hx = H[0] - M[0]; q.oy = q.oy0 + H[1] - M[1]; }
   pxShadow(ctx, v.x - r * 0.2, v.y, r * 1.6 * sh, r * 0.62 * sh);
