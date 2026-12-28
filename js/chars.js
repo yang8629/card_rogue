@@ -13,7 +13,7 @@
 const CHAR_GROUPS = { melee: '近戰', ranged: '遠程' };
 const CHARS = {
   blade: {
-    name: '竊影者', hp: 105, speed: 260, look: 'blade', group: 'melee', sig: '#b48cff', brief: '快刀、帶電',
+    name: '竊影者', hp: 114, speed: 260, look: 'blade', group: 'melee', sig: '#b48cff', brief: '快刀、帶電',
     role: '近戰雙短刀，出手快。帶電連鎖',
     basic: 'dagger',   // basic：基本牌，不當獎勵、不賣
     pool: ['dagger', 'zap', 'flurry', 'storm', 'thrust', 'whirl', 'toss', 'upper', 'stepcut', 'double', 'parry', 'arcslash', 'relay', 'pounce', 'swat', 'loadcut', 'chasecut'],
@@ -42,7 +42,7 @@ const CHARS = {
   },
   // 盜墓遊俠（學 Cubeborn 的盜墓遊俠）：遠程直線；一輪的最後一張是重箭（學它的箭袋）
   gunner: {
-    name: '盜墓遊俠', hp: 66, speed: 245, look: 'gunner', group: 'ranged', sig: '#8fd8ff', brief: '站得遠、血最少',
+    name: '盜墓遊俠', hp: 60, speed: 245, look: 'gunner', group: 'ranged', sig: '#8fd8ff', brief: '站得遠、血最少',
     role: '遠程射箭，安全但慢。冰箭緩速',
     basic: 'shot',
     pool: ['shot', 'aimshot', 'scatter', 'backshot', 'twinshot', 'pinshot', 'relayshot', 'bowcharge', 'quickdraw', 'nockcard', 'volley', 'frost', 'icicle', 'icebloom', 'frostring', 'icebreak', 'loadshot', 'chaseshot'],
