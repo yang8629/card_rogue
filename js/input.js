@@ -2,7 +2,7 @@
 'use strict';
 
 const Input = {
-  keys: {}, mx: 0, my: 0, lmb: false, lmbQ: false, rmbQ: false, dashQ: false, useQ: false, tabQ: false, escQ: false, mapQ: false, potQ: false,
+  keys: {}, mx: 0, my: 0, lmb: false, lmbQ: false, rmbQ: false, dashQ: false, useQ: false, tabQ: false, escQ: false, mapQ: false, potQ: false, ultQ: false,
   init(canvas) {
     addEventListener('keydown', e => {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
@@ -13,6 +13,7 @@ const Input = {
       if (k === 'e' && !e.repeat) this.useQ = true;
       if (k === 'm' && !e.repeat) this.mapQ = true;
       if (k === 'q' && !e.repeat) this.potQ = true;
+      if (k === 'r' && !e.repeat) this.ultQ = true;   // 專屬大招（三選一開著時 R 是重抽，localControl 會吃掉）
       if (k === 'tab') { if (!e.repeat) this.tabQ = true; e.preventDefault(); }
       if (k === 'escape') this.escQ = true;
     });
@@ -32,5 +33,5 @@ const Input = {
     return { mx: (k.d || k.arrowright ? 1 : 0) - (k.a || k.arrowleft ? 1 : 0), my: (k.s || k.arrowdown ? 1 : 0) - (k.w || k.arrowup ? 1 : 0) };
   },
   take(name) { const v = this[name]; this[name] = false; return v; },
-  clear() { this.dashQ = false; this.rmbQ = false; this.lmbQ = false; this.useQ = false; this.tabQ = false; this.escQ = false; this.mapQ = false; this.potQ = false; },
+  clear() { this.dashQ = false; this.rmbQ = false; this.lmbQ = false; this.useQ = false; this.tabQ = false; this.escQ = false; this.mapQ = false; this.potQ = false; this.ultQ = false; },
 };

@@ -19,6 +19,7 @@ const metaRows = ch => { const K = CHAR_META[ch], S = K.start, c = CARD_COL[S[0]
   [META.at.boost, `<img class="px" src="${boostIconURL('big')}" alt="">`, '開局帶一張強化', '1 級，3 選 1'],
   [META.at.relic, PIX_BAG, '開局帶一個遺物', '解鎖過的自己挑（有代價的不行）'],
   [META.at.reroll2, PIX_DIE2, '重抽再多 1 次', rr(2)],
+  [META.at.ult, `<img src="${relicArtURL('_up', 48)}" alt="">`, `專屬大招：${CHARS[ch].ult.name}`, `集滿 ${CHARS[ch].ult.need} 個收尾按 R`],
 ]; };
 const xpIn = xp => (lvOf(xp) >= META.maxLv ? META.xp : (xp || 0) % META.xp);   // 這一級裡練了多少
 const MetaUI = {

@@ -32,6 +32,7 @@ function newPlayer(r, i, n) {
     // 牌（自己電腦）：牌堆、被打中換來的下一張（反擊架式）、打中後再出手的那幾段、問門的冷卻
     pile: [], owe: 0, guardNext: 0, later: [], nock: 0, load: 0, askT: 0, lcd: 0, lcdMax: 0, lcdWhy: '',   // lcdWhy 為什麼停（畫面寫）：lap 一輪打完、cd 牌自己的冷卻、gap 換色；lcd：左鍵還要等幾秒
     cstat: { combos: 0, cards: 0, laps: 0 },   // 一招的統計（自己電腦，只給 smoke.js 看）
+    ult: 0, ultX: 0, ultWait: 0, wall: null,   // 大招（ult.js）：集了幾格、最痛的收尾、剛按下等房主、守墓騎士插著盾
     prime: 0,   // 蓄爆存了幾層（房主算，快照送）
     chain: 0,   // 連擊存了幾層（自己電腦算，跟牌堆一樣；用掉時跟著打中的回報一起送給房主）
     room: 0, go: null, enterT: 0,   // 在哪間、正在往哪走（{ to, d, t }）、什麼時候進來的
@@ -79,10 +80,10 @@ function hitEnemy(e, base, slot, mods = {}) {
   }
   const str = P && P.str > 0 && !mods.noStr ? P.str : 0;
   const vul = e.vuln > 0 ? S.vuln.mul : 1, open = e.open > 0 ? ENEMIES[e.type].openMul : 1;   // open：巨角甲蟲撞牆殼打開
-  const gap = base > 0 && !mods.shared && !mods.duo && !mods.unite ? gapOf(e) : null, crit = gap ? CFG.CRIT.mul : 1;   // 波及（帶電分出去、碎冰）不算「被打到那一下」
+  const gap = base > 0 && !mods.shared && !mods.duo && !mods.unite && !mods.ult ? gapOf(e) : null, crit = gap ? CFG.CRIT.mul : 1;   // 波及（帶電分出去、碎冰）不算「被打到那一下」
   const T = ENEMIES[e.type], ball = curled(e), fresh = !!slot && !mods.shared && (!mods.grp || mods.grp !== e.lastGrp);   // fresh：黃的一組、波及不重複算（刺甲蟲反彈）
   const up = mods.fin || mods.shared ? 1 : dmgUp(slot);   // 變強（meta.js）：收尾、帶電分出去的照已經打出來的算，不再乘一次
-  const dmg = mods.duo || mods.unite ? base : up * (base + str * S.str.per) * vul * open * crit * (ball ? T.curlMul : 1);   // 雙色多的那一記：前一個收尾已經乘過易傷、爆擊了，不再乘一次（爆殼也是）
+  const dmg = mods.duo || mods.unite || mods.ult ? base : up * (base + str * S.str.per) * vul * open * crit * (ball ? T.curlMul : 1);   // 雙色多的那一記：前一個收尾已經乘過易傷、爆擊了，不再乘一次（爆殼、大招也是）
   let lost = dmg;
   if (dmg > 0) {
     const arm0 = e.armor || 0; lost = wearDown(e, dmg, mods.stun || mods.kb || mods.wallStun || mods.breakShield);
@@ -97,7 +98,7 @@ function hitEnemy(e, base, slot, mods = {}) {
         if (!(pk[slot] >= T.thornMax) && hurtPlayer(P, T.thorn, e, undefined, 1)) pk[slot] = (pk[slot] || 0) + 1;
       }
     }
-    if (st) { st.dmg += dmg; critStat(st, dmg, gap); }
+    if (st) { st.dmg += dmg; critStat(st, dmg, gap); if (mods.ult || (mods.pop && P && P.ultPop > W.t)) (st.ult = st.ult || { n: 0, dmg: 0 }).dmg += dmg; }   // ult：大招打了多少（祕術師接著的引爆也算）
     // 隊友加成：別人上的易傷、別人給的力量，多打出來的那部分記在他名下（slot 0＝不是玩家打的，例如爆屍炸到別的蟲，不算幫誰）
     if (e.dummy) dummyHit(e, slot, dmg, mods.from, mods.fin && 'fin');
     else if (vul > 1 && slot && e.vulnBy && e.vulnBy !== slot && W.stats[e.vulnBy]) W.stats[e.vulnBy].assist += dmg - dmg / vul;
@@ -111,7 +112,7 @@ function hitEnemy(e, base, slot, mods = {}) {
   if (mods.poison) { e.poison += mods.poison; e.poisonBy = slot; if (st) st.status.poison += mods.poison; }
   if (mods.shock) { e.shock = Math.max(e.shock || 0, mods.shock); e.shockBy = slot; if (st) st.status.shock++; }
   // 帶電：這一下的傷害分一部分給身邊也帶電的怪（分出去的不再分）
-  if (dmg > 0 && e.shock > 0 && !mods.shared) {
+  if (dmg > 0 && e.shock > 0 && !mods.shared && !mods.ult) {
     const K = S.shock;
     for (const o of roomFoes(e)) {
       if (o === e || o.dead || o.hp <= 0 || !(o.shock > 0) || dist(o, e) > K.r + o.r) continue;
@@ -411,6 +412,7 @@ function hurtPlayer(p, dmg, src, by = foeKind(src), dot = 0) {
     return false;
   }
   if (p.inv > 0 || p.dInv > 0) return false;
+  if (ultGuard(p, dot)) return false;   // 站在守墓騎士插的盾裡（ult.js）
   dmg *= hurtMulOf(by);
   if (p.exposeT > W.t) dmg *= CFG.CARD.exposeMul;   // 空門（代價）
   if (src && src.weak > 0) dmg *= S.weak.mul;
@@ -677,7 +679,7 @@ const ACT_APPLY = {
     for (const e of got) {
       const { v, k, all } = finHurt(p, e, () => hitEnemy(e, def.dmg + extra, p.slot, Object.assign({ from }, def, extra ? { big: 1 } : null, def.push ? { kbA: a } : null, m.nk ? { kb: 0 } : null, def.fin === 'B' && e === got[got.length - 1] ? { finLast: 1 } : null)));
       most = Math.max(most, all); pois = Math.max(pois, k);
-      if (def.fin && v) finStat(p.slot, def.fin, v);
+      if (def.fin && v) { finStat(p.slot, def.fin, v); ultNote(p, v); }
       if (def.fin && k) finStat(p.slot, 'tox', all - v);   // 收尾加的毒，照引爆每層算
       if ((def.fin || def.duo) && !e.dummy) duoNote(p, String(m.key), def, v, k);
       if (def.three && v) finStat(p.slot, 'tri', v); if (def.three && k) finStat(p.slot, 'tritox', all - v);
@@ -692,6 +694,7 @@ const ACT_APPLY = {
     runBoost(def, 'host', { p, def, key: String(m.key), got });
     if (!def.fin) finGain(p, +m.f || 0, most, pois, p.armor - arm);
   },
+  ult: (p, m) => ultApply(p, m),   // 專屬大招（ult.js）
   duo: (p, m) => duoApply(p, m),   // 雙色收尾（finish.js）
   // 整招（強化的再一次、裂地）打完才擊退（hits：[[怪, 代號, 方向]]）
   kb(p, m) {
@@ -758,7 +761,7 @@ const ACT_APPLY = {
   play(p, m) {
     const x = KEY_RE.exec(String(m.key)), c = x && findCard(p.slot, +x[1]);
     if (c && CARDS[c.id]) { const P = W.stats[p.slot].played; P[c.id] = (P[c.id] || 0) + 1; }
-    const d = moveDef(p, String(m.key)); if (d && d.fin) { finStat(p.slot, d.fin); if (d.three) W.stats[p.slot].fin.tris = (W.stats[p.slot].fin.tris || 0) + 1; duoNote(p, String(m.key), d); finMates(p, d.fin); }
+    const d = moveDef(p, String(m.key)); if (d && d.fin) { finStat(p.slot, d.fin); if (d.three) W.stats[p.slot].fin.tris = (W.stats[p.slot].fin.tris || 0) + 1; duoNote(p, String(m.key), d); finMates(p, d.fin); ultGain(p, String(m.key)); }
     if (d) runFx(d, 'played', { p, def: d });
     runBoost(d, 'played', { p, def: d, c: x ? x[1] : guardId(String(m.key)) });
   },
@@ -914,6 +917,7 @@ function stepPlayer(p, inp, dt) {
   if (inp.potion && !p.down) report(p, { k: 'potion' });   // 紅水瓶在房主那邊（瓶數是 Run 的）
   p.bufL = inp.lmbP ? B : Math.max(0, (p.bufL || 0) - dt);
   p.bufR = inp.rmb ? B : Math.max(0, (p.bufR || 0) - dt);
+  p.bufU = inp.ult && ultFull(p) ? 1 : Math.max(0, (p.bufU || 0) - dt); p.ultWait = Math.max(0, (p.ultWait || 0) - dt);
   p.bufD = inp.dash ? B : Math.max(0, (p.bufD || 0) - dt);
   p.bufC = dashing && p.dashT <= 0 ? B : Math.max(0, (p.bufC || 0) - dt);   // 追身（特性）：衝完自動出牌組裡有追身的牌
   if (p.down || p.gone) { p.vx = p.vy = p.kx = p.ky = 0; p.act = null; p.later = []; p.finQ = []; p.seal = []; p.dashing = 0; p.rmbC = null; resetPile(p, '倒地'); return; }
@@ -933,7 +937,7 @@ function stepPlayer(p, inp, dt) {
   let mx = inp.mx, my = inp.my; const l = Math.hypot(mx, my);
   if (l > 1) { mx /= l; my /= l; }
   // 衝刺：可以取消揮砍（突進斬中不行）；蓄力中衝刺不會中斷蓄力
-  if (p.bufD > 0 && p.dashCd <= 0 && !(p.act && p.act.lockAim)) {
+  if (p.bufD > 0 && p.dashCd <= 0 && !(p.act && (p.act.lockAim || p.act.kind === 'ult'))) {
     if (p.act && p.act.due && !p.act.done && p.act.kind !== 'hold') p.finQ = [...(p.finQ || []), p.act.due];   // 收尾還沒打出去就衝刺：衝完再放
     if (!(p.act && p.act.kind === 'hold')) p.act = null;
     if (hasRelic(p.slot, 'quick')) finQuick(p);   // 急收（遺物）
@@ -952,7 +956,8 @@ function stepPlayer(p, inp, dt) {
   const fin = finReady(p, dt), out = !!p.finQ && p.finQ.some(D => D.out);
   if (out && p.bufR > 0) p.bufR = B;
   if (p.dashT <= 0) {
-    if (fin && free && finStart(p, fin)) ;
+    if (p.bufU > 0 && ultFull(p) && !(p.ultWait > 0) && (free || breathing(p)) && ultCan(p)) { p.bufU = 0; startUlt(p); }
+    else if (fin && free && finStart(p, fin)) ;
     else if (out) ;
     else if (p.bufR > 0 && (p.cd <= 0 || p.recast) && (free || breathing(p))) { p.bufR = 0; startRmb(p, mx, my); }
     else if ((inp.lmb || p.bufL > 0) && free && !(p.lcd > 0)) { p.bufL = 0; startCard(p); }
@@ -1426,6 +1431,7 @@ function worldUpdate(dt) {
   updateDummies(dt);
   runJobs(dt);
   if (W.boss && W.boss.hp > 0) { if (W.boss.held) holdStep(W.boss, dt); if (W.boss.stun > 0) W.boss.stun = Math.max(0, W.boss.stun - dt); else updateBoss(dt); }
+  ultStep(dt);
   updateEcho(dt); updateMoons(dt);
   W.enemies = W.enemies.filter(e => !e.dead);
   updateLobs(dt);
@@ -1608,7 +1614,7 @@ function updateBullets(dt) {
       const C = CHARS[p.char];
       // 擺架勢時讓架勢先接（接到才會反擊）；平常盾牌（被動）擋正面的
       if (!p.stance && C.shieldArc && Math.abs(angDiff(p.aim, Math.atan2(b.y - p.y, b.x - p.x))) < C.shieldArc / 2) { b.dead = true; emitFx({ k: 'block', x: Math.round(b.x), y: Math.round(b.y) }); break; }
-      if (hurtPlayer(p, b.dmg, enemyById(b.from), b.by) || p.stance) { b.dead = true; break; }   // 架勢接住的子彈也消失
+      if (hurtPlayer(p, b.dmg, enemyById(b.from), b.by) || p.stance || ultGuard(p, 1)) { b.dead = true; break; }   // 架勢、插著的盾接住的子彈也消失
     }
   }
   W.eb = W.eb.filter(b => !b.dead);

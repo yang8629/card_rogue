@@ -131,7 +131,7 @@ function packSnap(fx) {
   return {
     t: 's', tm: r2(W.t), mode: W.mode, res: W.result, rm: W.room, pd: W.pending.length,
     // 每個人：…、在哪間、正在往哪走（[去哪, 哪個門, 剩幾秒]）、蓄爆幾層、正在衝
-    p: W.players.map(p => [p.slot, r1(p.x), r1(p.y), r2(p.aim), Math.ceil(p.hp), p.down ? 1 : 0, r2(p.rev), p.gone ? 1 : 0, r2(p.inv), p.str, r2(p.strT), Math.round(p.armor), p.room, p.go ? [p.go.to, p.go.d || '', r2(p.go.t)] : 0, p.prime || 0, p.dashing ? 1 : 0, p.maxhp]),
+    p: W.players.map(p => [p.slot, r1(p.x), r1(p.y), r2(p.aim), Math.ceil(p.hp), p.down ? 1 : 0, r2(p.rev), p.gone ? 1 : 0, r2(p.inv), p.str, r2(p.strT), Math.round(p.armor), p.room, p.go ? [p.go.to, p.go.d || '', r2(p.go.t)] : 0, p.prime || 0, p.dashing ? 1 : 0, p.maxhp, p.ult || 0, p.wall ? r2(p.wall.t) : 0]),
     e: W.enemies.map(packEnemy),
     dm: W.dummies.map(d => packEnemy(d).concat([d.room, r2(d.hitT), d.hitDir, d.dps, d.hx, d.hy])),   // 練習木樁：在哪間、上次被打（晃）、每人的每秒傷害
     b: b ? packEnemy(b).concat([b.phase, b.m ? b.m.id : '', b.m ? b.m.st : '', b.m ? r2(b.m.t) : 0, b.m && b.m.a != null ? r2(b.m.a) : null, b.kind, b.under ? 1 : 0, r2(b.cd || 0), b.m && b.m.as ? b.m.as.map(r2) : 0, Math.round(b.dz), b.dzMax]) : null,
@@ -164,7 +164,7 @@ function applySnap(s) {
     const mine = a[0] === Net.mySlot;
     if (!mine || a[5]) { p.x = a[1]; p.y = a[2]; }   // 自己的位置自己算；倒地時照房主的
     if (!mine) { p.aim = a[3]; p.dashing = a[15] || 0; }
-    Object.assign(p, { hp: a[4], maxhp: a[16] || p.maxhp, down: !!a[5], rev: a[6], gone: !!a[7], inv: a[8], str: a[9], strT: a[10], armor: a[11], room: a[12], go: a[13] ? { to: a[13][0], d: a[13][1], t: a[13][2] } : null, prime: a[14] || 0 });
+    Object.assign(p, { hp: a[4], maxhp: a[16] || p.maxhp, down: !!a[5], rev: a[6], gone: !!a[7], inv: a[8], str: a[9], strT: a[10], armor: a[11], room: a[12], go: a[13] ? { to: a[13][0], d: a[13][1], t: a[13][2] } : null, prime: a[14] || 0, ult: a[17] || 0, wall: a[18] ? { t: a[18] } : null });
   }
   W.enemies = s.e.map(unpackEnemy);
   W.dummies = (s.dm || []).map(a => { const o = a.length - 6; return Object.assign(unpackEnemy(a), { dummy: 1, room: a[o], hitT: a[o + 1], hitDir: a[o + 2], dps: a[o + 3] || {}, hx: a[o + 4], hy: a[o + 5] }); });

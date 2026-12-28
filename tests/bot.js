@@ -23,7 +23,7 @@ const STYLE = {
 function makeBots(G, opt = {}) {
   const react = opt.react || REACT, miss = opt.miss || 0;
   const { W, CFG, CHARS, ENEMIES, BOSSES, dist, angTo, angDiff } = G;
-  const F = {}; for (const k of ['tileHit', 'floorAt', 'pillarsIn', 'pathAngle', 'roomOrg', 'peekCards', 'rmbDef', 'relicStats', 'nearOrbs', 'solids', 'deckOf', 'breathing', 'rooted', 'rayLen', 'roomOf']) F[k] = G.vm(k);
+  const F = {}; for (const k of ['tileHit', 'floorAt', 'pillarsIn', 'pathAngle', 'roomOrg', 'peekCards', 'rmbDef', 'relicStats', 'nearOrbs', 'solids', 'deckOf', 'breathing', 'rooted', 'rayLen', 'roomOf', 'ultFull', 'isElite']) F[k] = G.vm(k);
   const SIM = G.vm('SHAPE_SIM'), A = CFG.ARENA, D = CFG.PLAYER.dash, K = CFG.CARD, rnd = (a, b) => a + Math.random() * (b - a);
   const mem = {}, vel = new WeakMap(), born = new WeakMap(), close = new WeakMap(), grids = {}, winds = new WeakMap();
   // 同一招的編號：準備時發一個，衝出去、射出去還是同一個（沒注意到就整招沒注意到）
@@ -462,6 +462,14 @@ function makeBots(G, opt = {}) {
     if (t && W.t < (b.push || 0) && P.walk.r < 3) { const a = F.pathAngle(p, G.fightRoom(), t.x, t.y); inp.mx = Math.cos(a); inp.my = Math.sin(a); }
     const charging = p.act && p.act.kind === 'hold';   // 蓄力中衝刺不會斷：左鍵繼續按著
     if (P.dash != null && p.dashCd <= 0) { inp.lmb = !!charging; inp.dash = true; inp.mx = Math.cos(P.dash); inp.my = Math.sin(P.dash); P.dash = null; return inp; }
+
+    // 專屬大招：集滿了，有精英、王、4 隻以上小怪在打得到的地方就放；神官有人倒地就放。準星放在旁邊最多怪的那隻（王、精英先）
+    if (F.ultFull(p) && !(p.ultWait > 0) && p.dashT <= 0 && !charging && !holding && (!p.act || F.breathing(p))) {
+      const U = CHARS[p.char].ult, big = e => e === W.boss || F.isElite(e), self = U.len ? U.len * 0.85 : p.char === 'gunner' || p.char === 'blade' || p.char === 'digger' ? 0 : U.r * 0.85, R1 = U.len ? 90 : U.r;
+      const L = es.filter(e => !ball(p, e) && !(e.spawnT > 0) && dist(e, p) < (self || 600) + e.r), num = e => (self && !U.len ? L.length : L.filter(o => dist(o, e) < R1).length) + (big(e) ? 10 : 0);
+      const m = L.map(e => ({ e, n: num(e) })).sort((x, y) => y.n - x.n)[0], down = p.char === 'medic' && W.players.some(q => q.down && !q.gone);
+      if (down || (m && (m.n >= 10 || L.length >= 4))) { const e = m ? m.e : p; inp.ult = true; inp.lmb = false; inp.ax = e.x; inp.ay = e.y; if (m) inp.aim = angTo(p, e); b.hold = { t: W.t + (U.len ? U.at : 0.05), a: inp.aim, x: e.x, y: e.y }; return inp; }
+    }
 
     // 右鍵：現在放得出來才想（一招還在出就等藍的喘；冷卻好超過 1 秒、或要躲，喘的時候直接打斷）
     const openR = p.dashT <= 0 && (p.cd <= 0 || p.recast) && ((!p.act || (p.act.kind === 'card' && p.act.t >= (p.act.cancel || 0) && !p.hitStop)) || (F.breathing(p) && (b.wait > 1 || P.walk.r >= 3 || p.recast)));
