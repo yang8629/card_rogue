@@ -17,13 +17,13 @@ const ENEMIES = {
   leaper: { name: '墓穴蜘蛛', aim: 'far', hp: 55, r: 13, speed: 150, dmg: 15, ai: 'leap', reach: 420, wind: 0.55, air: 0.5, rec: 0.8, rest: 1.2, blast: 66, gap: 1 },
   // 精英：精英房只有一隻（這層的 CFG.FLOORS[n].elites 抽一隻），小怪是牠自己生的（打死沒經驗；牠死了一起死）；cost＝打死拿的經驗
   // 屍巫：一直瞬移，一出現就射 bolts 發扇形；站定後在玩家附近畫紫圈，唸完圈裡爬出骷髏；唸的時候被打夠痛（breakDmg×最大血）就斷掉、圈消失；牠叫的骷髏兵被打死，牠扣 kinHurt×（最大血＋甲）（sim.js kinHurt）；minionMul 看 spawnMinion
-  lich: { name: '屍巫', elite: 1, cost: 18, hp: 460, r: 16, speed: 0, dmg: 7, ai: 'lich', idle: 1.12, cast: 1.7, rec: 0.56, breakDmg: 0.05, breakStun: 2, kinHurt: 0.02, circle: 62, summon: ['bones', 'bones'], cap: 3, minionMul: 0, bolts: 5, boltAt: 0.25, bulletSpeed: 360, near: [180, 360], nearY: 260 },
+  lich: { name: '屍巫', elite: 1, cost: 18, hp: 460, r: 16, speed: 0, dmg: 7, ai: 'lich', idle: 1.12, cast: 1.7, rec: 0.56, breakDmg: 0.05, breakStun: 2, kinHurt: 0.02, circle: 62, summon: ['bones', 'bones'], cap: 3, minionMul: 0, bolts: 5, boltAt: 0.25, bulletSpeed: 360, near: [180, 360], nearY: 260, bolts2: 4, bolt2At: 0.4, trailR: 80, trailT: 0.8, trail: 14, flames: 3, flameGap: 0.5, flameT: 0.7, flameR: 55, flame: 12, again: 0.35, rage: 0.5, roar: 0.8, pant: 1.2 },
   // 縫屍屠夫：瞄最遠的人丟鉤子（先出紅線，柱子擋得住），鉤到拉到面前接一記大砍；血少到 tear 撕下一塊肉變屍蟲
-  butcher: { name: '縫屍屠夫', elite: 1, cost: 18, hp: 640, r: 22, speed: 72, dmg: 12, ai: 'hook', every: 1.3, hookCd: 4.5, aimT: 0.95, hookSpeed: 950, hookLen: 640, slashWind: 0.5, slash: 24, slashR: 115, swing: 2.4, rec: 0.88, tear: 0.4, tearN: 2, gap: 1 },
+  butcher: { name: '縫屍屠夫', elite: 1, cost: 18, hp: 640, r: 22, speed: 72, dmg: 12, ai: 'hook', every: 1.3, hookCd: 4.5, aimT: 0.95, hookSpeed: 950, hookLen: 640, slashWind: 0.5, slash: 24, slashR: 115, swing: 2.4, rec: 0.88, tear: 0.4, tearN: 2, gap: 1, next: 1.3, sweepR: 110, sweepWind: 0.6, sweep: 18, stuck: 0.6, pullSpeed: 1100, slamR: 90, slam: 18, chainWind: 0.9, chainR: [130, 260], chain: 16, rage: 0.5, roar: 0.8, pant: 1.2 },
   // 孵化母蟲：很肉、幾乎不動，一直在旁邊下卵（卵打得破，放著幾秒孵出屍蟲）；卵再 spitAt 秒就孵出來時往玩家吐酸（一批卵吐一次）
-  brood: { name: '孵化母蟲', elite: 1, cost: 18, hp: 700, r: 28, speed: 26, dmg: 14, ai: 'brood', every: 1.2, lay: 3.4, wind: 0.6, eggs: 2, layR: [110, 280], cap: 6, minionMul: 1, spitAt: 1.2, spitWind: 0.5, spitN: 3, spitDmg: 9, spitGap: 0.2, bulletSpeed: 420 },
+  brood: { name: '孵化母蟲', elite: 1, cost: 18, hp: 700, r: 28, speed: 26, dmg: 14, ai: 'brood', every: 1.2, lay: 3.4, wind: 0.6, eggs: 2, layR: [110, 280], cap: 6, minionMul: 1, spitAt: 1.2, spitWind: 0.5, spitN: 3, spitDmg: 9, spitGap: 0.2, bulletSpeed: 420, next: 2, sprayAt: 130, sprayWind: 0.8, sprayR: 150, spray: 14, sprayLife: 1.5, ballT: 0.9, ballR: 60, ball: 12, ballLife: 3, acid: 4, screamAt: 2, screamEvery: 10, scream: 1, rage: 0.5, roar: 0.8, pant: 1.2 },
   // 巨角甲蟲：瞄準後直線衝到底；fake 的機率先假裝：瞄 fakeAt 秒停一下、重新瞄；撞到牆或柱子暈 stun 秒、殼打開，這段時間受到 openMul 倍傷害；沒撞到就只是停下來喘
-  horn: { name: '巨角甲蟲', elite: 1, cost: 18, hp: 600, r: 24, speed: 85, dmg: 22, ai: 'ram', every: 1.04, reach: 700, aimT: 1.0, lock: 0.75, fake: 0.3, fakeAt: 0.5, fakeRest: 0.3, ramSpeed: 820, ramMax: 1.5, stun: 2, openMul: 2, rec: 0.8, gap: 1 },
+  horn: { name: '巨角甲蟲', elite: 1, cost: 18, hp: 600, r: 24, speed: 85, dmg: 22, ai: 'ram', every: 1.04, reach: 700, aimT: 1.0, lock: 0.75, fake: 0.3, fakeAt: 0.5, fakeRest: 0.3, ramSpeed: 820, ramMax: 1.5, stun: 2, openMul: 2, rec: 0.8, gap: 1, again: 0.5, goreR: 100, goreWind: 0.6, goreArc: 120 * Math.PI / 180, gore: 16, stompWind: 0.8, cracks: 3, crackLen: 320, crackW: 50, crack: 16, rockT: 0.8, rockR: 50, rockOff: 40, rock: 14, rage: 0.5, roar: 0.8, pant: 1.2 },
   // 刺甲蟲：揮鐮刀腳；curlIn 秒內扣掉 curlPart×最大血就縮成刺球（傷害 ×curlMul、打牠會被刺 thorn，一次縮起來每個人最多被刺 thornMax 下），縮著瞄一下就滾過去，張開時射一圈刺、喘 rec 秒（破綻），張開後 curlCd 秒內不再縮
   spike: { name: '刺甲蟲', elite: 1, cost: 18, hp: 620, r: 24, speed: 90, dmg: 16, ai: 'spike', every: 1, clawWind: 0.5, clawR: 80, clawArc: 125 * Math.PI / 180, swipe: 0.35, curlIn: 1.5, curlPart: 0.05, curlCd: 4, wind: 0.2, curlMul: 0.2, thorn: 6, thornMax: 3, aimT: 0.8, lock: 0.75, rollLen: 500, rollSpeed: 640, roll: 20, quills: 8, quillDmg: 8, bulletSpeed: 300, rec: 1.5, gap: 1 },
   // 精英生的
@@ -154,6 +154,7 @@ function gapOf(e) {
   if (e.stun > 0 && !(e.stun0 > 0 && e.stun0 < CFG.CRIT.stunMin && e.stun <= e.stun0)) return { src: 'stun', left: e.stun };
   if (e.type === 'boss') return e.m && e.m.st === 'rec' ? { src: 'rest', left: Infinity } : null;
   const T = ENEMIES[e.type];
+  if (T && T.pant && e.st === 'pant') return { src: 'rec', left: T.pant - e.t };   // 精英大招後的喘
   return T && T.gap && e.st === 'rec' ? { src: 'rec', left: T.rec - e.t } : null;
 }
 
@@ -314,12 +315,53 @@ const pullSpeed = d => d * Math.log(1 / 0.003);
 // 精英擋路：石頭、柱子、這間外面（通路被柵欄擋著）
 const eliteBlocked = (x, y, r) => tileHit(x, y, r) || inPillar(x, y, r) || !inFightRoom(x, y);
 
+// 精英挑下一招：L＝[招名, 現在能不能用]。不連續同一招；只剩上一招能用時等 CFG.AI.same 秒才准再來一次（一直躲遠的人不會讓牠整場沒招）
+function pickMove(e, L, dt) {
+  const can = L.filter(q => q[1]).map(q => q[0]), free = can.filter(k => k !== e.last);
+  e.same = can.length && !free.length ? (e.same || 0) + dt : 0;
+  const k = free.length ? pick(free) : e.same >= CFG.AI.same ? can[0] : null;
+  if (k) { e.last = k; e.same = 0; }
+  return k;
+}
+const goSt = (e, st, o) => Object.assign(e, { st, t: 0 }, o);
+// 精英的範圍招：in(p) 站在裡面的人痛，kb 推開
+const areaHit = (e, dmg, test, kb) => { for (const p of fighters()) if (test(p) && hurtPlayer(p, dmg, e) && kb) pushPlayer(p, e.x, e.y, kb); };
+const inWedge = (e, p, r, arc) => dist(p, e) < r + p.r && Math.abs(angDiff(e.a, angTo(e, p))) < arc / 2;
+const inCrack = (e, a, T, p) => { const dx = p.x - e.x, dy = p.y - e.y, f = dx * Math.cos(a) + dy * Math.sin(a); return f > 0 && f < T.crackLen + p.r * 0.5 && Math.abs(dy * Math.cos(a) - dx * Math.sin(a)) < T.crackW / 2 + p.r * 0.5; };
+const crackAngles = (e, T) => Array.from({ length: T.cracks }, (_, i) => e.a + i / T.cracks * Math.PI * 2);
+// 精英丟到地上的圈（look：畫成什麼；acid：落地留酸）
+const dropTele = (e, x, y, r, dur, dmg, look, o) => W.tele.push(Object.assign({ id: nid(), x, y, r, t: 0, dur, dmg, src: e.id, by: e.type, look }, o));
+const nearestTo = e => fighters().reduce((b, p) => (!b || dist(p, e) < dist(b, e) ? p : b), null);
+
 Object.assign(ENEMY_AI, {
   lich(e, T, t, dt) {
+    const blink = () => {   // 瞬移：挑一個離大家不近不遠的生怪點；原地留一團火
+      const ps = fighters(), far = s => Math.min(...ps.map(p => Math.hypot(p.x - s.x, p.y - s.y)));
+      const cand = roomSpots(fightRoom()).filter(s => { const d = far(s); return d >= T.near[0] && d <= T.near[1] && Math.abs(s.y - t.y) <= T.nearY && Math.hypot(s.x - e.x, s.y - e.y) > 200; });
+      const to = pick(cand.length ? cand : roomSpots(fightRoom()));
+      dropTele(e, e.x, e.y, T.trailR, T.trailT, T.trail, 'fire');
+      emitFx({ k: 'blink', x: Math.round(e.x), y: Math.round(e.y) });
+      e.x = to.x; e.y = to.y;
+      emitFx({ k: 'blink', x: Math.round(e.x), y: Math.round(e.y) });
+    };
+    if (e.st === 'volley') {   // 第二波射第一波的空隙：方向照第一波，不重瞄
+      if (e.t < T.bolt2At) return;
+      for (let i = 0; i < T.bolts2; i++) enemyShoot(e, e.a + (i - (T.bolts2 - 1) / 2) * 0.28, T.bulletSpeed, T.dmg, 8);
+      return void goSt(e, 'move', { t: T.boltAt + T.bolt2At });
+    }
+    if (e.st === 'flame') {   // 追火：同一個人腳下連冒
+      const q = playerBySlot(e.tgt), p = q && fighters().includes(q) ? q : t;
+      if (e.fn < T.flames && e.t >= e.fn * T.flameGap) { e.fn++; dropTele(e, p.x, p.y, T.flameR, T.flameT, T.flame, 'fire'); }
+      if (e.t >= (T.flames - 1) * T.flameGap + T.flameT) goSt(e, 'pant');
+      return;
+    }
+    if (e.st === 'pant') { if (e.t >= T.pant) goSt(e, 'rec', { t: T.rec }); return; }
     if (e.st === 'move') {
       e.a = angTo(e, t);
-      if (!e.shot && e.t >= T.boltAt) { e.shot = 1; for (let i = 0; i < T.bolts; i++) enemyShoot(e, e.a + (i - (T.bolts - 1) / 2) * 0.28, T.bulletSpeed, T.dmg, 8); }
+      if (!e.shot && e.t >= T.boltAt) { e.shot = 1; for (let i = 0; i < T.bolts; i++) enemyShoot(e, e.a + (i - (T.bolts - 1) / 2) * 0.28, T.bulletSpeed, T.dmg, 8); return void goSt(e, 'volley'); }
       if (e.t >= T.idle) {
+        const k = pickMove(e, [['summon', minions(e) < T.cap], ['flame', 1]], Infinity);   // 中間一定隔著彈幕，骷髏兵滿了就一直追火
+        if (k === 'flame') return void goSt(e, 'flame', { fn: 0, tgt: t.slot });
         const c = clampTo(fightRoom(), t.x + Math.cos(e.a + Math.PI) * 110, t.y + Math.sin(e.a + Math.PI) * 110, T.circle);
         Object.assign(e, { st: 'wind', t: 0, taken: 0, tx: c.x, ty: c.y });
       }
@@ -331,13 +373,9 @@ Object.assign(ENEMY_AI, {
         T.summon.slice(0, Math.max(0, T.cap - minions(e))).forEach((k, i) => { const a = i / T.summon.length * Math.PI * 2; spawnMinion(k, e.tx + Math.cos(a) * T.circle * 0.6, e.ty + Math.sin(a) * T.circle * 0.6, e); });
         Object.assign(e, { st: 'rec', t: 0, tx: 0, ty: 0 });
       }
-    } else if (e.t >= T.rec) {   // 瞬移：挑一個離大家不近不遠的生怪點
-      const ps = fighters(), far = s => Math.min(...ps.map(p => Math.hypot(p.x - s.x, p.y - s.y)));
-      const cand = roomSpots(fightRoom()).filter(s => { const d = far(s); return d >= T.near[0] && d <= T.near[1] && Math.abs(s.y - t.y) <= T.nearY && Math.hypot(s.x - e.x, s.y - e.y) > 200; });
-      const to = pick(cand.length ? cand : roomSpots(fightRoom()));
-      emitFx({ k: 'blink', x: Math.round(e.x), y: Math.round(e.y) });
-      Object.assign(e, { x: to.x, y: to.y, st: 'move', t: 0, shot: 0 });
-      emitFx({ k: 'blink', x: Math.round(e.x), y: Math.round(e.y) });
+    } else if (e.t >= T.rec) {
+      blink();
+      if (e.rage && !e.twice) goSt(e, 'rec', { t: T.rec - T.again, twice: 1 }); else goSt(e, 'move', { shot: 0, twice: 0 });   // 換兇：馬上再瞬移一次
     }
   },
   hook(e, T, t, dt) {
@@ -345,10 +383,14 @@ Object.assign(ENEMY_AI, {
       e.torn = 1; emitFx({ k: 'die', x: Math.round(e.x), y: Math.round(e.y), big: 1 });
       for (let i = 0; i < T.tearN; i++) spawnMinion('mite', e.x + (i ? 40 : -40), e.y + 20, e);
     }
-    e.hk = (e.hk == null ? T.hookCd * 0.4 : e.hk) - dt;
+    e.hk = (e.hk == null ? T.hookCd * 0.4 : e.hk) - dt; e.nx = (e.nx == null ? T.next : e.nx) - dt;
     if (e.st === 'move') {
       const far = fighters().reduce((b, p) => (dist(p, e) > dist(b, e) ? p : b), t);
-      if (e.hk <= 0 && dist(far, e) > T.slashR + 120) { Object.assign(e, { st: 'aim', t: 0, tgt: far.slot }); return; }
+      if (e.nx <= 0) {
+        const n = nearestTo(e), d = dist(n, e), k = pickMove(e, [['hook', e.hk <= 0 && dist(far, e) > T.slashR + 120], ['sweep', d < T.sweepR], ['chain', d < T.chainR[1]]], dt);
+        if (k === 'hook') return void goSt(e, 'aim', { tgt: far.slot });
+        if (k) return void goSt(e, k, { a: angTo(e, n) });
+      }
       e.a = angTo(e, t);
       if (dist(e, t) > e.r + t.r + 4) walk(e, e.a, T.speed, dt); else if (e.cd <= 0) { e.cd = T.every; hurtPlayer(t, T.dmg, e); }
     } else if (e.st === 'aim') {
@@ -365,25 +407,63 @@ Object.assign(ENEMY_AI, {
         Object.assign(e, { st: 'slash', t: 0, a: angTo(e, p), tx: 0, ty: 0 });
       } else if (e.hd > T.hookLen || eliteBlocked(hx, hy, 4)) {
         emitFx({ k: 'block', x: Math.round(hx), y: Math.round(hy) });
-        Object.assign(e, { st: 'rec', t: 0, tx: 0, ty: 0, hk: T.hookCd });
+        let d = e.hd; while (d > 0 && eliteBlocked(e.x + Math.cos(e.a) * d, e.y + Math.sin(e.a) * d, e.r)) d -= 6;   // 落在牠站得下的地方
+        d = Math.max(0, d); goSt(e, 'stuck', { hk: T.hookCd, last: 'yank', tx: e.x + Math.cos(e.a) * d, ty: e.y + Math.sin(e.a) * d, x0: e.x, y0: e.y, pullT: Math.max(0.1, d / T.pullSpeed) });
       }
-    } else if (e.st === 'slash') {
+    } else if (e.st === 'stuck') { if (e.t >= T.stuck) goSt(e, 'pull', { x0: e.x, y0: e.y }); }
+    else if (e.st === 'pull') {   // 順著鏈子把自己拉過去，落地砸一圈
+      const k = clamp(e.t / e.pullT, 0, 1); e.x = lerp(e.x0, e.tx, k); e.y = lerp(e.y0, e.ty, k); e.air = k < 1;
+      if (k < 1) return;
+      areaHit(e, T.slam, p => dist(p, e) < T.slamR + p.r * 0.5, 320);
+      emitFx({ k: 'eboom', x: Math.round(e.x), y: Math.round(e.y), r: T.slamR, by: e.type }); goSt(e, 'pant', { tx: 0, ty: 0 });
+    } else if (e.st === 'sweep') {
+      if (e.t < T.sweepWind) return;
+      areaHit(e, T.sweep, p => inWedge(e, p, T.sweepR, Math.PI));
+      emitFx({ k: 'eswing', x: Math.round(e.x), y: Math.round(e.y), a: +e.a.toFixed(2), r: T.sweepR, arc: Math.PI });
+      if (e.rage) goSt(e, 'chain', { last: 'chain' }); else goSt(e, 'rec');   // 換兇：掃完接甩鏈
+    } else if (e.st === 'chain') {
+      if (e.t < T.chainWind) return;
+      areaHit(e, T.chain, p => dist(p, e) > T.chainR[0] && dist(p, e) < T.chainR[1] + p.r * 0.5);
+      emitFx({ k: 'echain', id: e.id, x: Math.round(e.x), y: Math.round(e.y), r0: T.chainR[0], r: T.chainR[1] }); goSt(e, 'pant');
+    } else if (e.st === 'pant') { if (e.t >= T.pant) goSt(e, 'move', { nx: T.next }); }
+    else if (e.st === 'slash') {
       if (e.t >= T.slashWind) {
         for (const p of fighters()) if (dist(p, e) < T.slashR + p.r && Math.abs(angDiff(e.a, angTo(e, p))) < T.swing / 2) hurtPlayer(p, T.slash, e);
         emitFx({ k: 'eswing', x: Math.round(e.x), y: Math.round(e.y), a: +e.a.toFixed(2), r: T.slashR, arc: T.swing });
         Object.assign(e, { st: 'rec', t: 0, hk: T.hookCd });
       }
-    } else if (e.t >= T.rec) e.st = 'move';
+    } else if (e.t >= T.rec) goSt(e, 'move', { nx: T.next });
   },
   brood(e, T, t, dt) {
-    e.lay = (e.lay == null ? 1 : e.lay) - dt;
+    e.lay = (e.lay == null ? 1 : e.lay) - dt; e.nx = (e.nx == null ? T.next : e.nx) - dt;
+    if (e.rage) e.scr = (e.scr == null ? T.screamAt : e.scr) - dt;
+    const kids = () => W.enemies.filter(m => m.from === e.id && !m.dead && ENEMIES[m.type].hatch);
+    if (e.st === 'spray') {   // 噴一圈，地上留酸
+      if (e.t < T.sprayWind) return;
+      areaHit(e, T.spray, p => dist(p, e) < T.sprayR + p.r * 0.5);
+      emitFx({ k: 'espray', x: Math.round(e.x), y: Math.round(e.y), r: T.sprayR });
+      W.acids.push({ id: nid(), x: e.x, y: e.y, r: T.sprayR, t: 0, life: T.sprayLife, dmg: T.acid, src: e.id, by: e.type });
+      return void goSt(e, 'move', { nx: T.next });
+    }
+    if (e.st === 'toss') { if (e.t >= T.ballT) goSt(e, 'pant'); return; }
+    if (e.st === 'scream') {   // 叫完場上的卵一起孵
+      if (e.t < T.scream) return;
+      for (const m of kids()) m.t = Math.max(m.t, ENEMIES[m.type].hatch);
+      return void goSt(e, 'pant');
+    }
+    if (e.st === 'pant') { if (e.t >= T.pant) goSt(e, 'move', { nx: T.next }); return; }
     if (e.st === 'move') {
+      if (e.rage && e.scr <= 0) { e.scr = T.screamEvery; e.last = 'scream'; emitFx({ k: 'scream', id: e.id, x: Math.round(e.x), y: Math.round(e.y) }); return void goSt(e, 'scream'); }
       e.a = angTo(e, t);
       if (dist(e, t) > e.r + t.r + 4) walk(e, e.a, T.speed, dt);
       else if (e.cd <= 0) { e.cd = T.every; if (hurtPlayer(t, T.dmg, e)) pushPlayer(t, e.x, e.y, 320); }
-      const eggs = W.enemies.filter(m => m.from === e.id && !m.dead && !m.spat && ENEMIES[m.type].hatch && m.t > ENEMIES[m.type].hatch - T.spitAt);
-      if (eggs.length) { for (const m of eggs) m.spat = 1; e.st = 'aim'; e.t = 0; return; }
-      if (e.lay <= 0) { e.lay = T.lay; if (minions(e) < T.cap) { e.st = 'wind'; e.t = 0; } }
+      const eggs = e.last === 'spit' ? [] : kids().filter(m => !m.spat && m.t > ENEMIES[m.type].hatch - T.spitAt);
+      if (eggs.length) { for (const m of eggs) m.spat = 1; return void goSt(e, 'aim', { last: 'spit' }); }
+      if (e.lay <= 0 && e.last !== 'lay') { e.lay = T.lay; if (minions(e) < T.cap) return void goSt(e, 'wind', { last: 'lay' }); }
+      if (e.nx > 0) return;
+      const k = pickMove(e, [['spray', dist(nearestTo(e), e) < T.sprayAt], ['toss', 1]], dt);
+      if (k) goSt(e, k);
+      if (k === 'toss') for (const p of fighters()) dropTele(e, p.x, p.y, T.ballR, T.ballT, T.ball, 'ball', { acid: { r: T.ballR, life: T.ballLife, dmg: T.acid } });
     } else if (e.st === 'aim') {
       if (e.t < T.spitWind * 0.7) e.a = angTo(e, t);
       if (e.t >= T.spitWind) { for (let i = 0; i < T.spitN; i++) enemyShoot(e, e.a + (i - (T.spitN - 1) / 2) * T.spitGap, T.bulletSpeed, T.spitDmg, 7); e.st = 'move'; e.t = 0; }
@@ -399,21 +479,37 @@ Object.assign(ENEMY_AI, {
     e.hp = 0; checkDeath(e);
   },
   ram(e, T, t, dt) {
-    if (e.st === 'move') {
+    if (e.st === 'gore') {   // 甩角：往前掃，把人頂飛
+      if (e.t < T.goreWind) return;
+      areaHit(e, T.gore, p => inWedge(e, p, T.goreR, T.goreArc), 620);
+      emitFx({ k: 'eswing', x: Math.round(e.x), y: Math.round(e.y), a: +e.a.toFixed(2), r: T.goreR, arc: T.goreArc }); goSt(e, 'rec');
+    } else if (e.st === 'stomp') {
+      if (e.t < T.stompWind) return;
+      const A = crackAngles(e, T); areaHit(e, T.crack, p => A.some(a => inCrack(e, a, T, p)));
+      emitFx({ k: 'equake', x: Math.round(e.x), y: Math.round(e.y), as: A.map(a => +a.toFixed(2)), len: T.crackLen, w: T.crackW }); goSt(e, 'pant');
+    } else if (e.st === 'pant') { if (e.t >= T.pant) goSt(e, 'move', { cd: T.every }); }
+    else if (e.st === 'again') {   // 第一次撞牆：轉身再瞄一次
+      if (e.t < T.again * T.lock) e.a = angTo(e, leadAim(e, t));
+      if (e.t >= T.again) goSt(e, 'act', { hit: {}, lx: null, two: 1 });
+    } else if (e.st === 'move') {
       e.a = angTo(e, t); walk(e, e.a, T.speed, dt);
-      if (e.cd <= 0 && dist(e, t) < T.reach) { e.st = 'wind'; e.t = 0; e.sham = Math.random() < T.fake ? 1 : 0; }
+      if (e.cd > 0) return;
+      const n = nearestTo(e), d = dist(n, e), k = pickMove(e, [['ram', dist(e, t) < T.reach], ['gore', d < T.goreR], ['stomp', d < T.crackLen]], dt);
+      if (k === 'ram') goSt(e, 'wind', { sham: Math.random() < T.fake ? 1 : 0 }); else if (k) goSt(e, k, { a: angTo(e, n) });
     } else if (e.st === 'fake') { e.a = angTo(e, t); if (e.t >= T.fakeRest) { e.st = 'wind'; e.t = 0; } }   // 假衝完停一下，重新瞄（這次是真的）
     else if (e.st === 'wind') {
       if (e.sham && e.t >= T.fakeAt) { e.st = 'fake'; e.t = 0; e.sham = 0; return; }
       if (e.t < T.aimT * T.lock) e.a = angTo(e, leadAim(e, t));
-      if (e.t >= T.aimT) { e.st = 'act'; e.t = 0; e.hit = {}; e.lx = null; }
+      if (e.t >= T.aimT) goSt(e, 'act', { hit: {}, lx: null, two: 0 });
     } else if (e.st === 'act') {
       const nx = e.x + Math.cos(e.a) * T.ramSpeed * dt, ny = e.y + Math.sin(e.a) * T.ramSpeed * dt;
       const stuck = e.lx != null && Math.hypot(e.x - e.lx, e.y - e.ly) < T.ramSpeed * dt * 0.3;   // 上一步被牆角推回來（判定圈比推人的圈小，撞到凸角時會這樣）
       e.lx = e.x; e.ly = e.y;
-      if (stuck || eliteBlocked(nx, ny, e.r * 0.7)) {   // 撞上去：暈、殼打開；撞到的是障礙物就撞碎
+      if (stuck || eliteBlocked(nx, ny, e.r * 0.7)) {   // 撞上去：第一次轉身再衝，第二次暈、殼打開；障礙物都撞碎
         const c = pillarAt(nx, ny, e.r * 0.7); if (c && c[3] != null) smashObstacle(c[3]);
         emitFx({ k: 'thud', x: Math.round(nx), y: Math.round(ny) });
+        if (e.rage) for (const p of fighters()) { const a = rand(0, Math.PI * 2), k = rand(0, T.rockOff), q = clampTo(fightRoom(), p.x + Math.cos(a) * k, p.y + Math.sin(a) * k, 20); dropTele(e, q.x, q.y, T.rockR, T.rockT, T.rock, 'rock'); }
+        if (!e.two) return void goSt(e, 'again');
         setStun(e, T.stun); Object.assign(e, { st: 'move', t: 0, cd: T.every + T.stun, open: T.stun });
         return;
       }
@@ -472,7 +568,7 @@ function spawnQueued(k = 1) {
 }
 
 // 精英：人越多，出招之間等越短（CFG.ELITE_WAIT；瞄準、舉手、唸咒這些預兆不變）
-const WAIT_KEYS = ['every', 'hookCd', 'rec', 'idle', 'lay'];
+const WAIT_KEYS = ['every', 'hookCd', 'rec', 'idle', 'lay', 'next'];
 function eliteWait(T) {
   const k = byCount(CFG.ELITE_WAIT, W.players.length); if (!T.elite || k === 1) return T;
   const o = Object.assign({}, T); for (const f of WAIT_KEYS) if (T[f]) o[f] = T[f] / k;
@@ -487,5 +583,8 @@ function updateEnemy(e, dt) {
   const t = enemyTarget(e);
   if (!t) return;
   e.goal = t;
+  // 精英剩一半血：出招之間吼一下換兇的打法（只有一次），吼的時候不打人
+  if (T.rage && !e.rage && e.st === 'move' && e.hp <= e.maxhp * T.rage) { goSt(e, 'roar', { rage: 1 }); emitFx({ k: 'roar', id: e.id, x: Math.round(e.x), y: Math.round(e.y) }); }
+  if (e.st === 'roar') { if (e.t >= T.roar) goSt(e, 'move'); return; }
   ENEMY_AI[T.ai](e, eliteWait(T), t, dt);
 }

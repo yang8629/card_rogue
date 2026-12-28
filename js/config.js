@@ -44,7 +44,7 @@ const CFG = {
   ARMOR: { from: 1, part: 0.4, breakMul: 2, stun: 2 },
   // 怪的走位：lead 瞄玩家幾秒後會走到的地方；ring 近戰小怪先站到離身體多遠再貼上去、ringT 繞太久就直接上；
   //   hop 玩家蓄力或下一張出手 ≥ slow 秒時，near 內的近戰小怪有 odds 的機率往後跳 dist（花 t 秒）
-  AI: { lead: 0.4, ring: 40, ringT: 4, hop: { slow: 0.45, near: 120, odds: 0.5, dist: 60, t: 0.25 } },
+  AI: { lead: 0.4, same: 3, ring: 40, ringT: 4, hop: { slow: 0.45, near: 120, odds: 0.5, dist: 60, t: 0.25 } },
   ACID: { every: 0.5 },   // 地上的酸每幾秒痛一次
   FIRM: { keep: 3, kb: 0.25, min: 0.2, show: 100 },
   REVIVE: { r: 70, time: 2.2, hp: 0.4, inv: 1.5 },

@@ -107,7 +107,7 @@ const skull = (q, C, x, y, s, k, eye, L) => {   // 骷髏頭：s 半寬
 };
 // 出招的動作（畫面規範「其他怪的出招動作」）：站著走路不變。brace 蓄力（身體往後縮、頭壓低、後腳刨地）、dash 衝（壓低、腳往後掃）；coil 壓低、launch 蹬、air 空中縮腳、dive 前腳往下伸、land 砸地
 const SPIKE_ROT = n => Math.floor(n) % 8;   // 刺球轉到第幾格：瞄的時候原地越轉越快，滾的時候一直轉
-const pantAct = e => (e.st === 'rec' && panting(e) >= 0 ? 'pant' + pantF(e.t) : '');   // 喘：pant0 頭垂到最低、pant1 身體起來一點
+const pantAct = e => ((e.st === 'rec' || e.st === 'pant') && panting(e) >= 0 ? 'pant' + pantF(e.t) : '');   // 喘：pant0 頭垂到最低、pant1 身體起來一點
 const MOB_ACT = {
   charger: e => (e.st === 'wind' ? 'brace' : e.st === 'act' ? 'dash' : pantAct(e)),
   horn: e => (e.st === 'wind' ? (e.sham ? 'feint' : 'brace') : e.st === 'fake' ? 'feint' : e.st === 'act' ? 'dash' : pantAct(e)),

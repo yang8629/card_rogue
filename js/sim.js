@@ -381,6 +381,7 @@ function checkDeath(e, boom) {
   e.dead = true;
   if (e.xp) gainXp(e.xp);
   for (const m of W.enemies) if (m.from === e.id && !m.dead) { m.hp = 0; checkDeath(m); }   // 精英死了，牠生的一起死
+  if (isElite(e)) { W.tele = W.tele.filter(c => c.src !== e.id); W.acids = W.acids.filter(c => c.src !== e.id); }   // 牠留在地上的圈和酸也收掉
   emitFx({ k: 'die', x: Math.round(e.x), y: Math.round(e.y), big: e.r > 14 ? 1 : 0, boom });
   kinHurt(e);
 }
@@ -1597,7 +1598,8 @@ function updateTele(dt) {
       for (const o of allEnemies()) if (o !== e && Math.hypot(o.x - c.x, o.y - c.y) < c.r + o.r) hitEnemy(o, ENEMIES.bomber.friendly, 0, { ignoreShield: 1 });
     }
     const src = c.src ? enemyById(c.src) : W.boss, by = c.by || foeKind(src);
-    emitFx({ k: 'eboom', x: Math.round(c.x), y: Math.round(c.y), r: c.r, by });
+    emitFx({ k: 'eboom', x: Math.round(c.x), y: Math.round(c.y), r: c.r, by, look: c.look });
+    if (c.acid) W.acids.push(Object.assign({ id: nid(), x: c.x, y: c.y, t: 0, src: c.src, by }, c.acid));
     for (const p of W.players) if (p.room === W.room && Math.hypot(p.x - c.x, p.y - c.y) < c.r + p.r * 0.5) { if (hurtPlayer(p, c.dmg, src, by) && c.kb) pushPlayer(p, c.x, c.y, c.kb); }
   }
   W.tele = W.tele.filter(c => !c.done);

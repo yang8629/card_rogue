@@ -73,7 +73,7 @@ function makeBots(G, opt = {}) {
     for (const c of W.acids) add({ k: 'm', id: 'ac' + c.id, x: c.x, y: c.y, vx: 0, vy: 0, r: c.r + R * 0.5 + 4, t0: 0, t1: c.life - c.t, dmg: c.dmg, at: now - c.t, w: 0.6 });   // 地上的酸：繞開，不為了它衝刺
     for (const e of G.allEnemies()) {
       if (e === W.boss || e.stun > 0 || (e.held && !e.held.pin)) continue;
-      const T = ENEMIES[e.type], at = now - e.t, id = e.id + ':' + at.toFixed(1), body = e.r + R + 5, mk = ['wind', 'aim', 'slash'].includes(e.st) ? windOf(e, at) : winds.has(e) ? windOf(e) : null;
+      const T = ENEMIES[e.type], at = now - e.t, id = e.id + ':' + at.toFixed(1), body = e.r + R + 5, mk = ['wind', 'aim', 'slash', 'sweep', 'chain', 'stuck', 'volley', 'spray', 'gore', 'stomp', 'again'].includes(e.st) ? windOf(e, at) : winds.has(e) ? windOf(e) : null;
       if (T.ai === 'chase' || T.ai === 'slug') {   // 蛞蝓也是追著人咬，只是一路滴酸
         const q = W.players.filter(p => !p.down && !p.gone && p.room === W.room).sort((x, y) => dist(x, e) - dist(y, e))[0];
         if (!q || dist(q, e) > e.r + R + NEAR) close.delete(e);
@@ -84,7 +84,12 @@ function makeBots(G, opt = {}) {
       } else if (T.ai === 'ram') {
         const len = () => Math.min(T.ramMax, wallDist(e.x, e.y, e.a, 1300) / T.ramSpeed);
         if (e.st === 'wind') fly(e, e.a, T.ramSpeed, body, T.aimT - e.t, T.aimT - e.t + len(), T.dmg, at, { id, mk, w: e.t >= T.aimT * T.lock ? 1 : 0.35 });
+        else if (e.st === 'again') fly(e, e.a, T.ramSpeed, body, T.again - e.t, T.again - e.t + len(), T.dmg, at, { id, mk, w: e.t >= T.again * T.lock ? 1 : 0.35 });
         else if (e.st === 'act') fly(e, e.a, T.ramSpeed, body, 0, len(), T.dmg, -9, { mk });
+        else if (e.st === 'gore') add({ k: 'f', id, mk, x: e.x, y: e.y, R: T.goreR + R + 8, a: e.a, half: T.goreArc / 2 + 0.1, turn: 0, T: T.goreWind - e.t, dmg: T.gore, at });
+        else if (e.st === 'stomp') G.vm('crackAngles')(e, T).forEach((a, i) => add({ k: 'l', id: id + i, mk, x: e.x, y: e.y, a, R: T.crackLen + R * 0.5 + 8, half: T.crackW / 2 + R * 0.5 + 6, T: T.stompWind - e.t, dmg: T.crack, at }));   // 站到裂縫中間
+      } else if (T.ai === 'lich') {
+        if (e.st === 'volley') for (let i = 0; i < T.bolts2; i++) fly(e, e.a + (i - (T.bolts2 - 1) / 2) * 0.28, T.bulletSpeed, 8 + R * 0.8 + 5, T.bolt2At - e.t, 9, T.dmg, at, { id: id + i, mk, bul: 1 });
       } else if (T.ai === 'spike') {
         const len = () => Math.min(T.rollLen, wallDist(e.x, e.y, e.a, T.rollLen)) / T.rollSpeed;
         if (e.st === 'claw') add({ k: 'f', id, mk, x: e.x, y: e.y, R: T.clawR + R + 8, a: e.a, half: T.clawArc / 2 + 0.1, turn: 0, T: T.clawWind - e.t, dmg: T.dmg, at });
@@ -99,7 +104,11 @@ function makeBots(G, opt = {}) {
         if (e.st === 'aim') hook(e, T.aimT - e.t, { id, mk, w: e.t >= T.aimT * 0.7 ? 1 : 0.35, los: 1 });
         else if (e.st === 'hook' && e.tx) hook({ x: e.tx, y: e.ty }, 0, { mk, at: -9, los: 1 });
         else if (e.st === 'slash') add({ k: 'f', id, mk, x: e.x, y: e.y, R: T.slashR + R + 8, a: e.a, half: T.swing / 2 + 0.1, turn: 0, T: T.slashWind - e.t, dmg: T.slash, at });
+        else if (e.st === 'sweep') add({ k: 'f', id, mk, x: e.x, y: e.y, R: T.sweepR + R + 8, a: e.a, half: HALF + 0.1, turn: 0, T: T.sweepWind - e.t, dmg: T.sweep, at });
+        else if (e.st === 'chain') add({ k: 'c', id, mk, x: e.x, y: e.y, R0: T.chainR[0] - 6, R: T.chainR[1] + R * 0.5 + 8, T: T.chainWind - e.t, dmg: T.chain, at });   // 只有外圈會痛：貼近或退遠
+        else if (e.st === 'stuck' || e.st === 'pull') add({ k: 'c', id: 'yank' + e.id + e.tx, mk, x: e.tx, y: e.ty, R: T.slamR + R * 0.5 + 8, T: (e.st === 'stuck' ? T.stuck - e.t : 0) + e.pullT - (e.st === 'pull' ? e.t : 0), dmg: T.slam, at: e.st === 'stuck' ? at : -9 });
       }
+      if (T.ai === 'brood' && e.st === 'spray') add({ k: 'c', id, mk, x: e.x, y: e.y, R: T.sprayR + R * 0.5 + 8, T: T.sprayWind - e.t, dmg: T.spray, at });
       if (T.ai === 'brood' && e.st === 'aim') for (let i = 0; i < T.spitN; i++) fly(e, e.a + (i - (T.spitN - 1) / 2) * T.spitGap, T.bulletSpeed, 7 + R * 0.8 + 5, T.spitWind - e.t, 9, T.spitDmg, at, { id: id + i, mk, w: e.t >= T.spitWind * 0.7 ? 1 : 0.35, bul: 1 });
       if ((T.ai === 'hook' || T.ai === 'brood') && e.st === 'move' && e.cd < 0.3) fly(e, 0, 0, body + 3, Math.max(0, e.cd), 1, T.dmg, -9, { w: 0.6 });   // 碰到就痛的精英
     }
@@ -160,7 +169,7 @@ function makeBots(G, opt = {}) {
       }
       if (th.T <= inv) continue;
       const i = Math.max(0, Math.min(NS - 1, Math.round(th.T / DS) - 1)), d = Math.hypot(px[i] - th.x, py[i] - th.y);
-      if (d >= th.R) continue;
+      if (d >= th.R || d < (th.R0 || 0)) continue;
       if (th.k === 'f' && Math.abs(angDiff(th.a, Math.atan2(py[i] - th.y, px[i] - th.x))) > th.half + th.turn * Math.max(0, th.T) && d > 30) continue;
       if (th.k === 'l') { const dx = px[i] - th.x, dy = py[i] - th.y; if (dx * Math.cos(th.a) + dy * Math.sin(th.a) < 0 || Math.abs(dy * Math.cos(th.a) - dx * Math.sin(th.a)) > th.half) continue; }   // 直線（蟲母長噴）
       hits.push([Math.max(0, th.T), th.dmg]);
@@ -234,6 +243,7 @@ function makeBots(G, opt = {}) {
       if ((far || n.seg) && !open(p, e, n)) v += 200;
       if (shielded(p, e, n)) v += 120;
       if (e.type === 'lich' && e.st === 'wind') v -= 300;
+      if (e.type === 'egg') { const m = W.enemies.find(o => o.id === e.from && !o.dead); if (m && m.rage && m.scr < 3) v -= 150; }   // 換兇的母蟲快要尖叫：先打破卵
       if (e.type === 'bell') v -= 150;   // 骨鈴祭司先打
       if (ball(p, e)) v += 250;
       if (e.id === b.tgt) v -= 40;
