@@ -3,11 +3,12 @@
 //   東西的樣子在 hut_art.js；說明框：靠北牆的放在自己腳下（不擋東西），其他的放在東西和自己的頭上面
 'use strict';
 
-// 每一難度多了什麼（門口寫的）
+// 每一難度多了什麼（門口、拉桿寫的）；第 3 級只有怪變強一大截
 const GRADE_TEXT = [
-  '', '精英房多帶一組小怪', `墓王一開場就有影子；蟲母、巨蟲血剩 ${pctT(META.grade.phase2)} 就進第二段`, `怪和王打人、血都 +${pctT(META.grade.foe - 1)}`,
+  '', '精英房多帶一組小怪', `墓王一開場就有影子；蟲母、巨蟲血剩 ${pctT(META.grade.phase2)} 就進第二段`, '',
   '往下一層、休息的回血減半', `精英房一次兩隻，血各 ${pctT(META.grade.twin)}（不帶小怪）`,
 ];
+const gradeLines = g => [GRADE_TEXT[g], `怪和王的血、打人 +${pctT(META.grade.foe[g] - 1)}`].filter(Boolean);
 // 沒解鎖的怎麼解鎖
 const unlockHow = id => (id === 'joint' ? '打完一局多人（輸贏都算）' : id === 'light' ? '通關一次' : `${CHARS[CHAR_IDS.find(c => CHAR_META[c].relic === id)].name}練到 ${META.at.unlock} 級`);
 const UP_TEXT = { hp: ['火爐', n => `最大血 +${pctT(META.up.hp.per * n)}`, n => `+${pctT(META.up.hp.per * n)}`], dmg: ['磨刀石', n => `傷害 +${pctT(META.up.dmg.per * n)}`, n => `+${pctT(META.up.dmg.per * n)}`], pot: ['水瓶架', n => `開局 ${CFG.RUN.potion.start + n} 瓶${n ? `，最多帶 ${CFG.RUN.potion.max + n} 瓶` : ''}`, n => `${CFG.RUN.potion.start + n} 瓶`] };   // 名字、現在、下一級
@@ -23,11 +24,11 @@ const HutUI = {
   info: {
     gate() {
       const H = Run.hut, n = W.players.filter(p => !p.gone).length;
-      return { name: '往下走', lines: [n > 1 ? `全隊站到門口就出發：${hutReady().length}／${n} 人` : H.grade ? '' : '站到門口就出發', H.grade ? `難度 ${H.grade}：${GRADE_TEXT[H.grade]}` : ''] };
+      return { name: '往下走', lines: [n > 1 ? `全隊站到門口就出發：${hutReady().length}／${n} 人` : H.grade ? '' : '站到門口就出發', ...(H.grade ? gradeLines(H.grade).map((t, i) => (i ? t : `難度 ${H.grade}：${t}`)) : [''])] };
     },
     lever() {
       const H = Run.hut; if (!H.top) return { name: '拉桿', lines: ['通關一次才拉得動'] };
-      return { name: H.grade ? `難度 ${H.grade}` : '普通難度', lines: [H.grade ? GRADE_TEXT[H.grade] : '照平常', H.grade ? { small: `魂 +${pctT(META.soulGrade * H.grade)}` } : ''], key: Net.isClient() ? [['', '房主才拉得動']] : [['E', H.grade < H.top ? '再解開一條' : '全部鎖回去']] };
+      return { name: H.grade ? `難度 ${H.grade}` : '普通難度', lines: [...(H.grade ? gradeLines(H.grade) : ['照平常']), H.grade ? { small: `魂 +${pctT(META.soulGrade * H.grade)}` } : ''], key: Net.isClient() ? [['', '房主才拉得動']] : [['E', H.grade < H.top ? '再解開一條' : '全部鎖回去']] };
     },
     mirror() { const ch = Lobby.myChar, lv = Save.lv(ch), nx = metaRows(ch).find(r => r[0] > lv); return { name: CHARS[ch].name, lv: `${lv} 級`, lines: [nx ? { sub: '下一級', s: nx[0] === META.at.unlock ? `解鎖遺物：${nx[2]}` : nx[2] } : ''], key: [['E', '換角色']] }; },
     dummy: () => ({ name: '木樁', lines: ['直接打打看'], key: Net.active() ? [['', '訓練場只有單人能進']] : [['E', '進訓練場']] }),
