@@ -36,6 +36,7 @@ await shot('影子_直衝_預兆', K('dash', 2), 'W.echo && W.echo.L[0].left < 0
 await shot('影子_處刑_打', K('doom', 2), 'TombView.shot && W.t - TombView.shot.t > 0.08'); await shot('影子_劍氣_預兆', K('wave', 2), 'W.echo && W.echo.L[0].left < 0.25');
 await shot('墓王_7第三段走路', K('graves', 3) + '; W.boss.m = null; W.tele = []; W.echo = null; __put(W.players[0], 330, 60)', 'b.x > roomMid(fightRoom()).x - 70'); await shot('墓王_8倒下', K('graves', 2) + '; bossDaze(W.boss, 1e9, 1, "c")', 'b.stun > 0 && BossDaze.fallT(b) > 0.7');
 await shot('墓王_9裂縫', K('graves', 2) + `; bossDaze(W.boss, 1e9, 1, 'c'); setTimeout(() => UniteFx.add({ k: 'mark', id: W.boss.id, slot: 1, t: 2 }), 200)`, 'b.stun > 0 && BossDaze.fallT(b) > 0.7');
+await shot('墓王_10破洞', K('graves', 2) + `; bossDaze(W.boss, 1e9, 1, 'c'); W.boss.stun = 3; window.__u = 0; setTimeout(() => { UniteFx.add({ k: 'unite', id: W.boss.id, x: W.boss.x, y: W.boss.y, a: 1, b: 1, ca: 'R', cb: 'B', v: 900 }); window.__u = W.t; }, 500)`, 'window.__u && W.t - window.__u > 1.1');
 const G = (st, o = '{}') => `__gen('${st}', ${o})`, NEAR = [-20, -30, 520, 360];
 await shot('將軍_1站著', G(''), 'g', NEAR);
 await shot('將軍_2三連斬_預兆', G('cut', '{ n: 0 }'), 'g.t > 0.4', NEAR); await shot('將軍_2三連斬_打', G('cut', '{ n: 0 }'), 'g.n === 1 && g.t > 0.07', NEAR); await shot('將軍_2第三下_預兆', G('cut', '{ n: 2 }'), 'g.t > 0.6', NEAR); await shot('將軍_2第三下_打', G('cut', '{ n: 2 }'), 'g.st === "pant" && g.t > 0.08', NEAR);
