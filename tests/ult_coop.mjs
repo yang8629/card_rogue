@@ -37,7 +37,7 @@ if (at) await mate.mouse.move(at[0], at[1]); else await mate.mouse.move(1000, 40
 await wait(100); await mate.keyboard.press('r'); await wait(150); const mid = await mate.evaluate(() => { const p = playerBySlot(2); return [p.act && p.act.kind, p.dInv > 0]; }); check(mid[0] === 'ult' && mid[1], '隊友按 R：馬上舉劍、無敵 ' + mid);
 await wait(1400); const lost = await host.evaluate(() => Math.round(F.maxhp - F.hp)); const cut = await host.evaluate(() => Math.round(100 * CHARS.great.ult.k)); check(lost === cut, '房主算到隊友的斷墓 ' + lost); check(await mate.evaluate(() => playerBySlot(2).ult === 0) && await host.evaluate(() => playerBySlot(2).ult === 0 && W.stats[2].ult.n === 1), '兩邊都歸零、只放一次');
 // 房主插盾：隊友站在圈裡不受傷
-await host.evaluate(() => { Object.assign(playerBySlot(1), { ult: 12, ultX: 100 }); }); await host.keyboard.press('r'); await wait(600);
+await host.evaluate(() => { Object.assign(playerBySlot(1), { ult: CHARS.guard.ult.need, ultX: 100 }); }); await host.keyboard.press('r'); await wait(600);
 const hp = await host.evaluate(() => { const q = playerBySlot(2), h = q.hp; q.inv = q.dInv = 0; hurtPlayer(q, 20, F); return [h, q.hp, playerBySlot(1).wall && playerBySlot(1).wall.n]; }); check(hp[0] === hp[1] && hp[2] === 1, '插盾：隊友站在圈裡不受傷 ' + hp);
 check(await mate.evaluate(() => !!playerBySlot(1).wall), '隊友那台看得到盾還插著'); await wait(3200); check(await host.evaluate(() => Math.round(F.maxhp - F.hp)) === cut + 175 && await mate.evaluate(() => !playerBySlot(1).wall), '結束炸一圈 1.75 倍、盾收掉');
 // 定格：多人不停任何人。隊友一直走，房主放大招（盾炸開＝定格那一刻）前後各走 0.6 秒，走的距離一樣；隊友那台的怪定住再補回
