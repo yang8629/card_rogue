@@ -231,6 +231,8 @@ const Fx = {
       case 'eboom': if (EliteFx.on(ev)) break; if (ev.by === 'bomber') { this.shake = Math.max(this.shake, 5); break; } this.ring(ev.x, ev.y, 10, ev.r, 0.35, '#ff3b5c', 6); this.burst(ev.x, ev.y, 18, '#ff6a3d', ev.r * 2.5, 0.5, 5); this.shake = Math.max(this.shake, 5); break;
       case 'echain': case 'espray': case 'equake': case 'scream': EliteFx.on(ev); break;   // 精英新招（js/elite_fx.js）
       case 'blink': this.burst(ev.x, ev.y, 18, '#c08cff', 240, 0.45, 5); break;
+      case 'echohit': this.burst(ev.x, ev.y, 14, '#6a78b8', 200, 0.35, 4); break;
+      case 'bite': case 'lunge': case 'gaze': this.shake = Math.max(this.shake, 4); this.burst(ev.x, ev.y, 14, '#e0344c', 220, 0.3, 4); break;
       case 'crush': TombFx.crush(ev); break;
       case 'soulout': case 'raise': this.burst(ev.x, ev.y, 12, '#a878e8', 160, 0.4, 4); this.ring(ev.x, ev.y, 6, 34, 0.3, '#a878e8', 4); break;
       case 'smash': { const o = terrain().obs[ev.rm] && terrain().obs[ev.rm][ev.i]; if (o) this.smash(o); break; }
@@ -850,6 +852,7 @@ const ELITE_TELE = {
 };
 function drawBossTelegraph(ctx, b) {
   const m = b.m, v = R.ease.get('b' + b.id) || b;
+  if (b.kind === 'king') return void TombFx.king(ctx, b);
   if (!m) return;
   if (m.id === 'sweep' && m.st === 'wind') {
     const k = clamp(m.t / 0.8, 0, 1);

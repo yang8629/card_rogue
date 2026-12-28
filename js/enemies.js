@@ -27,7 +27,7 @@ const ENEMIES = {
   // 刺甲蟲：揮鐮刀腳；curlIn 秒內扣掉 curlPart×最大血就縮成刺球（傷害 ×curlMul、打牠會被刺 thorn，一次縮起來每個人最多被刺 thornMax 下），縮著瞄一下就滾過去，張開時射一圈刺、喘 rec 秒（破綻），張開後 curlCd 秒內不再縮
   spike: { name: '刺甲蟲', elite: 1, cost: 18, hp: 620, r: 24, speed: 90, dmg: 16, ai: 'spike', every: 1, clawWind: 0.5, clawR: 80, clawArc: 125 * Math.PI / 180, swipe: 0.35, curlIn: 1.5, curlPart: 0.05, curlCd: 4, wind: 0.2, curlMul: 0.2, thorn: 6, thornMax: 3, aimT: 0.8, lock: 0.75, rollLen: 500, rollSpeed: 640, roll: 20, quills: 8, quillDmg: 8, bulletSpeed: 300, rec: 1.5, gap: 1 },
   // 第 3 層（行動在 tomb_foes.js）
-  // 拖鏈屍：兩隻一對、中間一條鐵鏈。站到人的兩邊（離鏈子中間 side、鏈子在人前面 back），鏈子變紅 wind 秒，一起往人那邊拖 drag；死一隻，剩的那隻發狂追著打（mad…）
+  // 拖鏈屍：兩隻一對、中間一條鐵鏈。站到人的同一側（鏈子橫在中間：兩隻各離鏈子中間 side，鏈子離人 back），鏈子變紅 wind 秒，一起往人那邊掃 drag（dragT 秒）；死一隻，剩的那隻發狂追著打（mad…）
   chained: { name: '拖鏈屍', hp: 60, r: 14, speed: 100, dmg: 14, ai: 'chained', side: 110, back: 80, wind: 0.7, drag: 160, dragT: 0.4, chainW: 6, rec: 0.5, rest: 1.4, mad: 8, madSpeed: 160, madEvery: 0.9 },
   // 提燈人：自己不打人。牠活著時 soulR 內死掉的怪留一團魂火 soulLife 秒，牠對最近的一團唸 chant 秒，那隻就站起來（血 half）；踩在魂火上 stamp 秒踩熄
   lamp: { name: '提燈人', hp: 55, r: 13, speed: 95, dmg: 0, ai: 'lamp', keep: 280, soulR: 400, soulLife: 5, fireR: 22, stamp: 0.6, chant: 2, half: 0.5, rest: 1 },

@@ -33,6 +33,7 @@ const G0 = loadGame(); const finSet = G => { if (args.finhp) G.CFG.WAVES.hp = +a
 const CURL = [];   // 刺甲蟲每次縮起來：n 反彈幾下、by 哪種東西彈的、go 縮著時又出手幾次、old 縮著時還沒再出手就彈的（縮之前就按下的招）
 const EL = []; let elNow = null;   // EL：每場打精英 {角色, 哪隻, 第幾層, 贏了沒, 進場剩幾 %, 左鍵排幾招, 有色幾張（含備用）, 強化幾張, h 每一招扣多少血, 倒在誰, 倒在哪一招}
 const EL_MV = { 'lich/7': '骨彈', 'bones/7': '骷髏兵咬', 'butcher/12': '碰到', 'butcher/24': '大砍', 'mite/6': '屍蟲咬', 'brood/14': '碰到', 'brood/9': '吐酸', 'brood/11': '噴酸', 'brood/4': '地上的酸', 'butcher/18': '掃刀／鉤空砸地', 'butcher/16': '甩鏈', 'lich/14': '留火', 'lich/12': '追火', 'horn/16': '甩角／跺地', 'horn/14': '落石', 'horn/22': '衝撞', 'spike/16': '鐮刀腳', 'spike/20': '滾', 'spike/8': '射刺', 'spike/6': '反彈' };
+const EL_ST = { 'general/cut': '三連斬', 'general/flail': '亂揮', 'general/thrust': '突刺', 'general/toss': '擲頭', 'general/blind': '擲頭', 'skull/gaze': '頭瞪人', 'general/move': '飄著的頭瞪人', 'general/pant': '飄著的頭瞪人', 'casket/suck': '咬', 'casket/hang': '壓人', 'casket/roll': '橫滾' };   // 傷害一樣的招多：看牠正在做什麼
 const BF = [], PRY = [0, 0, 0, 0], CG = [];   // BF：每場王 {名字, 幾秒, 全隊掉血, 贏了沒}；PRY：撬王幾次、傷害、撬精英（和有甲的）幾次、傷害；CG：每人每局有色牌怎麼來的（數「第幾間」用沒去過的房間，走回頭路不算）
 for (const c of TEAM) if (!G0.CHARS[c]) throw new Error(`--team 沒有這個角色：${c}（有 ${Object.keys(G0.CHARS).join(',')}）`);
 // 一招的統計：每間打架的房打完幾輪、紅的層數進房後幾秒疊滿、黃一組打出最大的數字
@@ -59,6 +60,7 @@ const PB = { bossArm: {}, bossRaw: {}, armSrc: {}, block: {}, dmgSrc: {}, roarGa
 const stackAt = () => { const m = (new Error().stack || '').split('\n').map(l => l.match(/\b(sim|floor|cards|relics|enemies|boss)\.js:(\d+)/)).find(Boolean); return m ? `${m[1]}.js:${m[2]}` : '?'; };
 const ARM_LINE = {}, INV_LINE = {}, HIT_LINE = {};   // 開局時照原始碼找：哪一行是哪種護甲／閃身無敵／傷害（行號會變，用內容認）
 const KEY_MOD = { '!': '收尾', '%': '架勢反擊', '^': '先手', '*': '重箭' };
+const FLP = [[0, 0], [0, 0], [0, 0]];   // 每層 [走到幾局, 過了幾局]
 const DIED = [], LOSS = {}, HURT = {}, ARMOR = {}, RALLY = {}, BOSSMV = {}, BUR = [];   // BUR：巨蟲鑽地打中的每一次 [圈出現時離圈心, 打中時離圈心, 那時衝刺還在冷卻嗎]   // BOSSMV[王][招] 全隊被打掉的血   // HURT[角色][怪] 扣的血；ARMOR[角色] 護甲吃掉的；RALLY[給的人角色] = { given, used }
 const GROW = {}, growAt = {};   // --growth：GROW[角色][第幾次升級] = [整副牌每秒傷害…]（0＝開局）；growAt[slot]＝這局升級幾次了
 const SMASH = { boss: [], elite: [] }, smashNow = { boss: {}, elite: {} };   // 每間王房／精英房碎掉幾個障礙物（層 → 個數）
@@ -104,14 +106,14 @@ for (let g = 0; g < N; g++) {
     const who = src ? (src.kind && G.BOSSES[src.kind] ? 'boss:' + src.kind : src.type || '其他') : by || '其他(紅圈等)';
     if (src && src.kind && G.BOSSES[src.kind]) {   // 王每一招各打多少：蟲母照傳進來的傷害分（一樣痛的幾招再看正在出哪招）
       const raw = G.vm('globalThis').__hurtRaw, mid = src.m && src.m.id, BK = G.BOSSES[src.kind];
-      const mv = raw === BK.touch ? '碰到' : src.kind === 'mother' ? ({ [G.vm('bossHit("shot")')]: '酸液扇', [G.vm('bossHit("rain")')]: '酸雨' }[raw] || ({ pounce: '撲擊', sweep: '橫掃', charge: '連續衝撞', jet: '長噴' }[mid]) || `撲擊(落地時已換招)`) : (mid || '?') + '/' + raw;
+      const mv = raw === BK.touch ? '碰到' : src.kind === 'king' ? ({ slash: '三段斬', dash: '直衝', graves: '落碑', wave: '劍氣', doom: '處刑' }[src.hitBy] || src.hitBy || '?') : src.kind === 'mother' ? ({ [G.vm('bossHit("shot")')]: '酸液扇', [G.vm('bossHit("rain")')]: '酸雨' }[raw] || ({ pounce: '撲擊', sweep: '橫掃', charge: '連續衝撞', jet: '長噴' }[mid]) || `撲擊(落地時已換招)`) : (mid || '?') + '/' + raw;
       const K = BOSSMV[BK.name] = BOSSMV[BK.name] || {}; K[mv] = (K[mv] || 0) + Math.max(0, hp0 - p.hp);
       if (PROBE) { const A = PB.bossArm[BK.name] = PB.bossArm[BK.name] || {}, R = PB.bossRaw[BK.name] = PB.bossRaw[BK.name] || {}; A[mv] = (A[mv] || 0) + Math.max(0, arm0 - p.armor); R[mv] = (R[mv] || 0) + raw; }
       if (src.kind === 'worm' && raw === G.vm('bossHit("big")')) { const c = W.tele.filter(x => x.r === 115).sort((u, v) => Math.hypot(u.x - p.x, u.y - p.y) - Math.hypot(v.x - p.x, v.y - p.y))[0];
         if (c && c.t >= c.dur - 0.05) BUR.push([TELE0[c.id] && TELE0[c.id][p.slot], Math.round(Math.hypot(c.x - p.x, c.y - p.y)), p.dashCd > 0 ? 1 : 0]); }
     }
     if (src && src.kind && G.BOSSES[src.kind]) { const mm = src.m || MV.cur; if (mm) (mm.__hit = mm.__hit || {})[p.slot] = 1; }   // 紅圈炸開時王可能已經換招：算給最近出的那招
-    if (elNow) { const k0 = (by || (src && src.type) || '?') + '/' + G.vm('globalThis').__hurtRaw, ball = k0.startsWith('brood/') && W.tele.some(c => c.look === 'ball' && c.t >= c.dur && Math.hypot(c.x - p.x, c.y - p.y) < c.r + p.r), k = ball ? '酸球' : EL_MV[k0] || k0; elNow.h[k] = (elNow.h[k] || 0) + Math.max(0, hp0 - p.hp); if (p.down) elNow.last = k; }
+    if (elNow) { const k0 = (by || (src && src.type) || '?') + '/' + G.vm('globalThis').__hurtRaw, ball = k0.startsWith('brood/') && W.tele.some(c => c.look === 'ball' && c.t >= c.dur && Math.hypot(c.x - p.x, c.y - p.y) < c.r + p.r), k = ball ? '酸球' : (src && EL_ST[src.type + '/' + src.st]) || EL_MV[k0] || k0; elNow.h[k] = (elNow.h[k] || 0) + Math.max(0, hp0 - p.hp); if (p.down) elNow.last = k; }
     const H = HURT[p.char] = HURT[p.char] || {}; H[who] = (H[who] || 0) + Math.max(0, hp0 - p.hp);
     ARMOR[p.char] = (ARMOR[p.char] || 0) + Math.max(0, arm0 - p.armor);
   };
@@ -134,7 +136,7 @@ for (let g = 0; g < N; g++) {
       if (out && st) { const v = st.dmg - d0; if (lich && !W.boss) __lh[(slot === 1 ? tp === 'lich' ? 0 : tp === 'bones' ? 1 : 2 : 2) + (Run.floor > 0 ? 3 : 0)] += v; if (rm) (__rd[slot] = __rd[slot] || [0, 0])[W.boss ? 1 : 0] += v; if (rm || on || daze) __x.by[rm ? 0 : on ? 1 : 2] += v; if (arrow && !rm) __x.roll += v; }
       return r; }; }`);
   G.vm(`var __dz = []; { const o = bossDaze; bossDaze = function (e, v, slot, src) { if (e !== W.boss) return; let R = __dz.find(x => x.b === e); if (!R) return o(e, v, slot, src); const s0 = e.stun, d0 = e.dz, m0 = e.dzMax; o(e, v, slot, src); if (e.dzMax !== m0) { R.down.push(W.t - R.t0); R.uni.push(e.uni); } if (e.dz !== d0 || e.dzMax !== m0) R[src] += v; }; }
-    { const o = spawnBoss; spawnBoss = function (k) { o(k); __dz.push({ b: W.boss, kind: W.boss.kind, t0: W.t, down: [], uni: [], hp: W.boss.maxhp, c: 0, f: 0, r: 0 }); }; }`);   // 王的暈條：每場倒幾次、第一次幾秒、從牌／收尾／右鍵漲多少
+    { const o = spawnBoss; spawnBoss = function (k) { o(k); __dz.push({ b: W.boss, kind: W.boss.kind, t0: W.t, down: [], uni: [], hp: W.boss.maxhp, c: 0, f: 0, r: 0, s: 0 }); }; }`);   // 王的暈條：每場倒幾次、第一次幾秒、從牌／收尾／右鍵漲多少
   G.vm('globalThis').__wd = (k, v) => { if (elNow) elNow.d[k] = (elNow.d[k] || 0) + v; };
   G.vm(`{ const o = wearDown; wearDown = (e, ...a) => { const h0 = Math.max(0, e.hp) + (e.armor || 0), r = o(e, ...a); __wd(e.type, h0 - Math.max(0, e.hp) - (e.armor || 0)); return r; }; }`);   // 精英房：全隊真的扣掉的血（含甲、毒）落在誰身上
   G.vm(`{ const o = kinHurt; kinHurt = e => { const m = e.from && enemyById(e.from), t0 = m && m.type === 'lich' && !m.dead ? m.hp + (m.armor || 0) : null; o(e); if (t0 != null && W.__liL) { W.__liL.kin++; W.__liL.kinV += t0 - Math.max(0, m.hp) - (m.armor || 0); } }; }`);   // 骷髏兵被打死幾隻、扣掉屍巫多少
@@ -274,6 +276,7 @@ for (let g = 0; g < N; g++) {
   fightAll.push(...Object.values(fightT)); for (const k in fightT) delete fightT[k];
   EC.lv.push(Run.lv); for (const r of Run.rooms) if (r.prize) EC.prize[r.prize] = (EC.prize[r.prize] || 0) + 1;
   times.push(t); routes.push(route); levels.push(`Lv${Run.lv + 1}`); deckN.push(Run.decks[1].length);
+  { const f = W.result && W.result.win ? 3 : Run.floor; for (let k = 0; k <= Math.min(2, f); k++) { FLP[k][0]++; if (f > k) FLP[k][1]++; } }
   ends.push(W.result ? `${W.result.floor + 1}層` : '超時');
   for (const p of W.players) {
     dpsAdd(p.char, 'end', G.vm('deckLap')(p.slot).dps);
@@ -372,6 +375,7 @@ if (!BUILD) { const fs = require('fs'), path = require('path'), F = path.join(__
   Object.assign(o, deckJson); fs.mkdirSync(path.dirname(F), { recursive: true }); fs.writeFileSync(F, JSON.stringify(o)); }
 console.log('翻到幾次（全部局加起來）：' + Object.entries(played).sort((a, b) => b[1] - a[1]).map(([id, n]) => `${G0.CARDS[id].name} ${n}`).join('、'));
 console.log('死在哪（每局，進房剩幾 %＝全隊平均）：' + (DIED.join('；') || '沒輸'));
+console.log('每層過關（打贏／走到）：' + FLP.map(([a, b], i) => `第 ${i + 1} 層 ${b}/${a}（${Math.round(100 * b / Math.max(1, a))}%）`).join('、'));
 console.log('輸在哪：' + (Object.entries(LOSS).map(([k, n]) => `${k} ${n}`).join('、') || '沒輸'));
 for (const ch of Object.keys(HURT)) { const H = HURT[ch], tot = Object.values(H).reduce((a, b) => a + b, 0); console.log(`受傷照怪分（${ch}，每局）：` + Object.entries(H).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${(G0.ENEMIES[k] && G0.ENEMIES[k].name) || (k.startsWith('boss:') ? G0.BOSSES[k.slice(5)].name : k)} ${(v / N).toFixed(0)}（${Math.round(100 * v / tot)}%）`).join('、') + `｜護甲擋掉 ${((ARMOR[ch] || 0) / N).toFixed(0)}`); }
 for (const [bn, K] of Object.entries(BOSSMV)) { const tot = Object.values(K).reduce((a, b) => a + b, 0); console.log(`${bn}每一招（全隊，每局）：` + Object.entries(K).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(v / N).toFixed(0)}（${Math.round(100 * v / tot)}%）`).join('、')); }

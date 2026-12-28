@@ -96,7 +96,7 @@ const ROOM_STEPS = {
       if (!W.boss || W.boss.hp > 0 || isLastFloor()) return false;
       for (const e of W.enemies) e.dead = true;
       emitFx({ k: 'bossdie', x: Math.round(W.boss.x), y: Math.round(W.boss.y), mid: 1, kind: W.boss.kind });
-      W.boss = null;
+      W.boss = null; W.moons = []; W.echo = null;
       return true;
     },
   },
@@ -227,7 +227,7 @@ function enterRoom(p, id, from, walked) {
 // 這間開始走流程：打架用的世界清乾淨
 function beginFlow(room) {
   W.room = room.id; room.step = room.step || 0;
-  Object.assign(W, { eb: [], lobs: [], jobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], acids: [], souls: [], pending: [], enemies: [], boss: null, stepOn: false, stepT: 0 });
+  Object.assign(W, { eb: [], lobs: [], jobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], acids: [], souls: [], moons: [], echo: null, pending: [], enemies: [], boss: null, stepOn: false, stepT: 0 });
 }
 // 每幀（房主）：每個人的走門倒數、正在打的那間的流程
 function updateRoom(dt) {

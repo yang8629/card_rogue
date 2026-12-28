@@ -113,6 +113,7 @@ function makeBots(G, opt = {}) {
       warns(e, e.id, now, mk, fly, add);
       if ((T.ai === 'hook' || T.ai === 'brood') && e.st === 'move' && e.cd < 0.3) fly(e, 0, 0, body + 3, Math.max(0, e.cd), 1, T.dmg, -9, { w: 0.6 });   // 碰到就痛的精英
     }
+    if (W.boss && W.boss.kind === 'king') { warns(W.boss, 'echo', now, null, fly, add, G.vm('echoWarn')()); warns(W.boss, 'moon', now, null, fly, add, W.moons.map(G.vm('moonShape'))); warns(W.boss, 'king', now, null, fly, add); }
     const b = W.boss;
     if (b && b.hp > 0 && !b.under && !(b.stun > 0)) {
       const B = BOSSES[b.kind], m = b.m, big = G.vm('bossHit("big")');
@@ -129,9 +130,9 @@ function makeBots(G, opt = {}) {
   }
   // 第 3 層的怪、墓王：會打到哪直接看規則寫的形狀（tomb_foes.js 的 warnOf）
   const warnOf = G.vm('warnOf');
-  function warns(e, key, now, mk, fly, add) {
+  function warns(e, key, now, mk, fly, add, L = warnOf(e)) {
     const R = CFG.PLAYER.r;
-    warnOf(e).forEach((s, i) => {
+    L.forEach((s, i) => {
       const at = s.left > 0 ? now - (s.dur - s.left) : -9, id = 'w' + key + ':' + i + ':' + at.toFixed(1), o = { id, mk: at < 0 ? mk : mk || windOf(e, at), x: s.x, y: s.y, T: Math.max(0, s.left), dmg: s.dmg * (s.soft ? 0.35 : 1), at };
       if (s.k === 'c') add(Object.assign(o, { k: 'c', R: s.r + R * 0.5 + (e.st === 'suck' || e.st === 'open' ? 60 : 8) }));   // 吸人：多走遠一點，才不會被拉回圈裡
       else if (s.k === 'f') add(Object.assign(o, { k: 'f', R: s.r + R + 8, a: s.a, half: s.arc / 2 + 0.1, turn: 0 }));

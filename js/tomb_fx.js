@@ -23,6 +23,12 @@ const TombFx = {
     if (e.type === 'spear' && (e.st === 'throw' || e.st === 'back')) { const a = e.st === 'throw' ? e.a : Math.atan2(e.y - e.ty, e.x - e.tx); this.line(ctx, { x: e.tx, y: e.ty }, { x: e.tx - Math.cos(a) * 34, y: e.ty - Math.sin(a) * 34 }, '#e8dcc0', 12); }
   },
   line(ctx, a, b, c, up) { const h = up / CFG.VIEW.tilt; ctx.lineWidth = 4 / CFG.VIEW.worldPx; ctx.strokeStyle = INK; for (const w of [6, 3]) { ctx.lineWidth = w / CFG.VIEW.worldPx; ctx.beginPath(); ctx.moveTo(a.x, a.y - h); ctx.lineTo(b.x, b.y - h); ctx.stroke(); ctx.strokeStyle = c; } },
+  // 墓王：這招的預兆＋影子（先畫一個暗藍的人形圈）＋月牙
+  king(ctx, b) {
+    if (!(b.stun > 0)) this.warn(ctx, WARN.boss(b)); this.warn(ctx, echoWarn());
+    if (W.echo && W.echo.L[0]) { const q = W.echo.L[0]; ctx.globalAlpha = 0.6; ctx.fillStyle = '#20264a'; ctx.beginPath(); ctx.ellipse(q.x, q.y - 60, 30, 74, 0, 0, 7); ctx.fill(); ctx.strokeStyle = '#8fa0f0'; ctx.lineWidth = 3 / CFG.VIEW.worldPx; ctx.stroke(); ctx.globalAlpha = 1; }
+    for (const o of W.moons || []) { ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.a); ctx.strokeStyle = '#ff3c5a'; ctx.lineWidth = 10; ctx.beginPath(); ctx.arc(-o.half * 0.8, 0, o.half * 1.28, -0.88, 0.88); ctx.stroke(); ctx.strokeStyle = '#ffd8dc'; ctx.lineWidth = 4; ctx.stroke(); ctx.restore(); }
+  },
   // 魂火：剩越少越小，踩著的時候一圈往內縮
   souls(ctx) {
     for (const s of W.souls || []) { const T = ENEMIES.lamp; pxRing(ctx, s.x, s.y, T.fireR, 0.7, 'lich', 2, s.id, { k: 'so' + s.id }); efxFlame(ctx, s.x, s.y, 14, 12 + 16 * (1 - s.t / s.life), s.id); if (s.step > 0) pxRing(ctx, s.x, s.y, T.fireR * (1 - s.step / T.stamp) + 4, 1, 'ash', 3, s.id, { k: 'sp' + s.id }); }

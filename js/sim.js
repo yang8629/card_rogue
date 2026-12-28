@@ -6,7 +6,7 @@
 
 const W = {
   mode: 'idle',      // 'fight'（在房間裡，打仗或整理）| 'end'
-  t: 0, players: [], enemies: [], boss: null, eb: [], lobs: [], jobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], acids: [], souls: [], packAt: {},
+  t: 0, players: [], enemies: [], boss: null, eb: [], lobs: [], jobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], acids: [], souls: [], moons: [], echo: null, packAt: {},
   waveT: 0, started: false, pending: [], hpMul: 1, mobMul: 1, nextId: 1, stats: {}, result: null,
   dummies: [],       // 練習木樁（起點房間；不在 enemies：不鎖門、不給經驗、電腦玩家不理）
   room: null,        // 正在打架（走流程）的房間；同時只有一間。怪、子彈、預兆都屬於這間
@@ -23,7 +23,7 @@ const A = CFG.ARENA, S = CFG.STATUS;
 
 function worldStart(roster, train) {   // train：訓練場（train.js），不蓋一層地圖
   const n = roster.length;
-  Object.assign(W, { mode: 'fight', t: 0, enemies: [], boss: null, eb: [], lobs: [], jobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], acids: [], souls: [], nextId: 1, result: null, hpMul: byCount(CFG.HP_N, n), mobMul: byCount(CFG.HP_MOB, n), pending: [], room: null, stepOn: false, stepT: 0 });
+  Object.assign(W, { mode: 'fight', t: 0, enemies: [], boss: null, eb: [], lobs: [], jobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], acids: [], souls: [], moons: [], echo: null, nextId: 1, result: null, hpMul: byCount(CFG.HP_N, n), mobMul: byCount(CFG.HP_MOB, n), pending: [], room: null, stepOn: false, stepT: 0 });
   W.players = roster.map((r, i) => {
     const ch = CHARS[r.char] ? r.char : 'blade', C = CHARS[ch];
     return {
@@ -1402,6 +1402,7 @@ function worldUpdate(dt) {
   updateDummies(dt);
   runJobs(dt);
   if (W.boss && W.boss.hp > 0) { if (W.boss.held) holdStep(W.boss, dt); if (W.boss.stun > 0) W.boss.stun = Math.max(0, W.boss.stun - dt); else updateBoss(dt); }
+  updateEcho(dt); updateMoons(dt);
   W.enemies = W.enemies.filter(e => !e.dead);
   updateLobs(dt);
   updateZones(dt);
@@ -1602,12 +1603,14 @@ function updateTele(dt) {
       e.hp = 0; checkDeath(e, 1);
       for (const o of allEnemies()) if (o !== e && Math.hypot(o.x - c.x, o.y - c.y) < c.r + o.r) hitEnemy(o, ENEMIES.bomber.friendly, 0, { ignoreShield: 1 });
     }
+    if (c.stone) W.stones.push(Object.assign({ id: nid(), slot: 0, rm: W.room, x: c.x, y: c.y, t: 0 }, c.stone));   // 墓王的落碑
+    if (c.mv && W.boss) W.boss.hitBy = c.mv;
     const src = c.src ? enemyById(c.src) : W.boss, by = c.by || foeKind(src);
     emitFx({ k: 'eboom', x: Math.round(c.x), y: Math.round(c.y), r: c.r, by, look: c.look });
     if (c.acid) W.acids.push(Object.assign({ id: nid(), x: c.x, y: c.y, t: 0, src: c.src, by }, c.acid));
     for (const p of W.players) if (p.room === W.room && Math.hypot(p.x - c.x, p.y - c.y) < c.r + p.r * 0.5) { if (hurtPlayer(p, c.dmg, src, by) && c.kb) pushPlayer(p, c.x, c.y, c.kb); }
   }
-  W.tele = W.tele.filter(c => !c.done);
+  W.tele = W.tele.filter(c => !c.done); if (W.boss) W.boss.hitBy = '';
 }
 
 function updateRevive(dt) {

@@ -243,9 +243,10 @@ function updateBoss(dt) {
   const ph = b.hp / b.maxhp < B.phase3 ? 3 : b.hp / b.maxhp < B.phase2 ? 2 : 1;
   if (ph > b.phase) { b.phase = ph; emitFx({ k: 'phase', n: ph }); }
   const t = enemyTarget(b);
+  if (!t && B.needT) return;
   if (t && !b.m) b.a = angTo(b, t);
   // 撞到玩家（鑽在地下時不會）
-  if (!b.under) for (const p of fighters()) if (dist(p, b) < b.r + p.r) { if (hurtPlayer(p, B.touch, b)) pushPlayer(p, b.x, b.y, 380); }
+  if (!b.under && !(b.kind === 'king' && b.m && b.m.st === 'air')) for (const p of fighters()) if (dist(p, b) < b.r + p.r) { if (hurtPlayer(p, B.touch, b)) pushPlayer(p, b.x, b.y, 380); }
   if (b.m) {
     const m = b.m, V = B.moves[m.id], link = b.phase >= 3 && !m.linked && t; m.t += dt;
     if (m.pant ? m.t >= V.pant : V.update(b, m, t, dt)) {
