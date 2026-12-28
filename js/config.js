@@ -79,7 +79,7 @@ const CFG = {
   // 場外成長（meta.js）：cost 變強一級幾魂；up 每種最多幾級、每級加多少；xp 角色一級幾經驗、maxLv 最高幾級；at 第幾級給什麼（relic 開局帶一個遺物…）；
   //   soul 打完一間拿多少魂（王照第幾層）、soulGrade 每一級數多幾成；grades 最高第幾級數；grade 各級數的數字：phase2 蟲母巨蟲剩幾成血進第二段、foe 第幾級怪和王的血、打人乘多少（第 0 級 ×1）、heal 回血乘多少、twin 精英兩隻時各幾成血
   META: { cost: 100, up: { hp: { max: 3, per: 0.1 }, dmg: { max: 3, per: 0.08 }, pot: { max: 1 } }, xp: 80, maxLv: 9, at: { pick4: 2, unlock: 3, start2: 4, reroll: 5, up: 6, boost: 7, relic: 8, reroll2: 9 },
-    soul: { fight: 3, elite: 8, boss: [20, 25, 40] }, soulGrade: 0.25, grades: 5, grade: { phase2: 0.65, foe: [1, 1.1, 1.2, 1.4, 1.5, 1.7], heal: 0.5, twin: 0.6 } },
+    soul: { fight: 3, elite: 8, boss: [20, 25, 40] }, soulGrade: 0.25, grades: 5, grade: { phase2: 0.65, foe: [1, 1.15, 1.25, 1.4, 1.45, 1.5], heal: 0.5, twin: 0.6 } },
   // 角色倍率（chars.js charDmg）：dmg 左鍵牌的傷害、毒的層數、引爆每層的傷害（右鍵其他的傷害看 BOOST.rmbMul）；col 那個顏色的牌再乘多少（傷害、毒）；沒寫的 ×1。血量只寫在 chars.js
   CHAR: { blade: { dmg: 1.35, col: { R: 1.2, B: 1.32 } }, great: { dmg: 0.97, col: { R: 1.2, B: 1.5, Y: 0.9 } }, alch: { dmg: 0.66 }, guard: { dmg: 0.73, col: { R: 1.2, B: 0.7 } }, gunner: { dmg: 1.26, col: { R: 0.7, B: 1.15, Y: 1.35 } }, medic: { dmg: 0.82, col: { R: 1.15, B: 0.82, Y: 1.25 } }, digger: { col: { R: 1.15, B: 1.38, Y: 1.6 } } },
   // 連擊（特性）：chainMax 最多存幾層、chainDmg 用掉時每層加幾點傷害
