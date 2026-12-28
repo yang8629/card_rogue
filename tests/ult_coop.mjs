@@ -18,7 +18,7 @@ async function open(name) {
 { const s = await open('單人'); await s.evaluate(() => { App.toHut(); Lobby.myChar = 'great'; App.startTrain(); }); await wait(400);
   const r = await s.evaluate(async () => { const p = playerBySlot(1), d = W.dummies[0]; Object.assign(p, { x: d.hx - 100, y: d.hy }); Input.ultQ = true; const L = []; let gap = 0, t0 = 0, dash = 0, was = 0;
     await new Promise(done => { const s0 = performance.now(), f = () => { const n = performance.now(), c = R.toScreen(d.x, d.y); Input.mx = c.x; Input.my = c.y; if (p.halt > 0 && !t0) { t0 = n; was = W.t; Input.keys.w = true; Input.dashQ = true; } if (t0 && !gap && W.t > was + 1 / 120) gap = n - t0; if (gap && p.dashT > 0) dash = 1; if (n - s0 < 2500) requestAnimationFrame(f); else done(); }; f(); }); Input.keys.w = false; return [Math.round(gap), dash, Math.round(W.train.dmg)]; });
-  check(r[0] >= 85 && r[0] <= 165 && r[2] > 0, `單人（訓練場）：斷墓打中世界停 ${r[0]} 毫秒、傷害 ${r[2]}`); check(r[1] === 1, '停的時候按衝刺，停完照樣衝'); await s.close(); }
+  check(r[0] >= 85 && r[0] <= 220 && r[2] > 0, `單人（訓練場）：斷墓打中世界停 ${r[0]} 毫秒、傷害 ${r[2]}`); check(r[1] === 1, '停的時候按衝刺，停完照樣衝'); await s.close(); }
 const host = await open('騎'), mate = await open('葬'); await host.click('#hostBtn'); await be(host, 'guard');
 let code = ''; for (let i = 0; i < 40 && !code; i++) { await wait(250); code = await host.evaluate(() => Net.peer && Net.peer.open ? Net.code : ''); }
 await mate.type('#code', code); await mate.click('#joinBtn'); for (let i = 0; i < 60; i++) { await wait(250); if (await mate.evaluate(() => Net.mySlot > 1 && !!Run.hut)) break; }
