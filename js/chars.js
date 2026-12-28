@@ -63,7 +63,7 @@ const CHARS = {
   },
   // 葬劍士：大劍，範圍大、出手慢；竊影者原本慢而重的那兩套（存連擊一刀打出去、蓄力）搬來這裡
   great: {
-    name: '葬劍士', hp: 130, speed: 228, look: 'great', group: 'melee', sig: '#ff8a3d', brief: '大劍、蓄力重擊',
+    name: '葬劍士', hp: 140, speed: 228, look: 'great', group: 'melee', sig: '#ff8a3d', brief: '大劍、蓄力重擊',
     role: '近戰大劍，範圍大、出手慢。存連擊、蓄力重擊',
     basic: 'slash',
     pool: ['groundcut', 'hookcut', 'windcut', 'slash', 'heavy', 'tricut', 'bigcharge', 'allin', 'quake', 'gload', 'gchase', 'gleap', 'gspin'],

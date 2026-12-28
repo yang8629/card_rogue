@@ -16,7 +16,7 @@ const DIRS = Array.from({ length: 16 }, (_, i) => i * TAU / 16);
 const STYLE = {
   blade: { want: c => c.reach * 0.75 }, medic: { want: c => c.reach * 0.65 }, digger: { want: c => c.reach * 0.75 }, guard: { want: c => c.reach * 0.7 },
   great: { want: c => c.reach * 0.9 },
-  alch: { far: 1, want: () => 255 }, gunner: { far: 1, want: () => 235 },
+  alch: { far: 1, want: () => 255 }, gunner: { far: 1, want: () => 188 },
 };
 
 // opt：react [最快, 最慢] 幾秒反應；miss 每個危險有多少機會沒注意到（從準備到打完整個不躲）

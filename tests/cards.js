@@ -1122,7 +1122,7 @@ const UP_TESTS = {
     return { S, e, cd, keys, dmg: dmgOf(e), st: W.stats[1].fin, p, G };
   };
   const base = {}, bad = { cd: [], once: [], red: [] };
-  const O = { alch: { pre: () => {}, mob: e => { e.poison = 10; e.poisonBy = 1; } }, medic: { mob: (e, S) => { orbAt(S, S.p.x + 40, S.p.y); orbAt(S, S.p.x + 50, S.p.y); e.x = S.p.x + 50; } }, gunner: { near: 200, lmb: 1 }, digger: { again: 20, near: 40 }, guard: { near: 60 }, blade: { near: 230 } };
+  const O = { alch: { pre: () => {}, mob: e => { e.poison = 10; e.poisonBy = 1; } }, medic: { mob: (e, S) => { orbAt(S, S.p.x + 40, S.p.y); orbAt(S, S.p.x + 50, S.p.y); e.x = S.p.x + 50; } }, gunner: { near: 120, lmb: 1 }, digger: { again: 20, near: 40 }, guard: { near: 60 }, blade: { near: 230 } };
   for (const ch of loadGame().CHAR_IDS) { const o = O[ch] || {}, n = go(ch, null, o), b = go(ch, 'B', o); if (!(n.cd > 0) || Math.abs(b.cd / n.cd - C.cd) > 0.01) bad.cd.push(`${ch} ${n.cd}→${b.cd}`); if (b.p.rmbC || (b.st.rcol || {}).B !== 1) bad.once.push(ch);
     const r = go(ch, 'R', o), d = Math.round(r.dmg - n.dmg); if (ch === 'alch' ? r.st.rtox !== 4 : d !== 100 * C.part) bad.red.push(`${ch} ${n.dmg | 0}→${r.dmg | 0} ${JSON.stringify(r.st)}`); }
   ok('右鍵帶藍：七個角色冷卻都減半、用掉一次', !bad.cd.length && !bad.once.length, bad.cd.join() + bad.once.join());
