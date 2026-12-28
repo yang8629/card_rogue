@@ -28,7 +28,7 @@ await p.evaluate(() => {
   window.clear = () => { PFX.reset(); Fx.reset(); W.enemies = []; W.eb = []; W.tele = []; W.lobs = []; Object.assign(me, { x: c.x, y: c.y, act: null, later: [], cd: 0, hitStop: 0, inv: 999, vx: 0, vy: 0 }); R.cam = null; };
   window.put = (type, d, a = 0) => { clear(); const e = window.__e = spawnEnemy(type, me.x + d, me.y); Object.assign(e, { maxhp: 1e5, hp: 1e5, spawnT: 0, a }); ENEMIES[type].speed = 0; ENEMIES[type].dmg = 0; if (ENEMIES[type].turn) ENEMIES[type].turn = ENEMIES[type].atkTurn = 0; step(3); return e; };
   // 真的出這張牌，推到打中那一幀
-  window.swing = id => { Run.rows[1].left = [makeCard(id)]; syncDeck(1); const s = R.toScreen(__e.x, __e.y); Input.mx = s.x; Input.my = s.y;
+  window.hitWith = id => { Run.rows[1].left = [makeCard(id)]; syncDeck(1); const s = R.toScreen(__e.x, __e.y); Input.mx = s.x; Input.my = s.y;
     for (let i = 0; i < 90; i++) { if (!me.act) Input.lmbQ = Input.lmb = true; else Input.lmb = false; step(1); if (Feel.of(__e).hitAt === Feel.t || Feel.t - Feel.of(__e).hitAt < 0.02) { Input.lmb = false; return i; } } return -1; };
   window.until = (f, n = 200) => { for (let i = 0; i < n; i++) { if (f()) return i; step(1); } return -1; };
   window.look = () => { const e = window.__e, P = e.type === 'boss' ? Feel.bossPose(e) : Feel.pose(e), s = Feel.of(e); return { ago: +(Feel.t - s.hitAt).toFixed(3), up: P.up, mid: P.mid, sink: P.sink, eye: +P.eye.toFixed(2), stun: +(e.stun || 0).toFixed(2), bits: Feel.bits.length, dust: Feel.dust.length, ghosts: s.ghosts.filter(g => Feel.t - g.t >= FEEL.ghost.gap).length }; };
@@ -44,21 +44,21 @@ const ev = f => p.evaluate(f);
 await open('fight');
 
 await ev(() => { put('bones', 60, Math.PI); step(2); }); await cell('斬', '打之前', o => !o.up);
-await ev(() => { put('bones', 60, Math.PI); return swing('slash'); });
+await ev(() => { put('bones', 60, Math.PI); return hitWith('slash'); });
 await cell('斬', '0 秒', o => o.up === 2 && o.mid === 1 && !o.sink && o.bits >= 3);
 await ev(() => until(() => Feel.t - Feel.of(__e).hitAt >= 0.06)); await cell('斬', '0.06 秒', o => o.up === 1 && !o.mid);
 await ev(() => until(() => Feel.t - Feel.of(__e).hitAt >= 0.12)); await cell('斬', '0.12 秒', o => !o.up);
 if (await ev(() => { for (let i = 0; i < 30; i++) { step(1); const P = Feel.pose(__e); if (P.up || P.sink) return true; } return false; })) bad.push('斬｜短的暈不該晃、甩頭');
 
-await ev(() => { put('mite', 60, Math.PI); swing('heavy'); }); await cell('重斬', '屍蟲 0 秒', o => o.up === 3 && o.mid === 2 && o.bits >= 6);
+await ev(() => { put('mite', 60, Math.PI); hitWith('heavy'); }); await cell('重斬', '屍蟲 0 秒', o => o.up === 3 && o.mid === 2 && o.bits >= 6);
 await ev(() => until(() => Feel.t - Feel.of(__e).hitAt >= 0.1)); await cell('重斬', '屍蟲 0.1 秒', o => o.bits >= 6);
 await ev(() => until(() => Feel.t - Feel.of(__e).hitAt >= 0.2)); await cell('重斬', '屍蟲 0.2 秒', o => o.bits >= 6);
-await ev(() => { put('shield', 60, 0); swing('heavy'); until(() => Feel.of(__e).ghosts.some(g => Feel.t - g.t >= FEEL.ghost.gap && viewPos(__e).x - g.x > 5)); }); await cell('重斬', '盾兵擊退', o => o.ghosts === 2, 190);
+await ev(() => { put('shield', 60, 0); hitWith('heavy'); until(() => Feel.of(__e).ghosts.some(g => Feel.t - g.t >= FEEL.ghost.gap && viewPos(__e).x - g.x > 5)); }); await cell('重斬', '盾兵擊退', o => o.ghosts === 2, 190);
 await ev(() => until(() => Feel.dust.some(q => q.t < 0.05))); await cell('重斬', '盾兵擊退的灰塵', o => o.dust >= 3 && o.ghosts === 2, 190);
 await ev(() => step(40)); await cell('重斬', '盾兵停下', o => !o.ghosts, 190);
 
 // 殘影、灰塵單獨看：字條、破綻記號、pixelfx、刀光、碎屑都關掉
-await ev(() => { const keep = [drawEnemyStatus, PFX.add, drawSlash]; window.back = () => { [drawEnemyStatus, PFX.add, drawSlash] = keep; }; drawEnemyStatus = drawSlash = () => {}; PFX.add = () => null; put('shield', 60, 0); swing('heavy'); PFX.reset(); Feel.bits = []; window.x0 = viewPos(__e).x; until(() => viewPos(__e).x > x0 + 1.5); step(3); });
+await ev(() => { const keep = [drawEnemyStatus, PFX.add, drawSlash]; window.back = () => { [drawEnemyStatus, PFX.add, drawSlash] = keep; }; drawEnemyStatus = drawSlash = () => {}; PFX.add = () => null; put('shield', 60, 0); hitWith('heavy'); PFX.reset(); Feel.bits = []; window.x0 = viewPos(__e).x; until(() => viewPos(__e).x > x0 + 1.5); step(3); });
 await cell('擊退', '推出去 0.05 秒', o => o.ghosts === 2, 110);
 await ev(() => { until(() => Feel.dust.some(q => q.t < 0.03)); step(2); }); await cell('擊退', '留下第一團灰塵', o => o.dust >= 3, 110);
 await ev(() => step(5)); await cell('擊退', '灰塵 +0.08 秒', o => o.dust >= 3, 110);
@@ -73,8 +73,8 @@ await ev(() => step(10)); await cell('暈', '醒來 0.2 秒', o => !o.up && o.ey
 
 const extra = await ev(() => {
   const o = {};
-  put('bones', 60, Math.PI); const cam0 = R.camX; let max = 0; const px = 1 / CFG.VIEW.worldPx; Input.lmb = false; swing('slash'); const on = Feel.push && { ...Feel.push }; let n = 0; while (Feel.push) { n++; step(1); } o.推 = on && [on.x, on.y]; o.推幾幀 = n;
-  put('bones', 60, Math.PI); swing('dagger'); o.短刀推 = !!Feel.push;
+  put('bones', 60, Math.PI); const cam0 = R.camX; let max = 0; const px = 1 / CFG.VIEW.worldPx; Input.lmb = false; hitWith('slash'); const on = Feel.push && { ...Feel.push }; let n = 0; while (Feel.push) { n++; step(1); } o.推 = on && [on.x, on.y]; o.推幾幀 = n;
+  put('bones', 60, Math.PI); hitWith('dagger'); o.短刀推 = !!Feel.push;
   const e = put('mite', 70); hitEnemy(e, 0, 1, { stun: 2 }); e.frozen = 2; Feel.hit(e, 0, true); step(1); o.凍住 = Feel.pose(e).up;
   // 隊友電腦：快照沒有 kx、ky，只看得到位置（每秒 30 次）在變
   const q = put('mite', 70), s = Feel.of(q); q.stun = 1; delete q.kx; delete q.ky; let g = 0; const X = q.x;
