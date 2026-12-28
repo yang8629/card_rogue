@@ -33,7 +33,7 @@ const CHARS = {
   },
   guard: {
     name: '守墓騎士', hp: 125, speed: 228, look: 'guard', group: 'melee', sig: '#a8c0d8', brief: '擋了再反擊', shieldArc: 1.75,
-    role: '近戰，血最多。右鍵衝撞，撞牆暈眩',
+    role: '近戰，擋住攻擊再反擊。右鍵衝撞，撞牆暈眩',
     basic: 'bash',
     pool: ['shieldslam', 'bash', 'shove', 'charge', 'spinshield', 'wall', 'crush', 'call', 'shieldup', 'maul', 'wrath', 'rift', 'loadbash', 'chasebash'],
     rmb: { kind: 'ram', name: '衝撞', dz: 175, grow: ['dist', 'quakeR'], cd: 6, dist: 300, dur: 0.34, dmg: 10, kb: 1500, push: 1, ignoreShield: 1, wallDmg: 30, wallStun: 1.5, quakeR: 140, quakeDmg: 20, quakeStun: 1 },
