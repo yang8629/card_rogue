@@ -1029,9 +1029,9 @@ function eliteRoom(team = ['blade']) {
 }
 // ---------- 敵人加難：成組出怪、甲、骨鈴祭司、腐液蛞蝓、刺甲蟲、精英假動作 ----------
 {
-  const got = [new Set(), new Set()], K0 = loadGame(), PK = K0.vm('ENEMY_PACKS'); let bad = 0;
-  for (let i = 0; i < 12; i++) for (const fl of [0, 1]) {
-    const { G, Run } = start(); if (fl) G.vm('startFloor')(1);
+  const got = [new Set(), new Set(), new Set()], K0 = loadGame(), PK = K0.vm('ENEMY_PACKS'); let bad = 0;
+  for (let i = 0; i < 12; i++) for (const fl of [0, 1, 2]) {
+    const { G, Run } = start(); if (fl) G.vm('startFloor')(fl);
     for (const r of Run.rooms) if (r.packs) {
       const n = {}; for (const k of r.packs) { got[fl].add(k); if (!PK[fl][k]) bad++; else for (const [t, c] of PK[fl][k].list) n[t] = (n[t] || 0) + c; }
       if (!r.packs.length || JSON.stringify(Object.entries(n).sort()) !== JSON.stringify(r.list.slice().sort())) bad++;

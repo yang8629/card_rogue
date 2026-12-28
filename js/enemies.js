@@ -6,7 +6,7 @@
 const ENEMIES = {
   mite: { name: '屍蟲', hp: 22, r: 10, speed: 185, dmg: 6, ai: 'chase', every: 0.8, surround: 1, hop: 1 },
   charger: { name: '屍甲蟲', aim: 'far', hp: 70, r: 16, speed: 105, dmg: 16, ai: 'charge', reach: 290, wind: 0.65, dashSpeed: 640, dashTime: 0.4, rec: 0.72, rest: 0.96, gap: 1 },
-  shield: { name: '骷髏盾兵', hp: 110, r: 18, speed: 78, dmg: 14, ai: 'shield', guard: ['spitter', 'bell'], guardAt: 110, turn: 2.0, atkTurn: 1.0, arc: 2.2, reach: 74, wind: 0.55, swing: 1.9, rec: 0.6, rest: 0.48 },
+  shield: { name: '骷髏盾兵', hp: 110, r: 18, speed: 78, dmg: 14, ai: 'shield', guard: ['spitter', 'bell', 'spear', 'lamp'], guardAt: 110, turn: 2.0, atkTurn: 1.0, arc: 2.2, reach: 74, wind: 0.55, swing: 1.9, rec: 0.6, rest: 0.48 },
   spitter: { name: '吐酸蟲', aim: 'swap', hp: 45, r: 14, speed: 120, dmg: 9, ai: 'spit', keep: 340, every: 2.08, rec: 0.4, wind: 0.8, shots: 3, bulletSpeed: 470 },
   // 爆屍：衝到身邊停下來閃紅圈，時間到就炸（炸到別的蟲也會痛）；在炸之前打死就不會炸
   bomber: { name: '爆屍', hp: 26, r: 11, speed: 215, dmg: 20, ai: 'bomb', reach: 60, wind: 0.8, blast: 80, friendly: 25, surround: 1, hop: 1 },
@@ -26,13 +26,26 @@ const ENEMIES = {
   horn: { name: '巨角甲蟲', elite: 1, cost: 18, hp: 600, r: 24, speed: 85, dmg: 22, ai: 'ram', every: 1.04, reach: 700, aimT: 1.0, lock: 0.75, fake: 0.3, fakeAt: 0.5, fakeRest: 0.3, ramSpeed: 820, ramMax: 1.5, stun: 2, openMul: 2, rec: 0.8, gap: 1, again: 0.5, goreR: 100, goreWind: 0.6, goreArc: 120 * Math.PI / 180, gore: 16, stompWind: 0.8, cracks: 3, crackLen: 320, crackW: 50, crack: 16, rockT: 0.8, rockR: 50, rockOff: 40, rock: 14, rage: 0.5, roar: 0.8, pant: 1.2 },
   // 刺甲蟲：揮鐮刀腳；curlIn 秒內扣掉 curlPart×最大血就縮成刺球（傷害 ×curlMul、打牠會被刺 thorn，一次縮起來每個人最多被刺 thornMax 下），縮著瞄一下就滾過去，張開時射一圈刺、喘 rec 秒（破綻），張開後 curlCd 秒內不再縮
   spike: { name: '刺甲蟲', elite: 1, cost: 18, hp: 620, r: 24, speed: 90, dmg: 16, ai: 'spike', every: 1, clawWind: 0.5, clawR: 80, clawArc: 125 * Math.PI / 180, swipe: 0.35, curlIn: 1.5, curlPart: 0.05, curlCd: 4, wind: 0.2, curlMul: 0.2, thorn: 6, thornMax: 3, aimT: 0.8, lock: 0.75, rollLen: 500, rollSpeed: 640, roll: 20, quills: 8, quillDmg: 8, bulletSpeed: 300, rec: 1.5, gap: 1 },
+  // 第 3 層（行動在 tomb_foes.js）
+  // 拖鏈屍：兩隻一對、中間一條鐵鏈。站到人的兩邊（離鏈子中間 side、鏈子在人前面 back），鏈子變紅 wind 秒，一起往人那邊拖 drag；死一隻，剩的那隻發狂追著打（mad…）
+  chained: { name: '拖鏈屍', hp: 60, r: 14, speed: 100, dmg: 14, ai: 'chained', side: 110, back: 80, wind: 0.7, drag: 160, dragT: 0.4, chainW: 6, rec: 0.5, rest: 1.4, mad: 8, madSpeed: 160, madEvery: 0.9 },
+  // 提燈人：自己不打人。牠活著時 soulR 內死掉的怪留一團魂火 soulLife 秒，牠對最近的一團唸 chant 秒，那隻就站起來（血 half）；踩在魂火上 stamp 秒踩熄
+  lamp: { name: '提燈人', hp: 55, r: 13, speed: 95, dmg: 0, ai: 'lamp', keep: 280, soulR: 400, soulLife: 5, fireR: 22, stamp: 0.6, chant: 2, half: 0.5, rest: 1 },
+  // 擲矛俑：丟出去的矛插在地上，stuck 秒後飛回手上（飛回前 backWarn 秒畫線）；插著時打一下就斷：牠暈 snap 秒，regrow 秒後才有新的矛
+  spear: { name: '擲矛俑', aim: 'swap', hp: 75, r: 16, speed: 90, dmg: 13, ai: 'spear', keep: 260, wind: 0.7, lock: 0.7, len: 420, throwSpeed: 700, spearR: 8, stuck: 1.2, backWarn: 0.6, snap: 1.5, regrow: 3, every: 1.8 },
+  pike: { name: '矛', hp: 1, r: 10, speed: 0, dmg: 0, ai: 'prop', prop: 1 },   // prop：東西，不是怪（推不動、暈不了；主人死了一起不見）
+  // 斷頭將軍：cut 三連斬（cutWind 每一下的預兆，第三下故意慢）；toss 把頭丟出去，頭（skull）留在地上 headT 秒、瞪兩次（gazeAt 第幾秒開始瞪），這時身體看不到、只會慢慢走過來亂揮（flail）；頭被打破身體暈 headStun 秒。換兇：頭飄在旁邊，每 floatEvery 秒瞪一個人，不再丟
+  general: { name: '斷頭將軍', elite: 1, cost: 18, hp: 680, r: 22, speed: 95, dmg: 12, ai: 'general', next: 1.3, cutAt: 130, cutWind: [0.6, 0.45, 0.8], cut: [12, 12, 18], cutStep: 45, cutR: 120, cutArc: 150 * Math.PI / 180, tossCd: 9, tossT: 0.7, tossR: 55, toss: 12, headT: 5, headPart: 0.06, headStun: 2, blind: 0.5, flailEvery: 0.8, flailWind: 0.7, flailR: 110, flail: 14, thrustAt: 200, thrustWind: 0.7, thrustLen: 380, thrustW: 50, thrust: 18, lungeT: 0.2, floatEvery: 6, floatX: 34, rage: 0.5, roar: 0.8, pant: 1.2 },
+  skull: { name: '將軍的頭', hp: 1, r: 14, speed: 0, dmg: 0, ai: 'skull', prop: 1, gazeAt: [0.4, 2.6], gazeWind: 0.8, gazeLock: 0.6, gazeLen: 500, gazeW: 30, gaze: 12 },
+  // 活棺：open 開蓋 → suck 吸 suckT 秒（suckR 內每秒拉 pull）→ 咬一圈；up 跳起來，影子跟著人 → hang 停住 → 砸下；aim → roll 橫著滾過去；pour 倒出骷髏兵。換兇：砸下馬上接吸人
+  casket: { name: '活棺', elite: 1, cost: 18, hp: 760, r: 30, speed: 60, dmg: 0, ai: 'casket', next: 1.3, openT: 0.6, suckT: 1.5, suckR: 320, pull: 130, pullEvery: 0.1, biteR: 120, bite: 20, upT: 0.8, hangT: 0.6, upSpeed: 420, slamR: 90, slam: 18, aimT: 0.8, lock: 0.7, rollW: 150, rollLen: 420, rollSpeed: 420, roll: 16, pourT: 0.6, pour: 2, cap: 3, minionMul: 0, rage: 0.5, roar: 0.8, pant: 1.2 },
   // 精英生的
   bones: { name: '骷髏兵', hp: 20, r: 11, speed: 150, dmg: 7, ai: 'chase', every: 0.9, surround: 1, hop: 1 },
   egg: { name: '蟲卵', hp: 18, r: 11, speed: 0, dmg: 0, ai: 'egg', hatch: 4.5, into: ['mite', 'mite'] },
 };
 
 // 每種蟲幾點（決定一間放幾組，也是打死拿的經驗）
-const ENEMY_COST = { mite: 1, spitter: 2.5, charger: 3, shield: 3.5, bomber: 1.5, leaper: 3, bell: 3, slug: 3 };
+const ENEMY_COST = { mite: 1, spitter: 2.5, charger: 3, shield: 3.5, bomber: 1.5, leaper: 3, bell: 3, slug: 3, chained: 2, lamp: 3, spear: 3, bones: 1 };
 // 怪一組一組出來、互相掩護：每層只抽自己的幾組。同一組從同一個地方出來；split 的分兩邊夾
 const ENEMY_PACKS = [
   {
@@ -45,8 +58,12 @@ const ENEMY_PACKS = [
     acid: { name: '酸地', list: [['slug', 2], ['spitter', 1], ['leaper', 1]] },
     press: { name: '逼位', list: [['shield', 1], ['slug', 1], ['bomber', 2]] },
   },
+  {
+    honor: { name: '衛隊', list: [['shield', 1], ['spear', 1], ['lamp', 1]] },
+    drag: { name: '鎖路', list: [['chained', 2], ['bomber', 2]] },
+    wake: { name: '續命', list: [['lamp', 1], ['bones', 4]] },
+  },
 ];
-ENEMY_PACKS[2] = ENEMY_PACKS[1];   // 第 3 層自己的組：下一步換掉
 const packOf = k => ENEMY_PACKS.map(F => F[k]).find(Boolean);
 const packCost = P => P.list.reduce((s, [k, n]) => s + ENEMY_COST[k] * n, 0);
 
@@ -569,7 +586,7 @@ function spawnQueued(k = 1) {
 }
 
 // 精英：人越多，出招之間等越短（CFG.ELITE_WAIT；瞄準、舉手、唸咒這些預兆不變）
-const WAIT_KEYS = ['every', 'hookCd', 'rec', 'idle', 'lay', 'next'];
+const WAIT_KEYS = ['every', 'hookCd', 'rec', 'idle', 'lay', 'next', 'tossCd', 'floatEvery'];
 function eliteWait(T) {
   const k = byCount(CFG.ELITE_WAIT, W.players.length); if (!T.elite || k === 1) return T;
   const o = Object.assign({}, T); for (const f of WAIT_KEYS) if (T[f]) o[f] = T[f] / k;

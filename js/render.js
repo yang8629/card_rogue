@@ -231,6 +231,8 @@ const Fx = {
       case 'eboom': if (EliteFx.on(ev)) break; if (ev.by === 'bomber') { this.shake = Math.max(this.shake, 5); break; } this.ring(ev.x, ev.y, 10, ev.r, 0.35, '#ff3b5c', 6); this.burst(ev.x, ev.y, 18, '#ff6a3d', ev.r * 2.5, 0.5, 5); this.shake = Math.max(this.shake, 5); break;
       case 'echain': case 'espray': case 'equake': case 'scream': EliteFx.on(ev); break;   // 精英新招（js/elite_fx.js）
       case 'blink': this.burst(ev.x, ev.y, 18, '#c08cff', 240, 0.45, 5); break;
+      case 'crush': TombFx.crush(ev); break;
+      case 'soulout': case 'raise': this.burst(ev.x, ev.y, 12, '#a878e8', 160, 0.4, 4); this.ring(ev.x, ev.y, 6, 34, 0.3, '#a878e8', 4); break;
       case 'smash': { const o = terrain().obs[ev.rm] && terrain().obs[ev.rm][ev.i]; if (o) this.smash(o); break; }
       case 'thud': this.shake = Math.max(this.shake, 10); this.burst(ev.x, ev.y, 16, '#b7aca3', 260, 0.5, 5); break;
       case 'brood': this.ring(ev.x, ev.y, 40, 130, 0.5, '#b6ff5c', 5); break;
@@ -373,6 +375,7 @@ function drawMarks(ctx, fightOn, dt) {
   if (Run.train) for (const d of W.dummies) drawDummyTele(ctx, d);
   if (fightOn) {
     for (const c of W.tele) safe(ctx, () => drawTele(ctx, c));
+    safe(ctx, () => TombFx.souls(ctx));
     for (const e of W.enemies) safe(ctx, () => drawEnemyTelegraph(ctx, e, dt));
     if (W.boss && W.boss.hp > 0) safe(ctx, () => drawBossTelegraph(ctx, W.boss));
   }
@@ -779,6 +782,7 @@ function wedge(ctx, x, y, a, r, arc) { ctx.beginPath(); ctx.moveTo(x, y); ctx.ar
 function drawEnemyTelegraph(ctx, e) {
   // 骷髏盾兵：正面擋得住的範圍畫在地上（看得出要繞到哪邊打）
   if (e.type === 'shield' && e.spawnT <= 0 && e.stun <= 0) { const v = R.ease.get('e' + e.id) || e, A0 = ENEMIES.shield.arc / 2; pxFront(ctx, v.x, v.y, e.r * 1.75, e.a, A0, 3.5, 'ash', 0.85, { k: 'sh' + e.id }); }
+  if (WARN[e.type] || e.type === 'lamp') return void TombFx.foe(ctx, e);
   if (ELITE_TELE[e.type] && e.spawnT <= 0) return void ELITE_TELE[e.type](ctx, e, R.ease.get('e' + e.id) || e, ENEMIES[e.type]);
   if (e.spawnT > 0 || e.stun > 0 || e.st !== 'wind') return;
   const T = ENEMIES[e.type], v = R.ease.get('e' + e.id) || e, k = clamp(e.t / T.wind, 0, 1);

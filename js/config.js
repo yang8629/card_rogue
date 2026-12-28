@@ -103,7 +103,7 @@ const CFG = {
   },
   // 地圖（floor.js）：每層有哪些房間各幾間（另外有起點、王房、一間密室）；depthPer：每下一層，蟲的強度算深幾間
   FLOOR: { rooms: { fight: 4, elite: 1, chest: 1, cell: 1, rest: 1, shop: 1 }, depthPer: 5, eliteMin: [5, 1, 1] },   // rooms：每種房幾間（那一層要不一樣寫在 FLOORS 的 rooms）；eliteMin：每層的精英房離起點至少幾間（隔壁＝1）
-  FLOORS: [{ boss: 'mother', elites: ['lich', 'butcher'] }, { boss: 'worm', elites: ['brood', 'horn', 'spike'] }, { boss: 'worm', elites: ['brood', 'horn', 'spike'], rooms: { fight: 3 } }],
+  FLOORS: [{ boss: 'mother', elites: ['lich', 'butcher'] }, { boss: 'worm', elites: ['brood', 'horn', 'spike'] }, { boss: 'worm', elites: ['general', 'casket'], rooms: { fight: 3 } }],
   // 一局：offer 拿招式幾選一、relicOffer 遺物幾選一（密室；bossRelicOffer 王）；gold 打完房間每人拿多少金幣；price 商店全隊貨架的價錢；shopPotions／shopRelics 全隊貨架幾樣；
   //   secret 密室抽哪種獎勵的機率；
   //   restHeal 休息回幾成血；floorHeal 往下一層時每人回幾成血（倒地的也站起來）；clearRevive 清完房間倒地的人站起來時的血；doorWait 精英／王房把全隊拉進來、往下一層的倒數；soloWait 一個人玩跳洞的倒數；clearWait 最後一隻死掉後多久算清完；endWait 整局結束多久跳結算；intro 進戰鬥房幾秒後出怪；

@@ -6,7 +6,7 @@
 
 const W = {
   mode: 'idle',      // 'fight'（在房間裡，打仗或整理）| 'end'
-  t: 0, players: [], enemies: [], boss: null, eb: [], lobs: [], jobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], acids: [], packAt: {},
+  t: 0, players: [], enemies: [], boss: null, eb: [], lobs: [], jobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], acids: [], souls: [], packAt: {},
   waveT: 0, started: false, pending: [], hpMul: 1, mobMul: 1, nextId: 1, stats: {}, result: null,
   dummies: [],       // 練習木樁（起點房間；不在 enemies：不鎖門、不給經驗、電腦玩家不理）
   room: null,        // 正在打架（走流程）的房間；同時只有一間。怪、子彈、預兆都屬於這間
@@ -23,7 +23,7 @@ const A = CFG.ARENA, S = CFG.STATUS;
 
 function worldStart(roster, train) {   // train：訓練場（train.js），不蓋一層地圖
   const n = roster.length;
-  Object.assign(W, { mode: 'fight', t: 0, enemies: [], boss: null, eb: [], lobs: [], jobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], acids: [], nextId: 1, result: null, hpMul: byCount(CFG.HP_N, n), mobMul: byCount(CFG.HP_MOB, n), pending: [], room: null, stepOn: false, stepT: 0 });
+  Object.assign(W, { mode: 'fight', t: 0, enemies: [], boss: null, eb: [], lobs: [], jobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], acids: [], souls: [], nextId: 1, result: null, hpMul: byCount(CFG.HP_N, n), mobMul: byCount(CFG.HP_MOB, n), pending: [], room: null, stepOn: false, stepT: 0 });
   W.players = roster.map((r, i) => {
     const ch = CHARS[r.char] ? r.char : 'blade', C = CHARS[ch];
     return {
@@ -153,7 +153,8 @@ function finUnite(e, def, slot, v) {
 }
 const dazeBy = (e, def, slot) => { bossDaze(e, def.dz, slot, def.fin || def.duo ? 'f' : def.kind ? 'r' : 'c'); bossDaze(e, def.dzR, slot, 'r'); };
 // 站得住：有甲、或被骨鈴罩著，暈不了、推不動、拉不動
-const braced = e => e.armor > 0 || e.ward > 0;
+const isProp = e => !!(ENEMIES[e.type] && ENEMIES[e.type].prop);   // 插在地上的矛、將軍的頭：東西，不是怪
+const braced = e => e.armor > 0 || e.ward > 0 || isProp(e);
 // 扣血：先扣甲（brk：會暈、會推的招打甲 ×breakMul），打破暈一下；回傳扣到多少血
 function wearDown(e, dmg, brk) {
   const K = CFG.ARMOR, k = brk ? K.breakMul : 1, off = Math.min(e.armor || 0, dmg * k), left = dmg - off / k;
@@ -191,7 +192,7 @@ function stagger(e, sec, free) {
   return true;
 }
 // 擋掉那一下（畫面：站穩記號閃一下）；同一下的暈和擊退、站在坑上每幀都擋，算一次
-function firmFx(e) { if (e.stun > 0 || W.t - (e.firmAt == null ? -9 : e.firmAt) < 0.1) return; e.firmAt = W.t; emitFx({ k: 'firm', id: e.id }); }
+function firmFx(e) { if (e.stun > 0 || isProp(e) || W.t - (e.firmAt == null ? -9 : e.firmAt) < 0.1) return; e.firmAt = W.t; emitFx({ k: 'firm', id: e.id }); }
 // 站穩而且沒在暈：推的力道剩幾成（剛弄暈牠的那一下照常推）
 const firmKb = e => (e.firm > 0 && !(e.stun > 0) ? CFG.FIRM.kb : 1);
 // 擊退：從 from 往外推（kbA：照這個方向推）
@@ -382,7 +383,9 @@ function checkDeath(e, boom) {
   if (e.xp) gainXp(e.xp);
   for (const m of W.enemies) if (m.from === e.id && !m.dead) { m.hp = 0; checkDeath(m); }   // 精英死了，牠生的一起死
   if (isElite(e)) { W.tele = W.tele.filter(c => c.src !== e.id); W.acids = W.acids.filter(c => c.src !== e.id); }   // 牠留在地上的圈和酸也收掉
-  emitFx({ k: 'die', x: Math.round(e.x), y: Math.round(e.y), big: e.r > 14 ? 1 : 0, boom, egg: ENEMIES[e.type].hatch ? 1 : undefined });
+  if (isProp(e)) emitFx({ k: 'crush', x: Math.round(e.x), y: Math.round(e.y), what: e.type });
+  else emitFx({ k: 'die', x: Math.round(e.x), y: Math.round(e.y), big: e.r > 14 ? 1 : 0, boom, egg: ENEMIES[e.type].hatch ? 1 : undefined });
+  if (!boom) leaveSoul(e);
   kinHurt(e);
 }
 
@@ -1022,6 +1025,7 @@ function askRoom(p) {
 // 角色不能穿過敵人（衝刺、突進斬可以）
 function pushOutOfEnemies(p) {
   for (const e of foesOf(p)) {
+    if (aloft(e)) continue;
     const v = W.viewPos(e), d = Math.hypot(p.x - v.x, p.y - v.y), R0 = p.r + e.r - 2;
     if (d < R0 && d > 0.01) { p.x = v.x + (p.x - v.x) / d * R0; p.y = v.y + (p.y - v.y) / d * R0; }
   }
@@ -1402,6 +1406,7 @@ function worldUpdate(dt) {
   updateLobs(dt);
   updateZones(dt);
   updateAcids(dt);
+  updateSouls(dt);
   for (const q of W.pits) q.t += dt;
   W.pits = W.pits.filter(q => q.t < q.life);
   updateOrbs(dt);
@@ -1509,7 +1514,7 @@ function updateStatuses(dt) {
 function separate() {
   const L = W.enemies;
   for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
-    const a = L[i], b = L[j], d = Math.hypot(a.x - b.x, a.y - b.y), R = a.r + b.r;
+    const a = L[i], b = L[j], d = Math.hypot(a.x - b.x, a.y - b.y), R = isProp(a) || isProp(b) ? 0 : a.r + b.r;
     if (d < R && d > 0.01) { const k = (R - d) / d * 0.5, ox = (a.x - b.x) * k, oy = (a.y - b.y) * k; a.x += ox / 2; a.y += oy / 2; b.x -= ox / 2; b.y -= oy / 2; }
   }
 }

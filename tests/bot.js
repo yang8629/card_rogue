@@ -110,6 +110,7 @@ function makeBots(G, opt = {}) {
       }
       if (T.ai === 'brood' && e.st === 'spray') add({ k: 'c', id, mk, x: e.x, y: e.y, R: T.sprayR + R * 0.5 + 8, T: T.sprayWind - e.t, dmg: T.spray, at });
       if (T.ai === 'brood' && e.st === 'aim') for (let i = 0; i < T.spitN; i++) fly(e, e.a + (i - (T.spitN - 1) / 2) * T.spitGap, T.bulletSpeed, 7 + R * 0.8 + 5, T.spitWind - e.t, 9, T.spitDmg, at, { id: id + i, mk, w: e.t >= T.spitWind * 0.7 ? 1 : 0.35, bul: 1 });
+      warns(e, e.id, now, mk, fly, add);
       if ((T.ai === 'hook' || T.ai === 'brood') && e.st === 'move' && e.cd < 0.3) fly(e, 0, 0, body + 3, Math.max(0, e.cd), 1, T.dmg, -9, { w: 0.6 });   // 碰到就痛的精英
     }
     const b = W.boss;
@@ -125,6 +126,19 @@ function makeBots(G, opt = {}) {
       }
     }
     return FT;
+  }
+  // 第 3 層的怪、墓王：會打到哪直接看規則寫的形狀（tomb_foes.js 的 warnOf）
+  const warnOf = G.vm('warnOf');
+  function warns(e, key, now, mk, fly, add) {
+    const R = CFG.PLAYER.r;
+    warnOf(e).forEach((s, i) => {
+      const at = s.left > 0 ? now - (s.dur - s.left) : -9, id = 'w' + key + ':' + i + ':' + at.toFixed(1), o = { id, mk: at < 0 ? mk : mk || windOf(e, at), x: s.x, y: s.y, T: Math.max(0, s.left), dmg: s.dmg * (s.soft ? 0.35 : 1), at };
+      if (s.k === 'c') add(Object.assign(o, { k: 'c', R: s.r + R * 0.5 + (e.st === 'suck' || e.st === 'open' ? 60 : 8) }));   // 吸人：多走遠一點，才不會被拉回圈裡
+      else if (s.k === 'f') add(Object.assign(o, { k: 'f', R: s.r + R + 8, a: s.a, half: s.arc / 2 + 0.1, turn: 0 }));
+      else if (s.k === 'l' && s.sp) fly(s, s.a, s.sp, s.w / 2 + R + 5, o.T, o.T + s.len / s.sp, s.dmg, at, { id, mk: o.mk, w: s.soft ? 0.35 : 1 });
+      else if (s.k === 'l') add(Object.assign(o, { k: 'l', a: s.a, R: s.len + R * 0.5 + 8, half: s.w / 2 + R * 0.5 + 6 }));
+      else add(Object.assign(o, { k: 's', a: s.a, half: s.half + R * 0.6 + 4, r: s.w + R * 0.6 + 6, sp: s.sp, go: s.go }));
+    });
   }
   // 這個人看到的（過了反應時間的）；守墓騎士正面的子彈不用躲
   function seen(p, b, face) {
@@ -165,6 +179,11 @@ function makeBots(G, opt = {}) {
       if (th.k === 'h') {
         let x = th.x, y = th.y, next = Math.max(th.t0, inv);
         for (let i = 0; i < NS; i++) { const t = (i + 1) * DS, dx = px[i] - x, dy = py[i] - y, d = Math.hypot(dx, dy), go = Math.min(th.v * DS, Math.max(0, d - th.r)); if (d > 0) { x += dx / d * go; y += dy / d * go; } if (t >= next && d - go <= th.r + 1) { hits.push([t, th.dmg * th.w]); next = t + th.every; } }
+        continue;
+      }
+      if (th.k === 's') {   // 鏈子：橫著的一條往 a 掃過去
+        const c = Math.cos(th.a), s = Math.sin(th.a);
+        for (let i = 0; i < NS; i++) { const t = (i + 1) * DS, g = (t - th.T) * th.sp; if (g < 0 || t <= inv) continue; if (g > th.go + th.sp * DS) break; const dx = px[i] - th.x, dy = py[i] - th.y; if (Math.abs(dy * c - dx * s) < th.half && Math.abs(dx * c + dy * s - g) < th.r + th.sp * DS / 2) { hits.push([t, th.dmg]); break; } }
         continue;
       }
       if (th.T <= inv) continue;
@@ -245,6 +264,9 @@ function makeBots(G, opt = {}) {
       if (e.type === 'lich' && e.st === 'wind') v -= 300;
       if (e.type === 'egg') { const m = W.enemies.find(o => o.id === e.from && !o.dead); if (m && m.rage && m.scr < 3) v -= 150; }   // 換兇的母蟲快要尖叫：先打破卵
       if (e.type === 'bell') v -= 150;   // 骨鈴祭司先打
+      if (e.type === 'lamp') v -= e.st === 'chant' ? 300 : 150;   // 提燈人先打，在唸的更急
+      if (e.type === 'skull') v -= 200;   // 將軍的頭：打破身體就暈
+      if (e.type === 'pike') v -= dist(e, p) < 220 ? 160 : 0;   // 矛插著：近的話打斷
       if (ball(p, e)) v += 250;
       if (e.id === b.tgt) v -= 40;
       if (v < bv) { bv = v; best = e; }
@@ -387,6 +409,8 @@ function makeBots(G, opt = {}) {
         if (m && es.filter(e => dist(e, m.e) < 120).length <= 5) { b.dive = m.e; at = m.e; want = R0.r - 45; }
       }
       const hurt = p.maxhp - p.hp, orb = !mate && !b.dive && hurt >= K.orbHeal && !(p.char === 'medic' && p.cd < 2) && F.nearOrbs(p, hurt > p.maxhp * 0.4 ? 260 : 130).sort((x, y) => dist(x, p) - dist(y, p))[0];
+      // 魂火：被唸著的（或就在腳邊的）去踩熄；提燈人已經在打得到的地方就先打牠
+      const soul = !mate && W.souls.filter(s => dist(s, p) < (W.enemies.some(o => o.type === 'lamp' && o.st === 'chant' && o.sid === s.id) ? 320 : 90) && !(t && t.type === 'lamp' && canHit(p, t, n, far))).sort((x, y) => dist(x, p) - dist(y, p))[0];
       const flank = b.flank = !mate && t && at === t && shielded(p, t, n);
       if (mate) { at = null; head = dist(p, mate) > 45 ? F.pathAngle(p, G.fightRoom(), mate.x, mate.y) : null; str = 1.6; }
       else if (flank) {   // 繞到側面：1 秒幾乎沒動就換邊。繞的半徑要在牠會出手的距離內：出手時轉得慢，站遠了牠一直轉、永遠繞不過去
@@ -394,7 +418,8 @@ function makeBots(G, opt = {}) {
         const off = angDiff(t.a, angTo(t, p)), way = (off >= 0 ? 1 : -1) * (b.flip ? -1 : 1), R = Math.min(n.reach * 0.8, 64) + t.r, d = dist(t, p), around = angTo(t, p) + way * HALF;
         head = Math.atan2(Math.sin(around) + Math.sin(angTo(p, t)) * (d > R + 12 ? 0.9 : d < R - 12 ? -0.6 : 0), Math.cos(around) + Math.cos(angTo(p, t)) * (d > R + 12 ? 0.9 : d < R - 12 ? -0.6 : 0)); at = null;
         if (d > 260 || !clear(p.x, p.y, t.x, t.y)) head = F.pathAngle(p, G.fightRoom(), t.x, t.y);
-      } else if (orb) { at = null; head = F.pathAngle(p, G.fightRoom(), orb.x, orb.y); }
+      } else if (soul) { at = null; head = dist(p, soul) > 8 ? Math.atan2(soul.y - p.y, soul.x - p.x) : null; str = 1.3; if (!clear(p.x, p.y, soul.x, soul.y)) head = F.pathAngle(p, G.fightRoom(), soul.x, soul.y); }
+      else if (orb) { at = null; head = F.pathAngle(p, G.fightRoom(), orb.x, orb.y); }
       const d0 = at ? dist(p, at) : 0;
       if (at && (d0 > want + 130 || !(at === t ? open(p, at, n) : clear(p.x, p.y, at.x, at.y)))) { head = F.pathAngle(p, G.fightRoom(), at.x, at.y); at = null; }
       if (Math.random() < 0.02) b.side *= -1;
