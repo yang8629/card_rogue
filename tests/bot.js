@@ -387,7 +387,7 @@ function makeBots(G, opt = {}) {
     const t = pickTarget(p, b, es, n, far), holding = p.recast && p.recast.scoop && es.find(e => e.id === p.recast.scoop), pinned = holding && holding.held && holding.held.pin;
     // 這一刀朝誰：目標打得到就打牠；打不到就看有沒有別隻打得到
     const hitT = holding && !ball(p, holding) ? (t && !ball(p, t) ? t : holding) : t && canHit(p, t, n, far) ? t : es.filter(e => canHit(p, e, n, far)).sort((x, y) => dist(x, p) - dist(y, p))[0] || null;
-    const face = hitT || t;
+    const face = hitT || t; b.dry = hitT || !t ? 0 : (b.dry || 0) + dt;   // dry：幾秒打不到。遠程手上只剩近身的牌、怪又一直退：太久就不躲牠，追上去打（不然永遠打不完）
     if (face) {
       const q = n.lob ? ahead(face, n.hitAt + n.fly) : ahead(face, n.hitAt * 0.8);
       inp.ax = q.x; inp.ay = q.y; inp.aim = Math.atan2(inp.ay - p.y, inp.ax - p.x);
@@ -421,6 +421,7 @@ function makeBots(G, opt = {}) {
         if (d > 260 || !clear(p.x, p.y, t.x, t.y)) head = F.pathAngle(p, G.fightRoom(), t.x, t.y);
       } else if (soul) { at = null; head = dist(p, soul) > 8 ? Math.atan2(soul.y - p.y, soul.x - p.x) : null; str = 1.3; if (!clear(p.x, p.y, soul.x, soul.y)) head = F.pathAngle(p, G.fightRoom(), soul.x, soul.y); }
       else if (orb) { at = null; head = F.pathAngle(p, G.fightRoom(), orb.x, orb.y); }
+      if (far && t && at === t && b.dry > 6) { at = null; head = F.pathAngle(p, G.fightRoom(), t.x, t.y); }   // 太久打不到：直接貼上去
       const d0 = at ? dist(p, at) : 0;
       if (at && (d0 > want + 130 || !(at === t ? open(p, at, n) : clear(p.x, p.y, at.x, at.y)))) { head = F.pathAngle(p, G.fightRoom(), at.x, at.y); at = null; }
       if (Math.random() < 0.02) b.side *= -1;
@@ -433,7 +434,7 @@ function makeBots(G, opt = {}) {
         const x = px[6], y = py[6], mv = Math.hypot(x - p.x, y - p.y); let s = -stuck * 0.25;
         if (head != null) s += a == null ? 0 : 10 * str * Math.cos(angDiff(a, head)) * Math.min(1, mv / (v * 0.3));
         else if (at) { const d1 = Math.hypot(x - at.x, y - at.y); s += (Math.abs(d0 - want) - Math.abs(d1 - want)) / (v * 0.35) * 10; if (a != null) s += 1.5 * Math.cos(angDiff(a, angTo(p, at) + b.side * HALF)); }
-        if (far && !mate && !b.dive) {   // 遠程：離每隻怪遠一點、四周要空（不退進牆角）
+        if (far && !mate && !b.dive && b.dry < 6) {   // 遠程：離每隻怪遠一點、四周要空（不退進牆角）
           for (const e of es) { const d = Math.hypot(e.x - x, e.y - y) - e.r; if (d < 150 && !(flank && e === t)) s -= (150 - d) / 150 * 8; }
           let open = 0; for (let i = 0; i < 16; i += 2) if (free(x + Math.cos(DIRS[i]) * 110, y + Math.sin(DIRS[i]) * 110)) open++;
           s += open * 0.8;
