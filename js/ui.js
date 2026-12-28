@@ -14,8 +14,8 @@ const Lobby = {
   myName: (n => (n === '玩家' ? '' : n))(store.get('name', '')),   // 沒取＝空的；以前沒取會存成「玩家」
   myChar: okChar(store.get('char', 'blade')),
   myReady: false,
-  set(slot, name, char, ready) {
-    const e = { slot, name: String(name || '').slice(0, 10), char: okChar(char), ready: !!ready };
+  set(slot, name, char, ready, meta) {   // meta：場外成長帶進來的（meta.js cleanMeta 夾過）
+    const e = { slot, name: String(name || '').slice(0, 10), char: okChar(char), ready: !!ready, meta: cleanMeta(meta) };
     const i = this.list.findIndex(x => x.slot === slot);
     if (i >= 0) this.list[i] = e; else this.list.push(e);
     this.list.sort((a, b) => a.slot - b.slot);
@@ -23,15 +23,15 @@ const Lobby = {
   remove(slot) { this.list = this.list.filter(x => x.slot !== slot); },
   sendMine() {
     store.set('name', this.myName); store.set('char', this.myChar);
-    if (Net.isClient()) Net.send({ t: 'load', name: this.myName, char: this.myChar, ready: this.myReady });
-    else { this.set(Net.mySlot, this.myName, this.myChar, true); Net.broadcastLobby(); }
+    if (Net.isClient()) Net.send({ t: 'load', name: this.myName, char: this.myChar, ready: this.myReady, meta: Save.meta(this.myChar) });
+    else { this.set(Net.mySlot, this.myName, this.myChar, true, Save.meta(this.myChar)); Net.broadcastLobby(); }
   },
   // 顯示的名字：沒取就用角色名；跟別人撞名（同角色）加 1P、2P（第幾位，跟玩家顏色同一個順序）
   nameOf(e) {
     const base = x => x.name || CHARS[x.char].name;
     return e.name || base(e) + (this.list.some(x => x.slot !== e.slot && base(x) === base(e)) ? ` ${e.slot}P` : '');
   },
-  roster() { return this.list.map(e => ({ slot: e.slot, name: this.nameOf(e), char: e.char })); },
+  roster() { return this.list.map(e => ({ slot: e.slot, name: this.nameOf(e), char: e.char, meta: e.meta, grade: Save.d.grade })); },   // grade 房主選的級數（worldStart 只看第一個人的、再夾一次）
 };
 
 const $ = id => document.getElementById(id);

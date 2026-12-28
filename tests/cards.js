@@ -447,10 +447,10 @@ const RELIC_TESTS = {
   { const X = () => { const S = arena(['great', 'blade']); S.Run.relics[2].push('joint'); return S; }, log = f => { const S = X(); if (f) f(S); return mateLog(S); };
     ok('合葬：隊友的顏色跟自己這串一樣就不帶；沒有遺物的人送也不算', !/帶/.test(log(S => { const m = S.G.vm('finMates'); S.W.players[1].x = 0; S.G.vm('(f => { finMates = f; })')((p, c) => m(p, 'Y')); })) && (() => { const S = arena(['great', 'blade']); mateLog(S); return S.G.vm('duoDef')(S.W.players[1], `d${S.Run.decks[2][1].u}@1-0`)?.dmg || 0; })() === 0); }
   // 誰掉、抽得到誰
-  { const S = arena(['blade']), { G, Run } = S, P = (b, s = 1) => G.vm('relicPool')(s, b), king = id => G.RELICS[id].king; let bad = 0, seen = new Set();
+  { const S = arena(['blade']), { G, Run } = S, all = X => { for (const s of X.Run.order) X.Run.meta[s].relics = X.G.vm('lockedRelics')(); return X; }, P = (b, s = 1) => G.vm('relicPool')(s, b), king = id => G.RELICS[id].king; all(S); let bad = 0, seen = new Set();
     for (let i = 0; i < 300; i++) { Run.offers[1] = []; G.vm('addRelicOffer')(1, 3, 1); const L = Run.offers[1][0].list; if (L.filter(king).length > 1 || L.length !== 3) bad++; L.filter(king).forEach(id => seen.add(id)); }
     ok('有代價的遺物：只有王掉、三選一裡最多一個、三個都抽得到', !bad && seen.size === 3 && !P(0).some(king), `${bad} ${[...seen]}`);
-    G.vm('gainRelic')(1, 'thick'); ok('厚葬、輕裝互斥；合葬單人不出、多人才出', !P(1).includes('light') && !P(1).includes('joint') && arena(['blade', 'great']).G.vm('relicPool')(1, 0).includes('joint'));
+    G.vm('gainRelic')(1, 'thick'); ok('厚葬、輕裝互斥；合葬單人不出、多人才出', !P(1).includes('light') && !P(1).includes('joint') && all(arena(['blade', 'great'])).G.vm('relicPool')(1, 0).includes('joint'));
     let w = 0; for (let i = 0; i < 100; i++) if (G.vm('makeShop')().wares.some(x => x.k === 'relic' && (king(x.id) || x.id === 'joint'))) w++; ok('商店不賣有代價的、單人不賣合葬', !w); }
 }
 

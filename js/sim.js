@@ -42,7 +42,8 @@ function worldStart(roster, train) {   // train：訓練場（train.js），不�
   W.stats = {};
   for (const p of W.players) W.stats[p.slot] = { dmg: 0, assist: 0, poison: 0, taken: 0, downs: 0, heal: 0, status: { vuln: 0, weak: 0, poison: 0, chill: 0, shock: 0, str: 0 }, played: {}, crit: { room: { all: 0, crit: 0, src: {} }, boss: { all: 0, crit: 0, src: {} } } };
   Run.init(roster);
-  if (train) trainRoom(train); else { for (const s of Run.order) addFirstOffer(s); startFloor(0); }
+  if (train) trainRoom(train); else { for (const s of Run.order) metaStart(s); startFloor(0); }
+  for (const p of W.players) { p.maxhp = 0; p.hp = 0; syncMaxHp(p); }   // 變強、開局帶的遺物加的血
 }
 
 const alivePlayers = () => W.players.filter(p => !p.down && !p.gone);
@@ -77,7 +78,8 @@ function hitEnemy(e, base, slot, mods = {}) {
   const vul = e.vuln > 0 ? S.vuln.mul : 1, open = e.open > 0 ? ENEMIES[e.type].openMul : 1;   // open：巨角甲蟲撞牆殼打開
   const gap = base > 0 && !mods.shared && !mods.duo && !mods.unite ? gapOf(e) : null, crit = gap ? CFG.CRIT.mul : 1;   // 波及（帶電分出去、碎冰）不算「被打到那一下」
   const T = ENEMIES[e.type], ball = curled(e), fresh = !!slot && !mods.shared && (!mods.grp || mods.grp !== e.lastGrp);   // fresh：黃的一組、波及不重複算（刺甲蟲反彈）
-  const dmg = mods.duo || mods.unite ? base : (base + str * S.str.per) * vul * open * crit * (ball ? T.curlMul : 1);   // 雙色多的那一記：前一個收尾已經乘過易傷、爆擊了，不再乘一次（爆殼也是）
+  const up = mods.fin || mods.shared ? 1 : dmgUp(slot);   // 變強（meta.js）：收尾、帶電分出去的照已經打出來的算，不再乘一次
+  const dmg = mods.duo || mods.unite ? base : up * (base + str * S.str.per) * vul * open * crit * (ball ? T.curlMul : 1);   // 雙色多的那一記：前一個收尾已經乘過易傷、爆擊了，不再乘一次（爆殼也是）
   let lost = dmg;
   if (dmg > 0) {
     const arm0 = e.armor || 0; lost = wearDown(e, dmg, mods.stun || mods.kb || mods.wallStun || mods.breakShield);
@@ -224,7 +226,7 @@ const RELEASE = {
     const n = e.frozen > 0 ? S.chill.max : e.chill; e.chill = 0;
     if (e.frozen > 0) { e.frozen = 0; e.stun = 0; }
     emitFx({ k: 'shatter', x: Math.round(e.x), y: Math.round(e.y), r: CFG.CARD.shatterR });
-    for (const o of [e, ...foesNear(e, CFG.CARD.shatterR)]) hitEnemy(o, n * CFG.CARD.shatterPer, slot, SPLASH);
+    for (const o of [e, ...foesNear(e, CFG.CARD.shatterR)]) hitEnemy(o, n * CFG.CARD.shatterPer * dmgUp(slot), slot, SPLASH);
   } },
 };
 // 撞牆：被衝撞推出去的怪撞到牆、柱子（連環撞：別的怪）；王推不動，直接當撞上去
@@ -396,7 +398,7 @@ const foeKind = e => (e ? (e.type === 'boss' ? e.kind : e.type) : undefined), fo
 // by：誰打的（怪的代號）；怪可能已經死了（爆屍、飛出去的子彈），所以預兆、子彈自己記著
 // dot：地上的酸、刺球反彈：只扣血，不給被打後的無敵、不打斷集氣、架勢不反擊
 const hurtMulOf = by => { const M = CFG.HIT.mul, T = ENEMIES[by], n = W.players.length;
-  return (M[by] || (T ? M[(T.elite ? 'elite' : 'foe') + (Run.floor + 1)] : 1)) * (T && T.elite ? byCount(CFG.HIT.eliteN, n) : BOSSES[by] ? byCount(CFG.HIT.bossN, n) * byCount(CFG.HIT.more[by] || [1, 1, 1, 1], n) : 1); };
+  return (M[by] || (T ? M[(T.elite ? 'elite' : 'foe') + (Run.floor + 1)] : 1)) * (T && T.elite ? byCount(CFG.HIT.eliteN, n) : BOSSES[by] ? byCount(CFG.HIT.bossN, n) * byCount(CFG.HIT.more[by] || [1, 1, 1, 1], n) : 1) * foeUp(); };
 function hurtPlayer(p, dmg, src, by = foeKind(src), dot = 0) {
   if (!p || p.down || p.gone) return false;
   // 架勢（出招方式）：擺架勢時被打到 → 不扣血、馬上反擊（房主這邊的角色直接改；隊友的角色由他的電腦收到 counter 事件再做，OWN_FX）
@@ -631,13 +633,14 @@ const chainDmg = cb => Math.min(CFG.CARD.chainMax, Math.max(0, +cb || 0)) * CFG.
 //   why：給的話把多出來的部分一條條放進去（牌上寫原因，不然數字跟說明對不起來）
 function realDmg(c, p, next, why, ch, L = p ? deckOf(p.slot) : []) {
   let d = cardDef(c, p ? p.char : ch);
-  if (hasFx(d, 'heavyshot') && L.some(x => x.u === c.u) && runEnd(L, c)) { d = heavyDef(d); if (why) why.push(`這串最後一張 ×${CFG.CARD.heavyMul}`); }
+  if (hasFx(d, 'heavyshot') && L.some(x => x.u === c.u) && runEnd(L, c, rowRule(p ? p.slot : 0))) { d = heavyDef(d); if (why) why.push(`這串最後一張 ×${CFG.CARD.heavyMul}`); }
   if (!p) return d.dmg;
   const ev = { p, def: d, add: 0, why };
   if (next) runFx(d, 'show', ev);
   const str = p.str > 0 ? p.str * S.str.per : 0;
   if (why && str) why.push(`力量 +${str}`);
-  return d.dmg + ev.add + str;
+  const up = dmgUp(p.slot), v = d.dmg + ev.add + str;
+  return up === 1 ? v : Math.round(v * up);
 }
 // 力量：所有給力量的地方都走 giveStr。每次拿到的層數各自計時（strL：[{ n, t }]），到時間只扣那一次的；
 //   p.str＝加總、p.strT＝最早掉的那一次還剩幾秒（同步、畫倒數條用）、strBy＝最近一次給的人
@@ -1515,7 +1518,7 @@ function updateStatuses(dt) {
       e.poisonT += dt;
       if (e.poisonT >= S.poison.every) {
         e.poisonT = 0;
-        const vul = e.vuln > 0 ? S.vuln.mul : 1, dmg = e.poison * vul, by = e.poisonBy;
+        const vul = e.vuln > 0 ? S.vuln.mul : 1, by = e.poisonBy, dmg = e.poison * vul * dmgUp(by);
         if (e.dummy) e.hp -= dmg; else wearDown(e, curled(e) ? dmg * ENEMIES[e.type].curlMul : dmg);
         if (e.dummy) dummyHit(e, by, dmg, null, 'poison');
         else if (W.stats[by]) { W.stats[by].dmg += dmg; W.stats[by].poison += dmg; critStat(W.stats[by], dmg, null); }
@@ -1650,7 +1653,7 @@ function checkEnd() {
   if (!W.players.some(p => !p.down && !p.gone)) return endFight(false);
 }
 function endFight(win) {
-  W.mode = 'end';
+  W.mode = 'end'; if (win) { gainSouls(Run.rooms[W.room]); Run.changed(); }
   W.result = { win, t: W.t, floor: Run.floor, room: W.room, bossLeft: W.boss ? Math.max(0, W.boss.hp) / W.boss.maxhp : 1 };
   if (win) emitFx({ k: 'bossdie', x: Math.round(W.boss.x), y: Math.round(W.boss.y) });
   emitFx({ k: win ? 'win' : 'lose' });

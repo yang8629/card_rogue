@@ -68,7 +68,7 @@ const fmtSec = v => Math.round(v * 10) / 10 + ' 秒';
 const fmtPct = v => Math.round(v * 100) + '%';
 const fmtInt = v => String(Math.round(v));
 const STAT_ROWS = [
-  { k: 'hp', name: '血量上限', base: p => charHp(p.char), val: (p, S) => charHp(p.char) + S.hp, fmt: fmtInt },
+  { k: 'hp', name: '血量上限', base: p => baseHp(p), val: (p, S) => baseHp(p) + S.hp, fmt: fmtInt },
   { k: 'def', name: '受到的傷害', base: () => 1, val: (p, S) => haste(S.def), fmt: fmtMul },
   { k: 'speed', name: '移動速度', base: () => 1, val: (p, S) => 1 + S.speed, fmt: fmtPct },
   { k: 'dash', name: '衝刺冷卻', base: () => CFG.PLAYER.dash.cd, val: (p, S) => CFG.PLAYER.dash.cd * haste(S.dash), fmt: fmtSec },

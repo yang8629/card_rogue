@@ -14,7 +14,7 @@ const COLS = ['R', 'B', 'Y'];
 function makeBuild(G, mode, color, { mix: mixed, mix2, one, cell, duo, mono, normb, tri, open } = {}) {
   const cellOld = cell === 'old';
   const { Run, RUN_OPS: O } = G, F = {};
-  for (const k of ['deckLap', 'canBuy', 'myObj']) F[k] = G.vm(k);
+  for (const k of ['deckLap', 'canBuy', 'myObj', 'canReroll']) F[k] = G.vm(k);
   const any = L => L[Math.floor(Math.random() * L.length)];
   const top = L => L.reduce((a, b) => (b && (!a || b.v > a.v) ? b : a), null);
   // ---------- 算過的記起來（只為了快：排出來的牌、分數跟不記一模一樣） ----------
@@ -196,6 +196,7 @@ function makeBuild(G, mode, color, { mix: mixed, mix2, one, cell, duo, mono, nor
       if (o.k === 'relic') { const v0 = barrange(slot, style).v, vs = L.map(id => relicTry(slot, style, id, v0) * (1 + Math.random() * 0.02)); c = vs.indexOf(Math.max(...vs)); }
       else if (mixed && o.k === 'card') c = Math.floor(Math.random() * L.length);
       else if (o.k === 'boost' || o.k === 'card') { const vs = L.map(x => barrange(slot, style, withBag(Run.rows[slot], x)).v); const own = o.k === 'card' && color ? L.map(x => V('CARD_COL')[x.id] === color) : null; if (own && own.some(Boolean)) own.forEach((y, i) => { if (!y) vs[i] = -1; }); if (tri && o.k === 'card' && L.some(x => lack(slot, x.id))) L.forEach((x, i) => { if (!lack(slot, x.id)) vs[i] = -1; }); c = vs.indexOf(Math.max(...vs)); }
+      if ((o.k === 'boost' || o.k === 'card') && F.canReroll(slot, o) && barrange(slot, style, withBag(Run.rows[slot], L[c])).v < barrange(slot, style).v * 1.01 && O.reroll(slot, { n: 0 })) continue;   // 三個都沒讓牌組變強 1% 就重抽
       if (!O.pick(slot, { n: 0, c })) O.pick(slot, { n: 0, c: -1 });
     } };
     picks();

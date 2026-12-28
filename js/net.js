@@ -75,7 +75,7 @@ const Net = {
   // ---------- 房主收到 ----------
   onHostMsg(q, m) {
     if (!m || typeof m !== 'object') return;
-    if (m.t === 'load') { Lobby.set(q.slot, m.name, m.char, m.ready); this.broadcastLobby(); return; }
+    if (m.t === 'load') { Lobby.set(q.slot, m.name, m.char, m.ready, m.meta); this.broadcastLobby(); return; }
     if (m.t === 'rop') { runOp(q.slot, m.op); return; }   // 隊友整理牌組、用房間的東西
     const p = playerBySlot(q.slot);
     if (!p || W.mode !== 'fight') return;

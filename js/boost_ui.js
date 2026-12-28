@@ -256,7 +256,7 @@ const BoostUI = {
   },
   restStage(me, used) {
     if (used) return ['休息', '你休息過了', '#6bff8f', `<div class="choices"><div class="choice used"><div class="pxbox">${PIX_HEART}</div><b>休息過了</b><span>每人一次</span></div></div>`];
-    const p = playerBySlot(me), heal = p ? Math.round(Math.min(p.maxhp - p.hp, p.maxhp * CFG.RUN.restHeal)) : 0;
+    const p = playerBySlot(me), heal = p ? Math.round(Math.min(p.maxhp - p.hp, p.maxhp * CFG.RUN.restHeal * healUp())) : 0;
     return ['休息', '選一個', '#6bff8f', `<div class="choices">
       <div class="choice" data-rest="heal"><div class="pxbox">${PIX_HEART}</div><b>回血</b>${p ? `<i class="hpbar"><i style="width:${p.hp / p.maxhp * 100}%"></i><i class="add" style="width:${heal / p.maxhp * 100}%"></i></i>` : ''}<span>${heal ? `回 ${heal} 血` : '滿血'}</span></div>
       <div class="choice" data-rest="boost"><div class="pxbox">${pxImg(PX_PICK3, 5)}</div><b>強化三選一</b><span>選一張強化<br>先放備用區</span></div></div>`];

@@ -43,18 +43,18 @@ const doorEnd = (room, d) => { const dp = doorPos(room, d); return { x: dp.x + D
 const clampTo = (room, x, y, pad = 0, back) => { const o = roomOrg(room), p = { x: clamp(x, o.x + pad, o.x + A.w - pad), y: clamp(y, o.y + pad, o.y + A.h - pad) }; return pad < 0 ? p : keepOnFloor(room, p, pad, back); };
 
 const Run = {
-  order: [], chars: {}, decks: {}, relics: {}, ups: {}, gold: {}, potions: {}, offers: {}, shops: {}, rows: {}, floor: 0, rooms: [], uid: 1, xp: 0, lv: 0, train: null,
+  order: [], chars: {}, decks: {}, relics: {}, ups: {}, gold: {}, potions: {}, offers: {}, shops: {}, rows: {}, floor: 0, rooms: [], uid: 1, xp: 0, lv: 0, train: null, meta: {}, grade: 0, souls: 0, slain: 0,
   onChange: null,
   changed() { if (this.onChange) this.onChange(); },
   init(roster) {
-    Object.assign(this, { order: roster.map(r => r.slot), chars: {}, decks: {}, relics: {}, gold: {}, potions: {}, offers: {}, shops: {}, rows: {}, floor: 0, rooms: [], uid: 1, xp: 0, lv: 0, train: null });
+    Object.assign(this, { order: roster.map(r => r.slot), chars: {}, decks: {}, relics: {}, gold: {}, potions: {}, offers: {}, shops: {}, rows: {}, floor: 0, rooms: [], uid: 1, xp: 0, lv: 0, train: null, meta: teamMeta(roster), souls: 0, slain: 0 }); this.grade = teamGrade(roster, this.meta);
     for (const r of roster) {
       const ch = CHARS[r.char] ? r.char : 'blade';
-      this.chars[r.slot] = ch; this.relics[r.slot] = []; this.ups[r.slot] = []; this.gold[r.slot] = 0; this.potions[r.slot] = RN.potion.start; this.offers[r.slot] = [];
+      this.chars[r.slot] = ch; this.relics[r.slot] = []; this.ups[r.slot] = []; this.gold[r.slot] = 0; this.potions[r.slot] = RN.potion.start + this.meta[r.slot].pot; this.offers[r.slot] = [];
       this.rows[r.slot] = startRows(ch); syncDeck(r.slot);
     }
   },
-  pack() { const o = {}; for (const k of ['order', 'chars', 'decks', 'relics', 'ups', 'gold', 'potions', 'offers', 'shops', 'rows', 'floor', 'rooms', 'uid', 'xp', 'lv']) o[k] = this[k]; return o; },
+  pack() { const o = {}; for (const k of ['order', 'chars', 'decks', 'relics', 'ups', 'gold', 'potions', 'offers', 'shops', 'rows', 'floor', 'rooms', 'uid', 'xp', 'lv', 'meta', 'grade', 'souls', 'slain']) o[k] = this[k]; return o; },
   unpack(f) { Object.assign(this, f); },
 };
 const makeCard = id => ({ u: Run.uid++, id, tr: CARDS[id].tr.slice() });
@@ -121,7 +121,8 @@ const ROOM_STEPS = {
     },
   },
   // 門打開
-  open: { start(room) { const T = ROOM_KINDS[room.kind]; room.cleared = 1; emitFx({ k: 'clear', id: room.id, gold: T.gold ? RN.gold[T.gold] : 0 }); } },
+  // 魂：每個人都拿一樣多（最後一層的王倒了直接結束整局，在 endFight 給）
+  open: { start(room) { gainSouls(room); const T = ROOM_KINDS[room.kind]; room.cleared = 1; emitFx({ k: 'clear', id: room.id, gold: T.gold ? RN.gold[T.gold] : 0 }); } },
   // 王房中間出現往下一層的洞
   stairs: { start(room) { room.stairs = 1; } },
 };
@@ -199,8 +200,8 @@ function makeFloor(fl) {
 function startFloor(fl) {
   Run.floor = fl; Run.rooms = makeFloor(fl); Run.shops = {}; W.room = null;   // 商店（含別人賣的寶石）換層就不見
   // 往下一層：王戰打完常常剩一點血，兩層之間又沒有別的回血，直接進下一層太難（試玩 12-08：打完蟲母剩 14／110）
-  if (fl > 0) for (const p of W.players) if (!p.gone) { p.down = false; p.rev = 0; p.hp = Math.min(p.maxhp, Math.max(0, p.hp) + p.maxhp * RN.floorHeal); }
-  emitFx({ k: 'floor', n: fl, heal: fl > 0 ? Math.round(RN.floorHeal * 100) : 0 });
+  if (fl > 0) for (const p of W.players) if (!p.gone) { p.down = false; p.rev = 0; p.hp = Math.min(p.maxhp, Math.max(0, p.hp) + p.maxhp * RN.floorHeal * healUp()); }
+  emitFx({ k: 'floor', n: fl, heal: fl > 0 ? Math.round(RN.floorHeal * healUp() * 100) : 0 });
   W.dummies = Run.rooms.filter(r => ROOM_KINDS[r.kind].dummy).map(makeDummy);
   for (const p of W.players) { p.go = null; enterRoom(p, 0, null); }
 }
@@ -277,9 +278,11 @@ function cardChoices(slot, n, basic) {
 // 開局：紅、藍、黃各一張選一張，選了直接裝進左鍵排，不能不選（沒選走不出第一間）
 //   要別的牌配合才有用的不出，那色扣完沒牌了才放寬
 const FIRST_NO = ['load', 'chase', 'slam', 'spread', 'prime'];
-function addFirstOffer(slot) {
+//   four（角色 2 級）：多一張，隨機一色、不跟前三張同名
+function addFirstOffer(slot, four) {
   const C = CHARS[Run.chars[slot]], pool = C.pool.filter(id => !(soloRun() && teamCard(id)));
   const list = Object.keys(FIN_COLS).map(c => { const L = pool.filter(id => CARD_COL[id] === c), ok = L.filter(id => !CARDS[id].tr.some(t => FIRST_NO.includes(t))); return pick(ok.length ? ok : L); });
+  if (four) { const L = pool.filter(id => CARD_COL[id] && !list.includes(id)), ok = L.filter(id => !CARDS[id].tr.some(t => FIRST_NO.includes(t))); if (L.length) list.push(pick(ok.length ? ok : L)); }
   Run.offers[slot].push({ k: 'card', first: 1, list: list.map(id => makeCard(id)) });
 }
 // 強化三選一：名稱不重複、1 級
@@ -301,9 +304,11 @@ function addCardOffer(slot) { Run.offers[slot].push({ k: 'card', list: cardChoic
 // 升級：第 3、6、9…級招式三選一，其他級強化三選一
 function addLevelOffer(slot) { if (Run.lv % RN.boost.moveEvery === 0) addCardOffer(slot); else addBoostOffer(slot); }
 const upsLeft = slot => Object.keys(RMB_UPS).filter(id => RMB_UPS[id].ch === Run.chars[slot] && !upsOf(slot).includes(id) && !Run.offers[slot].some(o => (o.list || []).some(c => c && c.up === id)));
+const relicChoices = (slot, boss) => shuffle(relicPool(slot, boss).filter(id => !Run.offers[slot].some(o => o.k === 'relic' && o.list.includes(id))));   // 排著的獎勵裡已經有的不重複出
+const oneKing = L => { const k = L.find(id => RELICS[id].king); return L.filter(id => !RELICS[id].king || id === k); };   // 有代價的一次最多一個
 function addRelicOffer(slot, n = RN.relicOffer, boss) {
-  const left = shuffle(relicPool(slot, boss).filter(id => !Run.offers[slot].some(o => o.k === 'relic' && o.list.includes(id)))), k = left.find(id => RELICS[id].king);   // 有代價的一次最多一個
-  if (left.length) Run.offers[slot].push({ k: 'relic', list: left.filter(id => !RELICS[id].king || id === k).slice(0, n) });
+  const left = oneKing(relicChoices(slot, boss));
+  if (left.length) Run.offers[slot].push(Object.assign({ k: 'relic', list: left.slice(0, n) }, boss ? { boss: 1 } : null));
 }
 // 商店：招式每人自己一份（cards[slot]）；goods[slot]：每人自己的強化；紅水瓶、遺物全隊一個貨架（wares），誰買走了別人就沒得買
 function makeShop() {
@@ -317,7 +322,7 @@ function makeShop() {
   return { cards, goods, wares };
 }
 // 買不買得了：錢、紅水瓶帶滿了、遺物已經有了
-const canBuy = (slot, it) => !!it && Run.gold[slot] >= it.cost && (it.k === 'potion' ? (Run.potions[slot] || 0) < RN.potion.max : it.k === 'relic' ? !hasRelic(slot, it.id) : true);
+const canBuy = (slot, it) => !!it && Run.gold[slot] >= it.cost && (it.k === 'potion' ? (Run.potions[slot] || 0) < potMax(slot) : it.k === 'relic' ? !hasRelic(slot, it.id) : true);
 // 買了拿到什麼；回傳 false＝買不了（就不扣錢）
 const BUY_GOT = {
   boost: (slot, it) => gainCard(slot, it.c),
@@ -328,7 +333,7 @@ const BUY_GOT = {
 
 // ---------- 操作（房主算；隊友送 rop 過來） ----------
 //   都只能在平靜的房間做（戰鬥中不讀牌）
-//   open：打開房間中間的東西（寶箱、遺物台）　pick {n 第幾個獎勵, c 選第幾個（-1 不拿）}
+//   open：打開房間中間的東西（寶箱、遺物台）　pick {n 第幾個獎勵, c 選第幾個（-1 不拿）}　reroll {n} 重抽
 //   cell {u?}：加格台（沒 u＝強化格 +1，有 u＝升級那張強化）　rest {v: 'heal'|'boost'}　buy {n|g|w}　sellBoost {u}；排牌 place／swap／merge（多人之間不能送牌）
 const roomOfSlot = slot => roomOf(playerBySlot(slot));
 // 房間中間的東西每人用一次
@@ -371,6 +376,12 @@ const RUN_OPS = {
     L.splice(op.n, 1);
     return true;
   },
+  // 重抽（角色 5、9 級）：n 第幾個獎勵
+  reroll(slot, op) {
+    const o = (Run.offers[slot] || [])[op.n]; if (!canReroll(slot, o)) return false;
+    o.list = REROLL[o.k](slot, o); Run.meta[slot].rr--;
+    return true;
+  },
   // 加格台：每人一次，二選一：強化格 +1；有 u＝升級自己那張強化（插著的、備用區的都行）
   cell(slot, op) {
     const table = myObj(slot, 'cell');
@@ -395,7 +406,7 @@ const RUN_OPS = {
   rest(slot, op) {
     const r = myObj(slot, 'rest'), p = playerBySlot(slot);
     if (!r) return false;
-    if (op.v === 'heal' && p) p.hp = Math.min(p.maxhp, p.hp + p.maxhp * RN.restHeal);
+    if (op.v === 'heal' && p) p.hp = Math.min(p.maxhp, p.hp + p.maxhp * RN.restHeal * healUp());
     else if (op.v === 'boost') addBoostOffer(slot);
     else return false;
     r.used[slot] = 1;

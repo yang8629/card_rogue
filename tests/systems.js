@@ -1021,7 +1021,7 @@ function eliteRoom(team = ['blade']) {
     const r = Run.rooms.find(x => x.kind === 'secret'); r.cleared = 1; r.seen = 1; for (const p of G.W.players) G.enterRoom(p, r.id, null);
     G.runOp(1, { k: 'open' });
     ok('拿牌：密室 強化那間給強化三選一', Run.offers[1][0] && Run.offers[1][0].k === 'boost', `${Run.offers[1].map(o => o.k)}`); }
-  { const { G, Run, W } = mk(), got = new Set();
+  { const { G, Run, W } = mk(), got = new Set(); Run.meta[1].relics = G.vm('lockedRelics')();
     for (let i = 0; i < 200; i++) { Run.offers[1] = []; G.vm('addRelicOffer')(1, 3); for (const id of Run.offers[1][0].list) got.add(id); }
     ok('拿牌：遺物 每種都出得到（有代價的只有王掉，cards.js 測）', G.RELIC_IDS.every(id => got.has(id) === !G.RELICS[id].king), [...got].join());
     const p = W.players[0], hp0 = p.maxhp; Run.relics[1].push('coffin'); G.vm('syncMaxHp')(p);
@@ -1161,7 +1161,7 @@ function eliteRoom(team = ['blade']) {
 {
   // 連線（net.js、ui.js 的 Lobby 直接載進來，不真的連）：隊友的血量上限照房主的；3 秒沒收到東西算「沒有回應」；沒取名字用角色名
   const read = f => require('fs').readFileSync(require('path').join(__dirname, '..', 'js', f), 'utf8'), S = start(['blade', 'guard']), { G, W } = S;
-  G.vm('var Fx = { add() {} }, addEventListener = () => {};'); G.vm(read('net.js')); G.vm(read('ui.js'));
+  G.vm('var Fx = { add() {} }, addEventListener = () => {};'); G.vm(read('save.js')); G.vm('Save.d = Save.blank()'); G.vm(read('net.js')); G.vm(read('ui.js'));
   const Net = G.vm('Net'), Lobby = G.vm('Lobby'), q = W.players[1], old = q.maxhp;
   q.maxhp = old + 25; q.hp = 40; const snap = JSON.parse(JSON.stringify(G.vm('packSnap')([]))); q.maxhp = old; q.hp = 1; G.vm('applySnap')(snap);
   ok('快照帶血量上限：房主 +25，隊友跟著 +25', q.maxhp === old + 25 && q.hp === 40, `${old}→${q.maxhp}`);

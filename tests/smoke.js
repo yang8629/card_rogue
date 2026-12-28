@@ -2,7 +2,7 @@
 //   平靜的房間：電腦把能做的都做掉（runAuto：拿牌、遺物、融合、休息、商店），然後選一個門走（autoDoor：先走沒去過的，都去過就去王房）
 //   一半的機會去打開密室的裂牆
 //   印出：通關幾局、打多久、走過的房間、升到幾級、每人最後的牌組和遺物、每種牌翻到幾次、一招的統計（幾張、紅藍黃、斷招、打完一輪）
-//   node smoke.js [--n=5] [--team=blade,alch,guard] [--elite=lich] [--probe] [--growth] [--build=good|random|rmb] [--mix 招式三選一隨機拿] [--mix2 左鍵排相鄰不同色，不放收尾] [--duo 剛好兩串不同色、各 2 招，開局就發] [--tri 選牌買牌先湊滿三色各 2 種招] [--mono 左鍵排只有一種顏色，開局發 3 招] [--one 只拿開局那一招的同名牌、強化全插它] [--relic=quick,thick@2 開局（或到第 2 層）就帶這些遺物] [--cell=old 加格台都拿格子] [--react=0.3,0.5] [--miss=0.25]（--build：有湊 build／隨便選，見 build.js；--react：幾秒後才反應；--miss：每個危險有多少機會沒注意到；--elite：每層的精英都換成這一隻，看打不打得過；--elite=brood@2 只換第 2 層；--growth：每次升級選完印整副牌每秒傷害表）
+//   node smoke.js [--n=5] [--team=blade,alch,guard] [--elite=lich] [--probe] [--growth] [--build=good|random|rmb] [--mix 招式三選一隨機拿] [--mix2 左鍵排相鄰不同色，不放收尾] [--duo 剛好兩串不同色、各 2 招，開局就發] [--tri 選牌買牌先湊滿三色各 2 種招] [--mono 左鍵排只有一種顏色，開局發 3 招] [--one 只拿開局那一招的同名牌、強化全插它] [--relic=quick,thick@2 開局（或到第 2 層）就帶這些遺物] [--meta=half|max 場外成長半滿（血 2、傷害 1、水瓶 1、角色 5 級、解鎖一半的新遺物）／全滿（9 級、帶厚棺）；--s2 用第二種開局] [--grade=3 級數] [--cell=old 加格台都拿格子] [--react=0.3,0.5] [--miss=0.25]（--build：有湊 build／隨便選，見 build.js；--react：幾秒後才反應；--miss：每個危險有多少機會沒注意到；--elite：每層的精英都換成這一隻，看打不打得過；--elite=brood@2 只換第 2 層；--growth：每次升級選完印整副牌每秒傷害表）
 //   電腦玩家怎麼打在 bot.js、打得怎樣的數字在 bot_stats.js
 'use strict';
 const { loadGame } = require('./load'), { makeBots } = require('./bot'), { makeBuild } = require('./build'), STAT = require('./bot_stats');
@@ -93,7 +93,9 @@ for (let g = 0; g < N; g++) {
   W.__onSwing = (p, L, d) => {
     { const M = MISS[p.char] = MISS[p.char] || [0, 0, 0, 0], k = W.t - (p.__finY == null ? -9 : p.__finY) < 1 ? 0 : 2; if (!d.fin) { M[k]++; if (!L.length) M[k + 1]++; } }   // 黃收尾後 1 秒內出的招打空幾成，跟平常比
     if (W.boss || !W.enemies.some(e => e.type === 'lich' && !e.dead)) return; const SK = `${p.char} 第 ${Run.floor + 1} 層`, A = SHOT[SK] = SHOT[SK] || [0, 0, 0, 0, 0, 0]; A[0]++; const lich = (p.__bot || {}).at === 'lich', h = L.some(e => e.type === 'lich'); if (lich) { A[4]++; if (L.length && !h) A[5]++; } if (!L.length) return; A[L.some(e => e.type === 'lich') ? 1 : L.some(e => e.type === 'bones') ? 2 : 3]++; };   // 打屍巫：每一箭打中誰
-  G.worldStart(TEAM.map((c, i) => ({ slot: i + 1, name: c, char: c })));
+  // 場外成長：沒給＝什麼都沒有；--s2 沒給 --meta 時只有那個角色 4 級（只比開局）
+  const LK = G.vm('lockedRelics')(), META0 = { half: { hp: 2, dmg: 1, pot: 1, lv: 5, relics: ['quick', 'cloth', 'loop', 'both', 'joint'] }, max: { hp: 3, dmg: 3, pot: 1, lv: 9, relics: LK, relic: 'coffin' } }[args.meta] || (args.s2 ? { lv: 4 } : {});
+  G.worldStart(TEAM.map((c, i) => ({ slot: i + 1, name: c, char: c, grade: +args.grade || 0, meta: Object.assign({ top: 5, s2: args.s2 ? 1 : 0 }, META0) })));
   // --relic=id,id@2：開局就帶（量一個遺物值多少）；@n＝到第 n 層才給（有代價的只有王掉）
   const giveRelic = fl => { if (args.relic) for (const x of args.relic.split(',')) { const [id, at] = x.split('@'); if ((+at || 1) === fl) for (const p of W.players) { G.vm('gainRelic')(p.slot, id); if (fl > 1) G.__build(p.slot); } } };
   giveRelic(1);

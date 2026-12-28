@@ -1,0 +1,64 @@
+// DECKSTRIKE · meta.js：場外成長的規則（規則：docs/設計方向.md；數字：CFG.META）。不碰存檔、畫面、網路
+//   每個人帶進來的一份 meta：{ hp, dmg, pot 變強幾級, lv 這個角色幾級, relics 解鎖了哪些新遺物, top 開到第幾級數, s2 用第二種開局, relic 開局帶哪個遺物 }
+//     自己電腦的由 save.js 算出來，跟著開局名單送給房主；沒給＝什麼都沒有（數字跟沒有場外成長一模一樣）
+//   一局裡：Run.meta[slot]（Run.init 用 teamMeta 整理過的，多一個 rr 還能重抽幾次）、Run.grade 第幾級數、Run.souls 這局到現在拿了多少魂（每個人都一樣多）、Run.slain 打倒了幾隻王
+'use strict';
+
+const META = CFG.META;
+// 3 級解鎖的遺物、第二種開局的兩張牌（接在基本牌後面）
+const CHAR_META = {
+  blade: { relic: 'quick', start: ['zap', 'arcslash'] },
+  great: { relic: 'thick', start: ['gleap', 'gchase'] },
+  alch: { relic: 'seal', start: ['primer', 'thickvial'] },
+  guard: { relic: 'cloth', start: ['wall', 'crush'] },
+  gunner: { relic: 'loop', start: ['nockcard', 'volley'] },
+  medic: { relic: 'both', start: ['loadstaff', 'ward'] },
+  digger: { relic: 'bones', start: ['pitdig', 'stomp'] },
+};
+const lockedRelics = () => RELIC_IDS.filter(id => RELICS[id].lock);
+const lvOf = xp => Math.min(META.maxLv, 1 + Math.floor((xp || 0) / META.xp));
+const int = (v, a, b) => (Number.isFinite(+v) ? clamp(Math.floor(+v), a, b) : a);
+// 別台電腦送來的、存檔算出來的都過這裡：超過上限的夾回來、不認得的丟掉、等級不夠的拿掉
+function cleanMeta(m) {
+  m = m && typeof m === 'object' ? m : {};
+  const o = { hp: int(m.hp, 0, META.up.hp.max), dmg: int(m.dmg, 0, META.up.dmg.max), pot: int(m.pot, 0, META.up.pot.max), lv: int(m.lv, 1, META.maxLv), top: int(m.top, 0, META.grades), s2: 0, relic: '' };
+  o.relics = lockedRelics().filter(id => Array.isArray(m.relics) && m.relics.includes(id));
+  if (o.lv >= META.at.start2 && m.s2) o.s2 = 1;
+  if (o.lv >= META.at.relic && typeof m.relic === 'string' && RELIC_IDS.includes(m.relic) && !RELICS[m.relic].king && (!RELICS[m.relic].lock || o.relics.includes(m.relic))) o.relic = m.relic;
+  o.rr = (o.lv >= META.at.reroll ? 1 : 0) + (o.lv >= META.at.reroll2 ? 1 : 0);
+  return o;
+}
+// 全隊的：血量、傷害補到隊裡最高那個人的一半（無條件進位），只在這一局
+function teamMeta(roster) {
+  const out = {}; for (const r of roster) out[r.slot] = cleanMeta(r.meta);
+  for (const k of ['hp', 'dmg']) { const half = Math.ceil(Math.max(...Object.values(out).map(m => m[k])) / 2); for (const s in out) out[s][k] = Math.max(out[s][k], half); }
+  return out;
+}
+// 級數：最高選到隊裡任何人開過的
+const teamGrade = (roster, meta) => int(roster[0] && roster[0].grade, 0, Math.max(0, ...Object.values(meta).map(m => m.top)));
+const metaOf = slot => (Run.meta && Run.meta[slot]) || cleanMeta();
+const dmgUp = slot => { const m = Run.meta && Run.meta[slot]; return m && m.dmg ? 1 + META.up.dmg.per * m.dmg : 1; };   // 打人的傷害乘多少
+const baseHp = p => { const m = metaOf(p.slot); return m.hp ? Math.round(charHp(p.char) * (1 + META.up.hp.per * m.hp)) : charHp(p.char); };   // 角色原本的血＋變強（不含遺物）
+const potMax = slot => CFG.RUN.potion.max + metaOf(slot).pot;
+// 級數：n 級以上才有的
+const gradeAt = n => (Run.grade || 0) >= n;
+const foeUp = () => (gradeAt(3) ? META.grade.foe : 1);   // 怪和王的血、打人
+const healUp = () => (gradeAt(4) ? META.grade.heal : 1);   // 休息、往下一層的回血
+// 開局多給的：第二種開局的牌（第一間前不能選招）、右鍵升級、一張強化、帶一個遺物
+function metaStart(slot) {
+  const m = metaOf(slot), L = Run.offers[slot];
+  if (m.s2) { Run.rows[slot].left.push(...CHAR_META[Run.chars[slot]].start.map(makeCard)); syncDeck(slot); } else addFirstOffer(slot, m.lv >= META.at.pick4 ? 1 : 0);
+  if (m.relic) gainRelic(slot, m.relic);
+  if (m.lv >= META.at.up) { const up = shuffle(upsLeft(slot)).slice(0, RN.offer); if (up.length) L.push({ k: 'up', list: up.map(id => ({ up: id })) }); }
+  if (m.lv >= META.at.boost) addBoostOffer(slot);
+}
+// 重抽這次的三選一（招式、強化、遺物）；選第一張招式、右鍵升級不行。盡量不出剛剛那幾個
+const REROLL = {
+  card(slot, o) { const was = new Set(o.list.map(c => c.id)), N = Array.from({ length: 8 }, () => cardChoices(slot, o.list.length, true)), same = L => L.filter(c => was.has(c.id)).length; return N.reduce((a, b) => (same(b) < same(a) ? b : a)); },
+  boost(slot, o) { const was = o.list.map(c => c.id), L = shuffle(Object.keys(BOOSTS)); return [...L.filter(id => !was.includes(id)), ...L.filter(id => was.includes(id))].slice(0, o.list.length).map(id => makeBoost(id, 1)); },
+  relic(slot, o) { const L = relicChoices(slot, o.boss), N = [...L.filter(id => !o.list.includes(id)), ...L.filter(id => o.list.includes(id))]; return oneKing(N).slice(0, o.list.length); },
+};
+const canReroll = (slot, o) => !!o && !o.first && !!REROLL[o.k] && metaOf(slot).rr > 0;
+// 打完一間拿多少魂（每人一份，魂和那個角色的經驗都加這麼多）
+const soulsFor = room => { const v = ROOM_KINDS[room.kind].boss ? META.soul.boss[Run.floor] : META.soul[room.kind]; return v ? Math.round(v * (1 + META.soulGrade * (Run.grade || 0))) : 0; };
+const gainSouls = room => { const v = Run.train ? 0 : soulsFor(room); if (v) { Run.souls += v; if (ROOM_KINDS[room.kind].boss) Run.slain = Run.floor + 1; emitFx({ k: 'souls', v }); } };

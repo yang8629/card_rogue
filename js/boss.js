@@ -223,7 +223,7 @@ function pounceAt(b, m, t) {
 }
 
 function spawnBoss(kind) {
-  const B = BOSSES[kind] || BOSSES.mother, hp = Math.round(byCount(B.hp, W.players.length) * CFG.WAVES.hp);
+  const B = BOSSES[kind] || BOSSES.mother, hp = Math.round(byCount(B.hp, W.players.length) * CFG.WAVES.hp * foeUp());
   const at = inRoom(fightRoom(), A.w / 2, 220);
   W.boss = newEnemy({ type: 'boss', kind: BOSSES[kind] ? kind : 'mother', x: at.x, y: at.y, r: B.r, hp, maxhp: hp, phase: 1, m: null, cd: 1.8, last: null, spawnT: 0, under: false, dz: 0, dzMax: Math.round(CFG.DAZE.first * byCount(CFG.DAZE.n, W.players.length)) });
   emitFx({ k: 'bossin', kind: W.boss.kind, x: W.boss.x, y: W.boss.y });
@@ -240,7 +240,7 @@ function bossPickMove(b, t, want) {
 
 function updateBoss(dt) {
   const b = W.boss, B = BOSSES[b.kind];
-  const ph = b.hp / b.maxhp < B.phase3 ? 3 : b.hp / b.maxhp < B.phase2 ? 2 : 1;
+  const ph = b.hp / b.maxhp < B.phase3 ? 3 : b.hp / b.maxhp < (gradeAt(2) && b.kind !== 'king' ? CFG.META.grade.phase2 : B.phase2) ? 2 : 1;   // 級數 2：蟲母、巨蟲早一點進第二段
   if (ph > b.phase) { b.phase = ph; emitFx({ k: 'phase', n: ph }); }
   const t = enemyTarget(b);
   if (!t && B.needT) return;

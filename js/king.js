@@ -141,7 +141,7 @@ const moonShape = o => ({ k: 's', x: o.x, y: o.y, a: o.a, half: o.half, sp: o.sp
 // ---------- 影子 ----------
 //   W.echo ＝ { L: [{ mv 哪招, x, y, a 站哪朝哪, S 形狀, left 還剩幾秒打, dur 預兆幾秒, n 三段斬第幾下 }] }：照順序一下一下打，第一個就是影子現在站的地方；打完就不見。王倒下、死了就清掉
 function echoAdd(b, mv, S, dur, left = ECHO) {
-  if (b.phase < 2) return;
+  if (b.phase < 2 && !gradeAt(2)) return;   // 級數 2：一開場就有影子
   (W.echo = W.echo || { L: [] }).L.push({ mv, x: b.x, y: b.y, a: b.m && b.m.a != null ? b.m.a : b.a, S, left, dur, n: mv === 'slash' ? b.m.n : 0 });
 }
 function updateEcho(dt) {

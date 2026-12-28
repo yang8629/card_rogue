@@ -4,12 +4,13 @@
 const App = {
   screen: 'menu', last: 0, endT: 0, clock: { acc: 0 },
   startHost() {
+    Lobby.sendMine();   // 上一局剛升級的帶進來
     const roster = Lobby.roster();
     if (!roster.length) return;
     Net.startFight(roster);
     this.startFight(roster);
   },
-  startFight(roster) { this.enter(() => worldStart(roster)); },
+  startFight(roster) { this.enter(() => worldStart(roster)); Save.begin(); },
   // 訓練場：主選單直接進，不經過選角；角色用上次玩的（沒有就竊影者），在裡面換
   startTrain() { Net.leave(); Net.mySlot = 1; this.enter(() => trainStart(Lobby.myChar)); },
   enter(start) {
@@ -56,7 +57,7 @@ function pump(now, draw) {
       // 單人時打中的停頓連整個世界一起停（多人只停自己的招，不影響別人）
       const wdt = !Net.active() && me && me.hitStop > 0 ? dt * 0.08 : dt;
       if (Net.isClient()) clientExtrapolate(wdt); else worldUpdate(wdt);
-      if (App.screen === 'fight' && W.mode === 'end') { App.endT += dt; if (App.endT > CFG.RUN.endWait) UI.result(); }
+      if (App.screen === 'fight' && W.mode === 'end') { Save.sync(Net.mySlot, W.result); App.endT += dt; if (App.endT > CFG.RUN.endWait) UI.result(); }
     });
     Net.tick(real);   // 送快照照實際時間（每秒 30 次）
     if (draw) Lerp.draw(paused ? 1 : Math.min(1, App.clock.acc / CFG.SIM.step), () => renderFight(paused ? 0 : Math.min(real, 0.1)));
@@ -87,10 +88,10 @@ function startBgTimer() {
 
 addEventListener('load', () => {
   const cv = document.getElementById('cv');
-  R.init(cv); Input.init(cv); Sfx.init(); UI.init(); Settings.init(); Codex.init(); GameMenu.init(); RoomUI.init();
+  Save.load(); R.init(cv); Input.init(cv); Sfx.init(); UI.init(); Settings.init(); Codex.init(); GameMenu.init(); RoomUI.init();
   // 一局的狀態（地圖、牌組、遺物、金幣、獎勵）改了：房主廣播給隊友；面板重畫
-  Run.onChange = () => { if (Net.role === 'host') Net.broadcast({ t: 'run', f: Run.pack() }); RoomUI.refresh(); };
-  Net.onRun = () => RoomUI.refresh();
+  Run.onChange = () => { if (Net.role === 'host') Net.broadcast({ t: 'run', f: Run.pack() }); Save.sync(Net.mySlot); RoomUI.refresh(); };
+  Net.onRun = () => { Save.sync(Net.mySlot); RoomUI.refresh(); };
   // 世界的事件 → 畫面＋（房主）送給隊友
   W.onFx = ev => { Fx.add(ev); Net.queueFx(ev); };
   // 自己出招的動作 → 自己馬上畫；房主轉給隊友、隊友送給房主轉發

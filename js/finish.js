@@ -78,7 +78,7 @@ const byLen = (v, n) => (Array.isArray(v) ? v[clamp(n - CFG.FINISH.min, 0, v.len
 // 收尾自己的效果（時間點跟 CARD_FX 一樣）
 const FIN_FX = {
   fspread: { host(ev) { const e = ev.got.filter(x => !x.dead && x.hp > 0).sort((a, b) => dist(a, ev.at) - dist(b, ev.at))[0], P = RELEASE.poison; if (e && P.has(e)) P.go(e, 0, ev.p.slot); } },
-  farm: { bonus(ev) { const p = ev.p, n = Math.round(Math.min(p.armor, ev.def.armOut)); if (!(n > 0)) return; p.armor -= n; ev.bonus += n; emitFx({ k: 'finarm', s: p.slot, n, x: Math.round(p.x), y: Math.round(p.y) }); } },
+  farm: { bonus(ev) { const p = ev.p, n = Math.round(Math.min(p.armor, ev.def.armOut)); if (!(n > 0)) return; p.armor -= n; ev.bonus += n * dmgUp(p.slot); emitFx({ k: 'finarm', s: p.slot, n, x: Math.round(p.x), y: Math.round(p.y) }); } },
   // 瓶子炸開打中的怪往圓心拉 vortD（跟強化「吸引」同一套 pullStep）；王、被抓著的、鑽在地下的不動
   fvort: { host(ev) { const K = CFG.FINISH.kit; for (const e of ev.got) if (!e.dead && e.hp > 0 && e !== W.boss && !e.held && !(e.buried > 0)) { const d = dist(e, ev.at), u = d > 0 ? Math.min(1, K.vortD / d) : 0; e.pull = { x: lerp(e.x, ev.at.x, u), y: lerp(e.y, ev.at.y, u), t: K.vortT }; } } },
   forbs: { host: ev => dropOrbs(ev.p, ev.got, ev.got.length) },
@@ -421,7 +421,7 @@ function duoApply(p, m) {
 // ---------- 房主：記每一串打了多少 ----------
 //   一下＝打中最痛那隻的傷害；上的毒＝上了幾層 × 右鍵的 per。裂地晚炸的不算
 const finPoison = p => { const D = moveDef(p, 'rmb'); return D && D.kind === 'detonate' ? D.per : 0; };   // 一層毒算多少（右鍵的 per）
-function finHurt(p, e, hit) { const n = e.poison || 0, v = hit(); const k = Math.max(0, (e.poison || 0) - n); return { v, k, all: v + k * finPoison(p) }; }
+function finHurt(p, e, hit) { const n = e.poison || 0, v = hit(); const k = Math.max(0, (e.poison || 0) - n); return { v, k, all: v + k * finPoison(p) * dmgUp(p.slot) }; }
 //   v 傷害、k 毒幾層（最痛那隻）、arm 這一下多了幾點護甲
 function finGain(p, id, v, k, arm) {
   if (!id) return;

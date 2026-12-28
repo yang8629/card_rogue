@@ -70,7 +70,10 @@ const packCost = P => P.list.reduce((s, [k, n]) => s + ENEMY_COST[k] * n, 0);
 // 一間戰鬥房的蟲：kind 房間種類（floor.js 的 ROOM_KINDS）、depth 深度（離起點幾間＋每層 CFG.FLOOR.depthPer）→ { packs 照順序出的組, list [[種類, 隻數]] }
 //   剩的點數夠一組的一半就再放一組，至少一組
 function roomEnemies(kind, depth, floor = 0) {
-  if (ROOM_KINDS[kind].solo) return { packs: null, list: [[pick(CFG.FLOORS[floor].elites), 1]] };
+  if (ROOM_KINDS[kind].solo) {   // 級數 1：多一組這層的小怪；級數 5：兩隻不同的精英（那組小怪不出）
+    const E = shuffle(CFG.FLOORS[floor].elites.slice()), two = gradeAt(5);
+    return { packs: null, list: E.slice(0, two ? 2 : 1).map(t => [t, 1]), extra: gradeAt(1) && !two ? pick(Object.keys(ENEMY_PACKS[floor])) : null };
+  }
   const WV = CFG.WAVES;
   let pts = (WV.budget + WV.budgetPer * depth) * (ROOM_KINDS[kind].budget || 1);
   const F = ENEMY_PACKS[floor], packs = [], list = {};
@@ -544,7 +547,7 @@ function enemyShoot(e, a, speed, dmg, r) {
 
 // mul：血照人數乘幾倍（沒給：精英照 HP_N、小怪照 HP_MOB）；1＝跟單人一樣；0＝不照人數、也不乘怪血和房型倍率，只照深度（屍巫叫的骷髏兵）
 function spawnEnemy(type, x, y, mul = ENEMIES[type].elite ? W.hpMul : W.mobMul) {
-  const T = ENEMIES[type], room = fightRoom(), hp = Math.round(T.hp * (mul ? mul * CFG.WAVES.hp * (room && ROOM_KINDS[room.kind].hp || 1) : 1) * (1 + CFG.WAVES.hpPerDepth * (room ? room.depth : 0)));
+  const T = ENEMIES[type], room = fightRoom(), hp = Math.round(T.hp * (mul ? mul * CFG.WAVES.hp * (room && ROOM_KINDS[room.kind].hp || 1) : 1) * (1 + CFG.WAVES.hpPerDepth * (room ? room.depth : 0)) * foeUp() * (T.elite && gradeAt(5) ? CFG.META.grade.twin : 1));
   const e = newEnemy({ type, x, y, r: T.r, hp, maxhp: hp, spawnT: 0.8, elite: room && room.kind === 'elite' ? 1 : 0 });
   W.enemies.push(e);
   return e;
@@ -557,7 +560,7 @@ function newEnemy(o) {
 function roomQueue(room) {
   const many = (type, k) => (ENEMIES[type].elite ? k : Math.round(k * byCount(CFG.WAVES.count, W.players.length))), rows = (list, o) => list.flatMap(([type, k]) => Array.from({ length: many(type, k) }, () => Object.assign({ type }, o)));
   W.packAt = {};
-  return room.packs ? room.packs.flatMap((pack, i) => rows(packOf(pack).list, { g: i + 1, pack })) : shuffle(rows(room.list));
+  return room.packs ? room.packs.flatMap((pack, i) => rows(packOf(pack).list, { g: i + 1, pack })) : [...shuffle(rows(room.list)), ...(room.extra ? rows(packOf(room.extra).list, { g: 1, pack: room.extra }) : [])];
 }
 // 這隻從哪個生怪點出來：離玩家遠的；同一組的在第一隻旁邊（split 的輪流分兩邊），第一隻那邊已經被玩家走近就換地方
 function spawnSpot(q) {
