@@ -32,7 +32,7 @@ const G0 = loadGame(); const finSet = G => { if (args.finhp) G.CFG.WAVES.hp = +a
    // --finpct=0：比例改成一個數字（0＝不出收尾）；--hurt=1.25：王、每層的怪打人的倍率（CFG.HIT.mul）全改成這個；--pry=80：掘墓人撬王的傷害
 const CURL = [];   // 刺甲蟲每次縮起來：n 反彈幾下、by 哪種東西彈的、go 縮著時又出手幾次、old 縮著時還沒再出手就彈的（縮之前就按下的招）
 const EL = []; let elNow = null;   // EL：每場打精英 {角色, 哪隻, 第幾層, 贏了沒, 進場剩幾 %, 左鍵排幾招, 有色幾張（含備用）, 強化幾張, h 每一招扣多少血, 倒在誰, 倒在哪一招}
-const EL_MV = { 'lich/7': '骨彈', 'bones/7': '骷髏兵咬', 'butcher/12': '碰到', 'butcher/24': '大砍', 'mite/6': '屍蟲咬', 'brood/14': '碰到', 'brood/9': '吐酸', 'horn/22': '衝撞', 'spike/16': '鐮刀腳', 'spike/20': '滾', 'spike/8': '射刺', 'spike/6': '反彈' };
+const EL_MV = { 'lich/7': '骨彈', 'bones/7': '骷髏兵咬', 'butcher/12': '碰到', 'butcher/24': '大砍', 'mite/6': '屍蟲咬', 'brood/14': '碰到', 'brood/9': '吐酸', 'brood/11': '噴酸', 'brood/4': '地上的酸', 'butcher/18': '掃刀／鉤空砸地', 'butcher/16': '甩鏈', 'lich/14': '留火', 'lich/12': '追火', 'horn/16': '甩角／跺地', 'horn/14': '落石', 'horn/22': '衝撞', 'spike/16': '鐮刀腳', 'spike/20': '滾', 'spike/8': '射刺', 'spike/6': '反彈' };
 const BF = [], PRY = [0, 0, 0, 0], CG = [];   // BF：每場王 {名字, 幾秒, 全隊掉血, 贏了沒}；PRY：撬王幾次、傷害、撬精英（和有甲的）幾次、傷害；CG：每人每局有色牌怎麼來的（數「第幾間」用沒去過的房間，走回頭路不算）
 for (const c of TEAM) if (!G0.CHARS[c]) throw new Error(`--team 沒有這個角色：${c}（有 ${Object.keys(G0.CHARS).join(',')}）`);
 // 一招的統計：每間打架的房打完幾輪、紅的層數進房後幾秒疊滿、黃一組打出最大的數字
@@ -111,7 +111,7 @@ for (let g = 0; g < N; g++) {
         if (c && c.t >= c.dur - 0.05) BUR.push([TELE0[c.id] && TELE0[c.id][p.slot], Math.round(Math.hypot(c.x - p.x, c.y - p.y)), p.dashCd > 0 ? 1 : 0]); }
     }
     if (src && src.kind && G.BOSSES[src.kind]) { const mm = src.m || MV.cur; if (mm) (mm.__hit = mm.__hit || {})[p.slot] = 1; }   // 紅圈炸開時王可能已經換招：算給最近出的那招
-    if (elNow) { const k0 = (by || (src && src.type) || '?') + '/' + G.vm('globalThis').__hurtRaw, k = EL_MV[k0] || k0; elNow.h[k] = (elNow.h[k] || 0) + Math.max(0, hp0 - p.hp); if (p.down) elNow.last = k; }
+    if (elNow) { const k0 = (by || (src && src.type) || '?') + '/' + G.vm('globalThis').__hurtRaw, ball = k0.startsWith('brood/') && W.tele.some(c => c.look === 'ball' && c.t >= c.dur && Math.hypot(c.x - p.x, c.y - p.y) < c.r + p.r), k = ball ? '酸球' : EL_MV[k0] || k0; elNow.h[k] = (elNow.h[k] || 0) + Math.max(0, hp0 - p.hp); if (p.down) elNow.last = k; }
     const H = HURT[p.char] = HURT[p.char] || {}; H[who] = (H[who] || 0) + Math.max(0, hp0 - p.hp);
     ARMOR[p.char] = (ARMOR[p.char] || 0) + Math.max(0, arm0 - p.armor);
   };
@@ -357,6 +357,7 @@ console.log('碎掉的障礙物（每間）：' + Object.entries({ boss: '王房
 if (Object.keys(eliteRec).length) console.log('精英：' + Object.entries(eliteRec).map(([k, [w, l]]) => `${G0.ENEMIES[k].name} 贏 ${w} 輸 ${l}`).join('、'));
 console.log('進房時全隊平均剩幾 %（* 打贏）：' + Object.keys(HP_IN).sort().map(k => { const L = HP_IN[k]; return `第 ${+k[0] + 1} 層${k.slice(1) === 'boss' ? '王' : '精英'} 平均 ${Math.round(L.reduce((v, x) => v + x[0], 0) / L.length)}%（${L.map(x => (x[1] ? '*' : '') + x[0]).join(' ')}）`; }).join('、'));
 const blood = x => Object.values(x.h).reduce((a, b) => a + b, 0);
+for (const k of new Set(EL.map(x => x.type))) { const L = EL.filter(x => x.type === k), h = {}; for (const x of L) for (const q in x.h) h[q] = (h[q] || 0) + x.h[q]; const all = Object.values(h).reduce((a, b) => a + b, 0) || 1; console.log(`精英每招（${G0.ENEMIES[k].name}，${L.length} 場）：一場全隊扣 ${(all / L.length).toFixed(0)}；` + Object.entries(h).sort((a, b) => b[1] - a[1]).map(([q, v]) => `${q} ${(100 * v / all).toFixed(0)}%`).join('、')); }
 for (const k of new Set(EL.map(x => x.fl + x.type))) { const L = EL.filter(x => x.fl + x.type === k), av = (Q, f) => Q.length ? (Q.reduce((a, x) => a + f(x), 0) / Q.length).toFixed(0) : '－', win = L.filter(x => x.win), lose = L.filter(x => !x.win), D = {}; for (const x of L) for (const q in x.d) D[q] = (D[q] || 0) + x.d[q]; const all = Object.values(D).reduce((a, b) => a + b, 0) || 1;
   console.log(`精英房（第 ${L[0].fl} 層 ${G0.ENEMIES[L[0].type].name}）：贏 ${win.length} 輸 ${lose.length}；一場 贏 ${av(win, x => x.t)} 秒、輸 ${av(lose, x => x.t)} 秒；一場全隊扣血 贏 ${av(win, blood)}、輸 ${av(lose, blood)}；進房全隊剩 贏 ${av(win, x => x.team)}%、輸 ${av(lose, x => x.team)}%；輸的時候牠剩 ${lose.map(x => x.left + '%').join(' ') || '－'}；全隊扣掉的血落在 ${Object.entries(D).sort((a, b) => b[1] - a[1]).map(([q, v]) => `${G0.ENEMIES[q].name} ${(100 * v / all).toFixed(0)}%`).join('、')}`); }
 if (Object.keys(eliteLost).length) console.log('輸給精英的（進房時自己剩幾 %／精英剩幾 %／打幾秒）：' + Object.entries(eliteLost).map(([k, L]) => `${G0.ENEMIES[k].name} ${L.join(' ')}`).join('、'));

@@ -53,7 +53,7 @@ const CHARS = {
   },
   // 驅魔神官：光球回血
   medic: {
-    name: '驅魔神官', hp: 120, speed: 235, look: 'medic', group: 'melee', sig: '#ffe9a0', brief: '打怪掉光球回血',
+    name: '驅魔神官', hp: 112, speed: 235, look: 'medic', group: 'melee', sig: '#ffe9a0', brief: '打怪掉光球回血',
     role: '近戰。打怪掉光球回血，右鍵吸球',
     basic: 'wrench',
     pool: ['holyray', 'halo', 'wrench', 'clamp', 'bigwrench', 'bind', 'callwr', 'scan', 'judge', 'ward', 'holybolt', 'smite', 'sanct', 'loadstaff'],

@@ -669,7 +669,7 @@ function eliteRoom(team = ['blade']) {
   const move = (name, type, st, wind, dmg, inn, out) => { const I = inn.map(q => at(type, st, ...q)), O = out.map(q => at(type, st, ...q, {}, wind + 0.15)); ok(`${T[type].name}・${name}：預兆 ${wind} 秒、裡面痛 ${dmg}、外面沒事`, I.every(x => Math.abs(x.t - wind) <= 0.04 && x.v === dmg) && O.every(x => !x.v), JSON.stringify([I, O])); };
   move('掃刀', 'butcher', 'sweep', 0.6, 18, [[90, 0], polar(90, 80)], [[-90, 0], [150, 0]]);
   move('甩鏈', 'butcher', 'chain', 0.9, 16, [[150, 0], [0, 240], [-250, 0]], [[60, 0], [120, 0], [300, 0]]);
-  move('噴酸', 'brood', 'spray', 0.8, 14, [[60, 0], [0, 145]], [[190, 0]]);
+  move('噴酸', 'brood', 'spray', 0.8, T.brood.spray, [[60, 0], [0, 145]], [[190, 0]]);
   move('甩角', 'horn', 'gore', 0.6, 16, [[90, 0], polar(90, 50)], [polar(90, 80), [-60, 0], [140, 0]]);
   move('跺地', 'horn', 'stomp', 0.8, 16, [[250, 0], polar(250, 120), polar(250, 240)], [polar(200, 60), polar(200, 180), polar(200, 300), [360, 0]]);
   { // 鉤空：插住 0.6 秒、把自己拉過去，落地砸一圈
@@ -684,7 +684,7 @@ function eliteRoom(team = ['blade']) {
     ok('屍巫追火：三團、隔 0.5 秒、預兆 0.7 秒；一直走就沒事，站著會痛', stand.at.length === 3 && Math.abs(stand.at[1][0] - stand.at[0][0] - 0.5) < 0.03 && stand.at.every(x => x[1] === 0.7 && x[2] === 55) && stand.v > 0 && go.v === 0, JSON.stringify([stand, go])); }
   { // 孵化母蟲：酸球每人一顆、落地留酸；噴完的酸 1.5 秒；尖叫完卵一起孵
     const S = lab('brood', { nx: 0, last: 'spray' }, ['blade', 'great']), { G, W, e } = S; S.put(W.players[0], 1100, 400); S.put(W.players[1], 1150, 700); for (const p of W.players) p.inv = 999; S.G.worldUpdate(1 / 60); const n = W.tele.filter(c => c.look === 'ball'), d = n.map(c => c.dur); for (let i = 0; i < 57; i++) G.worldUpdate(1 / 60);
-    ok('孵化母蟲・拋酸球：每個人的位置各一顆（0.9 秒），落地留酸 3 秒', n.length === 2 && d.every(x => x === 0.9) && W.acids.length === 2 && W.acids.every(c => c.life === 3 && c.r === 60), JSON.stringify([n.length, d, W.acids.length]));
+    ok('孵化母蟲・拋酸球：每個人的位置各一顆（0.9 秒），落地留酸 ballLife 秒', n.length === 2 && d.every(x => x === 0.9) && W.acids.length === 2 && W.acids.every(c => c.life === G.ENEMIES.brood.ballLife && c.r === 60), JSON.stringify([n.length, d, W.acids.length]));
     const A = lab('brood', { st: 'spray', t: 0 }); A.S = A; for (let i = 0; i < 50; i++) A.G.worldUpdate(1 / 60); const a = A.W.acids.map(c => [c.r, c.life]); for (let i = 0; i < 92; i++) A.G.worldUpdate(1 / 60); ok('孵化母蟲・噴酸：地上的酸留 1.5 秒', a.length === 1 && a[0][0] === 150 && a[0][1] === 1.5 && !A.W.acids.length, JSON.stringify(a));
     const yell = rage => { const Y = lab('brood', { rage, scr: rage ? 0 : undefined, last: 'spit' }), { G, W, e } = Y; Y.p.inv = 999; for (const x of [500, 1100]) { const m = G.vm('spawnMinion')('egg', x, 300, e); m.spawnT = 0; } let st = 0; for (let i = 0; i < 70; i++) { G.worldUpdate(1 / 60); if (e.st === 'scream') st += 1 / 60; } return { st: +st.toFixed(1), egg: W.enemies.filter(m => m.type === 'egg' && !m.dead).length, mite: W.enemies.filter(m => m.type === 'mite').length }; }, y1 = yell(1), y0 = yell(0);
     ok('孵化母蟲換兇：尖叫 1 秒，叫完場上的卵一起孵；沒換兇不會', y1.st === 1 && y1.egg === 0 && y1.mite === 4 && y0.st === 0 && y0.egg === 2, JSON.stringify([y1, y0])); }
