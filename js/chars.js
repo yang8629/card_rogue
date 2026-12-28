@@ -31,7 +31,7 @@ const CHARS = {
     // 引爆以自己為中心：遠程佈毒、近身收割（不能一直躲在遠處）
     rmb: { kind: 'detonate', name: '引爆', dz: 50, cd: 7, r: 190, per: 4, full: 10, fullMul: 2, cap: 15 },   // 引爆：每層 per 傷害，那隻身上 full 層以上 ×fullMul，最多算 cap 層；毒留著
     rmbText: r => `引爆自己周圍 ${r.r} 內的毒：每層 ${r.per} 傷害，滿 ${r.full} 層${r.fullMul === 2 ? '加倍' : ` ×${r.fullMul}`}，最多算 ${r.cap} 層；毒不會消失・冷卻 ${r.cd} 秒`,
-    ult: { name: '瘟疫', need: 18, at: 0.25, lock: 0.4, r: 320, full: 10, more: 5, cd0: 1, pop: 3 },
+    ult: { name: '瘟疫', need: 18, at: 0.35, lock: 0.5, r: 320, full: 10, more: 5, cd0: 1, pop: 3 },
     ultText: u => `身邊 ${u.r} 內的毒補到 ${u.full} 層（夠了就再加 ${u.more} 層），右鍵馬上好`,
     passive: { cdMul: 0.9, text: () => '右鍵冷卻 −10%' },
   },
@@ -42,7 +42,7 @@ const CHARS = {
     pool: ['shieldslam', 'bash', 'shove', 'charge', 'spinshield', 'wall', 'crush', 'call', 'shieldup', 'maul', 'wrath', 'rift', 'loadbash', 'chasebash'],
     rmb: { kind: 'ram', name: '衝撞', dz: 175, grow: ['dist', 'quakeR'], cd: 6, dist: 300, dur: 0.34, dmg: 10, kb: 1500, push: 1, ignoreShield: 1, wallDmg: 30, wallStun: 1.5, quakeR: 140, quakeDmg: 20, quakeStun: 1 },
     rmbText: r => `舉盾衝 ${r.dist}，推怪 ${r.dmg} 傷害；怪撞牆 ${r.wallDmg} 傷害、暈 ${stunT(r.wallStun)} 秒，王直接受 ${r.wallDmg}；自己撞牆震一圈 ${r.quakeR}・傷害 ${r.quakeDmg}・暈 ${stunT(r.quakeStun)} 秒，墓碑撞碎・冷卻 ${r.cd} 秒`,
-    ult: { name: '不動', need: 12, at: 0.15, lock: 3.25, walk: 1, wall: 3, r: 170, k: 1.5, per: 0.25, max: 3 },
+    ult: { name: '不動', need: 12, at: 0.25, lock: 3.35, walk: 1, wall: 3, r: 170, k: 1.5, per: 0.25, max: 3 },
     ultText: u => `插盾 ${u.wall} 秒，身邊 ${u.r} 內的隊友都不會受傷；結束炸一圈，最痛收尾的 ${u.k} 倍，擋越多越痛（最多 ${u.max} 倍）`,
     passive: { hurtMul: 0.9, text: () => '受傷 −10%・盾擋正面子彈' },
   },
@@ -55,8 +55,8 @@ const CHARS = {
     // 滾完的箭只加推力和粗細、不加穿盾：遠程不能靠翻滾變成又安全又痛
     rmb: { kind: 'roll', name: '翻滾', dz: 25, grow: ['dist', 'big'], cd: 4, dist: 130, dur: 0.2, keep: 3, big: 1.8, kb: 240, kbStun: 0.4 },
     rmbText: r => `翻滾 ${r.dist}・無敵；${r.keep} 秒內下一箭粗 ${r.big} 倍、擊退・冷卻 ${r.cd} 秒`,
-    ult: { name: '箭雨', need: 22, at: 0.2, lock: 0.3, walk: 1, r: 180, n: 8, t: 2, k: 2.5 },
-    ultText: u => `準星那裡下 ${u.t} 秒箭雨，共最痛收尾的 ${u.k} 倍，一直疊冰冷；放完就能走`,
+    ult: { name: '箭雨', need: 22, at: 0.35, lock: 0.45, walk: 1, r: 180, n: 4, t: 2, k: 2.5 },
+    ultText: u => `準星那裡${u.t} 秒下 ${u.n} 波箭，共最痛收尾的 ${u.k} 倍，一直疊冰冷；放完就能走`,
     passive: { noSlow: 1, text: () => '出招不減速' },
   },
   // 驅魔神官：光球回血
@@ -67,7 +67,7 @@ const CHARS = {
     pool: ['holyray', 'halo', 'wrench', 'clamp', 'bigwrench', 'bind', 'callwr', 'scan', 'judge', 'ward', 'holybolt', 'smite', 'sanct', 'loadstaff'],
     rmb: { kind: 'repair', name: '祈禱', grow: ['pull', 'r'], cd: 5, pull: 320, r: 260, per: 4, lock: 0.5 },
     rmbText: r => `吸 ${r.pull} 內光球，每顆 ${r.r} 內隊友回 ${r.per} 血；定身 ${r.lock} 秒・沒光球放不出・冷卻 ${r.cd} 秒`,
-    ult: { name: '復甦', need: 12, at: 0.3, lock: 0.5, r: 260, heal: 0.15, hp: 0.5, weak: 4, k: 1.5 },
+    ult: { name: '復甦', need: 12, at: 0.4, lock: 0.6, r: 260, heal: 0.15, rise: 0.5, hp: 0.5, weak: 4, k: 1.5 },
     ultText: u => `倒地的隊友全部站起來，每個人回 ${pctT(u.heal)} 血；身邊 ${u.r} 內的怪虛弱 ${u.weak} 秒，受最痛收尾的 ${u.k} 倍`,
     passive: { revive: 1.5, reviveHp: 0.6, text: () => '救人 +50%・救起 60% 血' },
   },
@@ -92,7 +92,7 @@ const CHARS = {
     // hold 卡幾秒、reach 鏟得到多遠；拋出去：kb 推多大力、wallDmg／wallStun 撞到牆或別隻（兩隻都痛）；pryDmg 插在王身上再按右鍵撬一下、pinR 離王多遠就拔出來
     rmb: { kind: 'scoop', name: '鏟起', dz: 225, grow: ['hold', 'reach'], cd: 6, reach: 60, hold: 3, dmg: 8, kb: 1300, wallDmg: 30, wallStun: 1.2, pryDmg: 80, pinR: 150 },
     rmbText: r => `鏟起面前 ${Math.round(r.reach)} 內一隻怪，最多 ${+r.hold.toFixed(1)} 秒：擋子彈、左鍵必中；再按拋向準星，撞牆撞怪兩邊 ${r.wallDmg} 傷害、暈 ${stunT(r.wallStun)} 秒。王：鏟子插上，左鍵必中、再按撬 ${r.pryDmg}，離開 ${r.pinR} 拔出・冷卻 ${r.cd} 秒`,
-    ult: { name: '大墳', need: 12, at: 0.35, lock: 0.5, r: 190, bury: 2, k: 2.5, daze: 0.15 },
+    ult: { name: '大墳', need: 12, at: 0.4, lock: 0.55, r: 190, bury: 2, k: 2.5, daze: 0.15 },
     ultText: u => `準星那裡挖一個大坑，小怪埋 ${u.bury} 秒再炸開，最痛收尾的 ${u.k} 倍；王不會掉，暈條多漲`,
     passive: { holdHurt: 0.75, text: () => '鏟上有怪時受傷 −25%' },
   },
