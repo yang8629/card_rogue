@@ -100,7 +100,7 @@ const Net = {
     else if (m.t === 'full') { this.leave(); if (this.onClose) this.onClose(m.why); }
     else if (m.t === 'lobby') { Lobby.list = m.list; if (this.onLobby) this.onLobby(); }
     else if (m.t === 'start') { if (this.onStart) this.onStart(m.roster); }
-    else if (m.t === 'hut') { if (this.onHut) this.onHut(m.roster, m.look, m.late); }
+    else if (m.t === 'hut') { this.status(''); if (this.onHut) this.onHut(m.roster, m.look, m.late); }
     else if (m.t === 's') applySnap(m);
     else if (m.t === 'run') { Run.unpack(m.f); if (this.onRun) this.onRun(); }
   },

@@ -22,7 +22,7 @@ const R = {
   eased(key, x, y, dt) {
     let e = this.ease.get(key);
     if (!e || Math.hypot(e.x - x, e.y - y) > 220) { e = { x, y }; this.ease.set(key, e); }
-    const k = 1 - Math.exp(-18 * dt); e.x += (x - e.x) * k; e.y += (y - e.y) * k;
+    const k = 1 - Math.exp(-18 * dt), dx = (x - e.x) * k, dy = (y - e.y) * k; e.x += dx; e.y += dy; if (dt > 0) e.sp = Math.hypot(dx, dy) / dt;   // sp：畫面上每秒走幾格（隊友的腳照這個動）
     return e;
   },
 };
@@ -942,9 +942,11 @@ function weaponPose(p, a, anim, W0, pr) {
   const to = face > 0 ? -Math.PI / 2 - 0.75 : Math.PI * 1.5 + 0.75;
   return { a: from + (to - from) * e + tremble, push: -e * 6, crouch: e, shake };
 }
+// 腳要不要動：自己看走路速度；隊友的速度沒有傳過來，看他在畫面上走多快
+const heroMoving = (p, mine) => Math.hypot(p.vx || 0, p.vy || 0) > 30 || (!mine && !p.down && ((R.ease.get('p' + p.slot) || {}).sp || 0) > 30);
 function drawHero(ctx, p, x, y, mine, anim) {
   const L = HERO_LOOK[p.char] || HERO_LOOK.blade, r = p.r, c = p.color, a = viewAng(p.aim), WA = WEAPON_ART[L.weapon];
-  const H = r * 2.4, moving = Math.hypot(p.vx || 0, p.vy || 0) > 30, step = moving ? Math.round(Math.sin(W.t * 16 + (p.slot || 0))) : 0;   // 走路三格：左腳、站、右腳
+  const H = r * 2.4, moving = heroMoving(p, mine), step = moving ? Math.round(Math.sin(W.t * 16 + (p.slot || 0))) : 0;   // 走路三格：左腳、站、右腳
   const face = Math.cos(a) < 0 ? -1 : 1, back = Math.sin(a) < -0.45;   // 朝左翻面；往上走背對鏡頭（看不到臉）
   const w = weaponPose(p, a, anim, WA, prepOf(p, mine)), behind = Math.sin(w.a) < -0.2, ck = Math.round((w.crouch || 0) * 2) / 2;
   const by = -r * 0.5 - Math.abs(step) * 1.5 + ck * r * 0.18, hand = { x: face * r * (0.6 - ck * 0.25) + Dash.lean(p, anim) * H * 0.42, y: by - H * 0.22 };   // 蓄力：蹲低、手往後
