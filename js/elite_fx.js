@@ -93,10 +93,10 @@ const EFX_HIT = {
   slam(ctx, o, top) { if (top) efxBits(ctx, o.x, o.y + 4, o.r * 0.98, o.k, EFX_C.soil, 16, 38, o.id); else efxLand(ctx, o, o.k); },
   // 甩鏈：0.35 秒甩完一整圈（從 a 開始順時針）再散掉。兩條邊亮、中間暗，不塗白：看得到人和怪
   whirl(ctx, o, top) {
-    const { x, y, r0, r } = o, G = efxG(), turn = Math.min(1, o.k / 0.7), f = clamp((1 - o.k) / 0.3, 0, 1), cur = (o.a || 0) + TAU * turn, tail = Math.max(0.05, Math.min(TAU * turn, 4.6));
+    const { x, y, r0, r } = o, G = efxG(), turn = Math.min(1, o.k / 0.7), f = clamp((1 - o.k) / 0.3, 0, 1), now = (o.a || 0) + TAU * turn, cur = top && o.lit != null ? o.lit : now, tail = Math.max(0.05, Math.min(TAU * turn, 4.6));   // lit：紅光那張小圖最近重畫時的角度（隔幾幀才重畫），鉤子跟它走才對得齊
     if (top) { if (o.k > 0.86) return; const d = Math.cos(cur) < 0 ? -1 : 1, P = [[x + d * 21, y, 60]]; for (let i = 1; i <= 14; i++) { const u = i / 14, a = cur + 0.5 * (1 - u * u) - 0.06, q = (r - 8) * u * (o.k > 0.7 ? 0.75 : 1); P.push([x + Math.cos(a) * q, y + Math.sin(a) * q, 60 * (1 - u) ** 1.4 + 9]); } efxChain(ctx, P); return efxHook(ctx, P[14][0], P[14][1], 9, Math.atan2(Math.sin(cur) * CFG.VIEW.tilt, Math.cos(cur)) + 0.6); }
     pxFx(ctx, x, y, r + 2, r + 2, 'danger', (dx, dy) => {
-      const d = rad(dx, dy), q = 1 - mod(cur - Math.atan2(dy, dx), TAU) / tail; if (q <= 0) return 0; const e = Math.min(d - r0, r - d); if (e < 2.4 * G) return (0.5 + 0.45 * q) * f;
+      o.lit = cur; const d = rad(dx, dy), q = 1 - mod(cur - Math.atan2(dy, dx), TAU) / tail; if (q <= 0) return 0; const e = Math.min(d - r0, r - d); if (e < 2.4 * G) return (0.5 + 0.45 * q) * f;
       const line = Math.abs(mod((d - r0) / (r - r0) * 5 + 0.5, 1) - 0.5) < 0.05 + 0.05 * q ? 0.3 * q : 0; return (0.12 + 0.34 * q * q * q + line) * (0.4 + 0.6 * q) * f; }, { r0, r1: r, k: 'ew' + o.id });
   },
   // 紫火炸開
