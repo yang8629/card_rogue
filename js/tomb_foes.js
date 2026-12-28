@@ -58,6 +58,7 @@ const warnOf = e => (WARN[e.type] && !(e.stun > 0) && !(e.spawnT > 0) ? WARN[e.t
 // 快照多送的一格 [送什麼, 隊友那邊放回去]：拖鏈屍跟誰一對、發狂了沒；將軍砍到第幾下、飄著的頭瞪了幾秒、往哪瞪
 const EXTRA = {
   chained: [e => [e.mate || 0, e.mad ? 1 : 0], (e, a) => { e.mate = a[0]; e.mad = a[1]; }],
+  spear: [e => (e.bare ? 1 : 0), (e, a) => { e.bare = a; }],   // 矛斷了，還沒長回來
   general: [e => [e.n || 0, e.gt == null ? -1 : r2(e.gt), r2(e.ga || 0)], (e, a) => { e.n = a[0]; e.gt = a[1] < 0 ? null : a[1]; e.ga = a[2]; }],
 };
 const foeExtra = e => (EXTRA[e.type] ? EXTRA[e.type][0](e) : 0);
@@ -141,9 +142,10 @@ Object.assign(ENEMY_AI, {
   spear(e, T, t, dt) {
     const fly = (x, y) => { e.tx = x; e.ty = y; for (const p of fighters()) if (!e.hit[p.slot] && Math.hypot(p.x - x, p.y - y) < p.r + T.spearR && hurtPlayer(p, T.dmg, e)) e.hit[p.slot] = 1; };
     const pk = e.pk && W.enemies.find(o => o.id === e.pk && !o.dead);
-    if (e.pk && !pk) { setStun(e, T.snap); return void goSt(e, 'move', { pk: 0, cd: T.regrow, tx: 0, ty: 0 }); }   // 矛被打斷
+    if (e.pk && !pk) { setStun(e, T.snap); return void goSt(e, 'move', { pk: 0, cd: T.regrow, tx: 0, ty: 0, bare: 1 }); }   // 矛被打斷
     if (pk && e.st !== 'empty') goSt(e, 'empty');   // 矛在外面的時候被打暈，醒來重數
     if (e.st === 'move') {
+      if (e.cd <= 0) e.bare = 0;
       keepAway(e, T, t, dt);
       if (e.cd <= 0 && dist(e, t) < T.len - 30 && clearLine(e, fightRoom(), t.x, t.y, 6)) goSt(e, 'wind');
     } else if (e.st === 'wind') {
@@ -256,6 +258,7 @@ Object.assign(ENEMY_AI, {
     } else if (e.st === 'pour') {
       if (e.t < T.pourT) return;
       for (let i = 0; i < T.pour && minions(e) < T.cap; i++) spawnMinion('bones', e.x + (i ? 46 : -46), e.y + 24, e);
+      emitFx({ k: 'pour', x: Math.round(e.x), y: Math.round(e.y) });
       goSt(e, 'move', { nx: T.next });
     } else if (e.st === 'pant') { if (e.t >= T.pant) goSt(e, 'move', { nx: T.next }); }
   },

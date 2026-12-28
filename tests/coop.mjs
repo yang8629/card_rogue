@@ -22,7 +22,7 @@ async function open(name) {
   const ctx = await browser.createBrowserContext();
   const page = await ctx.newPage();
   await page.setViewport({ width: 1280, height: 800 });
-  page.on('pageerror', e => errors.push(name + ': ' + e));
+  page.on('pageerror', e => errors.push(name + ': ' + (e.stack || e)));
   await page.goto(GAME); await wait(500); await page.click('#title'); await wait(100);
   await page.evaluate(n => { const el = document.getElementById('name'); el.value = n; el.dispatchEvent(new Event('input')); }, name);
   return page;

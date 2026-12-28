@@ -11,7 +11,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms)), fails = [], check = (ok,
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--allow-file-access-from-files', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] }), errors = [];
 async function open(name) {
   const page = await (await browser.createBrowserContext()).newPage(); await page.setViewport({ width: 1280, height: 800 });
-  page.on('pageerror', e => errors.push(name + ': ' + e)); page.on('console', m => { if (m.type() === 'error') errors.push(name + ': ' + m.text().slice(0, 200)); });
+  page.on('pageerror', e => errors.push(name + ': ' + (e.stack || e))); page.on('console', m => { if (m.type() === 'error') errors.push(name + ': ' + m.text().slice(0, 200)); });
   await page.goto(GAME); await wait(500); await page.click('#title'); await wait(100); return page;
 }
 const host = await open('房主'), mate = await open('隊友');

@@ -216,6 +216,11 @@ function drawLob(ctx, o) {
 // ---------- 柵欄：骨頭柱暗一階、高低不齊、插得有點歪；肋骨綁帶取代兩條平的橫線（原本一排一樣高的亮白直條像介面） ----------
 function fencePost(g, look, h, skull, pop, i = 0) {
   const P = CFG.VIEW.worldPx, R = (x, y, w, z, c) => { g.fillStyle = c; g.fillRect(x / P, y / P, w / P, z / P); };
+  if (look.iron) {   // 王陵：直的鐵桿、黃銅矛尖，一樣高、不歪；每 7 根一根粗的
+    const w = i % 7 === 3 ? 4 : 2, x0 = -(w >> 1); R(x0, -h, w, h, look.hi); R(x0 + w - 1, -h, 1, h, look.lo);
+    if (h >= 4) for (const [a, y] of [[2, 1], [2, 2], [1, 3], [1, 4]]) { const e = a + (w > 2 ? 1 : 0); R(-e, -h - y, e * 2, 1, look.tip); R(e - 1, -h - y, 1, 1, '#7a5a22'); }
+    if (pop) { R(-5, 1 - pop, 2, 1, '#1a1c22'); R(3, 1 - pop * 1.5, 2, 1, '#1a1c22'); } return;
+  }
   const n = h >= 12 ? h + Math.round((hash2(i, 3, 7) - 0.5) * 6) : h, lean = h >= 12 ? Math.round((hash2(i, 5, 7) - 0.5) * 3) : 0, at = j => Math.round(lean * (j / n));
   for (let j = 0; j < n; j++) { R(-2 + at(j), -j - 1, 4, 1, look.hi); R(1 + at(j), -j - 1, 1, 1, look.lo); } R(-2 + at(n >> 1), -(n >> 1), 4, 1, look.lo);
   if (h >= 4) { R(-3 + lean, -n - 2, 3, 2, look.tip); R(1 + lean, -n - 2, 2, 2, look.hi); R(-2 + lean, -n - 1, 5, 1, look.hi); }
@@ -226,6 +231,7 @@ function fencePost(g, look, h, skull, pop, i = 0) {
 function fenceRow(g, look, n, H, up, pop) {
   const P = CFG.VIEW.worldPx, xs = Array.from({ length: n }, (_, i) => Math.round((i - (n - 1) / 2) * FENCE.gapH)), R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x / P, y / P, w / P, h / P); };
   xs.forEach((x, i) => { g.save(); g.translate(x / P, 0); fencePost(g, look, H, up && i % 7 === 3, pop, i); g.restore(); });
+  if (look.iron) { if (H > 6) for (const y of [0.28, 0.82]) { const t = -Math.round(H * y) - 1, w = xs[n - 1] - xs[0] + 6; R(xs[0] - 3, t, w, 2, look.lo); R(xs[0] - 3, t, w, 1, '#9a9ea8'); } return; }
   if (H > 6) for (let i = 0; i < n - 1; i++) { const y = -Math.round(H * 0.5) + (i % 2 ? 1 : 0); R(xs[i] - 2, y, FENCE.gapH, 2, look.lo); R(xs[i] - 2, y, 4, 2, '#4a3523'); }
 }
 // ---------- 裂牆：一格一格的裂縫、透一點光；碎石照石色 ----------

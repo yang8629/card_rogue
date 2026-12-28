@@ -7,7 +7,7 @@ const SoulFx = {
   reset() { this.list = []; this.nums.clear(); this.at.clear(); },
   art(ctx, x, y, k = 1, f = 0) { const G = k / CFG.VIEW.worldPx; ctx.fillStyle = '#0a0705'; const A = SOUL_ART[f]; for (let p = 0; p < 2; p++) A.forEach((row, j) => [...row].forEach((c, i) => { if (c === '.') return; if (!p) ctx.fillRect(x + (i - 4.5) * G, y + (j - 4.5) * G, 3 * G, 3 * G); else { ctx.fillStyle = SOUL_C[c]; ctx.fillRect(x + (i - 3.5) * G, y + (j - 3.5) * G, G, G); } })); },
   // 骷髏兵只有屍巫叫得出來：不用看 from（隊友電腦的快照沒有）
-  onBones(ctx, e, v) { if (e.type !== 'bones' || e.spawnT > 0) return; const s = monSprite(e.type, e.r, MON_STAND), G = 1 / CFG.VIEW.worldPx; this.art(ctx, v.x + (Math.cos(e.a) < 0 ? -1 : 1) * G, v.y - s.ay * 0.44 * G, 1, Math.floor(W.t * 5 + e.id) % 2); },
+  onBones(ctx, e, v) { if (e.type !== 'bones' || e.spawnT > 0 || floorLook().boneEye) return; const s = monSprite(e.type, e.r, MON_STAND), G = 1 / CFG.VIEW.worldPx; this.art(ctx, v.x + (Math.cos(e.a) < 0 ? -1 : 1) * G, v.y - s.ay * 0.44 * G, 1, Math.floor(W.t * 5 + e.id) % 2); },
   add(ev) { if (ev.k === 'soul') this.list.push({ x: ev.x, y: ev.y, id: ev.id, v: ev.v, t: 0 }); },
   chest(id) { return this.at.get(id); },   // [x, 胸口 y, 頭頂 y]
   update(dt) {

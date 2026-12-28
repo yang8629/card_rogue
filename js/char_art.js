@@ -313,7 +313,7 @@ const PIX_SIZE = { mite: 1.44, charger: 1, shield: 1.14, spitter: 1.33, bell: 1.
 // 怪的一張圖（kq：動作）；key 不給＝站著那張（pixel_fx.js 拿來當外形）
 function monSprite(type, r, kq, key = `m|${type}|${r}|000000|0|0|0|0`, still = false) {
   if (TOMB_STAND[type]) return TOMB_STAND[type]();
-  const L = MON_LOOK[type], big = ENEMIES[type].elite; let q = null, eye = null;
+  const ey = type === 'bones' && floorLook().boneEye, L = ey ? Object.assign({}, MON_LOOK[type], { eye: ey }) : MON_LOOK[type], big = ENEMIES[type].elite; let q = null, eye = null; if (ey) key += '|' + ey;   // 王陵的骷髏兵不是屍巫叫的：眼睛黃
   return spriteOf(key, r * L.size * 2.2, g => {
     if (!q) { q = new Pix(big ? 50 : 30, big ? 92 : 48, 8); q.s = L.size / PIX_SIZE[type]; const kr = Object.assign({}, kq, { act: (kq.act || '').replace('!', ''), rage: /!$/.test(kq.act || '') }); if (kr.act === 'raise') { kr.slash = true; kr.act = ''; } eye = PIX_MON[type](q, h => tone(h, kq.fl), kr, L); if (eye) q.eye(eye[0], eye[1], L.eye, eye[2], still); }
     q.to(g); const K = CFG.VIEW.worldPx * L.size / q.s; return eye ? [(eye[0] + eye[2] / 2) / K, (eye[1] + eye[2] / 2) / K] : null;

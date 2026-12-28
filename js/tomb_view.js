@@ -1,14 +1,15 @@
 // DECKSTRIKE · tomb_view.js：第 3 層的怪和墓王：看規則現在在做什麼，決定用哪個姿勢、哪種預兆、哪種打出來
-//   姿勢和圖在 tomb_art.js、特效在 tomb_fx.js；這裡只接線。拖鏈屍、提燈人、擲矛俑、活棺的稿還沒定：身體先借別隻的圖（BORROW）、預兆照規則的形狀直接畫紅色（flat）
+//   姿勢和圖在 tomb_art.js、tomb_mob.js，特效在 tomb_fx.js、tomb_mob_fx.js；這裡只接線
 'use strict';
-const BORROW = { chained: 'bones', lamp: 'bell', spear: 'bones', pike: 'egg', general: 'butcher', skull: 'egg', casket: 'horn' };   // 將軍和頭只借顏色（被打的碎屑）
-for (const k in BORROW) { const b = BORROW[k]; MON_LOOK[k] = Object.assign({}, MON_LOOK[b]); if (k !== 'general' && k !== 'skull') { PIX_MON[k] = PIX_MON[b]; PIX_SIZE[k] = PIX_SIZE[b]; } }
-MON_LOOK.general.body = TOMB_C.bronze; MON_LOOK.general.dark = TOMB_C.cloth; MON_LOOK.skull.body = TOMB_C.bone; MON_LOOK.skull.dark = TOMB_C.hair;
+// 被打的碎屑顏色、被打中的高度：[照哪一隻的設定, 亮色, 暗色]
+const TOMB_LOOK = { chained: ['bones', MOB_C.corpse, MOB_C.cage], lamp: ['bell', MOB_C.robe, MOB_C.brass], spear: ['bones', MOB_C.clay, MOB_C.clayLo], pike: ['egg', MOB_C.wood, '#9a9ca2'], casket: ['horn', MOB_C.slab, '#474a54'], general: ['butcher', TOMB_C.bronze, TOMB_C.cloth], skull: ['egg', TOMB_C.bone, TOMB_C.hair] };
+for (const k in TOMB_LOOK) { const [b, body, dark] = TOMB_LOOK[k]; MON_LOOK[k] = Object.assign({}, MON_LOOK[b], { body, dark }); }
 // 站著那張（外形、大小：pixel_fx.js、frames.mjs 用）
-const TOMB_STAND = { general: () => genSprite('idle', false, 0, false, true), skull: () => genHeadSprite(false, false, 0) };
-const TOMB_BAR = { general: TOMB_TOP.gen, skull: TOMB_TOP.ghead };   // 血條離腳底多高
+const TOMB_STAND = { general: () => genSprite('idle', false, 0, false, true), skull: () => genHeadSprite(false, false, 0), chained: () => haulSprite('idle', false, 0, false), lamp: () => lampSprite('idle', false, 0), spear: () => javSprite('idle', false, 0, false), pike: () => spearStuck(false), casket: () => mawSprite('idle', false, 0, false) };
+const TOMB_BAR = { general: TOMB_TOP.gen, skull: TOMB_TOP.ghead, chained: TOMB_TOP.haul, lamp: TOMB_TOP.lamp, spear: TOMB_TOP.jav, casket: TOMB_TOP.maw };   // 血條離腳底多高
 const TOMB_KEEP = 0.3, TOMB_LINK = 0.2;   // 打出來那一下的姿勢留幾秒；後面還有下一下的留短一點
 const SHADE_RUN = 0.2, SHADE_SIDE = [34, 10], SHADE_NEAR = [30, 50];   // 影子衝過去幾秒；跟王疊在一起時往王背後、往上移多少（離王多近全移、多遠不移；只移畫面）
+const MAW_UP = 90;   // 活棺跳多高
 const TOSS_AT = 0.35;   // 擲頭：預兆的前幾成還舉在手上，之後才飛出去
 const FACE = a => (Math.cos(a) < 0 ? -1 : 1);
 
@@ -25,12 +26,12 @@ const SHADE_ACT = { slash: ['w1', 'w2', 'w3'], dash: ['aim'], graves: ['call'], 
 const kingWarm = () => { const L = []; for (const fl of [false, true]) for (const ph of [1, 2, 3]) for (const act in KING_POSE) for (let fr = 0; fr < 12; fr++) L.push(() => kingSprite(act, ph, fl, fr)); for (const ph of [1, 2, 3]) for (let i = 0; i < TOMB_STEP; i++) L.push(() => kingSprite('walk', ph, false, 0, i)); for (const act in KING_POSE) for (let fr = 0; fr < 12; fr++) L.push(() => shadeSprite(act, fr, 1)); return L; };
 
 const TombView = {
-  acts: new Map(), walks: new Map(), shade: null, shot: null, rubble: [], runs: [], broke: -9,   // runs：正在衝的那一條光（每幀照衝了多遠畫，衝到了交給 TombFx 散掉）
-  reset() { this.acts.clear(); this.walks.clear(); this.shade = this.shot = null; this.rubble = []; this.runs = []; this.broke = -9; },
+  acts: new Map(), walks: new Map(), shade: null, shot: null, rubble: [], runs: [], hauled: new Map(), stuck: new Map(), broke: -9,   // stuck：矛插在哪（飛回來的時候從那裡拉光）； runs：正在衝的那一條光（每幀照衝了多遠畫，衝到了交給 TombFx 散掉）
+  reset() { this.acts.clear(); this.walks.clear(); this.shade = this.shot = null; this.rubble = []; this.runs = []; this.hauled.clear(); this.stuck.clear(); this.broke = -9; },
   act(id, pose, dur) { this.acts.set(id, { pose, t: W.t, dur }); },
   pose(id) { const q = this.acts.get(id); return q && W.t >= q.t && W.t - q.t < q.dur ? q.pose : ''; },
   // 走路第幾步：照畫面上走了多遠；停下來 0.12 秒就站好
-  step(id, v) { let q = this.walks.get(id); if (!q) this.walks.set(id, q = { x: v.x, y: v.y, d: 0, at: -9 }); const s = Math.hypot(v.x - q.x, v.y - q.y); if (s > 0.15) { if (s < 40) { q.d += s; q.at = W.t; } q.x = v.x; q.y = v.y; } return W.t - q.at < 0.12 ? tombWk(q.d) : null; },
+  step(id, v, f = tombWk) { let q = this.walks.get(id); if (!q) this.walks.set(id, q = { x: v.x, y: v.y, d: 0, at: -9 }); const s = Math.hypot(v.x - q.x, v.y - q.y); if (s > 0.15) { if (s < 40) { q.d += s; q.at = W.t; } q.x = v.x; q.y = v.y; } return W.t - q.at < 0.12 ? f(q.d) : null; },
   // 貼一隻：影子＋身體（被打會歪）
   put(ctx, type, spr, v, face, up = 0, lean = [0, 0], sink = 0) {
     const S = TOMB_SHADOW[type], G = 1 / CFG.VIEW.worldPx; if (S) pxShadow(ctx, v.x, v.y, S[0] - up * 0.15, S[1] - up * 0.07, S[2]);
@@ -52,7 +53,33 @@ const TombView = {
   },
   foe(ctx, e, top) {
     if (e.type === 'general' || e.type === 'skull') { if (e.spawnT > 0 || e.stun > 0 || e.frozen > 0) return; const v = viewPos(e); return this.signs(ctx, warnOf(e), e.id, top, '', { x: v.x - e.x, y: v.y - e.y }); }
-    if (!top) this.old(ctx, e);
+    if (!(e.spawnT > 0)) this.mob[e.type](ctx, e, ENEMIES[e.type], viewPos(e), top, warnOf(e)[0]);
+  },
+  // 小怪、活棺：各自的預兆（s＝規則現在的形狀，沒有就是沒在出招）
+  mob: {
+    // 平常一條鏈子；變紅；掃的時候 runs 畫
+    chained(ctx, e, T, v, top, s) {
+      const m = e.mate && enemyById(e.mate); if (!m || m.dead || e.id > m.id || m.spawnT > 0 || TombView.runs.some(q => q.from === e.id) || W.t - TombView.hauled.get(e.id) < TOMB_T.haul * 0.6) return; const u = viewPos(m), o = { ax: v.x, ay: v.y, bx: u.x, by: u.y, id: e.id };
+      if (s && e.st === 'wind') TombFx.tele(ctx, 'haul', Object.assign(o, { a: e.a, L: T.drag, k: clamp(1 - s.left / s.dur, 0, 1), left: s.left }), top); else TombFx.tele(ctx, 'chain', o, top);
+    },
+    lamp(ctx, e, T, v, top) {
+      if (e.st !== 'chant' || e.stun > 0) return; const [gx, gy] = lampAt('cast', kingFr(W.t + e.id * 0.3)), P = CFG.VIEW.worldPx;
+      TombFx.tele(ctx, 'tether', { x: e.tx, y: e.ty, id: e.id, lx: v.x + FACE(e.tx - v.x < 0 ? Math.PI : 0) * gx / P, ly: v.y, lz: -gy / P }, top);
+    },
+    spear(ctx, e, T, v, top, s) {
+      if (e.st === 'empty') TombView.stuck.set(e.id, { x: e.tx, y: e.ty });
+      if (e.st === 'throw' || e.st === 'back') {   // 矛在飛
+        const back = e.st === 'back', o = back ? TombView.stuck.get(e.id) || { x: e.tx, y: e.ty } : v; if (!e.tx) return;
+        return TOMB_HIT.spear(ctx, { x: o.x, y: o.y, a: back ? Math.atan2(v.y - o.y, v.x - o.x) : e.a, at: Math.hypot(e.tx - o.x, e.ty - o.y), back, id: e.id }, top);
+      }
+      if (s) TombView.sign(ctx, s, e.id * 10, top);
+    },
+    casket(ctx, e, T, v, top, s) {
+      if (!s) return; const o = { x: v.x, y: v.y, r: s.r, a: s.a || 0, k: clamp(1 - s.left / s.dur, 0, 1), left: s.left, id: e.id };
+      if (e.st === 'open' || e.st === 'suck') TombFx.tele(ctx, 'suck', Object.assign(o, { R: T.suckR }), top);
+      else if (e.st === 'up' || e.st === 'hang') TombFx.tele(ctx, 'press', o, top);
+      else if (e.st === 'aim') TombFx.tele(ctx, 'lane', Object.assign(o, { L: T.rollLen, w: T.rollW / 2 }), top);
+    },
   },
   // 丟在地上的圈（W.tele）：落碑、飛過來的頭
   ring(ctx, c, top) {
@@ -65,15 +92,23 @@ const TombView = {
   },
   draw(ctx, top) {
     if (!fightRoom()) return;
-    if (!top) { for (const q of this.runs) safe(ctx, () => this.run(ctx, q)); this.runs = this.runs.filter(q => !q.done); for (const o of W.moons) safe(ctx, () => TOMB_HIT.wave(ctx, { x: o.x, y: o.y, a: o.a, w: o.half, id: o.id }, false)); return; }
+    if (!top) {
+      for (const e of W.enemies) if (!e.dead) { const T = ENEMIES[e.type]; if (e.type === 'casket') this.spot(e, 'roll', 'roll', T.rollSpeed, T.rollLen, 0, T.rollW / 2); if (e.type === 'chained' && e.mate && e.id < e.mate) { const m = enemyById(e.mate); if (m) this.spot(e, 'haul', 'act', T.drag / T.dragT, T.drag, 0, 0, m); } }
+      for (const q of this.runs) safe(ctx, () => this.run(ctx, q)); this.runs = this.runs.filter(q => !q.done); for (const o of W.moons) safe(ctx, () => TOMB_HIT.wave(ctx, { x: o.x, y: o.y, a: o.a, w: o.half, id: o.id }, false)); return; }
+    this.souls(ctx, true); for (const q of this.runs) if (q.top) safe(ctx, () => TOMB_HIT.roll(ctx, q.top, true));
     for (const c of W.tele) safe(ctx, () => this.ring(ctx, c, true));
-    for (const e of W.enemies) if (WARN[e.type] && !e.dead) safe(ctx, () => this.foe(ctx, e, true));
+    for (const e of W.enemies) if ((WARN[e.type] || e.type === 'lamp') && !e.dead) safe(ctx, () => this.foe(ctx, e, true));
     if (W.boss && W.boss.kind === 'king' && W.boss.hp > 0) safe(ctx, () => this.king(ctx, W.boss, true));
   },
   // 衝：far 最遠到哪、gone() 身體衝了多遠、end() 衝完了沒；r 光的頭比腳往前多少
   run(ctx, q) {
-    const o = { x: q.x, y: q.y, a: q.a, L: clamp(q.gone() + q.r, 1, q.far), w: q.w, ghost: q.ghost, k: 0, id: q.id };
-    if (W.t < q.t || W.t - q.t > 0.6 || W.t - q.t > 0.06 && q.end()) { q.done = 1; TombFx.hit('rush', { x: o.x, y: o.y, a: o.a, L: o.L, w: o.w, ghost: o.ghost }); } else TOMB_HIT.rush(ctx, o, false);
+    const kind = q.kind || 'rush', o = Object.assign({ x: q.x, y: q.y, a: q.a, L: clamp(q.gone() + q.r, 1, q.far), w: q.w, ghost: q.ghost, k: 0, id: q.id }, q.ends);
+    if (W.t < q.t || W.t - q.t > 1.5 || W.t - q.t > 0.06 && q.end()) { q.done = 1; delete o.id; if (kind === 'haul') { const e = enemyById(q.from); if (e) o.L = clamp(Math.hypot(e.x - q.x, e.y - q.y), 1, q.far); this.hauled.set(q.from, W.t); } TombFx.hit(kind, o); } else { TOMB_HIT[kind](ctx, o, false); if (kind === 'roll') q.top = o; }
+  },
+  // 活棺滾、鏈子掃：規則沒有「開始」的事件，看到牠在滾、在掃就記一條
+  spot(e, kind, st, sp, far, r, w, m) {
+    if (e.st !== st || this.runs.some(q => q.from === e.id)) return; const v = viewPos(e), c = Math.cos(e.a), s = Math.sin(e.a), d = e.t * sp, x = v.x - c * d, y = v.y - s * d, u = m && viewPos(m);
+    this.runs.push({ kind, from: e.id, x, y, a: e.a, far, r, w, t: W.t, id: e.id, ends: m && { ax: x, ay: y, bx: u.x - c * d, by: u.y - s * d }, gone: () => { const p = viewPos(e); return Math.hypot(p.x - x, p.y - y); }, end: () => e.dead || !W.enemies.some(o => o.id === e.id && o.st === st) });
   },
   shadeGone: h => clamp((W.t - h.t) / SHADE_RUN, 0, 1) * Math.max(0, h.len - BOSSES.king.r),   // 影子直衝：身體衝到哪
   // ---------- 站著的：影子、碎掉的碑 ----------
@@ -89,9 +124,10 @@ const TombView = {
     const s = fightOn && this.now();
     if (s) { if (!this.shade) TombFx.hit('rise', { x: s.x, y: s.y }); this.shade = Object.assign(s, { born: this.shade ? this.shade.born : W.t, seen: W.t }); }
     else if (this.shade && !(W.t >= this.shade.seen && W.t - this.shade.seen < 0.2)) this.shade = null;
-    for (const r of this.rubble) L.push([r.y, () => this.stele(ctx, r, 1)]);
+    for (const r of this.rubble) L.push([r.y, () => (r.spear ? this.half(ctx, r) : this.stele(ctx, r, 1))]);
     const q = this.shade; if (q) L.push([q.y - 1, () => { ctx.save(); upright(ctx, q.x, q.y); drawTomb(ctx, 'shade', q.x, q.y, { act: q.act, a: q.a, id: 7, k: s ? clamp((W.t - q.born) / 0.25, 0.25, 1) : clamp(1 - (W.t - q.seen) / 0.2, 0.25, 1) }); ctx.restore(); }]);
   },
+  half(ctx, r) { const o = { x: r.x, y: r.y, flip: r.flip, snap: 1 }; TombFx.tele(ctx, 'stuck', o, false); TombFx.tele(ctx, 'stuck', o, true); },
   stele(ctx, s, broke) { const left = broke ? 1 : s.life - s.t, x = s.x + (left < 1 ? Math.round(Math.sin(W.t * 40)) / CFG.VIEW.worldPx : 0); ctx.save(); upright(ctx, x, s.y); ctx.globalAlpha = left < 1 ? 0.35 + 0.65 * Math.max(0, left) : 1; drawTomb(ctx, 'stele', x, s.y, { broke }); ctx.restore(); },
   // ---------- 打出來 ----------   回傳 true＝這裡畫了，原本的不畫
   on(ev) {
@@ -104,15 +140,18 @@ const TombView = {
     if (ev.k === 'eboom') {
       if (ev.look === 'grave' || ev.look === 'head') { if (ev.look === 'head') { const g = W.enemies.find(e => e.type === 'general' && !e.dead); if (g) this.act(g.id, 'toss', TOMB_KEEP); } TombFx.hit('stele', { x, y, r: ev.r }); return true; }
       if (king) { TombFx.hit('chop', { x, y, r: ev.r }); return true; }
+      if (ev.by === 'casket') { const e = EliteFx.near(ev, ['casket']); if (e) this.act(e.id, 'land', TOMB_KEEP); TombFx.hit('press', { x, y, r: ev.r }); return true; }
       return false;
     }
+    if (ev.k === 'bite') { this.act(ev.id, 'bite', TOMB_KEEP); TombFx.hit('bite', { x, y, r: ev.r }); }
+    if (ev.k === 'soulout') TombFx.hit('snuff', { x, y }); if (ev.k === 'raise') TombFx.hit('raise', { x, y }); if (ev.k === 'pour') TombFx.hit('pour', { x, y });
     if (ev.k === 'lunge') { const ph = W.boss ? W.boss.phase : 1, me = king ? W.boss : W.enemies.find(e => e.id === ev.id); this.runs.push({ x, y, a, far: ev.len, r: king ? BOSSES.king.r : ENEMIES.general.r, w: ev.w / 2, t: W.t, id: ev.id, gone: () => (me ? Math.hypot(viewPos(me).x - x, viewPos(me).y - y) : ev.len), end: () => (king ? !me || !me.m || me.m.st !== 'dash' : !me || me.dead || me.st !== 'lunge'), ghost: king ? () => kingSprite('dash', ph, false, 0) : () => genSprite('lunge', false, 0, false, false) }); }
     if (ev.k === 'gaze') { for (const e of W.enemies) if (e.type === 'skull' && !e.dead && dist(e, ev) < 40) this.act(e.id, 'mad', TOMB_T.gaze); }
     if (ev.k === 'gaze') TombFx.hit('gaze', { x, y, a, L: ev.len, w: ev.w / 2 });
     if (ev.k === 'phase' && W.boss && W.boss.kind === 'king') { this.act(W.boss.id, 'howl', 0.7); EliteFx.hit('howl', { x: W.boss.x, y: W.boss.y }); Fx.shake = Math.max(Fx.shake, 4); }
     if (ev.k === 'echohit') this.echo(ev);
     if (ev.k === 'crush') {
-      if (ev.what === 'skull') { this.broke = W.t; TombFx.hit('headpop', { x, y }); } else if (ev.what === 'stone') { this.rubble.push({ x, y, t: W.t }); TombFx.hit('crumble', { x, y }); } else this.crush(ev);
+      if (ev.what === 'skull') { this.broke = W.t; TombFx.hit('headpop', { x, y }); } else if (ev.what === 'stone') { this.rubble.push({ x, y, t: W.t }); TombFx.hit('crumble', { x, y }); } else { this.rubble.push({ x, y, t: W.t, spear: 1, flip: ev.flip }); TombFx.hit('snap', { x, y }); }
     }
     return true;
   },
@@ -124,37 +163,36 @@ const TombView = {
     if (mv === 'doom') TombFx.hit('chop', { x, y, r: V.doom.r });
     if (mv === 'graves') for (const [X, Y] of ev.at) TombFx.hit('stele', { x: X, y: Y, r: V.graves.r });
   },
-  // ---------- 稿還沒定的先這樣 ----------
-  old(ctx, e) {
-    this.flat(ctx, warnOf(e));
-    if (e.type === 'chained') { const m = e.mate && enemyById(e.mate); if (m && e.id < m.id) { const a = viewPos(e), b = viewPos(m), hot = e.st === 'wind' || e.st === 'act'; this.line(ctx, a, b, hot ? '#ff3c5a' : '#8a8a8a', 14); } }
-    if (e.type === 'lamp' && e.st === 'chant') this.line(ctx, viewPos(e), { x: e.tx, y: e.ty }, '#8fdcc8', 16);
-    if (e.type === 'spear' && (e.st === 'throw' || e.st === 'back')) { const a = e.st === 'throw' ? e.a : Math.atan2(e.y - e.ty, e.x - e.tx); this.line(ctx, { x: e.tx, y: e.ty }, { x: e.tx - Math.cos(a) * 34, y: e.ty - Math.sin(a) * 34 }, '#e8dcc0', 12); }
+  // 魂火：剩幾成、被唸幾成、被踩熄幾成
+  souls(ctx, top) {
+    const T = ENEMIES.lamp; for (const s of W.souls || []) { const c = W.enemies.find(e => e.type === 'lamp' && !e.dead && e.st === 'chant' && Math.hypot(e.tx - s.x, e.ty - s.y) < 3); safe(ctx, () => TombFx.tele(ctx, 'soul', { x: s.x, y: s.y, id: s.id, life: clamp(1 - s.t / s.life, 0, 1), k: c ? clamp(c.t / T.chant, 0, 1) : 0, out: clamp((s.step || 0) / T.stamp, 0, 1) }, !!top)); }
   },
-  flat(ctx, L) {
-    for (const s of L) {
-      const k = clamp(1 - s.left / s.dur, 0, 1);
-      if (s.k === 'c') tele(ctx, k, s.left, z => { ctx.beginPath(); ctx.arc(s.x, s.y, s.r * z, 0, 7); });
-      else if (s.k === 'f') tele(ctx, k, s.left, z => wedge(ctx, s.x, s.y, s.a, s.r * z, s.arc));
-      else if (s.k === 'l') { ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.a); tele(ctx, k, s.left, teleRect(ctx, s.len, s.w / 2)); ctx.restore(); }
-      else { ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.a); tele(ctx, k, s.left, z => { ctx.beginPath(); ctx.rect(0, -s.half, s.go * z, s.half * 2); }); ctx.restore(); }
-    }
-  },
-  line(ctx, a, b, c, up) { const h = up / CFG.VIEW.tilt; ctx.strokeStyle = INK; for (const w of [6, 3]) { ctx.lineWidth = w / CFG.VIEW.worldPx; ctx.beginPath(); ctx.moveTo(a.x, a.y - h); ctx.lineTo(b.x, b.y - h); ctx.stroke(); ctx.strokeStyle = c; } },
-  // 魂火：剩越少越小，踩著的時候一圈往內縮
-  souls(ctx) {
-    for (const s of W.souls || []) { const T = ENEMIES.lamp; pxRing(ctx, s.x, s.y, T.fireR, 0.7, 'lich', 2, s.id, { k: 'so' + s.id }); efxFlame(ctx, s.x, s.y, 14, 12 + 16 * (1 - s.t / s.life), s.id); if (s.step > 0) pxRing(ctx, s.x, s.y, T.fireR * (1 - s.step / T.stamp) + 4, 1, 'ash', 3, s.id, { k: 'sp' + s.id }); }
-  },
-  // 矛斷：跟撞碎障礙物一樣重
-  crush(ev) {
-    const F = RUBBLE.fly, L = FLOOR_LOOK[Run.floor % FLOOR_LOOK.length];
-    for (let i = 0; i < F.n; i++) { const a = rand(0, 7), v = rand(F.sp * 0.3, F.sp); Fx.chunks.push({ x: ev.x, y: ev.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7, z: 10, vz: F.g * F.up, t: 0, n: 3 + i % 3, color: i % 2 ? L.face : L.rim }); }
-    Fx.ring(ev.x, ev.y, 14, 40, 0.35, '#cdbb9c', 5); Fx.shake = Math.max(Fx.shake, 5);
-  },
+  // 活棺跳起來離地多高（世界單位）：蹲一下、升上去、最後 0.12 秒砸下來
+  lift(e) { if (e.type !== 'casket' || !aloft(e)) return 0; const T = ENEMIES.casket; return MAW_UP * (e.st === 'up' ? clamp((e.t - 0.12) / 0.4, 0, 1) ** 0.6 : clamp((T.hangT - e.t) / 0.12, 0, 1)); },
 };
 
 // ---------- 畫一隻（render.js 的 drawEnemy、drawBoss 先查這張表） ----------
+// 小怪、活棺：沒給 wk 就是站著；o 是 TOMB_ART 要的
+function tombMob(ctx, e, type, act, o = {}, puff) {
+  const v0 = viewPos(e), v = e.held && !e.held.pin ? { x: v0.x, y: v0.y - e.r * 0.6 } : v0, a = o.a != null ? o.a : e.a, face = FACE(a), P = CFG.VIEW.worldPx, F = Feel.pose(e), daze = e.stun > 0; if (e.spawnT > 0) ctx.globalAlpha = (1 - e.spawnT / 0.8) * 0.6;
+  let wk = o.wk; if (!act || wk === true) { const d = daze || e.frozen > 0 ? null : TombView.step(e.id, v, mobWk); wk = d == null ? undefined : d; act = act || (wk != null ? 'walk' : 'idle'); }
+  const up = o.up || 0, q = Object.assign({}, o, { act: daze ? 'daze' : act, a, fl: e.flash > 0, wk: daze ? undefined : wk }), spr = TOMB_ART[type](q, kingFr(W.t + e.id * 0.3)); Feel.saw(e, { x: v.x, y: v.y - up }, spr, face);
+  TombView.put(ctx, type, spr, v, face, up, [F.up * face, F.mid * face], F.sink);
+  if (puff && panting(e) >= 0) { ctx.save(); ctx.translate(v.x, v.y); ctx.scale(face, 1); GapFx.puff(ctx, panting(e), puff[0] / P, puff[1] / P, 1.4); ctx.restore(); }
+  ctx.globalAlpha = 1;
+}
 const TOMB_DRAW = {
+  chained(ctx, e) { const pull = e.st === 'act' || e.st === 'rec' && e.t < TOMB_KEEP; tombMob(ctx, e, 'haul', e.mad ? 'rage' : e.st === 'wind' ? 'grip' : pull ? 'pull' : '', { rage: e.mad ? 1 : 0, wk: e.mad ? true : undefined }); },
+  lamp(ctx, e) { const c = e.st === 'chant'; tombMob(ctx, e, 'lamp', c ? 'cast' : '', { a: c ? (e.tx < e.x ? Math.PI : 0) : e.a }); },
+  spear(ctx, e) {
+    const T = ENEMIES.spear, out = e.st === 'throw' || e.st === 'empty' || e.st === 'back', call = e.st === 'back' || e.st === 'empty' && e.t >= T.stuck - T.backWarn;
+    tombMob(ctx, e, 'jav', e.st === 'wind' ? 'aim' : e.st === 'throw' && e.t < TOMB_KEEP ? 'toss' : call ? 'call' : '', { bare: out || e.bare ? 1 : 0 });
+  },
+  pike(ctx, e) { const v = viewPos(e), o = W.enemies.find(q => q.type === 'spear' && !q.dead && q.st === 'empty' && Math.hypot(q.tx - e.x, q.ty - e.y) < 3), K = ENEMIES.spear, sh = o && o.t >= K.stuck - K.backWarn; pxShadow(ctx, v.x + 2, v.y, 9, 5, 0.4); ctx.save(); ctx.translate(v.x + (sh ? Math.sin(W.t * 70) * 1.6 : 0), v.y); ctx.scale(FACE(e.a), 1); blit(ctx, spearStuck(false), 0, 0); ctx.restore(); },
+  casket(ctx, e) {
+    const T = ENEMIES.casket, up = TombView.lift(e), act = { open: 'open', suck: 'suck', up: e.t < 0.12 ? 'crouch' : 'air', hang: 'air', aim: 'brace', roll: 'roll', pour: 'pour', roar: 'howl' }[e.st] || TombView.pose(e.id);
+    tombMob(ctx, e, 'maw', act, { rage: e.rage ? 1 : 0, up, roll: e.st === 'roll' ? e.t * T.rollSpeed : 0 }, [28, -48]);
+  },
   king(ctx, b) {
     const v = viewPos(b), m = b.m, a = m && m.a != null ? m.a : b.a, face = FACE(a), fl = b.flash > 0, F = Feel.bossPose(b), P = CFG.VIEW.worldPx, wk = TombView.step(b.id, v);
     const act = F.down ? 'daze' : (m && KING_ACT[m.id] && KING_ACT[m.id](m)) || TombView.pose(b.id) || (wk != null ? 'walk' : 'idle'), D = KING_POSE[act], up = act === 'leap' ? Math.sin(clamp(m.t / BOSSES.king.moves.doom.air, 0, 1) * Math.PI) * 70 : 0;
