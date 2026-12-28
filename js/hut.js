@@ -12,7 +12,7 @@ const HUT = {
     { k: 'hp', x: 532, y: 240, r: 90 }, { k: 'dmg', x: 380, y: 420, r: 75 }, { k: 'pot', x: 347, y: 583, r: 75 },
     { k: 'dummy', x: 1215, y: 567, r: 80 }, { k: 'book', x: 367, y: 240, r: 75 },
   ],
-  shelf: { cx: 252, r: 48, x: i => 1034 + (i % 6) * 32.5, y: i => 324 - Math.floor(i / 6) * 32 },   // 遺物架 3 排 6 格（cx：架子中間離大門幾格）：左右走換哪一格，貼著架子是最下面那排、退後一步是上面那排
+  shelf: { cx: 252, r: 48, x: i => 1034 + (i % 6) * 32.5, y: i => 348 - Math.floor(i / 6) * 32 },   // 遺物架 3 排 6 格（cx：架子中間離大門幾格）：左右走換哪一格，貼著架子是最下面那排、退後一步是上面那排
   stage: [5, 24],   // 屋子變亮變滿：變強幾級＋各角色練了幾級加起來到多少
   // 擺設：from 第幾階段開始有
   decor: [
@@ -23,13 +23,13 @@ const HUT = {
     { k: 'stool', x: 672, y: 487, from: 2 }, { k: 'lamp', x: 442, y: 677, from: 2 }, { k: 'barrel', x: 305, y: 390, from: 2 }, { k: 'crate', x: 1295, y: 677, from: 2 }, { k: 'barrel', x: 1262, y: 690, from: 2 },
   ],
   // 擋路：左右各多寬、圓多大（沿底邊排一排圓）。紅毯（x 757～843）從出生點到大門一路不能有東西
-  solid: { bed: [56, 12], coffin: [48, 12], table: [36, 10], stool: [10, 9], barrel: [14, 14], crate: [16, 13], lamp: [7, 7], stand: [7, 7], dmg: [44, 11], pot: [26, 11], mirror: [26, 10], lever: [11, 11] },
+  solid: { shelf: [112, 12], bed: [56, 12], coffin: [48, 12], table: [36, 10], stool: [10, 9], barrel: [14, 14], crate: [16, 13], lamp: [7, 7], stand: [7, 7], dmg: [44, 11], pot: [26, 11], mirror: [26, 10], lever: [11, 11] },
 };
 // 第幾階段（房主的）：0 又暗又空、1 補好了、2 整間亮
 const hutStage = () => { const L = (Run.hut || {}).look || {}, n = Object.values(L.up || {}).reduce((a, b) => a + b, 0) + (L.lv || 0); return HUT.stage.filter(x => n >= x).length; };
 const hutDecor = () => { const st = hutStage(); return HUT.decor.filter(d => (d.from || 0) <= st); };
-// 擋路的圓（世界座標，跟障礙物同一種）
-const hutSolid = () => [...HUT.things, ...hutDecor()].filter(t => HUT.solid[t.k]).flatMap((t, i) => { const [w, r] = HUT.solid[t.k], n = Math.max(1, Math.ceil((w - r) / r) + 1), q = inRoom(Run.rooms[0], t.x, t.y - r * 0.7); return Array.from({ length: n }, (_, k) => [q.x + (n > 1 ? -(w - r) + 2 * (w - r) * k / (n - 1) : 0), q.y, r, i]); });
+// 擋路的圓（世界座標，跟障礙物同一種）；遺物架前面留一步：站在最下面那排，頭才不會蓋到格子
+const hutSolid = () => [{ k: 'shelf', x: HUT.o[0] + HUT.shelf.cx / CFG.VIEW.worldPx, y: 263 }, ...HUT.things, ...hutDecor()].filter(t => HUT.solid[t.k]).flatMap((t, i) => { const [w, r] = HUT.solid[t.k], n = Math.max(1, Math.ceil((w - r) / r) + 1), q = inRoom(Run.rooms[0], t.x, t.y - r * 0.7); return Array.from({ length: n }, (_, k) => [q.x + (n > 1 ? -(w - r) + 2 * (w - r) * k / (n - 1) : 0), q.y, r, i]); });
 const HUT_ROOM = () => ({ id: 0, gx: 0, gy: 0, kind: 'hut', shape: 'hut', fx: 0, fy: 0, seed: 7, depth: 0, doors: {}, used: {}, cleared: 1, seen: 1, known: 1 });
 const hutThings = () => [...HUT.things, ...RELIC_IDS.map((id, i) => ({ k: 'relic', id, x: HUT.shelf.x(i), y: HUT.shelf.y(i), r: HUT.shelf.r }))];
 // 站在哪樣東西旁邊：最近的那個；沒有 null

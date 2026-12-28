@@ -170,7 +170,7 @@ const HutArt = {
     const cell = (i, c) => { const v = this.P(rx - 78 + (i % 6) * 26, 0), y = v.y - (100 - Math.floor(i / 6) * 29) / (P * CFG.VIEW.tilt), p = 2 / P; ctx.save(); upright(ctx, v.x, y); ctx.fillStyle = c; ctx.fillRect(v.x, y, 26 / P, p); ctx.fillRect(v.x, y + 23 / P, 26 / P, p); ctx.fillRect(v.x, y, p, 25 / P); ctx.fillRect(v.x + 24 / P, y, p, 25 / P); ctx.restore(); };
     if (this.back && this.back.t < 4 && this.back.t * 4 % 2 < 1.3) for (const id of this.back.relics) cell(RELIC_IDS.indexOf(id), '#ff8a3d');   // 這局新解鎖的
     if (near && near.k === 'relic') cell(RELIC_IDS.indexOf(near.id), '#ffd84d');
-    ctx.restore();
+    this.glow(ctx, S); ctx.restore();
   },
   // 站著的東西
   stand(ctx, stand) {
@@ -195,11 +195,15 @@ const HutArt = {
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, h); g.fillStyle = `rgba(9,6,10,${this.DARK[S.st]})`; g.fillRect(0, 0, w, h); g.setTransform(T.a * q, T.b * q, T.c * q, T.d * q, T.e * q, T.f * q); g.globalCompositeOperation = 'destination-out';
     for (const [X, Y, r, a] of this.lights(S)) { const v = this.P(X, Y), z = g.createRadialGradient(v.x, v.y, 0, v.x, v.y, r); z.addColorStop(0, `rgba(0,0,0,${a})`); z.addColorStop(0.45, `rgba(0,0,0,${a * 0.65})`); z.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = z; g.fillRect(v.x - r, v.y - r, r * 2, r * 2); }
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true; ctx.drawImage(D, 0, 0, w, h, 0, 0, w / q, h / q); ctx.restore();
+    this.souls(ctx, hutCell('hp')[0]);
+  },
+  // 暖色的光：畫在人和東西底下，才不會把黑邊洗掉
+  glow(ctx, S) {
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; const fl = 0.03 * Math.sin(W.t * 7), [hx] = hutCell('hp');
     const gl = (X, Y, c, r, a) => { const v = this.P(X, Y), z = ctx.createRadialGradient(v.x, v.y, 0, v.x, v.y, r * 2), k = n => c + Math.round(255 * n).toString(16).padStart(2, '0'); z.addColorStop(0, k(a)); z.addColorStop(0.4, k(a * 0.4)); z.addColorStop(1, k(0)); ctx.fillStyle = z; ctx.fillRect(v.x - r * 2, v.y - r * 2, r * 4, r * 4); };
     gl(hx, 0, '#f08a34', [90, 130, 170, 220][S.fire], 0.2 + fl + S.fire * 0.03); for (const X of [-84, 84]) gl(X, -66, '#f08a34', 70, 0.22 + fl); if (S.grade) gl(0, -34, '#d0342c', 60 + S.grade * 14, 0.1 + S.grade * 0.05); if (S.st > 1) gl(0, 120, '#a86a34', 420, 0.06);
     for (const d of hutDecor()) { const [X, Y] = hutXY(d.x, d.y); if (d.k === 'lamp') gl(X + 10, Y - 40, WARM, 90, 0.22); if (d.k === 'stand') gl(X, Y - 40, WARM, 44, 0.13); }
-    ctx.restore(); this.souls(ctx, hx);
+    ctx.restore();
   },
   // 剛打完回來：這局的魂從大門一團一團飄進火爐（1.8 秒），不擋操作
   home(n, relics) { this.back = { t: 0, n: clamp(Math.ceil(n / 12), 3, 10), relics }; },
