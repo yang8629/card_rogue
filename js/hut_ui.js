@@ -90,7 +90,7 @@ const HutUI = {
   // 右上：房號（可以複製）、連線狀態
   bar() {
     const copy = Net.code && Net.active() ? `<button class="copy" data-copy>${performance.now() < (this.copiedT || 0) ? '已複製' : '複製'}</button>` : '';
-    $('roomCode').innerHTML = Net.role === 'host' ? `房號 <b>${Net.code || '…'}</b>` + copy : Net.role === 'client' ? `房間 <b>${Net.code}</b>` + copy : '';   // 單人不顯示房號
+    $('roomCode').innerHTML = Net.role === 'host' ? `房號 <b>${Net.code || '…'}</b>` + copy : Net.role === 'client' ? `房號 <b>${Net.code}</b>` + copy : '';   // 單人不顯示房號
   },
   init() {
     addEventListener('keydown', e => { if (!this.on) return; e.stopImmediatePropagation(); if (e.key === 'Escape' || e.key.toLowerCase() === 'e' && !e.repeat) this.close(); }, true);

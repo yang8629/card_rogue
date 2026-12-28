@@ -20,7 +20,7 @@ const Net = {
     this.role = 'host'; this.mySlot = 1; this.code = this.newCode();
     this.status('開房中…');
     const peer = this.peer = new Peer(CFG.NET.prefix + this.code);
-    peer.on('open', () => this.status(`房號 ${this.code}：把房號給朋友`));
+    peer.on('open', () => this.status('把房號給朋友'));
     peer.on('error', err => { if (err.type === 'unavailable-id') return this.host(); this.status('連線錯誤：' + err.type); });
     peer.on('connection', conn => {
       conn.on('open', () => {

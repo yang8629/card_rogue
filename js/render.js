@@ -1172,7 +1172,7 @@ function drawPlayer(ctx, p, mine, dt) {
     return;
   }
   // 祕術師：引爆好了就畫出引爆範圍（要走進去才炸得到）
-  if (mine && CHARS[p.char].rmb.kind === 'detonate' && p.cd <= 0) { pxDots(ctx, e.x, e.y, rmbDef(p).r, 'poison', 0.6, 8, 3, { k: 'det' }); }
+  if (mine && CHARS[p.char].rmb.kind === 'detonate' && p.cd <= 0 && (!Run.hut || HutUI.near && HutUI.near.k === 'dummy')) { pxDots(ctx, e.x, e.y, rmbDef(p).r, 'poison', 0.6, 8, 3, { k: 'det' }); }
   // 揮砍的刀光（畫在角色底下）：主刀跟著角色，後面那幾段畫在出手的地方
   for (const an of mineA) drawSlash(ctx, p, an.part ? an : e, an);
   FinFx.drawWind(ctx, p, e, mineA);
