@@ -54,14 +54,13 @@ check(rm.every(x => x === rm[0] && x.startsWith('fight')), '三人走進門 → 
 
 // 兩個隊友都打得到怪（隊友自己移到定點，房主在旁邊放一隻不會動的硬怪）
 await host.evaluate(() => { { const r = fightRoom(); r.step = ROOM_FLOW[r.kind].indexOf('intro'); W.stepOn = true; W.stepT = -1e9; } W.enemies = []; W.pending = []; ENEMIES.mite.speed = 0; ENEMIES.mite.dmg = 0; for (const p of W.players) p.inv = 99; });
-// (x, y)：打架那間裡面的位置
-const toScreen = (pg, x, y) => pg.evaluate((x, y) => { const at = inRoom(fightRoom(), x, y); return R.toScreen(at.x, at.y); }, x, y);
-for (const [pg, slot, y] of [[m2, 2, 400], [m3, 3, 800]]) {
-  await pg.evaluate(y => { Object.assign(playerBySlot(Net.mySlot), inRoom(myRoom(), 800, y)); }, y);
+// 站在房間正中間（每種房型中間都沒有障礙物），一個一個輪流
+for (const [pg, slot] of [[m2, 2], [m3, 3]]) {
+  await pg.evaluate(() => { const c = roomMid(myRoom()); Object.assign(playerBySlot(Net.mySlot), { x: c.x - 30, y: c.y }); });
   await wait(400);
-  await host.evaluate((slot, y) => { const at = inRoom(fightRoom(), 860, y), e = spawnEnemy('mite', at.x, at.y); e.hp = e.maxhp = 3000; e.spawnT = 0; e.id = 700 + slot; }, slot, y);
+  await host.evaluate(slot => { W.enemies = []; const c = roomMid(fightRoom()), at = { x: c.x + 30, y: c.y }, e = spawnEnemy('mite', at.x, at.y); e.hp = e.maxhp = 3000; e.spawnT = 0; e.id = 700 + slot; }, slot);
   await wait(600);
-  const sc = await toScreen(pg, 860, y);
+  const sc = await pg.evaluate(() => { const c = roomMid(fightRoom()); return R.toScreen(c.x + 30, c.y); });
   await pg.mouse.move(sc.x, sc.y); await pg.mouse.down(); await wait(1100); await pg.mouse.up(); await wait(500);
   const hp = await host.evaluate(slot => { const e = enemyById(700 + slot); return e ? Math.round(e.hp) : -1; }, slot);
   check(hp >= 0 && hp < 3000, `${slot}P 在自己畫面翻牌出招，房主那邊的怪掉血（剩 ${hp}）`);
