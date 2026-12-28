@@ -52,7 +52,7 @@ const CHARS = {
     // 滾完的箭只加推力和粗細、不加穿盾：遠程不能靠翻滾變成又安全又痛
     rmb: { kind: 'roll', name: '翻滾', dz: 25, grow: ['dist', 'big'], cd: 4, dist: 130, dur: 0.2, keep: 3, big: 1.8, kb: 240, kbStun: 0.4 },
     rmbText: r => `翻滾 ${r.dist}・無敵；${r.keep} 秒內下一箭粗 ${r.big} 倍、擊退・冷卻 ${r.cd} 秒`,
-    ult: { name: '箭雨', need: 22, at: 0.35, lock: 0.45, walk: 1, r: 180, n: 4, t: 2, k: 2.5 },
+    ult: { name: '箭雨', need: 22, at: 0.35, lock: 0.45, walk: 1, r: 180, n: 4, t: 2, k: 3.2 },
     passive: { noSlow: 1, text: () => '出招不減速' },
   },
   // 驅魔神官：光球回血
