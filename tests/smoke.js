@@ -205,7 +205,7 @@ for (let g = 0; g < N; g++) {
   const kinds3 = p => { const C = G.vm('CARD_COL'), rw = Run.rows[p.slot]; return FCOLS.map(c => new Set([...rw.left, ...rw.bag].filter(x => C[x.id] === c).map(x => x.id)).size); }, triAt = {}, triRoom = {}, triSee = () => { for (const p of W.players) if (!triAt[p.slot] && kinds3(p).every(k => k >= 2)) { triAt[p.slot] = route.replace(/[起｜]/g, '').length + 1e-9; triRoom[p.slot] = been.size; } };
   const ownSee = () => { for (const p of W.players) { const S = p.ownAll = p.ownAll || new Map(), rw = Run.rows[p.slot]; for (const c of [...rw.left, ...rw.bag]) if (c.k !== 'b') S.set(c.u, c.id); } };   // 這局手上有過哪幾張招式（拿幾次）
   const bf = {}; let t = 0, route = '', lastRoom = -1, lastFloor = -1, eliteNow = null;
-  while (W.mode === 'fight' && t < 1500) {
+  while (W.mode === 'fight' && t < 2400) {
     const lead = W.players.find(q => !q.gone) || W.players[0];
     if (lead.room !== lastRoom || Run.floor !== lastFloor) { triSee(); ownSee(); lastRoom = lead.room; if (Run.floor !== lastFloor) { if (lastFloor === 0) for (const q of W.players) dpsAdd(q.char, 'f2', G.vm('deckLap')(q.slot).dps); route += (route ? '｜' : ''); lastFloor = Run.floor; } route += G.ROOM_KINDS[G.roomOf(lead).kind].mark; }
     if (G.roomOf(lead).kind !== 'start') been.add(Run.floor + ':' + lead.room);

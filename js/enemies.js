@@ -46,6 +46,7 @@ const ENEMY_PACKS = [
     press: { name: '逼位', list: [['shield', 1], ['slug', 1], ['bomber', 2]] },
   },
 ];
+ENEMY_PACKS[2] = ENEMY_PACKS[1];   // 第 3 層自己的組：下一步換掉
 const packOf = k => ENEMY_PACKS.map(F => F[k]).find(Boolean);
 const packCost = P => P.list.reduce((s, [k, n]) => s + ENEMY_COST[k] * n, 0);
 

@@ -319,6 +319,13 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   ok('跳進洞：全隊到第 2 層、新的地圖、牌和遺物留著、隊友沒選的獎勵還在', Run.floor === 1 && W.players.every(q => q.room === 0) && cur(G).kind === 'start' && Run.rows[1].bag.some(c => c.u === bc.u) && Run.relics[1].length === 1 && Run.offers[2].length > 0);
   goto(G, 'boss'); step(G, 1.5);
   ok('第 2 層的王：鑽地巨蟲', W.boss && W.boss.kind === 'worm');
+  W.boss.hp = 0; for (const q of W.players) q.hp = 10; step(G, 0.1);
+  ok('打倒巨蟲：還沒過關、中間開洞、照樣拿王的遺物', !W.result && cur(G).stairs && Run.offers[1].some(o => o.k === 'relic'));
+  while (Run.offers[1].length) G.runOp(1, { k: 'pick', n: 0, c: 0 });
+  Object.assign(p, G.vm('roomMid')(cur(G))); G.applyAct(p, { k: 'down' }); step(G, G.CFG.RUN.doorWait + 0.2);
+  ok('第 3 層：回血、只有 3 間戰鬥房', Run.floor === 2 && p.hp > 10 + p.maxhp * 0.25 && Run.rooms.filter(r => r.kind === 'fight').length === 3, `${Run.floor} ${p.hp}`);
+  goto(G, 'boss'); step(G, 1.5);
+  ok('第 3 層的王', W.boss && W.boss.kind === G.CFG.FLOORS[2].boss);
   W.boss.hp = 0; step(G, 0.1);
   ok('打倒最後的王就贏', W.result && W.result.win);
 }
@@ -438,7 +445,7 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
 // 16a. 精英房離起點至少 eliteMin 間（照走道算）；每層房間數、種類照表
 {
   const { G } = start(['blade']), F = G.CFG.FLOOR, n = {}, bad = [];
-  for (let i = 0; i < 300; i++) for (const fl of [0, 1]) { const R = G.vm('makeFloor')(fl), e = R.filter(r => r.kind === 'elite'), d = e[0].depth - fl * F.depthPer; if (e.length !== 1 || d < F.eliteMin[fl] || R.length < 12 || Object.entries(F.rooms).some(([k, c]) => R.filter(r => r.kind === k).length !== c) || R.filter(r => r.kind === 'boss').length !== 1) bad.push([fl, d]); n[fl + ':' + d] = (n[fl + ':' + d] || 0) + 1; }
+  for (let i = 0; i < 300; i++) for (const fl of [0, 1, 2]) { const R = G.vm('makeFloor')(fl), rooms = Object.assign({}, F.rooms, G.CFG.FLOORS[fl].rooms), e = R.filter(r => r.kind === 'elite'), d = e[0].depth - fl * F.depthPer; if (e.length !== 1 || d < F.eliteMin[fl] || R.length < 11 || Object.entries(rooms).some(([k, c]) => R.filter(r => r.kind === k).length !== c) || R.filter(r => r.kind === 'boss').length !== 1) bad.push([fl, d]); n[fl + ':' + d] = (n[fl + ':' + d] || 0) + 1; }
   ok('精英房：第 1 層離起點至少 5 間、每種房間的數量照表', !bad.length, JSON.stringify(n));
 }
 
