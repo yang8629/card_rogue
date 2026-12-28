@@ -6,7 +6,7 @@
 
 const ECHO = 1.2;
 BOSSES.king = {
-  name: '墓王', col: '#8fb0d8', hp: [5600, 12300, 25800, 41800], r: 42, speed: 120, phase2: 0.5, phase3: 0.3, rest: [1.1, 0.8, 0.56], touch: 7,
+  name: '墓王', col: '#8fb0d8', hp: [6800, 14000, 29000, 48000], r: 42, speed: 120, phase2: 0.5, phase3: 0.3, rest: [1.1, 0.8, 0.56], touch: 3.5,
   link: { slash: 'dash', dash: 'slash', graves: 'dash', wave: 'slash', doom: 'wave' },
   intro: '牠砍三下，第三下比較慢；引牠衝去撞墓碑', p2: '牠的影子會在原地再打一次：躲開以後不要站回去', p3: '兩招連著出，休息更短',
   needT: 1,   // 招式裡一直要看人在哪：沒有人站著的那一步不動
