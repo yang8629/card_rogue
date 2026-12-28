@@ -602,7 +602,7 @@ function eliteRoom(team = ['blade']) {
       const hit = (by, src, dot) => { clean(); V('hurtPlayer')(p, 100, src, by, dot); return +((9999 - p.hp) / 100).toFixed(3); };
       V('enemyShoot')(e, 0, 300, 100, 6); const b = W.eb.pop(), E = G.ENEMIES, w = k => V('eliteWait')(E[k]);
       return { hit: [hit(undefined, e), hit(b.by, null), hit(undefined, e, 1)], mob: ['mite', 'bones', 'egg'].map(k => hit(k)), boss: ['mother', 'worm'].map(k => hit(k)), wait: [w('spike').rec, w('butcher').hookCd, w('lich').idle, w('horn').every, w('brood').lay].map((x, i) => +([E.spike.rec, E.butcher.hookCd, E.lich.idle, E.horn.every, E.brood.lay][i] / x).toFixed(3)), tell: ['clawWind', 'aimT', 'wind'].every(f => w('spike')[f] === E.spike[f]) && w('lich').cast === E.lich.cast && w('butcher').slashWind === E.butcher.slashWind && w('horn').aimT === E.horn.aimT, mite: w('mite') === E.mite }; }), C = loadGame().CFG, all = (L, v) => L.every(x => Math.abs(x - v) < 0.002);
-    ok('1～4 人：精英打人（招、子彈、反彈）×HIT.eliteN、王 ×HIT.bossN，小怪和精英生的不變', R.every((r, i) => all(r.hit, C.HIT.eliteN[i]) && all(r.mob, 1) && all(r.boss, C.HIT.mul.mother * C.HIT.bossN[i])), JSON.stringify(R.map(r => [r.hit, r.mob, r.boss])));
+    ok('1～4 人：精英打人（招、子彈、反彈）×HIT.eliteN、王 ×HIT.bossN，小怪和精英生的不變', R.every((r, i) => all(r.hit, C.HIT.mul.elite1 * C.HIT.eliteN[i]) && all(r.mob, C.HIT.mul.foe1) && ['mother', 'worm'].every((k, j) => all([r.boss[j]], C.HIT.mul[k] * C.HIT.bossN[i]))), JSON.stringify(R.map(r => [r.hit, r.mob, r.boss])));
     ok('1～4 人：精英出招之間等的時間 ÷ELITE_WAIT，預兆不變、小怪不變', R.every((r, i) => all(r.wait, C.ELITE_WAIT[i]) && r.tell && r.mite), JSON.stringify(R.map(r => r.wait))); }
   { // 照人數：孵化母蟲生的跟單人一樣多血；精英照 HP_N、一般小怪照 HP_MOB；屍巫的 2% 不照人數
     const N = [1, 2, 3, 4].map(n => { const S = start(Array(n).fill('blade')), { G, W } = S, V = G.vm; goto(G, 'elite').depth = 3; step(G, 0.1); W.enemies = []; W.pending = [];
@@ -898,8 +898,8 @@ function eliteRoom(team = ['blade']) {
       const L = G.vm('findCard')(p.slot, p.u); Object.assign(p, { x: T.b.x - 60, y: T.b.y }); G.vm('applyAct')(p, { k: 'hit', key: `c${L.u}`, ids: [T.b.id], a: 0 }); ok('爆殼：打小怪、一般的牌打王都不留記號', e.hp < 1e5 && T.b.hp < 1e6 && !T.n('mark').length && !T.n('unite').length); }
     { const T = mk(2); T.down(); T.fin(0); T.b.hp = 100; T.fin(1); step(T.G, 0.2); ok('爆殼：可以靠爆殼打死王', T.n('unite').length === 1 && !(T.W.boss && T.W.boss.hp > 0)); } }
   { const S = boss(1), { G, Run } = S, p = S.W.players[0], M = G.CFG.HIT.mul, hit = (by, fl) => { Run.floor = fl; Object.assign(p, { inv: 0, dInv: 0, armor: 0, hp: 9999, maxhp: 9999 }); G.vm('hurtPlayer')(p, 100, null, by); return +((9999 - p.hp) / 100).toFixed(3); };
-    const got = [0, 1].map(fl => ['mother', 'worm', 'mite', 'horn'].map(k => hit(k, fl))), want = [[M.mother, M.worm, 1, 1], [M.mother, M.worm, M.foe2, M.elite2]];
-    ok('打人的倍率：兩隻王每層都乘；小怪、精英只有第 2 層乘', JSON.stringify(got) === JSON.stringify(want) && M.mother > 1 && M.foe2 > 1, JSON.stringify(got)); }
+    const got = [0, 1].map(fl => ['mother', 'worm', 'mite', 'horn'].map(k => hit(k, fl))), want = [[M.mother, M.worm, M.foe1, M.elite1], [M.mother, M.worm, M.foe2, M.elite2]];
+    ok('打人的倍率：兩隻王每層都乘；小怪、精英照第幾層', JSON.stringify(got) === JSON.stringify(want) && M.mother > 1 && M.foe2 > 1, JSON.stringify(got)); }
   const owners = (S, tele) => new Set(tele.map(c => S.W.players.findIndex(p => Math.hypot(p.x - c.x, p.y - c.y) < 90)).filter(i => i >= 0)).size;
   { const A = boss(1), B = boss(3), pa = A.run('pounce', 4).tele.filter(c => c.r === 105), pb = B.run('pounce', 6).tele.filter(c => c.r === 105);
     ok('蟲母撲擊：單人撲 1 次；三人連撲 3 次、每人腳下各一次', pa.length === 1 && pb.length === 3 && owners(B, pb) === 3, `${pa.length}／${pb.length}（${owners(B, pb)} 人）`);
@@ -1032,7 +1032,7 @@ function eliteRoom(team = ['blade']) {
   const S = eliteRoom(), { G, W } = S, p = W.players[0]; S.put(p, 1200, 500); p.inv = 0;
   const e = spawnAt(G, 'slug', 600, 500); e.spawnT = 0; S.run(2.05); const n = W.acids.length; e.dead = true; ok('腐液蛞蝓每 0.5 秒留一灘酸', n >= 4 && n <= 5, n);
   const c = W.acids[n - 1]; W.acids = [Object.assign(c, { t: 0, dmg: 4 })]; Object.assign(p, { x: c.x, y: c.y }); const h = p.hp; S.run(1.2); const lost = h - p.hp;
-  ok('站在酸上每 0.5 秒痛一次，不給被打的無敵', lost > 0 && Math.abs(lost - 3 * 4 * (G.CHARS.blade.passive.hurtMul || 1)) < 0.01 && !(p.inv > 0), lost); S.run(3); ok('酸 4 秒後不見', !W.acids.length);
+  ok('站在酸上每 0.5 秒痛一次，不給被打的無敵', lost > 0 && Math.abs(lost - 3 * 4 * G.CFG.HIT.mul.foe1 * (G.CHARS.blade.passive.hurtMul || 1)) < 0.01 && !(p.inv > 0), lost); S.run(3); ok('酸 4 秒後不見', !W.acids.length);
 }
 {
   // 刺甲蟲（精英）：1.5 秒內扣掉 5% 血就縮；縮著傷害 ×0.2、反彈；瞄完滾過來、張開射 8 根刺、有破綻；張開後 4 秒不再縮

@@ -22,7 +22,7 @@ const CHARS = {
     passive: { rush: [1.5, 1.3], text: () => '衝刺、突進斬後 1.5 秒出招 +30%' },
   },
   alch: {
-    name: '祕術師', hp: 100, speed: 235, look: 'alch', group: 'ranged', sig: '#8cf06a', brief: '佈毒引爆',
+    name: '祕術師', hp: 120, speed: 235, look: 'alch', group: 'ranged', sig: '#8cf06a', brief: '佈毒引爆',
     role: '遠程毒瓶疊毒，右鍵引爆',
     basic: 'vial',
     pool: ['tridart', 'pushvial', 'vial', 'bigvial', 'knife', 'fog', 'primer', 'thickvial', 'dart', 'signal', 'toxmine', 'pullvial', 'plague', 'chaseknife'],
@@ -32,7 +32,7 @@ const CHARS = {
     passive: { cdMul: 0.9, text: () => '右鍵冷卻 −10%' },
   },
   guard: {
-    name: '守墓騎士', hp: 140, speed: 228, look: 'guard', group: 'melee', sig: '#a8c0d8', brief: '擋了再反擊', shieldArc: 1.75,
+    name: '守墓騎士', hp: 125, speed: 228, look: 'guard', group: 'melee', sig: '#a8c0d8', brief: '擋了再反擊', shieldArc: 1.75,
     role: '近戰，血最多。右鍵衝撞，撞牆暈眩',
     basic: 'bash',
     pool: ['shieldslam', 'bash', 'shove', 'charge', 'spinshield', 'wall', 'crush', 'call', 'shieldup', 'maul', 'wrath', 'rift', 'loadbash', 'chasebash'],
@@ -42,7 +42,7 @@ const CHARS = {
   },
   // 盜墓遊俠（學 Cubeborn 的盜墓遊俠）：遠程直線；一輪的最後一張是重箭（學它的箭袋）
   gunner: {
-    name: '盜墓遊俠', hp: 90, speed: 245, look: 'gunner', group: 'ranged', sig: '#8fd8ff', brief: '安全但打得慢',
+    name: '盜墓遊俠', hp: 60, speed: 245, look: 'gunner', group: 'ranged', sig: '#8fd8ff', brief: '安全但打得慢',
     role: '遠程射箭，安全但慢。冰箭緩速',
     basic: 'shot',
     pool: ['shot', 'aimshot', 'scatter', 'backshot', 'twinshot', 'pinshot', 'relayshot', 'bowcharge', 'quickdraw', 'nockcard', 'volley', 'frost', 'icicle', 'icebloom', 'frostring', 'icebreak', 'loadshot', 'chaseshot'],
@@ -73,7 +73,7 @@ const CHARS = {
   },
   // 掘墓人（學 Cubeborn 的掘墓人、鐵鏟）：右鍵把怪鏟起來卡在鏟子上，左鍵每一刀都打得到牠
   digger: {
-    name: '掘墓人', hp: 125, speed: 232, look: 'digger', group: 'melee', sig: '#d09a64', brief: '鏟起怪來打',
+    name: '掘墓人', hp: 145, speed: 232, look: 'digger', group: 'melee', sig: '#d09a64', brief: '鏟起怪來打',
     role: '近戰鐵鏟。右鍵鏟起怪，左鍵必中，再按右鍵拋出',
     basic: 'dig',
     pool: ['hookspade', 'dig', 'spade', 'dirt', 'stomp', 'trench', 'dspade', 'swing', 'smash', 'pitdig', 'pitline', 'lspade', 'cspade'],
@@ -86,7 +86,7 @@ const CHARS = {
 const CHAR_IDS = Object.keys(CHARS);
 const charDmg = ch => (CFG.CHAR[ch] && CFG.CHAR[ch].dmg) || 1;
 const colDmg = (ch, id) => { const T = CFG.CHAR[ch] && CFG.CHAR[ch].col; return ((T && T[CARD_COL[id]]) || 1) * (CARD_COL[id] ? CFG.CARD.moveMul : 1); };   // 這個角色這個顏色的牌再乘多少（全部招式牌還有 CARD.moveMul）
-const charHp = ch => CHARS[ch].hp + ((CFG.CHAR[ch] && CFG.CHAR[ch].hp) || 0);
+const charHp = ch => CHARS[ch].hp;
 // 右鍵裡算毒的傷害的數字：照 charDmg 乘（跟毒的層數一起變）
 const RMB_POISON = { detonate: ['per', 'more'] };   // per 引爆每層幾點（收尾算一層毒當幾點也看它，finish.js finPoison）；more 餘毒多的，只加在引爆（sim.js popDmg）
 

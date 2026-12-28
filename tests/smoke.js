@@ -29,7 +29,7 @@ function calm(G, crack, p) {
 const growRec = (G, slot, i) => { const p = G.W.players.find(q => q.slot === slot); if (!p) return; const R = GROW[p.char] = GROW[p.char] || []; (R[i] = R[i] || []).push(G.vm('deckLap')(slot).dps); };
 const FN = { col: { win: {}, all: {} }, len: {}, dmg: {}, mix: {}, row: {}, bst: {}, par: [0, 0], offer: [0, 0], own: [], duo: {}, shape: {}, brk: {}, runs: 0, dz: [], cn: {} };   // 同色成串、收尾的統計
 const G0 = loadGame(); const finSet = G => { if (args.finhp) G.CFG.WAVES.hp = +args.finhp; if (args.hurt) for (const k in G.CFG.HIT.mul) G.CFG.HIT.mul[k] = +args.hurt; if (args.pry) G.CHARS.digger.rmb.pryDmg = +args.pry; if (args.finpct != null) for (const F of Object.values(G.vm('FIN_COLS'))) F.pct = [+args.finpct]; }; finSet(G0); const FT = G0.vm('FIN_COLS'), FCOLS = Object.keys(FT), COLOR = args.color ? FCOLS.find(k => k === args.color || FT[k].cn === args.color) : null; if (args.color && !COLOR) throw new Error('--color 只有 ' + FCOLS.map(k => FT[k].cn).join('、'));   // --color=紅：只走這一色（build.js）
-   // --finpct=0：比例改成一個數字（0＝不出收尾）；--hurt=1.25：王、第 2 層的怪打人的倍率（CFG.HIT.mul）全改成這個；--pry=80：掘墓人撬王的傷害
+   // --finpct=0：比例改成一個數字（0＝不出收尾）；--hurt=1.25：王、每層的怪打人的倍率（CFG.HIT.mul）全改成這個；--pry=80：掘墓人撬王的傷害
 const CURL = [];   // 刺甲蟲每次縮起來：n 反彈幾下、by 哪種東西彈的、go 縮著時又出手幾次、old 縮著時還沒再出手就彈的（縮之前就按下的招）
 const EL = []; let elNow = null;   // EL：每場打精英 {角色, 哪隻, 第幾層, 贏了沒, 進場剩幾 %, 左鍵排幾招, 有色幾張（含備用）, 強化幾張, h 每一招扣多少血, 倒在誰, 倒在哪一招}
 const EL_MV = { 'lich/7': '骨彈', 'bones/7': '骷髏兵咬', 'butcher/12': '碰到', 'butcher/24': '大砍', 'mite/6': '屍蟲咬', 'brood/14': '碰到', 'brood/9': '吐酸', 'horn/22': '衝撞', 'spike/16': '鐮刀腳', 'spike/20': '滾', 'spike/8': '射刺', 'spike/6': '反彈' };

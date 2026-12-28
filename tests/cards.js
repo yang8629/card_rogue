@@ -858,8 +858,8 @@ const UP_TESTS = {
   const al = jump('guard@1', { ch: 'alch' }); ok('右鍵炸：引爆（施法的右鍵）也會炸', al.p.armor === 3, String(al.p.armor));
   const dg = jump('guard@1', { ch: 'digger' }); ok('右鍵炸：掘墓人的鏟起不走這個（照落地）', dg.p.armor !== 3 || !!dg.es[0].held, String(dg.p.armor)); }
 
-// ---------- 角色倍率（CFG.CHAR）：左鍵牌的傷害、毒、引爆每層、血量照表；沒寫的角色不變；房主查隊友的牌也一樣 ----------
-{ const S = arena(['alch', 'guard'], G => { G.CFG.CHAR = { alch: { dmg: 1.5, hp: 30 } }; }), { G, W, Run } = S, [pa, pg] = W.players;
+// ---------- 角色倍率（CFG.CHAR）：左鍵牌的傷害、毒、引爆每層照表；沒寫的角色不變；房主查隊友的牌也一樣 ----------
+{ const S = arena(['alch', 'guard'], G => { G.CFG.CHAR = { alch: { dmg: 1.5 } }; }), { G, W, Run } = S, [pa, pg] = W.players;
   const va = card(G, 'vial'), vg = card(G, 'vial'); va.u = 901; vg.u = 902; Run.decks[1] = [va]; Run.decks[2] = [vg];
   const B = G.CARDS.vial, A = G.moveDef(pa, 'c901'), N = G.moveDef(pg, 'c902'), J = JSON.stringify;
   ok('角色倍率：表裡的角色牌的傷害、毒照倍率', A.dmg === Math.round(B.dmg * 1.5) && A.poison === Math.round(B.poison * 1.5), `${A.dmg}／${A.poison}`);
@@ -867,9 +867,9 @@ const UP_TESTS = {
   ok('角色倍率：牌上寫的跟出招一樣', G.cardText(va, 'alch').includes(`傷害 ${A.dmg}`) && G.cardText(va, 'alch').includes(`中毒 +${A.poison}`), G.cardText(va, 'alch'));
   ok('角色倍率：房主用隊友的 slot 查出來跟隊友自己算的一樣', J(G.moveDef({ slot: 1 }, 'c901')) === J(A));
   ok('角色倍率：引爆每層照倍率', G.vm('rmbDef')(pa).per === G.CHARS.alch.rmb.per * 1.5, String(G.vm('rmbDef')(pa).per));
-  ok('角色倍率：血量上限照表，沒寫的不變', pa.maxhp === G.CHARS.alch.hp + 30 && pa.hp === pa.maxhp && pg.maxhp === G.CHARS.guard.hp, `${pa.maxhp} ${pg.maxhp}`);
-  G.CFG.CHAR = {}; G.CFG.CARD.moveMul = 1; const Z = G.moveDef(pa, 'c901'); G.vm('syncMaxHp')(pa);
-  ok('角色倍率：表拿掉就回到原本的', Z.dmg === B.dmg && Z.poison === B.poison && pa.maxhp === G.CHARS.alch.hp && G.vm('rmbDef')(pa).per === G.CHARS.alch.rmb.per, `${Z.dmg} ${pa.maxhp}`); }
+  ok('血量上限就是 chars.js 寫的（CHAR 不再加減）', pa.maxhp === G.CHARS.alch.hp && pa.hp === pa.maxhp && pg.maxhp === G.CHARS.guard.hp && Object.values(loadGame().CFG.CHAR).every(c => c.hp == null), `${pa.maxhp} ${pg.maxhp}`);
+  G.CFG.CHAR = {}; G.CFG.CARD.moveMul = 1; const Z = G.moveDef(pa, 'c901');
+  ok('角色倍率：表拿掉就回到原本的', Z.dmg === B.dmg && Z.poison === B.poison && G.vm('rmbDef')(pa).per === G.CHARS.alch.rmb.per, `${Z.dmg}`); }
 
 // ---------- 同色連成一串，打完放收尾（js/finish.js） ----------
 { const J = JSON.stringify, F = loadGame().CFG.FINISH, WALL = loadGame().vm('A').w;

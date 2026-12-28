@@ -31,8 +31,8 @@ const CFG = {
     chill: { slow: 0.12, max: 5, freeze: 2, keep: 4 },
     shock: { share: 0.4, r: 120 },   // 帶電：受到的傷害 40% 分給身邊 120 內也帶電的怪（原本那隻照扣）；牌上的 shock＝帶電幾秒   // 冰冷：每層走路慢 12%，疊到 5 層凍住 2 秒（凍完歸零）；keep 秒沒再被冰到就退掉；王不會凍住、只會變慢
   },
-  //   mul：打人再乘幾倍（hurtPlayer 照是誰打的查 hurtMulOf）：兩隻王各一個、第 2 層的小怪、第 2 層的精英；eliteN、bossN：精英、王再照全隊人數（1～4 人）乘幾倍——一隻要分給更多人打，每個人挨到的才不會變少（精英生的小怪不算）
-  HIT: { unit: 15, boss: { big: 2, rain: 1.6, spike: 1.5, shot: 1 }, mul: { mother: 1.15, worm: 1.15, foe2: 1.15, elite2: 1.15 }, eliteN: [1, 1.4, 1.7, 2], bossN: [1, 1.15, 1.3, 1.5] },   // 王打人分格：一格 unit，每招幾格（bossHit 取整數、捨去）
+  //   mul：打人再乘幾倍（hurtPlayer 照是誰打的查 hurtMulOf）：兩隻王各一個、第 1／2 層的小怪（foe）和精英（elite）；eliteN、bossN：精英、王再照全隊人數（1～4 人）乘幾倍——一隻要分給更多人打，每個人挨到的才不會變少（精英生的小怪不算）
+  HIT: { unit: 15, boss: { big: 2, rain: 1.6, spike: 1.5, shot: 1 }, mul: { mother: 1.25, worm: 1.15, foe1: 1.1, elite1: 1.15, foe2: 1.25, elite2: 1.25 }, eliteN: [1, 1.4, 1.7, 2], bossN: [1, 1.15, 1.3, 1.5] },   // 王打人分格：一格 unit，每招幾格（bossHit 取整數、捨去）
   CRIT: { mul: 1.25, stunMin: 0.3 },   // 爆擊：怪在破綻中（gapOf）每一下的倍率，乘在最後；stunMin：一開始就暈不到這麼久的不算破綻（斬每下暈 0.15 秒，會一直閃）
   STUN: { foe: 1.2 },   // 招式寫的暈幾秒，打在小怪、精英身上除以它（說明 stunT 寫除完的；凍住、埋進坑、鏟在鏟子上不算）
   // 王的暈條（sim.js bossDaze）：打中王漲多少看牌的 dz、收尾 fin（[2 招, 3 招以上]）、雙色再砸 duo、右鍵 CHARS.rmb.dz；again 再一次多的那下算幾成
@@ -66,7 +66,7 @@ const CFG = {
   //   est：deckLap 估強化值多少（變大每 +100% 範圍當多打 60%、吸引每 100 當多打 40%、擊飛撞到兩隻當 1.5 倍；只拿來比排法）
   //   右鍵（sim.js rmbSmash）：landR 落地打一圈的基本半徑（變大、裂地照它放大）、hop 再一次每次彈起多久、rmbFly 有擊飛時拋的力道倍率、landPullT 落地吸引幾秒吸完
   //   pop：祕術師的右鍵強化照這次引爆打的傷害算（sim.js popAll）：v 每級的數字跟別的角色不一樣的、again 再一次每次幾成、hop 每次隔幾秒、quakeT 裂地幾秒後炸
-  BOOST: { cells: 3, eat: 3, eatRmb: 6, again: 0.5, rmbMul: { digger: 2 }, quakeT: 0.4, gap: 0.25, pullT: 0.8, flyV: 900, flyStun: 0.4, slamStun: 0.6, landR: 35, hop: 0.25, rmbFly: 1.4, landPullT: 0.15, est: { big: 0.6, pull: 0.004, fly: 1.5 },
+  BOOST: { cells: 3, eat: 3, eatRmb: 6, again: 0.5, rmbMul: { digger: 2, gunner: 1.7 }, quakeT: 0.4, gap: 0.25, pullT: 0.8, flyV: 900, flyStun: 0.4, slamStun: 0.6, landR: 35, hop: 0.25, rmbFly: 1.4, landPullT: 0.15, est: { big: 0.6, pull: 0.004, fly: 1.5 },
     burst: { r: 60, dmg: { dashslash: 26, ram: 20, leap: 45, roll: 20, repair: 16 } }, pop: { v: { quake: [0.4, 0.65, 1] }, again: 0.4, hop: 0.12, quakeT: 0.5 } },
   // 同色連成一串、打完放收尾（js/finish.js）：min 幾張算一串（收尾的比例每色一行，在 finish.js FIN_COLS 的 pct：這串每一下打中最痛那隻的傷害加總 × 它）
   //   dash／dashW 藍衝多遠、多寬；spinR 黃掃半徑；redR 紅砸的半徑（只打最近一隻）；front 最後一下沒打中怪時，打在身前多遠；near 要打的那隻死了，改打離那裡多近的一隻；aa 同名牌連著放：第 2 張多打一下（part 傷害）、第 3 張範圍 +big 又暈 stun 秒，最多算 max 張；finChar 只乘收尾的傷害；kit 每個角色收尾的招牌（finish.js FIN_KIT）：竊影者 shock 帶電幾秒、wave 刀光飛多遠、ret 跳回幾秒；葬劍士 hold 集氣最久幾秒、holdMul 滿了幾倍、leapR／leapStun 落地那圈、vuln；祕術師 hop 往後跳多遠、vortR 炸的那圈多大、vortD 往中心拉多遠、vortT 幾秒拉完；守墓騎士 pushKb、wallStun、parry 擋幾秒；遊俠 arrow／arrowW 箭多遠多粗、flip 往後翻多遠、chill；神官 hammerR、weak；掘墓人 spade／spadeR 重鏟、outKb；char 開著時的角色傷害倍率（取代下面 CHAR 的 dmg，沒寫的照舊）；lap 排尾接回排頭停幾秒（換色、基本牌照 BOOST.gap）；time 每種收尾的動作時間
@@ -75,8 +75,8 @@ const CFG = {
     // 右鍵接上左鍵（一次右鍵帶一個收尾的顏色）：紅＝at 秒後在右鍵打中最近那隻身上砸 r 內，part＝那個收尾最痛那隻的幾成（祕術師是毒）；藍＝冷卻 ×cd；黃＝範圍 +wide
     rmb: { part: 0.4, r: 60, at: 0.15, cd: 0.5, wide: 0.6 }, duo: { pct: 0.6, tri: 0.8, at: 0.15, r: 50, part: 0.4, feel: 0.7, t: 0.12, rush: 120, stop: 60, hop: 70, carry: 180, pullR: 150, pull: 70, est: 0.1 },
     time: { R: { hitAt: 0.14, cancel: 0.3, dur: 0.4, hitStop: 0.08 }, B: { hitAt: 0, cancel: 0.2, dur: 0.2, hitStop: 0.05 }, Y: { hitAt: 0.12, cancel: 0.28, dur: 0.38, hitStop: 0.05 } } },
-  // 角色倍率（chars.js charDmg／charHp）：dmg 左鍵牌的傷害、毒的層數、引爆每層的傷害（右鍵其他的傷害看 BOOST.rmbMul）；hp 血量上限多多少；col 那個顏色的牌再乘多少（傷害、毒）；沒寫的 ×1／+0
-  CHAR: { blade: { dmg: 1.35, col: { R: 1.2, B: 1.32 } }, great: { dmg: 0.9, col: { R: 1.2, B: 1.5, Y: 0.9 } }, alch: { dmg: 0.66, hp: 20 }, guard: { dmg: 0.73, col: { R: 1.2, B: 0.7 } }, gunner: { dmg: 0.9, hp: -20, col: { R: 0.7, B: 1.15, Y: 1.35 } }, medic: { dmg: 0.82, col: { R: 1.15, B: 0.82, Y: 1.25 } }, digger: { hp: 20, col: { R: 1.15, B: 1.38, Y: 1.6 } } },
+  // 角色倍率（chars.js charDmg）：dmg 左鍵牌的傷害、毒的層數、引爆每層的傷害（右鍵其他的傷害看 BOOST.rmbMul）；col 那個顏色的牌再乘多少（傷害、毒）；沒寫的 ×1。血量只寫在 chars.js
+  CHAR: { blade: { dmg: 1.35, col: { R: 1.2, B: 1.32 } }, great: { dmg: 0.9, col: { R: 1.2, B: 1.5, Y: 0.9 } }, alch: { dmg: 0.66 }, guard: { dmg: 0.73, col: { R: 1.2, B: 0.7 } }, gunner: { dmg: 1.53, col: { R: 0.7, B: 1.15, Y: 1.35 } }, medic: { dmg: 0.82, col: { R: 1.15, B: 0.82, Y: 1.25 } }, digger: { col: { R: 1.15, B: 1.38, Y: 1.6 } } },
   // 連擊（特性）：chainMax 最多存幾層、chainDmg 用掉時每層加幾點傷害
   // 光球：一刀最多掉 orbMax 顆；orbPick 內撿到回 orbHeal（滿血撿不起來）；orbLife 秒消失；一間最多 orbCap 顆
   // 給隊友（接力）：giftR 給多遠內的隊友（連擊一次給 1 層）
