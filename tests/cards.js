@@ -435,6 +435,10 @@ const RELIC_TESTS = {
   // 封棺：打 4 輪存 3 個，按右鍵才放
   { const s = 'zap upper', press = i => ({ rmb: i === 300, lmb: i < 290, lmbP: i < 290 }), v = go(['seal'], s, 460, press), f = v.fins.slice(1), none = go(['seal'], s, 290), no = q => +/@(\d+)/.exec(q.key)[1];
     const few = go(['seal'], s, 110); ok('封棺：沒存滿不自動放', !few.fins.length && few.p.seal.length > 0 && few.p.seal.length < 4, `${few.p.seal.length} 個`);
+    // 收尾等著放的時候牌組改了（每一種改牌規則的遺物、沒有遺物也一樣）：那個收尾丟掉，不會當掉、後面照打
+    for (const rel of [[], ['seal'], ['quick'], ['loop'], ['thick'], ['both'], ['light']]) { const S = arena(['blade'], G => { }), { G, p, Run } = S; Run.relics[1] = rel.slice(); const e = foe(G, 650, 500); const give = () => { Run.rows[1].left = ['zap', 'upper', 'storm', 'flurry', 'whirl'].map(id => G.makeCard(id)); G.vm('syncDeck')(1); }; give(); p.pile = []; let hit = 0, err = '', n = 0;
+      try { for (let i = 0; i < 1800; i++) { Object.assign(e, { x: 650, y: 500, kx: 0, ky: 0, stun: 99 }); Object.assign(p, { x: 600, y: 500, inv: 9 }); tickOne(S, { mx: 0, my: 0, aim: 0, ax: 700, ay: 500, lmb: true, lmbP: true, rmb: i % 200 === 199 }); if ((p.finQ || []).length && hit < 3 && n !== p.finN) { n = p.finN; hit++; give(); } } } catch (x) { err = String(x); }
+      ok(`收尾等著的時候改牌組（${rel[0] || '沒有遺物'}）：不會當掉、照樣打`, !err && hit === 3 && dmgOf(e) > 100, err || `改 ${hit} 次`); }
     ok('封棺：最多存 3 個，再收尾就放最舊的（一個都沒少）', none.p.seal.length === 3 && none.fins.length > 0 && [...none.fins.map(no), ...none.p.seal.map(D => D.id)].every((n, i) => n === i + 1) && none.fins.every((q, i) => is(none, i, PCT[0])), `放第 ${none.fins.map(no)} 次、存第 ${none.p.seal.map(D => D.id)} 次`);
     ok('封棺：按右鍵全放，照先後、隔 0.2 秒以上，傷害照存的時候', f.length === 3 && f[0].i >= 300 && f[1].i - f[0].i >= F.seal.gap * 60 - 1 && f[2].i - f[1].i >= F.seal.gap * 60 - 1 && f.every((q, i) => is(v, i + 1, PCT[0])) && no(f[0]) < no(f[2]) && !v.p.seal.length, `${f.map(q => q.i)} ${show(v)}`);
     ok('封棺：放完右鍵才出，帶最後那個的顏色', v.p.cd > 0 && !v.p.rmbC);
