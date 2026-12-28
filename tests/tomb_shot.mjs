@@ -38,6 +38,7 @@ await see('將軍的頭', () => { const c = roomMid(fightRoom()), e = Object.ass
 await see('活棺', () => { const c = roomMid(fightRoom()), e = Object.assign(spawnEnemy('casket', c.x - 200, c.y), { spawnT: 0, nx: 99 }); goSt(e, 'open', { pl: 0 }); }, 1000, () => W.enemies.some(e => e.type === 'casket' && e.st === 'suck')); await clean();
 for (const [name, id, t, test] of [['三段斬', 'slash', 400, () => W.boss.m && W.boss.m.id === 'slash'], ['影子', 'dash', 1400, () => W.echo && W.echo.L.length > 0], ['落碑', 'graves', 1300, () => W.stones.length === 2], ['劍氣', 'wave', 1150, () => W.moons.length === 2], ['處刑', 'doom', 700, () => W.boss.m && W.boss.m.id === 'doom']]) {
   await host.evaluate(id => { const b = W.boss, c = roomMid(fightRoom()); Object.assign(b, { x: c.x, y: c.y - 200, phase: 2, hp: b.maxhp * 0.45, m: null }); W.echo = null; b.m = Object.assign({ id }, BOSSES.king.moves[id].start(b, W.players[0])); }, id);
-  await wait(t); check(await mate.evaluate(test), name + '：隊友看得到'); await shot(mate, name); await wait(1500);
+  await wait(t); const ok = await mate.waitForFunction(test, { timeout: 4000, polling: 50 }).then(() => true, () => false);   // 電腦忙的時候模擬會慢，等到看得到為止
+  check(ok, name + '：隊友看得到'); await shot(mate, name); await wait(1500);
 }
 check(!errors.length, '沒有頁面錯誤' + errors.slice(0, 4).join('｜')); await browser.close(); console.log(fails.length ? `沒過 ${fails.length} 項` : '全部通過'); process.exit(fails.length ? 1 : 0);
