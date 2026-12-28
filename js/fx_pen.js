@@ -18,6 +18,7 @@ const FX_RAMP = {
   bell: ['#0e2624', '#1e524a', '#4aa694', '#8fdcc8', '#e8f4e6'],       // 骨鈴（跟毒的黃綠、冰的藍分開）
   acid: ['#20260a', '#4c5a14', '#93a82a', '#d4e45a', '#f6f8c8'],       // 地上的酸（比毒黃）
   plate: ['#2e2008', '#6e4e16', '#c8922e', '#e6b450', '#fff0c0'],      // 甲
+  rift: ['#120c0a', '#120c0a', '#0a0705', '#6b5236', '#94754e'],        // 地裂：黑溝、翻起來的邊（只用後三階，不透明）
 };
 for (const k of ['poison', 'chill', 'shock', 'vuln', 'quake', 'light']) FX_RAMP[k] = PFX_PAL[k].slice(1, 6);
 const FXR = {};   // 算好的漸層：名字 → 5 個 ABGR

@@ -51,20 +51,20 @@ function shotDraw(e) {
   return Object.assign({}, e, { x: e.x + (v.x + f * M[0] / P - v.x - Math.cos(q) * b.r) * k, y: e.y - Math.sin(q) * b.r * k + M[1] / P / CFG.VIEW.tilt * k * (2 - k) });
 }
 // 甲蟲衝、蜘蛛跳：塵和殘影（記在 Feel.of(e)，怪沒了跟著清）。leapUp 蜘蛛跳多高（畫面，像素圖外框 JUMP 要夠大）
-const MOB_FX = { leapUp: 62, col: '#3a2c30' };
+const MOB_FX = { leapUp: 62, col: '#3a2c30', still: { lich: 1, brood: 1 } };   // still：沒有衝、跳，蓄力不刨地
 // 小怪往後跳（躲重招）：離地一小段弧線、身體往前傾（腳先往後蹬），起跳和落地各揚一點土。只看 e.hopT（還剩幾秒）
 const HOP = { up: 20, lean: 3 };
 const hopUp = e => (e.hopT > 0 ? Math.sin(clamp(e.hopT / CFG.AI.hop.t, 0, 1) * Math.PI) * HOP.up : 0);
 const hopLean = e => (e.hopT > 0 && e.hopT > CFG.AI.hop.t * 0.3 ? HOP.lean : 0);
 function hopFx(e, v) { const o = Feel.of(e), on = e.hopT > 0; if (on !== !!o.hop) Feel.puff(v.x, v.y, on ? 6 : 9, e.r * (on ? 0.8 : 1.2)); o.hop = on; }
 function mobFx(e, v, spr, face, lift, dt) {   // 換段落的那一刻放一次；衝的時候一路放
-  if (!MOB_ACT[e.type]) return;
+  if (!MOB_ACT[e.type] || MOB_FX.still[e.type]) return;
   const roll = e.type === 'spike', WD = roll ? 'act' : 'wind', GO = roll ? 'roll' : 'act';   // 刺甲蟲：縮著瞄＝蓄力、滾＝衝
   const o = Feel.of(e), big = !!ENEMIES[e.type].elite, was = o.act, bx = v.x - Math.cos(e.a) * e.r, by = v.y - Math.sin(e.a) * e.r; o.act = e.st; o.actK = (o.actK || 0) - dt;
   if (roll && e.st === 'rec' && was && was !== 'rec') { for (const k of [0.8, 1.4]) Feel.puff(v.x, v.y, 12, e.r * k); for (let i = 0; i < 14; i++) Feel.bits.push({ x: v.x, y: v.y, a: i / 14 * TAU + rand(-0.2, 0.2), far: rand(20, 56), h: rand(10, 28), hop: rand(12, 26), n: i % 3 ? 2 : 4, c: ['#d0c4a4', '#56605a', '#8a7a5c'][i % 3], t: 0 }); }
   if (e.st === WD && e.t > 0.12 && o.actK <= 0) { o.actK = big ? 0.06 : 0.09; Feel.puff(bx, by + 2, big ? 4 : 2, big ? 9 : 5); }
   if (e.st === GO && was === WD) { if (big) PFX.add('kick', bx, by); for (const k of [0.6, 1.2]) Feel.puff(bx, by, big ? 14 : 8, e.r * k); }
-  if (e.st === GO && e.type !== 'leaper' && o.actK <= 0) { o.actK = 0.03; Feel.puff(bx, by, big ? 6 : 3, e.r * 0.5); }
+  if ((e.st === GO || e.st === 'pull') && e.type !== 'leaper' && o.actK <= 0) { o.actK = 0.03; Feel.puff(bx, by, big ? 6 : 3, e.r * 0.5); }
   if (e.type === 'leaper' && e.st === 'rec' && was === 'act') for (const k of [0.9, 1.5]) Feel.puff(v.x, v.y, 10, e.r * k);
   const L = o.leap = (o.leap || []).filter(q => W.t >= q.t && W.t - q.t < LEAP.gap * (LEAP.a.length + 1)), l = L[L.length - 1];
   if (e.st === GO && (!l || W.t - l.t >= LEAP.gap - 1e-6)) L.push({ x: v.x, y: v.y, up: lift, spr, face, t: W.t });

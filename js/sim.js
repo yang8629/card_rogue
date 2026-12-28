@@ -382,7 +382,7 @@ function checkDeath(e, boom) {
   if (e.xp) gainXp(e.xp);
   for (const m of W.enemies) if (m.from === e.id && !m.dead) { m.hp = 0; checkDeath(m); }   // 精英死了，牠生的一起死
   if (isElite(e)) { W.tele = W.tele.filter(c => c.src !== e.id); W.acids = W.acids.filter(c => c.src !== e.id); }   // 牠留在地上的圈和酸也收掉
-  emitFx({ k: 'die', x: Math.round(e.x), y: Math.round(e.y), big: e.r > 14 ? 1 : 0, boom });
+  emitFx({ k: 'die', x: Math.round(e.x), y: Math.round(e.y), big: e.r > 14 ? 1 : 0, boom, egg: ENEMIES[e.type].hatch ? 1 : undefined });
   kinHurt(e);
 }
 

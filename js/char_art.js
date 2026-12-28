@@ -111,7 +111,7 @@ const pantAct = e => ((e.st === 'rec' || e.st === 'pant') && panting(e) >= 0 ? '
 const MOB_ACT = {
   charger: e => (e.st === 'wind' ? 'brace' : e.st === 'act' ? 'dash' : pantAct(e)),
   horn: e => (e.st === 'wind' ? (e.sham ? 'feint' : 'brace') : e.st === 'fake' ? 'feint' : e.st === 'act' ? 'dash' : pantAct(e)),
-  butcher: pantAct,
+  butcher: pantAct, lich: pantAct, brood: pantAct,
   // 骨鈴祭司 lift 舉起來、toll 鈴左右甩；刺甲蟲 claw 舉鐮刀腳、swipe 揮下去、tuck 縮、spin0～7 刺球轉到哪、poke 刺球被打（刺伸長）、burst 炸開、open 翻肚子
   bell: (e, T) => (e.st === 'wind' ? (e.t < 0.12 ? 'lift0' : 'lift') : HardFx.tolled(e) < 0.48 ? 'toll' + Math.floor(HardFx.tolled(e) / 0.08) : ''),
   spike: (e, T) => (e.st === 'claw' ? (e.t < 0.1 ? 'claw0' : e.t > T.clawWind - 0.08 ? 'claw2' : 'claw') : e.st === 'swipe' ? (e.t < 0.05 ? 'swipe0' : 'swipe') : e.st === 'wind' ? (e.t < 0.1 ? 'tuck0' : 'tuck')
@@ -124,10 +124,33 @@ const bugLegs = (q, C, col, xs, y, len, k, back, P = {}) => xs.forEach((x, i) =>
 // 身體怎麼擺：cx、cy 整個身體，hx、hy 頭和角再多移的
 //   feint 假衝：頭抬著往後仰、不刨地
 //   pant 喘：身體趴低一起一伏、頭和角垂到地上
+// 巨角甲蟲的新招：gore 低頭、toss 往上頂、rear 抬前腳、stamp 跺下去、howl 換兇時吼
+const HORN_POSE = { gore: { cx: -3, cy: 2, hx: -1, hy: 5, sw: -2 }, toss: { cx: 4, cy: -1, hx: 4, hy: -7, sw: 4 }, rear: { cx: -5, cy: -5, hx: -2, hy: -7, sw: 0 }, stamp: { cx: 2, cy: 4, hx: 2, hy: 4, sw: 0 }, howl: { cx: -2, cy: -2, hx: 1, hy: -6, sw: 0 } };
+const HORN_TIP = { gore: [[20, -10, 3], [28, -5, 2.6], [36, -5, 2], [42, -9, 0.7]], toss: [[19, -13, 3], [25, -21, 2.6], [25, -30, 2], [20, -38, 0.7]], stamp: [[20, -12, 3], [28, -12, 2.6], [34, -15, 2], [36, -22, 0.7]] };
 const BUG_POSE = (k, z) => k.act === 'pant0' ? { cx: 0, cy: 2.6 * z, hx: 1 * z, hy: 2.4 * z } : k.act === 'pant1' ? { cx: 0, cy: 0.6 * z, hx: 1 * z, hy: 3 * z } : k.act === 'feint' ? { cx: -1.5 * z, cy: -0.5 * z, hx: -1.5 * z, hy: -1.5 * z } : k.act === 'brace' ? { cx: -2 * z, cy: 1.6 * z, hx: -0.5 * z, hy: 2 * z, sw: -1.5 * z, dig: (Math.floor(k.t * 8) % 2 ? 4 : -1) * z } : k.act === 'dash' ? { cx: 2 * z, cy: 1.4 * z, hx: 1.5 * z, hy: 2 * z, sw: (Math.floor(k.t * 8) % 2 ? 8 : 4) * z, up: 2 * z } : { cx: 0, cy: 0, hx: 0, hy: 0 };
 // 一塊形狀轉 a 弧度、移到 (x, y)（鈴）
 const rotP = (P, x, y, a) => P.map(([u, v, w]) => [x + u * Math.cos(a) - v * Math.sin(a), y + u * Math.sin(a) + v * Math.cos(a), w]);
+// 精英新招：e.st → 姿勢（elite_fx.js 的特效配的）；表裡沒有的照原本。姿勢後面加「!」＝換兇的樣子（drawEnemy 看 e.rage 加的）
+const ELITE_POSE = {
+  butcher: { sweep: 'raise', stuck: 'haul', pull: 'haul', chain: 'whirl', roar: 'howl' },
+  lich: { volley: 'cast', flame: 'cast', roar: 'howl' },
+  brood: { spray: 'puff', toss: 'lob', scream: 'howl', roar: 'howl' },
+  horn: { again: 'brace', gore: 'gore', stomp: 'rear', roar: 'howl' },
+};
+for (const k in ELITE_POSE) { const f = MOB_ACT[k]; MOB_ACT[k] = (e, T) => EliteFx.pose(e) || ELITE_POSE[k][e.st] || f(e, T); }   // 剛打出來那一下（EliteFx.pose）先
 const isPant = k => k.act === 'pant0' || k.act === 'pant1';
+// 換兇的裂痕：中間最亮、一明一暗（跟蟲母第三段卵袋裂開同一套火色）
+// 屠夫的新招：r 右手（菜刀手）、k 菜刀、g 刀柄、l 左手（鉤子手）、free 鉤子不在手上、x／y 上半身移幾格、leg 腳移幾格
+const BUTCH_POSE = {
+  cut: { x: 3, leg: -2, r: [[14, -33, 5.4], [25, -28, 4.6], [33, -25, 3.6]], g: [[32, -25, 1.4], [36, -25, 1.4]], k: [[35, -31], [46, -31], [46, -18], [35, -21]], edge: (X, Y) => Y > -21 },
+  whirl: { free: 1, l: [[-13, -36, 5], [-15, -50, 4], [-7, -60, 3.2]] },
+  whirl2: { free: 1, x: 2, l: [[-13, -36, 5], [2, -44, 4], [15, -46, 3.2]] },
+  haul: { free: 1, x: 7, leg: -5, y: 2, l: [[-11, -35, 5], [6, -32, 4], [23, -31, 3.2]] },
+  slam: { x: 5, y: 7, leg: 0, l: [[-13, -34, 5], [-21, -24, 4], [-20, -14, 3.4]], r: [[14, -33, 5.4], [24, -26, 4.6], [28, -17, 3.6]], g: [[28, -17, 1.4], [30, -14, 1.4]], k: [[24, -15], [38, -15], [38, -6], [24, -6]], edge: (X, Y) => Y > -8, free: 1 },
+  howl: { y: -2, mouth: 1, l: [[-13, -36, 5], [-26, -40, 4], [-31, -52, 3.4]], r: [[14, -36, 5.4], [26, -40, 4.6], [30, -51, 3.6]], g: [[30, -52, 1.4], [31, -57, 1.4]], k: [[27, -74], [38, -73], [37, -57], [27, -57]], edge: X => X > 36 },
+};
+const RIP_C = ['#2a0c10', '#d8502a', '#ff9a4a', '#ffe0a0'], ripAt = (d, w, t) => d > w * 1.9 ? 0 : cHex(RIP_C[d > w ? 0 : d > w * 0.5 ? 1 : mod(t, 1) > 0.5 ? 3 : 2]);
+const hornRip = (u, v, t) => { let d = 9; for (const [a, b, m] of [[-0.5, 0.5, 0], [0.05, -0.35, 1.7], [0.52, 0.4, 3]]) d = Math.min(d, Math.abs(u - a - b * 0.5 * v - 0.09 * Math.sin(v * 9 + m))); return v < -0.78 || v > 0.55 ? 0 : ripAt(d, 0.05 * (1 - v * v), t); };
 const PIX_MON = {
   mite(q, C, k) {   // 屍蟲：一節一節的白蛆，前三對小腳，頭是硬殼
     const b = C('#cbbd9e'), wv = i => Math.sin(k.t * 14 - i * 1.1) * 1.3; for (let i = 0; i < 3; i++) q.px(1 + i * 4, -2, 1, 2, k.fl ? '#d8ccb8' : '#6a4e38');
@@ -232,41 +255,45 @@ const PIX_MON = {
   },
   // ---------- 精英 ----------
   lich(q, C, k, L) {   // 屍巫：破袍子一條一條、金邊、骷髏臉、骨頭手握法杖；飄在地上
-    const up = k.wind ? 6 : 0, y = Math.round(Math.sin(k.t * 3) * 1.6) - 5, ro = C('#3c2c4e'), hem = X => mod(Math.floor(X) * 7, 5) - 1 + Math.sin(X + k.t * 3) * 1; q.dy = y;
+    const R = k.rage, pt = isPant(k), up = !pt && (k.wind || k.act) ? 6 : 0, y = Math.round(Math.sin(k.t * 3) * 1.6) - 5, ro = C('#3c2c4e'), hem = X => mod(Math.floor(X) * 7, 5) - 1 + Math.sin(X + k.t * 3) * 1; q.dy = y;
+    const burn = (x0, x1, y0, hi, sd, f) => { const fc = ['#38205e', '#6a40a8', '#a878e8', '#dcc4ff', '#f0e4ff'].map(cHex), n = Math.floor(k.t * 8); q.shape(x0, y0 - hi, x1, y0, (X, Y) => { const u = (X - (x0 + x1) / 2) / ((x1 - x0) / 2), hh = f(u) * hi * (0.4 + 0.65 * hash2(Math.floor(X) >> 1, n, sd)), v = (y0 - Y) / Math.max(1, hh); return hh < 1.5 || v > 1 || Y > y0 - 6 * Math.abs(Math.sin(X * 0.55 + n)) * (y0 > 0 ? 1 : 0) || v < 0 ? 0 : fc[clamp(Math.floor((1 - v) * 3.6 + 0.5), 0, 3)]; }, 0); }; if (R) burn(-11, 13, -46, 21, 5, u => 1 - u * u);   // 換兇：兜帽、袍邊燒紫火
     q.poly([[-8, -38], [-12, -20], [-17, -1], [-6, -4], [-4, -36]], C('#2a1e38'), { n: 0.2 });
     q.shape(-16, -40, 17, 5, (X, Y) => { const v = (Y + 38) / 38, w = 8 + v * v * 7.5; if (Y < -38 || Math.abs(X) > w || Y > hem(X)) return 0; const f = Math.sin((X / w) * 8 + 0.6), u = X / w; if (Math.abs(X - 1 - v * 2) < 0.8 && v > 0.12) return C('#8a6e34')[2]; return ro[cIdx(0.6 + 0.22 * f - 0.24 * Math.abs(u) - 0.18 * v)]; });
     q.px(-9, -20, 18, 2, k.fl ? '#ffffff' : '#6a5228').px(-9, -20, 18, 1, k.fl ? '#ffffff' : '#a8843c').px(-2, -21, 4, 4, '#8a5ac0').px(-1, -20, 1, 1, '#e0c8ff');
-    q.ell(0, -44, 9.6, 10, ro, { tex: (u, v) => (Math.abs(u + 0.55) < 0.08 && v > -0.4 ? -0.25 : 0) }); q.ell(2.6, -43, 6.6, 7.4, ['#140e18', '#140e18', '#140e18', '#140e18', '#140e18'].map(cHex)); const e = skull(q, C, 3, -43.5, 5.2, k, 0, { body: '#c4b698' });
-    q.limb([[-7, -34, 3.4], [-10, -27, 3], [-6, -22, 2.6]], ro); q.px(-5, -23, 4, 2, k.fl ? '#ffffff' : '#c4b698');
+    if (pt) { q.dx = 3; q.dy = y + (k.act === 'pant0' ? 7 : 4); } q.ell(0, -44, 9.6, 10, ro, { tex: (u, v) => (Math.abs(u + 0.55) < 0.08 && v > -0.4 ? -0.25 : 0) }); q.ell(2.6, -43, 6.6, 7.4, ['#140e18', '#140e18', '#140e18', '#140e18', '#140e18'].map(cHex)); const e = skull(q, C, 3, -43.5, 5.2, k, 0, { body: '#c4b698' });
+    const hx = pt ? 3 : 0, hy = pt ? q.dy - y : 0; q.dx = 0; q.dy = y; if (k.act === 'howl') { q.limb([[-7, -34, 3.4], [-17, -38, 3], [-22, -47, 2.4]], ro); q.px(-24, -51, 5, 3, k.fl ? '#ffffff' : '#c4b698').px(-25, -53, 1, 2, '#c4b698').px(-22, -54, 1, 3, '#c4b698').px(-20, -53, 1, 2, '#c4b698'); } else { q.limb([[-7, -34, 3.4], [-10, -27, 3], [-6, -22, 2.6]], ro); q.px(-5, -23, 4, 2, k.fl ? '#ffffff' : '#c4b698'); }
     const sx = 14, sy = -30 - up; q.limb([[sx, sy + 32 - (up ? 2 : 0), 1.2], [sx, sy - 8, 1.2]], C('#5a4030')); for (const s of [-1, 1]) q.limb([[sx, sy - 8, 1.4], [sx + s * 5, sy - 12, 1.2], [sx + s * 3.6, sy - 18, 0.6]], C('#7a6248')); q.poly([[sx - 2.6, sy - 13], [sx, sy - 18], [sx + 2.8, sy - 13], [sx, sy - 9]], C(up ? '#c8a0ff' : '#8a5ac0'), { n: 0 }); q.px(sx - 1, sy - 15, 1, 3, '#ecdcff');
-    q.limb([[6, -34, 3.4], [11, -29 - up * 0.5, 3], [13, sy + 4, 2.2]], ro); q.px(12, sy + 1, 5, 2, k.fl ? '#ffffff' : '#c4b698').px(12, sy + 4, 4, 1, k.fl ? '#ffffff' : '#9c8d76'); q.dy = 0; return [e[0], e[1] + y, 2];
+    q.limb([[6, -34, 3.4], [11, -29 - up * 0.5, 3], [13, sy + 4, 2.2]], ro); q.px(12, sy + 1, 5, 2, k.fl ? '#ffffff' : '#c4b698').px(12, sy + 4, 4, 1, k.fl ? '#ffffff' : '#9c8d76'); if (R) burn(-18, 18, 4, 15, 9, u => Math.max(0, Math.abs(u) * 1.25 - 0.3)); q.dy = 0; return [e[0] + hx, e[1] + y + hy, R ? 3 : 2];
   },
   butcher(q, C, k) {   // 縫屍屠夫：兩種膚色縫起來、皮圍裙、褲子靴子、頭套麻袋
-    const s = Math.round(k.walk * 2), sk = C('#a07866'), sk2 = C('#7e8068'); for (const [x, d] of [[-6, -s], [7, s]]) q.limb([[x, -14, 5], [x + d * 0.5, -5, 4]], C('#463a30')).poly([[x + d - 4, -6], [x + d + 4, -6], [x + d + 6, 0], [x + d - 4, 0]], C('#33261c'));
+    const s = Math.round(k.walk * 2), sk = C('#a07866'), sk2 = C('#7e8068'), A = BUTCH_POSE[k.act], noHook = k.hook || A && A.free, R = k.rage; if (A) q.dx = A.leg || 0; for (const [x, d] of [[-6, -s], [7, s]]) q.limb([[x, -14, 5], [x + d * 0.5, -5, 4]], C('#463a30')).poly([[x + d - 4, -6], [x + d + 4, -6], [x + d + 6, 0], [x + d - 4, 0]], C('#33261c'));
     // 喘：彎腰、頭垂到胸前，菜刀尖撐在地上，兩隻手掛著；p 1＝身體往下
-    const pt = isPant(k), pd = pt ? (k.act === 'pant0' ? 4 : 1.5) : 0; q.dy = pd;
-    if (!k.hook) { const hx = -22, st = C('#8e8a84'); q.limb([[hx, -36, 1.4], [hx, -26, 1.4], [hx - 1.5, -21, 1.4], [hx - 6, -19, 1.4], [hx - 10, -21, 1.2], [hx - 11, -26, 0.5]], st).px(hx - 1, -42, 3, 8, '#5a3a22').px(hx - 1, -42, 1, 8, '#8a5e3a'); }
-    q.limb(pt ? [[-13, -34, 5], [-18, -26, 4], [-15, -17, 3.4]] : [[-13, -34, 5], [-19, -27, 4], [k.hook ? -17 : -22, k.hook ? -19 : -33, 3.2]], sk2); if (!k.hook && !pt) q.ell(-22, -35, 3.2, 3, sk2);
-    q.ell(0, -26, 17.6, 15.6, sk, { n: 0.16, paint: (u, v, X, Y) => { const d = X + 6 + (Y + 26) * 0.25 + Math.sin(Y) * 0.4; if (k.fl) return 0; if (Math.abs(d) < 0.6) return cHex('#3a2018'); if (Math.abs(d) < 2.6 && mod(Math.floor(Y), 4) === 0) return cHex('#3a2018'); return d < 0 ? sk2[cIdx(0.44 - 0.46 * v - 0.1 * u + 0.2 * Math.sqrt(Math.max(0, 1 - u * u - v * v)))] : 0; } });
+    const pt = isPant(k), pd = pt ? (k.act === 'pant0' ? 4 : 1.5) : 0; q.dy = pd; if (A) { q.dx = A.x || 0; q.dy = A.y || 0; }
+    if (!noHook) { const hx = -22, st = C('#8e8a84'); q.limb([[hx, -36, 1.4], [hx, -26, 1.4], [hx - 1.5, -21, 1.4], [hx - 6, -19, 1.4], [hx - 10, -21, 1.2], [hx - 11, -26, 0.5]], st).px(hx - 1, -42, 3, 8, '#5a3a22').px(hx - 1, -42, 1, 8, '#8a5e3a'); }
+    q.limb(A && A.l ? A.l : pt ? [[-13, -34, 5], [-18, -26, 4], [-15, -17, 3.4]] : [[-13, -34, 5], [-19, -27, 4], [k.hook ? -17 : -22, k.hook ? -19 : -33, 3.2]], sk2); if (!noHook && !pt && !(A && A.l)) q.ell(-22, -35, 3.2, 3, sk2); if (A && A.l) q.ell(A.l[2][0], A.l[2][1], 3.4, 3.2, sk2); if (R) { const L = A && A.l ? A.l : [[-13, -34], [-19, -27], [-22, -33]]; for (const t of [0.35, 0.6, 0.85]) q.px(Math.round(L[1][0] + (L[2][0] - L[1][0]) * t) - 4, Math.round(L[1][1] + (L[2][1] - L[1][1]) * t), 8, 2, k.fl ? '#ffffff' : '#8e8a84').px(Math.round(L[1][0] + (L[2][0] - L[1][0]) * t) - 4, Math.round(L[1][1] + (L[2][1] - L[1][1]) * t), 3, 1, '#d0ccc4'); }
+    q.ell(0, -26, 17.6, 15.6, sk, { n: 0.16, paint: (u, v, X, Y) => { const d = X + 6 + (Y + 26) * 0.25 + Math.sin(Y) * 0.4; if (k.fl) return 0; if (R && Math.abs(d) < 3.4 * (1 - v * v)) return ripAt(Math.abs(d), 1.7 * (1 - v * v), k.t); if (Math.abs(d) < 0.6) return cHex('#3a2018'); if (Math.abs(d) < 2.6 && mod(Math.floor(Y), 4) === 0) return cHex('#3a2018'); return d < 0 ? sk2[cIdx(0.44 - 0.46 * v - 0.1 * u + 0.2 * Math.sqrt(Math.max(0, 1 - u * u - v * v)))] : 0; } });
     q.poly([[1, -36], [14, -33], [16, -10], [-1, -9]], C('#6a5640'), { n: 0.2, tex: (u, v) => (v > 0.92 || Math.abs(u) > 0.86 ? -0.25 : 0), paint: (u, v, X, Y) => (k.fl ? 0 : rough(X * 0.6, Y * 0.6, 20) > 0.16 && v > 0.2 ? cHex(rough(X, Y, 9) > 0 ? '#6a1c1c' : '#4c1414') : 0) }); q.limb([[1, -36, 0.8], [-3, -41, 0.8]], C('#4a3626')).px(-14, -14, 28, 2, '#33221a').px(5, -15, 4, 4, '#8a7040');
     if (pt) { q.dx = 0; q.dy = pd; const st = C('#a09a92'), y = -16; q.limb([[14, -35, 5.4], [21, -27, 4.6], [22, y - 2, 3.6]], sk); q.dy = 0; q.px(21, y + 2, 3, 6, '#5a4030').poly([[17, -9], [28, -9], [28, 0], [17, 0]], st, { paint: (u, v, X, Y) => (k.fl ? 0 : Y > -2 ? st[4] : rough(X, Y, 33) > 0.27 ? cHex('#6a1c1c') : 0) }); }
     if (pt) { q.dx = 8; q.dy = pd + 8; }
     q.ell(4, -43, 7, 6.6, C('#8c7a5a'), { n: 0.24, tex: (u, v, X) => (mod(X + v * 2, 4) < 0.8 ? -0.16 : 0) }); q.px(0, -38, 9, 1, '#5a4a30').px(5, -40, 5, 1, '#2a1c14').px(6, -41, 1, 3, '#2a1c14').px(8, -41, 1, 3, '#2a1c14').px(1, -45, 3, 2, '#1e1612').px(6, -45, 3, 2, '#1e1612');
+    if (R) { q.poly([[-3, -44], [2, -50], [5, -47], [10, -48], [11, -43], [6, -41], [2, -43]], C('#7e4a40'), { n: 0.3 }); q.px(1, -45, 3, 2, '#1e1612'); }
+    if (A && A.mouth) q.px(3, -41, 7, 5, '#2a0c10').px(4, -41, 1, 1, '#e8dcc0').px(6, -41, 1, 1, '#e8dcc0').px(8, -41, 1, 1, '#e8dcc0').px(5, -37, 1, 1, '#e8dcc0').px(7, -37, 1, 1, '#e8dcc0');
     if (pt) { q.dx = q.dy = 0; return [15, -37 + Math.round(pd), 2]; }
+    if (A && A.r) { const st = C('#a09a92'); q.limb(A.r, sk); q.poly(A.k, st, { n: 0.14, paint: (u, v, X, Y) => (k.fl ? 0 : A.edge(X, Y) ? st[4] : rough(X, Y, 33) > 0.27 ? cHex('#6a1c1c') : 0) }); q.limb(A.g, C('#7a5638')); const e = [7 + (A.x || 0), -45 + (A.y || 0), R ? 3 : 2]; q.dx = q.dy = 0; return e; }
     { const up = k.slash, bx = up ? 18 : 21, y = up ? -42 : -26; q.limb([[14, -35, 5.4], [up ? 20 : 21, up ? -36 : -29, 4.6], [bx, y, 3.6]], sk); const st = C('#a09a92'); if (up) q.px(bx - 1, y - 6, 3, 6, '#5a4030').poly([[bx - 4, y - 24], [bx + 8, y - 24], [bx + 8, y - 6], [bx - 4, y - 6]], st, { paint: (u, v, X) => (k.fl ? 0 : X > bx + 6 ? st[4] : 0) }).px(bx - 2, y - 22, 2, 2, '#1e1612'); else q.limb([[bx, y + 2, 1.4], [bx + 6, y - 3, 1.4]], C('#7a5638')).poly([[bx + 3, y - 6], [bx + 8, y - 16], [bx + 17, y - 12], [bx + 12, y - 1]], st, { n: 0.16, paint: (u, v, X, Y) => (k.fl ? 0 : u > 0.72 ? st[4] : rough(X, Y, 33) > 0.27 ? cHex('#6a1c1c') : 0) }); }
-    return [7, -45, 2];
+    const e = [7 + q.dx, -45 + q.dy, R ? 3 : 2]; q.dx = q.dy = 0; return e;
   },
   brood(q, C, k) {   // 孵化母蟲：大卵袋半透明，裡面一顆一顆卵
-    const p = k.wind ? 1.12 + 0.05 * Math.sin(k.t * 30) : 1 + 0.03 * Math.sin(k.t * 3); q.dx = 4; bugLegs(q, C, '#3a3220', [-4, 5, 13, 20], -9, 13, k, 1); q.ell(-15, -16.5 * p, 24 * p, 15.6 * p, C('#a29a68'), { n: 0.1, tex: (u, v) => (Math.abs(mod(u * 2.6 + v * v * 0.35, 1) - 0.5) < 0.07 ? -0.34 : 0), paint: (u, v, X, Y) => { if (k.fl) return 0; const i = Math.floor(X / 8), j = Math.floor((Y + (i & 1) * 4) / 8), a = mod(X, 8) - 4, b = mod(Y + (i & 1) * 4, 8) - 4, d = Math.hypot(a, b * 0.85); if (u * u + v * v > 0.62 || v < -0.5 || hash2(i, j, 5) < 0.3) return 0; return d < 1.4 ? cHex(k.wind ? '#e8a04a' : '#c8b45a') : d < 2.8 ? cHex('#5e5a34') : 0; } });
+    const A = { puff: { p: 1.32, h: [2, 1] }, spew: { p: 0.8, h: [0, 0] }, lob: { p: 0.92, h: [-2, -9], open: 1 }, howl: { p: 1.05, h: [-1, -10], open: 1 }, pant0: { p: 0.92, h: [1, 4] }, pant1: { p: 1.02, h: [1, 2] } }[k.act], hd = A ? A.h : [0, 0], p = A ? A.p : k.wind ? 1.12 + 0.05 * Math.sin(k.t * 30) : 1 + 0.03 * Math.sin(k.t * 3); q.dx = 4; bugLegs(q, C, '#3a3220', [-4, 5, 13, 20], -9, 13, k, 1); q.ell(-15, -16.5 * p, 24 * p, 15.6 * p, C('#a29a68'), { n: 0.1, tex: (u, v) => (Math.abs(mod(u * 2.6 + v * v * 0.35, 1) - 0.5) < 0.07 ? -0.34 : 0), paint: (u, v, X, Y) => { if (k.fl) return 0; if (k.rage) { for (const [o, m] of [[-0.45, 0], [0.12, 2], [0.6, 4]]) { const d = Math.abs(u - o - 0.1 * Math.sin(v * 7 + m)); if (v > -0.8 && v < 0.6 && d < 0.13 * (1 - v * v)) return ripAt(d, 0.068 * (1 - v * v), k.t); } } if (k.act === 'puff' && v > -0.75 && rough(X, Y, 11) > 0.14) return cHex(rough(X, Y, 11) > 0.24 ? '#d4e45a' : '#93a82a'); const i = Math.floor(X / 8), j = Math.floor((Y + (i & 1) * 4) / 8), a = mod(X, 8) - 4, b = mod(Y + (i & 1) * 4, 8) - 4, d = Math.hypot(a, b * 0.85); if (u * u + v * v > 0.62 || v < -0.5 || hash2(i, j, 5) < 0.3) return 0; return d < 1.4 ? cHex(k.wind ? '#e8a04a' : '#c8b45a') : d < 2.8 ? cHex('#5e5a34') : 0; } });
     q.px(-28, -27, 5, 1, '#e8e2b8').px(-31, -25, 3, 1, '#e8e2b8'); bugLegs(q, C, '#5c5030', [-2, 7, 14, 21], -8, 13, k);
-    q.ell(9, -15, 11.4, 10.4, C('#7c7048'), { n: 0.16, tex: (u, v) => stripes(u + 1, 2.2, 0.2, -0.3) }); q.ell(19.5, -12.5, 7.4, 6.8, C('#4e4428')); for (const s of [0, 1]) q.limb([[25, -10 + s * 2, 1.4], [30, -11 + s * 5 - (k.wind ? 2 - s * 4 : 0), 1.2], [32, -8.5 + s, 0.5]], C('#c8b48e')); q.px(18, -17, 1, 1, '#ff8a4a').px(20, -18, 1, 1, '#ff8a4a'); q.dx = 0; return [26, -15, 2];
+    q.dy = hd[1] * 0.4; q.ell(9, -15, 11.4, 10.4, C('#7c7048'), { n: 0.16, tex: (u, v) => stripes(u + 1, 2.2, 0.2, -0.3) }); q.dx += hd[0]; q.dy = hd[1]; q.ell(19.5, -12.5, 7.4, 6.8, C('#4e4428')); if (A && A.open) q.ell(25, -13, 4, 4.4, ['#1a0c0c', '#2a0c10', '#4c1414', '#6a1c1c', '#6a1c1c'].map(cHex), { n: 0 }); for (const s of [0, 1]) q.limb(A && A.open ? [[24, s ? -8 : -17, 1.4], [31, s ? -6 : -21, 1.2], [34, s ? -9 : -18, 0.5]] : [[25, -10 + s * 2, 1.4], [30, -11 + s * 5 - (k.wind ? 2 - s * 4 : 0), 1.2], [32, -8.5 + s, 0.5]], C('#c8b48e')); q.px(18, -17, 1, 1, '#ff8a4a').px(20, -18, 1, 1, '#ff8a4a'); q.dx = q.dy = 0; return [25 + hd[0], -17 + hd[1] + 2 - (A && A.open ? 3 : 0), k.rage ? 3 : 2];
   },
   horn(q, C, k) {   // 巨角甲蟲：厚殼一片一片、脊背有稜、大彎角；打開時露出軟肉
-    const P = BUG_POSE(k, 1.5); bugLegs(q, C, '#3a2a1e', [-14, -2, 9], -9, 14, k, 1, P); q.dx = P.cx; q.dy = P.cy; q.ell(-1, -7, 20, 5, C('#4a382a')); const sh = C('#62402a');
+    const R = k.rage, P = HORN_POSE[k.act] || BUG_POSE(k, 1.5), rear = k.act === 'rear', fr = rear ? [-14, -4] : [-14, -2, 9], sh = C(R ? '#5a2c22' : '#62402a'); bugLegs(q, C, '#3a2a1e', fr, -9, 14, k, 1, P); if (rear) q.limb([[7, -14, 1.6], [18, -20, 1.4], [23, -11, 0.8]], C('#3a2a1e')); q.dx = P.cx; q.dy = P.cy; q.ell(-1, -7, 20, 5, C('#4a382a'));
     if (k.open) { q.ell(-2, -14, 19.4, 9.6, C('#b8685c'), { n: 0.3, tex: (u) => stripes(u + 1, 3.6, 0.26, -0.26) }); for (const s of [-1, 1]) q.ell(-2 + s * 13, -26, 6.6, 12.4, sh, { rot: s * 0.75, tex: (u) => (Math.abs(u) < 0.1 ? -0.3 : 0) }); }
-    else q.ell(-3, -14.5, 21.6, 12.4, sh, { n: 0.14, tex: (u, v) => (Math.abs(v + 0.12 - u * u * 0.34) < 0.07 ? -0.4 : 0) + (v < -0.12 ? stripes(u + 1 + v * 0.2, 4, 0.14, -0.2) : 0) + (v < -0.4 && v > -0.62 && Math.abs(u + 0.1) < 0.5 ? 0.2 : 0) + (v > 0.35 ? stripes(u + 1, 5, 0.2, -0.24) : 0) });
-    q.dx = q.dy = 0; bugLegs(q, C, '#5c4028', [-12, 1, 11], -8, 14, k, 0, P); q.dx = P.cx + P.hx; q.dy = P.cy + P.hy * 0.5; q.ell(12, -13, 7, 9.4, C('#4c3222'), { tex: (u) => (u > 0.4 ? -0.15 : 0.05) }); q.dy = P.cy + P.hy; q.ell(18.5, -10.5, 7.2, 6.6, C('#3e2c20'));
-    q.limb(isPant(k) ? [[20, -11, 3], [28, -8, 2.6], [34, -8.5, 2], [39, -14, 0.7]] : k.act && k.act !== 'feint' ? [[20, -13, 3], [28, -11.5, 2.6], [34, -14, 2], [38.5, -21, 0.7]] : [[20, -14, 3], [28, -16, 2.6], [32, -22, 2], [31.5, -31, 0.7]], C('#b8a27c')); q.limb([[14, -20, 2.2], [19, -26, 0.6]], C('#b8a27c')); q.limb([[24, -8, 1.4], [28.5, -6, 0.7]], C('#b8a27c')); return [21, -12, 2];
+    else q.ell(-3, -14.5, 21.6, 12.4, sh, { n: 0.14, tex: (u, v) => (Math.abs(v + 0.12 - u * u * 0.34) < 0.07 ? -0.4 : 0) + (v < -0.12 ? stripes(u + 1 + v * 0.2, 4, 0.14, -0.2) : 0) + (v < -0.4 && v > -0.62 && Math.abs(u + 0.1) < 0.5 ? 0.2 : 0) + (v > 0.35 ? stripes(u + 1, 5, 0.2, -0.24) : 0), paint: R && !k.fl ? (u, v) => hornRip(u, v, k.t) : null });
+    q.dx = q.dy = 0; bugLegs(q, C, '#5c4028', rear ? [-12, -1] : [-12, 1, 11], -8, 14, k, 0, P); if (rear) q.limb([[10, -12, 2], [24, -17, 1.8], [31, -5, 1]], C('#5c4028')).px(29, -5, 4, 2, k.fl ? '#ffffff' : '#c8b48e'); q.dx = P.cx + P.hx; q.dy = P.cy + P.hy * 0.5; q.ell(12, -13, 7, 9.4, C('#4c3222'), { tex: (u) => (u > 0.4 ? -0.15 : 0.05) }); q.dy = P.cy + P.hy; q.ell(18.5, -10.5, 7.2, 6.6, C('#3e2c20'));
+    q.limb(HORN_TIP[k.act] ? HORN_TIP[k.act] : isPant(k) ? [[20, -11, 3], [28, -8, 2.6], [34, -8.5, 2], [39, -14, 0.7]] : k.act && !HORN_POSE[k.act] && k.act !== 'feint' ? [[20, -13, 3], [28, -11.5, 2.6], [34, -14, 2], [38.5, -21, 0.7]] : [[20, -14, 3], [28, -16, 2.6], [32, -22, 2], [31.5, -31, 0.7]], C('#b8a27c')); q.limb([[14, -20, 2.2], [19, -26, 0.6]], C('#b8a27c')); q.limb([[24, -8, 1.4], [28.5, -6, 0.7]], C('#b8a27c')); return [21, -12, 2 + (R ? 1 : 0)];
   },
 };
 // 骷髏：S＝1 骷髏兵（空手伸爪）、1.42 盾兵（木圓盾、破披肩）
@@ -287,7 +314,7 @@ const PIX_SIZE = { mite: 1.44, charger: 1, shield: 1.14, spitter: 1.33, bell: 1.
 function monSprite(type, r, kq, key = `m|${type}|${r}|000000|0|0|0|0`, still = false) {
   const L = MON_LOOK[type], big = ENEMIES[type].elite; let q = null, eye = null;
   return spriteOf(key, r * L.size * 2.2, g => {
-    if (!q) { q = new Pix(big ? 50 : 30, big ? 76 : 48, 8); q.s = L.size / PIX_SIZE[type]; eye = PIX_MON[type](q, h => tone(h, kq.fl), kq, L); if (eye) q.eye(eye[0], eye[1], L.eye, eye[2], still); }
+    if (!q) { q = new Pix(big ? 50 : 30, big ? 92 : 48, 8); q.s = L.size / PIX_SIZE[type]; const kr = Object.assign({}, kq, { act: (kq.act || '').replace('!', ''), rage: /!$/.test(kq.act || '') }); if (kr.act === 'raise') { kr.slash = true; kr.act = ''; } eye = PIX_MON[type](q, h => tone(h, kq.fl), kr, L); if (eye) q.eye(eye[0], eye[1], L.eye, eye[2], still); }
     q.to(g); const K = CFG.VIEW.worldPx * L.size / q.s; return eye ? [(eye[0] + eye[2] / 2) / K, (eye[1] + eye[2] / 2) / K] : null;
   }, { frame: frameBox(monFrame(type)) });
 }

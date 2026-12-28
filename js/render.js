@@ -129,7 +129,7 @@ const Fx = {
   // 房間收尾的動畫還要演多久（怪死掉的爆開、王倒下、「清完了」的大字）：演完才算這間結束，選牌畫面才跳出來
   endT: 0,
   settled() { return this.endT <= 0; },   // 出招的動畫：[{ s 誰, key 招式代號, a 方向, x, y 出手的位置, t, dir 這一刀往哪邊揮 }]（一個人可以同時有好幾個：主刀＋飛出去的刀光）
-  reset() { this.whits = []; this.spills = []; this.flares = []; this.bursts = []; this.waves = []; this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; FinUI.reset(); FinFx.reset(); DuoFx.reset(); TriFx.reset(); RmbFx.reset(); PopFx.reset(); SoulFx.reset(); UniteFx.reset(); Notice.reset(); Dash.reset(); PFX.reset(); Feel.reset(); },
+  reset() { EliteFx.reset(); this.whits = []; this.spills = []; this.flares = []; this.bursts = []; this.waves = []; this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; FinUI.reset(); FinFx.reset(); DuoFx.reset(); TriFx.reset(); RmbFx.reset(); PopFx.reset(); SoulFx.reset(); UniteFx.reset(); Notice.reset(); Dash.reset(); PFX.reset(); Feel.reset(); },
   burst(x, y, n, color, sp, life, size) { for (let i = 0; i < n; i++) { const a = rand(0, 7), v = rand(sp * 0.3, sp); this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life, max: life, size: rand(size * 0.5, size), color }); } },
   // 跳出的字（傷害、提示）：一律跳出放大 → 往上飛 → 淡出（drawNums）；life＝留多久
   num(o) { TriFx.tag(o); o.max = o.life; o.y0 = o.y; this.nums.push(o); },
@@ -192,7 +192,7 @@ const Fx = {
       case 'load': if (ev.s === me) this.num({ x: ev.x, y: ev.y - 56, v: `蓄右鍵 ${ev.n}`, c: TRAITS.load.col, life: 0.5 }); break;
       case 'nock': if (ev.s === me) this.num({ x: ev.x, y: ev.y - 56, v: `搭箭 ${ev.n}`, c: TRAITS.nock.col, life: 0.5 }); break;
       case 'purge': if (ev.s === me) this.num({ x: ev.x, y: ev.y - 56, v: '連擊清空', c: TRAITS.purge.col, life: 0.7 }); break;
-      case 'die': if (!ev.boom) PFX.add('die', ev.x, ev.y); this.endT = Math.max(this.endT, 0.5); if (ev.big) this.shake = Math.max(this.shake, 4); break;
+      case 'die': if (ev.egg) { EliteFx.hit('hatch', ev); break; } if (!ev.boom) PFX.add('die', ev.x, ev.y); this.endT = Math.max(this.endT, 0.5); if (ev.big) this.shake = Math.max(this.shake, 4); break;
       case 'block': this.block(ev.x, ev.y); break;
       case 'firm': steadyHit.set(ev.id, performance.now() / 1000); break;
       case 'stone': this.burst(ev.x, ev.y, 14, '#b8a890', 200, 0.45, 4); this.ring(ev.x, ev.y, 10, 50, 0.3, '#cdbb9c', 4); this.shake = Math.max(this.shake, 3); break;
@@ -226,9 +226,10 @@ const Fx = {
       case 'noorb': if (ev.s === me) this.num({ x: ev.x, y: ev.y - 70, v: '附近沒有光球', c: '#f3e6cc', life: 0.7 }); break;
       case 'noscoop': if (ev.s === me) this.num({ x: ev.x, y: ev.y - 70, v: '面前沒有怪', c: '#b1a8a1', life: 0.7 }); break;
       case 'detonate': this.ring(ev.x, ev.y, 20, ev.r, 0.5, '#8cff5a', 6); this.shake = Math.max(this.shake, 6); break;
-      case 'roar': { const p = pl(ev.s); this.ring(ev.x, ev.y, 20, ev.r, 0.55, p ? p.color : '#fff', 8); this.ring(ev.x, ev.y, 10, ev.r * 0.7, 0.45, '#ff5a5a', 5); this.num({ x: ev.x, y: ev.y - 40, v: '戰吼！力量＋護甲', c: '#ff8a8a', life: 1.2, big: 1 }); this.shake = Math.max(this.shake, 6); } break;
-      case 'eswing': this.arcs.push({ x: ev.x, y: ev.y, a: ev.a, r: ev.r, arc: ev.arc, life: 0.22, max: 0.22, c: '#ff4060' }); break;
-      case 'eboom': if (ev.by === 'bomber') { this.shake = Math.max(this.shake, 5); break; } this.ring(ev.x, ev.y, 10, ev.r, 0.35, '#ff3b5c', 6); this.burst(ev.x, ev.y, 18, '#ff6a3d', ev.r * 2.5, 0.5, 5); this.shake = Math.max(this.shake, 5); break;
+      case 'roar': if (ev.id) { EliteFx.on(ev); break; } { const p = pl(ev.s); this.ring(ev.x, ev.y, 20, ev.r, 0.55, p ? p.color : '#fff', 8); this.ring(ev.x, ev.y, 10, ev.r * 0.7, 0.45, '#ff5a5a', 5); this.num({ x: ev.x, y: ev.y - 40, v: '戰吼！力量＋護甲', c: '#ff8a8a', life: 1.2, big: 1 }); this.shake = Math.max(this.shake, 6); } break;
+      case 'eswing': if (EliteFx.on(ev)) break; this.arcs.push({ x: ev.x, y: ev.y, a: ev.a, r: ev.r, arc: ev.arc, life: 0.22, max: 0.22, c: '#ff4060' }); break;
+      case 'eboom': if (EliteFx.on(ev)) break; if (ev.by === 'bomber') { this.shake = Math.max(this.shake, 5); break; } this.ring(ev.x, ev.y, 10, ev.r, 0.35, '#ff3b5c', 6); this.burst(ev.x, ev.y, 18, '#ff6a3d', ev.r * 2.5, 0.5, 5); this.shake = Math.max(this.shake, 5); break;
+      case 'echain': case 'espray': case 'equake': case 'scream': EliteFx.on(ev); break;   // 精英新招（js/elite_fx.js）
       case 'blink': this.burst(ev.x, ev.y, 18, '#c08cff', 240, 0.45, 5); break;
       case 'smash': { const o = terrain().obs[ev.rm] && terrain().obs[ev.rm][ev.i]; if (o) this.smash(o); break; }
       case 'thud': this.shake = Math.max(this.shake, 10); this.burst(ev.x, ev.y, 16, '#b7aca3', 260, 0.5, 5); break;
@@ -293,7 +294,7 @@ const SERIF_FONT = '"Noto Serif TC", "Songti TC", serif';   // 角色名、牌�
 // ---------- 畫一幀 ----------
 function renderFight(dt) {
   const main = R.ctx, me = playerBySlot(Net.mySlot);
-  PXC.frame(); for (const q of [Fx, PFX, Feel, FinUI, FinFx, DuoFx, TriFx, RmbFx, PopFx, SoulFx, UniteFx, Notice]) safe(null, () => q.update(dt));
+  PXC.frame(); for (const q of [Fx, PFX, Feel, FinUI, FinFx, DuoFx, TriFx, RmbFx, PopFx, SoulFx, UniteFx, EliteFx, Notice]) safe(null, () => q.update(dt));
   const pxs = R.pxs(), PX = CFG.VIEW.worldPx;
   R.Z = pxs * CFG.VIEW.worldPx;   // 鏡頭：至少看到 res／worldPx（1200×750）的範圍
   const T = CFG.VIEW.tilt, vw = R.w / R.Z, vh = R.h / (R.Z * T), fx = me ? me.x : A.w / 2, fy = me ? me.y : A.h / 2;
@@ -368,7 +369,7 @@ function drawMarks(ctx, fightOn, dt) {
   for (const p of W.players) if (!p.gone && !p.down) for (const an of Fx.anims) if (an.s === p.slot) safe(ctx, () => drawSlash(ctx, p, an.part ? an : p.slot !== Net.mySlot && R.ease.get('p' + p.slot) || p, an, true));
   for (const q of Fx.waves) safe(ctx, () => drawWave(ctx, q));
   for (const q of Fx.spills) safe(ctx, () => drawSpill(ctx, q));
-  for (const f of [() => TriFx.draw(ctx, true), () => UniteFx.draw(ctx, true), () => RmbFx.draw(ctx, true), () => PopFx.draw(ctx, true)]) safe(ctx, f);   // 大片的光：在紅圈下面
+  for (const f of [() => TriFx.draw(ctx, true), () => UniteFx.draw(ctx, true), () => RmbFx.draw(ctx, true), () => PopFx.draw(ctx, true), () => EliteFx.draw(ctx)]) safe(ctx, f);   // 大片的光：在紅圈下面
   if (Run.train) for (const d of W.dummies) drawDummyTele(ctx, d);
   if (fightOn) {
     for (const c of W.tele) safe(ctx, () => drawTele(ctx, c));
@@ -769,6 +770,7 @@ function teleLine(ctx, k, left, x, y, a, L) {
 }
 const teleRect = (ctx, L, r) => s => { ctx.beginPath(); ctx.rect(0, -r, L * s, r * 2); };
 function drawTele(ctx, c) {
+  if (EFX_TELE[c.look]) return void EliteFx.ring(ctx, c);
   tele(ctx, clamp(c.t / c.dur, 0, 1), c.dur - c.t, s => { ctx.beginPath(); ctx.arc(c.x, c.y, c.r * s, 0, 7); });
 }
 function wedge(ctx, x, y, a, r, arc) { ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, r, a - arc / 2, a + arc / 2); ctx.closePath(); }
@@ -796,6 +798,7 @@ function drawEnemyTelegraph(ctx, e) {
 const ELITE_TELE = {
   // 外圈照唸到哪點亮，五芒星一格粗，底是散點
   lich(ctx, e, v, T) {
+    EliteFx.foe(ctx, e, v, T);
     if (e.st !== 'wind' || e.stun > 0) return;
     const k = clamp(e.t / T.cast, 0, 1), R1 = T.circle, G = 1 / CFG.VIEW.worldPx, rot = Math.floor(W.t * 6) / 6 * 1.2, V = [0, 1, 2, 3, 4].map(i => [Math.cos(i * TAU / 5 + rot) * R1 * 0.76, Math.sin(i * TAU / 5 + rot) * R1 * 0.76]);
     pxFx(ctx, e.tx, e.ty, R1 + 2, R1 + 2, 'lich', (dx, dy) => { const r = rad(dx, dy), b = R1 - r, q = mod(Math.atan2(dy, dx) + Math.PI / 2, TAU) / TAU;
@@ -804,6 +807,7 @@ const ELITE_TELE = {
       return 0.12 + 0.12 * k * (1 - r / R1); }, { k: 'lich' + e.id, r1: R1 });
   },
   butcher(ctx, e, v, T) {
+    EliteFx.foe(ctx, e, v, T);
     if (e.st === 'aim') {   // 紅線：畫到第一個擋住的東西（柱子擋得住）
       const k = clamp(e.t / T.aimT, 0, 1), c = Math.cos(e.a), s = Math.sin(e.a);
       let L = e.r; while (L < T.hookLen && !eliteBlocked(v.x + c * L, v.y + s * L, 4)) L += 10;
@@ -817,13 +821,14 @@ const ELITE_TELE = {
     }
   },
   horn(ctx, e, v, T) {
+    EliteFx.foe(ctx, e, v, T);
     if (e.st === 'fake' && !(e.stun > 0)) return void HardFx.sham(ctx, e, v, e.t / 0.12);
-    if (e.st !== 'wind' || e.stun > 0) return;
+    if ((e.st !== 'wind' && e.st !== 'again') || e.stun > 0) return;   // again：第一次撞牆後再瞄
     if (e.sham) return void HardFx.sham(ctx, e, v, 0);
-    const k = clamp(e.t / T.aimT, 0, 1), c = Math.cos(e.a), s = Math.sin(e.a);
+    const wait = e.st === 'again' ? T.again : T.aimT, k = clamp(e.t / wait, 0, 1), c = Math.cos(e.a), s = Math.sin(e.a);
     let L = e.r; while (L < T.ramSpeed * T.ramMax && !eliteBlocked(v.x + c * L, v.y + s * L, e.r * 0.7)) L += 10;
     ctx.save(); ctx.translate(v.x, v.y); ctx.rotate(e.a);
-    tele(ctx, k, T.aimT - e.t, teleRect(ctx, L, e.r));
+    tele(ctx, k, wait - e.t, teleRect(ctx, L, e.r));
     ctx.restore();
   },
   spike(ctx, e, v, T) {   // 爪擊的扇形；縮著瞄的時候一條滾過來的路
@@ -833,7 +838,7 @@ const ELITE_TELE = {
     const c = Math.cos(e.a), s = Math.sin(e.a); let L = e.r; while (L < T.rollLen && !eliteBlocked(v.x + c * L, v.y + s * L, e.r * 0.7)) L += 10;
     ctx.save(); ctx.translate(v.x, v.y); ctx.rotate(e.a); tele(ctx, clamp(e.t / T.aimT, 0, 1), T.aimT - e.t, teleRect(ctx, L + e.r, e.r)); ctx.restore();
   },
-  brood(ctx, e, v, T) { if (e.st === 'aim' && !(e.stun > 0)) teleLine(ctx, clamp(e.t / T.spitWind, 0, 1), T.spitWind - e.t, v.x, v.y, e.a, 600); },
+  brood(ctx, e, v, T) { EliteFx.foe(ctx, e, v, T); if (e.st === 'aim' && !(e.stun > 0)) teleLine(ctx, clamp(e.t / T.spitWind, 0, 1), T.spitWind - e.t, v.x, v.y, e.a, 600); },
   egg(ctx, e, v, T) {   // 快孵出來：地上一圈越來越亮
     const k = clamp(e.t / T.hatch, 0, 1); if (k < 0.5) return;
     ctx.strokeStyle = `rgba(182,255,92,${(k - 0.5) * 1.4})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(v.x, v.y, e.r + 10, (e.r + 10) * CFG.VIEW.tilt, 0, 0, 7); ctx.stroke();
@@ -1487,15 +1492,15 @@ function drawEnemy(ctx, e, dt = 0) {
   const v0 = viewPos(e), L = MON_LOOK[e.type], r = e.r;
   const v = FinFx.carried(e, v0) || (e.held && !e.held.pin ? { x: v0.x, y: v0.y - r * 0.6 } : v0);   // 鏟子上的怪：被舉起來
   if (e.spawnT > 0) ctx.globalAlpha = (1 - e.spawnT / 0.8) * 0.6;
-  const shake = e.st === 'wind' && (e.type === 'charger' || e.type === 'bomber') ? rand(-1, 1) : 0, pa = panting(e) >= 0, act = (pa || !(e.stun > 0)) && MOB_ACT[e.type] ? MOB_ACT[e.type](e, ENEMIES[e.type]) : '';   // act：出招的動作
+  const shake = e.st === 'wind' && (e.type === 'charger' || e.type === 'bomber') ? rand(-1, 1) : 0, pa = panting(e) >= 0, act = (pa || !(e.stun > 0)) && MOB_ACT[e.type] ? MOB_ACT[e.type](e, ENEMIES[e.type]) : '', rage = e.rage ? '!' : '';   // act：出招的動作
   const lift = e.type === 'leaper' && e.st === 'act' ? Math.sin(clamp(e.t / ENEMIES.leaper.air, 0, 1) * Math.PI) * MOB_FX.leapUp : hopUp(e), sh = 1 - lift / MOB_FX.leapUp * 0.35;   // 跳起來影子縮小
   const face = Math.cos(e.a) < 0 ? -1 : 1, still = (e.stun > 0 && !pa) || e.spawnT > 0;
   const st = { t: W.t + e.id, age: e.t, fl: e.flash > 0, wind: e.st === 'wind', stun: e.stun > 0, open: e.open > 0, hook: e.st === 'hook', slash: e.st === 'slash', walk: still ? 0 : e.hopT > 0 ? 1 : Math.sin(W.t * 14 + e.id) };   // 往後跳：腳張著不走
   hopFx(e, v);
   pxShadow(ctx, v.x, v.y, r * 1.1 * L.size * sh, r * 0.55 * L.size * sh);
   // 用圖：動作切成一秒 8 格、2 秒一輪（每隻錯開），同一格同一張圖
-  const fr = (Math.floor(W.t * 8) + e.id * 3) % (act ? 2 : 16), kq = Object.assign({}, st, { t: fr / 8, walk: Math.round(st.walk * 2) / 2, age: Math.min(4, Math.floor(st.age * 8) / 8), act });
-  const key = `m|${e.type}|${r}|${kq.fl ? 1 : 0}${kq.wind ? 1 : 0}${kq.stun ? 1 : 0}${kq.open ? 1 : 0}${kq.hook ? 1 : 0}${kq.slash ? 1 : 0}|${kq.walk}|${fr}|${e.type === 'egg' ? kq.age : 0}|${still ? 1 : 0}|${act}`;
+  const fr = (Math.floor(W.t * 8) + e.id * 3) % (act ? 2 : 16), kq = Object.assign({}, st, { t: fr / 8, walk: Math.round(st.walk * 2) / 2, age: Math.min(4, Math.floor(st.age * 8) / 8), act: act + rage });
+  const key = `m|${e.type}|${r}|${kq.fl ? 1 : 0}${kq.wind ? 1 : 0}${kq.stun ? 1 : 0}${kq.open ? 1 : 0}${kq.hook ? 1 : 0}${kq.slash ? 1 : 0}|${kq.walk}|${fr}|${e.type === 'egg' ? kq.age : 0}|${still ? 1 : 0}|${act}${rage}`;
   const spr = SoulFx.tint(e, monSprite(e.type, r, kq, key, still));
   const F = Feel.pose(e), G = 1 / CFG.VIEW.worldPx; Feel.saw(e, v, spr, face); mobFx(e, v, spr, face, lift, dt);
   ctx.save(); ctx.translate(v.x + shake, v.y - lift + F.sink * G); ctx.scale(face, 1);
@@ -1682,7 +1687,7 @@ function drawFx(ctx) {
   PFX.draw(ctx, 'slash');
   for (const q of Fx.bursts) safe(ctx, () => drawBurst(ctx, q));
   for (const q of Fx.flares) safe(ctx, () => drawFlare(ctx, q));
-  safe(ctx, () => WpnHits.draw(ctx));
+  safe(ctx, () => WpnHits.draw(ctx)); safe(ctx, () => EliteFx.draw(ctx, true));
   if (fightRoom() && W.boss && W.boss.hp > 0) safe(ctx, () => drawJetSpout(ctx, W.boss, viewPos(W.boss), false));
 }
 // 跳出的字：pop 秒內跳出（放大到 over 倍再縮回），再往上飛 rise（大字 riseBig），飛到 fadeAt 開始淡出
