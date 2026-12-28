@@ -22,7 +22,7 @@ const CHARS = {
     passive: { rush: [1.5, 1.3], text: () => '衝刺、突進斬後 1.5 秒出招 +30%' },
   },
   alch: {
-    name: '祕術師', hp: 120, speed: 235, look: 'alch', group: 'ranged', sig: '#8cf06a', brief: '佈毒引爆',
+    name: '祕術師', hp: 130, speed: 235, look: 'alch', group: 'ranged', sig: '#8cf06a', brief: '佈毒引爆',
     role: '遠程毒瓶疊毒，右鍵引爆',
     basic: 'vial',
     pool: ['tridart', 'pushvial', 'vial', 'bigvial', 'knife', 'fog', 'primer', 'thickvial', 'dart', 'signal', 'toxmine', 'pullvial', 'plague', 'chaseknife'],
@@ -42,7 +42,7 @@ const CHARS = {
   },
   // 盜墓遊俠（學 Cubeborn 的盜墓遊俠）：遠程直線；一輪的最後一張是重箭（學它的箭袋）
   gunner: {
-    name: '盜墓遊俠', hp: 60, speed: 245, look: 'gunner', group: 'ranged', sig: '#8fd8ff', brief: '站得遠、血最少',
+    name: '盜墓遊俠', hp: 65, speed: 245, look: 'gunner', group: 'ranged', sig: '#8fd8ff', brief: '站得遠、血最少',
     role: '遠程射箭，安全但慢。冰箭緩速',
     basic: 'shot',
     pool: ['shot', 'aimshot', 'scatter', 'backshot', 'twinshot', 'pinshot', 'relayshot', 'bowcharge', 'quickdraw', 'nockcard', 'volley', 'frost', 'icicle', 'icebloom', 'frostring', 'icebreak', 'loadshot', 'chaseshot'],
