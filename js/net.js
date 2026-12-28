@@ -142,7 +142,7 @@ function packSnap(fx) {
     pt: W.pits.map(q => [q.id, r1(q.x), r1(q.y), q.r, r2(q.t), q.life]),   // 坑
     ac: W.acids.map(c => [c.id, r1(c.x), r1(c.y), c.r, r2(c.t), c.life]),   // 地上的酸
     mo: W.moons.map(o => [o.id, r1(o.x), r1(o.y), r2(o.a), o.half, o.sp, r1(o.go), o.w]),   // 墓王的月牙
-    ec: W.echo ? W.echo.L.map(q => [q.mv, r1(q.x), r1(q.y), r2(q.a), r2(q.left), q.dur, q.S.map(packShape)]) : 0,   // 墓王的影子
+    ec: W.echo ? W.echo.L.map(q => [q.mv, r1(q.x), r1(q.y), r2(q.a), r2(q.left), q.dur, q.S.map(packShape), q.n]) : 0,   // 墓王的影子
     so: W.souls.map(s => [s.id, r1(s.x), r1(s.y), r2(s.t), s.life, s.type, r2(s.step)]),   // 魂火
     lo: W.lobs.map(o => [o.id, r1(o.x0), r1(o.y0), r1(o.x1), r1(o.y1), r2(o.t), r2(o.dur), o.slot, o.key, r2(o.fz || 0)]),
     tg: W.tele.map(c => [c.id, r1(c.x), r1(c.y), c.r, r2(c.t), c.dur, c.look || 0]),
@@ -180,7 +180,7 @@ function applySnap(s) {
   W.pits = (s.pt || []).map(a => ({ id: a[0], x: a[1], y: a[2], r: a[3], t: a[4], life: a[5] }));
   W.acids = (s.ac || []).map(a => ({ id: a[0], x: a[1], y: a[2], r: a[3], t: a[4], life: a[5] }));
   W.moons = (s.mo || []).map(a => ({ id: a[0], x: a[1], y: a[2], a: a[3], half: a[4], sp: a[5], go: a[6], w: a[7] }));
-  W.echo = s.ec ? { L: s.ec.map(a => ({ mv: a[0], x: a[1], y: a[2], a: a[3], left: a[4], dur: a[5], S: a[6] })) } : null;
+  W.echo = s.ec ? { L: s.ec.map(a => ({ mv: a[0], x: a[1], y: a[2], a: a[3], left: a[4], dur: a[5], S: a[6], n: a[7] })) } : null;
   W.souls = (s.so || []).map(a => ({ id: a[0], x: a[1], y: a[2], t: a[3], life: a[4], type: a[5], step: a[6] }));
   W.lobs = (s.lo || []).map(a => ({ id: a[0], x0: a[1], y0: a[2], x1: a[3], y1: a[4], t: a[5], dur: a[6], slot: a[7], key: a[8], fz: +a[9] || 0 }));
   W.tele = s.tg.map(a => ({ id: a[0], x: a[1], y: a[2], r: a[3], t: a[4], dur: a[5], look: a[6] || '' }));

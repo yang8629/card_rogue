@@ -320,7 +320,7 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   goto(G, 'boss'); step(G, 1.5);
   ok('第 2 層的王：鑽地巨蟲', W.boss && W.boss.kind === 'worm');
   W.boss.hp = 0; for (const q of W.players) q.hp = 10; step(G, 0.1);
-  ok('打倒巨蟲：還沒過關、中間開洞、照樣拿王的遺物', !W.result && cur(G).stairs && Run.offers[1].some(o => o.k === 'relic'));
+  ok('打倒巨蟲：這局還沒結束、中間開洞、照樣拿王的遺物', !W.result && cur(G).stairs && Run.offers[1].some(o => o.k === 'relic'));
   while (Run.offers[1].length) G.runOp(1, { k: 'pick', n: 0, c: 0 });
   Object.assign(p, G.vm('roomMid')(cur(G))); G.applyAct(p, { k: 'down' }); step(G, G.CFG.RUN.doorWait + 0.2);
   ok('第 3 層：回血、只有 3 間戰鬥房', Run.floor === 2 && p.hp > 10 + p.maxhp * 0.25 && Run.rooms.filter(r => r.kind === 'fight').length === 3, `${Run.floor} ${p.hp}`);

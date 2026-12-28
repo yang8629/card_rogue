@@ -312,6 +312,7 @@ function skel(q, C, k, L, S) {
 const PIX_SIZE = { mite: 1.44, charger: 1, shield: 1.14, spitter: 1.33, bell: 1.1, slug: 1.1, spike: 1, bomber: 1.6, leaper: 1, bones: 1.35, egg: 1.4, lich: 1.55, butcher: 1.21, brood: 1.06, horn: 1 };
 // 怪的一張圖（kq：動作）；key 不給＝站著那張（pixel_fx.js 拿來當外形）
 function monSprite(type, r, kq, key = `m|${type}|${r}|000000|0|0|0|0`, still = false) {
+  if (TOMB_STAND[type]) return TOMB_STAND[type]();
   const L = MON_LOOK[type], big = ENEMIES[type].elite; let q = null, eye = null;
   return spriteOf(key, r * L.size * 2.2, g => {
     if (!q) { q = new Pix(big ? 50 : 30, big ? 92 : 48, 8); q.s = L.size / PIX_SIZE[type]; const kr = Object.assign({}, kq, { act: (kq.act || '').replace('!', ''), rage: /!$/.test(kq.act || '') }); if (kr.act === 'raise') { kr.slash = true; kr.act = ''; } eye = PIX_MON[type](q, h => tone(h, kq.fl), kr, L); if (eye) q.eye(eye[0], eye[1], L.eye, eye[2], still); }
@@ -449,6 +450,7 @@ const Warm = {
     if (kind !== this.kind) {
       this.kind = kind; this.list = [];
       if (kind === 'worm') this.list = wormWarm();
+      else if (kind === 'king') this.list = kingWarm();
       else for (const fl of [false, true]) for (const p of [1, 2, 3]) for (const a of BROOD_ACTS) this.list.push(() => bossSprite(r, p, fl, a, false));   // 被打閃白的也先做：打的時候才做會頓
     }
     if (this.list.length) this.list.shift()();

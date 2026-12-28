@@ -20,7 +20,7 @@ BOSSES.king = {
         const w = this.winds[m.n], q = aimAt(m, t); if (m.t < w * 0.5) m.a = angTo(b, q);
         if (dist(q, b) > b.r + q.r + 14) kingStep(b, m.a, this.step / w * dt);
         if (m.t < w) return false;
-        kingHit(b, 'slash', WARN.boss(b), bossHit(this.dmg[m.n]), w); emitFx({ k: 'eswing', x: Math.round(b.x), y: Math.round(b.y), a: +m.a.toFixed(2), r: this.r, arc: this.arc });
+        kingHit(b, 'slash', WARN.boss(b), bossHit(this.dmg[m.n]), w); emitFx({ k: 'eswing', x: Math.round(b.x), y: Math.round(b.y), a: +m.a.toFixed(2), r: this.r, arc: this.arc, by: 'king', id: b.id, n: m.n });
         if (m.n >= 2) { m.st = 'rec'; m.t = 0; return false; }
         turnTo(b, m, t); m.n++; m.t = 0;
         return false;
@@ -28,13 +28,13 @@ BOSSES.king = {
     },
     // 直衝：一個人衝一次。紅線照鎖定時的方向量到第一個擋路的東西；撞到墓碑：碑碎、王的暈條漲 stone 成、整招收掉
     dash: {
-      from: 1, w: 3, wind: 0.8, lock: 0.5, len: 480, wide: 60, speed: 1400, gap: 0.35, stone: 0.25,
+      from: 1, w: 3, wind: 0.8, lock: 0.5, len: 480, wide: 60, speed: 2400, gap: 0.35, stone: 0.25,
       start(b, t) { return { st: 'wind', t: 0, n: 1, a: angTo(b, t), tgt: t.slot, done: { [t.slot]: 1 } }; },
       update(b, m, t, dt) {
         if (m.st === 'wind') {
           if (m.t < this.lock) m.a = angTo(b, aimAt(m, t));
           if (m.t < this.wind) return false;
-          const stop = dashStop(b, m.a, this.len); kingHit(b, 'dash', [{ k: 'l', x: b.x, y: b.y, a: m.a, len: stop.d + b.r, w: this.wide }], bossHit('big'), this.wind, 480);
+          const stop = dashStop(b, m.a, this.len); kingHit(b, 'dash', [{ k: 'l', x: b.x, y: b.y, a: m.a, len: stop.d + b.r, w: this.wide }], bossHit('big'), this.wind, 480); emitFx({ k: 'lunge', by: 'king', id: b.id, x: Math.round(b.x), y: Math.round(b.y), a: +m.a.toFixed(2), len: Math.round(stop.d + b.r), w: this.wide });
           Object.assign(m, { st: 'dash', t: 0, go: stop.d, stop }); return false;
         }
         if (m.st === 'dash') {
@@ -139,19 +139,19 @@ function updateMoons(dt) {
 const moonShape = o => ({ k: 's', x: o.x, y: o.y, a: o.a, half: o.half, sp: o.sp, go: o.go, w: o.w, left: 0, dur: 1, dmg: o.dmg || 0 });
 
 // ---------- 影子 ----------
-//   W.echo ＝ { L: [{ mv 哪招, x, y, a 站哪朝哪, S 形狀, left 還剩幾秒打, dur 預兆幾秒 }] }：照順序一下一下打，第一個就是影子現在站的地方；打完就不見。王倒下、死了就清掉
+//   W.echo ＝ { L: [{ mv 哪招, x, y, a 站哪朝哪, S 形狀, left 還剩幾秒打, dur 預兆幾秒, n 三段斬第幾下 }] }：照順序一下一下打，第一個就是影子現在站的地方；打完就不見。王倒下、死了就清掉
 function echoAdd(b, mv, S, dur, left = ECHO) {
   if (b.phase < 2) return;
-  (W.echo = W.echo || { L: [] }).L.push({ mv, x: b.x, y: b.y, a: b.m && b.m.a != null ? b.m.a : b.a, S, left, dur });
+  (W.echo = W.echo || { L: [] }).L.push({ mv, x: b.x, y: b.y, a: b.m && b.m.a != null ? b.m.a : b.a, S, left, dur, n: mv === 'slash' ? b.m.n : 0 });
 }
 function updateEcho(dt) {
   const E = W.echo, b = W.boss; if (!E) return;
   if (!b || b.hp <= 0 || b.stun > 0) { W.echo = null; return; }
   for (const q of E.L) {
     q.left -= dt; if (q.left > 0) continue;
+    emitFx({ k: 'echohit', x: Math.round(q.x), y: Math.round(q.y), a: +q.a.toFixed(2), mv: q.mv, n: q.n, len: Math.round(q.S[0].len || 0), at: q.S.map(s => [Math.round(s.x), Math.round(s.y)]) });
     if (q.S[0].k === 's') { for (const s of q.S) moonAdd(s, '影子', bossHit('shot')); continue; }
     b.hitBy = '影子'; strike({ id: b.id, type: 'boss', kind: 'king', hitBy: '影子', x: q.x, y: q.y, m: b.m }, q.S.map(s => Object.assign({}, s, { dmg: bossHit('shot') }))); b.hitBy = '';
-    emitFx({ k: 'echohit', x: Math.round(q.x), y: Math.round(q.y), a: +q.a.toFixed(2), mv: q.mv });
   }
   E.L = E.L.filter(q => q.left > 0); if (!E.L.length) W.echo = null;
 }

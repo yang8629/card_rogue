@@ -169,7 +169,7 @@ Object.assign(ENEMY_AI, {
 });
 
 // ---------- 精英 ----------
-const swing = (e, r, arc) => emitFx({ k: 'eswing', x: Math.round(e.x), y: Math.round(e.y), a: +e.a.toFixed(2), r, arc });
+const swing = (e, r, arc) => emitFx({ k: 'eswing', x: Math.round(e.x), y: Math.round(e.y), a: +e.a.toFixed(2), r, arc, by: e.type, id: e.id, n: e.st === 'cut' ? e.n : 0 });
 Object.assign(ENEMY_AI, {
   // st：'move' → 'cut'（e.n 第幾下）／'toss' 丟頭／'thrust' → 'lunge'；頭在外面：'blind' 慢慢走 → 'flail' 亂揮
   general(e, T, t, dt) {
@@ -211,7 +211,7 @@ Object.assign(ENEMY_AI, {
     } else if (e.st === 'thrust') {
       const p = playerBySlot(e.tgt); if (p && e.t < T.thrustWind * 0.6 && fighters().includes(p)) e.a = angTo(e, p);
       if (e.t < T.thrustWind) return;
-      strike(e, WARN.general(e, T).slice(0, 1), 320); emitFx({ k: 'lunge', id: e.id, x: Math.round(e.x), y: Math.round(e.y), a: +e.a.toFixed(2), len: T.thrustLen, w: T.thrustW }); goSt(e, 'lunge', { hd: 0 });
+      strike(e, WARN.general(e, T).slice(0, 1), 320); emitFx({ k: 'lunge', id: e.id, by: e.type, x: Math.round(e.x), y: Math.round(e.y), a: +e.a.toFixed(2), len: T.thrustLen, w: T.thrustW }); goSt(e, 'lunge', { hd: 0 });
     } else if (e.st === 'lunge') {
       const s = Math.min(T.thrustLen / T.lungeT * dt, T.thrustLen - e.hd), x = e.x + Math.cos(e.a) * s, y = e.y + Math.sin(e.a) * s, wall = eliteBlocked(x, y, e.r * 0.8);
       if (!wall) { e.x = x; e.y = y; e.hd += s; }

@@ -2,9 +2,9 @@
 //   事件 mark { id 王, slot 誰, t 還剩幾秒 }、unite { id, x, y 王在哪, a, b 先後兩人, v }（sim.js finUnite）；裂縫固定在每隻王最看得清楚的那一塊，不看打中哪裡
 'use strict';
 const mixHex = (a, b, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
-const UNITE_AT = { worm: 0.42, mother: [-46, -34], king: [-46, -34] };   // 裂在哪：巨蟲＝從土裡數起第幾成的那一節；蟲母＝離中心幾格（朝右時）
+const UNITE_AT = { worm: 0.42, mother: [-46, -34], king: [3, -30] };   // 裂在哪：巨蟲＝從土裡數起第幾成的那一節；蟲母、墓王＝離中心幾格（朝右時）
 const UNITE_SHELL = { worm: [['#d8c8a4', '#a48c68', '#5f4a34'], ['#d8c8a4', '#a48c68', '#5f4a34'], ['#c08a68', '#86543c', '#4a2a20']], mother: [['#e0d4b4', '#b4a488', '#74644e'], ['#d08c80', '#a8645c', '#643834'], ['#94484a', '#5e2428', '#381418']] };   // 碎殼的顏色：三段血各一組（亮、本色、暗）
-UNITE_SHELL.king = UNITE_SHELL.mother;   // 墓王：先借蟲母的
+UNITE_SHELL.king = ['#8f929e', '#5a5c66', '#33353d'].reduce((o, c) => o.map(q => [...q, c]), [[], [], []]);   // 墓王：跪著的胸甲，鐵的顏色
 const UniteFx = {
   mk: null, u: null, hole: null, P: null, was: null, R: 20,   // was：上次看到的王 { kind, ph }（爆殼打死王，隊友電腦收到事件時王已經不在了）
   reset() { this.mk = this.u = this.hole = this.P = this.was = null; },
@@ -56,7 +56,7 @@ const UniteFx = {
   spot0(b) {
     const G = 1 / CFG.VIEW.worldPx, v = viewPos(b), L = Worm.spots; let p, f;
     if (b.kind === 'worm') { const q = L[Math.min(L.length - 1, Math.round(L.length * UNITE_AT.worm))]; if (!q) return this.P; p = [q[0][0], q[0][1] - q[1] * G]; f = Math.cos(Worm.a) < 0 ? -1 : 1; }
-    else { f = Math.cos(b.a) < 0 ? -1 : 1; p = [v.x + f * UNITE_AT.mother[0] * G, v.y + UNITE_AT.mother[1] * G]; }
+    else { f = Math.cos(b.a) < 0 ? -1 : 1; p = [v.x + f * UNITE_AT[b.kind][0] * G, v.y + UNITE_AT[b.kind][1] * G]; }
     return (this.P = [Math.round(p[0] / G) * G, Math.round(p[1] / G) * G, f, v.x, v.y]);
   },
   line(ctx, P, L, k, sc, w, col, G) {   // 一條折線：從頭畫到 k 成，越後面越細
