@@ -127,7 +127,7 @@ const rollDir = a => (Math.abs(Math.sin(a)) > 0.75 ? Math.sign(Math.sin(a)) : 0)
 
 // ---------- 交給 drawTomb 畫 ----------
 //   haul：rage 發狂；jav：bare 手上沒有矛（丟出去、還沒長回來）；maw：rage 換兇了、roll 滾了多遠、up 跳多高；wk：mobWk(走了多遠)
-Object.assign(TOMB_TOP, { haul: 74, lamp: 76, jav: 86, maw: 128 });
+Object.assign(TOMB_TOP, { haul: 74, lamp: 76, jav: 86, maw: 140 });
 Object.assign(TOMB_SHADOW, { haul: [15, 7, 0.35], lamp: [15, 7, 0.35], jav: [15, 7, 0.35], maw: [40, 17, 0.35] });
 Object.assign(TOMB_ART, {
   haul: (o, fr) => haulSprite(o.act, o.fl, fr, o.rage, o.wk), lamp: (o, fr) => lampSprite(o.act, o.fl, fr, o.wk), jav: o => javSprite(o.act, o.fl, 0, o.bare, o.wk),

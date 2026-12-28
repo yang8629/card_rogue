@@ -951,7 +951,7 @@ function eliteRoom(team = ['blade']) {
     { const T = mk(2); T.down(); T.fin(0); T.b.hp = 100; T.fin(1); step(T.G, 0.2); ok('爆殼：可以靠爆殼打死王', T.n('unite').length === 1 && !(T.W.boss && T.W.boss.hp > 0)); } }
   { const S = boss(1), { G, Run } = S, p = S.W.players[0], M = G.CFG.HIT.mul, hit = (by, fl) => { Run.floor = fl; Object.assign(p, { inv: 0, dInv: 0, armor: 0, hp: 9999, maxhp: 9999 }); G.vm('hurtPlayer')(p, 100, null, by); return +((9999 - p.hp) / 100).toFixed(3); };
     const got = [0, 1].map(fl => ['mother', 'worm', 'mite', 'horn'].map(k => hit(k, fl))), want = [[M.mother, M.worm, M.foe1, M.elite1], [M.mother, M.worm, M.foe2, M.elite2]];
-    ok('打人的倍率：兩隻王每層都乘；小怪、精英照第幾層', JSON.stringify(got) === JSON.stringify(want) && M.mother > 1 && M.foe2 > 1, JSON.stringify(got)); }
+    ok('打人的倍率：兩隻王每層都乘；小怪、精英照第幾層', JSON.stringify(got) === JSON.stringify(want) && M.mother > 1 && M.foe1 !== M.foe2, JSON.stringify(got)); }
   const owners = (S, tele) => new Set(tele.map(c => S.W.players.findIndex(p => Math.hypot(p.x - c.x, p.y - c.y) < 90)).filter(i => i >= 0)).size;
   { const A = boss(1), B = boss(3), pa = A.run('pounce', 4).tele.filter(c => c.r === 105), pb = B.run('pounce', 6).tele.filter(c => c.r === 105);
     ok('蟲母撲擊：單人撲 1 次；三人連撲 3 次、每人腳下各一次', pa.length === 1 && pb.length === 3 && owners(B, pb) === 3, `${pa.length}／${pb.length}（${owners(B, pb)} 人）`);

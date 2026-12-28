@@ -76,7 +76,8 @@ const TombView = {
     },
     casket(ctx, e, T, v, top, s) {
       if (!s) return; const o = { x: v.x, y: v.y, r: s.r, a: s.a || 0, k: clamp(1 - s.left / s.dur, 0, 1), left: s.left, id: e.id };
-      if (e.st === 'open' || e.st === 'suck') TombFx.tele(ctx, 'suck', Object.assign(o, { R: T.suckR }), top);
+      if (e.st === 'open') TombFx.tele(ctx, 'circle', o, top);   // 開蓋還沒開始吸：只有紅圈
+      else if (e.st === 'suck') TombFx.tele(ctx, 'suck', Object.assign(o, { R: T.suckR }), top);
       else if (e.st === 'up' || e.st === 'hang') TombFx.tele(ctx, 'press', o, top);
       else if (e.st === 'aim') TombFx.tele(ctx, 'lane', Object.assign(o, { L: T.rollLen, w: T.rollW / 2 }), top);
     },

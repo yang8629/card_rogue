@@ -1549,7 +1549,7 @@ function drawEnemy(ctx, e, dt = 0) {
   blitLean(ctx, spr, F.up * face + hopLean(e), F.mid * face + hopLean(e) / 2);
   if (spr.data) GapFx.puff(ctx, panting(e), (spr.data[0] * L.size) + 5 * G, spr.data[1] * L.size + 5 * G, ENEMIES[e.type].elite ? 1.4 : 1);   // 喘：嘴邊吐氣
   // 眼睛發光（不在圖上：光是半透明的）：看得出牠面向哪邊、還醒著（暈了就暗掉）
-  if (!L.noEye && !still && spr.data) { const eye = spr.data; ctx.globalCompositeOperation = 'lighter'; glow(ctx, eye[0] * L.size + leanAt(spr, eye[1] * L.size, F.up, F.mid) * face * G, eye[1] * L.size, L.eye, (3 + r * 0.12) * F.eye, 0.3); ctx.globalCompositeOperation = 'source-over'; }
+  if (!L.noEye && !still && spr.data) { const eye = spr.data; ctx.globalCompositeOperation = 'lighter'; glow(ctx, eye[0] * L.size + leanAt(spr, eye[1] * L.size, F.up, F.mid) * face * G, eye[1] * L.size, e.type === 'bones' && floorLook().boneEye || L.eye, (3 + r * 0.12) * F.eye, 0.3); ctx.globalCompositeOperation = 'source-over'; }
   ctx.restore();
   ctx.globalAlpha = 1;
   SoulFx.onBones(ctx, e, { x: v.x, y: v.y - lift });
