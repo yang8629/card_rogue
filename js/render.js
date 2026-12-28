@@ -2431,6 +2431,7 @@ function drawActionBar(ctx, me, w, h) {
     ctx.strokeStyle = '#ffd84d'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cx + 70, by, r + 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(rc.t / (rc.x != null ? rd.back : rd.again), 0, 1)); ctx.stroke();
   } else ab(cx + 70, rd.name, '右鍵', me.cd, rd.cd, 1);
   ab(cx + 160, '衝刺', 'Space', me.dashCd, CFG.PLAYER.dash.cd);
+  if (hasRelic(me.slot, 'seal')) FinUI.seals(ctx, me, cx + 70, by - r - 8);
   drawStacks(ctx, me, { card: { x: kx + kw / 2, y }, rmb: { x: cx + 70, y: by - 38 } });
   if (Run.train) { ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; return; }   // 訓練場沒有紅水瓶
   // 紅水瓶：跟右鍵、衝刺同一種石板圓鈕；右下角骨白小數字牌是剩幾瓶；用完瓶子變空、整顆壓暗

@@ -91,7 +91,7 @@ addEventListener('load', () => {
   Save.load(); R.init(cv); Input.init(cv); Sfx.init(); UI.init(); Settings.init(); Codex.init(); GameMenu.init(); RoomUI.init();
   // 一局的狀態（地圖、牌組、遺物、金幣、獎勵）改了：房主廣播給隊友；面板重畫
   Run.onChange = () => { if (Net.role === 'host') Net.broadcast({ t: 'run', f: Run.pack() }); Save.sync(Net.mySlot); RoomUI.refresh(); };
-  Net.onRun = () => { Save.sync(Net.mySlot); RoomUI.refresh(); };
+  Net.onRun = () => { Save.sync(Net.mySlot); RoomUI.refresh(); if (App.screen === 'result') MetaUI.result(); };
   // 世界的事件 → 畫面＋（房主）送給隊友
   W.onFx = ev => { Fx.add(ev); Net.queueFx(ev); };
   // 自己出招的動作 → 自己馬上畫；房主轉給隊友、隊友送給房主轉發

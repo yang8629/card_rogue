@@ -98,7 +98,7 @@ const codexChar = ch => {
 };
 const CODEX_TABS = Object.assign(
   Object.fromEntries(CHAR_IDS.map(ch => [ch, { html: () => codexChar(ch) }])),
-  { relics: { html: () => `<div class="relics">${RELIC_IDS.map(id => chip(RELICS[id].col, relicArtURL(id), RELICS[id].name, RELICS[id].text())).join('')}</div>` } },
+  { relics: { html: () => `<div class="relics">${RELIC_IDS.map(id => chip(RELICS[id].col, relicArtURL(id), RELICS[id].name, RELICS[id].text() + (RELICS[id].cost ? `。代價：${RELICS[id].cost()}` : ''))).join('')}</div>` } },
 );
 const Codex = {
   on: false, tab: null,
@@ -237,6 +237,7 @@ const UI = {
         <div class="arts">${D.map(c => { const f = finColOf(c); return `<img src="${cardArtURL(c)}"${f ? ` style="--fc:${f.col}"` : ''} title="${esc(cardName(c))}">`; }).join('')}</div></div>`;
     }).join('');
     const tip = r.win ? '' : ResUI.tip(Net.mySlot); $('resTip').innerHTML = tip ? `<i>下次試試</i>${tip}` : ''; $('resTip').style.display = tip ? '' : 'none';
+    MetaUI.result();
     $('resNote').style.display = W.players.length > 1 ? '' : 'none';   // 一個人沒有那一行數字
     $('again').style.display = Net.isClient() ? 'none' : '';
     $('resWait').style.display = Net.isClient() ? '' : 'none';

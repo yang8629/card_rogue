@@ -52,13 +52,13 @@ function metaStart(slot) {
   if (m.lv >= META.at.up) { const up = shuffle(upsLeft(slot)).slice(0, RN.offer); if (up.length) L.push({ k: 'up', list: up.map(id => ({ up: id })) }); }
   if (m.lv >= META.at.boost) addBoostOffer(slot);
 }
-// 重抽這次的三選一（招式、強化、遺物）；選第一張招式、右鍵升級不行。盡量不出剛剛那幾個
+// 重抽這次的三選一（招式、強化、遺物；開局選第一張也行）；右鍵升級不行。盡量不出剛剛那幾個
 const REROLL = {
-  card(slot, o) { const was = new Set(o.list.map(c => c.id)), N = Array.from({ length: 8 }, () => cardChoices(slot, o.list.length, true)), same = L => L.filter(c => was.has(c.id)).length; return N.reduce((a, b) => (same(b) < same(a) ? b : a)); },
+  card(slot, o) { const was = new Set(o.list.map(c => c.id)), N = Array.from({ length: 8 }, () => (o.first ? firstCards(slot, o.list.length > 3) : cardChoices(slot, o.list.length, true))), same = L => L.filter(c => was.has(c.id)).length; return N.reduce((a, b) => (same(b) < same(a) ? b : a)); },
   boost(slot, o) { const was = o.list.map(c => c.id), L = shuffle(Object.keys(BOOSTS)); return [...L.filter(id => !was.includes(id)), ...L.filter(id => was.includes(id))].slice(0, o.list.length).map(id => makeBoost(id, 1)); },
   relic(slot, o) { const L = relicChoices(slot, o.boss), N = [...L.filter(id => !o.list.includes(id)), ...L.filter(id => o.list.includes(id))]; return oneKing(N).slice(0, o.list.length); },
 };
-const canReroll = (slot, o) => !!o && !o.first && !!REROLL[o.k] && metaOf(slot).rr > 0;
+const canReroll = (slot, o) => !!o && !!REROLL[o.k] && metaOf(slot).rr > 0;
 // 打完一間拿多少魂（每人一份，魂和那個角色的經驗都加這麼多）
 const soulsFor = room => { const v = ROOM_KINDS[room.kind].boss ? META.soul.boss[Run.floor] : META.soul[room.kind]; return v ? Math.round(v * (1 + META.soulGrade * (Run.grade || 0))) : 0; };
 const gainSouls = room => { const v = Run.train ? 0 : soulsFor(room); if (v) { Run.souls += v; if (ROOM_KINDS[room.kind].boss) Run.slain = Run.floor + 1; emitFx({ k: 'souls', v }); } };

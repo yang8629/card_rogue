@@ -1,0 +1,54 @@
+// 場外成長的畫面：開局 4 選 1、重抽、改牌組規則的遺物（左鍵排、串框、封棺三格）、有代價的遺物、結算那一條 → tests/out/meta_*.png
+//   node meta_shot.mjs
+import puppeteer from 'puppeteer-core';
+import path from 'path';
+import fs from 'fs';
+import { fileURLToPath, pathToFileURL } from 'url';
+const here = path.dirname(fileURLToPath(import.meta.url)), OUT = path.join(here, 'out'); fs.mkdirSync(OUT, { recursive: true });
+const CHROME = process.env.CHROME_PATH || ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p => fs.existsSync(p));
+const wait = ms => new Promise(r => setTimeout(r, ms)), errs = [], fails = [];
+const check = (ok, what) => { console.log((ok ? '✓ ' : '✗ ') + what); if (!ok) fails.push(what); };
+const b = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--allow-file-access-from-files'] }), p = await b.newPage();
+p.on('pageerror', e => errs.push(e.stack || String(e)));
+const size = (w, h) => p.setViewport({ width: w, height: h }), shot = (n, clip) => p.screenshot({ path: path.join(OUT, `meta_${n}.png`), ...(clip ? { clip } : {}) });
+const box = q => p.evaluate(q => { const r = document.querySelector(q).getBoundingClientRect(); return { x: Math.max(0, r.x - 6), y: Math.max(0, r.y - 6), width: r.width + 12, height: r.height + 12 }; }, q);
+await size(1440, 900); await p.goto(pathToFileURL(path.join(here, '..', 'index.html')).href); await wait(500);
+const REL = await p.evaluate(() => RELIC_IDS.filter(id => RELICS[id].lock));
+const start = (o, team = 1) => p.evaluate((o, REL, team) => { Net.leave(); Net.mySlot = 1; Save.d = Save.clean(o.save || { v: 1 }); const meta = Object.assign({ lv: 9, relics: REL, top: 5 }, o.meta); App.startFight(['blade', 'alch', 'gunner', 'digger'].slice(0, team).map((char, i) => ({ slot: i + 1, name: '', char, meta }))); }, o, REL, team);
+
+// 開局 4 選 1＋重抽
+await start({}); await wait(1200);
+for (const [w, h] of [[1440, 900], [1280, 720]]) {
+  await size(w, h); await p.evaluate(() => RoomUI.refresh()); await wait(300); await shot(`四選一_${h}`);
+  check(await p.evaluate(() => { const s = document.querySelector('#panel .ov-stage').getBoundingClientRect(); return document.querySelectorAll('#panel .picks.four .pick').length === 4 && [...document.querySelectorAll('#panel .pick, #panel .rr')].every(e => { const r = e.getBoundingClientRect(); return r.left >= s.left - 1 && r.right <= s.right + 1 && r.bottom <= innerHeight; }); }), `開局 4 選 1 和重抽都放得下（${w}×${h}）`);
+}
+await size(1440, 900);
+const ids = () => p.evaluate(() => (Run.offers[1][0] || { list: [] }).list.map(c => c.id || c).join()), a0 = await ids(); await p.keyboard.press('r'); await wait(200); const a1 = await ids();
+check(a0 !== a1 && await p.evaluate(() => document.querySelector('.rr').innerText.includes('剩 1 次')), `按 R 重抽：${a0} → ${a1}`);
+await p.keyboard.press('4'); await wait(200); check(await p.evaluate(() => deckOf(1).length === 2 && Run.offers[1][0].k === 'up' && !document.querySelector('.rr')), '按 4 選第四張；右鍵升級那次沒有重抽');
+await p.evaluate(() => { Run.offers[1] = []; addRelicOffer(1, 3, 1); Run.offers[1][0].list = ['seal', 'quick', 'joint']; Run.changed(); RoomUI.open(null); }); await wait(300); await shot('遺物');
+await p.click('.rr'); await wait(200); check(await p.evaluate(() => !document.querySelector('.rr') && !!document.querySelector('[data-pick="0,-1"]')), '重抽用完那顆就不見');
+
+// 改牌組規則的遺物：左鍵排＋串框
+const ROWS = { cloth: 'zap dagger storm upper', bones: 'zap zap storm', loop: 'zap storm pounce chasecut upper', seal: 'zap storm pounce chasecut', thick: 'zap storm upper arcslash pounce chasecut', light: 'zap storm upper', both: 'zap storm' };
+for (const [id, row] of Object.entries(ROWS)) {
+  await p.evaluate((id, row) => { Run.offers[1] = []; Run.relics[1] = [id]; const rw = Run.rows[1]; delete rw.max; rw.bag = []; rw.left = row.split(' ').map(makeCard); syncDeck(1); if (!RoomUI.on) RoomUI.open(null); RoomUI.refresh(); }, id, row); await wait(250);
+  await shot(`牌組_${id}`, await box('#panel .ov-bag'));
+}
+// 封棺：戰鬥中右鍵上面三格
+await p.evaluate(() => { RoomUI.close(); Run.relics[1] = ['seal']; Run.rows[1].left = 'zap storm pounce chasecut'.split(' ').map(makeCard); syncDeck(1); const me = playerBySlot(1); me.pile = []; me.seal = finRuns(deckOf(1), '').map(r => ({ u: r.us[r.us.length - 1] })); }); await wait(200); await shot('封棺三格', { x: 420, y: 640, width: 600, height: 260 });
+
+// 結算
+const res = async (n, w, h, team, win, got, xp0) => {
+  await size(w, h); await start({ save: { v: 1, souls: xp0, xp: { blade: xp0 } } }, team); await p.evaluate(() => Save.begin()); await wait(200);
+  await p.evaluate((win, got) => { for (const q of W.players) { W.stats[q.slot].dmg = 2837; W.stats[q.slot].status.vuln = 12; } Run.souls = got; Run.slain = win ? 3 : 1; Run.changed(); Object.assign(W, { mode: 'end', result: { win, t: 1254, floor: win ? 2 : 1, room: 0, bossLeft: 1 } }); }, win, got);
+  await wait(1900); await shot(`結算_${n}`);
+  return p.evaluate(() => { const r = document.querySelector('#result'), m = document.querySelector('#resMeta'); return { t: m ? m.innerText.replace(/\s+/g, ' ') : '沒有', fit: r.scrollHeight <= r.clientHeight + 1, souls: Save.d.souls }; });
+};
+const r1 = await res('倒下', 1440, 900, 1, false, 47, 250); check(/\+47/.test(r1.t) && /4 級/.test(r1.t) && /還差 23/.test(r1.t) && r1.souls === 297, `結算：${r1.t}`);
+const r2 = await res('升級', 1440, 900, 1, false, 60, 110); check(/2 ?3 級/.test(r2.t) && /急收/.test(r2.t), `結算：${r2.t}`);
+const r3 = await res('通關四人', 1280, 720, 4, true, 140, 250); check(/合葬/.test(r3.t) && /輕裝/.test(r3.t) && /難度 1/.test(r3.t) && r3.fit, `結算（四人 1280×720 不用捲：${r3.fit}）：${r3.t}`);
+await b.close();
+if (errs.length) console.log([...new Set(errs)].join('\n'));
+console.log(fails.length || errs.length ? '沒過' : '全部通過');
+process.exit(fails.length || errs.length ? 1 : 0);

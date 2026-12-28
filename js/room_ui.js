@@ -60,6 +60,7 @@ const PANEL_EMPTY = '<span class="dim">滑鼠移到牌組上看說明</span>';  
 const INFO_EMPTY = '<span class="dim">滑鼠移到牌上看說明</span>';
 // 休息的像素圖示（一格 3px）
 const pixSvg = (rows, pal) => `<svg class="pix" viewBox="0 0 ${rows[0].length} ${rows.length}" shape-rendering="crispEdges">${rows.flatMap((r, y) => [...r].map((ch, x) => pal[ch] ? `<rect x="${x}" y="${y}" width="1" height="1" fill="${pal[ch]}"/>` : '')).join('')}</svg>`;
+const relicLis = id => { const T = RELICS[id]; return `<li>${esc(T.text())}</li>${T.cost ? `<li>代價：${esc(T.cost())}</li>` : ''}`; };   // 說明框裡遺物那幾行
 const PIX_HEART = pixSvg(['.KK.KK.', 'KRRKRRK', 'KRWRRRK', 'KRRRRRK', '.KRRRK.', '..KRK..', '...K...'], { K: '#0a0705', R: '#e5484d', W: '#ffb0a0' });
 // ---------- 數值面板（Tab 牌組畫面左邊）：當下的數值（遺物加的照 relicStats） ----------
 //   每一行：base 角色本來的、val 現在的（S＝relicStats）、fmt 寫法
@@ -177,7 +178,7 @@ const RoomUI = {
       if (!info) return; if (BoostUI.drag && BoostUI.drag.on) { placeTip(null); return; }   // 拖著牌：說明框不跳出來蓋住
       const at = e.target.closest('.pick'), find = q => e.target.closest(q) || (at && at.querySelector(q)), r = find('[data-relic]'), c = find('[data-info]');   // 三選一：停在牌底下的石板、數字鍵也寫那張
       if (!info.dataset.fit && info.offsetHeight) { info.dataset.fit = 1; infoFit(info, document.querySelectorAll('#panel .ov-bag [data-info]')); }
-      const html = r ? infoHTML(RELICS[r.dataset.relic].name, '遺物', `<li>${esc(RELICS[r.dataset.relic].text())}</li>`) : c ? c.dataset.info : '', left = e.target.closest('.ov-stage');
+      const html = r ? infoHTML(RELICS[r.dataset.relic].name, '遺物', relicLis(r.dataset.relic)) : c ? c.dataset.info : '', left = e.target.closest('.ov-stage');
       info.innerHTML = !left && html || PANEL_EMPTY; const low = !left && html && info.offsetHeight > info.parentNode.clientHeight;   // 右邊：下面那格放不下（視窗矮）就跟左邊一樣浮在牌的上方，不然會被底邊切掉
       if (low) info.innerHTML = PANEL_EMPTY; placeTip(html && (left || low) ? r || c : null, html, c && c.classList.contains('qfin')); FinUI.chain(e.target.closest('.qfin, .fbc[data-us]'));
     };
@@ -235,22 +236,22 @@ const RoomUI = {
     const hit = mapRooms().find(r => { const o = roomOrg(r); return x >= o.x / MT && x < (o.x + A.w) / MT && y >= o.y / MT && y < (o.y + A.h) / MT; }); return hit ? hit.id : null;
   },
 
-  // 獎勵：三張大卡（按 1～3 也能選）；遺物是三個圓牌
+  // 獎勵：三張大卡（按 1～4 也能選、R 重抽）；遺物是三個圓牌
   rewardStage(offers) {
     const o = offers[0], more = offers.length > 1 ? ` 還有 ${offers.length - 1} 個` : '', me = playerBySlot(Net.mySlot);
     const key = i => `<span class="key">${i + 1}</span>`;
     if (o.first) return FinUI.firstStage(o, key);   // 開局那一次：紅藍黃選一張
     if (o.k === 'boost') {   // 招式牌＋強化牌：強化三選一（拿了進備用區）
       const items = o.list.map((c, i) => `<div class="pick" data-pick="0,${i}">${boostTile(c, '')}${FinUI.offerTag(c)}${key(i)}</div>`).join('');
-      return ['選一張強化', more.trim() || '拿了先放備用區', '', `<div class="picks">${items}</div><button class="btn ghost" data-pick="0,-1">都不要</button>`];
+      return ['選一張強化', more.trim() || '拿了先放備用區', '', `<div class="picks">${items}</div>${MetaUI.foot(o, 1)}`];
     }
     const items = o.list.map((c, i) => c.up
       ? `<div class="pick" data-pick="0,${i}">${upTile(c.up, playerBySlot(me), '')}<span class="key">${i + 1}</span></div>`
       : o.k === 'card'
       ? `<div class="pick">${cardHTML(c, 'l', `data-pick="0,${i}"`, '', '', { where: '選牌', ch: Run.chars[Net.mySlot] })}${FinUI.offerTag(c)}<span class="key">${i + 1}</span></div>`
-      : `<div class="pick"><div class="relic big" style="--rc:${RELICS[c].col}" data-pick="0,${i}" data-relic="${c}"><img class="r-art" src="${relicArtURL(c)}" alt=""><b>${RELICS[c].name}</b><span>${esc(shortLine(RELICS[c].text()))}</span></div><span class="key">${i + 1}</span></div>`).join('');
+      : `<div class="pick"><div class="relic big" style="--rc:${RELICS[c].col}" data-pick="0,${i}" data-relic="${c}"><img class="r-art" src="${relicArtURL(c)}" alt=""><b>${RELICS[c].name}</b><span>${esc(RELICS[c].lock ? RELICS[c].text() : shortLine(RELICS[c].text()))}${RELICS[c].cost ? `<span class="cost"><b>代價</b>：${esc(RELICS[c].cost())}</span>` : ''}</span></div><span class="key">${i + 1}</span></div>`).join('');
     return [o.k === 'up' ? '選一個右鍵升級' : o.k === 'card' ? '選一張招式' : '選一個遺物', more.trim() || (o.k === 'card' ? '拿了先放備用區' : ''), '',
-      `<div class="picks">${items}</div><button class="btn ghost" data-pick="0,-1">都不要</button>`];
+      `<div class="picks">${items}</div>${MetaUI.foot(o, 1)}`];
   },
   shopStage(me, room, gold) {
     const S = Run.shops[room.id] || { cards: {}, goods: {}, wares: [] };
@@ -287,7 +288,8 @@ const RoomUI = {
     const d = b.dataset, me = Net.mySlot;
     const r = BoostUI.click(b); if (r !== undefined) return r;
     if (d.tr) return TrainUI.click(d.tr);   // 訓練場的面板
-    if (d.pick) { const [n, c] = d.pick.split(',').map(Number); runDo({ k: 'pick', n, c }); }
+    if (d.rr) runDo({ k: 'reroll', n: 0 });
+    else if (d.pick) { const [n, c] = d.pick.split(',').map(Number); runDo({ k: 'pick', n, c }); }
     else if (d.good) runDo({ k: 'buy', g: +d.good });
     else if (d.buy) runDo({ k: 'buy', n: +d.buy });
     else if (d.ware) runDo({ k: 'buy', w: +d.ware });
@@ -297,17 +299,17 @@ const RoomUI = {
   },
 
   init() {
-    const SEL = '[data-pick],[data-buy],[data-ware],[data-rest],[data-warp],[data-good],[data-cell],[data-bu],[data-bmode],[data-tr]';
+    const SEL = '[data-pick],[data-rr],[data-buy],[data-ware],[data-rest],[data-warp],[data-good],[data-cell],[data-bu],[data-bmode],[data-tr]';
     $('panel').addEventListener('click', e => {
       const b = e.target.closest(SEL);
       if (!b || b.disabled || b.classList.contains('dis') || this.dragged) return;
       if (this.click(b)) { Sfx.play('ui'); this.refresh(); }
     });
     BoostUI.init();
-    // 選獎勵：1～3
+    // 選獎勵：1～4；R 重抽
     addEventListener('keydown', e => {
-      if (!this.on || !/^[1-3]$/.test(e.key) || !(Run.offers[Net.mySlot] || []).length) return;
-      const b = document.querySelector(`#panel [data-pick="0,${+e.key - 1}"]`);
+      if (!this.on || !/^[1-4r]$/i.test(e.key) || !(Run.offers[Net.mySlot] || []).length) return;
+      const b = document.querySelector(/r/i.test(e.key) ? '#panel [data-rr]' : `#panel [data-pick="0,${+e.key - 1}"]`);
       if (b && this.click(b)) { Sfx.play('ui'); this.refresh(); }
     });
   },

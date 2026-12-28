@@ -4,7 +4,7 @@
 //     sidestep：stepPlayer 衝刺時 skipCard　finale：peekCards 標 big
 //     riposte：自己被打中時（onMyHurt）下一張加格擋　twin：fillPile 排一輪時　recall：startRmb
 //     quick：衝刺時 finQuick　cloth、loop、bones、thick：哪裡算一串（rowRule → finish.js finChains）　both：startRmb　joint：隊友收尾時記 p.mateC、duoStart 帶　seal：finStart 先存、按右鍵 finRelease　light：peekCards、rowsAfter（rows.max）
-//     lock 要解鎖才抽得到（meta.js）　king 有代價的（只有王掉、三選一裡最多一個）　team 只在多人出　not 有了它就不出　got 拿到的時候做一次
+//     cost 代價那一句（有代價的才有）　lock 要解鎖才抽得到（meta.js）　king 有代價的（只有王掉、三選一裡最多一個）　team 只在多人出　not 有了它就不出　got 拿到的時候做一次
 //     stat：加數值（relicStats），血量上限、防禦、走路、衝刺急速
 'use strict';
 
@@ -18,15 +18,15 @@ const RELICS = {
   bonemail: { name: '骨甲', col: '#d8d0c0', stat: { def: 20 }, text: () => '防禦 +20（受傷 ×100/120）' },
   boots: { name: '輕靴', col: '#8fd8ff', stat: { speed: 0.12 }, text: () => '走路 +12%' },
   gale: { name: '疾風', col: '#6bffd0', stat: { dash: 25 }, text: () => '衝刺急速 +25（衝刺冷卻 ×100/125）' },
-  quick: { name: '急收', col: '#ff6a5a', lock: 1, text: () => '一串打了 2 招以上時衝刺：馬上放這串的收尾，剩下的算新的一串' },
-  cloth: { name: '染血布', col: '#d04848', lock: 1, text: () => '基本牌算前一張的顏色，也算進串裡' },
-  loop: { name: '頭尾相連', col: '#7fb4ff', lock: 1, text: () => '最後一串和下一輪第一串同色：接成一串，停手就斷' },
-  both: { name: '左右開弓', col: '#ffb060', lock: 1, text: () => '按右鍵時，左鍵的下一張一起打出去' },
-  bones: { name: '雙生骨', col: '#efe6d0', lock: 1, text: () => '同一招重複放，也算串的招數' },
-  joint: { name: '合葬', col: '#b8a0ff', team: 1, lock: 1, text: () => `隊友放完收尾 ${CFG.FINISH.mate} 秒內，你的收尾多帶那一色的動作` },
-  seal: { name: '封棺', col: '#a8854a', king: 1, lock: 1, text: () => `收尾先存著（最多 ${CFG.FINISH.seal.max} 個），按右鍵朝滑鼠一次全放` },
-  thick: { name: '厚葬', col: '#8a6a4a', king: 1, not: 'light', lock: 1, text: () => `要 ${CFG.FINISH.thick.min} 招以上的串才有收尾，但會放兩次，第二次 ${CFG.FINISH.thick.part * 10} 成傷害` },
-  light: { name: '輕裝', col: '#c0f0d0', king: 1, not: 'thick', lock: 1, text: () => `左鍵最多排 ${CFG.FINISH.light} 張招式，打完一輪不用停`,
+  quick: { name: '急收', col: '#ffb02e', lock: 1, text: () => '一串打了 2 張以上時衝刺，馬上放這串的收尾' },
+  cloth: { name: '染血布', col: '#e5484d', lock: 1, text: () => '基本牌算前一張的顏色，也算張數' },
+  loop: { name: '頭尾相連', col: '#d8a040', lock: 1, text: () => '這輪最後一串和下一輪第一串同色，就接成一串' },
+  both: { name: '左右開弓', col: '#4fa3ff', lock: 1, text: () => '按右鍵時，左鍵的下一張一起打出來' },
+  bones: { name: '雙生骨', col: '#d8d0c0', lock: 1, text: () => '同一招重複放，也算這串的張數' },
+  joint: { name: '合葬', col: '#8fb8d8', team: 1, lock: 1, text: () => `隊友放完收尾 ${CFG.FINISH.mate} 秒內，你的收尾多帶他那色的動作` },
+  seal: { name: '封棺', col: '#b08a5c', king: 1, lock: 1, text: () => `收尾先存著（最多 ${CFG.FINISH.seal.max} 個），按右鍵一次全放`, cost: () => '不會自己放；換房間、倒地就沒了' },
+  thick: { name: '厚葬', col: '#9a9ea8', king: 1, not: 'light', lock: 1, text: () => `${CFG.FINISH.thick.min} 種招以上的收尾放兩次，第二次 ${CFG.FINISH.thick.part * 100}% 傷害`, cost: () => `2、${CFG.FINISH.thick.min - 1} 種招的串不收尾` },
+  light: { name: '輕裝', col: '#8fd8ff', king: 1, not: 'thick', lock: 1, text: () => '打完一輪不用停', cost: () => `左鍵最多排 ${CFG.FINISH.light} 招`,
     got(slot) { const rw = Run.rows[slot], G = finGroups(rw.left); rw.max = CFG.FINISH.light; rw.left = finFlat(G.slice(0, rw.max)); rw.bag.push(...finFlat(G.slice(rw.max))); syncDeck(slot); } },
 };
 const RELIC_IDS = Object.keys(RELICS);

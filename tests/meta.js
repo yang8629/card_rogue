@@ -49,7 +49,8 @@ const foe = (G, type = 'mite') => { const o = G.vm('roomOrg')(G.fightRoom()); re
   ok('第二種開局：基本牌＋兩張同色、不同名、自己牌池的牌，第一間前不選招', G0.CHAR_IDS.every(ch => { const S = CM[ch].start, G = mk([{ lv: 4, s2: 1 }], 0, [ch]); return S.length === 2 && S[0] !== S[1] && COL[S[0]] && COL[S[0]] === COL[S[1]] && S.every(id => G0.CHARS[ch].pool.includes(id)) && G.Run.decks[1].map(c => c.id).join() === [G0.CHARS[ch].basic, ...S].join() && !G.Run.offers[1].length; }));
   ok('3 級解鎖：七個角色各一個、不重複、都是要解鎖的', new Set(G0.CHAR_IDS.map(c => CM[c].relic)).size === 7 && G0.CHAR_IDS.every(c => G0.RELICS[CM[c].relic].lock));
   // 重抽
-  { const G = at(5), { Run } = G, op = k => G.runOp(1, { k: 'reroll', n: k }); ok('5 級：重抽一次；第一張招式不能重抽', Run.meta[1].rr === 1 && !op(0) && at(9).Run.meta[1].rr === 2 && at(4).Run.meta[1].rr === 0);
+  { const G = at(5), { Run } = G, op = k => G.runOp(1, { k: 'reroll', n: k }); { const F = Run.offers[1][0], a = F.list.map(c => c.id).join(), r = op(0), C = F.list.map(c => G.vm('CARD_COL')[c.id]); ok('重抽：開局選第一張也行，照樣紅藍黃各一張＋第四張', r && !op(0) && C.length === 4 && C.slice(0, 3).join() === 'R,B,Y' && F.list.map(c => c.id).join() !== a); Run.meta[1].rr = 1; }
+    ok('5 級：重抽一次、9 級兩次', Run.meta[1].rr === 1 && at(9).Run.meta[1].rr === 2 && at(4).Run.meta[1].rr === 0);
     const kinds = { card: () => G.vm('addCardOffer')(1), boost: () => G.vm('addBoostOffer')(1), relic: () => G.vm('addRelicOffer')(1, 3) }, out = {};
     for (const k in kinds) { Run.offers[1] = []; Run.meta[1].rr = 1; kinds[k](); const id = c => c.id || c, a = Run.offers[1][0].list.map(id), r = op(0), b = Run.offers[1][0].list.map(id); out[k] = r && !op(0) && b.length === a.length && new Set(b).size === b.length && b.filter(x => a.includes(x)).length < a.length; }
     ok('重抽：招式、強化、遺物都行，換成別的，用完就沒了', Object.values(out).every(Boolean), J(out));

@@ -3,6 +3,9 @@
 'use strict';
 
 const rowR = () => rowRule(Net.mySlot);   // 我的遺物改了哪裡算一串
+// 改牌組規則的遺物：串框最下面那句（帶好幾個只寫第一個）
+const ROW_FOOT = { cloth: '染血布：基本牌算前一張的顏色', bones: '雙生骨：同一招也算張數', loop: '頭尾相連：最後一串接回第一串', seal: '封棺：收尾先存著，按右鍵一次放', thick: '厚葬：4 招以上放兩次', light: '輕裝：打完一輪不用停' };
+const rowRel = id => hasRelic(Net.mySlot, id);
 const pctT = v => Math.round(v * 100) + '%';
 // 收尾的比例（乘過這個角色的 finChar）；祕術師紅沒有傷害，寫毒
 const finCh = () => Run.chars[Net.mySlot], finShow = (n, c) => finPct(n, c) * (CFG.FINISH.finChar[finCh()] || 1), finTox = c => !!((FIN_KIT[finCh()] || {})[c] || {}).tox;
@@ -25,13 +28,13 @@ const FinUI = {
 
   // ---------- 牌組：左鍵排 ----------
   title(rw, used, hint) {
-    return `<div class="hand-title">左鍵 <b>${rw.left.filter(c => !isBoost(c)).length}</b> 招<small>・</small>強化 <small>${Run.train ? used : `${used}／${rw.cap}`}</small>${hint ? `<span class="hint">${hint}</span>` : ''}</div>`;
+    return `<div class="hand-title">左鍵 <b>${rw.left.filter(c => !isBoost(c)).length}${rowRel('light') ? `<small>／${CFG.FINISH.light}</small>` : ''}</b> 招<small>・</small>強化 <small>${Run.train ? used : `${used}／${rw.cap}`}</small>${hint ? `<span class="hint">${hint}</span>` : ''}</div>`;
   },
   // 畫左鍵排。rw2：拖牌中放下去之後的樣子，跟現在的比：新接上的線淡＋虛線框、斷掉的灰虛線、收尾牌子 ▲▼；u：拖著的那張
   drawRow(rw, rw2, u) {
     const box = document.querySelector('#panel [data-zone="left"] .bcards'); if (!box) return;
     const now = rw2 || rw, G = finGroups(now.left).filter(g => g.m), ms = G.map(g => g.m), z = box.currentCSSZoom || 1, cs = getComputedStyle(box), qg = parseFloat(cs.getPropertyValue('--qg')), per = Math.max(1, Math.floor((box.clientWidth + qg) / (parseFloat(cs.getPropertyValue('--qw')) + qg))), min = finMin(rowR());
-    const info = R => { const m = {}, L = R.left.filter(c => !isBoost(c)); for (const r of finChains(L, rowR())) { const rep = finRep(r, L); r.us.forEach((x, i) => { m[x] = { r, i, n: r.n, rep: rep.includes(x), last: i === r.us.length - 1 }; }); } return m; };
+    const info = R => { const m = {}, L = R.left.filter(c => !isBoost(c)); for (const r of finChains(L, rowR())) { const rep = finRep(r, L); r.us.forEach((x, i) => { m[x] = { r, i, n: r.n, rep: rep.includes(x) && !rowR().includes('b'), last: i === r.us.length - 1 }; }); } return m; };
     const N = info(now), O = rw2 ? info(rw) : N, AA = aaCount(ms), wasL = rw.left.filter(c => !isBoost(c)), was = Object.fromEntries(aaCount(wasL).map((n, i) => [wasL[i].u, n]));
     const thru = i => { let a = i, b = i; while (a >= 0 && !N[G[a].m.u]) a--; while (b < G.length && !N[G[b].m.u]) b++; const x = a >= 0 && N[G[a].m.u], y = b < G.length && N[G[b].m.u]; return x && y && x.r === y.r && x.n >= min ? FIN_COLS[x.r.c] : null; };
     const TS = triSet(now.left), inT = TS ? TS.P.concat(TS.r).flatMap(r => r.us) : [], t0 = G.findIndex(g => g.m.u === inT[0]), t1 = G.findIndex(g => g.m.u === inT[inT.length - 1]), oldT = !rw2 || triSet(rw.left);
@@ -42,13 +45,14 @@ const FinUI = {
         const w = O[c.u], next = S.r.us[S.i + 1], old = !rw2 || S.last ? true : w && w.r.us[w.i + 1] === next, had = w && w.n >= min, q = rows.find(x => x.b && x.b.us[0] === S.r.us[0]);
         const dc = S.last && q.duo ? `<em class="duochip${rw2 && !q.duoA ? ' new' : ''}" style="--pc:${FIN_COLS[q.duo.c].col}">${DUO[q.duo.c].w(finCh())}</em>` : '', aft = dc && DUO[q.duo.c].after;
         const T3 = TS && TS.r.us[0] === S.r.us[0] && TS;
-        const fin = S.last ? `<span class="qfin${T3 ? ' tri' + (i % per ? '' : ' l0') : ''}${q.ok > 0 ? ' new' : q.ok < 0 ? ' dn' : ''}" data-us="${S.r.us.join()}" data-info="${esc(this.finInfo(S.r, ms))}">${aft ? '' : dc}${finImg(S.r.c)}${T3 ? triChip(T3.cs, finCh()) : `<b>${finName(S.r.c, finCh())}</b>`}<b>${finTox(S.r.c) ? '毒' : q.db}</b>${aft ? dc : ''}</span>` : '';
-        rail = `<div class="qrail${S.rep ? ' rep' : ''}${S.last ? ' end' : row ? '' : ' wrap'}${rw2 && (!old || !had) ? ' prev' : ''}" style="--cc:${F.col}">${S.i === 0 && q.duo ? `<i class="qduo" style="--pc:${FIN_COLS[q.duo.c].col}"></i>` : ''}${fin}</div>`;
-      } else if (S) rail = `<div class="qrail one${rw2 && O[c.u] && O[c.u].n >= min ? ' lost' : ''}" style="--cc:${F.col}">${S.last && S.n >= CFG.FINISH.min ? '<small class="qshort">不收尾</small>' : ''}</div>`;   // 厚葬：短的串不收尾
+        const fin = S.last ? `<span class="qfin${T3 ? ' tri' + (i % per ? '' : ' l0') : ''}${q.ok > 0 ? ' new' : q.ok < 0 ? ' dn' : ''}" data-us="${S.r.us.join()}" data-info="${esc(this.finInfo(S.r, ms))}">${rowRel('seal') ? '<b class="keep">存</b>' : ''}${aft ? '' : dc}${finImg(S.r.c)}${T3 ? triChip(T3.cs, finCh()) : `<b>${finName(S.r.c, finCh())}</b>`}<b>${finTox(S.r.c) ? '毒' : q.db}</b>${aft ? dc : ''}${rowRel('thick') ? '<b class="x2">放兩次</b>' : ''}</span>` : '';
+        const hd = S.r.head || 0, back = hd && S.i === hd - 1, lp = back ? '<span class="qloop">接回第 1 張</span>' : hd && S.i === hd ? '<i class="qin"></i>' : '';   // 頭尾相連：最後一張寫接回去、第 1 張左邊一個進來的尖角
+        rail = `<div class="qrail${S.rep ? ' rep' : ''}${S.last || back ? ' end' : row ? '' : ' wrap'}${rw2 && (!old || !had) ? ' prev' : ''}" style="--cc:${F.col}">${S.i === 0 && q.duo ? `<i class="qduo" style="--pc:${FIN_COLS[q.duo.c].col}"></i>` : ''}${fin}${lp}</div>`;
+      } else if (S) rail = `<div class="qrail one${rw2 && O[c.u] && O[c.u].n >= min ? ' lost' : ''}" style="--cc:${F.col}">${S.last && S.n >= CFG.FINISH.min ? '<span class="qfin nofin"><b>不收尾</b></span>' : ''}</div>`;   // 厚葬：短的串不收尾
       const T = !S && thru(i); if (T) rail = `<div class="qrail thru${row ? '' : ' wrap'}" style="--cc:${T.col}"></div>`;
       const k = AA[i], pv = rw2 && k && was[c.u] !== k ? ' aaprev' : '', inf = k ? ` data-info="${esc(this.aaInfo(k))}"` : '', aa = k ? `<span class="aatag${pv}"${inf}>${AA_NAME[k]}</span>${i % per ? `<span class="aaclasp${pv}"${inf}>${AA_CLASP}</span>` : ''}` : '';
-      const dn = nx && N[nx.m.u], cut = row && S && dn && S.r !== dn.r && !(dn.n >= min && duoOf(dn.r.us, ms, rowR())) ? '<i class="qcut"></i>' : '';
-      return `<div class="qs${rw2 && c.u === u ? ' dim' : ''}">${BoostUI.cardHTML(c, 'left', RoomUI.pickMode)}${rail}${TS && i >= t0 && i <= t1 ? `<i class="q3${i === t0 ? ' t0' : ''}${i === t1 ? ' t1' : row ? '' : ' tw'}${oldT ? '' : ' new'}"></i>` : ''}${cut}${aa}</div>`;
+      const dn = nx && N[nx.m.u], cut = row && S && dn && S.r !== dn.r && !(dn.n >= min && duoOf(dn.r.us, ms, rowR())) ? '<i class="qcut"></i>' : '', asc = S && !CARD_COL[c.id] ? `<span class="asc" style="--cc:${F.col}">算${F.cn}</span>` : '';
+      return `<div class="qs${rw2 && c.u === u ? ' dim' : ''}">${BoostUI.cardHTML(c, 'left', RoomUI.pickMode)}${rail}${TS && i >= t0 && i <= t1 ? `<i class="q3${i === t0 ? ' t0' : ''}${i === t1 ? ' t1' : row ? '' : ' tw'}${oldT ? '' : ' new'}"></i>` : ''}${cut}${aa}${asc}</div>`;
     };
     box.innerHTML = G.map(cell).join('');
     if ((box.currentCSSZoom || 1) !== z) return this.drawRow(rw, rw2, u);   // 矮視窗排到 11 招才縮小：放進去才知道縮了，照新的寬度再排一次
@@ -59,7 +63,7 @@ const FinUI = {
     const min = finMin(rowR()), get = R => { const L = R.left.filter(c => !isBoost(c)), G = finGroups(R.left); return finChains(L, rowR()).map(r => ({ r, d: r.n >= min && !finTox(r.c) ? finAbout(r.us, r.c, L) : 0, bs: ((G.find(g => g.m && g.m.u === r.us[r.us.length - 1]) || {}).b || []) })); };
     const A = get(rw), B = rw2 ? get(rw2) : A, used = new Set(), out = [], none = { r: null, d: 0, bs: [] };
     const duo = (x, L) => x.r && x.r.n >= min ? duoOf(x.r.us, L.left.filter(c => !isBoost(c)), rowR()) : null, hit = (d, L) => (d && d.c === 'R' && !finTox(d.c) && finCh() !== 'alch' ? Math.round(finAbout(d.us, d.c, L.left.filter(c => !isBoost(c))) * CFG.FINISH.duo.part) : 0);
-    const add = (a, b) => { const na = a.r ? a.r.n : 0, nb = b.r ? b.r.n : 0; if (Math.max(na, nb) < min) return; const v = (nb >= min) - (na >= min) || b.d - a.d || nb - na || (b.bs.length - a.bs.length) || !!duo(b, rw2 || rw) - !!duo(a, rw); const uA = duo(a, rw), uB = duo(b, rw2 || rw); out.push({ duo: uB, duoA: uA, duoD: hit(uB, rw2 || rw), c: (a.r || b.r).c, a: a.r, b: b.r, na, nb, da: a.d, db: b.d, bs: (nb >= min ? b : a).bs, newB: b.bs.filter(x => !a.bs.some(y => y.u === x.u)), ok: rw2 ? Math.sign(v) : 0 }); };
+    const add = (a, b) => { const na = a.r ? a.r.n : 0, nb = b.r ? b.r.n : 0; if (Math.max(na, nb) < CFG.FINISH.min) return; const v = (nb >= min) - (na >= min) || b.d - a.d || nb - na || (b.bs.length - a.bs.length) || !!duo(b, rw2 || rw) - !!duo(a, rw); const uA = duo(a, rw), uB = duo(b, rw2 || rw); out.push({ duo: uB, duoA: uA, duoD: hit(uB, rw2 || rw), c: (a.r || b.r).c, a: a.r, b: b.r, na, nb, da: a.d, db: b.d, bs: (nb >= min ? b : a).bs, newB: b.bs.filter(x => !a.bs.some(y => y.u === x.u)), ok: rw2 ? Math.sign(v) : 0 }); };
     for (const a of A) { let best = null, n = 0; for (const b of B) { const k = b.r.c === a.r.c && !used.has(b) ? b.r.us.filter(u => a.r.us.includes(u)).length : 0; if (k > n) { n = k; best = b; } } if (best) used.add(best); add(a, best || none); }
     for (const b of B) if (!used.has(b)) add(none, b);
     return out;
@@ -74,15 +78,16 @@ const FinUI = {
   },
   drawBox(rows, ms, L, old) {
     const box = document.querySelector('#panel .finbox'); if (!box) return;
-    const min = finMin(rowR());
+    const min = finMin(rowR()), rel = Object.keys(ROW_FOOT).find(rowRel);
     const S = triSet(L), t3 = S && rows.find(q => q.b && q.b.us[0] === S.r.us[0]), icons = q => (q.nb >= min && q.bs.length ? `<i>＋</i>${q.bs.map(b => `<img class="px bi${q.ok !== 0 && q.newB.some(x => x.u === b.u) ? ' new' : ''}" src="${boostIconURL(b.id)}" alt="">`).join('')}` : '');
     box.innerHTML = `${this.triLine(L, old, t3, icons)}<div class="fgrid">${rows.filter(q => q !== t3).map(q => {
+      if (min > CFG.FINISH.min && q.nb < min && q.nb) return `<div class="fbc dn" style="--cc:${FIN_COLS[q.c].col}">${FIN_COLS[q.c].cn}串 ${q.nb} 招 → 不收尾，再 ${min - q.nb} 招才有</div>`;   // 厚葬：短的串
       const F = FIN_COLS[q.c], ch = q.ok !== 0, tox = finTox(q.c), n = ch && q.na !== q.nb ? `${q.na}→${q.nb}` : q.nb;
-      const hurt = q.nb < min ? `沒有${finName(q.c, finCh())}了` : tox ? `${finName(q.c, finCh())} 整串的毒` : `${finName(q.c, finCh())} ${ch && q.da && q.da !== q.db ? `${q.da}→${q.db}` : `約 ${q.db}`}`;
+      const hurt = q.nb < min ? `沒有${finName(q.c, finCh())}了` : tox ? `${finName(q.c, finCh())} 整串的毒` : `${finName(q.c, finCh())} ${ch && q.da && q.da !== q.db ? `${q.da}→${q.db}` : `約 ${q.db}`}${rowRel('thick') ? `＋${Math.round(q.db * CFG.FINISH.thick.part)}` : ''}`;
       const bs = icons(q);
-      const D = q.duo || (q.nb >= min && q.duoA), say = D ? `<span class="dl${q.duo ? '' : ' off'}" style="--pc:${FIN_COLS[D.c].col}">${q.duo ? `<b>${FIN_COLS[D.c].cn}</b>接<b>${F.cn}</b>：${duoSay(D.c, q.c, finCh())}${q.duoD ? `，約 ${q.duoD}` : ''}` : `沒接在${FIN_COLS[D.c].cn}串後面，不會${DUO[D.c].w(finCh())}了`}</span>` : '';
+      const D = q.duo || (q.nb >= min && q.duoA), say = D ? `<span class="dl${q.duo ? '' : ' off'}" style="--pc:${FIN_COLS[D.c].col}">${q.duo ? `<b>${FIN_COLS[D.c].cn}</b>接<b>${F.cn}</b>：${duoSay(D.c, q.c, finCh())}${q.duoD ? `，約 ${q.duoD}` : ''}` : `沒接在${FIN_COLS[D.c].cn}串後面，不會${DUO[D.c].w(finCh())}了`}</span>` : q.b && q.b.head ? `<span class="dl floop">最後 ${q.b.head} 張＋下一輪前 ${q.b.us.length - q.b.head} 張</span>` : '';
       return `<div class="fbc${say ? ' duo' : ''}${q.ok > 0 ? ' up' : q.ok < 0 ? ' dn' : ''}" style="--cc:${F.col}"${q.b && q.nb >= min ? ` data-us="${q.b.us.join()}" data-info="${esc(this.finInfo(q.b, ms))}"` : ''}>${F.cn}串 ${n} 招${ch ? '　' : ' → '}${hurt}${bs}${q.duo ? `<em class="duochip" style="--pc:${FIN_COLS[q.duo.c].col}">${DUO[q.duo.c].w(finCh())}</em>` : ''}${say}</div>`;
-    }).join('') || '<div class="fbc none">還沒有串</div>'}</div><small><span>同色連 ${min} 招以上，打完多放一招收尾</span>${rowR().includes('b') ? '' : '<span>同一招不重複計算</span>'}</small>`;
+    }).join('') || '<div class="fbc none">還沒有串</div>'}</div><small><span>同色連 ${min} 招以上，打完多放一招收尾</span>${rel ? `<span class="frel"><img src="${relicArtURL(rel, 48)}" alt="">${ROW_FOOT[rel]}</span>` : '<span>同一招不重複計算</span>'}</small>`;
   },
   // 停在收尾牌子上寫的：做什麼、多痛、再接一張變多少。ms＝這排招式
   finInfo(r, ms) {
@@ -139,7 +144,7 @@ const FinUI = {
     const ch = finCh(), need = Array(CFG.FINISH.min - 1).fill(0);
     const items = o.list.map((c, i) => { const k = CARD_COL[c.id], F = FIN_COLS[k];
       return `<div class="pick" data-pick="0,${i}">${cardHTML(c, 'l', '', '', '', { where: '選牌', ch })}<div class="fst" style="--cc:${F.col}"><div class="fs-eq"><span class="fs-run"><i class="fs-m" style="background-image:url(${cardArtURL(c)})"></i>${need.map(() => `<i class="fs-m want">＋${F.cn}</i>`).join('')}</span><i class="fs-ar"></i>${finImg(k)}<b>${finName(k, ch)}</b></div><div class="fs-say">${esc(((FIN_KIT[ch] || {})[k] || {}).say || F.name)}</div></div>${key(i)}</div>`; }).join('');
-    return ['選第一張招式', '<span class="fs-sub">先湊這個顏色：之後拿<b>同色</b>的排在一起，打完會<b>自動多放一招</b></span>', '', `<div class="picks first">${items}</div><div class="fs-foot">選了直接裝進左鍵排，才能往前走</div>`];
+    return ['選第一張招式', '<span class="fs-sub">先湊這個顏色：之後拿<b>同色</b>的排在一起，打完會<b>自動多放一招</b></span>', '', `<div class="picks first${o.list.length > 3 ? ' four' : ''}">${items}</div>${MetaUI.foot(o, 0)}<div class="fs-foot">選了直接裝進左鍵排，才能往前走</div>`];
   },
 
   // ---------- 戰鬥中 ----------
@@ -163,11 +168,18 @@ const FinUI = {
   // 第一張小圖底下一行字（render.js drawNextCards 已經 upright；x、y＝小圖左下角）：「再 2 招 放衝」，數字連這張算；最後一張寫「這張打完」。斷了寫為什麼
   pips(ctx, me, first, x, y) {
     const G = 1 / CFG.VIEW.worldPx, at = L => [x + 40, y + 13 * G, L], B = this.brk;
-    if ((me.seal || []).length) wordLine(ctx, x + 40, y + 27 * G, [{ t: `存 ${me.seal.length}・右鍵放`, h: 10, c: '#d9b56a' }], 1, 1);   // 封棺
     if (B) { wordLine(ctx, ...at([{ t: `斷了・${B.why}`, h: 10, c: '#9e9287' }]), Math.max(0, 1 - B.t / 0.7), 1); return; }
     const S = this.state(me, first); if (!S) return; const F = FIN_COLS[S.c];
     const P = duoNext(me), D = DUO[P], W1 = D && [{ t: D.w(me.char), h: 10, c: INK, bg: FIN_COLS[P].col }], go = { t: `放${finName(S.c, me.char)}`, h: 10, c: F.col }, TS = me.finTri === 2 && triSet(deckOf(me.slot)), T3 = TS && P && TS.r.us.includes(me.pile[0].u) && TS;   // 前一串帶過來的：前一色的小牌子，照先後放在「放衝」的前面或後面
     wordLine(ctx, ...at([S.last ? { t: '這張打完', h: 10, c: '#f3e6cc' } : { t: `再 ${S.left} 招`, h: 10, c: '#cbbeb3' }, ...(D && !D.after ? W1 : []), ...(T3 ? [{ t: '放', h: 10, c: F.col }, { t: triWord(S.c, me.char), h: 11, c: INK, bg: [...T3.cs].map(c => FIN_COLS[c].col) }] : [go]), ...(D && D.after ? W1 : [])]), 1, 1);
+  },
+  // 封棺：右鍵圓鈕正上方三格，存著的畫那色的收尾圖示＋2px 串色框（cx 中間、y 下緣）
+  seals(ctx, me, cx, y) {
+    const n = CFG.FINISH.seal.max, s = 28, g = 4, x0 = Math.round(cx - (n * s + (n - 1) * g) / 2), L = me.seal || [], Y = Math.round(y - s);
+    for (let i = 0; i < n; i++) {
+      const x = x0 + i * (s + g), S = L[i] && finSpot(me.slot, L[i].u), F = S && FIN_COLS[S.run.c]; ctx.fillStyle = INK; ctx.fillRect(x - 1, Y - 1, s + 2, s + 2); ctx.fillStyle = F ? F.col : '#4a3e32'; ctx.fillRect(x, Y, s, s); ctx.fillStyle = '#16100c'; ctx.fillRect(x + 2, Y + 2, s - 4, s - 4);
+      if (F) { const P = ((FIN_KIT[me.char] || {})[S.run.c] || {}).icon || F.icon, k = 2, ox = Math.round(x + (s - P[0].length * k) / 2), oy = Math.round(Y + (s - P.length * k) / 2); P.forEach((r, j) => [...r].forEach((c, q) => { if (PX_PAL[c]) { ctx.fillStyle = PX_PAL[c]; ctx.fillRect(ox + q * k, oy + j * k, k, k); } })); }
+    }
   },
   // 下一招小圖上緣的骨白小標籤（連放的第 2、3 張）
   aaChip(ctx, x, y, t) {

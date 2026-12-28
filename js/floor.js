@@ -279,12 +279,13 @@ function cardChoices(slot, n, basic) {
 //   要別的牌配合才有用的不出，那色扣完沒牌了才放寬
 const FIRST_NO = ['load', 'chase', 'slam', 'spread', 'prime'];
 //   four（角色 2 級）：多一張，隨機一色、不跟前三張同名
-function addFirstOffer(slot, four) {
+function firstCards(slot, four) {
   const C = CHARS[Run.chars[slot]], pool = C.pool.filter(id => !(soloRun() && teamCard(id)));
   const list = Object.keys(FIN_COLS).map(c => { const L = pool.filter(id => CARD_COL[id] === c), ok = L.filter(id => !CARDS[id].tr.some(t => FIRST_NO.includes(t))); return pick(ok.length ? ok : L); });
   if (four) { const L = pool.filter(id => CARD_COL[id] && !list.includes(id)), ok = L.filter(id => !CARDS[id].tr.some(t => FIRST_NO.includes(t))); if (L.length) list.push(pick(ok.length ? ok : L)); }
-  Run.offers[slot].push({ k: 'card', first: 1, list: list.map(id => makeCard(id)) });
+  return list.map(id => makeCard(id));
 }
+const addFirstOffer = (slot, four) => Run.offers[slot].push({ k: 'card', first: 1, list: firstCards(slot, four) });
 // 強化三選一：名稱不重複、1 級
 const boostChoices = n => shuffle(Object.keys(BOOSTS)).slice(0, n).map(id => makeBoost(id, 1));
 const addBoostOffer = slot => Run.offers[slot].push({ k: 'boost', list: boostChoices(RN.boost.offer) });

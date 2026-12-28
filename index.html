@@ -330,7 +330,6 @@
   .qrail { position: relative; height: 6px; margin: 6px calc(-1 * var(--qg)) 0 0; background: var(--cc); box-shadow: 0 0 0 1px #0a0705; } .qrail.end { margin-right: 0; } .qrail.none { background: none; box-shadow: none; }
   .qrail.wrap { margin-right: -4px; } .qrail.wrap::after { content: ''; position: absolute; right: -10px; top: -3px; width: 8px; height: 12px; background: var(--cc); clip-path: polygon(0 0, 100% 50%, 0 100%); }
   .qrail.one { height: 2px; margin: 8px 0 0; box-shadow: none; background: repeating-linear-gradient(90deg, var(--cc) 0 6px, transparent 6px 10px); } .qrail.one.lost { background: repeating-linear-gradient(90deg, #9e9287 0 6px, transparent 6px 10px); }
-  .qshort { position: absolute; right: 0; top: 4px; font-size: 11px; color: #9e9287; white-space: nowrap; }
   .qrail.prev::before { content: ''; position: absolute; inset: -3px; border: 1px dashed #ff8a3d; } .qrail.prev { background: color-mix(in srgb, var(--cc) 55%, #1c150f); }
   .qfin { position: absolute; right: -2px; top: 9px; height: 22px; display: flex; align-items: center; gap: 4px; padding: 0 6px 0 4px; background: #16100c; box-shadow: inset 0 0 0 2px var(--cc); white-space: nowrap; z-index: 2; } .qfin.new { box-shadow: inset 0 0 0 2px var(--cc), 0 0 0 2px #ff8a3d; }
   .qfin > .px:first-child { margin: -2px; clip-path: inset(2px); }   /* 收尾圖示 18×18：裁掉黑邊，不蓋到框 */
@@ -700,6 +699,27 @@
   /* 標題畫面：按鍵跟別處同一種（金色只留給選中和錢）*/
   .t-press .kc { padding: 2px 12px; font-size: 18px; color: #ece0d6; background: #2b231c; box-shadow: inset 0 0 0 1px #9f7f63; }
   .mcard { --s: calc(var(--cut) / 3); clip-path: polygon(0 var(--cut), var(--s) var(--cut), var(--s) calc(var(--s) * 2), calc(var(--s) * 2) calc(var(--s) * 2), calc(var(--s) * 2) var(--s), var(--cut) var(--s), var(--cut) 0, calc(100% - var(--cut)) 0, calc(100% - var(--cut)) var(--s), calc(100% - var(--s) * 2) var(--s), calc(100% - var(--s) * 2) calc(var(--s) * 2), calc(100% - var(--s)) calc(var(--s) * 2), calc(100% - var(--s)) var(--cut), 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--s)) calc(100% - var(--cut)), calc(100% - var(--s)) calc(100% - var(--s) * 2), calc(100% - var(--s) * 2) calc(100% - var(--s) * 2), calc(100% - var(--s) * 2) calc(100% - var(--s)), calc(100% - var(--cut)) calc(100% - var(--s)), calc(100% - var(--cut)) 100%, var(--cut) 100%, var(--cut) calc(100% - var(--s)), calc(var(--s) * 2) calc(100% - var(--s)), calc(var(--s) * 2) calc(100% - var(--s) * 2), var(--s) calc(100% - var(--s) * 2), var(--s) calc(100% - var(--cut)), 0 calc(100% - var(--cut))); }
+  /* 場外成長：結算那一條、重抽、開局 4 選 1（meta_ui.js） */
+  .gi { flex: none; width: 56px; height: 56px; display: grid; place-items: center; background: #16100c; box-shadow: inset 2px 2px 0 #0a0705, inset -1px -1px 0 #4a3e32; }
+  .gi .pix { width: 36px; height: 36px; }
+  .gi img { width: 48px; height: 48px; image-rendering: pixelated; }
+  .gbar { display: block; height: 4px; background: #0a0705; box-shadow: 0 0 0 1px #4a3e32; }
+  .gbar i { display: block; height: 100%; background: #b8c0cc; }
+  .g2 { display: flex; gap: 4px; }
+  .g2 i { width: 54px; height: 40px; background-size: cover; background-position: center; box-shadow: inset 0 0 0 2px var(--cc); }
+  #resMeta { display: flex; align-items: stretch; justify-content: center; gap: 10px; } #resMeta > div { height: 60px; padding: 0 16px 0 12px; box-sizing: border-box; background: linear-gradient(180deg, #31261d, #1c150f); box-shadow: inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c; } .rs { display: flex; align-items: center; gap: 8px; font-size: 15px; color: #cbbeb3; } .rs .pix { width: 36px; height: 36px; } .rs b { font-size: 24px; color: #f3e6cc; }
+  .rl { width: 176px; display: grid; align-content: center; gap: 5px; } .rl b { font-size: 15px; line-height: 18px; color: #f3e6cc; } .rl b u { display: inline-block; width: 7px; height: 11px; margin: 0 7px; background: #ff8a3d; clip-path: polygon(0 0, 100% 50%, 0 100%); } .rl .gbar { position: relative; height: 5px; } .rl .gbar i { position: absolute; left: 0; top: 0; background: #ff8a3d; } .rl .gbar i.old { background: #b8c0cc; } .rl small { font-size: 12px; line-height: 14px; color: #9e9287; }
+  .rn { display: grid; grid-template-columns: 48px auto; column-gap: 10px; align-content: center; } #resMeta .rn { padding: 0 14px 0 6px; box-shadow: inset 0 0 0 2px #ff8a3d; } .rn .gi { grid-row: 1 / 3; width: 48px; height: 48px; } .rn .gi:has(.g2) { width: 116px !important; } .rn:has(.g2) { grid-template-columns: 116px auto; } .rn .gi .pix { width: 36px; height: 36px; } .rn .gi .px { width: 36px; height: 36px; } .rn > b { font: 900 16px/22px "Noto Serif TC", serif; color: #f3e6cc; white-space: nowrap; } .rn > span:last-child { font-size: 13px; line-height: 17px; color: #cbbeb3; } .gd { font: 900 28px/48px "Noto Serif TC", serif; color: #ff8a3d; } .rn .gi .g2 i { height: 40px; }
+  @media (max-height: 760px) { #resMeta > div { height: 56px; } #resMeta .rn .gi { width: 48px; height: 48px; } .rl { gap: 3px !important; } }
+  .pfoot { display: flex; gap: 14px; justify-content: center; align-items: stretch; } .rr { display: flex; align-items: center; gap: 8px; } .rr .pix { width: 24px; height: 24px; } .rr small { font-size: 14px; font-weight: 500; color: #cbbeb3; } .rr .key { margin-left: 4px; }
+  .ov-body .picks.four { gap: 4px; } .ov-body .picks.four .card.l { width: 146px; --ak: 2; } .picks.four .fst { width: 142px; } @media (max-width: 1439px) { .ov-body .picks.four .card.l { width: 128px; } .ov-body .picks.four .fst { width: 126px; padding-left: 2px; padding-right: 2px; } .picks.four .fs-say { font-size: 12px; } .ov-body .picks.four .fs-ar { display: none; } .ov-body .picks.four .fs-eq b { font-size: 20px; } } .picks.four .fs-eq { gap: 3px; } .picks.four .fs-m { width: 28px; } .picks.four .fs-m.want { font-size: 12px; }
+  /* 改牌組規則的遺物：畫在左鍵排、串框上（finish_ui.js） */
+  .asc { position: absolute; right: 9px; top: 5px; z-index: 3; height: 18px; padding: 0 7px; background: var(--cc); color: #0a0705; font: 900 13px/18px "Noto Sans TC", "PingFang TC", sans-serif; box-shadow: 0 0 0 1px #0a0705; }
+  .qrail.one .qfin.nofin { top: 7px; } .qfin.nofin { box-shadow: inset 0 0 0 2px #6e5b4a; padding: 0 7px; } .qfin.nofin b { color: #9e9287; } .qfin .x2 { padding: 0 4px; height: 16px; line-height: 16px; color: #0a0705; background: #f3e6cc; } .qfin .keep { margin: 0 2px 0 0; padding: 0 4px; height: 16px; line-height: 16px; color: #0a0705; background: #f3e6cc; font-size: 12px; }
+  .qloop { position: absolute; right: -2px; top: 9px; height: 22px; padding: 0 8px 0 20px; background: #16100c; box-shadow: inset 0 0 0 2px var(--cc); font-size: 13px; line-height: 22px; font-weight: 900; color: #f3e6cc; white-space: nowrap; z-index: 2; } .qloop::before { content: ''; position: absolute; left: 7px; top: 6px; width: 8px; height: 10px; background: var(--cc); clip-path: polygon(100% 0, 0 50%, 100% 100%); }
+  .qin { position: absolute; left: -10px; top: -3px; width: 9px; height: 12px; background: var(--cc); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+  .finbox .frel { display: flex; align-items: center; gap: 6px; color: #f3e6cc; font-size: 13px; } .frel img { width: 24px; height: 24px; image-rendering: pixelated; } .finbox > small { align-items: center; } .hand-title b small { color: #9e9287; font-size: inherit !important; }
+  .relic .cost { display: block; margin-top: 6px; color: #cbbeb3; font-size: 13px; } .relic .cost b { font-size: 13px; letter-spacing: 0; color: #ff8a3d; }
 </style>
 </head>
 <body>
@@ -800,6 +820,7 @@
 <script src="js/boss_daze.js"></script>
 <script src="js/worm_art.js"></script>
 <script src="js/finish_ui.js"></script>
+<script src="js/meta_ui.js"></script>
 <script src="js/dash_fx.js"></script>
 <script src="js/finish_fx.js"></script>
 <script src="js/duo_fx.js"></script>

@@ -367,9 +367,19 @@ function mouseIcon(ctx, x, y, col) {
   ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x, y - 10); ctx.arcTo(x + 7, y - 10, x + 7, y - 3, 6); ctx.lineTo(x + 7, y - 2); ctx.lineTo(x, y - 2); ctx.closePath(); ctx.fill();
   ctx.strokeStyle = '#d8c8b8'; ctx.beginPath(); ctx.moveTo(x, y - 11); ctx.lineTo(x, y - 2); ctx.moveTo(x - 8, y - 2); ctx.lineTo(x + 8, y - 2); ctx.stroke();
 }
-const RELIC_PAL = { K: '#0a0705', B: '#f3e6cc', b: '#b8a88c', W: '#8a6a48', L: '#b08a5c', D: '#5a4430', C: '#3a2a1c', Y: '#ffb02e', O: '#ff6a1a', S: '#8fd8ff', s: '#4f86a8' };
+const RELIC_PAL = { K: '#0a0705', B: '#f3e6cc', b: '#b8a88c', W: '#8a6a48', L: '#b08a5c', D: '#5a4430', C: '#3a2a1c', Y: '#ffb02e', O: '#ff6a1a', S: '#8fd8ff', s: '#4f86a8', R: '#e5484d', r: '#8c2a28', H: '#9a9ea8', h: '#5e626c', G: '#d8a040', g: '#8f6224', A: '#4fa3ff', N: '#c8cbd0' };
 const relicPix = (g, rows) => rows.forEach((r, y) => [...r].forEach((ch, x) => { if (RELIC_PAL[ch]) { g.fillStyle = RELIC_PAL[ch]; g.fillRect(6.25 * (x + 1), 6.25 * (y + 1), 6.4, 6.4); } }));
 const RELIC_ART = {
+  // 要解鎖的九個：14×14 的實物
+  quick: ctx => relicPix(ctx, ['.........Y....', '.....O...Y...O', '......Y.YBY.Y.', 'SSSS...YBBBY..', '......YBBBBBY.', 'SSSSSYYBBBBBYY', '......YBBBBBY.', '.sss...YBBBY..', '......Y.YBY.Y.', '.SSS.O...Y...O', '.........Y....', '...sss........', '..............', '..............']),
+  cloth: ctx => relicPix(ctx, ['..KKKKKKKKKK..', '.KBBBBBBBBBBK.', '.KBBBRRBBBbBK.', '.KBBRRRRBBbBK.', '.KBRRRRRRBbBK.', '.KBRRrRRRbbBK.', '.KBBRRrRBBbBK.', '.KBBBRRBRbBBK.', '.KBBBRBBRbBBK.', '.KBBBRBBBbBBK.', '.KBBKRKBBKBBK.', '..KK.R.KK.KK..', '.....r........', '..............']),
+  loop: ctx => relicPix(ctx, ['....KKKKKK....', '..KKGGgGGgKK..', '.KGGgGGgGGgGK.', '.KgGKKKKKKGGK.', 'KGGK......KgGK', 'KGgK......KGGK', 'KgGK......KGgK', 'KGGK......KKGK', 'KGgKKKKKK..KgK', 'KgGGGGGGGK.KGK', '.KGgGGKYGGKKgK', '.KGGgGGGGBRRgK', '..KKGGGGGGKBK.', '....KKKKKKKK..']),
+  both: ctx => relicPix(ctx, ['R............A', '.R...KKKK...A.', '..R.KRRAAK.A..', 'RRRKRRKKAAKAAA', '...KRRKKAAK...', '...KRRKKAAK...', '...KKKKKKKK...', '...KBBBBBbK...', '...KBBBBBbK...', '...KBBBBBbK...', '...KBBBBbbK...', '....KBBbbK....', '.....KKKK.....', '..............']),
+  bones: ctx => relicPix(ctx, ['.KK.KK..KK.KK.', 'KBBKBBKKBBKBBK', 'KBBBBbKKBBBBbK', '.KBBbK..KBBbK.', '.KBbK....KBbK.', '.KBbK....KBbK.', '.KBbK....KBbK.', '.KBbK....KBbK.', '.KBbK....KBbK.', '.KBBbK..KBBbK.', 'KBBBBbKKBBBBbK', 'KBBKBbKKBBKBbK', '.KK.KK..KK.KK.', '..............']),
+  joint: ctx => relicPix(ctx, ['..KKK....KKK..', '.KHHHK..KHHHK.', 'KHHHHhKKHHHHhK', 'KHHAHhKKHHOHhK', 'KHAAAhKKHOOOhK', 'KHHAHhKKHHOHhK', 'KHHAHhKKHHOHhK', 'KHHHHhKKHHHHhK', 'KHHHHhKKHHHHhK', 'KHHHHhKKHHHHhK', 'KKKKKKKKKKKKKK', 'KWWWWWWWWWWWDK', 'KDDDDDDDDDDDDK', '.KKKKKKKKKKKK.']),
+  seal: ctx => relicPix(ctx, ['....KKKKKK....', '...KLLLLLLK...', '..NNWWWWWWNN..', '.KLNNWWWWNNDK.', '.KLWNNWWNNWDK.', '.KLWWNKKNWWDK.', '.KLWWKYYKWWDK.', '..KLKYYYYKDK..', '..KLKYKKYKDK..', '..KLKYYYYKDK..', '...KNNKKNNK...', '..NNWWWWDKNN..', '...KDDDDDDK...', '....KKKKKK....']),
+  thick: ctx => relicPix(ctx, ['......YY......', '.....KYYK.....', '....KHHHhK....', '...KHHHHHhK...', '..KHHHHHHHhK..', '.KYYYYYYYYYYK.', '.KKHhKKKKHhKK.', '..KHhKKKKHhK..', '..KHhKDDKHhK..', '..KHhKDDKHhK..', '.KKHhKDDKHhKK.', '.KHHHHHHHHHhK.', 'KHHHHHHHHHHHhK', 'KKKKKKKKKKKKKK']),
+  light: ctx => relicPix(ctx, ['..........KKK.', '........KKBBBK', '......KKBBBBSK', '.....KBBBBBSBK', '....KBBBBBSBK.', '...KBBBBBSBBK.', '...KBBBBSBBK..', '..KBBBBSBBBK..', '..KBBBSBBKK...', '..KBBSBBK.....', '..KBSKKK......', '.KLKK.........', '.KLK..........', 'KLK...........']),
   sidestep(ctx, col) { miniCard(ctx, 26, 60, col); miniCard(ctx, 50, 60, col, 0.3); miniCard(ctx, 74, 60, col); bendArrow(ctx, 26, 42, 50, 6, 72, 42, '#fff'); },
   finale(ctx, col) { miniCard(ctx, 22, 62, col, 0.6, 15, 22); miniCard(ctx, 42, 62, col, 0.6, 15, 22); ctx.save(); glowOn(ctx, col, 18); miniCard(ctx, 72, 54, col, 1, 28, 40); ctx.restore(); star(ctx, 72, 20, 9, '#fff'); },
   riposte(ctx, col) {

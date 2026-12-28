@@ -46,8 +46,8 @@ const Save = {
       this.put();
     }
   },
-  // 結算：{ got 這局幾魂, from／to 角色從幾級到幾級, relics 新解鎖的遺物, top 新開的級數（沒有＝0） }
-  summary(me) { const R0 = this.run, ch = Run.chars[me]; if (!R0 || !ch) return null; return { got: R0.got, from: R0.lv0 || this.lv(ch), to: this.lv(ch), relics: this.relics().filter(id => !(R0.rel0 || []).includes(id)), top: R0.top != null && this.d.top > R0.top ? this.d.top : 0 }; },
+  // 結算：{ ch, got 這局幾魂, xp0／xp1 這局前後的經驗, from／to 角色從幾級到幾級, relics 新解鎖的遺物, top 新開的級數（沒有＝0） }
+  summary(me) { const R0 = this.run, ch = Run.chars[me]; if (!R0 || !ch) return null; const xp1 = this.d.xp[ch] || 0; return { ch, got: R0.got, xp0: xp1 - R0.got, xp1, from: R0.lv0 || this.lv(ch), to: this.lv(ch), relics: this.relics().filter(id => !(R0.rel0 || []).includes(id)), top: R0.top != null && this.d.top > R0.top ? this.d.top : 0 }; },
   // ---------- 備份碼：DS1-內容-檢查碼 ----------
   sum: s => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h.toString(36); },
   code() { const s = btoa(JSON.stringify(this.d)); return `DS${SAVE_V}-${s}-${this.sum(s)}`; },
