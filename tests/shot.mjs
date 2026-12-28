@@ -1,6 +1,6 @@
 // 用真的 Chrome 開遊戲、跑一段單人並截圖（存到 tests/out/）：
 //   起點（小地圖、門）→ 走進門 → 戰鬥房（下一刀的小圖示、翻牌出招）→ 清完拿獎勵（Tab 面板）→ 各種形狀和特性的刀光
-//   → 加格台 → 休息 → 商店 → 裂牆打開密室 → 王 → 往下一層 → 第 2 層的王 → 結算
+//   → 加格台 → 休息 → 商店 → 裂牆打開密室 → 王 → 往下一層 → 第 2 層的王 → 第 3 層的王 → 結算
 //   node shot.mjs [角色 blade|alch|guard]
 import puppeteer from 'puppeteer-core';
 import path from 'path';
@@ -369,6 +369,9 @@ await wait(1600);
 await page.evaluate(() => { W.boss.cd = 99; W.boss.x = playerBySlot(1).x + 60; W.boss.y = playerBySlot(1).y - 260; });
 await wait(800);
 await shot('17_鑽地巨蟲');
+await page.evaluate(() => { startFloor(2); const r = Run.rooms.find(x => x.kind === 'boss'); for (const q of W.players) enterRoom(q, r.id, null); playerBySlot(1).inv = 5; });   // 第 3 層的王才是最後
+await wait(2200);
+await shot('17b_墓王');
 await page.evaluate(() => { W.boss.hp = 0; });
 await wait(2600);
 await shot('18_結算');

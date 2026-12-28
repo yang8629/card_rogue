@@ -1,5 +1,5 @@
 // 三個 Chrome 分頁真的連線（PeerJS 公用伺服器，要有網路）：3 人開局、房主走門三人一起過去、兩個隊友都打得到怪、
-//   寶箱各開各的（一人選了不影響別人）、王的血量照人數、兩層打完三邊都看到結算
+//   寶箱各開各的（一人選了不影響別人）、王的血量照人數、三層打完三邊都看到結算
 //   node coop3.mjs
 import puppeteer from 'puppeteer-core';
 import path from 'path';
@@ -85,7 +85,7 @@ await m2.keyboard.press('Tab'); await wait(400);
 check(await m2.evaluate(() => document.querySelectorAll('.mate-card').length === 2 && !document.querySelector('[data-mode="give"],[data-give]')), '2P 的牌組畫面看得到兩個隊友、沒有送牌按鈕');
 if (await m2.evaluate(() => RoomUI.on)) await m2.keyboard.press('Escape');
 
-// 王的血量照人數；兩層打完三邊都看到結算
+// 王的血量照人數；三層打完三邊都看到結算
 await host.evaluate(() => { const r = Run.rooms.find(x => x.kind === 'boss'); for (const q of W.players) enterRoom(q, r.id, null); });
 await wait(2200);
 const bh = await m2.evaluate(() => ({ hp: W.boss && W.boss.maxhp, want: Math.round((BOSSES.mother.hp[2]) * CFG.WAVES.hp) }));
@@ -99,10 +99,12 @@ const fl = await Promise.all(all.map(pg => pg.evaluate(() => Run.floor + ':' + m
 check(fl.every(x => x === '1:start'), '房主跳進洞 → 三邊都到第 2 層：' + fl.join(','));
 await host.evaluate(() => { const r = Run.rooms.find(x => x.kind === 'boss'); for (const q of W.players) enterRoom(q, r.id, null); });
 await wait(2200);
+await host.evaluate(() => { startFloor(2); const r = Run.rooms.find(x => x.kind === 'boss'); for (const q of W.players) enterRoom(q, r.id, null); });
+await wait(2200);
 await host.evaluate(() => { W.boss.hp = 0; });
 await wait(3000);
 const ends = await Promise.all(all.map(pg => pg.evaluate(() => App.screen + ':' + document.getElementById('resTitle').textContent)));
-check(ends.every(x => x.startsWith('result:') && x.includes('通關')), '打倒鑽地巨蟲 → 三邊都看到結算：' + ends.join('／'));
+check(ends.every(x => x.startsWith('result:') && x.includes('通關')), '打倒墓王 → 三邊都看到結算：' + ends.join('／'));
 await m3.screenshot({ path: path.join(OUT, 'coop3_結算.png') });
 console.log(errors.length ? '頁面錯誤：\n' + errors.join('\n') : '沒有頁面錯誤');
 console.log(fails.length ? `沒過 ${fails.length} 項` : '全部通過');

@@ -303,7 +303,7 @@ await wait(3600);
 const fl = await Promise.all([host, mate].map(pg => pg.evaluate(() => Run.floor + ':' + myRoom().kind)));
 check(fl.every(x => x === '1:start'), '隊友跳進洞 → 兩邊都到第 2 層：' + fl.join(','));
 check(await mapOf(host) === await mapOf(mate), '第 2 層兩邊也是同一張地圖');
-// 最後的王（鑽地巨蟲）：打死，兩邊都看到結算
+// 第 2 層的王（鑽地巨蟲）
 await host.evaluate(() => { const r = Run.rooms.find(x => x.kind === 'boss'); for (const q of W.players) enterRoom(q, r.id, null); });
 await wait(2000);
 check(await mate.evaluate(() => W.boss && W.boss.kind) === 'worm', '隊友看到第 2 層的王：鑽地巨蟲');
@@ -318,6 +318,13 @@ await mate.evaluate(f => { const p = playerBySlot(2), b = W.boss; report(p, { k:
 await Promise.all([[host, '房主'], [mate, '隊友']].map(([pg, n]) => pg.screenshot({ path: path.join(OUT, `coop_爆殼_${n}_爆開.png`) }))); await wait(500);
 const uni = await Promise.all([host, mate].map(pg => pg.evaluate(() => JSON.stringify(window.__uni)))), U1 = JSON.parse(uni[1]);
 check(uni[0] === uni[1] && U1.length === 2 && U1[0].k === 'mark' && U1[0].slot === 1 && U1[0].t > 2 && U1[1].k === 'unite' && U1[1].a === 1 && U1[1].b === 2 && U1[1].ca === 'R' && U1[1].cb === 'B' && U1[1].v > 0, '爆殼：房主、隊友的收尾先後打中倒著的王 → 兩邊都收到記號和爆殼：' + uni[1]);
+await host.evaluate(() => { W.boss.hp = 0; });
+await wait(800);
+check(await mate.evaluate(() => App.screen !== 'result' && !!myRoom().stairs), '打倒鑽地巨蟲：還沒過關，中間開洞');
+// 第 3 層的王才是最後
+await host.evaluate(() => { startFloor(2); const r = Run.rooms.find(x => x.kind === 'boss'); for (const q of W.players) enterRoom(q, r.id, null); });
+await wait(2200);
+check(await mate.evaluate(() => Run.floor + ':' + (W.boss && W.boss.kind)) === '2:king', '隊友看到第 3 層的王：墓王');
 await host.evaluate(() => { W.boss.hp = 0; });
 await wait(2800);
 const endM = await mate.evaluate(() => ({ screen: App.screen, title: document.getElementById('resTitle').textContent }));
