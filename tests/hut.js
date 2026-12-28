@@ -10,8 +10,17 @@ const mk = (...R) => { const G = loadGame(); G.vm('hutStart')(R, {}); G.go = 0; 
   const G = mk(man(1, 'blade')), { W, Run } = G, p = W.players[0], T = G.vm('hutThings')(), keep = G.vm('keepOnFloor');
   ok('小屋：只有一間、沒有門沒有怪、三選一不會跳出來', Run.rooms.length === 1 && Run.rooms[0].kind === 'hut' && !Object.keys(Run.rooms[0].doors).length && !W.enemies.length && !Run.offers[1].length && W.dummies.length === 1);
   const off = T.filter(t => { const q = G.vm('inRoom')(Run.rooms[0], t.x, t.y + 25), c = G.vm('clampTo')(Run.rooms[0], q.x, q.y, p.r); return Math.hypot(c.x - q.x, c.y - q.y) > 2; }); ok('每樣東西前面都站得到人', !off.length, off.map(t => t.k + (t.id || '')).join());
-  const miss = T.filter(t => { G.put(p, t.x, t.y + 25); return G.near(p) !== t.k + (t.id ? ':' + t.id : ''); }); ok('站在每樣東西前面：認得出是哪一樣（不會被旁邊的搶走）', !miss.length, miss.map(t => t.k + (t.id || '')).join());
+  const miss = T.filter(t => { G.put(p, t.x, t.y + (t.id ? 0 : 25)); return G.near(p) !== t.k + (t.id ? ':' + t.id : ''); }); ok('站在每樣東西前面：認得出是哪一樣（不會被旁邊的搶走）', !miss.length, miss.map(t => t.k + (t.id || '')).join());
   ok('遺物架 18 格，每個遺物一格', T.filter(t => t.k === 'relic').length === 18 && G.RELIC_IDS.length === 18);
+  // 屋子三個階段（東西越來越多）：從出生點走得到每樣東西前面；紅毯一路沒東西；門邊、出生點站四個人都不卡
+  for (const lv of [0, 5, 24]) {
+    Run.hut.look = { up: {}, lv }; const S = G.vm('hutSolid')(), r = p.r, room = Run.rooms[0], o = G.vm('inRoom')(room, 0, 0), free = (x, y) => x > 280 + r && x < 1320 - r && y > 240 && y < 720 - r && !S.some(c => Math.hypot(c[0] - o.x - x, c[1] - o.y - y) < c[2] + r);
+    const seen = new Set(), key = (x, y) => x + ',' + y, q = [[800, 490]]; seen.add('800,490'); while (q.length) { const [x, y] = q.pop(); for (const [dx, dy] of [[10, 0], [-10, 0], [0, 10], [0, -10]]) { const k = key(x + dx, y + dy); if (!seen.has(k) && free(x + dx, y + dy)) { seen.add(k); q.push([x + dx, y + dy]); } } }
+    const spots = [...seen].map(k => k.split(',').map(Number)), at = new Set(); for (const [x, y] of spots) { p.x = o.x + x; p.y = o.y + y; const n = G.near(p); if (n) at.add(n); }
+    const lost = T.map(t => t.k + (t.id ? ':' + t.id : '')).filter(k => !at.has(k)); ok(`階段 ${G.vm('hutStage')()}：走得到每樣東西`, !lost.length, `擋路 ${S.length} 個圓${lost.length ? '；走不到 ' + lost.join() : ''}`);
+    let block = 0; for (let y = 250; y <= 500; y += 5) for (let x = 757 + r; x <= 843 - r; x += 5) if (!free(x, y)) block++; const stand = [490, 370].every(y => [-1.5, -0.5, 0.5, 1.5].every(i => free(800 + i * 24, y))); ok(`階段 ${G.vm('hutStage')()}：紅毯沒被擋、四個人都站得下`, !block && stand, block || '');
+  }
+  Run.hut.look = {};
   G.put(p, ...G.vm('HUT').spawn); ok('一出來什麼都沒碰到、面對大門', !G.near(p) && Math.abs(p.aim + Math.PI / 2) < 1e-6);
   G.step(1); ok('不站門口不會開始', !G.go); G.put(p, 800, 230); G.step(0.3); ok('單人站門口 0.4 秒開始', !G.go && (G.step(0.2), G.go === 1));
   p.hp = 5; p.inv = 0; G.vm('hurtPlayer')(p, 999, { x: p.x, y: p.y, type: 'mite' }, 'mite'); ok('小屋裡不會死', p.hp >= 1 && !p.down);

@@ -10,7 +10,7 @@ const MT = CFG.MAP.tile;
 const ROOM_SHAPES = {
   hall: { parts: [['rect', 3, 2, 37, 23]], pillars: [[9.5, 7.5], [30.5, 7.5], [9.5, 17.5], [30.5, 17.5], [15.5, 4.5], [24.5, 20.5]], rough: 1 },
   train: { parts: [['rect', 3, 2, 37, 23]], pillars: [], rough: 1 },   // 訓練場：空的
-  hut: { parts: [['rect', 6, 4, 34, 22]], pillars: [] },   // 小屋：大約一個畫面大，牆是直的
+  hut: { parts: [['rect', 7, 6, 33, 18]], pillars: [] },   // 小屋：一個畫面大，牆是直的（擋路的東西 hut.js hutSolid）
   throne: { parts: [['rect', 2, 1, 38, 24], ['rect', 1, 3, 39, 22]], rough: 1, pillars: CFG.PILLARS.map(([x, y]) => [x / MT, y / MT]), grand: 1, fires: [[2.5, 2.5], [37.5, 2.5], [2.5, 22.5], [37.5, 22.5]] },
   cross: { parts: [['rect', 13, 1, 27, 24], ['rect', 2, 7, 38, 18]], pillars: [[16.5, 9.5], [23.5, 9.5], [16.5, 15.5], [23.5, 15.5]], rough: 1 },
   ell: { parts: [['rect', 3, 2, 23, 23], ['rect', 3, 12, 37, 23]], pillars: [[29.5, 17.5]], rough: 1 },
@@ -78,7 +78,7 @@ function obstaclesOf(room) {
 }
 const pillarsOf = room => obstaclesOf(room).flatMap((o, i) => OBSTACLES[o.kind].foot.map(([dx, dy, r]) => [o.x + dx, o.y + dy, r, i]));   // 第 4 欄：第幾個障礙物（碎掉照這個）
 // 還擋路的圓：碎掉的障礙物（room.broke，房主記、跟著 Run 同步）不算
-function pillarsIn(room) { const P = (room && terrain().pil[room.id]) || [], b = room && room.broke; return b && b.length ? P.filter(c => !b.includes(c[3])) : P; }
+function pillarsIn(room) { if (room && room.kind === 'hut') return hutSolid(); const P = (room && terrain().pil[room.id]) || [], b = room && room.broke; return b && b.length ? P.filter(c => !b.includes(c[3])) : P; }
 const brokeN = room => (room.broke || []).length;
 const firesOf = room => ((ROOM_SHAPES[room.shape] || {}).fires || []).map(([x, y]) => [(room.fx ? A.w / MT - x : x) * MT, (room.fy ? A.h / MT - y : y) * MT]);
 

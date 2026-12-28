@@ -295,13 +295,13 @@ const SERIF_FONT = '"Noto Serif TC", "Songti TC", serif';   // 角色名、牌�
 // ---------- 畫一幀 ----------
 function renderFight(dt) {
   const main = R.ctx, me = playerBySlot(Net.mySlot);
-  PXC.frame(); for (const q of [Fx, PFX, Feel, FinUI, FinFx, DuoFx, TriFx, RmbFx, PopFx, SoulFx, UniteFx, EliteFx, TombFx, Notice]) safe(null, () => q.update(dt));
+  PXC.frame(); for (const q of [Fx, PFX, Feel, FinUI, FinFx, DuoFx, TriFx, RmbFx, PopFx, SoulFx, UniteFx, EliteFx, TombFx, Notice, HutArt]) safe(null, () => q.update(dt));
   const pxs = R.pxs(), PX = CFG.VIEW.worldPx;
   R.Z = pxs * CFG.VIEW.worldPx;   // 鏡頭：至少看到 res／worldPx（1200×750）的範圍
   const T = CFG.VIEW.tilt, vw = R.w / R.Z, vh = R.h / (R.Z * T), fx = me ? me.x : A.w / 2, fy = me ? me.y : A.h / 2;
   // 鏡頭一直跟著人；人放在扣掉下面 HUD 之後的正中間
   const mine = myRoom(), hud = HUD_H() / (R.Z * T), goal = { x: fx, y: fy + hud / 2 };
-  if (Run.hut) { const B = HUT.box, fit = (v, a, b, w) => (b - a <= w ? (a + b) / 2 : clamp(v, a + w / 2, b - w / 2)); goal.x = fit(goal.x, B[0], B[2], vw); goal.y = fit(goal.y, B[1], B[3] + hud, vh); }   // 小屋：看得到整間就不動，放不下才跟著人、不露出外面
+  if (Run.hut) { const B = HUT.box, fit = (v, a, b, w) => (b - a <= w ? (a + b) / 2 : clamp(v, a + w / 2, b - w / 2)); goal.x = fit(goal.x, B[0], B[2], vw); goal.y = fit(fy, B[1], B[3], vh); }   // 小屋：看得到整間就不動，放不下才跟著人、不露出外面
   if (!R.cam || Math.hypot(R.cam.x - goal.x, R.cam.y - goal.y) > 1500) R.cam = goal;   // 傳送、換層：直接過去
   else { const k = 1 - Math.exp(-9 * dt); R.cam = { x: R.cam.x + (goal.x - R.cam.x) * k, y: R.cam.y + (goal.y - R.cam.y) * k }; }
   const sh = Fx.shake, push = Feel.push || { x: 0, y: 0 }, kick = FinFx.kickAt(), sx = rand(-sh, sh) + push.x * pxs + kick.x, sy = rand(-sh, sh) + push.y * pxs + kick.y;
@@ -332,7 +332,7 @@ function renderFight(dt) {
   for (const r of near) for (const i of r.broke || []) drawRubble(ctx, terrain().obs[r.id][i]);
   drawMarks(ctx, fightOn, dt);
   drawStanding(ctx, near, fightOn, me, dt);
-  drawFx(ctx); safe(ctx, () => SoulFx.draw(ctx));
+  drawFx(ctx); safe(ctx, () => SoulFx.draw(ctx)); if (Run.hut) safe(ctx, () => HutArt.light(ctx));
   ctx.restore();
   }
   const ctx = main;
@@ -343,7 +343,7 @@ function renderFight(dt) {
   ctx.save(); toWorld(ctx);
   for (const f of R.over) safe(ctx, () => f(ctx));
   if (me) deckOf(me.slot).forEach(cardArtImage);   // 先載好整排的牌圖，換到下一張時不會空一格
-  if (me && !me.down) safe(ctx, () => { ctx.save(); upright(ctx, me.x, me.y); drawNextCards(ctx, me); ctx.restore(); });
+  if (me && !me.down && (!Run.hut || HutUI.near && HutUI.near.k === 'dummy')) safe(ctx, () => { ctx.save(); upright(ctx, me.x, me.y); drawNextCards(ctx, me); ctx.restore(); });
   if (fightOn) for (const e of W.enemies.concat(W.boss && W.boss.hp > 0 ? [W.boss] : [])) safe(ctx, () => { const v = viewPos(e); ctx.save(); upright(ctx, v.x, v.y); drawEnemyStatus(ctx, e); ctx.restore(); });
   for (const d of W.dummies) if (near.some(r => r.id === d.room)) safe(ctx, () => { const v = R.ease.get('e' + d.id) || d; ctx.save(); upright(ctx, v.x, v.y); drawEnemyStatus(ctx, d); if (!Run.train) drawDpsPlate(ctx, d, v, me); ctx.restore(); });
   safe(ctx, () => GapFx.draw(ctx));
@@ -351,7 +351,7 @@ function renderFight(dt) {
   if (fightOn) safe(ctx, () => Notice.drawSelf(ctx, me));
   for (const f of [() => DuoFx.draw(ctx, false), () => FinUI.drawNames(ctx), () => UniteFx.shrink(), () => drawNums(ctx), () => UniteFx.num(ctx), () => SoulFx.drawNum(ctx), () => Notice.drawWords(ctx)]) safe(ctx, f);
   ctx.restore();
-  safe(ctx, () => drawHud(ctx, me));
+  if (!Run.hut) safe(ctx, () => drawHud(ctx, me));   // 小屋沒有血條、牌、小地圖
 }
 
 // 房間在不在鏡頭裡（多留一段，走道和牆也算）
@@ -361,6 +361,7 @@ function roomVisible(r, vw, vh) {
 }
 const secretHidden = r => r.kind === 'secret' && !Run.rooms.some(x => x.hidden && x.doors[x.hidden] === r.id && x.revealed);
 function drawRoomGround(ctx, room, me) {
+  if (Run.hut) return HutArt.ground(ctx);
   drawGround(ctx, room);
   drawCandles(ctx, room);
   drawRoom(ctx, room, me);
@@ -372,7 +373,6 @@ function drawMarks(ctx, fightOn, dt) {
   for (const q of Fx.waves) safe(ctx, () => drawWave(ctx, q));
   for (const q of Fx.spills) safe(ctx, () => drawSpill(ctx, q));
   for (const f of [() => TriFx.draw(ctx, true), () => UniteFx.draw(ctx, true), () => RmbFx.draw(ctx, true), () => PopFx.draw(ctx, true), () => EliteFx.draw(ctx), () => TombFx.draw(ctx), () => TombView.draw(ctx)]) safe(ctx, f);   // 大片的光：在紅圈下面
-  if (Run.hut) safe(ctx, () => HutUI.draw(ctx));
   if (Run.train) for (const d of W.dummies) drawDummyTele(ctx, d);
   if (fightOn) {
     for (const c of W.tele) safe(ctx, () => drawTele(ctx, c));
@@ -411,6 +411,7 @@ function drawStanding(ctx, near, fightOn, me, dt) {
   for (const r of near) fenceItems(ctx, r, stand);
   for (const s of W.stones || []) if (s.t >= 0) stand.push([s.y, () => (s.slot ? drawStone(ctx, s) : TombView.stele(ctx, s))]);
   TombView.stand(ctx, stand, fightOn);
+  if (Run.hut) HutArt.stand(ctx, stand);
   stand.sort((a, b) => a[0] - b[0]);
   for (const [, f] of stand) safe(ctx, f);
   safe(ctx, () => drawOccluded(ctx, near));
@@ -1181,7 +1182,7 @@ function drawPlayer(ctx, p, mine, dt) {
   Dash.draw(ctx, p, e, mine, dt || 0);
   ctx.save(); upright(ctx, e.x, e.y);
   if (p.str > 0) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, e.x, e.y, '#ff5a5a', 20, 0.35 + 0.1 * Math.sin(W.t * 8)); ctx.globalCompositeOperation = 'source-over'; }
-  ctx.globalAlpha = p.inv > 0 && Math.sin(W.t * 60) > 0 ? 0.45 : 1;
+  ctx.globalAlpha = p.inv > 0 && !Run.hut && Math.sin(W.t * 60) > 0 ? 0.45 : 1;
   const lift = p.act && p.act.kind === 'leap' ? Math.sin(Math.PI * clamp(p.act.t / p.act.dur, 0, 1)) * 40 : FinFx.liftOf(p, anim);   // 跳劈：整個人跳起來
   const pr = prepOf(p, mine), hk = holdK(pr);   // 集氣多少：白邊跟著亮，滿了閃
   drawOutlined(ctx, 'p' + p.slot, { x: e.x, y: e.y - lift }, HERO_BOX, g => drawHero(g, p, e.x, e.y - lift, mine, anim), hk >= 1 ? 0.7 + 0.3 * Math.sin(W.t * 30) : hk);   // 只有角色本體描邊（刀光、腳下的圈不描）

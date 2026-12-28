@@ -1,6 +1,6 @@
 // DECKSTRIKE · hut_ui.js：小屋的畫面和按鍵（規則 hut.js、存檔 save.js）
 //   走近東西：下面一塊寫名字、說明、按什麼（info 表）；E 用（變強：按一下買、按住 1 秒退）；銅鏡打開選角畫面（ui.js 的 #lobby）
-//   東西的樣子先用方塊代替（draw），等設計稿
+//   東西的樣子在 hut_art.js；說明框：靠北牆的放在自己腳下（不擋東西），其他的放在東西和自己的頭上面
 'use strict';
 
 // 每一難度多了什麼（門口寫的）
@@ -10,35 +10,36 @@ const GRADE_TEXT = [
 ];
 // 沒解鎖的怎麼解鎖
 const unlockHow = id => (id === 'joint' ? '打完一局多人（輸贏都算）' : id === 'light' ? '通關一次' : `${CHARS[CHAR_IDS.find(c => CHAR_META[c].relic === id)].name}練到 ${META.at.unlock} 級`);
-const UP_TEXT = { hp: ['火爐', '血量', () => `每級血 +${pctT(META.up.hp.per)}`], dmg: ['磨刀石', '傷害', () => `每級傷害 +${pctT(META.up.dmg.per)}`], pot: ['水瓶架', '紅水瓶', () => `開局 ${CFG.RUN.potion.start} → ${CFG.RUN.potion.start + 1} 瓶，最多帶 ${CFG.RUN.potion.max + 1} 瓶`] };
+const UP_TEXT = { hp: ['火爐', n => `最大血 +${pctT(META.up.hp.per * n)}`, n => `+${pctT(META.up.hp.per * n)}`], dmg: ['磨刀石', n => `傷害 +${pctT(META.up.dmg.per * n)}`, n => `+${pctT(META.up.dmg.per * n)}`], pot: ['水瓶架', n => `開局 ${CFG.RUN.potion.start + n} 瓶${n ? `，最多帶 ${CFG.RUN.potion.max + n} 瓶` : ''}`, n => `${CFG.RUN.potion.start + n} 瓶`] };   // 名字、現在、下一級
+const HUT_TIP = { wall: ['gate', 'lever', 'hp', 'book', 'relic'], up: { dmg: 62, pot: 76, dummy: 62, mirror: 80 }, head: 58 };   // 靠牆的；東西、人頭上幾格
 const HOLD = { tap: 0.4, sell: 1 };   // 按 E 多快放開算「按一下」、按住幾秒退一級
 
 const HutUI = {
   on: false,      // 選角畫面開著
   hold: null,     // 按著 E：{ k 哪一種變強, t 什麼時候按下, done 退過了 }
   say: null,      // 剛做了什麼：{ s, t }
-  // ---------- 走近看到什麼：{ name, lines: [說明…], key: [[鍵, 做什麼]…] } ----------
+  near: null,     // 現在站在哪樣東西旁邊（hut_art.js 也看：架上亮哪一格）
+  // ---------- 走近看到什麼：{ name, lv 名字後面的小字, pips [幾級, 上限], dim 名字暗的, lines: [說明；{ s, sub 前面的小字, small }…], next 變強後, key: [[鍵, 做什麼]…]（鍵空的＝只有灰字） } ----------
   info: {
     gate() {
-      const H = Run.hut, n = W.players.filter(p => !p.gone).length, L = []; for (let i = 1; i <= H.grade; i++) if (!(i === 1 && H.grade >= 5)) L.push(GRADE_TEXT[i]);
-      return { name: H.grade ? `大門・難度 ${H.grade}` : '大門', lines: [n > 1 ? `站在門口的 ${hutReady().length}／${n} 人，到齊就往下走` : '站著就往下走', ...L] };
+      const H = Run.hut, n = W.players.filter(p => !p.gone).length;
+      return { name: '往下走', lines: [n > 1 ? `全隊站到門口就出發：${hutReady().length}／${n} 人` : H.grade ? '' : '站到門口就出發', H.grade ? `難度 ${H.grade}：${GRADE_TEXT[H.grade]}` : ''] };
     },
     lever() {
-      const H = Run.hut; if (!H.top) return { name: '拉桿', lines: ['通關一次，就可以選更難的'] };
-      return { name: `拉桿・難度 ${H.grade}`, lines: [H.grade ? GRADE_TEXT[H.grade] : '普通', `魂 ×${1 + META.soulGrade * H.grade}`], key: Net.isClient() ? [['', '房主才能拉']] : [['E', `換難度（最高 ${H.top}）`]] };
+      const H = Run.hut; if (!H.top) return { name: '拉桿', lines: ['通關一次才拉得動'] };
+      return { name: H.grade ? `難度 ${H.grade}` : '普通難度', lines: [H.grade ? GRADE_TEXT[H.grade] : '照平常', H.grade ? { small: `魂 +${pctT(META.soulGrade * H.grade)}` } : ''], key: Net.isClient() ? [['', '房主才拉得動']] : [['E', H.grade < H.top ? '再解開一條' : '全部鎖回去']] };
     },
-    mirror: () => ({ name: '銅鏡', lines: [`現在是${CHARS[Lobby.myChar].name}，${Save.lv(Lobby.myChar)} 級`], key: [['E', '換角色']] }),
-    dummy: () => ({ name: '木樁', lines: ['直接打就好，打不壞'], key: Net.active() ? [['', '訓練場只有單人能進']] : [['E', '進訓練場：換角色、隨便換牌']] }),
-    book: () => ({ name: '書架', lines: ['每個角色的招式、所有遺物'], key: [['E', '打開圖鑑']] }),
+    mirror() { const ch = Lobby.myChar, lv = Save.lv(ch), nx = metaRows(ch).find(r => r[0] > lv); return { name: CHARS[ch].name, lv: `${lv} 級`, lines: [nx ? { sub: '下一級', s: nx[0] === META.at.unlock ? `解鎖遺物：${nx[2]}` : nx[2] } : ''], key: [['E', '換角色']] }; },
+    dummy: () => ({ name: '木樁', lines: ['直接打打看'], key: Net.active() ? [['', '訓練場只有單人能進']] : [['E', '進訓練場']] }),
+    book: () => ({ name: '書架', lines: [], key: [['E', '翻圖鑑']] }),
     relic({ id }) {
-      const T = RELICS[id], own = Save.has(id), ch = Lobby.myChar, mine = (Save.d.pick[ch] || {}).relic === id; if (!own) return { name: '還沒解鎖', lines: [unlockHow(id)] };
-      const key = mine ? [['E', '放回架上']] : T.king ? [['', '有代價的不能帶進去，打倒王才拿得到']] : Save.canCarry(ch, id) ? [['E', '帶著開始']] : [['', `${CHARS[ch].name} ${META.at.relic} 級以後可以帶一個開始`]];
-      return { name: T.name, lines: [T.text(), ...(T.cost ? [`代價：${T.cost()}`] : [])], key };
+      const T = RELICS[id], ch = Lobby.myChar, mine = (Save.d.pick[ch] || {}).relic === id; if (!Save.has(id)) return { name: '還沒解鎖', dim: 1, lines: [unlockHow(id)] };
+      return { name: T.name, lines: [T.text(), T.cost ? { small: `代價：${T.cost()}` } : ''], key: mine ? [['E', '放回去']] : T.king ? [['', '有代價的不能帶']] : Save.canCarry(ch, id) ? [['E', '帶著出門']] : [['', `${CHARS[ch].name} ${META.at.relic} 級才能帶一個`]] };
     },
   },
   up(k) {
-    const U = UP_TEXT[k], n = Save.d.up[k], max = META.up[k].max, left = Save.left();
-    return { name: `${U[0]}・${U[1]} ${n}／${max} 級`, lines: [U[2](), `你有 ${left} 魂`], key: [...(n >= max ? [['', '升到頂了']] : left < META.cost ? [['', `還差 ${META.cost - left} 魂`]] : [['E', `花 ${META.cost} 魂升一級`]]), ...(n ? [['按住 E', '退一級，還你魂']] : [])] };
+    const [name, now, next] = UP_TEXT[k], n = Save.d.up[k], max = META.up[k].max, left = Save.left(), full = n >= max;
+    return { name, pips: [n, max], lines: n || k === 'pot' ? [now(n)] : [], next: full ? '' : n || k === 'pot' ? next(n + 1) : now(n + 1), key: [full ? ['', '滿了'] : left < META.cost ? ['', `還差 ${META.cost - left} 魂`] : ['E', { soul: META.cost }], ...(n ? [['按住 E', '退掉一級']] : [])] };
   },
   about(t) { return UP_TEXT[t.k] ? this.up(t.k) : this.info[t.k](t); },
   // ---------- 按 E ----------
@@ -61,39 +62,40 @@ const HutUI = {
   sync() {
     const on = !!Run.hut && App.screen === 'fight' && W.mode === 'fight', me = on && playerBySlot(Net.mySlot);
     $('hutBar').style.display = on ? '' : 'none'; if (!on && this.on) this.close();
-    const t = me && !this.on && !GameMenu.on && !Codex.on ? hutNear(me) : null, use = on && Input.take('useQ');
+    const t = this.near = me && !this.on && !GameMenu.on && !Codex.on ? hutNear(me) : null, use = on && Input.take('useQ');
     if (t && use) this.use(t); if (me) this.holding(t);
-    const h = t ? this.html(this.about(t)) : ''; if (h !== this.last) { this.last = h; $('hutTip').innerHTML = h; $('hutTip').style.display = h ? '' : 'none'; }
+    const d = $('hutTip'), h = t ? this.html(this.about(t)) : ''; if (h !== this.last) { this.last = h; d.innerHTML = h; d.style.display = h ? '' : 'none'; }
+    if (h) this.place(d, t, me); d.style.setProperty('--go', t && t.k === 'gate' && W.hutT > 0 ? clamp(W.hutT / hutWait(), 0, 1) : 0);   // 到齊了：說明框底邊跑一條
+    const n = on ? Save.left() : 0, sl = on && !this.on && Save.d.souls ? `${PIX_SOUL}${n}<small>魂</small>` : ''; if (sl !== this.lastSoul) { this.lastSoul = sl; $('hutSoul').innerHTML = sl; }
+    const hint = on && !Save.d.souls && !t && !this.on ? '<span>走到大門，往下走</span>' : ''; if (hint !== this.lastHint) { this.lastHint = hint; $('hutHint').innerHTML = hint; }   // 第一次玩才有
   },
-  html: q => `<b>${esc(q.name)}</b>${q.lines.map(x => `<p>${esc(x)}</p>`).join('')}${(q.key || []).map(([k, s]) => `<div class="hk${k ? '' : ' no'}">${k ? `<span class="key">${k}</span>` : ''}${esc(s)}</div>`).join('')}`,
+  place(d, t, me) {
+    const wall = HUT_TIP.wall.includes(t.k), k = R.pxs(), q = wall ? me : inRoom(Run.rooms[0], t.x, t.y), s = R.toScreen(q.x, q.y), m = R.toScreen(me.x, me.y), w = d.offsetWidth;
+    const top = wall ? s.y + 9 * k : Math.min(s.y - (HUT_TIP.up[t.k] || HUT_TIP.head) * k, Math.abs(m.x - s.x) < 90 * k ? m.y - HUT_TIP.head * k : 1e9) - d.offsetHeight;
+    d.style.left = `${Math.round(clamp(s.x - w / 2, 16, innerWidth - w - 16))}px`; d.style.top = `${Math.round(Math.max(16, top))}px`;
+  },
+  html(q) {
+    const L = q.lines.filter(Boolean).map(x => (typeof x === 'string' ? esc(x) : x.small ? `<small>${esc(x.small)}</small>` : `<small>${x.sub}</small> ${esc(x.s)}`)), up = q.next ? `${L.length ? '<u></u>' : ''}<em>${q.next}</em>` : '';
+    return `<b${q.dim ? ' class="dk"' : ''}>${esc(q.name)}${q.lv ? `<span class="lvn">${q.lv}</span>` : ''}${q.pips ? `<span class="pips">${Array.from({ length: q.pips[1] }, (_, i) => `<i class="${i < q.pips[0] ? 'on' : ''}"></i>`).join('')}</span>` : ''}</b>${L.length || up ? `<p>${L.join('<br>')}${up}</p>` : ''}${q.key ? `<div>${q.key.map(([k, x]) => (k ? `<span class="nk"><kbd>${k}</kbd>${x.soul ? `${PIX_SOUL}${x.soul} 魂` : esc(x)}</span>` : `<span class="mx">${esc(x)}</span>`)).join('')}</div>` : ''}`;
+  },
   // ---------- 銅鏡：選角畫面 ----------
-  open() { this.on = true; Input.clear(); Input.keys = {}; Input.lmb = false; UI.show('lobby'); UI.renderChars(); },
+  open() { this.on = true; this.pick = Lobby.myChar; Input.clear(); Input.keys = {}; Input.lmb = false; UI.show('lobby'); UI.renderChars(); },
   close() { this.on = false; UI.show('none'); Input.clear(); },
-  be(ch) { Lobby.myChar = ch; Lobby.sendMine(); if (this.on) UI.renderChars(); },   // 當場換人
-  start2(on) { if (Save.start2(Lobby.myChar, on)) { Lobby.sendMine(); UI.renderChars(); } },
-  // 上面一行：房號（可以複製）、連線狀態、幾魂
+  look(ch) { this.pick = ch; UI.renderChars(); },   // 先看看，按「換成…」才換
+  take() { const ch = this.pick; this.close(); this.be(ch); },
+  be(ch) { if (ch !== Lobby.myChar) { Lobby.myChar = ch; Lobby.sendMine(); } },   // 當場換人（測試也用這個）
+  start2(on) { if (Save.start2(this.pick, on)) { if (this.pick === Lobby.myChar) Lobby.sendMine(); UI.renderChars(); } },
+  // 剛打完回來：這局的魂飄進火爐、新解鎖的遺物亮一下（一局只演一次）
+  home() { const R0 = Save.run; if (!R0 || !R0.end || R0.shown || !R0.got) return; R0.shown = 1; HutArt.home(R0.got, Save.relics().filter(id => !(R0.rel0 || []).includes(id))); },
+  // 右上：房號（可以複製）、連線狀態
   bar() {
     const copy = Net.code && Net.active() ? `<button class="copy" data-copy>${performance.now() < (this.copiedT || 0) ? '已複製' : '複製'}</button>` : '';
     $('roomCode').innerHTML = Net.role === 'host' ? `房號 <b>${Net.code || '…'}</b>` + copy : Net.role === 'client' ? `房間 <b>${Net.code}</b>` + copy : '';   // 單人不顯示房號
   },
   init() {
     addEventListener('keydown', e => { if (!this.on) return; e.stopImmediatePropagation(); if (e.key === 'Escape' || e.key.toLowerCase() === 'e' && !e.repeat) this.close(); }, true);
-    $('go').onclick = () => this.close();
+    $('go').onclick = () => this.take(); $('back').onclick = () => this.close();
     // 房號旁的「複製」：複製 4 碼，按鈕寫「已複製」1.2 秒
     $('roomCode').addEventListener('click', e => { if (!e.target.closest('[data-copy]') || !Net.code) return; copyText(Net.code, () => { this.copiedT = performance.now() + 1200; this.bar(); setTimeout(() => this.bar(), 1250); }); });
-  },
-  // ---------- 畫（方塊代替） ----------
-  draw(ctx) {
-    const H = Run.hut, up = (H.look.up || {}), own = H.look.relics || [], G = 1 / CFG.VIEW.worldPx, me = playerBySlot(Net.mySlot), near = hutNear(me);
-    const at = (x, y) => inRoom(Run.rooms[0], x, y), block = (t, w, h, col, name) => {
-      const q = at(t.x, t.y); ctx.save(); upright(ctx, q.x, q.y); ctx.fillStyle = INK; ctx.fillRect(q.x - w / 2 - G * 2, q.y - h - G * 2, w + G * 4, h + G * 4); ctx.fillStyle = near && near.k === t.k && near.id === t.id ? '#d8a040' : col; ctx.fillRect(q.x - w / 2, q.y - h, w, h);
-      if (name) { ctx.font = `900 ${12 * G}px ${GAME_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#f3e6cc'; ctx.fillText(name, q.x, q.y - h / 2); } ctx.restore();
-    };
-    for (const t of hutThings()) {
-      if (t.k === 'gate') { const q = at(t.x, t.y), k = clamp((W.hutT || 0) / hutWait(), 0, 1); ctx.save(); ctx.strokeStyle = '#d8a040'; ctx.lineWidth = 3 * G; ctx.globalAlpha = 0.6; ctx.beginPath(); ctx.arc(q.x, q.y, t.r, 0, 7); ctx.stroke(); if (k) { ctx.globalAlpha = 1; ctx.lineWidth = 6 * G; ctx.beginPath(); ctx.arc(q.x, q.y, t.r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.stroke(); } ctx.restore(); block({ ...t, y: t.y - 40 }, 120, 60, '#5a4430', `大門 ${H.grade || ''}`); }
-      else if (t.k === 'relic') block(t, 26, 26, own.includes(t.id) || !RELICS[t.id].lock ? RELICS[t.id].col : '#16100c');
-      else if (UP_TEXT[t.k]) block(t, 70, 40 + 14 * (up[t.k] || 0), '#4a3e32', `${UP_TEXT[t.k][0]} ${up[t.k] || 0}`);
-      else if (t.k !== 'dummy') block(t, t.k === 'lever' ? 26 : 60, 50, '#4a3e32', { mirror: '銅鏡', book: '書架' }[t.k]);
-    }
   },
 };

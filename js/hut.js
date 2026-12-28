@@ -3,19 +3,35 @@
 //   變強、換角色、帶遺物改的是自己電腦的存檔（save.js），改完重新報給房主（Lobby.sendMine）→ 房主 hutSync(名單) → 送給全隊各自 hutSync
 'use strict';
 
-// 東西在哪（房間座標）、r 站多近才算
+// 東西在哪（房間座標；樣子在 hut_art.js）、r 站多近才算。o＝北牆牆腳正中間
 const HUT = {
-  box: [200, -90, 1400, 920],   // 鏡頭最多看到哪：牆的外緣，上面多留一段給左上的血條
-  spawn: [800, 480], gate: { x: 800, y: 210, r: 95 },
+  o: [800, 240], box: [270, 20, 1330, 730],   // 鏡頭最多看到哪：牆的外緣
+  spawn: [800, 490], gate: { x: 800, y: 240, r: 95 },
   things: [
-    { k: 'gate', x: 800, y: 210, r: 95 }, { k: 'lever', x: 950, y: 210, r: 55 }, { k: 'mirror', x: 1290, y: 390, r: 75 },
-    { k: 'hp', x: 310, y: 390, r: 70 }, { k: 'dmg', x: 310, y: 540, r: 70 }, { k: 'pot', x: 310, y: 690, r: 70 },
-    { k: 'dummy', x: 1080, y: 580, r: 75 }, { k: 'book', x: 1290, y: 700, r: 75 },
+    { k: 'gate', x: 800, y: 240, r: 95 }, { k: 'lever', x: 915, y: 270, r: 50 }, { k: 'mirror', x: 1020, y: 473, r: 80 },
+    { k: 'hp', x: 532, y: 240, r: 90 }, { k: 'dmg', x: 380, y: 420, r: 75 }, { k: 'pot', x: 347, y: 583, r: 75 },
+    { k: 'dummy', x: 1215, y: 567, r: 80 }, { k: 'book', x: 367, y: 240, r: 75 },
   ],
-  shelf: { y: 205, r: 60, x: i => (i < 9 ? 280 + i * 44 : 1010 + (i - 9) * 38) },   // 遺物架：大門左右各 9 格
+  shelf: { cx: 252, r: 48, x: i => 1034 + (i % 6) * 32.5, y: i => 324 - Math.floor(i / 6) * 32 },   // 遺物架 3 排 6 格（cx：架子中間離大門幾格）：左右走換哪一格，貼著架子是最下面那排、退後一步是上面那排
+  stage: [5, 24],   // 屋子變亮變滿：變強幾級＋各角色練了幾級加起來到多少
+  // 擺設：from 第幾階段開始有
+  decor: [
+    { k: 'bed', x: 532, y: 657 }, { k: 'coffin', x: 1020, y: 667 },
+    { k: 'barrel', x: 442, y: 297, from: 1 }, { k: 'lamp', x: 1258, y: 370, from: 1 }, { k: 'table', x: 612, y: 463, from: 1 }, { k: 'stool', x: 553, y: 483, from: 1 }, { k: 'crate', x: 305, y: 687, from: 1 },
+    { k: 'stand', x: 737, y: 333, from: 1 }, { k: 'stand', x: 863, y: 333, from: 1 },
+    { k: 'stand', x: 737, y: 447, from: 2 }, { k: 'stand', x: 863, y: 447, from: 2 }, { k: 'stand', x: 737, y: 560, from: 2 }, { k: 'stand', x: 863, y: 560, from: 2 },
+    { k: 'stool', x: 672, y: 487, from: 2 }, { k: 'lamp', x: 442, y: 677, from: 2 }, { k: 'barrel', x: 305, y: 390, from: 2 }, { k: 'crate', x: 1295, y: 677, from: 2 }, { k: 'barrel', x: 1262, y: 690, from: 2 },
+  ],
+  // 擋路：左右各多寬、圓多大（沿底邊排一排圓）。紅毯（x 757～843）從出生點到大門一路不能有東西
+  solid: { bed: [56, 12], coffin: [48, 12], table: [36, 10], stool: [10, 9], barrel: [14, 14], crate: [16, 13], lamp: [7, 7], stand: [7, 7], dmg: [44, 11], pot: [26, 11], mirror: [26, 10], lever: [11, 11] },
 };
+// 第幾階段（房主的）：0 又暗又空、1 補好了、2 整間亮
+const hutStage = () => { const L = (Run.hut || {}).look || {}, n = Object.values(L.up || {}).reduce((a, b) => a + b, 0) + (L.lv || 0); return HUT.stage.filter(x => n >= x).length; };
+const hutDecor = () => { const st = hutStage(); return HUT.decor.filter(d => (d.from || 0) <= st); };
+// 擋路的圓（世界座標，跟障礙物同一種）
+const hutSolid = () => [...HUT.things, ...hutDecor()].filter(t => HUT.solid[t.k]).flatMap((t, i) => { const [w, r] = HUT.solid[t.k], n = Math.max(1, Math.ceil((w - r) / r) + 1), q = inRoom(Run.rooms[0], t.x, t.y - r * 0.7); return Array.from({ length: n }, (_, k) => [q.x + (n > 1 ? -(w - r) + 2 * (w - r) * k / (n - 1) : 0), q.y, r, i]); });
 const HUT_ROOM = () => ({ id: 0, gx: 0, gy: 0, kind: 'hut', shape: 'hut', fx: 0, fy: 0, seed: 7, depth: 0, doors: {}, used: {}, cleared: 1, seen: 1, known: 1 });
-const hutThings = () => [...HUT.things, ...RELIC_IDS.map((id, i) => ({ k: 'relic', id, x: HUT.shelf.x(i), y: HUT.shelf.y, r: HUT.shelf.r }))];
+const hutThings = () => [...HUT.things, ...RELIC_IDS.map((id, i) => ({ k: 'relic', id, x: HUT.shelf.x(i), y: HUT.shelf.y(i), r: HUT.shelf.r }))];
 // 站在哪樣東西旁邊：最近的那個；沒有 null
 function hutNear(p) {
   if (!Run.hut || !p) return null; let best = null, bd = 1e9;
@@ -32,7 +48,7 @@ function hutRoom(roster, look) {
   const d = makeDummy(Run.rooms[0]), t = HUT.things.find(x => x.k === 'dummy'), q = inRoom(Run.rooms[0], t.x, t.y); W.dummies = [Object.assign(d, { x: q.x, y: q.y, hx: q.x, hy: q.y })];
 }
 // door：中途加入的站門邊
-function hutPlace(p, i, door) { const n = W.players.length, q = inRoom(Run.rooms[0], HUT.spawn[0] + (i - (n - 1) / 2) * 60, door ? HUT.gate.y + 150 : HUT.spawn[1]); p.x = q.x; p.y = q.y; p.aim = -Math.PI / 2; }
+function hutPlace(p, i, door) { const n = W.players.length, q = inRoom(Run.rooms[0], HUT.spawn[0] + (i - (n - 1) / 2) * 24, door ? HUT.gate.y + 130 : HUT.spawn[1]); p.x = q.x; p.y = q.y; p.aim = -Math.PI / 2; }
 // 開局的牌（木樁打得到的就是進去會有的）：基本牌、第二種開局、帶的遺物
 function hutDeck(slot) {
   const m = metaOf(slot); Run.offers[slot] = []; Run.ups[slot] = []; Run.relics[slot] = []; Run.rows[slot] = startRows(Run.chars[slot]);

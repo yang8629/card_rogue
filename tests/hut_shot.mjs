@@ -12,7 +12,7 @@ const b = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args
 p.on('pageerror', e => errs.push(e.stack || String(e)));
 await p.setViewport({ width: 1440, height: 900 }); await p.goto(pathToFileURL(path.join(here, '..', 'index.html')).href); await wait(500);
 const shot = n => p.screenshot({ path: path.join(OUT, `hut_${n}.png`) }), ev = (f, ...a) => p.evaluate(f, ...a), tip = () => ev(() => document.getElementById('hutTip').innerText.replace(/\s+/g, ' '));
-const stand = (k, id) => ev((k, id) => { const t = hutThings().find(t => t.k === k && (!id || t.id === id)), q = inRoom(Run.rooms[0], t.x, t.y + 30), me = playerBySlot(1); me.x = q.x; me.y = q.y; }, k, id).then(() => wait(120));
+const stand = (k, id) => ev((k, id) => { const t = hutThings().find(t => t.k === k && (!id || t.id === id)), q = inRoom(Run.rooms[0], t.x, t.y + (k === 'relic' ? 0 : 30)), me = playerBySlot(1); me.x = q.x; me.y = q.y; }, k, id).then(() => wait(120));
 await p.click('#title'); await wait(100); const t0 = Date.now(); await p.click('#solo'); await wait(400);
 check(await ev(() => App.screen === 'fight' && !!Run.hut && W.players.length === 1 && !RoomUI.on), '按「開始」直接站在小屋'); await shot('一出來');
 // 第一次玩：直接往上走進大門，多久開始打
@@ -29,8 +29,9 @@ await stand('lever'); await e(); check((await tip()).includes('難度 1'), '拉�
 await stand('relic', 'thick'); check(/葬劍士練到 3 級|厚葬/.test(await tip()), '遺物架：' + await tip()); await stand('relic', 'seal'); check((await tip()).includes('祕術師練到 3 級'), '沒解鎖的寫怎麼解鎖：' + await tip()); await shot('遺物架');
 await stand('relic', 'coffin'); await e(); check(await ev(() => Run.relics[1][0] === 'coffin' && playerBySlot(1).maxhp === CHARS.blade.hp + 25), '帶著厚棺'); await e(); check(await ev(() => !Run.relics[1].length), '再按放回去');
 await stand('mirror'); await e(); check(await ev(() => HutUI.on && document.getElementById('lobby').classList.contains('on')), '銅鏡打開選角畫面'); await shot('選角');
-await p.click('[data-s2="1"]'); await wait(150); check(await ev(() => Run.decks[1].length === 3), '切第二種開局：馬上有那兩張'); await shot('選角_第二種'); await p.click('[data-char="great"]'); await wait(150); await p.keyboard.press('Escape'); await wait(200);
-check(await ev(() => !HutUI.on && !GameMenu.on && App.screen === 'fight' && playerBySlot(1).char === 'great'), '選葬劍士、Esc 關掉：當場變成葬劍士');
+await p.click('[data-s2="1"]'); await wait(150); check(await ev(() => Run.decks[1].length === 3), '切第二種開局：馬上有那兩張'); await shot('選角_第二種'); await p.click('[data-char="guard"]'); await wait(100); await p.keyboard.press('Escape'); await wait(200); check(await ev(() => !HutUI.on && !GameMenu.on && playerBySlot(1).char === 'blade'), '看了守墓騎士、Esc 關掉：沒有換');
+await stand('mirror'); await e(); await p.click('[data-char="great"]'); await wait(150); await shot('換成葬劍士'); await p.click('#go'); await wait(200);
+check(await ev(() => !HutUI.on && !GameMenu.on && App.screen === 'fight' && playerBySlot(1).char === 'great'), '按「換成葬劍士」：當場變成葬劍士');
 await stand('book'); await e(); check(await ev(() => Codex.on), '書架打開圖鑑'); await p.keyboard.press('Escape'); await wait(150);
 await stand('dummy'); await shot('木樁'); await e(); await wait(300); check(await ev(() => !!Run.train && playerBySlot(1).char === 'great'), '木樁進訓練場，還是葬劍士'); await p.keyboard.press('Escape'); await wait(150); await p.click('[data-go="hut"]'); await wait(300); check(await ev(() => !!Run.hut && !Run.train), '訓練場離開回小屋');
 await p.keyboard.press('Tab'); await p.keyboard.press('m'); await wait(150); check(await ev(() => !RoomUI.on), '小屋裡 Tab、M 不會打開牌組和地圖');

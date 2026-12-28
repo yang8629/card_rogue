@@ -14,11 +14,11 @@ const App = {
   toHut() {
     if (!Net.active()) Lobby.list = [];
     Run.hut = null; Lobby.sendMine(); const r = Lobby.roster(), look = Save.look();
-    Net.sendHut(r, look); this.enter(() => hutStart(r, look)); HutUI.bar(); Run.changed();
+    Net.sendHut(r, look); this.enter(() => hutStart(r, look)); HutUI.bar(); HutUI.home(); Run.changed();
   },
   onHut(roster, look, late) {
     if (this.screen === 'fight' && Run.hut) return hutSync(roster, look);
-    this.enter(() => { hutStart(roster, look); const i = W.players.findIndex(p => p.slot === Net.mySlot); if (late && i >= 0) hutPlace(W.players[i], i, 1); }); HutUI.bar();
+    this.enter(() => { hutStart(roster, look); const i = W.players.findIndex(p => p.slot === Net.mySlot); if (late && i >= 0) hutPlace(W.players[i], i, 1); }); HutUI.bar(); HutUI.home();
   },
   // 名單變了（房主、單人）：人在小屋就照新的名單改
   onLobby() { HutUI.bar(); if (!Net.isClient() && this.screen === 'fight' && Run.hut) { const r = Lobby.roster(), look = Save.look(); Net.sendHut(r, look, 1); hutSync(r, look); } },

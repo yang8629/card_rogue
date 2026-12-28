@@ -695,11 +695,23 @@
   /* 標題畫面：按鍵跟別處同一種（金色只留給選中和錢）*/
   .t-press .kc { padding: 2px 12px; font-size: 18px; color: #ece0d6; background: #2b231c; box-shadow: inset 0 0 0 1px #9f7f63; }
   .mcard { --s: calc(var(--cut) / 3); clip-path: polygon(0 var(--cut), var(--s) var(--cut), var(--s) calc(var(--s) * 2), calc(var(--s) * 2) calc(var(--s) * 2), calc(var(--s) * 2) var(--s), var(--cut) var(--s), var(--cut) 0, calc(100% - var(--cut)) 0, calc(100% - var(--cut)) var(--s), calc(100% - var(--s) * 2) var(--s), calc(100% - var(--s) * 2) calc(var(--s) * 2), calc(100% - var(--s)) calc(var(--s) * 2), calc(100% - var(--s)) var(--cut), 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--s)) calc(100% - var(--cut)), calc(100% - var(--s)) calc(100% - var(--s) * 2), calc(100% - var(--s) * 2) calc(100% - var(--s) * 2), calc(100% - var(--s) * 2) calc(100% - var(--s)), calc(100% - var(--cut)) calc(100% - var(--s)), calc(100% - var(--cut)) 100%, var(--cut) 100%, var(--cut) calc(100% - var(--s)), calc(var(--s) * 2) calc(100% - var(--s)), calc(var(--s) * 2) calc(100% - var(--s) * 2), var(--s) calc(100% - var(--s) * 2), var(--s) calc(100% - var(--cut)), 0 calc(100% - var(--cut))); }
-  /* 小屋（hut_ui.js；先用最簡單的樣子） */
+  /* 小屋（hut_ui.js）：右上房號、左上幾魂、第一次玩的提示、走近的說明框 */
   #hutBar { position: fixed; right: 5vw; top: 5vh; display: flex; gap: 14px; align-items: center; pointer-events: none; } #hutBar button { pointer-events: auto; }
-  #hutTip { position: fixed; left: 50%; bottom: 25vh; transform: translateX(-50%); min-width: 260px; max-width: 420px; padding: 12px 20px; text-align: center; pointer-events: none; background: #1c150fee; box-shadow: inset 0 0 0 2px #4a3e32, 0 0 0 1px #0a0705; } #hutTip > b { font: 900 20px/28px "Noto Serif TC", serif; color: #f3e6cc; } #hutTip p { margin: 4px 0 0; font-size: 15px; line-height: 1.5; color: #ece0d6; } #hutTip .hk { margin-top: 8px; font-size: 15px; font-weight: 700; color: #f3e6cc; } #hutTip .hk .key { margin-right: 8px; } #hutTip .hk.no { color: #9e9287; }
-  .cs-start.three .hand-row { grid-template-columns: repeat(3, 156px); zoom: 0.8; width: 480px; }   /* 第二種開局三張：縮小排一列 */
-  .cs-lv { display: flex; gap: 12px; align-items: baseline; font-size: 15px; color: #cbbeb3; } .cs-lv b { font: 900 18px "Noto Serif TC", serif; color: #f3e6cc; } .cs-sec .btn { padding: 2px 10px; font-size: 14px; --cut: 5px; } .cs-sec .btn.on { box-shadow: inset 0 0 0 2px var(--gold); }
+  #hutSoul { position: fixed; left: 5vw; top: 5vh; display: flex; align-items: center; gap: 8px; font-size: 22px; font-weight: 700; line-height: 36px; color: #f3e6cc; text-shadow: 0 0 4px #000, 0 2px 0 #0a0705; pointer-events: none; } #hutSoul .pix { width: 36px; height: 36px; } #hutSoul small { font-size: 15px; color: #cbbeb3; }
+  #hutHint { position: fixed; left: 0; right: 0; bottom: 4vh; text-align: center; font-size: 18px; font-weight: 700; line-height: 36px; color: #f3e6cc; pointer-events: none; } #hutHint span { padding: 8px 18px; background: #1c150fdd; box-shadow: 0 0 0 2px #4a3e32; }
+  #hutTip { position: fixed; width: max-content; max-width: 300px; box-sizing: border-box; padding: 9px 14px 10px; pointer-events: none; background: #1c150fee; box-shadow: inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c, 0 0 0 2px #0a0705; color: #ece0d6; font-size: 15px; font-weight: 500; line-height: 22px; }
+  #hutTip::after { content: ''; position: absolute; left: 2px; right: 2px; bottom: 2px; height: 3px; background: #ffd84d; transform: scaleX(var(--go, 0)); transform-origin: 0 50%; }
+  #hutTip b { display: flex; align-items: center; font: 900 18px/24px "Noto Serif TC", serif; color: #f3e6cc; } #hutTip b.dk { color: #9e9287; } #hutTip p { margin: 2px 0 0; } #hutTip small { font-size: 13px; color: #9e9287; } #hutTip em { font-style: normal; font-weight: 700; color: #ff8a3d; } #hutTip u { display: inline-block; width: 6px; height: 10px; margin: 0 7px; background: #9e9287; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+  #hutTip div { display: flex; gap: 14px; margin-top: 7px; } .nk { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; color: #f3e6cc; white-space: nowrap; } .nk kbd { padding: 0 7px; font: 700 13px/20px "Noto Sans TC", "PingFang TC", sans-serif; color: #ece0d6; background: #2b231c; box-shadow: inset 0 0 0 1px #9f7f63; } .nk .pix { width: 24px; height: 24px; margin: -4px -2px; } #hutTip .mx { font-size: 14px; color: #9e9287; } #hutTip .lvn { margin-left: 10px; font: 700 14px/24px "Noto Sans TC", "PingFang TC", sans-serif; color: #b8c0cc; }
+  .pips { display: inline-flex; gap: 5px; margin-left: 12px; } .pips i { width: 11px; height: 11px; transform: rotate(45deg); background: #16100c; box-shadow: inset 0 0 0 1px #6e5b4a; } .pips i.on { background: #ff8a3d; box-shadow: inset 0 0 0 1px #0a0705; }
+  /* 換角色：等級、下一級給什麼、帶著的遺物、第二種開局 */
+  #lobby .l-foot { justify-content: flex-end; } #lobby .l-foot .bar { display: flex; gap: 12px; align-items: center; }
+  .crow { position: relative; } .crow .clv, .crow .cnow { position: absolute; right: 12px; top: 13px; font-size: 14px; line-height: 20px; font-style: normal; font-weight: 700; color: #b8c0cc; } .crow .cnow { top: auto; bottom: 11px; color: #ffd84d; }
+  .cs-stage .slv { left: 90px; right: 90px; top: 126px; display: flex; align-items: center; gap: 12px; } .slv b { font-size: 16px; color: #e6e8ea; } .slv .gbar { flex: 1; height: 6px; } .slv span { font-size: 15px; color: #9e9287; }
+  .cs-stage .snx { left: 90px; right: 90px; top: 164px; z-index: 3; height: 64px; box-sizing: border-box; padding: 0 14px 0 8px; display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-content: center; background: linear-gradient(180deg, #31261d, #1c150f); box-shadow: inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c; } .snx .gi { grid-row: 1 / 3; width: 48px; height: 48px; } .snx .gi:has(.g2) { width: 116px; } .snx .gi .px { width: 36px; height: 36px; } .snx small { font-size: 15px; line-height: 19px; color: #9e9287; } .snx b { font: 900 18px/24px "Noto Serif TC", serif; color: #f3e6cc; white-space: nowrap; }
+  .cs-stage .srl { right: 6px; top: 470px; z-index: 4; width: 92px; display: flex; flex-direction: column; align-items: center; } .srl b { margin-top: 6px; font: 900 16px/20px "Noto Serif TC", serif; color: #f3e6cc; } .srl small { font-size: 15px; line-height: 19px; color: #9e9287; }
+  .cs-sec:has(.s2t) { align-items: center; } .s2t { display: flex; } .s2t button, .s2t button:hover { height: 30px; padding: 0 14px; font-size: 15px; font-weight: 700; letter-spacing: 0; color: #9e9287; background: #16100c; box-shadow: inset 0 0 0 1px #4a3e32; clip-path: none; filter: none; } .s2t button::before { display: none; } .s2t button.on { color: #f3e6cc; background: #31261d; box-shadow: inset 0 0 0 2px #ffd84d; }
+  .cs-info .cs-start.three .hand-row { width: 450px; grid-template-columns: repeat(3, 150px); }
   /* 場外成長：結算那一條、重抽、開局 4 選 1（meta_ui.js） */
   .gi { flex: none; width: 56px; height: 56px; display: grid; place-items: center; background: #16100c; box-shadow: inset 2px 2px 0 #0a0705, inset -1px -1px 0 #4a3e32; }
   .gi .pix { width: 36px; height: 36px; }
@@ -755,11 +767,11 @@
 </div></div>
 
 <div id="lobby" class="screen"><div class="stage">
-  <div class="l-head"><h2>選擇角色</h2></div>
+  <div class="l-head"><h2>換角色</h2></div>
   <div id="chars"></div>
-  <div class="l-foot"><div class="bar"><button id="go" class="btn main">選好了</button></div></div>
+  <div class="l-foot"><div class="bar"><button id="back" class="btn ghost">不換</button><button id="go" class="btn main">就用這個</button></div></div>
 </div></div>
-<div id="hutBar" style="display:none"><span id="roomCode"></span><span id="netStatus"></span></div><div id="hutTip" style="display:none"></div>
+<div id="hutBar" style="display:none"><span id="roomCode"></span><span id="netStatus"></span></div><div id="hutSoul"></div><div id="hutHint"></div><div id="hutTip" style="display:none"></div>
 </div></div>
 
 <div id="result" class="screen">
@@ -824,6 +836,7 @@
 <script src="js/worm_art.js"></script>
 <script src="js/finish_ui.js"></script>
 <script src="js/meta_ui.js"></script>
+<script src="js/hut_art.js"></script>
 <script src="js/hut_ui.js"></script>
 <script src="js/dash_fx.js"></script>
 <script src="js/finish_fx.js"></script>

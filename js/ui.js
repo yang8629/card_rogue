@@ -181,26 +181,30 @@ const UI = {
     $('menuMsg').textContent = msg || '';
   },
 
-  // 選角色：左邊名單（近戰、遠程各一欄，從 CHARS 長出來）、中間站台、右邊只放帶進戰鬥的東西
+  // 換角色（小屋的銅鏡）：左邊名單（近戰、遠程各一欄，從 CHARS 長出來）、中間站台（等級、下一級給什麼、帶著的遺物）、右邊只放帶進戰鬥的東西。HutUI.pick＝正在看哪個，按「換成…」才換
   renderChars() {
-    const c = CHARS[Lobby.myChar], maxHp = Math.max(...CHAR_IDS.map(charHp)), maxSp = Math.max(...CHAR_IDS.map(id => CHARS[id].speed));
+    const ch = HutUI.pick || Lobby.myChar, c = CHARS[ch], maxHp = Math.max(...CHAR_IDS.map(charHp)), maxSp = Math.max(...CHAR_IDS.map(id => CHARS[id].speed));
     const list = Object.keys(CHAR_GROUPS).map(g => `<div class="cs-grp"><span>${CHAR_GROUPS[g]}</span><div class="cs-rows">${CHAR_IDS.filter(id => CHARS[id].group === g).map(id =>
-      `<div class="crow${id === Lobby.myChar ? ' on' : ''}" data-char="${id}"><canvas data-portrait="${id}" data-bust="1"></canvas><b>${CHARS[id].name}</b><span>${esc(CHARS[id].brief)}</span></div>`).join('')}</div></div>`).join('');
+      `<div class="crow${id === ch ? ' on' : ''}" data-char="${id}"><canvas data-portrait="${id}" data-bust="1"></canvas><b>${CHARS[id].name}</b><span>${esc(CHARS[id].brief)}</span><i class="clv">${Save.lv(id)} 級</i>${id === Lobby.myChar ? '<em class="cnow">現在</em>' : ''}</div>`).join('')}</div></div>`).join('');
     const stat = (n, v, max, col) => `<div class="stat"><span>${n}</span><i style="--v:${Math.round(v / max * 100)}%;--c:${col}"></i><b>${v}</b></div>`;
     // 一張一張排（第幾張＝左鍵翻的順序），照開局的左鍵排（startRows）
-    const lv = Save.lv(Lobby.myChar), xp = Save.d.xp[Lobby.myChar] || 0, s2 = lv >= META.at.start2 && (Save.d.pick[Lobby.myChar] || {}).s2 ? 1 : 0, nx = metaRows(Lobby.myChar).find(q => q[0] > lv);
-    const D = [...startRows(Lobby.myChar).left, ...(s2 ? CHAR_META[Lobby.myChar].start.map(makeCard) : [])].map((x, i) => Object.assign(x, { u: i + 1 }));
-    const deck = D.map((x, i) => `<div class="slotw" data-slot="${x.u}"><span class="ord">${i ? i + 1 : '第 1 招'}</span>${cardHTML(x, 'h', '', '', '', { row: D, where: `第 ${i + 1} 招`, ch: Lobby.myChar })}</div>`).join('');
+    const lv = Save.lv(ch), xp = Save.d.xp[ch] || 0, pick = Save.d.pick[ch] || {}, two = lv >= META.at.start2, s2 = two && pick.s2 ? 1 : 0, nx = metaRows(ch).find(q => q[0] > lv), S = CHAR_META[ch].start;
+    const D = [...startRows(ch).left, ...(s2 ? S.map(id => makeCard(id)) : [])].map((x, i) => Object.assign(x, { u: i + 1 }));
+    const deck = D.map((x, i) => `<div class="slotw" data-slot="${x.u}"><span class="ord">${i ? i + 1 : '第 1 招'}</span>${cardHTML(x, 'h', '', '', '', { row: D, where: `第 ${i + 1} 招`, ch })}</div>`).join('');
     const lines = s => s.replace('・冷卻', '；冷卻').split(/[；。]/).filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('');   // 一句一行
     $('chars').innerHTML = `<div class="cs-list">${list}</div>
-      <div class="cs-stage" style="--sig:${c.sig}"><div class="nm">${c.name}</div><div class="br">${CHAR_GROUPS[c.group]}・${esc(c.brief)}</div><div class="light"></div><div class="plat"></div><canvas class="hero" data-portrait="${Lobby.myChar}" data-zoom="1.4" data-foot="-0.06"></canvas></div>
-      <div class="cs-info"><div class="role">${lines(c.role)}</div>${stat('血量', charHp(Lobby.myChar), maxHp, '#3fbf5f')}${stat('速度', c.speed, maxSp, '#9e9287')}
-        <div class="skill"><span class="tg">右鍵</span><b>${c.rmb.name}</b><p class="two">${lines(c.rmbText(rmbDef({ char: Lobby.myChar, slot: 0 })))}</p></div>
+      <div class="cs-stage" style="--sig:${c.sig}"><div class="nm">${c.name}</div><div class="br">${CHAR_GROUPS[c.group]}・${esc(c.brief)}</div>
+        <div class="slv"><b>${lv} 級</b><i class="gbar"><i style="width:${xpIn(xp) / META.xp * 100}%"></i></i><span>${nx ? `還差 ${META.xp - xpIn(xp)}` : '練滿了'}</span></div>${nx ? `<div class="snx"><span class="gi">${nx[1]}</span><small>下一級</small><b>${nx[0] === META.at.unlock ? `解鎖遺物：${nx[2]}` : nx[2]}</b></div>` : ''}
+        <div class="light"></div><div class="plat"></div><canvas class="hero" data-portrait="${ch}" data-zoom="1.4" data-foot="-0.06"></canvas>
+        ${pick.relic ? `<div class="srl"><span class="gi"><img src="${relicArtURL(pick.relic, 48)}" alt=""></span><b>${RELICS[pick.relic].name}</b><small>在遺物架換</small></div>` : ''}</div>
+      <div class="cs-info"><div class="role">${lines(c.role)}</div>${stat('血量', charHp(ch), maxHp, '#3fbf5f')}${stat('速度', c.speed, maxSp, '#9e9287')}
+        <div class="skill"><span class="tg">右鍵</span><b>${c.rmb.name}</b><p class="two">${lines(c.rmbText(rmbDef({ char: ch, slot: 0 })))}</p></div>
         <div class="skill one"><span class="tg o">被動</span><p>${esc(c.passive.text())}</p></div>
-        <div class="cs-lv"><b>${lv} 級</b><span>${nx ? `再 ${META.xp - xpIn(xp)} 經驗 → ${nx[0]} 級：${nx[2]}` : '練滿了'}</span></div>
-        <div class="cs-sec"><b>起始牌組</b>${lv >= META.at.start2 ? [0, 1].map(k => `<button class="btn${s2 === k ? ' on' : ''}" data-s2="${k}">第${k ? '二' : '一'}種</button>`).join('') : ''}<span>${s2 ? '一開始就有一串，第一間前不能選招' : `進去後從紅、藍、黃${lv >= META.at.pick4 ? '（多一張可選）' : ''}再選一張`}</span></div><div class="cs-start${D.length > 2 ? ' three' : ''}"><div class="hand-row cs-hand">${deck}</div><div class="hand-info">${INFO_EMPTY}</div></div>
-        <div class="cs-pool">牌池 <b>${CHARS[Lobby.myChar].pool.length}</b> 招，全部在圖鑑</div></div>`;
-    paintPortraits($('chars'), id => id === Lobby.myChar ? '#ffd84d' : '#c8b898');   // 選中的是金色版
+        <div class="cs-sec"><b>起始牌組</b>${two ? `<div class="s2t"><button class="${s2 ? '' : 'on'}" data-s2="0">原本的</button><button class="${s2 ? 'on' : ''}" data-s2="1">一開始就有${FIN_COLS[CARD_COL[S[0]]].cn}串</button></div>` : ''}<span>${s2 ? '進去不能再選牌' : two ? '進去後再選一張' : `進去後從紅、藍、黃${lv >= META.at.pick4 ? '（多一張可選）' : ''}再選一張`}</span></div><div class="cs-start${D.length > 2 ? ' three' : ''}"><div class="hand-row cs-hand">${deck}</div><div class="hand-info">${INFO_EMPTY}</div></div>
+        <div class="cs-pool">牌池 <b>${c.pool.length}</b> 招，全部在圖鑑</div></div>`;
+    for (const e of $('chars').querySelectorAll('.cs-start.three .c-shape')) e.textContent = e.textContent.split('・')[0];   // 三張並排比較窄：只寫形狀
+    $('go').textContent = ch === Lobby.myChar ? '就用這個' : `換成${c.name}`;
+    paintPortraits($('chars'), id => id === ch ? '#ffd84d' : '#c8b898');   // 選中的是金色版
   },
   result() {
     App.screen = 'result';
@@ -250,7 +254,7 @@ const UI = {
     $('chars').onmouseover = e => { const box = $('chars').querySelector('.hand-info'); if (box) { const c = e.target.closest('[data-info]'); box.innerHTML = c ? c.dataset.info : INFO_EMPTY; } };   // 起始牌組：滑鼠停著寫那張的說明
     $('chars').onclick = e => {
       const s = e.target.closest('[data-s2]'); if (s) return HutUI.start2(+s.dataset.s2);
-      const c = e.target.closest('[data-char]'); if (c) HutUI.be(c.dataset.char);
+      const c = e.target.closest('[data-char]'); if (c) HutUI.look(c.dataset.char);
     };
     $('resTable').onclick = e => ResUI.click(e);
     $('again').onclick = () => App.toHut();
