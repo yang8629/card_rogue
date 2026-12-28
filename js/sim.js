@@ -391,7 +391,8 @@ const rmbCd = p => rmbDef(p).cd * (passiveOf(p).cdMul || 1);   // 右鍵真正�
 const foeKind = e => (e ? (e.type === 'boss' ? e.kind : e.type) : undefined), foeName = k => (ENEMIES[k] || BOSSES[k] || {}).name || (k === 'dummy' ? '假人' : '');
 // by：誰打的（怪的代號）；怪可能已經死了（爆屍、飛出去的子彈），所以預兆、子彈自己記著
 // dot：地上的酸、刺球反彈：只扣血，不給被打後的無敵、不打斷集氣、架勢不反擊
-const hurtMulOf = by => { const M = CFG.HIT.mul, T = ENEMIES[by]; return M[by] || (T && Run.floor > 0 ? M[T.elite ? 'elite2' : 'foe2'] : 1); };
+const hurtMulOf = by => { const M = CFG.HIT.mul, T = ENEMIES[by], n = W.players.length;
+  return (M[by] || (T && Run.floor > 0 ? M[T.elite ? 'elite2' : 'foe2'] : 1)) * (T && T.elite ? byCount(CFG.HIT.eliteN, n) : BOSSES[by] ? byCount(CFG.HIT.bossN, n) : 1); };
 function hurtPlayer(p, dmg, src, by = foeKind(src), dot = 0) {
   if (!p || p.down || p.gone) return false;
   // 架勢（出招方式）：擺架勢時被打到 → 不扣血、馬上反擊（房主這邊的角色直接改；隊友的角色由他的電腦收到 counter 事件再做，OWN_FX）

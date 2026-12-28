@@ -471,6 +471,13 @@ function spawnQueued(k = 1) {
   }
 }
 
+// 精英：人越多，出招之間等越短（CFG.ELITE_WAIT；瞄準、舉手、唸咒這些預兆不變）
+const WAIT_KEYS = ['every', 'hookCd', 'rec', 'idle', 'lay'];
+function eliteWait(T) {
+  const k = byCount(CFG.ELITE_WAIT, W.players.length); if (!T.elite || k === 1) return T;
+  const o = Object.assign({}, T); for (const f of WAIT_KEYS) if (T[f]) o[f] = T[f] / k;
+  return o;
+}
 function updateEnemy(e, dt) {
   const T = ENEMIES[e.type];
   e.t += dt; e.cd -= dt; if (e.open > 0) e.open -= dt;
@@ -480,5 +487,5 @@ function updateEnemy(e, dt) {
   const t = enemyTarget(e);
   if (!t) return;
   e.goal = t;
-  ENEMY_AI[T.ai](e, T, t, dt);
+  ENEMY_AI[T.ai](e, eliteWait(T), t, dt);
 }
