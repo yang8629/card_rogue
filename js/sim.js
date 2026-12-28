@@ -1533,13 +1533,13 @@ function updateStatuses(dt) {
         const vul = e.vuln > 0 ? S.vuln.mul : 1, by = e.poisonBy, dmg = e.poison * vul * dmgUp(by);
         if (e.dummy) e.hp -= dmg; else wearDown(e, curled(e) ? dmg * ENEMIES[e.type].curlMul : dmg);
         if (e.dummy) dummyHit(e, by, dmg, null, 'poison');
-        else if (W.stats[by]) { W.stats[by].dmg += dmg; W.stats[by].poison += dmg; critStat(W.stats[by], dmg, null); }
+        else if (W.stats[by]) { W.stats[by].dmg += dmg; W.stats[by].poison += dmg; if (e.ultP > 0 && W.stats[by].ult) W.stats[by].ult.dmg += dmg * Math.min(1, e.ultP / e.poison); critStat(W.stats[by], dmg, null); }
         if (vul > 1 && !e.dummy && e.vulnBy && e.vulnBy !== by && W.stats[e.vulnBy]) W.stats[e.vulnBy].assist += dmg - dmg / vul;
         emitFx({ k: 'num', x: Math.round(e.x), y: Math.round(e.y - e.r - 10), v: Math.round(dmg), c: '#8cff5a' });
         e.poison--;
         checkDeath(e);
       }
-    } else e.poisonT = 0;
+    } else { e.poisonT = 0; e.ultP = 0; }
   }
 }
 

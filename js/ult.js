@@ -53,9 +53,9 @@ const ULT_GO = {
     const L = foes().filter(e => ids.has(e.id)); for (const e of L) { ultHit(p, e, X * U.k, { stun: U.stun, keep: 1 }); if (e === W.boss) ultDaze(p, U.daze); }
     ultStop(p, L);     end(c, U.width / 2);
   },
-  // 瘟疫：補到 full 層，已經有的多 more 層；接著的引爆算大招打的（統計）
+  // 瘟疫：補到 full 層，已經夠的多 more 層；接著的引爆、補上去的毒（e.ultP 幾層）自己扣的血都算大招打的（統計）
   alch(p, U, X, at, foes, end) {
-    const L = foes().filter(e => dist(e, p) <= U.r + e.r); for (const e of L) ultHit(p, e, 0, { poison: e.poison >= U.full ? U.more : U.full - e.poison });
+    const L = foes().filter(e => dist(e, p) <= U.r + e.r); for (const e of L) { const n = e.poison, u = n > 0 ? e.ultP || 0 : 0; ultHit(p, e, 0, { poison: n >= U.full ? U.more : U.full - n }); e.ultP = u + e.poison - n; }
     ultStop(p, L); p.ultPop = W.t + U.pop; end(p, U.r);
   },
   // 不動：圈跟著人走，圈裡的人都不會受傷（hurtPlayer → ultGuard）；時間到炸一圈，擋越多越痛
