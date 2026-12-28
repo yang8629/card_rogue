@@ -173,7 +173,7 @@ const Fx = {
     switch (ev.k) {
       // 同一個地方的新數字直接蓋在舊的上面（後畫的在上面），不往上堆
       case 'num': { PFX.num(ev);   // 同一隻怪同一下挨好幾段（多段的牌、再一次）：加進同一個數字、變大字、越多段震越兇
-        const o = ev.id != null && this.nums.find(n => n.id === ev.id && n.max - n.life < (ev.pop && n.pop ? 0.6 : CFG.VIEW.numMerge));   // 引爆連炸：一直加進同一個數字，不然一隻跳五個
+        const o = ev.id != null && this.nums.find(n => n.id === ev.id && n.max - n.life < (ev.pop && n.pop ? 0.6 : UltFx.merge(ev.id)));   // 引爆連炸：一直加進同一個數字，不然一隻跳五個
         if (o) { if (ev.pop) o.pop = Math.max(o.pop || 0, ev.pop); o.v += ev.v; o.n++; o.big = 1; o.g = o.g || ev.g; o.cr = o.cr || ev.cr; o.fin = o.fin || ev.fin; o.fl = o.fl || ev.fl; o.life = o.max = 1; this.shake = Math.max(this.shake, 3 + 2 * o.n); }
         else { this.num({ id: ev.id, pop: ev.pop, n: 1, g: ev.g, cr: ev.cr, fin: ev.fin, fl: ev.fl, x: ev.x, y: ev.y, v: ev.v, c: ev.c, life: ev.big ? 1 : 0.7, big: ev.big }); if (ev.big || (ev.cr && GapFx.hit(ev.id, performance.now() / 1000))) this.shake = Math.max(this.shake, 5); }
       } break;
@@ -205,7 +205,7 @@ const Fx = {
       case 'spread': this.spills.push({ k: 'mist', x: ev.x, y: ev.y, r: ev.r, t: 0, n: ev.x % 97 | 0 }); break;
       case 'shatter': this.spills.push({ k: 'ice', x: ev.x, y: ev.y, r: ev.r, t: 0, n: ev.x % 97 | 0 }); PFX.add('shatter', ev.x, ev.y); this.num({ x: ev.x, y: ev.y - 40, v: '碎冰', c: STATUS_C.chill, life: 0.7 }); break;
       case 'freeze': this.num({ x: ev.x, y: ev.y - 40, v: '凍住', c: STATUS_C.chill, life: 0.8 }); break;
-      case 'bury': this.num({ x: ev.x, y: ev.y - 40, v: '埋住', c: '#c8a070', life: 0.8 }); break;
+      case 'bury': if (!UltFx.pit(ev)) this.num({ x: ev.x, y: ev.y - 40, v: '埋住', c: '#c8a070', life: 0.8 }); break;
       case 'reap': { const q = W.players.find(x => x.slot === ev.s); if (ev.s === me && q) this.num({ x: ev.x, y: ev.y - 56, v: CHARS[q.char].rmb.name + '好了', c: UP_COL, life: 0.8 }); break; }
       case 'land': if (ev.c) this.quakeWave(ev.x, ev.y, ev.r); else this.ring(ev.x, ev.y, 10, ev.r, 0.3, '#ffd84d', 5); this.shake = Math.max(this.shake, 4); break;   // 右鍵落地的再一次（c：裂地炸開）
       case 'crack': this.ring(ev.x, ev.y, ev.r, ev.r, ev.t, 'quake', 2); break;   // 右鍵落地的裂痕，時間到才炸
@@ -343,11 +343,11 @@ function renderFight(dt) {
   ctx.save(); toWorld(ctx);
   for (const f of R.over) safe(ctx, () => f(ctx));
   if (me) deckOf(me.slot).forEach(cardArtImage);   // 先載好整排的牌圖，換到下一張時不會空一格
-  if (me && !me.down && (!Run.hut || HutUI.near && HutUI.near.k === 'dummy')) safe(ctx, () => { ctx.save(); upright(ctx, me.x, me.y); drawNextCards(ctx, me); ctx.restore(); });
+  if (me && !me.down && (!Run.hut || HutUI.near && HutUI.near.k === 'dummy') && !UltFx.busy(me.slot)) safe(ctx, () => { ctx.save(); upright(ctx, me.x, me.y); drawNextCards(ctx, me); ctx.restore(); });
   if (fightOn) for (const e of W.enemies.concat(W.boss && W.boss.hp > 0 ? [W.boss] : [])) safe(ctx, () => { const v = viewPos(e); ctx.save(); upright(ctx, v.x, v.y); drawEnemyStatus(ctx, e); ctx.restore(); });
   for (const d of W.dummies) if (near.some(r => r.id === d.room)) safe(ctx, () => { const v = R.ease.get('e' + d.id) || d; ctx.save(); upright(ctx, v.x, v.y); drawEnemyStatus(ctx, d); if (!Run.train) drawDpsPlate(ctx, d, v, me); ctx.restore(); });
   safe(ctx, () => GapFx.draw(ctx));
-  safe(ctx, () => TriFx.draw(ctx, false)); safe(ctx, () => UniteFx.draw(ctx, false)); safe(ctx, () => UniteFx.mark(ctx)); safe(ctx, () => TriFx.hands(ctx)); safe(ctx, () => RmbFx.draw(ctx, false)); safe(ctx, () => PopFx.draw(ctx, false));   // 在自己前面畫：自己永遠疊在光上面
+  safe(ctx, () => TriFx.draw(ctx, false)); safe(ctx, () => UniteFx.draw(ctx, false)); safe(ctx, () => UniteFx.mark(ctx)); safe(ctx, () => TriFx.hands(ctx)); safe(ctx, () => RmbFx.draw(ctx, false)); safe(ctx, () => PopFx.draw(ctx, false)); safe(ctx, () => UltFx.draw(ctx, false));   // 在自己前面畫：自己永遠疊在光上面
   if (fightOn) safe(ctx, () => Notice.drawSelf(ctx, me));
   for (const f of [() => DuoFx.draw(ctx, false), () => FinUI.drawNames(ctx), () => UniteFx.shrink(), () => drawNums(ctx), () => UniteFx.num(ctx), () => SoulFx.drawNum(ctx), () => Notice.drawWords(ctx)]) safe(ctx, f);
   ctx.restore();
@@ -368,11 +368,11 @@ function drawRoomGround(ctx, room, me) {
 }
 // 地上的記號：貼地的揮擊和衝擊波（最下面，才不會蓋住預兆）、預兆紅圈、瓶子的影子
 function drawMarks(ctx, fightOn, dt) {
-  safe(ctx, () => TriFx.drawDark(ctx));
+  safe(ctx, () => TriFx.drawDark(ctx)); safe(ctx, () => UltFx.drawDark(ctx));
   for (const p of W.players) if (!p.gone && !p.down) for (const an of Fx.anims) if (an.s === p.slot) safe(ctx, () => drawSlash(ctx, p, an.part ? an : p.slot !== Net.mySlot && R.ease.get('p' + p.slot) || p, an, true));
   for (const q of Fx.waves) safe(ctx, () => drawWave(ctx, q));
   for (const q of Fx.spills) safe(ctx, () => drawSpill(ctx, q));
-  for (const f of [() => TriFx.draw(ctx, true), () => UniteFx.draw(ctx, true), () => RmbFx.draw(ctx, true), () => PopFx.draw(ctx, true), () => EliteFx.draw(ctx), () => TombFx.draw(ctx), () => TombView.draw(ctx)]) safe(ctx, f);   // 大片的光：在紅圈下面
+  for (const f of [() => UltFx.draw(ctx, true), () => TriFx.draw(ctx, true), () => UniteFx.draw(ctx, true), () => RmbFx.draw(ctx, true), () => PopFx.draw(ctx, true), () => EliteFx.draw(ctx), () => TombFx.draw(ctx), () => TombView.draw(ctx)]) safe(ctx, f);   // 大片的光：在紅圈下面
   if (Run.train) for (const d of W.dummies) drawDummyTele(ctx, d);
   if (fightOn) {
     for (const c of W.tele) safe(ctx, () => drawTele(ctx, c));
@@ -403,14 +403,14 @@ function drawZone(ctx, z) {
 // 站著的東西照前後排（下面的蓋住上面的）；鑽地巨蟲是趴在地上的長條，不拉高
 function drawStanding(ctx, near, fightOn, me, dt) {
   const stand = [], boss = fightOn && W.boss && W.boss.hp > 0;
-  if (fightOn) for (const e of W.enemies) stand.push([viewPos(e).y, () => { const v = R.eased('e' + e.id, e.x, e.y, dt); spawnRing(ctx, e, v); Feel.drawGhosts(ctx, e); PFX.drawOn(ctx, 'e' + e.id, 'back', v); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'e' + e.id, v, monBox(e.type), g => drawEnemy(g, e, dt), ENEMIES[e.type].noRim ? 0 : 1, Notice.rim(e)); if (e.buried > 0) drawMound(ctx, v, e.r, e); if (e.frozen > 0) drawIce(ctx, v, e.r, e); ctx.restore(); if (e.chill > 0 && !(e.frozen > 0)) drawChill(ctx, v, e.r, e.chill); PFX.drawOn(ctx, 'e' + e.id, 'front', v); }]);
+  if (fightOn) for (const e of W.enemies) stand.push([viewPos(e).y, () => { const v = R.eased('e' + e.id, e.x, e.y, dt); spawnRing(ctx, e, v); Feel.drawGhosts(ctx, e); PFX.drawOn(ctx, 'e' + e.id, 'back', v); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'e' + e.id, v, monBox(e.type), g => drawEnemy(g, e, dt), ENEMIES[e.type].noRim ? 0 : 1, Notice.rim(e)); if (e.buried > 0 && !(UltFx.sink(e) > 0 && UltFx.sink(e) < 1)) drawMound(ctx, v, e.r, e); if (e.frozen > 0) drawIce(ctx, v, e.r, e); ctx.restore(); if (e.chill > 0 && !(e.frozen > 0)) drawChill(ctx, v, e.r, e.chill); PFX.drawOn(ctx, 'e' + e.id, 'front', v); }]);
   if (boss) stand.push([W.boss.y, () => { const B = W.boss, flat = B.kind === 'worm', v = R.eased('b' + B.id, B.x, B.y, dt); ctx.save(); if (flat) { drawWormAll(ctx, B, v); } else { drawLeapTrail(ctx); PFX.drawOn(ctx, 'e' + B.id, 'back', v); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'boss', v, B.kind === 'king' ? KING_BOX : BOSS_BOX, g => { drawBoss(g, B, dt); UniteFx.shell(g, B); }, 1, Notice.rim(B)); ctx.restore(); if (B.chill > 0) drawChill(ctx, v, B.r, B.chill); PFX.drawOn(ctx, 'e' + B.id, 'front', v); } ctx.restore(); }]);   // 鑽地巨蟲是貼地的長條：小圖開大、腳底放中間；鑽在地下只有土堆，不描
   for (const d of W.dummies) if (near.some(r => r.id === d.room)) stand.push([viewPos(d).y, () => drawDummy(ctx, d, dt)]);
   for (const p of W.players) if (!p.gone) stand.push([p.y, () => drawPlayer(ctx, p, p === me, dt)]);
   for (const r of near) (terrain().obs[r.id] || []).forEach((o, i) => { if (!(r.broke || []).includes(i)) stand.push([o.y, () => drawObstacle(ctx, o)]); });
   for (const r of near) fenceItems(ctx, r, stand);
   for (const s of W.stones || []) if (s.t >= 0) stand.push([s.y, () => (s.slot ? drawStone(ctx, s) : TombView.stele(ctx, s))]);
-  TombView.stand(ctx, stand, fightOn);
+  TombView.stand(ctx, stand, fightOn); safe(ctx, () => UltFx.stand(ctx, stand));
   if (Run.hut) HutArt.stand(ctx, stand);
   stand.sort((a, b) => a[0] - b[0]);
   for (const [, f] of stand) safe(ctx, f);
@@ -924,6 +924,7 @@ function prepOf(p, mine) { const a = mine ? p.act : null; return mine ? (a && (a
 const HOLD_SHAKE = 0.75;
 const holdK = pr => (pr && pr.m === 'hold' ? clamp(pr.t / (pr.fin ? CFG.FINISH.kit.hold : CFG.CARD.holdT), 0, 1) : 0);
 function weaponPose(p, a, anim, W0, pr) {
+  const U = UltFx.pose(p); if (U) return U;   // 大招的動作
   let def = anim && (anim.def || moveDef(p, anim.key));
   if (def && def.wind) { if (anim.t < def.wind) return { a: viewAng(anim.a), push: -3 / CFG.VIEW.worldPx * Math.min(1, anim.t / def.wind * 2) }; [anim, def] = aaShow(anim, def); }   // 連放第 3 張：先往後拉
   const X = def && !def.quake && CARD_LOOK[def.pic]; if (X && X.pose && anim.t < def.dur + 0.05) return X.pose(anim, def);   // 舉過頭往下劈（card_fx.js）
@@ -1162,6 +1163,7 @@ function drawOccluded(ctx, near) {
 function drawPlayer(ctx, p, mine, dt) {
   if (p.gone) return;
   const e = mine ? p : R.eased('p' + p.slot, p.x, p.y, dt), mineA = Fx.anims.filter(an => an.s === p.slot), anim = mineA.filter(an => !an.part).pop() || null;
+  if (UltFx.hidden(p)) return;   // 千刃消失、復甦正在被光拉起來（ult_fx.js 畫）
   if (p.down) {
     pxDots(ctx, e.x, e.y, CFG.REVIVE.r, 'danger', 0.5, 7, 3, { k: 'dn' + p.slot }); pxGauge(ctx, e.x, e.y, 28, p.rev, '#6bff8f', 3, { k: 'rv' + p.slot });
     // 倒地：躺在地上（整個人往旁邊倒）
@@ -1171,6 +1173,7 @@ function drawPlayer(ctx, p, mine, dt) {
     onTop(c => { c.save(); upright(c, e.x, e.y); c.font = '900 13px ' + GAME_FONT; c.textAlign = 'center'; c.fillStyle = '#ff8098'; c.fillText('倒地', e.x, e.y - 40); c.restore(); });
     return;
   }
+  UltMeter.ring(ctx, p, mine);
   // 祕術師：引爆好了就畫出引爆範圍（要走進去才炸得到）
   if (mine && CHARS[p.char].rmb.kind === 'detonate' && p.cd <= 0 && (!Run.hut || HutUI.near && HutUI.near.k === 'dummy')) { pxDots(ctx, e.x, e.y, rmbDef(p).r, 'poison', 0.6, 8, 3, { k: 'det' }); }
   // 揮砍的刀光（畫在角色底下）：主刀跟著角色，後面那幾段畫在出手的地方
@@ -1534,6 +1537,10 @@ function spawnRing(ctx, e, v) {   // 怪冒出來：土被頂開（一圈碎裂�
 const MON_STAND = { t: 0, age: 0, fl: false, wind: false, stun: false, open: false, hook: false, slash: false, walk: 0 };
 // 怪：位置用這一幀已經平滑過的（drawStanding 先算，白邊的小圖跟圖才會對齊）
 function drawEnemy(ctx, e, dt = 0) {
+  const k = UltFx.sink(e); if (!k) return drawEnemy0(ctx, e, dt); if (k >= 1) return;   // 掉進大墳：往下沉、腳底以下切掉
+  ctx.save(); ctx.beginPath(); ctx.rect(e.x - 120, e.y - 220, 240, 224); ctx.clip(); ctx.translate(0, e.r * 4 * k); drawEnemy0(ctx, e, dt); ctx.restore();
+}
+function drawEnemy0(ctx, e, dt = 0) {
   if (TOMB_DRAW[e.type]) return void TOMB_DRAW[e.type](ctx, e);
   const v0 = viewPos(e), L = MON_LOOK[e.type], r = e.r;
   const v = FinFx.carried(e, v0) || (e.held && !e.held.pin ? { x: v0.x, y: v0.y - r * 0.6 } : v0);   // 鏟子上的怪：被舉起來
@@ -2190,13 +2197,13 @@ function drawHud(ctx, me) {
     const pr = roomOf(p), where = me && pr && p.room !== me.room ? `・在${ROOM_KINDS[pr.kind].name}` : '';
     const name = CHARS[p.char].name + (p.gone ? '・斷線' : p.down ? '・倒地' : '') + where;
     ctx.font = '700 13px ' + GAME_FONT; const bx = SX + 24 + ctx.measureText(name).width + 12, bw = 96, n = Math.min(statusList(p).length, 4);
-    plate(ctx, SX, ty, bx + bw + (n ? n * 20 + 6 : 0) + 12 - SX, 30, null, 6);
+    plate(ctx, SX, ty, bx + bw + UltMeter.miniW(p) + (n ? n * 20 + 6 : 0) + 12 - SX, 30, null, 6); UltMeter.mini(ctx, p, bx + bw + 8, ty + 15);
     ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(SX + 13, ty + 15, 5, 0, 7); ctx.fill();
     ctx.textAlign = 'left'; ctx.fillStyle = p.gone || p.down ? '#9e9287' : '#ece0d6'; ctx.fillText(name, SX + 24, ty + 15);
     ctx.fillStyle = '#16100c'; ctx.fillRect(bx, ty + 12, bw, 6);
     ctx.fillStyle = p.gone ? '#555' : '#3fbf5f'; ctx.fillRect(bx, ty + 12, bw * (p.gone ? 1 : clamp(p.hp / p.maxhp, 0, 1)), 6);
-    drawStatusIcons(ctx, p, bx + bw + 8, ty + 7, 16, 4);
-    ty += 36; HudL.w = Math.max(HudL.w, bx + bw + (n ? n * 20 + 6 : 0) + 12 - SX);
+    drawStatusIcons(ctx, p, bx + bw + 8 + UltMeter.miniW(p), ty + 7, 16, 4);
+    ty += 36; HudL.w = Math.max(HudL.w, bx + bw + UltMeter.miniW(p) + (n ? n * 20 + 6 : 0) + 12 - SX);
   }
   if (Net.silent()) drawLine(ctx, w, '房主沒有回應');
   if (!me) return;
@@ -2228,6 +2235,7 @@ function drawHud(ctx, me) {
 //   when：什麼時候該教；done：做到了就收（沒有就是看 dur 秒）；keys：[按鍵, 說明]，按鍵空白就只有字
 const ST_HINT = (k, n, txt) => ({ id: 'st_' + k, when: () => W.enemies.some(e => e[k] > 0) || (W.boss && W.boss[k] > 0), dur: 5, keys: () => [['', `${n}：${txt()}・全隊共用`]] });
 const HINTS = [
+  { id: 'ult', when: me => ultFull(me) && ultCan(me), done: (s, me) => !ultFull(me), max: 9, keys: me => [['R', `大招集滿了：放${ultOf(me).name}・沒放會一直留著`]] },
   { id: 'lap', when: me => me.lcd > 0 && me.lcdWhy === 'lap', dur: 5, keys: () => [['', `打完一輪停 ${CFG.FINISH.lap} 秒，再從第一張開始`]] },
   { id: 'rmbcol', when: me => !!rmbColOf(me), done: (s, me) => s.t > 1 && !rmbColOf(me), max: 9, keys: () => [['右鍵', '記住收尾的顏色，按一次用掉'], ...Object.keys(RMB_COL).map(c => ['', RMB_COL[c].w, c])] },
   { id: 'shield', when: () => Notice.bumped, dur: 6, keys: me => { const c = deckOf(me.slot).find(x => CARDS[x.id].breakShield); return [['', `盾兵正面打不動：繞到側面打${c ? `，或用 ${CARDS[c.id].name} 打開` : ''}`]]; } },
@@ -2390,7 +2398,7 @@ function drawStacks(ctx, me, spots) {
 }
 // 中下：牌堆（第幾招）→ 現在這張（牌組小牌的樣子、框不照形狀換色）→ 右鍵、衝刺、水瓶三顆石板圓鈕，下面按鍵小標
 function drawActionBar(ctx, me, w, h) {
-  const cx = w / 2, kh = 124, y = h - safeY() - 146, ky = y + kh + 13;
+  const cx = w / 2 - (UltMeter.show(me) && !Run.train ? 45 : 0), kh = 124, y = h - safeY() - 146, ky = y + kh + 13;
   const nx = peekCards(me, 1)[0], top = (me.pile || [])[0];
   const px = cx - 170, py = y + 24;
   for (let i = 2; i >= 0; i--) plate(ctx, px + i * 3, py - i * 3, 58, 86, null, 7);   // 牌背疊起來
@@ -2439,6 +2447,7 @@ function drawActionBar(ctx, me, w, h) {
   ab(cx + 160, '衝刺', 'Space', me.dashCd, CFG.PLAYER.dash.cd);
   if (hasRelic(me.slot, 'seal')) FinUI.seals(ctx, me, cx + 70, by - r - 8);
   drawStacks(ctx, me, { card: { x: kx + kw / 2, y }, rmb: { x: cx + 70, y: by - 38 } });
+  if (UltMeter.show(me)) UltMeter.disc(ctx, me, cx + (Run.train ? 250 : 340), by, ky);   // 大招：水瓶右邊（訓練場沒有水瓶，往左補）
   if (Run.train || Run.hut) { ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; return; }   // 訓練場沒有紅水瓶
   // 紅水瓶：跟右鍵、衝刺同一種石板圓鈕；右下角骨白小數字牌是剩幾瓶；用完瓶子變空、整顆壓暗
   const pn = (Run.potions && Run.potions[me.slot]) || 0, qx = cx + 250;

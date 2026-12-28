@@ -9,6 +9,25 @@ const PIX_DIE = mpx(['.KKKKKKKKKK.', 'KBBBBBBBBBbK', 'KBKKBBBKKBbK', 'KBKKBBBKKB
 const PIX_DIE2 = mpx(['.......KKKKK', '.......KBBBK', '..KKKKKKKBKK', '.KBBBBBBKBBK', '.KBKBBKBKKBK', '.KBBBBBBKBBK', '.KBBBBBBKKKK', '.KBKBBKBK...', '.KBBBBBBK...', '..KKKKKK....', '............', '............']);
 const PIX_FOUR = mpx(['KKK.KKK.KKK.KKKK', 'KBK.KBK.KBK.KXXK', 'KBK.KBK.KBK.KXXK', 'KBK.KBK.KBK.KXXK', 'KBK.KBK.KBK.KXXK', 'KBK.KBK.KBK.KXXK', 'KKK.KKK.KKK.KKKK']);
 const PIX_BAG = mpx(['...KK..KK...', '..KWWKKWWK..', '...KWWWWK...', '..KKGGGGKK..', '...KWWWWK...', '..KWWWWWDK..', '.KWWWBBWWDK.', '.KWWBBBBWDK.', '.KWWWBBWWDK.', '.KWWWBBWWDK.', '..KDDDDDDK..', '...KKKKKK...']);
+// 專屬大招（10 級）：圖示、一句說明
+const PIX_ULT = {
+  blade: mpx(['.......5......','......4.......','.....54......5','...344.....45.','...44.....454.','..44.3...454..','.45...34454...','.4....4454...5','5.....4544.45.','.....45443454.','....454..454..','...454..4543..','...54...54....','..5....5......']),
+  great: mpx(['......KK......', '.....K5HK.....', '.....K5HK.....', '.....K5HK.....', '..KKKK5HKKKK..', '.KHHHK5HKhhhK.', '.KHHHK5HKhhhK.', '.KHHHX5HXhhhK.', '.KHhHX5HXhShK.', '.KHHHXXXXhhhK.', '.KHHX.KK.XhhK.', '.KHX..KK..XhK.', '.KX...GG...XK.', 'KKK..KKKK..KKK']),
+  alch: mpx(['....KKKKKK....', '..KK4444K4KK..', '.K4444444444K.', '.K4544444443K.', 'K455444444433K', 'K444444444433K', 'K44KKK44KKK33K', 'K44KKK44KKK33K', '.K4KKK44KKK3K.', '.K4444KK4433K.', '..KK444444KK..', '...K4K4K4K....', '...K3K3K3K....', '....KKKKKK....']),
+  guard: mpx(['.KKKKKKKKKKKK.', '.K5444334444K.', '.K4222332222K.', '.K4222332222K.', '.K4222332222K.', '.K3333333333K.', '.K3333333333K.', '.K4222332222K.', '.K4222332222K.', '..K42233222K..', '..K42233222K..', '...K422332K...', '....KK33KK....', '......KK......']),
+  gunner: mpx(['3..5....3...5.', '43.45...43..45', '.4..4....4...4', '..W..W....W...', '..W...W...W..5', '...W..W....W.4', '...W...W...W..', '5...W..W....W.', '45..W...W...W.', '.W...K..K....K', '.KK..KK.KK...K', '..K...K..K....', '.332.3323323..', '3222222222223.']),
+  medic: mpx(['......GG......', '.....GBBG.....', '......BB......', '......BB......', '.G...GBBG...G.', 'GBBBBBBBBBBBBG', 'GBBBBBBBBBBBBG', '.G...GBBG...G.', '......BB......', '......BB......', '......BB......', '......BB......', '.....GBBG.....', '......GG......']),
+  digger: mpx(['....KKKKKK....', '...K344443K...', '..K34444443K..', '..K344KK442K..', '..K344KK442K..', '..K34KKKK42K..', '..K344KK442K..', '..K344KK442K..', '..K344KK442K..', '..K344444X2K..', '..K34444XX2K..', '.KK3444X442KK.', 'KWDWWXWDWWXWDK', 'KDDXDDDXDDDXDK']),
+};
+const ultU = ch => CHARS[ch].ult, ULT_TXT = {   // 數字照 chars.js 的 ult
+  get blade() { return `人消失，在滑鼠旁的怪身上連砍 ${ultU('blade').n} 刀，最後一刀全部帶電`; },
+  get great() { return `舉劍 ${ultU('great').at} 秒劈出長長一道，小怪震暈`; },
+  get alch() { return `身邊的怪毒全部補到 ${ultU('alch').full} 層，右鍵馬上好`; },
+  get guard() { return `插盾 ${ultU('guard').wall} 秒，圈裡的隊友不會受傷，最後炸一圈，擋越多越痛`; },
+  get gunner() { return `滑鼠那裡下 ${ultU('gunner').t} 秒箭雨，越打越冰，放完就能走`; },
+  medic: '倒地的隊友全部站起來，每個人回血，身邊的怪變虛弱',
+  get digger() { return `滑鼠那裡挖一個大坑，小怪埋 ${ultU('digger').bury} 秒再整座炸開`; },
+};
 // 每一級給什麼：[級, 圖示, 名字, 說明]
 const metaRows = ch => { const K = CHAR_META[ch], S = K.start, c = CARD_COL[S[0]], T = RELICS[K.relic], rr = n => `一局一共 ${n} 次`; return [
   [META.at.pick4, PIX_FOUR, '開局多一張可選', '第一次選招 3 選 1 → 4 選 1'],
@@ -19,7 +38,7 @@ const metaRows = ch => { const K = CHAR_META[ch], S = K.start, c = CARD_COL[S[0]
   [META.at.boost, `<img class="px" src="${boostIconURL('big')}" alt="">`, '開局帶一張強化', '1 級，3 選 1'],
   [META.at.relic, PIX_BAG, '開局帶一個遺物', '解鎖過的自己挑（有代價的不行）'],
   [META.at.reroll2, PIX_DIE2, '重抽再多 1 次', rr(2)],
-  [META.at.ult, `<img src="${relicArtURL('_up', 48)}" alt="">`, `專屬大招：${CHARS[ch].ult.name}`, `集滿 ${CHARS[ch].ult.need} 個收尾按 R`],
+  [META.at.ult, PIX_ULT[ch], `大招：${CHARS[ch].ult.name}`, `放 ${CHARS[ch].ult.need} 個收尾集滿，按 R`],
 ]; };
 const xpIn = xp => (lvOf(xp) >= META.maxLv ? META.xp : (xp || 0) % META.xp);   // 這一級裡練了多少
 const MetaUI = {

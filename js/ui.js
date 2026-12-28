@@ -194,7 +194,7 @@ const UI = {
     const lines = s => s.replace('・冷卻', '；冷卻').split(/[；。]/).filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('');   // 一句一行
     $('chars').innerHTML = `<div class="cs-list">${list}</div>
       <div class="cs-stage" style="--sig:${c.sig}"><div class="nm">${c.name}</div><div class="br">${CHAR_GROUPS[c.group]}・${esc(c.brief)}</div>
-        <div class="slv"><b>${lv} 級</b><i class="gbar"><i style="width:${xpIn(xp) / META.xp * 100}%"></i></i><span>${nx ? `還差 ${META.xp - xpIn(xp)}` : '練滿了'}</span></div>${nx ? `<div class="snx"><span class="gi">${nx[1]}</span><small>下一級</small><b>${nx[0] === META.at.unlock ? `解鎖遺物：${nx[2]}` : nx[2]}</b></div>` : ''}
+        <div class="slv"><b>${lv} 級</b><i class="gbar"><i style="width:${xpIn(xp) / META.xp * 100}%"></i></i><span>${nx ? `還差 ${META.xp - xpIn(xp)}` : '練滿了'}</span></div>${nx ? `<div class="snx"><span class="gi">${nx[1]}</span><small>下一級</small><b>${nx[0] === META.at.unlock ? `解鎖遺物：${nx[2]}` : nx[2]}</b></div>` : `<div class="snx ult"><span class="gi">${PIX_ULT[ch]}</span><small>大招・按 R</small><b>${CHARS[ch].ult.name}</b><p>${ULT_TXT[ch]}<br><i>放 ${CHARS[ch].ult.need} 個收尾集滿</i></p></div>`}
         <div class="light"></div><div class="plat"></div><canvas class="hero" data-portrait="${ch}" data-zoom="1.4" data-foot="-0.06"></canvas>
         ${pick.relic ? `<div class="srl"><span class="gi"><img src="${relicArtURL(pick.relic, 48)}" alt=""></span><b>${RELICS[pick.relic].name}</b><small>在遺物架換</small></div>` : ''}</div>
       <div class="cs-info"><div class="role">${lines(c.role)}</div>${stat('血量', charHp(ch), maxHp, '#3fbf5f')}${stat('速度', c.speed, maxSp, '#9e9287')}

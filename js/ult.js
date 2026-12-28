@@ -61,7 +61,7 @@ const ULT_GO = {
   // 不動：圈跟著人走，圈裡的人都不會受傷（hurtPlayer → ultGuard）；時間到炸一圈，擋越多越痛
   guard(p, U, X) { p.wall = { t: U.wall, n: 0, X }; },
   gunner(p, U, X, at, foes, end) {
-    for (let i = 0; i < U.n; i++) job(U.t / U.n * i, () => { const L = foes().filter(e => dist(e, at) <= U.r + e.r); for (const e of L) ultHit(p, e, X * U.k / U.n, { from: at, chill: 1 }); if (i === U.n - 1) ultStop(p, L); });
+    for (let i = 0; i < U.n; i++) job(U.t / U.n * (i + 1), () => { const L = foes().filter(e => dist(e, at) <= U.r + e.r); for (const e of L) ultHit(p, e, X * U.k / U.n, { from: at, chill: 1 }); if (i === U.n - 1) ultStop(p, L); });
     end(at, U.r);
   },
   // 復甦：站著的馬上回血，倒地的 rise 秒後站起來（在哪間都算）；這段時間神官不會受傷（自己先倒就全滅了）

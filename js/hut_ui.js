@@ -29,7 +29,7 @@ const HutUI = {
       const H = Run.hut; if (!H.top) return { name: '拉桿', lines: ['通關一次才拉得動'] };
       return { name: H.grade ? `難度 ${H.grade}` : '普通難度', lines: [H.grade ? GRADE_TEXT[H.grade] : '照平常', H.grade ? { small: `魂 +${pctT(META.soulGrade * H.grade)}` } : ''], key: Net.isClient() ? [['', '房主才拉得動']] : [['E', H.grade < H.top ? '再解開一條' : '全部鎖回去']] };
     },
-    mirror() { const ch = Lobby.myChar, lv = Save.lv(ch), nx = metaRows(ch).find(r => r[0] > lv); return { name: CHARS[ch].name, lv: `${lv} 級`, lines: [nx ? { sub: '下一級', s: nx[0] === META.at.unlock ? `解鎖遺物：${nx[2]}` : nx[2] } : ''], key: [['E', '換角色']] }; },
+    mirror() { const ch = Lobby.myChar, lv = Save.lv(ch), nx = metaRows(ch).find(r => r[0] > lv); return { name: CHARS[ch].name, lv: `${lv} 級`, lines: [!nx ? { sub: '大招', s: CHARS[ch].ult.name } : { sub: '下一級', s: nx[0] === META.at.unlock ? `解鎖遺物：${nx[2]}` : nx[2] }, !nx ? { small: `放 ${CHARS[ch].ult.need} 個收尾集滿，按 R` } : ''], key: [['E', '換角色']] }; },
     dummy: () => ({ name: '木樁', lines: ['直接打打看'], key: Net.active() ? [['', '訓練場只有單人能進']] : [['E', '進訓練場']] }),
     book: () => ({ name: '書架', lines: [], key: [['E', '翻圖鑑']] }),
     relic({ id }) {

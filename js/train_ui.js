@@ -3,7 +3,7 @@
 'use strict';
 
 const TRAIN_KEYS = {   // 沒開面板時按的鍵 → 做什麼
-  r: { v: 'zero' }, 1: { v: 'set', set: 'one' }, 2: { v: 'set', set: 'three' }, 3: { v: 'set', set: 'five' }, 4: { v: 'walk' }, 5: { v: 'melee' }, 6: { v: 'shot' },
+  0: { v: 'zero' }, 1: { v: 'set', set: 'one' }, 2: { v: 'set', set: 'three' }, 3: { v: 'set', set: 'five' }, 4: { v: 'walk' }, 5: { v: 'melee' }, 6: { v: 'shot' },
 };
 const TrainUI = {
   lv: 1,   // 要拿幾級的強化
@@ -45,7 +45,7 @@ function drawTrainPanel(ctx) {
     const Y = y + 96 + i * 24; t(k, L + (sub ? 12 : 0), Y, '500 14px', sub ? '#cbbeb3' : '#ece0d6'); t(n(v), Rr - (sub ? 48 : 0), Y, '900 16px', v ? '#f3e6cc' : '#9e9287', 'right');
     if (sub) t(T.dmg ? Math.round(v / T.dmg * 100) + '%' : '—', Rr, Y, '500 13px', '#9e9287', 'right');
   });
-  keyCap(ctx, L + 12, y + 170, 'R'); t('歸零', L + 32, y + 171, '700 13px', '#ece0d6'); line(y + 188);
+  keyCap(ctx, L + 12, y + 170, '0'); t('歸零', L + 32, y + 171, '700 13px', '#ece0d6'); line(y + 188);
   t('假人', L, y + 206, '700 14px', '#ece0d6');
   Object.keys(TRAIN_FORM).forEach((k, i) => {
     const bw = 58, bx = L + i * (bw + 13), by = y + 220, on = D.set === k, o = on ? 1.5 : 0.5; ctx.fillStyle = '#16100c'; ctx.fillRect(bx, by, bw, 38); ctx.strokeStyle = on ? '#ffd84d' : '#4a3e32'; ctx.lineWidth = o * 2; ctx.strokeRect(bx + o, by + o, bw - o * 2, 38 - o * 2);
