@@ -29,7 +29,7 @@ function lab(metas, team = metas.map(() => 'blade'), boss = 'mother') {
 // ---------- 四種 ----------
 {
   const hit = on => { const S = lab([M('mother'), M('mother')]), q = S.W.players[1]; if (on) S.f(S.p); const h = q.hp; S.G.vm('hurtPlayer')(q, 40, S.W.boss); S.G.vm('pushPlayer')(q, q.x - 50, q.y, 400); const kx = q.kx; S.G.vm('pushPlayer')(q, q.x - 50, q.y, -300); return [h - q.hp, kx, q.kx - kx, S.n('powhit')]; }, a = hit(0), b = hit(1);
-  ok('蟲母：全隊受傷少三成、打不退（被拉還是會動）', near(b[0], a[0] * 0.7, 0.01) && a[1] === 400 && !b[1] && b[2] === -300 && b[3] === 1 && !a[3], J([a, b]));
+  ok('蟲母：全隊受傷少四分之一、打不退（被拉還是會動）', near(b[0], a[0] * 0.75, 0.01) && a[1] === 400 && !b[1] && b[2] === -300 && b[3] === 1 && !a[3], J([a, b]));
 }
 {
   const go = on => { const S = lab([M('queen')]), { W, G, C } = S; if (on) S.f(S.p); const e = Object.assign(G.vm('spawnEnemy')('mite', C.x - 600, C.y), { spawnT: 0, cd: 9 }), x0 = e.x; Object.assign(S.p, { x: C.x + 600, y: C.y, inv: 99 }); W.boss.m = Object.assign({ id: 'spit' }, G.BOSSES.mother.moves.spit.start(W.boss, S.p)); W.tele = [{ id: 1, x: 0, y: 0, r: 5, t: 0, dur: 9, dmg: 0 }, { id: 2, x: 0, y: 0, r: 5, t: 0, dur: 9, dmg: 0, mob: 1 }]; S.run(0.3); return [e.x - x0, W.boss.m ? W.boss.m.t : 0, W.tele[0].t, W.tele[1].t]; }, a = go(0), b = go(1);
@@ -37,7 +37,7 @@ function lab(metas, team = metas.map(() => 'blade'), boss = 'mother') {
 }
 {
   const S = lab([M('worm'), {}]), { W, p } = S, q = W.players[1], cd = S.G.CFG.PLAYER.dash.cd; S.step(q, { dash: true, mx: 1 }); const c0 = q.dashCd; S.f(p); S.step(q, {}); const c1 = q.dashCd; let n = 0, was = 0; S.run(4.9, i => ({ dash: true, mx: i % 120 < 60 ? 1 : -1 }), () => { if (p.dashT > 0 && !was) n++; was = p.dashT > 0; });
-  ok('巨蟲：正在等的變 1 秒、之後 1 秒衝一次', near(c0, cd, 0.05) && c1 <= 1 && n >= 4 && n <= 6, J([c0, c1, n]));
+  ok('巨蟲：正在等的變 1.5 秒、之後 1.5 秒衝一次', near(c0, cd, 0.05) && c1 <= 1.5 && n >= 3 && n <= 4, J([c0, c1, n]));
 }
 {
   const go = on => { const S = lab([M('king', 3)]), { G, Run, p } = S, by = c => G.vm('CHARS').blade.pool.filter(id => G.vm('CARD_COL')[id] === c)[0]; Run.rows[1].left = ['R', 'B', 'Y'].map(c => G.makeCard(by(c))); G.vm('syncDeck')(1); p.pile = []; if (on) S.f(p); S.W.boss.hp = S.W.boss.maxhp = 1e6; p.inv = 99; let stop = 0, lap = 0; S.run(7.5, () => ({ lmb: true }), () => { if (p.lcd > 0 && p.lcdWhy === 'gap') stop++; if (p.lcd > 0 && p.lcdWhy === 'lap') lap++; }); return [p.cstat.cards, stop, lap]; }, a = go(0), b = go(1);
