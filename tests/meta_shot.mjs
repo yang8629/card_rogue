@@ -38,16 +38,26 @@ for (const [id, row] of Object.entries(ROWS)) {
 // 封棺：戰鬥中右鍵上面三格
 await p.evaluate(() => { RoomUI.close(); Run.relics[1] = ['seal']; Run.rows[1].left = 'zap storm pounce chasecut'.split(' ').map(makeCard); syncDeck(1); const me = playerBySlot(1); me.pile = []; me.seal = finRuns(deckOf(1), '').map(r => ({ u: r.us[r.us.length - 1] })); }); await wait(200); await shot('封棺三格', { x: 420, y: 640, width: 600, height: 260 });
 
-// 結算
+// 強化多第 4 格（掀開過新強化）、獨眼骷髏第 5 格；遺物、招式四張：都放得下、不蓋到右邊的牌組，數字鍵 5 選得到
+for (const [w, h] of [[1920, 1080], [1440, 900], [1280, 720], [1024, 640]]) {
+  await size(w, h);
+  for (const [k, eye] of [['boost', 0], ['boost', 1], ['relic', 1], ['card', 1]]) {
+    await start({ save: { v: 1, ck: 1 }, meta: { open: ['exec', 'drain', 'trip', 'flow'] } }); const n = await p.evaluate((k, eye) => { if (eye) gainRelic(1, 'eye'); Run.offers[1] = []; ({ boost: addBoostOffer, card: addCardOffer, relic: s => addRelicOffer(s, 3) })[k](1); Run.changed(); RoomUI.open(null); return Run.offers[1][0].list.length; }, k, eye); await wait(350);
+    const v = await p.evaluate(() => { const s = document.querySelector('#panel .ov-stage').getBoundingClientRect(), L = [...document.querySelectorAll('#panel .picks .pick')], r = L.map(e => e.getBoundingClientRect()), T = [...document.querySelectorAll('#panel .picks .pick .nm, #panel .picks .pick .ln b, #panel .picks .pick .otag, #panel .picks .pick .relic span')].filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').length + L.filter(e => { const c = e.querySelector('.bc.big'); if (!c) return false; const q = c.getBoundingClientRect(), n = c.querySelector('.nm').getBoundingClientRect(), m = c.querySelector('.med img').getBoundingClientRect(); return n.height < 18 || [...c.querySelectorAll('.nm, .ln, .med img')].some(k => { const z = k.getBoundingClientRect(); return z.bottom > q.bottom || z.left < q.left || z.right > q.right; }) || n.top < m.bottom - 1; }).length; return { n: L.length, out: r.filter(q => q.left < s.left - 1 || q.right > s.right + 1 || q.bottom > innerHeight).length, over: r.slice(1).filter((q, i) => q.left < r[i].right - 1).length, T }; });
+    check(v.n === n && !v.out && !v.over && !v.T, `${k} ${n} 張放得下（${w}×${h}）${JSON.stringify(v)}`); await shot(`${k}${n}張_${w}`);
+    if (k === 'boost' && eye && w === 1440) { const id = await p.evaluate(() => Run.offers[1][0].list[4].u); await p.keyboard.press('5'); await wait(200); check(await p.evaluate(id => Run.rows[1].bag.some(c => c.u === id), id), '按 5 選得到第五張'); }
+  }
+}
+// 結算（通關四人：最強的收尾有一般、毒、三色、沒放過）
 const res = async (n, w, h, team, win, got, xp0) => {
   await size(w, h); await start({ save: { v: 1, ck: 1, souls: xp0, xp: { blade: xp0 } }, meta: { open: [], task: { quick: 0, altar: 0 } } }, team); await p.evaluate(() => Save.begin()); await wait(200);
-  await p.evaluate((win, got) => { for (const q of W.players) { W.stats[q.slot].dmg = 2837; W.stats[q.slot].status.vuln = 12; } Run.souls = got; if (got > 50) taskAdd('quick', TASKS.quick.need); if (win) taskAdd('altar', 9); Run.slain = win ? 3 : 1; Run.changed(); Object.assign(W, { mode: 'end', result: { win, t: 1254, floor: win ? 2 : 1, room: 0, bossLeft: 1 } }); }, win, got);
+  await p.evaluate((win, got) => { for (const q of W.players) { W.stats[q.slot].dmg = 2837; W.stats[q.slot].status.vuln = 12; if (win) W.stats[q.slot].best = [{ c: 'R', v: 312, tri: 0, pois: 0 }, { c: 'B', v: 14, tri: 0, pois: 1 }, { c: 'Y', v: 1204, tri: 1, pois: 0 }, undefined][q.slot - 1]; } Run.souls = got; if (got > 50) taskAdd('quick', TASKS.quick.need); if (win) taskAdd('altar', 9); Run.slain = win ? 3 : 1; Run.changed(); Object.assign(W, { mode: 'end', result: { win, t: 1254, floor: win ? 2 : 1, room: 0, bossLeft: 1 } }); }, win, got);
   await wait(1900); await shot(`結算_${n}`);
-  return p.evaluate(() => { const r = document.querySelector('#result'), m = document.querySelector('#resMeta'); return { t: m ? m.innerText.replace(/\s+/g, ' ') : '沒有', fit: r.scrollHeight <= r.clientHeight + 1, souls: Save.d.souls }; });
+  return p.evaluate(() => { const r = document.querySelector('#result'), m = document.querySelector('#resMeta'); return { t: m ? m.innerText.replace(/\s+/g, ' ') : '沒有', fit: r.scrollHeight <= r.clientHeight + 1, souls: Save.d.souls, best: [...r.querySelectorAll('.ln')].filter(e => e.innerText.includes('最強的收尾')).length }; });
 };
 const r1 = await res('倒下', 1440, 900, 1, false, 47, 250); check(/\+47/.test(r1.t) && /4 級/.test(r1.t) && /還差 23/.test(r1.t) && r1.souls === 297, `結算：${r1.t}`);
 const r2 = await res('升級', 1440, 900, 1, false, 60, 110); check(/2 ?3 級/.test(r2.t) && /急收 遺物解鎖/.test(r2.t), `結算：${r2.t}`);
-const r3 = await res('通關四人', 1280, 720, 4, true, 140, 250); check(/急收/.test(r3.t) && /祭壇/.test(r3.t) && /難度 1/.test(r3.t) && r3.fit, `結算（四人 1280×720 不用捲：${r3.fit}）：${r3.t}`);
+const r3 = await res('通關四人', 1280, 720, 4, true, 140, 250); check(/急收/.test(r3.t) && /祭壇/.test(r3.t) && /難度 1/.test(r3.t) && r3.fit && r3.best === 3, `結算（四人 1280×720 不用捲：${r3.fit}）：${r3.t}`);
 await b.close();
 if (errs.length) console.log([...new Set(errs)].join('\n'));
 console.log(fails.length || errs.length ? '沒過' : '全部通過');
