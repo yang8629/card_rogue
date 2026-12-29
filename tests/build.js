@@ -187,7 +187,7 @@ function makeBuild(G, mode, color, { mix: mixed, mix2, one, cell, duo, mono, nor
     try { G.vm('gainRelic')(slot, id); return barrange(slot, style).v / v0; } finally { Run.relics[slot] = R0; Run.rows[slot] = W0; V('syncDeck')(slot); }
   }
   function boostGood(slot, p, r, style) {
-    O.open(slot);
+    O.open(slot); V('cellarAuto')(slot, slot => { const L = Run.rows[slot].bag.filter(c => V('CARD_COL')[c.id]); return L[0]; });   // 祭壇：備用區沒用到的有顏色的牌拿去換
     const picks = () => { for (let k = 0; k < 40 && Run.offers[slot].length; k++) {
       const o = Run.offers[slot][0], L = o.list || [];
       let c = 0;
@@ -220,7 +220,7 @@ function makeBuild(G, mode, color, { mix: mixed, mix2, one, cell, duo, mono, nor
     bset(slot, barrange(slot, style).rw);
   }
   function boostRandom(slot, p, r) {
-    O.open(slot);
+    O.open(slot); V('cellarAuto')(slot);
     for (let k = 0; k < 40 && Run.offers[slot].length; k++) { const L = Run.offers[slot][0].list || [0]; if (!O.pick(slot, { n: 0, c: Math.floor(Math.random() * L.length) })) O.pick(slot, { n: 0, c: -1 }); }
     { const c = cellOld || Math.random() < 0.5 ? null : any(V('cellUps')(slot)); if (F.myObj(slot, 'cell')) { O.cell(slot, c ? { u: c.u } : null); go.cell[c ? 1 : 0]++; } }
     if (F.myObj(slot, 'rest')) { if (p.hp < p.maxhp * 0.5 || Math.random() < 0.5 || !O.rest(slot, { v: 'boost' })) O.rest(slot, { v: 'heal' }); }

@@ -1,5 +1,6 @@
 // 地窖的檢查（js/cellar.js 任務、新遺物、新強化；js/save.js 進度）
 //   1. 每個任務怎麼算做到　2. 存檔：舊的、做到、花魂、蓋回去　3. 同一局就抽得到　4. 新遺物　5. 新強化
+//   6. 賭桌、祭壇
 //   node cellar.js
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -109,6 +110,54 @@ const page = raw => { const G = loadGame(), box = G.box = raw ? { [KEY]: J(raw) 
   { const T = mk('blade', 'flow', 1, 1); T.p.cd = 0; T.G.vm('startRmb')(T.p, 0, 0); ok('順手（右鍵）：按右鍵後下一招快', near(T.p.flow, 0.2)); }
   { const T = mk('alch', 'exec', 1, 1), pop = hp => { const e = T.foe(660, 500, 'mite', { hp, maxhp: 10000, poison: 8 }); T.p.x = 640; const h = e.hp; T.G.vm('applyAct')(T.p, { k: 'detonate', key: 'rmb' }); e.dead = true; T.W.enemies = []; return h - e.hp; }; const a = pop(5000), b = pop(2000); ok('補刀：祕術師引爆也算', near(b / a, 1.4, 0.02), `${a} ${b}`); }
   { const T = mk('digger', 'drain', 1, 1); T.p.hp = 20; const e = T.foe(700, 500, 'mite', { hp: 5, maxhp: 99, slam: { t: 1, by: 1, src: 'r', bst: T.G.vm('boostsOf')(1, 'rmb'), dmg: 99, stun: 0 }, kx: 900 }); T.G.vm('slamCheck')(e, { x: 1 }, DT); ok('汲取：掘墓人拋去撞死的也算', near(T.p.hp, 22), T.p.hp); }
+}
+// ---------- 6. 賭桌、祭壇 ----------
+// 把這間改成賭桌／祭壇，全部人站進來
+const roomAs = (T, kind) => { const r = T.Run.rooms[T.p.room]; r.kind = kind; r.used = {}; r.bets = undefined; r.step = 99; r.broke = null; if (kind === 'table') r.shape = 'hall'; for (const p of T.W.players) { p.room = r.id; const c = T.G.vm('roomMid')(r); p.x = c.x; p.y = c.y + 60; } return r; };
+const op = (T, slot, o) => T.G.vm('runOp')(slot, o);
+{
+  const cnt = (chars, metas) => { const T = arena(chars, 5, {}), G = T.G; if (metas) T.W.players.forEach((p, i) => { G.vm('Run').meta[p.slot].open = metas[i]; }); let one = 0, more = 0, n = 0; const kinds = {}; for (let i = 0; i < 300; i++) { const R = G.vm('makeFloor')(i % 3), L = R.filter(r => r.kind === 'table' || r.kind === 'altar'); if (L.length) one++; if (L.length > 1) more++; for (const r of L) kinds[r.kind] = (kinds[r.kind] || 0) + 1; n += R.length; } return { one, more, kinds, n }; };
+  const a = cnt(['blade'], [[]]), b = cnt(['blade'], [['table']]), c = cnt(['blade', 'alch'], [['table'], ['altar']]), d = cnt(['blade', 'alch'], [[], ['altar']]);
+  ok('都沒掀開：兩種房間都不會出現', a.one === 0);
+  ok('掀開賭桌：每層約一半多一間、只有賭桌，別的房間照舊', b.one > 115 && b.one < 185 && !b.more && !b.kinds.altar && Math.abs(b.n - a.n - b.one) <= 12, J(b) + J(a));
+  ok('隊伍裡一人掀開賭桌、一人掀開祭壇：兩種都會出現，一層最多一間', c.kinds.table > 40 && c.kinds.altar > 40 && !c.more, J(c));
+  ok('只有隊友掀開：一樣會出現', d.kinds.altar > 100, J(d));
+}
+{
+  const T = arena(['blade', 'alch', 'guard', 'digger'], 5, {}), r = roomAs(T, 'table'), g = T.Run.gold, own = T.G.vm('tblSpot'), end = T.G.vm('tblEnd'), ALL = T.G.vm('TBL').all; T.Run.offers = { 1: [], 2: [], 3: [], 4: [] };
+  for (const s of [1, 2, 3, 4]) g[s] = 100; const q = T.W.players[1];
+  g[3] = 29; ok('賭桌：金幣不夠押不了、亂給不行', !op(T, 3, { k: 'table', bet: 'gold' }) && !op(T, 1, { k: 'table', bet: 'x' }) && !op(T, 1, { k: 'table', pick: 1 }) && g[3] === 29);
+  const h = q.hp; op(T, 1, { k: 'table', bet: 'gold' }); op(T, 2, { k: 'table', bet: 'blood' });
+  ok('賭桌：押 30 金幣、押兩成血；各玩各的，沒押的人不受影響', g[1] === 70 && near(q.hp, h - q.maxhp * 0.2) && g[2] === 100 && r.bets[1] && r.bets[2] && !r.bets[3] && !r.bets[4], J(g));
+  ok('賭桌：換 5 次，不會連著換同兩個', r.bets[1].seq.length === 5 && r.bets[1].seq.every((x, i, L) => !i || J(x) !== J(L[i - 1])));
+  ok('賭桌：還在換不能指、不能再押一次', !op(T, 1, { k: 'table', pick: 0 }) && !op(T, 1, { k: 'table', bet: 'gold' }) && g[1] === 70);
+  T.run(ALL + 0.1); const w1 = end(r.bets[1]), w2 = end(r.bets[2]); op(T, 1, { k: 'table', pick: w1, end: 9, gem: 0 }); op(T, 2, { k: 'table', pick: (w2 + 1) % 3 });
+  const a = J([1, 2].map(s => T.Run.offers[s].length)), stay = T.G.vm('owesPick')(1); T.run(1.3); const o = T.Run.offers[1][0];
+  ok('賭桌：指對 1.2 秒後遺物三選一，指錯沒有（房主算）；等的時候也不能走', a === '[0,0]' && stay && o && o.k === 'relic' && o.list.length === 3 && !T.Run.offers[2].length && !T.G.vm('owesPick')(2), J(T.Run.offers));
+  ok('賭桌：一人一次', !op(T, 1, { k: 'table', bet: 'gold' }) && !op(T, 2, { k: 'table', pick: w2 }) && !op(T, 2, { k: 'table', bet: 'gold' }));
+  const m = T.W.players[3]; let low = 0; for (let i = 1; i <= 100; i++) { m.hp = m.maxhp * i / 100; r.bets[4] = undefined; delete r.bets[4]; if (op(T, 4, { k: 'table', bet: 'blood' })) low = Math.min(low || 1e9, m.hp); else if (m.hp > m.maxhp * 0.22) low = -1; if (m.down || m.hp <= 0) low = -2; }
+  ok('賭桌：血不夠押不了，押完一定還活著', low > 0, low);
+  const S = T.G.vm('tblSolid')(r), v = own(r, 1); ok('賭桌：桌子擋路，桌前站得到', S.length > 20 && S.some(c => Math.hypot(c[0] - v.x, c[1] - v.y) < 20) && !S.some(c => Math.hypot(c[0] - v.x, c[1] - (v.y + 45)) < c[2] + 12));
+  T.p.x = v.x; T.p.y = v.y + 60; T.run(1, () => ({ mx: 0, my: -1 })); ok('賭桌：往上走被桌子擋住', T.p.y > v.y - 5, T.p.y - v.y);
+}
+{
+  const T = arena(['blade', 'alch'], 5, {}), r = roomAs(T, 'altar'), G = T.G, C = G.vm('CARD_COL'), R = T.Run.rows[1]; T.Run.offers = { 1: [], 2: [] };
+  const z = G.makeCard('zap'), bs = G.vm('makeBoost')('exec', 2), base = G.makeCard('dagger'); R.left = [z, bs]; R.bag = [base]; R.right = []; G.vm('syncDeck')(1);
+  ok('祭壇：左鍵只剩這一招、基本牌、強化都不能燒', !op(T, 1, { k: 'altar', u: z.u }) && !op(T, 1, { k: 'altar', u: base.u }) && !op(T, 1, { k: 'altar', u: bs.u }) && !r.used[1]);
+  const y = G.makeCard('windcut'); R.left = [y, z, bs]; G.vm('syncDeck')(1); T.evs.length = 0; const did = op(T, 1, { k: 'altar', u: z.u }), ev = T.evs.find(e => e.k === 'burn');
+  ok('祭壇：燒掉那張、插在上面的強化回備用區、畫面收到事件', did && ev && ev.s === 1 && ev.id === 'zap' && !R.left.includes(z) && !R.bag.includes(z) && R.bag.includes(bs) && r.used[1] === 1 && !r.used[2], J(ev));
+  ok('祭壇：燒完等三選一的時候不能走、不能再燒', G.vm('owesPick')(1) && !op(T, 1, { k: 'altar', u: y.u }));
+  // 斷線：房主那邊的東西整包傳過來一樣能選（等的時候、跳出來之後都是）
+  const pk = G.vm('Run').pack ? J(G.vm('Run').pack()) : ''; ok('祭壇：等著的三選一跟著整包傳', pk.includes('"late":[{'), pk.length);
+  T.run(1.3); const o = T.Run.offers[1][0]; ok('祭壇：三張都是另外兩色、每張插一張 1 級強化', o && o.altar && o.list.length === 3 && o.list.every(c => C[c.id] && C[c.id] !== C.zap) && new Set(o.list.map(c => c.id)).size === 3 && new Set(o.list.map(c => C[c.id])).size === 2 && o.bo.length === 3 && o.bo.every(b => b.lv === 1 && G.vm('BOOSTS')[b.id]), J(o));
+  ok('祭壇：不能不選、不能重抽', !op(T, 1, { k: 'pick', n: 0, c: -1 }) && !G.vm('canReroll')(1, o) && !op(T, 1, { k: 'reroll', n: 0 }) && T.Run.offers[1].length === 1 && J(G.vm('Run').pack()).includes('"altar":1'));
+  op(T, 1, { k: 'pick', n: 0, c: 1 }); const i = R.left.indexOf(o.list[1]); ok('祭壇：拿到的排到左鍵排、強化已經插上去；選完可以走', i > 0 && R.left[i + 1] === o.bo[1] && !G.vm('owesPick')(1), J(R.left));
+  const Q = T.Run.rows[2]; Q.max = Q.left.filter(c => !G.vm('isBoost')(c)).length; const v = G.makeCard('zap'); G.vm('altarGot')(2, v, G.vm('makeBoost')('exec', 1)); ok('祭壇：左鍵排滿了（輕裝）放備用區', Q.bag.includes(v) && Q.bag.length >= 2);
+}
+{
+  const T = arena(['blade', 'alch'], 9, {}), G = T.G; let win = 0, n = 200; T.Run.gold[1] = 1e9;
+  for (let i = 0; i < n; i++) { roomAs(T, 'table'); T.Run.offers[1] = []; G.vm('cellarAuto')(1); if (T.Run.offers[1].length) win++; } ok('電腦玩家：賭桌一半猜中', win > 75 && win < 125, win);
+  roomAs(T, 'altar'); T.Run.offers[1] = []; const R = T.Run.rows[1]; R.left = [G.makeCard('zap'), G.makeCard('windcut')]; R.bag = []; G.vm('cellarAuto')(1); ok('電腦玩家：祭壇燒一張、馬上拿到三選一', T.Run.offers[1].length === 1 && R.left.length === 1);
 }
 console.log(bad ? `沒過 ${bad} 項` : '全部通過');
 process.exit(bad ? 1 : 0);

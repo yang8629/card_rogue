@@ -67,6 +67,14 @@ const DOOR_DECOR = {
   rest(g, s) { const { R } = obsPen(g, objLook());   // 一疊柴：看得到斷面的年輪
     for (const [x, y] of [[-9, 0], [0, 0], [9, 0], [-4, -6], [5, -6], [0, -12]]) { R(x - 3, y - 6, 6, 6, OBJ_WOOD.mid); R(x - 4, y - 5, 8, 4, OBJ_WOOD.mid); R(x - 2, y - 5, 4, 4, '#8a6a48'); R(x - 1, y - 4, 2, 2, OBJ_WOOD.mid); R(x - 3, y - 6, 5, 1, OBJ_WOOD.hi); R(x - 3, y - 1, 6, 1, OBJ_WOOD.lo); }
   },
+  table(g, s) { const { R } = obsPen(g, objLook()), B = OBJ_BRASS, W2 = OBJ_WOOD;   // 小凳子上一個骷髏頭，地上幾枚金幣
+    R(-10, -14, 20, 4, W2.mid); R(-10, -14, 20, 1, W2.hi); for (const x of [-9, 6]) { R(x, -10, 3, 10, W2.mid); R(x, -10, 1, 10, W2.hi); }
+    R(-6, -26, 12, 9, '#c9bda2'); R(-5, -27, 10, 1, '#f3e6cc'); R(-6, -26, 2, 8, '#f3e6cc'); R(-4, -23, 3, 3, '#0a0705'); R(2, -23, 3, 3, '#0a0705'); R(-4, -17, 8, 3, '#b8a88c'); for (const x of [-2, 1]) R(x, -17, 1, 3, '#0a0705');
+    for (const [x, y] of [[13, 0], [16, 2], [-14, 2]]) { R(x * s - 2, y - 2, 4, 2, B.mid); R(x * s - 2, y - 2, 3, 1, B.hi); }
+  },
+  altar(g, s, t) { const { R } = obsPen(g, objLook()), I = OBJ_IRON;   // 矮石柱上一盆小火、垂一條暗紅布
+    stoneBlock(R, objLook(), -9, -16, 18, 16, 3); R(-4, -19, 8, 13, '#6a1c22'); R(-4, -19, 1, 13, '#9c2a30'); R(-4, -7, 8, 1, '#94702f'); R(-8, -23, 16, 2, I.hi); R(-7, -21, 14, 2, I.mid); pxFlame(R, 0, -23, 6, 13, Math.round(t * 4), FLAME.boss);
+  },
   cell(g, s) { const { R } = obsPen(g, objLook()); R(-10, -2, 20, 2, objLook().rim); for (const [x, h, w] of [[-7, 13, 4], [6, 10, 4], [0, 22, 6]]) pxCrystal(R, x * s, -1, w, h); },
 };
 // 水晶：左亮右暗兩個面、尖頂一階一階
@@ -74,8 +82,8 @@ function pxCrystal(R, x, y, w, h, C = ['#33244c', '#5c4286', '#8a68b8', '#c8a6ec
   const q = w >> 1; for (let j = 0; j < h; j++) { const e = Math.min(q, Math.ceil((j + 1) / 2)), low = j > h - 3 ? 1 : 0; R(x - e + low, y - h + j, e - low, 1, C[2]); R(x, y - h + j, e - low, 1, C[1]); }
   R(x - 1, y - h + 2, 1, Math.round(h * 0.5), C[3]); R(x + q - 1, y - Math.round(h * 0.5), 1, Math.round(h * 0.4), C[0]);
 }
-const DOOR_GLOW = { chest: 0.18, shop: 0.18, rest: 0.16, cell: 0.18 };
-const OBJ_LIGHT = { chest: '#d0a650', shop: WARM, rest: WARM, cell: '#8a68b8', relic: '#b0708a' };
+const DOOR_GLOW = { table: 0.18, altar: 0.18, chest: 0.18, shop: 0.18, rest: 0.16, cell: 0.18 };
+const OBJ_LIGHT = { table: WARM, altar: '#d8542c', chest: '#d0a650', shop: WARM, rest: WARM, cell: '#8a68b8', relic: '#b0708a' };
 // ---------- 房間中間的東西：腳下一塊磨平的石台（取代轉動的虛線圈），用過的是「熄了、空了」的樣子，不調透明 ----------
 function drawDais(ctx, x, y) {
   const P = CFG.VIEW.worldPx, L = objLook();

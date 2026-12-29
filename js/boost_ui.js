@@ -94,7 +94,7 @@ const BoostUI = {
   cardHTML(c, z, mode) {
     const p = playerBySlot(Net.mySlot);
     if (c.k === 'r') return rmbHTML({ attr: `data-bu="rmb" data-info="${esc(infoHTML(CHARS[p.char].rmb.name, '右鍵', `<li>${esc(CHARS[p.char].rmbText(Object.assign({}, rmbDef(p), { cd: +rmbCd(p).toFixed(1) })))}</li>`))}"` });
-    if (!isBoost(c)) return moveHTML(c, { p, ch: p.char, foot: z !== 'bag', attr: `data-bu="${c.u}" data-info="${esc(infoHTML(CARDS[c.id].name, '招式', `<li>${esc(CARDS[c.id].feel || '')}</li>`))}"` });
+    if (!isBoost(c)) return moveHTML(c, { cls: RoomUI.obj === 'altar' && AltarUI.u === c.u ? ' sel' : '', p, ch: p.char, foot: z !== 'bag', attr: `data-bu="${c.u}" data-info="${esc(infoHTML(CARDS[c.id].name, '招式', `<li>${esc(CARDS[c.id].feel || '')}</li>`))}"` });
     const sel = mode === 'sell' ? (this.sellU === c.u ? ' sel' : ' pickable') : mode === 'up' && c.lv < BOOST_LV ? ' pickable' : '';
     const tag = sel === ' sel' ? `<span class="tag">賣 ◆${CFG.RUN.boost.sell[c.lv - 1]}<br>再點一次</span>` : '';
     return boostHTML(c, { cls: sel, extra: tag, right: z === 'right', foot: z !== 'bag', attr: `data-bu="${c.u}" data-info="${esc(boostInfo(c, z === 'bag' ? '備用區' : ''))}"` });
@@ -225,6 +225,7 @@ const BoostUI = {
     if (d.bmode) { RoomUI.pickMode = RoomUI.pickMode === d.bmode ? null : d.bmode; this.sellU = null; return true; }
     if (d.bu) {
       const u = +d.bu;
+      if (RoomUI.obj === 'altar') { if (!AltarUI.can(this.byU[u]) || objLeft(myRoom(), Net.mySlot) <= 0) return false; AltarUI.u = u; return true; }   // 祭壇：挑要燒哪張
       if (RoomUI.pickMode === 'up') { const c = this.byU[u]; if (!c || !isBoost(c) || c.lv >= BOOST_LV) return false; this.upDone = { u, room: myRoom().id, floor: Run.floor }; runDo({ k: 'cell', u }); RoomUI.pickMode = null; return true; }   // 加格台：升級這張
       if (RoomUI.pickMode !== 'sell' || !isBoost(this.byU[u] || {})) return false;
       if (this.sellU !== u) { this.sellU = u; return true; }

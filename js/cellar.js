@@ -124,3 +124,47 @@ function boostAfter(e, B, slot, was) {
   if (B.trip && e.hp > 0 && !isProp(e)) { e.trip = B.trip * (e === W.boss || isElite(e) ? CL.trip.big : 1); e.tripT = CL.trip.t; }
 }
 const hitBst = B => (B && (B.exec || B.drain || B.trip) ? { exec: B.exec, drain: B.drain, trip: B.trip } : null);   // 裂地炸的那一下也算
+
+// ---------- 賭桌、祭壇（房主） ----------
+// 過一下才塞的獎勵：Run.late = [{ s 誰, at 什麼時候, k: 'relic' | 'altar', … }]，跟著 Run 同步；等的時候走不出這間（owesPick）
+function lateStep(slot) {   // slot：不等了，馬上塞（電腦玩家）
+  const due = Run.late.filter(q => q.s === slot || W.t >= q.at); if (!due.length) return; Run.late = Run.late.filter(q => !due.includes(q));
+  for (const q of due) { if (q.k === 'altar') Run.offers[q.s].push({ k: 'card', altar: 1, list: q.list, bo: q.bo }); else { const n = Run.offers[q.s].length; addRelicOffer(q.s, RN.bossRelicOffer); if (Run.offers[q.s].length === n) addBoostOffer(q.s); } }   // 遺物都有了給強化
+  Run.changed();
+}
+// 押 { bet: 'gold' | 'blood' }：金幣或血先扣掉，房主決定寶石在哪、怎麼換；指 { pick: 第幾個位置 }：中不中房主算。每人自己一桌、一次
+function tableOp(slot, op) {
+  const r = myObj(slot, 'table'), p = playerBySlot(slot), K = CL.bet; if (!r || !p) return false; const b = tblBet(r, slot);
+  if (!b) {
+    if (op.bet === 'gold') { if ((Run.gold[slot] || 0) < K.gold) return false; Run.gold[slot] -= K.gold; }
+    else if (op.bet === 'blood') { if (p.hp <= Math.ceil(p.maxhp * K.blood)) return false; p.hp -= p.maxhp * K.blood; }   // 不會押到倒地
+    else return false;
+    const all = [[0, 1], [1, 2], [0, 2]], seq = []; while (seq.length < CL.mix) seq.push(pick(all.filter(s => s !== seq[seq.length - 1])));   // 不會連著換同兩個（等於沒換）
+    (r.bets = r.bets || {})[slot] = { bet: op.bet, at: W.t, gem: Math.floor(Math.random() * 3), seq, pick: null, end: 0 }; return true;
+  }
+  if (!tblCanPick(b) || ![0, 1, 2].includes(op.pick)) return false;
+  b.pick = op.pick; b.end = W.t; r.used[slot] = 1; if (op.pick === tblEnd(b)) Run.late.push({ s: slot, at: W.t + CL.late, k: 'relic' });
+  return true;
+}
+// 祭壇 { u }：燒掉一張有顏色的招式（左鍵至少留 1 招），過一下從另外兩色的招裡選一張，每張都插好一張 1 級強化
+const altarCan = (slot, c) => { const L = Run.rows[slot].left; return !!c && !isBoost(c) && !!CARD_COL[c.id] && !(L.includes(c) && L.filter(x => !isBoost(x)).length < 2); };
+function altarOp(slot, op) {
+  const r = myObj(slot, 'altar'), rw = Run.rows[slot], a = r && seatOf(rw, op.u); if (!a || !altarCan(slot, a.c)) return false;
+  if (a.z === 'left') { const G = finGroups(rw.left), g = G.find(g => g.m === a.c); rw.left = finFlat(G.filter(x => x !== g)); rw.bag.push(...g.b); syncDeck(slot); } else rw.bag.splice(a.i, 1);   // 插在上面的強化回備用區
+  r.used[slot] = 1; const n = pickN(slot, RN.offer), cols = shuffle(Object.keys(FIN_COLS).filter(c => c !== CARD_COL[a.c.id])), pool = c => shuffle(CHARS[Run.chars[slot]].pool.filter(id => CARD_COL[id] === c && !(soloRun() && teamCard(id)))), P = cols.map(pool), ids = [];
+  for (let i = 0; ids.length < n && P.some(L => L.length); i++) { const id = P[i % P.length].shift(); if (id) ids.push(id); }   // 兩個顏色輪流
+  Run.late.push({ s: slot, at: W.t + CL.late, k: 'altar', list: shuffle(ids).map(id => makeCard(id)), bo: ids.map(() => makeBoost(pick(boostPool(slot)), 1)) });
+  emitFx({ k: 'burn', s: slot, id: a.c.id }); return true;
+}
+// 選了：排到左鍵排最後面，強化插在上面；排不下（輕裝）進備用區，強化格滿了強化進備用區
+function altarGot(slot, c, b) {
+  const rw = Run.rows[slot], full = rw.max && rw.left.filter(x => !isBoost(x)).length >= rw.max; if (full) { rw.bag.push(c, b); return; }
+  rw.left.push(c); if (cellsUsed(rw, upsOf(slot).length) < rw.cap) rw.left.push(b); else rw.bag.push(b); syncDeck(slot);
+}
+// 電腦玩家：賭桌押得起就押（血多才押血），當一半猜中；祭壇燒 burn 挑的那張（沒給就隨便一張能燒的）
+function cellarAuto(slot, burn) {
+  const p = playerBySlot(slot), T = myObj(slot, 'table');
+  if (T && tableOp(slot, { bet: Run.gold[slot] >= CL.bet.gold ? 'gold' : p.hp > p.maxhp * 0.7 ? 'blood' : '' })) { const b = tblBet(T, slot), at = tblEnd(b); b.at -= TBL.all; tableOp(slot, { pick: Math.random() < 0.5 ? at : (at + 1) % 3 }); }
+  if (myObj(slot, 'altar')) { const c = burn ? burn(slot) : pick([...Run.rows[slot].left, ...Run.rows[slot].bag].filter(c => altarCan(slot, c))); if (c) altarOp(slot, { u: c.u }); }
+  lateStep(slot);
+}

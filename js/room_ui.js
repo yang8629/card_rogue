@@ -107,7 +107,7 @@ const RoomUI = {
   pickMode: null,  // 在下面的牌組點牌是要做什麼（boost_ui.js）：'sell' 賣強化（商店）
 
   open(obj) {
-    this.on = true; this.obj = obj || null; this.pickMode = null;
+    this.on = true; this.obj = obj || null; this.pickMode = null; AltarUI.u = null;
     BoostUI.reset();
     $('panel').style.display = 'flex'; R.cv.style.cursor = 'default';
     Input.lmb = false;
@@ -141,6 +141,7 @@ const RoomUI = {
     else if (map && !Run.train) { if (this.on && this.obj === 'map') this.close(); else this.open('map'); }
     else if (tab && this.on && now - this.autoT < 500) { /* 正要按 Tab 拿獎勵，它剛好自己跳出來 */ }
     else if (tab) { if (this.on) this.close(); else this.open(nearObj(me)); }
+    else if (use && !this.on && !n && nearObj(me) === 'table') CellarRooms.use(me);   // 賭桌：沒有面板，站著押、站著指
     else if (use) { const o = nearObj(me); if (this.on && (!o || o === this.obj)) this.close(); else this.open(o); }
     else if (this.auto && (this.on || Fx.settled())) { this.auto = false; if (!this.on) { this.open(null); this.autoT = now; } }
   },
@@ -159,6 +160,7 @@ const RoomUI = {
     else if (this.obj === 'cell') v = BoostUI.cellStage(me, room);
     else if (this.obj === 'rest') v = BoostUI.restStage(me, used);
     else if (this.obj === 'shop') v = this.shopStage(me, room, gold);
+    else if (this.obj === 'altar') v = AltarUI.stage(me, room);
     else v = this.deckStage(me);
     const [title, sub, col, stage] = v;
     const hint = { sell: '點兩次賣掉・Esc 不賣', up: 'Esc 退回' }[this.pickMode];
@@ -249,10 +251,10 @@ const RoomUI = {
     const items = o.list.map((c, i) => c.up
       ? `<div class="pick" data-pick="0,${i}">${upTile(c.up, playerBySlot(me), '')}<span class="key">${i + 1}</span></div>`
       : o.k === 'card'
-      ? `<div class="pick">${cardHTML(c, 'l', `data-pick="0,${i}"`, '', '', { where: '選牌', ch: Run.chars[Net.mySlot] })}${FinUI.offerTag(c)}<span class="key">${i + 1}</span></div>`
+      ? `<div class="pick">${cardHTML(c, 'l', `data-pick="0,${i}"`, AltarUI.tag(o.bo && o.bo[i]), '', { where: '選牌', ch: Run.chars[Net.mySlot] })}${FinUI.offerTag(c)}<span class="key">${i + 1}</span></div>`
       : `<div class="pick"><div class="relic big" style="--rc:${RELICS[c].col}" data-pick="0,${i}" data-relic="${c}"><img class="r-art" src="${relicArtURL(c)}" alt=""><b>${RELICS[c].name}</b><span>${esc(RELICS[c].lock ? RELICS[c].text() : shortLine(RELICS[c].text()))}${RELICS[c].cost ? `<span class="cost"><b>代價</b>：${esc(RELICS[c].cost())}</span>` : ''}</span></div><span class="key">${i + 1}</span></div>`).join('');
-    return [o.k === 'up' ? '選一個右鍵升級' : o.k === 'card' ? '選一張招式' : '選一個遺物', more.trim() || (o.k === 'card' ? '拿了先放備用區' : ''), '',
-      `<div class="picks">${items}</div>${MetaUI.foot(o, 1)}`];
+    return [o.k === 'up' ? '選一個右鍵升級' : o.k === 'card' ? '選一張招式' : '選一個遺物', more.trim() || (o.altar ? '強化已經插好了' : o.k === 'card' ? '拿了先放備用區' : ''), '',
+      `<div class="picks${o.altar ? ' alt-p' : ''}">${items}</div>${o.altar ? '' : MetaUI.foot(o, 1)}`];
   },
   shopStage(me, room, gold) {
     const S = Run.shops[room.id] || { cards: {}, goods: {}, wares: [] };
@@ -289,6 +291,7 @@ const RoomUI = {
     const d = b.dataset, me = Net.mySlot;
     const r = BoostUI.click(b); if (r !== undefined) return r;
     if (d.tr) return TrainUI.click(d.tr);   // 訓練場的面板
+    if (d.altar) { runDo({ k: 'altar', u: +d.altar }); AltarUI.u = null; this.close(); return true; }   // 關掉面板看它燒，燒完三選一自己跳出來
     if (d.rr) runDo({ k: 'reroll', n: 0 });
     else if (d.pick) { const [n, c] = d.pick.split(',').map(Number); runDo({ k: 'pick', n, c }); }
     else if (d.good) runDo({ k: 'buy', g: +d.good });
@@ -300,7 +303,7 @@ const RoomUI = {
   },
 
   init() {
-    const SEL = '[data-pick],[data-rr],[data-buy],[data-ware],[data-rest],[data-warp],[data-good],[data-cell],[data-bu],[data-bmode],[data-tr]';
+    const SEL = '[data-pick],[data-rr],[data-buy],[data-ware],[data-rest],[data-warp],[data-good],[data-cell],[data-bu],[data-bmode],[data-tr],[data-altar]';
     $('panel').addEventListener('click', e => {
       const b = e.target.closest(SEL);
       if (!b || b.disabled || b.classList.contains('dis') || this.dragged) return;

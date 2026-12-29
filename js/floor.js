@@ -24,6 +24,9 @@ const ROOM_KINDS = {
   rest: { name: '休息', col: '#6bff8f', mark: '休', shapes: SMALL_ROOMS, obj: 'rest', desc: `每人選一個：回 ${Math.round(RN.restHeal * 100)}% 血、或拿一張強化` },
   shop: { name: '商店', col: '#4fd1ff', mark: '店', shapes: SMALL_ROOMS, obj: 'shop', desc: '買招式、強化，賣強化・紅水瓶、遺物全隊搶' },
   secret: { name: '密室', col: '#ff8ad8', mark: '密', shapes: ['nook'], obj: 'relic', hidden: 1, desc: '藏在牆後，打裂縫打開・每人拿一樣（遺物、強化或招式，進去前看得到是哪種）' },
+  // 地窖掀開才有（cellar.js）：每層有一半機會多一間，最多一間
+  table: { name: '賭桌', col: '#ffd84d', mark: '賭', shapes: ['hall'], obj: 'table', desc: '押金幣或血，指對了遺物三選一・每人一次' },
+  altar: { name: '祭壇', col: '#e5484d', mark: '祭', shapes: SMALL_ROOMS, obj: 'altar', desc: '獻掉一張招式，換一張別色的・每人一次' },
   train: { name: '訓練場', col: '#c8b898', mark: '練', shapes: ['train'], desc: '打不死的假人，隨便換牌試' },
   hut: { name: '守墓人小屋', col: '#c8b898', mark: '屋', shapes: ['hut'], desc: '走到大門往下走' },
   boss: { name: '王', col: '#e8503a', mark: '王', shapes: ['throne'], fight: 1, boss: 1, gold: 'boss', relic: 1, desc: '打倒牠往下一層・遺物三選一、強化三選一' },
@@ -44,11 +47,11 @@ const doorEnd = (room, d) => { const dp = doorPos(room, d); return { x: dp.x + D
 const clampTo = (room, x, y, pad = 0, back) => { const o = roomOrg(room), p = { x: clamp(x, o.x + pad, o.x + A.w - pad), y: clamp(y, o.y + pad, o.y + A.h - pad) }; return pad < 0 ? p : keepOnFloor(room, p, pad, back); };
 
 const Run = {
-  order: [], chars: {}, decks: {}, relics: {}, ups: {}, gold: {}, potions: {}, offers: {}, shops: {}, rows: {}, floor: 0, rooms: [], uid: 1, xp: 0, lv: 0, train: null, hut: null, meta: {}, grade: 0, souls: 0, slain: 0, tally: {}, elites: 0, lost: '',   // tally、elites、lost：地窖的任務（cellar.js）
+  order: [], chars: {}, decks: {}, relics: {}, ups: {}, gold: {}, potions: {}, offers: {}, shops: {}, rows: {}, floor: 0, rooms: [], uid: 1, xp: 0, lv: 0, train: null, hut: null, meta: {}, grade: 0, souls: 0, slain: 0, tally: {}, elites: 0, lost: '', late: [],   // late：過一下才塞的獎勵（cellar.js）；tally、elites、lost：地窖的任務（cellar.js）
   onChange: null,
   changed() { if (this.onChange) this.onChange(); },
   init(roster) {
-    Object.assign(this, { order: roster.map(r => r.slot), chars: {}, decks: {}, relics: {}, gold: {}, potions: {}, offers: {}, shops: {}, rows: {}, floor: 0, rooms: [], uid: 1, xp: 0, lv: 0, train: null, hut: null, meta: teamMeta(roster), souls: 0, slain: 0, tally: {}, elites: 0, lost: '' }); this.grade = teamGrade(roster, this.meta);
+    Object.assign(this, { order: roster.map(r => r.slot), chars: {}, decks: {}, relics: {}, gold: {}, potions: {}, offers: {}, shops: {}, rows: {}, floor: 0, rooms: [], uid: 1, xp: 0, lv: 0, train: null, hut: null, meta: teamMeta(roster), souls: 0, slain: 0, tally: {}, elites: 0, lost: '', late: [] }); this.grade = teamGrade(roster, this.meta);
     for (const r of roster) this.seat(r);
   },
   // 一個人的牌組、金幣…回到開局（小屋裡換角色、中途加入也用）
@@ -57,7 +60,7 @@ const Run = {
     this.chars[r.slot] = ch; this.relics[r.slot] = []; this.ups[r.slot] = []; this.gold[r.slot] = 0; this.potions[r.slot] = RN.potion.start + this.meta[r.slot].pot; this.offers[r.slot] = [];
     this.rows[r.slot] = startRows(ch); syncDeck(r.slot);
   },
-  pack() { const o = {}; for (const k of ['order', 'chars', 'decks', 'relics', 'ups', 'gold', 'potions', 'offers', 'shops', 'rows', 'floor', 'rooms', 'uid', 'xp', 'lv', 'meta', 'grade', 'souls', 'slain', 'tally', 'lost', 'hut']) o[k] = this[k]; return o; },
+  pack() { const o = {}; for (const k of ['order', 'chars', 'decks', 'relics', 'ups', 'gold', 'potions', 'offers', 'shops', 'rows', 'floor', 'rooms', 'uid', 'xp', 'lv', 'meta', 'grade', 'souls', 'slain', 'tally', 'lost', 'late', 'hut']) o[k] = this[k]; return o; },
   unpack(f) { Object.assign(this, f); },
 };
 const makeCard = id => ({ u: Run.uid++, id, tr: CARDS[id].tr.slice() });
@@ -143,8 +146,8 @@ const openDoors = room => Object.keys(room.doors).filter(d => room.hidden !== d 
 // 從起點長出房間（隨機挑一間往旁邊長），王房＝離起點最遠的死路，其他種類打亂分配；再挑一個空格當密室（從旁邊那間的牆打開）
 // 房間怎麼接：{ rooms, depth 離起點幾間, boss, free 這格空著嗎 }
 const floorRooms = fl => Object.assign({}, CFG.FLOOR.rooms, CFG.FLOORS[fl].rooms);   // 這一層每種房幾間
-function floorLayout(fl) {
-  const want = Object.values(floorRooms(fl)).reduce((a, b) => a + b, 0) + 1;   // ＋王房
+function floorLayout(fl, more = 0) {   // more：多幾間（賭桌、祭壇）
+  const want = Object.values(floorRooms(fl)).reduce((a, b) => a + b, 0) + 1 + more;   // ＋王房
   const rooms = [{ id: 0, gx: 0, gy: 0 }], at = new Map([['0,0', 0]]);
   const free = (x, y) => !at.has(x + ',' + y);
   const nbrs = (x, y) => Object.values(DIRS).filter(([dx, dy]) => !free(x + dx, y + dy)).length;
@@ -170,12 +173,13 @@ function floorLayout(fl) {
 function makeFloor(fl) {
   // 精英房離起點至少 eliteMin 間（太早碰到還沒拿到牌）：這張排不出來就重排
   const min = CFG.FLOOR.eliteMin[fl] || 1, okAt = L => L.rooms.filter(r => r.id && r !== L.boss && L.depth[r.id] >= min);
-  let L = floorLayout(fl); for (let k = 0; k < 300 && !okAt(L).length; k++) L = floorLayout(fl);
+  const news = taskIds('room').filter(openedAny), extra = news.length && Math.random() < CL.room ? [pick(news)] : [];
+  let L = floorLayout(fl, extra.length); for (let k = 0; k < 300 && !okAt(L).length; k++) L = floorLayout(fl, extra.length);
   const { rooms, depth, boss, free } = L;
   boss.kind = 'boss';
   rooms[0].kind = 'start';
   const elite = min > 1 && pick(okAt(L).length ? okAt(L) : rooms.filter(r => r.id && r !== boss && depth[r.id] > 1)); if (elite) elite.kind = 'elite';
-  const kinds = shuffle(Object.entries(floorRooms(fl)).flatMap(([k, n]) => Array(n).fill(k))); if (elite) kinds.splice(kinds.indexOf('elite'), 1);
+  const kinds = shuffle(Object.entries(floorRooms(fl)).flatMap(([k, n]) => Array(n).fill(k)).concat(extra)); if (elite) kinds.splice(kinds.indexOf('elite'), 1);
   // 起點隔壁第一間一定是戰鬥（先打一場才有東西可以整理）
   const first = rooms.filter(r => !r.kind && depth[r.id] === 1)[0];
   if (first) { first.kind = 'fight'; kinds.splice(kinds.indexOf('fight'), 1); }
@@ -236,6 +240,7 @@ function beginFlow(room) {
 }
 // 每幀（房主）：每個人的走門倒數、正在打的那間的流程
 function updateRoom(dt) {
+  lateStep();
   for (const p of W.players) {
     if (!p.go) continue;
     p.go.t -= dt;
@@ -305,7 +310,7 @@ function gainXp(v) {
   if (up) { emitFx({ k: 'lvup', lv: Run.lv }); Run.changed(); }
 }
 // 還有獎勵沒選：走不出這間（走門、地圖傳送、跳洞都不行；選了或「都不要」才能走）
-const owesPick = slot => (Run.offers[slot] || []).length > 0;
+const owesPick = slot => (Run.offers[slot] || []).length > 0 || Run.late.some(q => q.s === slot);
 function addCardOffer(slot) { Run.offers[slot].push({ k: 'card', list: cardChoices(slot, pickN(slot, RN.offer), true) }); }
 // 升級：第 3、6、9…級招式三選一，其他級強化三選一
 function addLevelOffer(slot) { if (Run.lv % RN.boost.moveEvery === 0) addCardOffer(slot); else addBoostOffer(slot); }
@@ -372,9 +377,10 @@ const RUN_OPS = {
     const L = Run.offers[slot], o = L && L[op.n];
     if (!o) return false;
     const c = o.list[op.c];
-    if (o.first && c == null) return false;
+    if ((o.first || o.altar) && c == null) return false;   // 祭壇：牌燒了，一定要選一張
     if (c != null) {
       if (o.k === 'relic') gainRelic(slot, c);
+      else if (o.altar) altarGot(slot, c, o.bo[op.c]);
       else if (c.up) { if (!upsOf(slot).includes(c.up)) Run.ups[slot].push(c.up); }
       else if (o.first) { Run.rows[slot].left.push(c); syncDeck(slot); }
       else gainCard(slot, c);
@@ -388,6 +394,8 @@ const RUN_OPS = {
     o.list = REROLL[o.k](slot, o); Run.meta[slot].rr--;
     return true;
   },
+  table: (slot, op) => tableOp(slot, op),   // 賭桌、祭壇（cellar.js）
+  altar: (slot, op) => altarOp(slot, op),
   // 加格台：每人一次，二選一：強化格 +1；有 u＝升級自己那張強化（插著的、備用區的都行）
   cell(slot, op) {
     const table = myObj(slot, 'cell');
@@ -440,7 +448,7 @@ function runOp(slot, op) {
 function runAuto(slot) {
   const p = playerBySlot(slot), r = roomOf(p);
   if (!r || !roomCalm(r) || !p) return;
-  RUN_OPS.open(slot);
+  RUN_OPS.open(slot); cellarAuto(slot);
   for (let k = 0; k < 40 && Run.offers[slot].length; k++) if (!RUN_OPS.pick(slot, { n: 0, c: Run.offers[slot][0].first ? Math.floor(Math.random() * 3) : 0 })) RUN_OPS.pick(slot, { n: 0, c: -1 });
   const up2 = cellUps(slot).find(c => c.lv >= 2); RUN_OPS.cell(slot, up2 ? { u: up2.u } : null);   // 有 2 級的就升級，不然拿格子
   if (myObj(slot, 'rest')) RUN_OPS.rest(slot, { v: 'heal' });

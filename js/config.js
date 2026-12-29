@@ -81,8 +81,8 @@ const CFG = {
   // 專屬大招（ult.js）：stop 打中的那一下停幾秒（單人整個世界、多人只有畫面和放的人）、back 多人的怪幾秒補回真的位置；train 訓練場放完幾秒再滿
   ULT: { stop: 0.12, back: 0.1, train: 3 },
   // 地窖（cellar.js）：cost 直接掀開幾魂；dodge 躲開一下之後幾秒內不再算；low 剩幾成血算「快死了」；遺物 egg（打死 n 隻孵一隻、蛋 born 秒、活 life 秒、每 every 秒咬一次、每秒基本牌 mul、最多 max 隻、走多快、站多近）、fang（n 根、隔多遠、隔幾秒、半徑）、crown 回幾成血、bell 無敵幾秒；
-  //   強化 exec 剩幾成血以下、drainMax 一間最多回多少、trip（幾秒、精英和王打幾折）；room 每層多一間新房間的機會
-  CELLAR: { cost: 150, dodge: 0.4, low: 0.2, egg: { n: 8, born: 0.55, life: 12, every: 1, mul: 0.5, max: 2, sp: 240, near: 34 }, fang: { n: 3, step: 40, gap: 0.06, r: 22 }, crown: 0.05, bell: 2, exec: 0.3, drainMax: 10, trip: { t: 2, big: 0.5 }, room: 0.5 },
+  //   強化 exec 剩幾成血以下、drainMax 一間最多回多少、trip（幾秒、精英和王打幾折）；room 每層多一間新房間的機會；賭桌 bet 押多少（金幣、幾成血）、mix 換幾次位置；late 猜中、燒完牌幾秒後三選一才跳出來（先演完）
+  CELLAR: { cost: 150, dodge: 0.4, low: 0.2, egg: { n: 8, born: 0.55, life: 12, every: 1, mul: 0.5, max: 2, sp: 240, near: 34 }, fang: { n: 3, step: 40, gap: 0.06, r: 22 }, crown: 0.05, bell: 2, exec: 0.3, drainMax: 10, trip: { t: 2, big: 0.5 }, room: 0.5, bet: { gold: 30, blood: 0.2 }, mix: 5, late: 1.2 },
   META: { cost: 100, up: { hp: { max: 3, per: 0.1 }, dmg: { max: 3, per: 0.08 }, pot: { max: 1 } }, xp: 80, maxLv: 10, at: { start2: 2, dash: 3, pick4: 4, reroll: 4, ult: 5, boost: 6, up: 6, trait: 7, relic: 8, fin: 9, reroll2: 10, ultUp: 10, look: 5, look2: 10 }, was: { pick4: 2, reroll2: 9 },
     soul: { fight: 3, elite: 8, boss: [20, 25, 40] }, soulGrade: 0.25, grades: 5, grade: { phase2: 0.65, foe: [1, 1.1, 1.25, 1.4, 1.45, 1.5], heal: 0.5, twin: 0.6 } },
   // 角色倍率（chars.js charDmg）：dmg 左鍵牌的傷害、毒的層數、引爆每層的傷害（右鍵其他的傷害看 BOOST.rmbMul）；col 那個顏色的牌再乘多少（傷害、毒）；沒寫的 ×1。血量只寫在 chars.js

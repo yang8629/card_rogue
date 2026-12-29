@@ -129,7 +129,7 @@ const Fx = {
   // 房間收尾的動畫還要演多久（怪死掉的爆開、王倒下、「清完了」的大字）：演完才算這間結束，選牌畫面才跳出來
   endT: 0,
   settled() { return this.endT <= 0; },   // 出招的動畫：[{ s 誰, key 招式代號, a 方向, x, y 出手的位置, t, dir 這一刀往哪邊揮 }]（一個人可以同時有好幾個：主刀＋飛出去的刀光）
-  reset() { EliteFx.reset(); UltFx.reset(); AltFx.reset(); RelicFx.reset(); TombFx.reset(); TombView.reset(); this.whits = []; this.spills = []; this.flares = []; this.bursts = []; this.waves = []; this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; FinUI.reset(); FinFx.reset(); DuoFx.reset(); TriFx.reset(); RmbFx.reset(); PopFx.reset(); SoulFx.reset(); UniteFx.reset(); Notice.reset(); Dash.reset(); PFX.reset(); Feel.reset(); },
+  reset() { EliteFx.reset(); UltFx.reset(); AltFx.reset(); RelicFx.reset(); CellarRooms.reset(); TombFx.reset(); TombView.reset(); this.whits = []; this.spills = []; this.flares = []; this.bursts = []; this.waves = []; this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; FinUI.reset(); FinFx.reset(); DuoFx.reset(); TriFx.reset(); RmbFx.reset(); PopFx.reset(); SoulFx.reset(); UniteFx.reset(); Notice.reset(); Dash.reset(); PFX.reset(); Feel.reset(); },
   burst(x, y, n, color, sp, life, size) { for (let i = 0; i < n; i++) { const a = rand(0, 7), v = rand(sp * 0.3, sp); this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life, max: life, size: rand(size * 0.5, size), color }); } },
   // 跳出的字（傷害、提示）：一律跳出放大 → 往上飛 → 淡出（drawNums）；life＝留多久
   num(o) { TriFx.tag(o); o.max = o.life; o.y0 = o.y; this.nums.push(o); },
@@ -167,7 +167,7 @@ const Fx = {
   add(ev) { safe(null, () => this.play(ev)); },   // 特效出錯不能讓模擬那一步斷在一半
   play(ev) {
     if (!fxHere(ev) || (/^(finduo|fintri|rmbuse|altecho|altshot)$/.test(ev.k) && ev.s === Net.mySlot && !ev.local)) return;   // finduo、fintri、rmbuse、altecho、altshot：自己的已經馬上畫了，房主轉回來的不再演
-    for (const q of [FinUI, FinFx, DuoFx, TriFx, RmbFx, PopFx, SoulFx, UniteFx, UltFx, AltFx, RelicFx, Notice]) safe(null, () => q.add(ev));
+    for (const q of [FinUI, FinFx, DuoFx, TriFx, RmbFx, PopFx, SoulFx, UniteFx, UltFx, AltFx, RelicFx, CellarRooms, Notice]) safe(null, () => q.add(ev));
     if (typeof Sfx !== 'undefined') Sfx.event(ev);
     const me = Net.mySlot, pl = s => playerBySlot(s);
     switch (ev.k) {
@@ -295,7 +295,7 @@ const SERIF_FONT = '"Noto Serif TC", "Songti TC", serif';   // 角色名、牌�
 // ---------- 畫一幀 ----------
 function renderFight(dt) {
   const main = R.ctx, me = playerBySlot(Net.mySlot);
-  PXC.frame(); for (const q of [Fx, PFX, Feel, FinUI, FinFx, DuoFx, TriFx, RmbFx, PopFx, SoulFx, UniteFx, UltFx, AltFx, RelicFx, EliteFx, TombFx, Notice, HutArt]) safe(null, () => q.update(dt));
+  PXC.frame(); for (const q of [Fx, PFX, Feel, FinUI, FinFx, DuoFx, TriFx, RmbFx, PopFx, SoulFx, UniteFx, UltFx, AltFx, RelicFx, CellarRooms, EliteFx, TombFx, Notice, HutArt]) safe(null, () => q.update(dt));
   const pxs = R.pxs(), PX = CFG.VIEW.worldPx;
   R.Z = pxs * CFG.VIEW.worldPx;   // 鏡頭：至少看到 res／worldPx（1200×750）的範圍
   const T = CFG.VIEW.tilt, vw = R.w / R.Z, vh = R.h / (R.Z * T), fx = me ? me.x : A.w / 2, fy = me ? me.y : A.h / 2;
@@ -410,7 +410,7 @@ function drawStanding(ctx, near, fightOn, me, dt) {
   for (const r of near) (terrain().obs[r.id] || []).forEach((o, i) => { if (!(r.broke || []).includes(i)) stand.push([o.y, () => drawObstacle(ctx, o)]); });
   for (const r of near) fenceItems(ctx, r, stand);
   for (const s of W.stones || []) if (s.t >= 0) stand.push([s.y, () => (s.slot ? drawStone(ctx, s) : TombView.stele(ctx, s))]);
-  TombView.stand(ctx, stand, fightOn); safe(ctx, () => AltFx.stand(ctx, stand)); safe(ctx, () => RelicFx.stand(ctx, stand)); safe(ctx, () => UltFx.stand(ctx, stand));
+  TombView.stand(ctx, stand, fightOn); safe(ctx, () => AltFx.stand(ctx, stand)); safe(ctx, () => RelicFx.stand(ctx, stand)); safe(ctx, () => CellarRooms.stand(ctx, near, stand, me)); safe(ctx, () => UltFx.stand(ctx, stand));
   if (Run.hut) HutArt.stand(ctx, stand);
   stand.sort((a, b) => a[0] - b[0]);
   for (const [, f] of stand) safe(ctx, f);
@@ -1806,6 +1806,7 @@ const OBJ_LOOK = {
   rest: { col: '#6bff8f', text: '休息', act: '按 E 休息' },
   shop: { col: '#4fd1ff', text: '商店', act: '按 E 逛商店' },
   relic: { col: '#ff8ad8', text: '遺物台', act: '按 E 拿遺物' },
+  table: { col: '#ffd84d', text: '賭桌' }, altar: { col: '#ff8a3d', text: '祭壇' },   // 走近的說明：cellar_rooms.js
 };
 // 密室照獎勵換字（台座上浮的東西也跟著換：OBJ_ART.relic）
 const SECRET_LOOK = { relic: OBJ_LOOK.relic, boost: { col: '#ff8ad8', text: '強化', act: '按 E 拿強化' }, card: { col: '#ff8ad8', text: '招式', act: '按 E 拿招式' } };
@@ -1824,7 +1825,7 @@ function drawDoorDecor(ctx, room, d, dp, [lo, hi]) {   // [lo, hi]：通路在�
 // 自己站在哪個東西旁邊（RoomUI 也用：按 E 打開）
 function nearObj(p) {
   const room = myRoom(), obj = room && ROOM_KINDS[room.kind].obj;
-  return obj && p && !p.down && roomCalm(room) && dist(p, roomMid(room)) < CFG.RUN.objR ? obj : null;
+  return obj && p && !p.down && roomCalm(room) && (obj === 'table' ? tblNear(p, room) : dist(p, roomMid(room)) < CFG.RUN.objR) ? obj : null;   // 賭桌：自己那一桌前面
 }
 // 打架時的柵欄（畫面規範「打架時的柵欄」）：開打 rise 秒分 steps 階長出來（腳下土塊彈起），清完反過來沉下去，平常地上一排小洞；擋路範圍在模擬層，這裡只畫
 //   南北向：骨頭柱 hH 格高、每 gapH 格一根、兩條橫肋骨、正中間頂小頭骨；東西向：斜俯視直排的高柱子會疊成一根，改矮骨樁 hV 格高、每 gapV 格一根
@@ -1888,12 +1889,12 @@ function drawRoom(ctx, room, me) {
   // 房間中間的東西：畫成看得出是什麼的物件（寶箱、攤子、營火…），從走道看過去就知道隔壁是什麼；用過的變暗
   const obj = ROOM_KINDS[room.kind].obj;
   if (obj && calm) {
-    const L = obj === 'relic' ? SECRET_LOOK[room.prize || 'relic'] : OBJ_LOOK[obj], used = objLeft(room, Net.mySlot) <= 0 && obj !== 'shop', cx = A.w / 2, cy = A.h / 2;
-    drawRoomObj(ctx, room, obj, used, cx, cy);
+    const L = obj === 'relic' ? SECRET_LOOK[room.prize || 'relic'] : OBJ_LOOK[obj], used = objLeft(room, Net.mySlot) <= 0 && obj !== 'shop', mine = obj === 'table' ? tblSpot(room, Net.mySlot) : null, own = obj === 'table' || obj === 'altar', O0 = roomOrg(room), cx = mine ? mine.x - O0.x : A.w / 2, cy = mine ? mine.y - O0.y : A.h / 2;
+    if (obj === 'altar') CellarRooms.altar(ctx, room, cx, cy, used); else if (!mine) drawRoomObj(ctx, room, obj, used, cx, cy);   // 賭桌跟人排前後：CellarRooms.stand
     // 自己在這間才寫字；走近了換成按鍵提示
     const near = mineHere && nearObj(me) && !RoomUI.on;
-    if (mineHere && !near) onTop(c => { c.save(); upright(c, cx, cy - 92); c.globalAlpha = used ? 0.5 : 1; c.font = '900 15px ' + GAME_FONT; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = '#0a0705'; c.strokeText(L.text, cx, cy - 92); c.fillStyle = L.col; c.fillText(L.text, cx, cy - 92); c.restore(); });
-    if (near) keyPrompt(cx, cy - (obj === 'shop' ? 122 : 96), 'E', used ? ((Run.offers[Net.mySlot] || []).length ? '選獎勵' : '用過了（看牌組）') : L.act.replace('按 E ', ''));   // 用過了但還有獎勵沒選：按 E 會先跳獎勵
+    if (mineHere && !near && !(mine && tblBet(room, Net.mySlot))) onTop(c => { c.save(); upright(c, cx, cy - 92); c.globalAlpha = used ? 0.5 : 1; c.font = '900 15px ' + GAME_FONT; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = '#0a0705'; c.strokeText(L.text, cx, cy - 92); c.fillStyle = L.col; c.fillText(L.text, cx, cy - 92); c.restore(); });
+    if (near && !own) keyPrompt(cx, cy - (obj === 'shop' ? 122 : 96), 'E', used ? ((Run.offers[Net.mySlot] || []).length ? '選獎勵' : '用過了（看牌組）') : L.act.replace('按 E ', ''));   // 用過了但還有獎勵沒選：按 E 會先跳獎勵
   }
   // 精英、王房：四個角落的火盆（精英橘火、王房紅火），從走道看過去就知道
   const fire = ROOM_FIRE[room.kind];
@@ -2041,6 +2042,8 @@ const ROOM_ICON = {
   shop: ['............', 'ccwwccwwccww', 'CCwwCCwwCCww', '.b........b.', '.b..y.....b.', '.b.yYy..y..b', '.b..y..yYy.b', '.bBBBBBBBBb.', '.bbbbbbbbbb.', '.bBBBBBBBBb.', '.b........b.', '............'],
   cell: ['.....pp.....', '....pPpp....', '...pPpppp...', '...pPpppp...', '...pPpppp...', '....pPpp....', '.....pp.....', '...SsssS....', '..SssssssS..', '...SsssS....', '..SssssssS..', '............'],
   secret: ['....mmmm....', '...mmwmmm...', '...mwmmmm...', '...mmmmmM...', '....mMMm....', '.....ss.....', '....SssS....', '...SssssS...', '..SssssssS..', '..SSSSSSSS..', '............', '............'],
+  table: ['............', '...wwwwww...', '..wwwwwwww..', '..wRRwwRRw..', '..wRRwwRRw..', '..wwwRRwww..', '...wwwwww...', '...wRwwRw...', '............', 'yyyyyyyyyyyy', '.y........y.', '.y........y.'],
+  altar: ['.....o......', '....oo......', '....ooo.o...', '...oooooo...', '...ooRooo...', '...oRRRoo...', '....oRoo....', '............', 'ssssssssssss', '..SsssssSs..', '...ssssss...', '..ssssssss..'],
   boss: ['............', '............', 'y....y....y.', 'yy..yyy..yy.', 'yyy.yry.yyy.', 'yyyyyyyyyyy.', 'yyyyyyyyyyy.', 'YyYcYyYrYyY.', 'YYYYYYYYYYY.', '............', '............', '............'],
 };
 // 像素圖先畫成一張小圖（外面一圈描邊），之後放大貼上

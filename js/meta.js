@@ -60,7 +60,7 @@ const REROLL = {
   boost(slot, o) { const was = o.list.map(c => c.id), L = shuffle(boostPool(slot)); return [...L.filter(id => !was.includes(id)), ...L.filter(id => was.includes(id))].slice(0, o.list.length).map(id => makeBoost(id, 1)); },
   relic(slot, o) { const L = relicChoices(slot, o.boss), N = [...L.filter(id => !o.list.includes(id)), ...L.filter(id => o.list.includes(id))]; return oneKing(N).slice(0, o.list.length); },
 };
-const canReroll = (slot, o) => !!o && !!REROLL[o.k] && metaOf(slot).rr > 0;
+const canReroll = (slot, o) => !!o && !o.altar && !!REROLL[o.k] && metaOf(slot).rr > 0;
 // 打完一間拿多少魂（每人一份，魂和那個角色的經驗都加這麼多）
 const soulsFor = room => { const v = ROOM_KINDS[room.kind].boss ? META.soul.boss[Run.floor] : META.soul[room.kind]; return v ? Math.round(v * (1 + META.soulGrade * (Run.grade || 0))) : 0; };
 const gainSouls = room => { const v = Run.train ? 0 : soulsFor(room); if (v) { Run.souls += v; if (ROOM_KINDS[room.kind].boss) { Run.slain = Run.floor + 1; taskBoss(); } emitFx({ k: 'souls', v }); } };

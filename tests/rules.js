@@ -75,7 +75,7 @@ function scenario(frames, rawDt = false) {
 
 // ---------- 3. 靜態檢查 ----------
 {
-  const SIM = ['config.js', 'chars.js', 'sim.js', 'cards.js', 'relics.js', 'floor.js', 'enemies.js', 'boss.js'];
+  const SIM = ['config.js', 'chars.js', 'sim.js', 'cards.js', 'relics.js', 'floor.js', 'table.js', 'enemies.js', 'boss.js'];
   const banSim = /\b(Net|Fx|R|App|UI|RoomUI|Lobby|Input|Sfx|document|window|requestAnimationFrame|performance|Date)\b\s*[.(]/;
   const hits = [];
   for (const f of SIM) code(f).split('\n').forEach((l, i) => { const m = banSim.exec(l); if (m) hits.push(`${f}:${i + 1} ${m[0]}`); });
@@ -83,7 +83,7 @@ function scenario(frames, rawDt = false) {
 
   // 畫面檔只能讀模擬狀態；要改就送 runDo／report（多人時才會到房主）
   const MUT = ['applyAct', 'runOp', 'hitEnemy', 'hurtPlayer', 'onMyHurt', 'drawCard', 'skipCard', 'fillPile', 'worldUpdate', 'stepPlayer', 'startTravel', 'enterRoom', 'startFloor', 'beginFlow', 'applyOwnFx'];
-  const VIEW = ['render.js', 'room_art.js', 'fx_pen.js', 'dash_fx.js', 'char_art.js', 'pixel_fx.js', 'hit_feel.js', 'finish_ui.js', 'finish_fx.js', 'duo_fx.js', 'tri_fx.js', 'rmb_fx.js', 'pop_fx.js', 'soul_fx.js', 'unite_fx.js', 'ult_fx.js', 'alt_fx.js', 'relic_fx.js', 'card_fx.js', 'weapon_fx.js', 'gap_fx.js', 'elite_fx.js', 'tomb_art.js', 'tomb_fx.js', 'tomb_mob.js', 'tomb_mob_fx.js', 'tomb_view.js', 'boss_daze.js', 'worm_art.js', 'result_ui.js', 'meta_ui.js', 'hut_ui.js', 'save.js', 'notice_fx.js', 'ui.js', 'sfx.js', 'input.js', 'room_ui.js'];
+  const VIEW = ['render.js', 'room_art.js', 'fx_pen.js', 'dash_fx.js', 'char_art.js', 'pixel_fx.js', 'hit_feel.js', 'finish_ui.js', 'finish_fx.js', 'duo_fx.js', 'tri_fx.js', 'rmb_fx.js', 'pop_fx.js', 'soul_fx.js', 'unite_fx.js', 'ult_fx.js', 'alt_fx.js', 'relic_fx.js', 'cellar_rooms.js', 'card_fx.js', 'weapon_fx.js', 'gap_fx.js', 'elite_fx.js', 'tomb_art.js', 'tomb_fx.js', 'tomb_mob.js', 'tomb_mob_fx.js', 'tomb_view.js', 'boss_daze.js', 'worm_art.js', 'result_ui.js', 'meta_ui.js', 'hut_ui.js', 'save.js', 'notice_fx.js', 'ui.js', 'sfx.js', 'input.js', 'room_ui.js'];
   const vh = [];
   for (const f of VIEW) code(f).split('\n').forEach((l, i) => {
     for (const fn of MUT) if (new RegExp(`\\b${fn}\\s*\\(`).test(l) && !(f === 'room_ui.js' && /^const runDo =/.test(l.trim()))) vh.push(`${f}:${i + 1} ${fn}`);

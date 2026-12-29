@@ -68,6 +68,7 @@ const OBS_POOL = ['broken', 'broken', 'coffin', 'stones', 'pile'];
 // 房間裡的障礙物（房間自己的座標，像素）：每個障礙位照種子抽一種、同一間不全部一樣，拿掉 0～1 個、各挪 ±1 格；grand 的房間位置固定
 //   用自己的種子（不吃 roomGrid 的亂數），各台電腦算一樣、不用傳
 function obstaclesOf(room) {
+  if (room.kind === 'table') return [];   // 賭桌：中間都是桌子
   const S = ROOM_SHAPES[room.shape] || ROOM_SHAPES.hall, rnd = seeded((room.seed || 1) * 7 + 3), pick = () => OBS_POOL[Math.floor(rnd() * OBS_POOL.length)];
   const L = S.pillars.map(([x, y]) => ({ x: (room.fx ? A.w / MT - x : x) * MT, y: (room.fy ? A.h / MT - y : y) * MT, kind: S.grand ? 'grand' : pick() }));
   if (S.grand) return L;
@@ -78,7 +79,7 @@ function obstaclesOf(room) {
 }
 const pillarsOf = room => obstaclesOf(room).flatMap((o, i) => OBSTACLES[o.kind].foot.map(([dx, dy, r]) => [o.x + dx, o.y + dy, r, i]));   // 第 4 欄：第幾個障礙物（碎掉照這個）
 // 還擋路的圓：碎掉的障礙物（room.broke，房主記、跟著 Run 同步）不算
-function pillarsIn(room) { if (room && room.kind === 'hut') return hutSolid(); const P = (room && terrain().pil[room.id]) || [], b = room && room.broke; return b && b.length ? P.filter(c => !b.includes(c[3])) : P; }
+function pillarsIn(room) { if (room && room.kind === 'hut') return hutSolid(); if (room && room.kind === 'table') return tblSolid(room); const P = (room && terrain().pil[room.id]) || [], b = room && room.broke; return b && b.length ? P.filter(c => !b.includes(c[3])) : P; }
 const brokeN = room => (room.broke || []).length;
 const firesOf = room => ((ROOM_SHAPES[room.shape] || {}).fires || []).map(([x, y]) => [(room.fx ? A.w / MT - x : x) * MT, (room.fy ? A.h / MT - y : y) * MT]);
 

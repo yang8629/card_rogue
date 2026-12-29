@@ -698,10 +698,14 @@
   #hutBar { position: fixed; right: 5vw; top: 5vh; display: flex; gap: 14px; align-items: center; pointer-events: none; } #hutBar button { pointer-events: auto; }
   #hutSoul { position: fixed; left: 5vw; top: 5vh; display: flex; align-items: center; gap: 8px; font-size: 22px; font-weight: 700; line-height: 36px; color: #f3e6cc; text-shadow: 0 0 4px #000, 0 2px 0 #0a0705; pointer-events: none; } #hutSoul .pix { width: 36px; height: 36px; } #hutSoul small { font-size: 15px; color: #cbbeb3; }
   #hutHint { position: fixed; left: 0; right: 0; bottom: 4vh; text-align: center; font-size: 18px; font-weight: 700; line-height: 36px; color: #f3e6cc; pointer-events: none; } #hutHint span { padding: 8px 18px; background: #1c150fdd; box-shadow: 0 0 0 2px #4a3e32; }
-  #hutTip { position: fixed; width: max-content; max-width: 300px; box-sizing: border-box; padding: 9px 14px 10px; pointer-events: none; background: #1c150fee; box-shadow: inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c, 0 0 0 2px #0a0705; color: #ece0d6; font-size: 15px; font-weight: 500; line-height: 22px; }
+  /* 祭壇（畫面規範「賭桌和祭壇」） */
+  .alt-w { display: flex; align-items: center; justify-content: center; gap: 34px; } .alt-slot { width: 192px; height: 284px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #120e0b; box-shadow: inset 0 0 0 2px #6a1c22, 0 0 0 2px #0a0705; color: #9e9287; font-size: 15px; line-height: 22px; text-align: center; } .alt-slot img { width: 160px; height: 160px; image-rendering: pixelated; }
+  .alt-t { max-width: 300px; font-size: 16px; line-height: 26px; color: #cbbeb3; text-align: left; } .alt-t b { display: block; font: 900 22px/32px "Noto Serif TC", serif; color: #f3e6cc; } .alt-t .btn { margin-top: 16px; } .alt-t .btn.burn { color: #f3e6cc; background: #6a1c22; box-shadow: inset 0 0 0 2px #c8565a; } .alt-t .btn.burn:hover { background: #8a262c; } .alt-t .btn.dis { color: #9e9287; background: #241c16; box-shadow: inset 0 0 0 2px #4a3e32; filter: none; cursor: default; }
+  .alt-p .card.l { padding-bottom: 54px; } .alt-b { position: absolute; left: 12px; right: 12px; bottom: 12px; height: 34px; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 8px; background: #1c150f; box-shadow: inset 0 0 0 2px #ff8a3d; font-size: 14px; font-weight: 700; color: #f3e6cc; z-index: 2; } .alt-b img { width: 24px; height: 24px; image-rendering: pixelated; } .alt-b small { margin-left: auto; font-size: 13px; color: #cbbeb3; white-space: nowrap; }
+  #hutTip, #roomTip { position: fixed; width: max-content; max-width: 300px; box-sizing: border-box; padding: 9px 14px 10px; pointer-events: none; background: #1c150fee; box-shadow: inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c, 0 0 0 2px #0a0705; color: #ece0d6; font-size: 15px; font-weight: 500; line-height: 22px; }
   #hutTip::after { content: ''; position: absolute; left: 2px; right: 2px; bottom: 2px; height: 3px; background: #ffd84d; transform: scaleX(var(--go, 0)); transform-origin: 0 50%; }
-  #hutTip b { display: flex; align-items: center; font: 900 18px/24px "Noto Serif TC", serif; color: #f3e6cc; } #hutTip b.dk { color: #9e9287; } #hutTip p { margin: 2px 0 0; } #hutTip small { font-size: 13px; color: #9e9287; } #hutTip em { font-style: normal; font-weight: 700; color: #ff8a3d; } #hutTip u { display: inline-block; width: 6px; height: 10px; margin: 0 7px; background: #9e9287; clip-path: polygon(0 0, 100% 50%, 0 100%); }
-  #hutTip div { display: flex; gap: 14px; margin-top: 7px; } .nk { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; color: #f3e6cc; white-space: nowrap; } .nk kbd { padding: 0 7px; font: 700 13px/20px "Noto Sans TC", "PingFang TC", sans-serif; color: #ece0d6; background: #2b231c; box-shadow: inset 0 0 0 1px #9f7f63; } .nk .pix { width: 24px; height: 24px; margin: -4px -2px; } #hutTip .mx { font-size: 14px; color: #9e9287; } #hutTip .lvn { margin-left: 10px; font: 700 14px/24px "Noto Sans TC", "PingFang TC", sans-serif; color: #b8c0cc; }
+  :is(#hutTip, #roomTip) b { display: flex; align-items: center; font: 900 18px/24px "Noto Serif TC", serif; color: #f3e6cc; } :is(#hutTip, #roomTip) b.dk { color: #9e9287; } :is(#hutTip, #roomTip) p { margin: 2px 0 0; } #hutTip small { font-size: 13px; color: #9e9287; } #hutTip em { font-style: normal; font-weight: 700; color: #ff8a3d; } #hutTip u { display: inline-block; width: 6px; height: 10px; margin: 0 7px; background: #9e9287; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+  :is(#hutTip, #roomTip) div { display: flex; gap: 14px; margin-top: 7px; } .nk { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; color: #f3e6cc; white-space: nowrap; } .nk kbd { padding: 0 7px; font: 700 13px/20px "Noto Sans TC", "PingFang TC", sans-serif; color: #ece0d6; background: #2b231c; box-shadow: inset 0 0 0 1px #9f7f63; } .nk .pix { width: 24px; height: 24px; margin: -4px -2px; } #hutTip .mx { font-size: 14px; color: #9e9287; } #hutTip .lvn { margin-left: 10px; font: 700 14px/24px "Noto Sans TC", "PingFang TC", sans-serif; color: #b8c0cc; }
   .pips { display: inline-flex; gap: 5px; margin-left: 12px; } .pips i { width: 11px; height: 11px; transform: rotate(45deg); background: #16100c; box-shadow: inset 0 0 0 1px #6e5b4a; } .pips i.on { background: #ff8a3d; box-shadow: inset 0 0 0 1px #0a0705; }
   /* 換角色：等級、下一級給什麼、帶著的遺物、第二種開局 */
   #lobby .l-foot { justify-content: flex-end; } #lobby .l-foot .bar { display: flex; gap: 12px; align-items: center; }
@@ -779,7 +783,7 @@
   <div id="chars"></div>
   <div class="l-foot"><div class="bar"><button id="back" class="btn ghost">不換</button><button id="go" class="btn main">就用這個</button></div></div>
 </div></div>
-<div id="hutBar" style="display:none"><span id="roomCode"></span><span id="netStatus"></span></div><div id="hutSoul"></div><div id="hutHint"></div><div id="hutTip" style="display:none"></div>
+<div id="hutBar" style="display:none"><span id="roomCode"></span><span id="netStatus"></span></div><div id="hutSoul"></div><div id="hutHint"></div><div id="hutTip" style="display:none"></div><div id="roomTip" style="display:none"></div>
 </div></div>
 
 <div id="result" class="screen">
@@ -811,6 +815,7 @@
 <script src="js/meta.js"></script>
 <script src="js/floor.js"></script>
 <script src="js/terrain.js"></script>
+<script src="js/table.js"></script>
 <script src="js/enemies.js"></script>
 <script src="js/tomb_foes.js"></script>
 <script src="js/boss.js"></script>
@@ -859,7 +864,7 @@
 <script src="js/unite_fx.js"></script>
 <script src="js/ult_fx.js"></script>
 <script src="js/alt_fx.js"></script>
-<script src="js/relic_fx.js"></script>
+<script src="js/relic_fx.js"></script><script src="js/cellar_rooms.js"></script>
 <script src="js/card_fx.js"></script>
 <script src="js/weapon_fx.js"></script>
 <script src="js/main.js"></script>

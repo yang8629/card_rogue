@@ -62,6 +62,7 @@ function pump(now, draw) {
     if (App.screen === 'fight' && !RoomUI.on && Input.take('escQ')) GameMenu.open();
     HutUI.sync(); if (App.screen === 'fight') Save.sync(Net.mySlot);   // 地窖的任務：做到馬上存
     RoomUI.sync();
+    CellarRooms.sync();
     const paused = GameMenu.paused() || (RoomUI.on && !!Run.train);   // 訓練場開著面板也停
     if (!paused) runSteps(App.clock, real, draw ? CFG.SIM.maxLag : CFG.SIM.bgLag, dt => {
       if (draw) Lerp.save();
@@ -76,6 +77,7 @@ function pump(now, draw) {
     Net.tick(real);   // 送快照照實際時間（每秒 30 次）
     if (draw) Lerp.draw(paused ? 1 : Math.min(1, App.clock.acc / CFG.SIM.step), () => renderFight(paused ? 0 : Math.min(real, 0.1)));
   } else if (draw) {
+    CellarRooms.sync();
     HutUI.sync();   // 離開小屋：說明、房號收掉
     const { ctx } = R;
     ctx.setTransform(R.dpr, 0, 0, R.dpr, 0, 0);
