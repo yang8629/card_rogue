@@ -12,7 +12,7 @@ const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new'
 async function open(name) {
   const page = await (await browser.createBrowserContext()).newPage(); await page.setViewport({ width: 1280, height: 800 }); page.on('pageerror', e => errors.push(name + ': ' + (e.stack || e)));
   await page.goto(GAME); await wait(500); await page.click('#title'); await wait(100);
-  await page.evaluate(n => { const el = document.getElementById('name'); el.value = n; el.dispatchEvent(new Event('input')); Save.d = Save.clean({ v: 1, xp: { guard: 320, great: 320 } }); Save.put(); }, name); return page;
+  await page.evaluate(n => { const el = document.getElementById('name'); el.value = n; el.dispatchEvent(new Event('input')); Save.d = Save.clean({ v: 1, xp: { guard: 200, great: 200 } }); Save.put(); }, name); return page;
 }
 // 單人（訓練場）：按 R 就能放；打中那一下整個世界停 0.12 秒，那時候按的衝刺停完才衝
 { const s = await open('單人'); await s.evaluate(() => { App.toHut(); Lobby.myChar = 'great'; App.startTrain(); }); await wait(400);
