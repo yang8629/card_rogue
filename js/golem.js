@@ -62,11 +62,11 @@ function slapAim(b, m, t, n) {
   m.L = handsFree(b).slice(0, Math.min(n, Math.max(1, fighters().length))).map(h => { turnTo(b, m, t); const p = aimAt(m, t); useHand(b, h); return { h: h.i, tgt: p.slot, tx: h.x, ty: h.y }; });
 }
 // 拍：跟 follow 秒 → 停 hold 秒（紅圈）→ 砸下來。true＝這一輪砸完了
-function slapStep(b, m, t, dt, V, mv, stick) {
+function slapStep(b, m, t, dt, V, mv, stick, hit = 'big') {
   if (m.st === 'aim') {
     for (const q of m.L) { const p = aimAt(q, t), c = p ? handSpot(p.x, p.y) : { x: q.tx, y: q.ty }, k = Math.min(1, dt * 9), h = b.hands[q.h]; q.tx = h.x = lerp(q.tx, c.x, k); q.ty = h.y = lerp(q.ty, c.y, k); }
     if (m.t < V.follow) return false;
-    for (const q of m.L) { Object.assign(q, handSpot(q.tx, q.ty)); q.tx = Math.round(q.x); q.ty = Math.round(q.y); Object.assign(b.hands[q.h], { x: q.tx, y: q.ty }); W.tele.push({ id: nid(), x: q.tx, y: q.ty, r: V.r, t: 0, dur: V.hold, dmg: bossHit('big'), kb: 420, by: 'golem', mv }); }
+    for (const q of m.L) { Object.assign(q, handSpot(q.tx, q.ty)); q.tx = Math.round(q.x); q.ty = Math.round(q.y); Object.assign(b.hands[q.h], { x: q.tx, y: q.ty }); W.tele.push({ id: nid(), x: q.tx, y: q.ty, r: V.r, t: 0, dur: V.hold, dmg: bossHit(hit), kb: 420, by: 'golem', mv }); }
     m.st = 'fall'; m.t = 0; return false;
   }
   if (m.t < V.hold - 1e-6) return false;
@@ -132,13 +132,13 @@ BOSSES.golem = {
         m.st = 'done'; m.t = 0; return false;
       },
     },
-    // 第 2 階段：連拍三下，左右輪流、每下換人，最後一下卡住
+    // 第 2 階段：連拍三下，左右輪流、每下換人；前兩下 1 格，最後一下 2 格、卡住
     flurry: {
-      from: 2, w: 3, follow: 0.45, hold: 0.4, r: 90, times: 3, rec: 0.5, ok: b => handsFree(b).length >= 1,
+      from: 2, w: 2, follow: 0.45, hold: 0.4, r: 90, times: 3, rec: 0.5, ok: b => handsFree(b).length >= 1,
       start(b, t) { const m = { st: 'aim', t: 0, a: angTo(b, t), n: 1, done: {} }; slapAim(b, m, t, 1); return m; },
       update(b, m, t, dt) {
         if (m.st === 'rec') return m.t >= this.rec;
-        const last = m.n >= this.times, was = m.L[0] && m.L[0].h; if (!slapStep(b, m, t, dt, this, 'flurry', last || !t)) return false;
+        const last = m.n >= this.times, was = m.L[0] && m.L[0].h; if (!slapStep(b, m, t, dt, this, 'flurry', last || !t, last ? 'big' : 'shot')) return false;
         if (last || !t) { m.st = 'rec'; m.t = 0; m.L = null; return false; }
         const F = handsFree(b); if (F.length > 1 && F[0].i === was) b.hands[was].st = 'wait';   // 換另一隻手
         m.n++; m.st = 'aim'; m.t = 0; slapAim(b, m, t, 1); if (b.hands[was].st === 'wait') handSt(b.hands[was], 'idle'); return false;
@@ -167,7 +167,7 @@ const golemClap = m => { const V = BOSSES.golem.moves.clap; return { k: 'l', x: 
 const golemHammer = m => { const V = BOSSES.golem.moves.hammer; return [{ k: 'c', x: m.x, y: m.y, r: V.r, left: V.wind - m.t, dur: V.wind, dmg: bossHit('big') }]; };
 BOSS_WARN.golem = (b, m) => {
   const V = BOSSES.golem.moves[m.id], S = BOSSES.golem.moves.sweep;
-  if ((m.id === 'slap' || m.id === 'flurry') && m.st === 'aim') return (m.L || []).map(q => ({ k: 'c', x: q.tx, y: q.ty, r: V.r, left: V.follow - m.t + V.hold, dur: V.follow + V.hold, dmg: bossHit('big'), soft: 1 }));
+  if ((m.id === 'slap' || m.id === 'flurry') && m.st === 'aim') return (m.L || []).map(q => ({ k: 'c', x: q.tx, y: q.ty, r: V.r, left: V.follow - m.t + V.hold, dur: V.follow + V.hold, dmg: bossHit(m.id === 'flurry' && m.n < V.times ? 'shot' : 'big'), soft: 1 }));
   if (m.id === 'sweep' && m.st === 'wind') return [{ k: 'l', x: Math.cos(m.a) < 0 ? m.x - m.len : m.x, y: m.y, a: 0, len: m.len, w: S.wide, left: S.wind - m.t, dur: S.wind, dmg: bossHit('big') }];
   if (m.id === 'sweep' && m.st === 'go') return [golemSweep(m)];
   if (m.id === 'clap' && m.st === 'wind') return [golemClap(m)];
