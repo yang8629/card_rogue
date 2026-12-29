@@ -39,7 +39,7 @@ const QUEEN_POSE = {
 const QUEEN_ACT = {
   spit:   { wind: [[0, 'rest'], [0.2, 'gather'], [0.42, 'gather'], [0.5, 'spit'], [0.68, 'spit'], [0.8, 'rest']] },
   line:   { wind: [[0, 'rest'], [0.15, 'gather'], [0.3, 'pull'], [0.45, 'pull2'], [0.6, 'pull'], [0.75, 'pull2'], [0.9, 'pull'], [1.05, 'pull2'], [1.2, 'pull'], [1.35, 'pull2'], [1.5, 'pull']], rec: [[0, 'cut'], [0.12, 'cut'], [0.26, 'pant'], [0.44, 'gasp'], [0.6, 'pant'], [0.74, 'gasp'], [0.8, 'rest']] },
-  stab:   { wind: [[0, 'rest'], [0.2, 'rear'], [0.45, 'rear']], s0: [[0, 'hitN'], [0.16, 'hitN'], [0.3, 'rear'], [0.45, 'rear']], s1: [[0, 'hitF'], [0.16, 'hitF'], [0.3, 'rear'], [0.45, 'rear']], rec: [[0, 'hitB'], [0.2, 'hitB'], [0.34, 'pant'], [0.5, 'gasp'], [0.6, 'rest']] },
+  stab:   { wind: [[0, 'rest'], [0.2, 'rear'], [0.45, 'rear']], s0: [[0, 'hitN'], [0.14, 'hitN'], [0.24, 'rear'], [0.35, 'rear']], s1: [[0, 'hitF'], [0.14, 'hitF'], [0.24, 'rear'], [0.35, 'rear']], rec: [[0, 'hitB'], [0.2, 'hitB'], [0.34, 'pant'], [0.5, 'gasp'], [0.6, 'rest']] },
   hang:   { wind: [[0, 'rest'], [0.16, 'coil'], [0.28, 'coil'], [0.34, 'hang'], [0.7, 'hang']], fall: [[0, 'hang']], rec: [[0, 'slam'], [0.18, 'slam'], [0.34, 'pant'], [0.52, 'gasp'], [0.6, 'rest']] },
   hatch:  { wind: [[0, 'rest'], [0.22, 'call'], [0.9, 'call'], [1.1, 'rest']] },
   rain:   { wind: [[0, 'rest'], [0.2, 'tail'], [0.27, 'tail2'], [0.34, 'tail'], [0.41, 'tail2'], [0.48, 'tail'], [0.55, 'tail2'], [0.62, 'tail'], [0.86, 'tail'], [1, 'rest']] },
