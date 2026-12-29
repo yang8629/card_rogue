@@ -39,7 +39,7 @@ const runTest = ([f, ...a]) => new Promise(done => {
   if (!fs.existsSync(path.join(__dirname, f))) return done();   // 換系統時測試檔可能改名
   const t0 = Date.now(), c = spawn(process.execPath, [f, ...a], { cwd: __dirname }), buf = [];
   c.stdout.on('data', d => buf.push(d)); c.stderr.on('data', d => buf.push(d)); c.on('error', e => { buf.push(Buffer.from('Error ' + e.message)); });
-  c.on('close', code => { const out = Buffer.concat(buf).toString('utf8'); ok(code === 0 && !/沒過|✗|Error|錯誤：/.test(out), `${f}（${((Date.now() - t0) / 1000).toFixed(0)} 秒）`, out); done(); });
+  c.on('close', (code, sig) => { const out = Buffer.concat(buf).toString('utf8'); ok(code === 0 && !/沒過|✗|Error|錯誤：/.test(out), `${f}（${((Date.now() - t0) / 1000).toFixed(0)} 秒）`, `${out}\n（結束碼 ${code}${sig ? '、被 ' + sig + ' 停掉' : ''}）`); done(); });
 });
 const lane = async L => { for (const t of L) await runTest(t); };   // 同時跑 2 支：smoke 最久自己一邊，其他一支接一支
 Promise.all([lane(TESTS.filter(t => t[0] === 'smoke.js')), lane(TESTS.filter(t => t[0] !== 'smoke.js'))]).then(rest);
