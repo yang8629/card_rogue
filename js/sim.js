@@ -420,6 +420,7 @@ function hurtPlayer(p, dmg, src, by = foeKind(src), dot = 0) {
   dmg *= hurtMulOf(by);
   if (p.exposeT > W.t) dmg *= CFG.CARD.exposeMul;   // 空門（代價）
   if (src && src.weak > 0) dmg *= S.weak.mul;
+  if (powOn('mother')) { dmg *= POWERS.mother.hurt; if (!dot) emitFx({ k: 'powhit', s: p.slot }); }   // 蟲母的力量（power.js）
   dmg *= passiveOf(p).hurtMul || 1;   // 守墓騎士（被動）
   const held = p.hold && enemyById(p.hold);
   if (held && held.held) dmg *= passiveOf(p).holdHurt || 1;   // 掘墓人（被動）
@@ -442,6 +443,7 @@ function hurtPlayer(p, dmg, src, by = foeKind(src), dot = 0) {
 
 // 推開玩家：隊友的角色在他自己的電腦上動，所以發事件給他
 function pushPlayer(p, fx, fy, speed) {
+  if (speed > 0 && powOn('mother')) return;   // 蟲母的力量：打不退（被拉過去的照拉）
   const a = Math.atan2(p.y - fy, p.x - fx), vx = Math.cos(a) * speed, vy = Math.sin(a) * speed;
   p.kx += vx; p.ky += vy;
   emitFx({ k: 'push', s: p.slot, vx: Math.round(vx), vy: Math.round(vy) });
@@ -927,6 +929,7 @@ function stepPlayer(p, inp, dt) {
   if (inp.potion && !p.down) report(p, { k: 'potion' });   // 紅水瓶在房主那邊（瓶數是 Run 的）
   p.bufL = inp.lmbP ? B : Math.max(0, (p.bufL || 0) - dt);
   p.bufR = inp.rmb ? B : Math.max(0, (p.bufR || 0) - dt);
+  if (inp.pow && powCan(p)) report(p, { k: 'pow' }); powMine(p);
   p.bufU = inp.ult && ultFull(p) ? 1 : Math.max(0, (p.bufU || 0) - dt); p.ultWait = Math.max(0, (p.ultWait || 0) - dt);
   p.bufD = inp.dash ? B : Math.max(0, (p.bufD || 0) - dt);
   p.bufC = dashing && p.dashT <= 0 ? B : Math.max(0, (p.bufC || 0) - dt);   // 追身（特性）：衝完自動出牌組裡有追身的牌
@@ -1067,7 +1070,7 @@ function cardTurn(p) {
   const nx = drawCard(p);
   if (!nx || !nx.card) return null;
   const cd = ((moveDef(p, nx.key) || {}).cd || 0) + (p.owe || 0), stop = stopAfter(nx), pay = stop > 0;
-  p.owe = pay ? 0 : cd; p.lcd = p.lcdMax = pay ? stop + cd : 0; p.lcdWhy = nx.last && !nx.light ? 'lap' : cd > 0 ? 'cd' : 'gap'; p.cardF = finCard(p, nx.card.u, nx.lap);
+  p.owe = pay ? 0 : cd; p.lcd = p.lcdMax = pay ? stop + cd : 0; p.lcdStop = stop; p.lcdWhy = nx.last && !nx.light ? 'lap' : cd > 0 ? 'cd' : 'gap'; p.cardF = finCard(p, nx.card.u, nx.lap);
   if (nx.lap !== p.finLap) { p.finLap = nx.lap; p.finPrev = ''; p.finTri = 0; }   // 換一輪：雙色收尾重新算
   const C = p.cstat; C.combos++; C.cards++; if (nx.last) C.laps++;
   return nx;
@@ -1422,14 +1425,14 @@ function worldUpdate(dt) {
     p.inv = Math.max(0, p.inv - dt); if (p.dashing) p.dashAt = W.t;
     if (p.strL && p.strL.length) { for (const L of p.strL) L.t -= dt; p.strL = p.strL.filter(L => L.t > 0); syncStr(p); }   // 隊友電腦沒有 strL：str／strT 照快照
   }
-  if (Run.hut) { hutStep(dt); if (!Run.hut) return; }   // 小屋：倒數完就換成新的一局了
+  powStep(dt); if (Run.hut) { hutStep(dt); if (!Run.hut) return; }   // 小屋：倒數完就換成新的一局了
   updateRoom(dt);
   updateStatuses(dt);
   for (const e of W.enemies) if (!e.dead) {
     e.bumped = false; e.air = false; const back = { x: e.x, y: e.y };
     const act = e.held ? e.held.pin && braced(e) : !(e.buried > 0);   // 鏟子插著也站得住的：照樣動
     if (e.held) holdStep(e, dt); else if (e.buried > 0) buriedStep(e, dt);
-    if (act) updateEnemy(e, dt);
+    if (act) { const n = W.tele.length; updateEnemy(e, dt * powSlow()); for (let i = n; i < W.tele.length; i++) W.tele[i].mob = 1; }   // mob：小怪丟的紅圈（蛛后的力量慢多少不一樣）
     e.x += e.kx * dt; e.y += e.ky * dt; const k = decay(0.01, dt); e.kx *= k; e.ky *= k;
     if (e.pull) { if (braced(e)) e.pull = null; else pullStep(e, dt); }
     if (!e.air) {   // 在空中（跳躍）飛過石頭、柱子不算撞到：落點出招前就夾在地板上了
@@ -1443,9 +1446,9 @@ function worldUpdate(dt) {
   separate();
   updateDummies(dt);
   runJobs(dt); updateGrubs(dt);
-  if (W.boss && W.boss.hp > 0) { if (W.boss.held) holdStep(W.boss, dt); if (W.boss.stun > 0) W.boss.stun = Math.max(0, W.boss.stun - dt); else updateBoss(dt); }
+  if (W.boss && W.boss.hp > 0) { if (W.boss.held) holdStep(W.boss, dt); if (W.boss.stun > 0) W.boss.stun = Math.max(0, W.boss.stun - dt); else updateBoss(dt * powSlow(1)); }
   ultStep(dt); crownStep();
-  updateEcho(dt); updateMoons(dt); updateWebs(dt);
+  updateEcho(dt * powSlow(1)); updateMoons(dt); updateWebs(dt);
   W.enemies = W.enemies.filter(e => !e.dead);
   updateLobs(dt);
   updateZones(dt); updateMarks(dt);
@@ -1644,7 +1647,7 @@ function updateBullets(dt) {
 // 地上的預警紅圈，時間到就炸
 function updateTele(dt) {
   for (const c of W.tele) {
-    c.t += dt;
+    c.t += dt * powSlow(!c.mob);
     if (c.t < c.dur) continue;
     c.done = true;
     // 爆屍：還活著才炸，炸完自己死掉，旁邊的蟲也會痛

@@ -163,7 +163,7 @@ const HutArt = {
   // 現在的樣子：房主的（變強、解鎖、打倒的王、難度）＋自己的（用哪個角色、幾級、帶什麼）
   now() {
     const H = Run.hut, L = H.look || {}, up = L.up || {}, me = playerBySlot(Net.mySlot), ch = me ? me.char : Lobby.myChar;
-    return { crypt: CryptUI.on ? 2 : Save.unseen().length ? 1 : 0, st: hutStage(), fire: up.hp || 0, blade: up.dmg || 0, pot: 2 + (up.pot || 0), grade: H.grade, gmax: H.top, beat: L.beat || [], ch, col: me ? me.color : '#c8b898', lv: Save.lv(ch), carry: (Save.d.pick[ch] || {}).relic || '', relics: new Set(RELIC_IDS.filter(id => !RELICS[id].lock || (L.relics || []).includes(id))) };
+    return { power: { beat: Save.d.beat, pick: Save.d.power || '' }, crypt: CryptUI.on ? 2 : Save.unseen().length ? 1 : 0, st: hutStage(), fire: up.hp || 0, blade: up.dmg || 0, pot: 2 + (up.pot || 0), grade: H.grade, gmax: H.top, beat: L.beat || [], ch, col: me ? me.color : '#c8b898', lv: Save.lv(ch), carry: (Save.d.pick[ch] || {}).relic || '', relics: new Set(RELIC_IDS.filter(id => !RELICS[id].lock || (L.relics || []).includes(id))) };
   },
   P: (X, Y) => { const o = roomOrg(Run.rooms[0]), P = CFG.VIEW.worldPx; return { x: o.x + HUT.o[0] + X / P, y: o.y + HUT.o[1] + Y / (P * CFG.VIEW.tilt) }; },   // 格 → 世界
   put(ctx, spr, X, Y) { const v = this.P(X, Y); ctx.save(); upright(ctx, v.x, v.y); blit(ctx, spr, v.x, v.y); ctx.restore(); },
@@ -178,7 +178,8 @@ const HutArt = {
     ctx.save(); ctx.translate(-o.x, -o.y); ctx.imageSmoothingEnabled = false; ctx.drawImage(G, q.x, q.y, G.width / P, G.height / (P * CFG.VIEW.tilt)); ctx.imageSmoothingEnabled = sm;
     const put = (k, X, Y, ext) => this.put(ctx, hutSpr(k, S, ext), X, Y), [hx] = hutCell('hp'), [bx] = hutCell('book'), rx = HUT.shelf.cx, [w, h] = this.FIRE[S.fire];
     put('books', bx, 0); put('relics', rx, 0, 160); put('hearth', hx, 0, 130); put('gate', 0, 0, 110); for (const x of [-97, 97]) put('torch', x, -40);
-    for (const [k, X] of HUT_POWER) this.put(ctx, powerTrophy(k, -1, S.beat.includes(k) ? 1 : 0), X, -72);   // 打倒過的王掛牆上（trophy_art.js），沒打過的只剩黑影
+    for (const [k, X] of HUT_POWER) this.put(ctx, powerTrophy(k, powerLv(S.power.beat[k] || 0), !S.power.beat[k] ? 0 : S.power.pick === k ? 2 : 1), X, -72);   // 自己打倒過的王掛牆上（trophy_art.js），沒打過的只剩黑影；帶著的改掛大門上
+    if (S.power.pick) this.put(ctx, powerTrophy(S.power.pick, powerLv(S.power.beat[S.power.pick]), 1, 1), 0, -88);
     if (S.st > 1) put('banner', 386, -22);
     this.hatch(ctx, S);
     const hot = this.back ? Math.round(6 * Math.max(0, Math.sin(Math.PI * clamp((this.back.t - 0.8) / 1.2, 0, 1)))) : 0;   // 魂飄進來：火竄一下
@@ -186,6 +187,7 @@ const HutArt = {
     const cell = (i, c) => { const v = this.P(rx - HUT.shelf.n * 13 + (i % HUT.shelf.n) * 26, 0), y = v.y - (100 - Math.floor(i / HUT.shelf.n) * 29) / (P * CFG.VIEW.tilt), p = 2 / P; ctx.save(); upright(ctx, v.x, y); ctx.fillStyle = c; ctx.fillRect(v.x, y, 26 / P, p); ctx.fillRect(v.x, y + 23 / P, 26 / P, p); ctx.fillRect(v.x, y, p, 25 / P); ctx.fillRect(v.x + 24 / P, y, p, 25 / P); ctx.restore(); };
     if (this.back && this.back.t < 4 && this.back.t * 4 % 2 < 1.3) for (const id of this.back.relics) cell(RELIC_IDS.indexOf(id), '#ff8a3d');   // 這局新解鎖的
     if (near && near.k === 'relic') cell(RELIC_IDS.indexOf(near.id), '#ffd84d');
+    if (near && near.k === 'power') { const v = this.P(HUT_POWER.find(q => q[0] === near.id)[1], -72), p = 2 / P; ctx.save(); upright(ctx, v.x, v.y); ctx.fillStyle = '#ffd84d'; const x = v.x - 18 / P, y = v.y - 38 / P, w = 36 / P, h = 38 / P; ctx.fillRect(x, y, w, p); ctx.fillRect(x, y + h - p, w, p); ctx.fillRect(x, y, p, h); ctx.fillRect(x + w - p, y, p, h); ctx.restore(); }
     this.glow(ctx, S); ctx.restore();
   },
   // 站著的東西

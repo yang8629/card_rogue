@@ -1,5 +1,5 @@
 // DECKSTRIKE · save.js：場外成長的存檔（自己電腦的瀏覽器）；規則在 meta.js
-//   存的東西 { v 版本, souls 總共拿過多少魂（花掉的照變強幾級算，退掉重買不扣）, up: { hp, dmg, pot }, xp: { 角色: 經驗 }, multi 打完過多人的一局, win 通關過, beat 打倒過哪幾隻王各幾次（小屋牆上的戰利品、第 1 層會遇到誰）, top 開到第幾級數, grade 這次選第幾級數, pick: { 角色: { s2, relic, alt: { dash, trait, fin } } }, task 地窖的任務做到幾次 { id: 幾次 }、buy 花魂直接掀的 [id]、off 蓋回去的 [id]、saw 掀開以後進地窖看過的 [id]、qn 哪些角色打倒過蟲母、lose 輸給每隻王幾次、ck 有地窖以後的存檔（cellar.js）, tb 第幾版的等級表, old: { 角色: 換等級表的時候幾級 }（那時候有的好處照舊有，meta.js gotAt） }
+//   存的東西 { v 版本, souls 總共拿過多少魂（花掉的照變強幾級算，退掉重買不扣）, up: { hp, dmg, pot }, xp: { 角色: 經驗 }, multi 打完過多人的一局, win 通關過, beat 打倒過哪幾隻王各幾次（小屋牆上的戰利品、第 1 層會遇到誰）, power 帶哪隻王的力量（沒帶＝空的）, top 開到第幾級數, grade 這次選第幾級數, pick: { 角色: { s2, relic, alt: { dash, trait, fin } } }, task 地窖的任務做到幾次 { id: 幾次 }、buy 花魂直接掀的 [id]、off 蓋回去的 [id]、saw 掀開以後進地窖看過的 [id]、qn 哪些角色打倒過蟲母、lose 輸給每隻王幾次、ck 有地窖以後的存檔（cellar.js）, tb 第幾版的等級表, old: { 角色: 換等級表的時候幾級 }（那時候有的好處照舊有，meta.js gotAt） }
 //   ck 沒有＝有地窖以前的存檔：以前解鎖的遺物（角色 3 級、合葬、輕裝）留著，打倒過的王直接給牠那格
 //   沒有、壞掉、認不得的都當全新的（不能讓遊戲開不了）；壞掉的那份另外留著
 'use strict';
@@ -9,7 +9,7 @@ const OLD_RELIC = { blade: 'quick', great: 'thick', alch: 'seal', guard: 'cloth'
 const Save = {
   d: null, run: null,   // run：這局已經存了多少魂、任務數到哪（seen）、新掀開哪幾格（open）、有沒有結算過
   onOpen: null,   // 打到一半掀開一格（畫面跳一行）
-  blank: () => ({ v: SAVE_V, souls: 0, up: { hp: 0, dmg: 0, pot: 0 }, xp: {}, multi: 0, win: 0, beat: {}, top: 0, grade: 0, pick: {}, tb: 2, old: {}, ck: 1, task: {}, buy: [], off: [], saw: [], qn: [], lose: {} }),
+  blank: () => ({ v: SAVE_V, souls: 0, up: { hp: 0, dmg: 0, pot: 0 }, xp: {}, multi: 0, win: 0, beat: {}, top: 0, grade: 0, power: '', pick: {}, tb: 2, old: {}, ck: 1, task: {}, buy: [], off: [], saw: [], qn: [], lose: {} }),
   // 一格一格撿認得的、夾在範圍內；整份看不懂回傳 null
   clean(o) {
     if (!o || typeof o !== 'object' || o.v !== SAVE_V) return null;
@@ -17,6 +17,7 @@ const Save = {
     d.souls = int(o.souls, 0, big); d.multi = o.multi ? 1 : 0; d.win = o.win ? 1 : 0; d.top = int(o.top, 0, META.grades); d.grade = int(o.grade, 0, d.top);
     const slain = d.win ? 3 : int(o.slain, 0, 3), was = ['mother', 'worm', 'king'].slice(0, slain);   // 舊存檔只記打倒過前幾隻
     for (const k in BOSSES) { const n = o.beat ? int(sub('beat')[k], 0, big) : was.includes(k) ? 1 : 0; if (n) d.beat[k] = n; }
+    if (typeof o.power === 'string' && d.beat[o.power]) d.power = o.power;
     for (const k in d.up) d.up[k] = int(sub('up')[k], 0, META.up[k].max);
     const list = (k, of) => of.filter(x => Array.isArray(o[k]) && o[k].includes(x));
     for (const id of TASK_IDS) { const n = int(sub('task')[id], 0, TASKS[id].need); if (n) d.task[id] = n; }
@@ -52,7 +53,7 @@ const Save = {
   unseen() { return TASK_IDS.filter(id => this.done(id) && !this.d.saw.includes(id)); },   // 掀開了、還沒進地窖看過（木門透光、格子寫「新」）
   sawAll() { const L = this.unseen(); if (L.length) { this.d.saw.push(...L); this.put(); } },
   relics() { return this.opens('relic'); },
-  meta(ch) { const d = this.d; return cleanMeta(Object.assign({}, d.up, d.pick[ch], { lv: this.lv(ch), old: d.old[ch], open: this.opens(), task: this.tasks(ch), top: d.top, beat: Object.keys(d.beat) })); },
+  meta(ch) { const d = this.d; return cleanMeta(Object.assign({}, d.up, d.pick[ch], { lv: this.lv(ch), old: d.old[ch], open: this.opens(), task: this.tasks(ch), top: d.top, beat: Object.keys(d.beat), pow: d.power, powLv: powerLv(d.beat[d.power] || 0) })); },
   tasks(ch) { const o = {}; for (const id of TASK_IDS) if (!this.done(id) && !(id === 'flow' && this.d.qn.includes(ch))) o[id] = this.taskN(id); return o; },   // 還沒掀開的帶進去接著數；這個角色打倒過第 1 層的王了，再打不算
   start2(ch, on) { const q = this.d.pick[ch] = Object.assign({ s2: 0, relic: '' }, this.d.pick[ch]); if (this.lv(ch) < META.at.start2) return false; q.s2 = on ? 1 : 0; this.put(); return true; },   // 用第幾種開局
   alt(ch, k, on) { const q = this.d.pick[ch] = Object.assign({ s2: 0, relic: '' }, this.d.pick[ch]); if (!ALT_KINDS.includes(k) || this.lv(ch) < META.at[k]) return false; q.alt = Object.assign({}, q.alt, { [k]: on ? 1 : 0 }); this.put(); return true; },   // 換新打法／換回原本的
@@ -60,6 +61,7 @@ const Save = {
     const q = Object.assign({ s2: 0, relic: '' }, this.d.pick[ch]); if (q.relic === id) q.relic = ''; else if (this.canCarry(ch, id)) q.relic = id; else return false;
     this.d.pick[ch] = q; this.put(); return true;
   },
+  power(k) { const d = this.d; if (!d.beat[k]) return false; d.power = d.power === k ? '' : k; this.put(); return true; },   // 帶這隻王的力量／掛回去
   has(id) { return !RELICS[id].lock || this.on(id); },
   canCarry(ch, id) { return this.lv(ch) >= META.at.relic && !RELICS[id].king && this.has(id); },
   setGrade(n) { this.d.grade = int(n, 0, META.grades); this.put(); },
@@ -80,7 +82,7 @@ const Save = {
   sync(me, over) {
     const R0 = this.run, ch = Run.chars[me]; if (!R0 || !ch || Run.train || Run.hut) return;
     const v = Run.souls - R0.got, d = this.d, fresh = this.tally(ch); if (this.dirty) { this.dirty = 0; this.put(); } if (this.onOpen) for (const id of fresh) this.onOpen(id);
-    if (v > 0) { R0.lv0 = R0.lv0 || this.lv(ch); R0.got = Run.souls; d.souls += v; d.xp[ch] = (d.xp[ch] || 0) + v; for (const k of Run.beat.slice(R0.beat)) d.beat[k] = (d.beat[k] || 0) + 1; R0.beat = Run.beat.length; this.put(); }
+    if (v > 0) { R0.lv0 = R0.lv0 || this.lv(ch); R0.got = Run.souls; d.souls += v; d.xp[ch] = (d.xp[ch] || 0) + v; for (const k of Run.beat.slice(R0.beat)) d.beat[k] = (d.beat[k] || 0) + powerWin(Run.grade); R0.beat = Run.beat.length; this.put(); }
     if (over && !R0.end) {
       R0.lv0 = R0.lv0 || this.lv(ch); R0.end = 1; if (Run.order.length > 1) d.multi = 1; if (over.win) { d.win = 1; R0.top = d.top; d.top = Math.max(d.top, Math.min(META.grades, (Run.grade || 0) + 1)); }
       this.put();

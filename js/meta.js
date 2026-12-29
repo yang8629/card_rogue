@@ -22,6 +22,7 @@ const gotAt = (m, k) => m.lv >= META.at[k] || (META.was[k] > 0 && m.old >= META.
 function cleanMeta(m) {
   m = m && typeof m === 'object' ? m : {};
   const o = { hp: int(m.hp, 0, META.up.hp.max), dmg: int(m.dmg, 0, META.up.dmg.max), pot: int(m.pot, 0, META.up.pot.max), lv: int(m.lv, 1, META.maxLv), top: int(m.top, 0, META.grades), s2: 0, relic: '', beat: Object.keys(BOSSES).filter(k => Array.isArray(m.beat) && m.beat.includes(k)) };   // beat：打倒過哪幾隻王
+  o.pow = POWER_IDS.includes(m.pow) && o.beat.includes(m.pow) ? m.pow : ''; o.powLv = o.pow ? int(m.powLv, 1, POWER_NEED.length) : 0;   // 帶哪隻王的力量、幾級（power.js）
   o.old = int(m.old, 0, o.lv); const L = m.alt && typeof m.alt === 'object' ? m.alt : {}; o.alt = {}; for (const k of ALT_KINDS) o.alt[k] = L[k] && o.lv >= META.at[k] ? 1 : 0;
   const T = m.task && typeof m.task === 'object' ? m.task : {}; o.open = TASK_IDS.filter(id => Array.isArray(m.open) && m.open.includes(id)); o.task = {};
   for (const id of TASK_IDS) if (T[id] != null && !o.open.includes(id)) o.task[id] = int(T[id], 0, TASKS[id].need - 1);

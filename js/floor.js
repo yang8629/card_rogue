@@ -208,7 +208,7 @@ function makeFloor(fl) {
 // 這層的王：隊裡還沒有人打倒過這層的任何一隻＝第一隻（最簡單的）；打倒過就全部一起抽
 const pickBoss = fl => { const L = CFG.FLOORS[fl].boss; return Run.order.some(s => L.some(k => metaOf(s).beat.includes(k))) ? pick(L) : L[0]; };
 function startFloor(fl) {
-  Run.floor = fl; Run.boss = pickBoss(fl); if (fl === 2) taskAdd('altar'); Run.rooms = makeFloor(fl); Run.shops = {}; W.room = null;   // 商店（含別人賣的寶石）換層就不見
+  powReset(); Run.floor = fl; Run.boss = pickBoss(fl); if (fl === 2) taskAdd('altar'); Run.rooms = makeFloor(fl); Run.shops = {}; W.room = null;   // 商店（含別人賣的寶石）換層就不見
   // 往下一層：王戰打完常常剩一點血，兩層之間又沒有別的回血，直接進下一層太難（試玩 12-08：打完蟲母剩 14／110）
   if (fl > 0) for (const p of W.players) if (!p.gone) { p.down = false; p.rev = 0; p.hp = Math.min(p.maxhp, Math.max(0, p.hp) + p.maxhp * RN.floorHeal * healUp()); }
   emitFx({ k: 'floor', n: fl, boss: Run.boss, heal: fl > 0 ? Math.round(RN.floorHeal * healUp() * 100) : 0 });

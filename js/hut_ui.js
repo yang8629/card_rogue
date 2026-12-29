@@ -12,7 +12,7 @@ const gradeLines = g => [GRADE_TEXT[g], `怪和王的血、打人 +${pctT(META.g
 // 沒解鎖的怎麼解鎖
 const unlockHow = id => (Save.done(id) ? '蓋回去了' : TASKS[id].text);
 const UP_TEXT = { hp: ['火爐', n => `最大血 +${pctT(META.up.hp.per * n)}`, n => `+${pctT(META.up.hp.per * n)}`], dmg: ['磨刀石', n => `傷害 +${pctT(META.up.dmg.per * n)}`, n => `+${pctT(META.up.dmg.per * n)}`], pot: ['水瓶架', n => `開局 ${CFG.RUN.potion.start + n} 瓶${n ? `，最多帶 ${CFG.RUN.potion.max + n} 瓶` : ''}`, n => `${CFG.RUN.potion.start + n} 瓶`] };   // 名字、現在、下一級
-const HUT_TIP = { wall: ['gate', 'lever', 'hp', 'book', 'relic'], up: { dmg: 62, pot: 76, dummy: 62, mirror: 80, crypt: 34 }, head: 58 };   // 靠牆的；東西、人頭上幾格
+const HUT_TIP = { wall: ['gate', 'hp', 'book', 'relic', 'power'], up: { lever: 44, dmg: 62, pot: 76, dummy: 62, mirror: 80, crypt: 34 }, head: 58 };   // 靠牆的；東西、人頭上幾格
 const HOLD = { tap: 0.4, sell: 1 };   // 按 E 多快放開算「按一下」、按住幾秒退一級
 
 const HutUI = {
@@ -34,6 +34,11 @@ const HutUI = {
     dummy: () => ({ name: '木樁', lines: ['直接打打看'], key: Net.active() ? [['', '訓練場只有單人能進']] : [['E', '進訓練場']] }),
     crypt: () => { const n = Save.unseen().length; return { name: '地窖', lv: `${TASK_IDS.filter(id => Save.done(id)).length}／${TASK_IDS.length}`, lines: [n ? `掀開了 ${n} 樣新東西` : '遺物、強化牌、房間，做到了就掀開'], key: [['E', '打開']] }; },
     book: () => ({ name: '書架', lines: [], key: [['E', '翻圖鑑']] }),
+    power({ id }) {
+      const T = POWERS[id], n = Save.d.beat[id] || 0, lv = powerLv(n), mine = Save.d.power === id, sec = i => `${POWER_SEC[i]} 秒`;
+      if (!lv) return { name: T.name, dim: 1, pips: [0, 3], lines: [`${T.text}`, { small: `打倒${T.boss}一次就能帶` }] };
+      return { name: T.name, pips: [lv, 3], lines: [`${T.text}，${sec(lv - 1)}`, lv < 3 ? { small: `再打倒 ${POWER_NEED[lv] - n} 次變 ${sec(lv)}` } : '', { small: '一層只能用一次，全隊共用' }], key: [['E', mine ? '掛回去' : '帶著出門']] };
+    },
     relic({ id }) {
       const T = RELICS[id], ch = Lobby.myChar, mine = (Save.d.pick[ch] || {}).relic === id; if (!Save.has(id)) return { name: '還沒解鎖', dim: 1, lines: [unlockHow(id)] };
       return { name: T.name, lines: [T.text(), T.cost ? { small: `代價：${T.cost()}` } : ''], key: mine ? [['E', '放回去']] : T.king ? [['', '有代價的不能帶']] : Save.canCarry(ch, id) ? [['E', '帶著出門']] : [['', `${CHARS[ch].name} ${META.at.relic} 級才能帶一個`]] };
@@ -52,6 +57,7 @@ const HutUI = {
     else if (t.k === 'crypt') CryptUI.open();
     else if (t.k === 'dummy') { if (!Net.active()) App.startTrain(); }
     else if (t.k === 'lever') { if (Net.isClient() || !Run.hut.top) return; Save.setGrade((Run.hut.grade + 1) % (Run.hut.top + 1)); this.changed(); }
+    else if (t.k === 'power') { if (Save.power(t.id)) this.changed(); }
     else if (t.k === 'relic' && Save.carry(Lobby.myChar, t.id)) this.changed();
   },
   changed() { Sfx.play('ui'); Lobby.sendMine(); },

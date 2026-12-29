@@ -1,8 +1,7 @@
 // DECKSTRIKE · trophy_art.js：小屋牆上四隻王的戰利品（規範「守墓人小屋」「王的力量」）
-//   HUT_POWER 擺哪（格；原點＝北牆牆腳正中間）：大門兩邊各兩塊，火把在兩塊中間下面。powerTrophy(哪隻, 銅釘幾顆, 0 還沒打倒／1 掛著／2 帶走了, 掛大門上那塊)
+//   HUT_POWER（power.js）擺哪（格；原點＝北牆牆腳正中間）：大門兩邊各兩塊，火把在兩塊中間下面。powerTrophy(哪隻, 銅釘幾顆, 0 還沒打倒／1 掛著／2 帶走了, 掛大門上那塊)
 'use strict';
 
-const HUT_POWER = [['mother', -113], ['queen', -81], ['worm', 81], ['king', 113]];
 // ---------- 戰利品（單位格；原點＝木牌底部中間，頭在 y -33～-10）。sil＝還沒打倒：只剩黑影 ----------
 const POWER_HEAD = {
   mother(R) {

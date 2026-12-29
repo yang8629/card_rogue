@@ -145,11 +145,12 @@ function packSnap(fx) {
     gb: W.grubs.length ? W.grubs.map(g => [g.id, g.s, r1(g.x), r1(g.y), r2(g.a), r2(g.t), r2(g.bt), r2(g.life)]) : undefined,   // 蟲卵孵的小蟲
     ac: W.acids.map(c => [c.id, r1(c.x), r1(c.y), c.r, r2(c.t), c.life]),   // 地上的酸
     mo: W.moons.map(o => [o.id, r1(o.x), r1(o.y), r2(o.a), o.half, o.sp, r1(o.go), o.w]),   // 墓王的月牙
+    pw: W.pow ? [W.pow.k, r2(W.pow.t), W.pow.dur, W.pow.by] : W.powUsed ? 1 : undefined,   // 王的力量：開著、這層用過了
     wb: W.webs.length ? W.webs.map(w => [w.id, r1(w.x), r1(w.y), r2(w.t), r2(w.life), r2(w.sac)]) : undefined,   // 墓穴蛛后的網
     ec: W.echo ? W.echo.L.map(q => [q.mv, r1(q.x), r1(q.y), r2(q.a), r2(q.left), q.dur, q.S.map(packShape), q.n]) : 0,   // 墓王的影子
     so: W.souls.map(s => [s.id, r1(s.x), r1(s.y), r2(s.t), s.life, s.type, r2(s.step)]),   // 魂火
     lo: W.lobs.map(o => [o.id, r1(o.x0), r1(o.y0), r1(o.x1), r1(o.y1), r2(o.t), r2(o.dur), o.slot, o.key, r2(o.fz || 0)]),
-    tg: W.tele.map(c => [c.id, r1(c.x), r1(c.y), c.r, r2(c.t), c.dur, c.look || 0]),
+    tg: W.tele.map(c => [c.id, r1(c.x), r1(c.y), c.r, r2(c.t), c.dur, c.look || 0, c.mob || 0]),
     st: W.mode === 'end' ? W.stats : undefined,
     hu: Run.hut ? r2(W.hutT) : undefined,   // 小屋：全隊站在門口幾秒了
     xp: [r2(Run.xp), Run.lv],   // 經驗條每殺一隻就變，不為它整包廣播 Run
@@ -188,11 +189,12 @@ function applySnap(s) {
   W.grubs = (s.gb || []).map(a => ({ id: a[0], s: a[1], x: a[2], y: a[3], a: a[4], t: a[5], bt: a[6], life: a[7] }));
   W.acids = (s.ac || []).map(a => ({ id: a[0], x: a[1], y: a[2], r: a[3], t: a[4], life: a[5] }));
   W.moons = (s.mo || []).map(a => ({ id: a[0], x: a[1], y: a[2], a: a[3], half: a[4], sp: a[5], go: a[6], w: a[7] }));
+  W.powUsed = s.pw ? 1 : 0; W.pow = Array.isArray(s.pw) ? { k: s.pw[0], t: s.pw[1], dur: s.pw[2], by: s.pw[3] } : null;
   W.webs = (s.wb || []).map(a => ({ id: a[0], x: a[1], y: a[2], t: a[3], life: a[4], sac: a[5] }));
   W.echo = s.ec ? { L: s.ec.map(a => ({ mv: a[0], x: a[1], y: a[2], a: a[3], left: a[4], dur: a[5], S: a[6], n: a[7] })) } : null;
   W.souls = (s.so || []).map(a => ({ id: a[0], x: a[1], y: a[2], t: a[3], life: a[4], type: a[5], step: a[6] }));
   W.lobs = (s.lo || []).map(a => ({ id: a[0], x0: a[1], y0: a[2], x1: a[3], y1: a[4], t: a[5], dur: a[6], slot: a[7], key: a[8], fz: +a[9] || 0 }));
-  W.tele = s.tg.map(a => ({ id: a[0], x: a[1], y: a[2], r: a[3], t: a[4], dur: a[5], look: a[6] || '' }));
+  W.tele = s.tg.map(a => ({ id: a[0], x: a[1], y: a[2], r: a[3], t: a[4], dur: a[5], look: a[6] || '', mob: a[7] || 0 }));
   if (s.st) W.stats = s.st;
   const me = playerBySlot(Net.mySlot);
   for (const ev of s.fx || []) {
@@ -207,12 +209,12 @@ function clientExtrapolate(dt) {
   for (const o of W.lobs) o.t = Math.min(o.dur + (o.fz || 0), o.t + dt);
   for (const z of W.zones) z.t = Math.min(z.life, z.t + dt);
   for (const q of W.pits.concat(W.acids, W.marks)) q.t = Math.min(q.life, q.t + dt);
-  for (const c of W.tele) c.t += dt;
+  powStep(dt); for (const c of W.tele) c.t += dt * powSlow(!c.mob);
   for (const w of W.webs) { w.t += dt; if (w.sac >= 0) w.sac += dt; }
   for (const g of W.grubs) { g.t += dt; g.bt += dt; }
   for (const o of W.moons) { const s = Math.min(o.go, o.sp * dt); o.x += Math.cos(o.a) * s; o.y += Math.sin(o.a) * s; o.go -= s; }
-  if (W.echo) for (const q of W.echo.L) q.left -= dt;
-  for (const e of W.enemies) { e.t += dt; if (e.gt != null) e.gt += dt; if (e.hopT > 0) e.hopT -= dt; }
-  if (W.boss && W.boss.m) W.boss.m.t += dt;
+  if (W.echo) for (const q of W.echo.L) q.left -= dt * powSlow(1);
+  for (const e of W.enemies) { e.t += dt * powSlow(); if (e.gt != null) e.gt += dt; if (e.hopT > 0) e.hopT -= dt; }
+  if (W.boss && W.boss.m) W.boss.m.t += dt * powSlow(1);
   W.t += dt;
 }

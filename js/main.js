@@ -36,8 +36,8 @@ const App = {
 function localControl(p, dt) {
   const wp = R.toWorld(Input.mx, Input.my), mv = Input.move();
   // 牌組畫面開著：角色站著不動（按鍵照樣吃掉，關掉之後不會突然衝出去）
-  const ui = RoomUI.on || GameMenu.on || HutUI.on || Codex.on || CryptUI.on, dash = Input.take('dashQ'), lmbP = Input.take('lmbQ'), rmb = Input.take('rmbQ'), potion = Input.take('potQ'), ult = Input.take('ultQ');
-  stepPlayer(p, ui ? { mx: 0, my: 0, aim: p.aim, ax: p.x, ay: p.y } : { mx: mv.mx, my: mv.my, dash, lmb: Input.lmb, lmbP, rmb, potion, ult, aim: Math.atan2(wp.y - p.y, wp.x - p.x), ax: wp.x, ay: wp.y }, dt);
+  const ui = RoomUI.on || GameMenu.on || HutUI.on || Codex.on || CryptUI.on, dash = Input.take('dashQ'), lmbP = Input.take('lmbQ'), rmb = Input.take('rmbQ'), potion = Input.take('potQ'), ult = Input.take('ultQ'), pow = Input.take('powQ');
+  stepPlayer(p, ui ? { mx: 0, my: 0, aim: p.aim, ax: p.x, ay: p.y } : { mx: mv.mx, my: mv.my, dash, lmb: Input.lmb, lmbP, rmb, potion, ult, pow, aim: Math.atan2(wp.y - p.y, wp.x - p.x), ax: wp.x, ay: wp.y }, dt);
 }
 
 // 畫面補間：模擬一步固定 1/60 秒，畫面的一幀不會剛好落在步上（60Hz 也有幀跑 0 步、有幀跑 2 步；120Hz 以上一半的幀 0 步）→ 人一頓一頓。

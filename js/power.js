@@ -1,0 +1,33 @@
+// DECKSTRIKE · power.js：王的力量（規則；數字都在這裡）。打倒過哪隻王，小屋就能帶牠的力量出門；打架時按 F，全隊都有，全隊每層共用一次
+//   每個人帶哪隻、幾級：metaOf(slot).pow、.powLv（存檔算好送來，meta.js 檢查）。只在自己的關卡裡有
+//   W.pow＝{ k 哪隻王, t 剩幾秒, dur 總長, by 誰按的 }，沒開是 null；W.powUsed＝這層用過了。房主算，快照送給隊友
+//   各自在哪裡生效：蟲母 hurtPlayer、pushPlayer；蛛后 powSlow（怪、王、紅圈）；巨蟲 powDash（自己電腦的衝刺冷卻）；墓王 stopAfter、powKing（自己電腦的左鍵冷卻）
+'use strict';
+
+const POWERS = {
+  mother: { boss: '蟲母', name: '蟲母的力量', text: '全隊受傷減半、不會被打退', ramp: 'soil', hurt: 0.5 },
+  queen: { boss: '墓穴蛛后', name: '蛛后的力量', text: '怪和王變慢', ramp: 'soul', foe: 0.6, king: 0.8 },
+  worm: { boss: '鑽地巨蟲', name: '巨蟲的力量', text: '全隊衝刺 1 秒就能再衝', ramp: 'soil', dash: 1 },
+  king: { boss: '墓王', name: '墓王的力量', text: '全隊換色、打完一輪都不用停', ramp: 'soul' },
+};
+const POWER_IDS = Object.keys(POWERS), POWER_NEED = [1, 4, 10], POWER_SEC = [6, 8, 10];   // 打倒幾次到第 1、2、3 級；各幾秒
+const powerLv = n => POWER_NEED.filter(x => n >= x).length;
+const powerWin = grade => (grade >= 3 ? 2 : 1);   // 難度 3 以上打倒一次算兩次
+const HUT_POWER = [['mother', -113], ['queen', -81], ['worm', 81], ['king', 113]];   // 小屋牆上擺哪（格；原點＝大門正中間）
+const powOf = p => (p && metaOf(p.slot).pow) || '';
+const powOn = k => !!W.pow && W.pow.t > 0 && W.pow.k === k;
+// 現在能不能按：帶著、站著、這層還沒用過、這間正在打
+function powCan(p) { const r = p && Run.rooms[p.room]; return !!powOf(p) && !p.down && !p.gone && !W.powUsed && !Run.hut && !Run.train && !!r && p.room === W.room && isFight(r) && !flowDone(r); }
+ACT_APPLY.pow = p => {
+  if (!powCan(p)) return; const m = metaOf(p.slot), dur = POWER_SEC[m.powLv - 1] || POWER_SEC[0];
+  W.pow = { k: m.pow, t: dur, dur, by: p.slot }; W.powUsed = 1; emitFx({ k: 'power', s: p.slot, b: m.pow });
+};
+FIGHT_ACTS.add('pow');
+function powStep(dt) { if (W.pow && (W.pow.t -= dt) <= 0) W.pow = null; }
+const powReset = () => { W.pow = null; W.powUsed = 0; };   // 換層才能再用
+const powSlow = boss => (powOn('queen') ? POWERS.queen[boss ? 'king' : 'foe'] : 1);
+// 自己的角色每一步：巨蟲開著冷卻最多剩 1 秒；墓王開著，換色、打完一輪正在停的馬上不停（牌自己的冷卻照等）
+function powMine(p) {
+  if (powOn('worm')) p.dashCd = Math.min(p.dashCd, POWERS.worm.dash);
+  if (powOn('king') && p.lcd > 0 && p.lcdStop > 0) { p.lcd = Math.min(p.lcd, p.lcdMax - p.lcdStop); p.lcdStop = 0; }
+}

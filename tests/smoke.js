@@ -98,6 +98,8 @@ for (let g = 0; g < N; g++) {
   const LK = ['quick', 'cloth', 'loop', 'both', 'bones', 'joint', 'seal', 'thick', 'light'], META0 = { half: { hp: 2, dmg: 1, pot: 1, lv: 5, open: ['quick', 'cloth', 'loop', 'both', 'joint'] }, max: { hp: 3, dmg: 3, pot: 1, lv: 9, old: 9, open: LK, relic: 'coffin' } }[args.meta] || (args.s2 ? { lv: 4 } : {});
   // --cellar=all|none|id,id：地窖掀開哪些（沒給＝第一批的 9 個遺物，跟以前量的能比）
   if (args.cellar) META0.open = args.cellar === 'all' ? G.vm('TASK_IDS') : args.cellar === 'none' ? [] : String(args.cellar).split(',');
+  // --pow=mother|queen|worm|king[@幾級]|none：每個人都帶這隻王的力量；none＝都打倒過但不帶（跟有帶的比，第 1 層兩隻王一樣都會出）
+  if (args.pow) { const [k, lv] = String(args.pow).split('@'); Object.assign(META0, { beat: G.vm('POWER_IDS'), pow: k, powLv: +lv || 1 }); }
   if (args.lv) META0.lv = +args.lv;   // --lv=5：只改角色等級
   if (args.alt) META0.alt = Object.fromEntries((args.alt === true || args.alt === 'all' ? 'dash,trait,fin' : String(args.alt)).split(',').map(k => { if (!G.vm('ALT_KINDS').includes(k)) throw new Error(`--alt 只有 dash,trait,fin：${k}`); return [k, 1]; }));   // --alt=dash|trait|fin（可以逗號連）|all：用新打法（要 3／7／9 級，配 --meta=max）
   if (args.noult) G.vm('META').at.ult = 99;   // --noult：沒有專屬大招（跟有的比）
