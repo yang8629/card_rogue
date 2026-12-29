@@ -35,8 +35,8 @@ const ALT = {
   },
   medic: {
     dash: { name: '光路', time: 0.13, life: 2.5, w: 25, heal: 1, max: 4, mul: 0.2, text: A => `衝短一點，留一道光 ${A.life} 秒：人回血、怪受傷` },
-    trait: { name: '聖火', r: 120, mul: 3, text: A => `補血時，被補的人旁邊的怪受傷，補多少痛 ${A.mul} 倍` },
-    fin: { name: '聖環', body: 0.85, r: 80, life: 3, text: A => `收尾 ×${A.body}，留一圈光 ${A.life} 秒，怪在裡面虛弱` },
+    trait: { name: '聖火', r: 120, mul: 2, text: A => `補血時，被補的人旁邊的怪受傷，補多少痛 ${A.mul} 倍` },
+    fin: { name: '聖環', body: 0.85, r: 80, life: 2, text: A => `收尾 ×${A.body}，留一圈光 ${A.life} 秒，怪在裡面虛弱` },
   },
   digger: {
     dash: { name: '鑽地', time: 0.295, speed: 500, inv: 0.3, r: 70, stun: 0.4, text: A => `鑽進地裡，從另一邊冒出來，旁邊小怪暈 ${A.stun} 秒` },
