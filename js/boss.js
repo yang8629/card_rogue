@@ -230,16 +230,17 @@ function spawnBoss(kind) {
 }
 
 function bossPickMove(b, t, want) {
-  const d = t ? dist(b, t) : 999, moves = BOSSES[b.kind].moves;
+  const d = t ? dist(b, t) : 999, moves = BOSSES[b.kind].moves, wOf = mv => (mv.wt ? mv.wt(b) : mv.w);
   const list = Object.entries(moves).filter(([id, mv]) => b.phase >= mv.from && id !== b.last && (!mv.ok || mv.ok(b)) && (!mv.near || d < grow(mv.near)));   // 出招距離跟著半徑照人數變大
   if (want && list.some(([id]) => id === want)) return want;
-  let r = Math.random() * list.reduce((s, [, mv]) => s + mv.w, 0);
-  for (const [id, mv] of list) { r -= mv.w; if (r <= 0) return id; }
+  const spare = BOSSES[b.kind].spare; if (want && spare) return spare;   // 要接的那招現在出不了（巨像手不夠）
+  let r = Math.random() * list.reduce((s, [, mv]) => s + wOf(mv), 0);
+  for (const [id, mv] of list) { r -= wOf(mv); if (r <= 0) return id; }
   return list[0][0];
 }
 
 function updateBoss(dt) {
-  const b = W.boss, B = BOSSES[b.kind];
+  const b = W.boss, B = BOSSES[b.kind]; if (B.tick) B.tick(b, dt);
   const ph = b.hp / b.maxhp < B.phase3 ? 3 : b.hp / b.maxhp < (gradeAt(2) && b.kind !== 'king' ? CFG.META.grade.phase2 : B.phase2) ? 2 : 1;   // 級數 2：蟲母、巨蟲早一點進第二段
   if (ph > b.phase) { b.phase = ph; emitFx({ k: 'phase', n: ph }); }
   const t = enemyTarget(b);

@@ -17,7 +17,7 @@ const TASKS = {
   joint: { kind: 'relic', need: 1, text: '打完一局多人（輸贏都算）' },
   light: { kind: 'relic', need: 1, text: '第一次通關' },
   egg: { kind: 'relic', need: 1, text: '第一次打倒第 1 層的王' },
-  fang: { kind: 'relic', need: 1, text: '第一次打倒鑽地巨蟲' },
+  fang: { kind: 'relic', need: 1, text: '第一次打倒第 2 層的王' },
   crown: { kind: 'relic', need: 1, text: '第一次打倒墓王' },
   eye: { kind: 'relic', need: 3, text: '打開 3 間密室' },
   bell: { kind: 'relic', need: 3, text: '輸給同一隻王 3 次' },
@@ -121,7 +121,7 @@ const execMul = (e, B) => (B && B.exec && !e.dummy && e.hp < e.maxhp * CL.exec ?
 function boostAfter(e, B, slot, was) {
   if (!B || e.dummy) return; const p = playerBySlot(slot); if (!p) return;
   if (B.drain && was > 0 && e.hp <= 0 && !isProp(e)) { const v = Math.min(B.drain, CL.drainMax - (p.drained || 0)); if (v > 0) p.drained = (p.drained || 0) + healBy(p, v, slot); }
-  if (B.trip && e.hp > 0 && !isProp(e)) { e.trip = B.trip * (e === W.boss || isElite(e) ? CL.trip.big : 1); e.tripT = CL.trip.t; }
+  if (B.trip && e.hp > 0 && !isProp(e)) { e.trip = B.trip * (isBoss(e) || isElite(e) ? CL.trip.big : 1); e.tripT = CL.trip.t; }
 }
 const hitBst = B => (B && (B.exec || B.drain || B.trip) ? { exec: B.exec, drain: B.drain, trip: B.trip } : null);   // 裂地炸的那一下也算
 

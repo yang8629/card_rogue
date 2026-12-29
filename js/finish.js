@@ -80,7 +80,7 @@ const FIN_FX = {
   fspread: { host(ev) { const e = ev.got.filter(x => !x.dead && x.hp > 0).sort((a, b) => dist(a, ev.at) - dist(b, ev.at))[0], P = RELEASE.poison; if (e && P.has(e)) P.go(e, 0, ev.p.slot); } },
   farm: { bonus(ev) { const p = ev.p, n = Math.round(Math.min(p.armor, ev.def.armOut)); if (!(n > 0)) return; p.armor -= n; ev.bonus += n * dmgUp(p.slot); emitFx({ k: 'finarm', s: p.slot, n, x: Math.round(p.x), y: Math.round(p.y) }); } },
   // 瓶子炸開打中的怪往圓心拉 vortD（跟強化「吸引」同一套 pullStep）；王、被抓著的、鑽在地下的不動
-  fvort: { host(ev) { const K = CFG.FINISH.kit; for (const e of ev.got) if (!e.dead && e.hp > 0 && e !== W.boss && !e.held && !(e.buried > 0)) { const d = dist(e, ev.at), u = d > 0 ? Math.min(1, K.vortD / d) : 0; e.pull = { x: lerp(e.x, ev.at.x, u), y: lerp(e.y, ev.at.y, u), t: K.vortT }; } } },
+  fvort: { host(ev) { const K = CFG.FINISH.kit; for (const e of ev.got) if (!e.dead && e.hp > 0 && !isBoss(e) && !e.held && !(e.buried > 0)) { const d = dist(e, ev.at), u = d > 0 ? Math.min(1, K.vortD / d) : 0; e.pull = { x: lerp(e.x, ev.at.x, u), y: lerp(e.y, ev.at.y, u), t: K.vortT }; } } },
   forbs: { host: ev => dropOrbs(ev.p, ev.got, ev.got.length) },
   fdrop: { hit(ev) { const p = ev.p; if (!ev.held || p.recast.boss) return; const c = shapeCenter(ev.o, ev.def, ev.a); report(p, { k: 'drop', key: ev.key, x: Math.round(c.x), y: Math.round(c.y) }); p.recast = null; } },
   // 路上打中的裡面最近那隻：直接鏟起來（鏟子上已經有怪就不鏟）
@@ -330,7 +330,7 @@ const duoRow = (L, R) => finRuns(L, R).some((r, i, R) => i > 0 && R[i - 1].c !==
 function duoPull(p, at, id, pos) {
   const K = CFG.FINISH.duo, T = enemyById(id), out = [];
   for (const e of foesOf(p)) {
-    if (e.id === id || e === W.boss || e.held || e.buried > 0 || braced(e)) continue;
+    if (e.id === id || isBoss(e) || e.held || e.buried > 0 || braced(e)) continue;
     const v = pos(e), d = dist(v, at), go = Math.min(K.pull, d - e.r - (T ? T.r : 0)); if (d >= K.pullR + e.r || go < 4) continue;
     out.push({ e, x: lerp(v.x, at.x, go / d), y: lerp(v.y, at.y, go / d) });
   }

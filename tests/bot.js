@@ -23,7 +23,7 @@ const STYLE = {
 function makeBots(G, opt = {}) {
   const react = opt.react || REACT, miss = opt.miss || 0;
   const { W, CFG, CHARS, ENEMIES, BOSSES, dist, angTo, angDiff } = G;
-  const F = {}; for (const k of ['tileHit', 'floorAt', 'pillarsIn', 'pathAngle', 'roomOrg', 'peekCards', 'rmbDef', 'relicStats', 'nearOrbs', 'solids', 'deckOf', 'breathing', 'rooted', 'rayLen', 'roomOf', 'ultFull', 'isElite', 'powCan']) F[k] = G.vm(k);
+  const F = {}; for (const k of ['tileHit', 'floorAt', 'pillarsIn', 'pathAngle', 'roomOrg', 'peekCards', 'rmbDef', 'relicStats', 'nearOrbs', 'solids', 'deckOf', 'breathing', 'rooted', 'rayLen', 'roomOf', 'ultFull', 'isElite', 'powCan', 'handParts', 'isBoss']) F[k] = G.vm(k);
   const SIM = G.vm('SHAPE_SIM'), A = CFG.ARENA, D = CFG.PLAYER.dash, K = CFG.CARD, rnd = (a, b) => a + Math.random() * (b - a);
   const mem = {}, vel = new WeakMap(), born = new WeakMap(), close = new WeakMap(), grids = {}, winds = new WeakMap();
   // 同一招的編號：準備時發一個，衝出去、射出去還是同一個（沒注意到就整招沒注意到）
@@ -114,7 +114,7 @@ function makeBots(G, opt = {}) {
       if ((T.ai === 'hook' || T.ai === 'brood') && e.st === 'move' && e.cd < 0.3) fly(e, 0, 0, body + 3, Math.max(0, e.cd), 1, T.dmg, -9, { w: 0.6 });   // 碰到就痛的精英
     }
     if (W.boss && W.boss.kind === 'king') { warns(W.boss, 'echo', now, null, fly, add, G.vm('echoWarn')()); warns(W.boss, 'moon', now, null, fly, add, W.moons.map(G.vm('moonShape'))); warns(W.boss, 'king', now, null, fly, add); }
-    if (W.boss && W.boss.kind === 'queen' && W.boss.hp > 0) warns(W.boss, 'queen', now, null, fly, add);
+    if (W.boss && (W.boss.kind === 'queen' || W.boss.kind === 'golem') && W.boss.hp > 0) warns(W.boss, W.boss.kind, now, null, fly, add);
     const b = W.boss;
     if (b && b.hp > 0 && !b.under && !(b.stun > 0)) {
       const B = BOSSES[b.kind], m = b.m, big = G.vm('bossHit("big")');
@@ -265,6 +265,7 @@ function makeBots(G, opt = {}) {
       if (shielded(p, e, n)) v += 120;
       if (e.type === 'lich' && e.st === 'wind') v -= 300;
       if (e.type === 'egg') { const m = W.enemies.find(o => o.id === e.from && !o.dead); if (m && m.rage && m.scr < 3) v -= 150; }   // 換兇的母蟲快要尖叫：先打破卵
+      if (e.hand) v += (dist(e, p) - e.r - n.reach) / 150 > HANDS.stuck - e.hand.t - n.hitAt ? 300 : -160;   // 巨像卡住的手：來得及就先打手
       if (e.type === 'bell') v -= 150;   // 骨鈴祭司先打
       if (e.type === 'lamp') v -= e.st === 'chant' ? 300 : 150;   // 提燈人先打，在唸的更急
       if (e.type === 'skull') v -= 200;   // 將軍的頭：打破身體就暈
@@ -309,7 +310,7 @@ function makeBots(G, opt = {}) {
       const m = best(aims(c), a => {
         const L = onLine(c, p.x, p.y, a, R0.dist, p.r + 6); if (!L.length) return 0;
         const own = wallDist(p.x, p.y, a, R0.dist) < R0.dist && c.es.some(e => dist(e, p) < R0.dist) ? R0.quakeDmg : 0;
-        return L.reduce((s, e) => s + R0.dmg + (e === W.boss || wallDist(e.x, e.y, a, fling) < fling || (R0.pile && others(c, e).some(o => onLine({ es: [o] }, e.x, e.y, a, fling, e.r).length)) ? R0.wallDmg : 0), own) - c.end(a, R0.dist, R0.dur) * 2;
+        return L.reduce((s, e) => s + R0.dmg + (F.isBoss(e) || wallDist(e.x, e.y, a, fling) < fling || (R0.pile && others(c, e).some(o => onLine({ es: [o] }, e.x, e.y, a, fling, e.r).length)) ? R0.wallDmg : 0), own) - c.end(a, R0.dist, R0.dur) * 2;
       });
       return m && m.v >= (c.wait > 1.2 ? 1 : R0.wallDmg) ? { a: m.x, d: R0.dist } : null;
     },
@@ -365,7 +366,7 @@ function makeBots(G, opt = {}) {
   // 站在 at 引爆划不划算：打到的血（不超過怪剩的）夠 80、王 100，或炸得死 2 隻、或炸完就清空
   function popWorth(c, at) {
     const R0 = c.R0, add = (c.p.prime || 0) * K.primePer * G.vm('charDmg')(c.p.char), pop = G.vm('popDmg'), B = R0.bst || {}, more = 1 + (B.again || 0) * CFG.BOOST.pop.again + (B.quake || 0); let sum = 0, kill = 0, boss = 0;
-    for (const e of c.es) if (e.poison > 0 && Math.hypot(e.x - at.x, e.y - at.y) <= R0.r - 10) { const v = pop(R0, e.poison, add) * more * (e.vuln > 0 ? 1.5 : 1); sum += Math.min(v, e.hp); if (v >= e.hp) kill++; if (e === W.boss) boss = 1; }
+    for (const e of c.es) if (e.poison > 0 && Math.hypot(e.x - at.x, e.y - at.y) <= R0.r - 10) { const v = pop(R0, e.poison, add) * more * (e.vuln > 0 ? 1.5 : 1); sum += Math.min(v, e.hp); if (v >= e.hp) kill++; if (F.isBoss(e)) boss = 1; }
     return { sum, ok: sum >= (boss ? 100 : 80) || kill >= 2 || (kill > 0 && kill === c.es.length) };
   }
 
@@ -377,6 +378,7 @@ function makeBots(G, opt = {}) {
     for (const e of G.allEnemies()) { const v = vel.get(e); if (!v) { vel.set(e, { x: e.x, y: e.y, vx: 0, vy: 0 }); continue; } const dx = e.x - v.x, dy = e.y - v.y; if (Math.hypot(dx, dy) > 40) { v.vx = v.vy = 0; } else { v.vx += (dx / dt - v.vx) * 0.2; v.vy += (dy / dt - v.vy) * 0.2; } v.x = e.x; v.y = e.y; }
   }
   // 繃線那幾張網裡離自己最近的（過了反應時間才看到）；left 還剩幾秒割
+  const HANDS = G.vm('HAND');
   const WEB = G.BOSSES.queen.web, webOn = G.vm('webOn');
   function webCut(p, b) {
     const o = W.boss, m = o && o.kind === 'queen' && o.hp > 0 && o.m; if (!m || m.id !== 'line' || m.st !== 'wind') return null;
@@ -390,7 +392,7 @@ function makeBots(G, opt = {}) {
     if (p.down || p.gone || p.room !== W.room || !G.fightRoom()) { b.plan = null; b.wait = 0; return inp; }
     inp.potion = p.hp < p.maxhp * 0.35;
     if (b.react.size > 200) b.react.clear();
-    const S0 = STYLE[p.char], far = !!S0.far, es = G.allEnemies(), n = nextBeat(p, b), R0 = F.rmbDef(p, CHARS[p.char].rmb.grow ? Math.min(K.loadMax, p.load || 0) : 0);
+    const S0 = STYLE[p.char], far = !!S0.far, es = F.handParts(G.allEnemies()), n = nextBeat(p, b), R0 = F.rmbDef(p, CHARS[p.char].rmb.grow ? Math.min(K.loadMax, p.load || 0) : 0);
     b.wait = p.cd <= 0 && !p.recast && es.length ? b.wait + dt : 0;
     const t = pickTarget(p, b, es, n, far), holding = p.recast && p.recast.scoop && es.find(e => e.id === p.recast.scoop), pinned = holding && holding.held && holding.held.pin;
     // 這一刀朝誰：目標打得到就打牠；打不到就看有沒有別隻打得到
@@ -400,7 +402,7 @@ function makeBots(G, opt = {}) {
       const q = n.lob ? ahead(face, n.hitAt + n.fly) : ahead(face, n.hitAt * 0.8);
       inp.ax = q.x; inp.ay = q.y; inp.aim = Math.atan2(inp.ay - p.y, inp.ax - p.x);
     }
-    const PV = G.vm('passiveOf')(p), inv = Math.max(p.inv, p.dInv), v = CHARS[p.char].speed * (1 + F.relicStats(p.slot).speed) * (webOn(p) ? WEB.slow : 1), v0 = F.rooted(p) ? 0 : v * (PV.noSlow ? 1 : PV.actSlow || CFG.PLAYER.actSlow);
+    const PV = G.vm('passiveOf')(p), inv = Math.max(p.inv, p.dInv), v = CHARS[p.char].speed * (1 + F.relicStats(p.slot).speed) * (webOn(p) ? WEB.slow : 1), v0 = F.rooted(p) ? 0 : v * (PV.noSlow || G.vm('powOn')('golem') ? 1 : PV.actSlow || CFG.PLAYER.actSlow);
     const busy = p.act ? Math.max(0, (p.act.dur || 0) - p.act.t) : 0;   // 現在這一下還要慢多久
 
     // 走位（每 THINK 步想一次）
@@ -408,7 +410,7 @@ function makeBots(G, opt = {}) {
       const L = seen(p, b, face ? angTo(p, face) : p.aim), c = { p, b, es, L, inv, R0 };
       // 想去哪：救人 > 引爆 > 盾兵側面 > 撿光球 > 照站位
       const mate = W.players.filter(q => q.down && !q.gone && q.room === p.room && W.players.filter(h => !h.down && !h.gone && h.room === p.room).sort((x, y) => dist(x, q) - dist(y, q))[0] === p).sort((x, y) => dist(x, p) - dist(y, p))[0];
-      let want = t ? Math.max(S0.want({ reach: Math.min(n.reach, 200) }) + t.r * 0.9, t.r + p.r + (t === W.boss ? 14 : 6), n.min ? n.min + 20 : 0) : 0, at = t, head = null, str = 1;
+      let want = t ? Math.max(S0.want({ reach: Math.min(n.reach, 200) }) + t.r * 0.9, t.r + p.r + (F.isBoss(t) ? 14 : 6), n.min ? n.min + 20 : 0) : 0, at = t, head = null, str = 1;
       if (far && t) want = Math.min(want, Math.max(n.reach * 0.8 + t.r, t.r + p.r + 20));   // 遠程輪到近身的牌：走近一點用
       if (t && p.char === 'digger' && p.cd <= 0 && !p.recast) want = Math.min(want, R0.reach + t.r + p.r - 12);
       if (pinned) { at = holding; want = Math.min(R0.pinR - 30, at.r + p.r + 34); }
@@ -482,7 +484,7 @@ function makeBots(G, opt = {}) {
 
     // 專屬大招：集滿了，有精英、王、4 隻以上小怪在打得到的地方就放；神官有人倒地就放。準星放在旁邊最多怪的那隻（王、精英先）
     if (F.ultFull(p) && !(p.ultWait > 0) && p.dashT <= 0 && !charging && !holding && (!p.act || F.breathing(p))) {
-      const U = CHARS[p.char].ult, big = e => e === W.boss || F.isElite(e), self = U.len ? U.len * 0.85 : p.char === 'gunner' || p.char === 'blade' || p.char === 'digger' ? 0 : U.r * 0.85, R1 = U.len ? 90 : U.r;
+      const U = CHARS[p.char].ult, big = e => F.isBoss(e) || F.isElite(e), self = U.len ? U.len * 0.85 : p.char === 'gunner' || p.char === 'blade' || p.char === 'digger' ? 0 : U.r * 0.85, R1 = U.len ? 90 : U.r;
       const L = es.filter(e => !ball(p, e) && !(e.spawnT > 0) && dist(e, p) < (self || 600) + e.r), num = e => (self && !U.len ? L.length : L.filter(o => dist(o, e) < R1).length) + (big(e) ? 10 : 0);
       const m = L.map(e => ({ e, n: num(e) })).sort((x, y) => y.n - x.n)[0], down = p.char === 'medic' && W.players.some(q => q.down && !q.gone);
       if (down || (m && (m.n >= 10 || L.length >= 4))) { const e = m ? m.e : p; inp.ult = true; inp.lmb = false; inp.ax = e.x; inp.ay = e.y; if (m) inp.aim = angTo(p, e); b.hold = { t: W.t + (U.len ? U.at : 0.05), a: inp.aim, x: e.x, y: e.y }; return inp; }

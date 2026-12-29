@@ -48,8 +48,8 @@ const ALT_KINDS = ['dash', 'trait', 'fin'];
 const altOf = (p, k) => { const m = Run.meta && p && Run.meta[p.slot]; return m && m.alt && m.alt[k] ? ALT[cardOwner(p)][k] : null; };
 const baseHit = p => cardDef({ id: CHARS[p.char].basic, tr: [] }, p.char).dmg;   // 這個角色基本牌一下打多少
 const altHit = (p, f, e, v, more) => hitEnemy(e, v, p.slot, Object.assign({ alt: f, ignoreShield: 1, noStr: 1 }, more));
-const foesIn = rm => (W.room != null && rm === W.room ? allEnemies() : []).concat(dummiesIn(rm)).filter(e => !e.dead && e.hp > 0);
-const smallFoe = e => e !== W.boss && !e.dummy && !isElite(e) && !e.held && !(e.buried > 0);
+const foesIn = rm => (W.room != null && rm === W.room ? handParts(allEnemies()) : []).concat(dummiesIn(rm)).filter(e => !e.dead && e.hp > 0);
+const smallFoe = e => !isBoss(e) && !e.dummy && !isElite(e) && !e.held && !(e.buried > 0);
 const altEv = (k, p, at, more) => emitFx(Object.assign({ k, s: p.slot, x: Math.round(at.x), y: Math.round(at.y), rm: p.room }, more));
 
 // ---------- 自己電腦 ----------

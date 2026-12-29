@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const RULE_FILES = ['config.js', 'chars.js', 'sim.js', 'cards.js', 'finish.js', 'ult.js', 'alt.js', 'relics.js', 'cellar.js', 'meta.js', 'floor.js', 'terrain.js', 'table.js', 'enemies.js', 'tomb_foes.js', 'boss.js', 'king.js', 'queen.js', 'power.js', 'train.js', 'hut.js'];
+const RULE_FILES = ['config.js', 'chars.js', 'sim.js', 'cards.js', 'finish.js', 'ult.js', 'alt.js', 'relics.js', 'cellar.js', 'meta.js', 'floor.js', 'terrain.js', 'table.js', 'enemies.js', 'tomb_foes.js', 'boss.js', 'king.js', 'queen.js', 'golem.js', 'power.js', 'train.js', 'hut.js'];
 
 function loadGame() {
   const ctx = vm.createContext({ console, Math, performance: { now: () => Date.now() } });

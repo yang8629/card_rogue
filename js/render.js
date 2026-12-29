@@ -228,6 +228,8 @@ const Fx = {
       case 'detonate': this.ring(ev.x, ev.y, 20, ev.r, 0.5, '#8cff5a', 6); this.shake = Math.max(this.shake, 6); break;
       case 'roar': if (ev.id) { EliteFx.on(ev); break; } { const p = pl(ev.s); this.ring(ev.x, ev.y, 20, ev.r, 0.55, p ? p.color : '#fff', 8); this.ring(ev.x, ev.y, 10, ev.r * 0.7, 0.45, '#ff5a5a', 5); this.num({ x: ev.x, y: ev.y - 40, v: '戰吼！力量＋護甲', c: '#ff8a8a', life: 1.2, big: 1 }); this.shake = Math.max(this.shake, 6); } break;
       case 'eswing': if (TombView.on(ev) || EliteFx.on(ev)) break; this.arcs.push({ x: ev.x, y: ev.y, a: ev.a, r: ev.r, arc: ev.arc, life: 0.22, max: 0.22, c: '#ff4060' }); break;
+      case 'handslam': case 'handclap': this.shake = Math.max(this.shake, 6); break;
+      case 'handbreak': this.shake = Math.max(this.shake, 8); this.burst(ev.x, ev.y, 40, '#d8c8a4', 420, 0.8, 7); break;
       case 'webtear': case 'webcut': case 'websnap': case 'webpop': case 'qstab': QueenView.on(ev); break;
       case 'eboom': if (QueenView.on(ev) || TombView.on(ev) || EliteFx.on(ev)) break; if (ev.by === 'bomber') { this.shake = Math.max(this.shake, 5); break; } this.ring(ev.x, ev.y, 10, ev.r, 0.35, '#ff3b5c', 6); this.burst(ev.x, ev.y, 18, '#ff6a3d', ev.r * 2.5, 0.5, 5); this.shake = Math.max(this.shake, 5); break;
       case 'echain': case 'espray': case 'equake': case 'scream': EliteFx.on(ev); break;   // 精英新招（js/elite_fx.js）
@@ -412,7 +414,7 @@ function drawStanding(ctx, near, fightOn, me, dt) {
   for (const r of near) (terrain().obs[r.id] || []).forEach((o, i) => { if (!(r.broke || []).includes(i)) stand.push([o.y, () => drawObstacle(ctx, o)]); });
   for (const r of near) fenceItems(ctx, r, stand);
   for (const s of W.stones || []) if (s.t >= 0) stand.push([s.y, () => (s.slot ? drawStone(ctx, s) : TombView.stele(ctx, s))]);
-  TombView.stand(ctx, stand, fightOn); safe(ctx, () => QueenView.stand(ctx, stand)); safe(ctx, () => PowerFx.stand(ctx, stand)); safe(ctx, () => AltFx.stand(ctx, stand)); safe(ctx, () => RelicFx.stand(ctx, stand)); safe(ctx, () => CellarRooms.stand(ctx, near, stand, me)); safe(ctx, () => UltFx.stand(ctx, stand));
+  TombView.stand(ctx, stand, fightOn); safe(ctx, () => QueenView.stand(ctx, stand)); safe(ctx, () => GolemView.stand(ctx, stand)); safe(ctx, () => PowerFx.stand(ctx, stand)); safe(ctx, () => AltFx.stand(ctx, stand)); safe(ctx, () => RelicFx.stand(ctx, stand)); safe(ctx, () => CellarRooms.stand(ctx, near, stand, me)); safe(ctx, () => UltFx.stand(ctx, stand));
   if (Run.hut) HutArt.stand(ctx, stand);
   stand.sort((a, b) => a[0] - b[0]);
   for (const [, f] of stand) safe(ctx, f);
@@ -891,7 +893,7 @@ const ELITE_TELE = {
 function drawBossTelegraph(ctx, b) {
   const m = b.m, v = R.ease.get('b' + b.id) || b;
   if (b.kind === 'king') return void TombView.king(ctx, b);
-  if (isQueen(b)) return void QueenView.tele(ctx, b);
+  if (isQueen(b)) return void QueenView.tele(ctx, b); if (isGolem(b)) return void GolemView.tele(ctx, b);
   if (!m) return;
   if (m.id === 'sweep' && m.st === 'wind') {
     const k = clamp(m.t / 0.8, 0, 1);
@@ -1699,7 +1701,7 @@ function popScale(t, over = NUM_ANIM.over) {
 // 位置用這一幀已經平滑過的（drawStanding 先算，跟小怪一樣）：不然衝很快時白邊的小圖停在上一幀，頭會被切掉
 function drawBoss(ctx, b, dt) {
   if (b.kind === 'king') return void TOMB_DRAW.king(ctx, b);
-  if (isQueen(b)) return void QueenView.boss(ctx, b, dt);
+  if (isQueen(b)) return void QueenView.boss(ctx, b, dt); if (isGolem(b)) return void GolemView.boss(ctx, b, dt);
   const v = viewPos(b), r = b.r,
      up = leapUp(b), lift = up * LEAP.up, sh = 1 - up * LEAP.shadow;
   // 面向照這招瞄的方向

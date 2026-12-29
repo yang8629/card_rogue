@@ -146,6 +146,7 @@ function packSnap(fx) {
     ac: W.acids.map(c => [c.id, r1(c.x), r1(c.y), c.r, r2(c.t), c.life]),   // 地上的酸
     mo: W.moons.map(o => [o.id, r1(o.x), r1(o.y), r2(o.a), o.half, o.sp, r1(o.go), o.w]),   // 墓王的月牙
     pw: W.pow ? [W.pow.k, r2(W.pow.t), W.pow.dur, W.pow.by] : W.powUsed ? 1 : undefined,   // 王的力量：開著、這層用過了
+    hd: packHands(b),   // 拼骨巨像的手
     wb: W.webs.length ? W.webs.map(w => [w.id, r1(w.x), r1(w.y), r2(w.t), r2(w.life), r2(w.sac)]) : undefined,   // 墓穴蛛后的網
     ec: W.echo ? W.echo.L.map(q => [q.mv, r1(q.x), r1(q.y), r2(q.a), r2(q.left), q.dur, q.S.map(packShape), q.n]) : 0,   // 墓王的影子
     so: W.souls.map(s => [s.id, r1(s.x), r1(s.y), r2(s.t), s.life, s.type, r2(s.step)]),   // 魂火
@@ -178,7 +179,7 @@ function applySnap(s) {
     const o = s.b.length - 11;   // 王多的 11 欄接在 packEnemy 後面（最後兩欄暈條；cd：休息還剩幾秒，畫破綻記號；as：長噴每一道的方向）
     b.phase = s.b[o]; b.m = s.b[o + 1] ? { id: s.b[o + 1], st: s.b[o + 2], t: s.b[o + 3], a: s.b[o + 4], as: s.b[o + 8] || null } : null; if (b.m && b.mx) Object.assign(b.m, b.mx);
     b.kind = s.b[o + 5]; b.under = !!s.b[o + 6]; b.cd = s.b[o + 7]; b.dz = s.b[o + 9]; b.dzMax = s.b[o + 10]; b.r = BOSSES[b.kind].r;
-    W.boss = b;
+    b.hands = unpackHands(s.hd); W.boss = b;
   } else W.boss = null;
   W.eb = s.eb.map(a => ({ x: a[0], y: a[1], vx: a[2], vy: a[3], r: a[4], by: a[5] ? 'spike' : '' }));
   W.orbs = (s.ob || []).map(a => ({ id: a[0], x: a[1], y: a[2], rm: a[3], t: a[4] }));
@@ -216,5 +217,6 @@ function clientExtrapolate(dt) {
   if (W.echo) for (const q of W.echo.L) q.left -= dt * powSlow(1);
   for (const e of W.enemies) { e.t += dt * powSlow(); if (e.gt != null) e.gt += dt; if (e.hopT > 0) e.hopT -= dt; }
   if (W.boss && W.boss.m) W.boss.m.t += dt * powSlow(1);
+  if (W.boss && W.boss.hands) handStep(W.boss, dt * powSlow(1));
   W.t += dt;
 }

@@ -50,7 +50,7 @@ const ULT_GO = {
   // 斷墓：劈的時候看準星在哪邊（舉劍時可以轉）
   great(p, U, X, at, foes, end) {
     const o = { x: p.x, y: p.y }, c = { x: p.x + Math.cos(p.aim) * U.len, y: p.y + Math.sin(p.aim) * U.len }, ids = new Set(segmentHits(foes(), p.x, p.y, c.x, c.y, U.width / 2));
-    const L = foes().filter(e => ids.has(e.id)); for (const e of L) { ultHit(p, e, X * U.k, { stun: U.stun, keep: 1 }); if (e === W.boss) ultDaze(p, U.daze); }
+    const L = foes().filter(e => ids.has(e.id)); for (const e of L) { ultHit(p, e, X * U.k, { stun: U.stun, keep: 1 }); if (isBoss(e)) ultDaze(p, U.daze); }
     ultStop(p, L); end(c, U.width / 2);
     if (U.after) job(U.after, () => { const F = foes(), got = new Set(segmentHits(F, o.x, o.y, c.x, c.y, U.width / 2)); emitFx({ k: 'ultafter', s: p.slot, x: Math.round(o.x), y: Math.round(o.y), x1: Math.round(c.x), y1: Math.round(c.y), w: U.width, rm: p.room }); for (const e of F) if (got.has(e.id)) ultHit(p, e, X * U.afterK); });   // 10 級：裂縫再炸一次
   },
@@ -78,9 +78,9 @@ const ULT_GO = {
   // 大墳：小怪埋著不能動，時間到一起炸；王、站得住的不會掉，站在坑裡照樣被炸
   digger(p, U, X, at, foes, end) {
     const got = new Set(), inPit = e => dist(e, at) <= U.r + e.r * 0.3;
-    for (const e of foes()) if (e !== W.boss && !e.held && !(e.buried > 0) && inPit(e) && stagger(e, U.bury, 1)) { Object.assign(e, { kx: 0, ky: 0, slam: null, pull: null, buried: U.bury + 0.1 }); got.add(e); emitFx({ k: 'bury', x: Math.round(e.x), y: Math.round(e.y) }); }
-    job(U.bury, () => { const L = foes().filter(e => got.has(e) || inPit(e)); for (const e of L) { if (got.has(e)) e.buried = 0; ultHit(p, e, X * U.k, { from: at }); if (e === W.boss) ultDaze(p, U.daze); }
-      if (U.fly) for (const e of L) if (!e.dead && e !== W.boss && !e.dummy && !isElite(e) && !braced(e)) { const a = dist(e, at) > 1 ? angTo(at, e) : rand(0, Math.PI * 2), v = U.fly * Math.LN10 * 2; Object.assign(e, { kx: Math.cos(a) * v, ky: Math.sin(a) * v, slam: { t: CFG.CARD.slamT, by: p.slot, dmg: X * U.flyK, stun: 0, pile: 1, ult: 1 } }); }   // 10 級：小怪炸飛，撞到別隻也痛
+    for (const e of foes()) if (!isBoss(e) && !e.held && !(e.buried > 0) && inPit(e) && stagger(e, U.bury, 1)) { Object.assign(e, { kx: 0, ky: 0, slam: null, pull: null, buried: U.bury + 0.1 }); got.add(e); emitFx({ k: 'bury', x: Math.round(e.x), y: Math.round(e.y) }); }
+    job(U.bury, () => { const L = foes().filter(e => got.has(e) || inPit(e)); for (const e of L) { if (got.has(e)) e.buried = 0; ultHit(p, e, X * U.k, { from: at }); if (isBoss(e)) ultDaze(p, U.daze); }
+      if (U.fly) for (const e of L) if (!e.dead && !isBoss(e) && !e.dummy && !isElite(e) && !braced(e)) { const a = dist(e, at) > 1 ? angTo(at, e) : rand(0, Math.PI * 2), v = U.fly * Math.LN10 * 2; Object.assign(e, { kx: Math.cos(a) * v, ky: Math.sin(a) * v, slam: { t: CFG.CARD.slamT, by: p.slot, dmg: X * U.flyK, stun: 0, pile: 1, ult: 1 } }); }   // 10 級：小怪炸飛，撞到別隻也痛
       ultStop(p, L); end(at, U.r); });
   },
 };

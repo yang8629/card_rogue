@@ -22,6 +22,7 @@ const POWER_HEAD = {
     for (let j = 0; j < 13; j++) { const q = Math.round(7 * Math.sqrt(1 - ((j - 6.5) / 7) ** 2)); R(-q, -28 + j, 2 * q, 1, '#1a0a0c'); }
     for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; R(Math.round(Math.cos(a) * 9) - 1, -23 + Math.round(Math.sin(a) * 8), 2, 3, '#d8c9ad'); }
   },
+  golem(R) { R(-9, -22, 18, 11, '#a89878'); R(-9, -13, 18, 2, '#5a4c3a'); for (const x of [-9, -4, 1, 6]) { R(x, -31, 3, 10, '#a89878'); R(x, -31, 1, 10, '#d8c8a4'); } },   // 先代替：一隻手
   king(R) {
     R(-13, -20, 26, 8, '#94702f'); R(-13, -20, 26, 2, '#d0a650'); R(-13, -14, 26, 2, '#5e4520');
     for (const [x, h] of [[-13, 8], [-7, 6], [-2, 11], [4, 6], [10, 8]]) { R(x, -20 - h, 3, h, '#94702f'); R(x, -20 - h, 1, h, '#d0a650'); R(x + 1, -21 - h, 1, 1, '#d0a650'); }
