@@ -131,6 +131,7 @@ const PFX = {
     const s = king ? kingSprite(act, e.phase || 1, false, 0)  : boss && isGolem(e) ? golemSprite(e.phase || 1, false, act) : boss ? (isQueen(e) ? queenSprite : bossSprite)(e.r, e.phase || 1, false, act, isQueen(e) && dn >= 0) : monSprite(e.type, e.r, MON_STAND), w = s.cv.width, h = s.cv.height;
     const px = new Uint32Array(s.cv.getContext('2d').getImageData(0, 0, w, h).data.buffer), data = new Uint8Array(w * h);
     for (let i = 0; i < w * h; i++) if (px[i] >>> 24) { data[i] = 1; px[i] |= 0xff000000; } else px[i] = 0;
+    if (!data.includes(1)) return null;   // 畫布剛好空掉（瀏覽器的 contextlost）：不留著，下一幀再讀一次
     A = { mask: { w, h, data }, pixels: px, x: -s.ax, y: -s.ay, w, h, k: 2, head: [0, -s.ay], chest: [0, Math.round(-s.ay * 0.6)] };
     if (boss) { const [l, , up, dn] = frameBox(king ? FRAME.king : FRAME.boss); A.box = { x: -l, y: -up, w: 2 * l, h: up + dn }; } else A.box = A;   // 蟲母的姿勢會換，照最大的框開
     A.bare = Object.assign({}, A, { pixels: new Uint32Array(w * h) });   // 身體不閃，只留電弧、外框：殼上有裂縫、破口的時候用，不然會蓋掉
@@ -147,18 +148,18 @@ const PFX = {
     const key = e => 'e' + e.id, face = e => Math.cos(e.a) < 0, was = this.vulnWas; this.vulnWas = new Map();
     for (const e of foes) {
       const on = e.vuln > 0;
-      if (on && was.get(key(e)) === false) this.add('vuln', e.x, e.y, { on: key(e), actor: this.actorOf(e), flip: face(e) });
+      const A = on && was.get(key(e)) === false && this.actorOf(e); if (A) this.add('vuln', e.x, e.y, { on: key(e), actor: A, flip: face(e) });
       this.vulnWas.set(key(e), on);
     }
     const me = playerBySlot(Net.mySlot), want = new Set();
     const near = foes.filter(e => Object.values(PFX_KEEP).some(f => f(e))).sort((a, b) => (me ? dist(a, me) - dist(b, me) : 0)).slice(0, this.near);
     for (const e of near) for (const [k, f] of Object.entries(PFX_KEEP)) if (f(e)) {
       want.add(k + key(e));
-      if (!this.list.some(q => q.kind === k && q.on === key(e) && !q.off)) this.add(k, e.x, e.y, { on: key(e), actor: this.actorOf(e), flip: face(e) });
+      const A = !this.list.some(q => q.kind === k && q.on === key(e) && !q.off) && this.actorOf(e); if (A) this.add(k, e.x, e.y, { on: key(e), actor: A, flip: face(e) });
     }
     const alive = new Map(foes.map(e => [key(e), e]));
     for (const q of this.list) {
-      if (q.on) { const e = alive.get(q.on); if (e) { q.fx.options.flip = face(e); if (e === W.boss && q.K.keep) q.fx.options.actor = this.actorOf(e); } else if (!q.off) { q.off = 1; q.fx.stop(); } }
+      if (q.on) { const e = alive.get(q.on); if (e) { q.fx.options.flip = face(e); if (e === W.boss && q.K.keep) q.fx.options.actor = this.actorOf(e) || q.fx.options.actor; } else if (!q.off) { q.off = 1; q.fx.stop(); } }
       if (q.K.keep && !q.off && !want.has(q.kind + q.on)) { q.off = 1; q.fx.stop(); }
       if (!this.pause && !q.bad) q.bad = !safe(null, () => q.fx.update(dt));   // bad：算錯、畫錯的，不再碰它
       if ((q.stop || q.K.stop) && !q.off && q.fx.t >= (q.stop || q.K.stop)) { q.off = 1; q.fx.stop(); }

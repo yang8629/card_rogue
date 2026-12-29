@@ -28,4 +28,10 @@ await ev(() => { RoomUI.close(); const r = Run.rooms.find(x => x.kind === 'rest'
 await ev(() => { const r = Run.rooms.find(x => x.kind === 'boss'), me = playerBySlot(1); enterRoom(me, r.id, null); const c = roomMid(r); me.inv = 999; me.x = c.x; me.y = c.y + 330; R.cam = null; }); const seen = [], t0 = Date.now(); let aim = [];
 await p.mouse.move(900, 450); while (Date.now() - t0 < 6000) { const q = await ev(() => (W.boss ? { y: R.toScreen(W.boss.x, W.boss.y).y, me: R.toScreen(playerBySlot(1).x, playerBySlot(1).y).y, aim: playerBySlot(1).aim, m: W.boss.m ? 1 : 0 } : null)); if (q) { seen.push(q); if (seen.length === 12) await shot('王出場'); } await wait(50); if (q && q.m) break; }
 check(seen[0].y < 0 || seen[0].y < 120, '一開始王在畫面外 ' + Math.round(seen[0].y)); check(seen.some(q => q.y > 250 && q.y < 650), '鏡頭移過去看得到王'); check(Math.abs(seen[seen.length - 1].me - seen[0].me) < 60, '第一招之前鏡頭回來了 ' + seen.length); check(Math.max(...seen.map(q => q.aim)) - Math.min(...seen.map(q => q.aim)) < 0.15, '瞄準沒有跟著鏡頭歪 ' + (Math.max(...seen.map(q => q.aim)) - Math.min(...seen.map(q => q.aim))).toFixed(2));
+// 畫布剛好空掉時讀到空的怪圖：不出錯、不留著，圖回來以後電光照樣有
+const el = await ev(async () => {
+  const me = playerBySlot(1); me.inv = 999; W.pending = []; W.enemies = []; const e = spawnEnemy('mite', me.x + 60, me.y); Object.assign(e, { spawnT: 0, hp: 999, maxhp: 999, stun: 9 });
+  const m0 = monSprite; PFX.actors.clear(); monSprite = (...a) => { const s = m0(...a), cv = document.createElement('canvas'); cv.width = s.cv.width; cv.height = s.cv.height; return Object.assign({}, s, { cv }); }; e.shock = 9; await new Promise(f => setTimeout(f, 300)); const a = PFX.list.filter(q => q.kind === 'shock').length;
+  monSprite = m0; await new Promise(f => setTimeout(f, 300)); const b = PFX.list.filter(q => q.kind === 'shock' && !q.bad).length; W.enemies = []; return [a, b].join();
+}); check(el === '0,1', '怪圖剛好是空的：不出錯，圖回來電光照樣有 ' + el);
 await b.close(); check(!errs.length, '沒有頁面錯誤 ' + [...new Set(errs)].slice(0, 3).join('｜').slice(0, 900)); console.log(fails.length ? '沒過' : '全部通過'); process.exit(fails.length ? 1 : 0);
