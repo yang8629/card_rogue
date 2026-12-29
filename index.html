@@ -747,6 +747,7 @@
   /* 強化、遺物、右鍵升級四、五張：一起縮到放得下（一格最少約 100） */
   .ov-body .picks.fit { width: 100%; justify-content: center; gap: 8px; } .picks.fit .pick { flex: 0 1 192px; min-width: 0; } .ov-body .picks.fit .pick > .big { width: 100%; padding-left: 8px; padding-right: 8px; } .picks.fit .otag { width: 100%; box-sizing: border-box; font-size: 12px; padding: 0 2px; }
   .ov-body .picks.fit .bc.big .med { max-width: 100%; } .picks.fit .bc.big .ln { padding: 0; grid-template-columns: auto auto; justify-content: center; margin-top: 4px; } .picks.fit .bc.big .ln b { white-space: normal; }
+  @media (max-width: 1100px) { .picks.fit .bc.big .ln b { font-size: 11px; letter-spacing: -1px; } }   /* 最窄的五張：一行字不換行 */
   .ov-body .picks.four { gap: 4px; } .ov-body .picks.four .card.l { width: 146px; --ak: 2; } .picks.four .otag { width: 142px; box-sizing: border-box; font-size: 12px; gap: 4px; padding: 0 2px; } @media (max-width: 1439px) { .picks.four .otag { width: 126px; } } .picks.four .fst { width: 142px; } @media (max-width: 1439px) { .ov-body .picks.four .card.l { width: 128px; } .ov-body .picks.four .fst { width: 126px; padding-left: 2px; padding-right: 2px; } .picks.four .fs-say { font-size: 12px; } .ov-body .picks.four .fs-ar { display: none; } .ov-body .picks.four .fs-eq b { font-size: 20px; } } .picks.four .fs-eq { gap: 3px; } .picks.four .fs-m { width: 28px; } .picks.four .fs-m.want { font-size: 12px; }
   @media (max-width: 1100px) { .ov-body .picks.four .card.l { width: 112px; } .picks.four .otag { width: 110px; } }
   /* 窄視窗四、五張強化：圖示 ×5、「左鍵」和數字上下排，名字才不會被擠掉 */
