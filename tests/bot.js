@@ -402,7 +402,7 @@ function makeBots(G, opt = {}) {
       const q = n.lob ? ahead(face, n.hitAt + n.fly) : ahead(face, n.hitAt * 0.8);
       inp.ax = q.x; inp.ay = q.y; inp.aim = Math.atan2(inp.ay - p.y, inp.ax - p.x);
     }
-    const PV = G.vm('passiveOf')(p), inv = Math.max(p.inv, p.dInv), v = CHARS[p.char].speed * (1 + F.relicStats(p.slot).speed) * (webOn(p) ? WEB.slow : 1), v0 = F.rooted(p) ? 0 : v * (PV.noSlow || G.vm('powOn')('golem') ? 1 : PV.actSlow || CFG.PLAYER.actSlow);
+    const PV = G.vm('passiveOf')(p), inv = Math.max(p.inv, p.dInv), v = CHARS[p.char].speed * (1 + F.relicStats(p.slot).speed) * (webOn(p) ? WEB.slow : 1), v0 = F.rooted(p) ? 0 : v * G.vm('actWalk')(p);
     const busy = p.act ? Math.max(0, (p.act.dur || 0) - p.act.t) : 0;   // 現在這一下還要慢多久
 
     // 走位（每 THINK 步想一次）

@@ -8,7 +8,7 @@ const POWERS = {
   mother: { boss: '蟲母', name: '蟲母的力量', text: '全隊受傷少 25%、不會被打退', ramp: 'soil', hurt: 0.75 },
   queen: { boss: '墓穴蛛后', name: '蛛后的力量', text: '怪慢 20%、王慢 10%', ramp: 'soul', foe: 0.8, king: 0.9 },
   worm: { boss: '鑽地巨蟲', name: '巨蟲的力量', text: '全隊衝刺 1.5 秒就能再衝', ramp: 'soil', dash: 1.5 },
-  golem: { boss: '拼骨巨像', name: '巨像的力量', text: '全隊邊打邊走不會變慢', ramp: 'soul' },
+  golem: { boss: '拼骨巨像', name: '巨像的力量', text: '全隊邊打邊走只慢一點', ramp: 'soul', walk: 0.8 },
   king: { boss: '墓王', name: '墓王的力量', text: '全隊換色不用停', ramp: 'soul' },
 };
 const POWER_IDS = Object.keys(POWERS), POWER_NEED = [1, 4, 10], POWER_SEC = [5, 6, 8];   // 打倒幾次到第 1、2、3 級；各幾秒
@@ -26,6 +26,8 @@ ACT_APPLY.pow = p => {
 FIGHT_ACTS.add('pow');
 function powStep(dt) { if (W.pow && (W.pow.t -= dt) <= 0) W.pow = null; }
 const powReset = () => { W.pow = null; W.powUsed = 0; };   // 換層才能再用
+// 出招時走路剩幾成：巨像開著最少 0.8，本來就比較快的人（遊俠不減速）照自己的
+const actWalk = p => { const V = passiveOf(p), k = V.noSlow ? 1 : V.actSlow || CFG.PLAYER.actSlow; return powOn('golem') ? Math.max(k, POWERS.golem.walk) : k; };
 const powSlow = boss => (powOn('queen') ? POWERS.queen[boss ? 'king' : 'foe'] : 1);
 // 自己的角色每一步：巨蟲開著冷卻最多剩 1.5 秒；墓王開著，換色正在停的馬上不停（打完一輪的停、牌自己的冷卻照等）
 function powMine(p) {
