@@ -246,7 +246,7 @@ const RoomUI = {
     if (o.first) return FinUI.firstStage(o, key);   // 開局那一次：紅藍黃選一張
     if (o.k === 'boost') {   // 招式牌＋強化牌：強化三選一（拿了進備用區）
       const items = o.list.map((c, i) => `<div class="pick" data-pick="0,${i}">${boostTile(c, '')}${FinUI.offerTag(c)}${key(i)}</div>`).join('');
-      return ['選一張強化', more.trim() || '拿了先放備用區', '', `<div class="picks${o.list.length > 3 ? ' fit' : ''}${o.list.length > 4 ? ' n5' : ''}">${items}</div>${MetaUI.foot(o, 1)}`];
+      return ['選一張強化', more.trim() || '拿了先放備用區', '', `<div class="picks${o.list.length > 3 ? ' fit' : ''}">${items}</div>${MetaUI.foot(o, 1)}`];
     }
     const items = o.list.map((c, i) => c.up
       ? `<div class="pick" data-pick="0,${i}">${upTile(c.up, playerBySlot(me), '')}<span class="key">${i + 1}</span></div>`
