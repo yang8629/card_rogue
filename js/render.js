@@ -129,7 +129,7 @@ const Fx = {
   // 房間收尾的動畫還要演多久（怪死掉的爆開、王倒下、「清完了」的大字）：演完才算這間結束，選牌畫面才跳出來
   endT: 0,
   settled() { return this.endT <= 0; },   // 出招的動畫：[{ s 誰, key 招式代號, a 方向, x, y 出手的位置, t, dir 這一刀往哪邊揮 }]（一個人可以同時有好幾個：主刀＋飛出去的刀光）
-  reset() { EliteFx.reset(); UltFx.reset(); AltFx.reset(); RelicFx.reset(); CellarRooms.reset(); UnlockNote.reset(); TombFx.reset(); TombView.reset(); this.whits = []; this.spills = []; this.flares = []; this.bursts = []; this.waves = []; this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; FinUI.reset(); FinFx.reset(); DuoFx.reset(); TriFx.reset(); RmbFx.reset(); PopFx.reset(); SoulFx.reset(); UniteFx.reset(); Notice.reset(); Dash.reset(); PFX.reset(); Feel.reset(); },
+  reset() { QueenView.reset(); EliteFx.reset(); UltFx.reset(); AltFx.reset(); RelicFx.reset(); CellarRooms.reset(); UnlockNote.reset(); TombFx.reset(); TombView.reset(); this.whits = []; this.spills = []; this.flares = []; this.bursts = []; this.waves = []; this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; FinUI.reset(); FinFx.reset(); DuoFx.reset(); TriFx.reset(); RmbFx.reset(); PopFx.reset(); SoulFx.reset(); UniteFx.reset(); Notice.reset(); Dash.reset(); PFX.reset(); Feel.reset(); },
   burst(x, y, n, color, sp, life, size) { for (let i = 0; i < n; i++) { const a = rand(0, 7), v = rand(sp * 0.3, sp); this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life, max: life, size: rand(size * 0.5, size), color }); } },
   // 跳出的字（傷害、提示）：一律跳出放大 → 往上飛 → 淡出（drawNums）；life＝留多久
   num(o) { TriFx.tag(o); o.max = o.life; o.y0 = o.y; this.nums.push(o); },
@@ -228,7 +228,8 @@ const Fx = {
       case 'detonate': this.ring(ev.x, ev.y, 20, ev.r, 0.5, '#8cff5a', 6); this.shake = Math.max(this.shake, 6); break;
       case 'roar': if (ev.id) { EliteFx.on(ev); break; } { const p = pl(ev.s); this.ring(ev.x, ev.y, 20, ev.r, 0.55, p ? p.color : '#fff', 8); this.ring(ev.x, ev.y, 10, ev.r * 0.7, 0.45, '#ff5a5a', 5); this.num({ x: ev.x, y: ev.y - 40, v: '戰吼！力量＋護甲', c: '#ff8a8a', life: 1.2, big: 1 }); this.shake = Math.max(this.shake, 6); } break;
       case 'eswing': if (TombView.on(ev) || EliteFx.on(ev)) break; this.arcs.push({ x: ev.x, y: ev.y, a: ev.a, r: ev.r, arc: ev.arc, life: 0.22, max: 0.22, c: '#ff4060' }); break;
-      case 'eboom': if (TombView.on(ev) || EliteFx.on(ev)) break; if (ev.by === 'bomber') { this.shake = Math.max(this.shake, 5); break; } this.ring(ev.x, ev.y, 10, ev.r, 0.35, '#ff3b5c', 6); this.burst(ev.x, ev.y, 18, '#ff6a3d', ev.r * 2.5, 0.5, 5); this.shake = Math.max(this.shake, 5); break;
+      case 'webtear': case 'webcut': case 'websnap': case 'webpop': case 'qstab': QueenView.on(ev); break;
+      case 'eboom': if (QueenView.on(ev) || TombView.on(ev) || EliteFx.on(ev)) break; if (ev.by === 'bomber') { this.shake = Math.max(this.shake, 5); break; } this.ring(ev.x, ev.y, 10, ev.r, 0.35, '#ff3b5c', 6); this.burst(ev.x, ev.y, 18, '#ff6a3d', ev.r * 2.5, 0.5, 5); this.shake = Math.max(this.shake, 5); break;
       case 'echain': case 'espray': case 'equake': case 'scream': EliteFx.on(ev); break;   // 精英新招（js/elite_fx.js）
       case 'blink': this.burst(ev.x, ev.y, 18, '#c08cff', 240, 0.45, 5); break;
       case 'bite': case 'soulout': case 'raise': case 'pour': case 'crush': case 'echohit': case 'lunge': case 'gaze': TombView.on(ev); break;
@@ -295,7 +296,7 @@ const SERIF_FONT = '"Noto Serif TC", "Songti TC", serif';   // 角色名、牌�
 // ---------- 畫一幀 ----------
 function renderFight(dt) {
   const main = R.ctx, me = playerBySlot(Net.mySlot);
-  PXC.frame(); for (const q of [Fx, PFX, Feel, FinUI, FinFx, DuoFx, TriFx, RmbFx, PopFx, SoulFx, UniteFx, UltFx, AltFx, RelicFx, CellarRooms, EliteFx, TombFx, Notice, HutArt]) safe(null, () => q.update(dt));
+  PXC.frame(); for (const q of [Fx, PFX, Feel, FinUI, FinFx, DuoFx, TriFx, RmbFx, PopFx, SoulFx, UniteFx, UltFx, AltFx, RelicFx, CellarRooms, EliteFx, TombFx, QueenView, Notice, HutArt]) safe(null, () => q.update(dt));
   const pxs = R.pxs(), PX = CFG.VIEW.worldPx;
   R.Z = pxs * CFG.VIEW.worldPx;   // 鏡頭：至少看到 res／worldPx（1200×750）的範圍
   const T = CFG.VIEW.tilt, vw = R.w / R.Z, vh = R.h / (R.Z * T), fx = me ? me.x : A.w / 2, fy = me ? me.y : A.h / 2;
@@ -368,7 +369,7 @@ function drawRoomGround(ctx, room, me) {
 }
 // 地上的記號：貼地的揮擊和衝擊波（最下面，才不會蓋住預兆）、預兆紅圈、瓶子的影子
 function drawMarks(ctx, fightOn, dt) {
-  safe(ctx, () => TriFx.drawDark(ctx)); safe(ctx, () => UltFx.drawDark(ctx));
+  safe(ctx, () => QueenView.ground(ctx)); safe(ctx, () => TriFx.drawDark(ctx)); safe(ctx, () => UltFx.drawDark(ctx));
   for (const p of W.players) if (!p.gone && !p.down) for (const an of Fx.anims) if (an.s === p.slot) safe(ctx, () => drawSlash(ctx, p, an.part ? an : p.slot !== Net.mySlot && R.ease.get('p' + p.slot) || p, an, true));
   for (const q of Fx.waves) safe(ctx, () => drawWave(ctx, q));
   for (const q of Fx.spills) safe(ctx, () => drawSpill(ctx, q));
@@ -404,13 +405,13 @@ function drawZone(ctx, z) {
 function drawStanding(ctx, near, fightOn, me, dt) {
   const stand = [], boss = fightOn && W.boss && W.boss.hp > 0;
   if (fightOn) for (const e of W.enemies) stand.push([viewPos(e).y, () => { const v = R.eased('e' + e.id, e.x, e.y, dt); spawnRing(ctx, e, v); Feel.drawGhosts(ctx, e); PFX.drawOn(ctx, 'e' + e.id, 'back', v); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'e' + e.id, v, monBox(e.type), g => drawEnemy(g, e, dt), ENEMIES[e.type].noRim ? 0 : 1, Notice.rim(e)); if (e.buried > 0 && !(UltFx.sink(e) > 0 && UltFx.sink(e) < 1)) drawMound(ctx, v, e.r, e); if (e.frozen > 0) drawIce(ctx, v, e.r, e); ctx.restore(); if (e.chill > 0 && !(e.frozen > 0)) drawChill(ctx, v, e.r, e.chill); PFX.drawOn(ctx, 'e' + e.id, 'front', v); }]);
-  if (boss) stand.push([W.boss.y, () => { const B = W.boss, flat = B.kind === 'worm', v = R.eased('b' + B.id, B.x, B.y, dt); ctx.save(); if (flat) { drawWormAll(ctx, B, v); } else { drawLeapTrail(ctx); PFX.drawOn(ctx, 'e' + B.id, 'back', v); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'boss', v, B.kind === 'king' ? KING_BOX : BOSS_BOX, g => { drawBoss(g, B, dt); UniteFx.shell(g, B); }, 1, Notice.rim(B)); ctx.restore(); if (B.chill > 0) drawChill(ctx, v, B.r, B.chill); PFX.drawOn(ctx, 'e' + B.id, 'front', v); } ctx.restore(); }]);   // 鑽地巨蟲是貼地的長條：小圖開大、腳底放中間；鑽在地下只有土堆，不描
+  if (boss) stand.push([W.boss.y, () => { const B = W.boss, flat = B.kind === 'worm', v = R.eased('b' + B.id, B.x, B.y, dt); ctx.save(); if (flat) { drawWormAll(ctx, B, v); } else { drawLeapTrail(ctx); PFX.drawOn(ctx, 'e' + B.id, 'back', v); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'boss', v, B.kind === 'king' ? KING_BOX : isQueen(B) ? QueenView.box(B) : BOSS_BOX, g => { drawBoss(g, B, dt); UniteFx.shell(g, B); }, 1, Notice.rim(B)); ctx.restore(); if (B.chill > 0) drawChill(ctx, v, B.r, B.chill); PFX.drawOn(ctx, 'e' + B.id, 'front', v); } ctx.restore(); }]);   // 鑽地巨蟲是貼地的長條：小圖開大、腳底放中間；鑽在地下只有土堆，不描
   for (const d of W.dummies) if (near.some(r => r.id === d.room)) stand.push([viewPos(d).y, () => drawDummy(ctx, d, dt)]);
   for (const p of W.players) if (!p.gone) stand.push([p.y, () => drawPlayer(ctx, p, p === me, dt)]);
   for (const r of near) (terrain().obs[r.id] || []).forEach((o, i) => { if (!(r.broke || []).includes(i)) stand.push([o.y, () => drawObstacle(ctx, o)]); });
   for (const r of near) fenceItems(ctx, r, stand);
   for (const s of W.stones || []) if (s.t >= 0) stand.push([s.y, () => (s.slot ? drawStone(ctx, s) : TombView.stele(ctx, s))]);
-  TombView.stand(ctx, stand, fightOn); safe(ctx, () => AltFx.stand(ctx, stand)); safe(ctx, () => RelicFx.stand(ctx, stand)); safe(ctx, () => CellarRooms.stand(ctx, near, stand, me)); safe(ctx, () => UltFx.stand(ctx, stand));
+  TombView.stand(ctx, stand, fightOn); safe(ctx, () => QueenView.stand(ctx, stand)); safe(ctx, () => AltFx.stand(ctx, stand)); safe(ctx, () => RelicFx.stand(ctx, stand)); safe(ctx, () => CellarRooms.stand(ctx, near, stand, me)); safe(ctx, () => UltFx.stand(ctx, stand));
   if (Run.hut) HutArt.stand(ctx, stand);
   stand.sort((a, b) => a[0] - b[0]);
   for (const [, f] of stand) safe(ctx, f);
@@ -888,6 +889,7 @@ const ELITE_TELE = {
 function drawBossTelegraph(ctx, b) {
   const m = b.m, v = R.ease.get('b' + b.id) || b;
   if (b.kind === 'king') return void TombView.king(ctx, b);
+  if (isQueen(b)) return void QueenView.tele(ctx, b);
   if (!m) return;
   if (m.id === 'sweep' && m.st === 'wind') {
     const k = clamp(m.t / 0.8, 0, 1);
@@ -1695,6 +1697,7 @@ function popScale(t, over = NUM_ANIM.over) {
 // 位置用這一幀已經平滑過的（drawStanding 先算，跟小怪一樣）：不然衝很快時白邊的小圖停在上一幀，頭會被切掉
 function drawBoss(ctx, b, dt) {
   if (b.kind === 'king') return void TOMB_DRAW.king(ctx, b);
+  if (isQueen(b)) return void QueenView.boss(ctx, b, dt);
   const v = viewPos(b), r = b.r,
      up = leapUp(b), lift = up * LEAP.up, sh = 1 - up * LEAP.shadow;
   // 面向照這招瞄的方向
@@ -1727,7 +1730,7 @@ function drawLobShadow(ctx, o) {
 }
 
 function drawFx(ctx) {
-  safe(ctx, () => Feel.drawBits(ctx));
+  safe(ctx, () => QueenView.over(ctx)); safe(ctx, () => Feel.drawBits(ctx));
   { const PX = CFG.VIEW.worldPx, PY = PX * CFG.VIEW.tilt, F = RUBBLE.fly;   // 碎塊：不發光，1 格黑邊；落地停 stay 秒後分 3 階縮
     for (const c of Fx.chunks) {
       const k = c.land == null ? 1 : 1 - Math.floor(clamp((c.t - c.land - F.stay) / F.fade, 0, 0.99) * 3) / 3, n = Math.max(2, Math.round(c.n * k)), y = c.y - c.z / CFG.VIEW.tilt;
@@ -2177,7 +2180,7 @@ function drawHud(ctx, me) {
   // 上方中間：王戰是王的血條、精英房是精英的血條，其他是房間牌（這間是什麼・還剩什麼）
   if (iFight() && b && b.hp > 0 || W.result && W.result.win) {
     const BB = BOSSES[b ? b.kind : 'mother'] || BOSSES.mother;
-    hpBar(ctx, w, BB.name + (b && deep(b) ? '・地下' : ''), b ? Math.max(0, b.hp) : 0, b ? b.maxhp : 1, topBarW(w, 680, 0.55), 'boss', b && b.phase > 2 ? '#ff8a3d' : UI_C.blood, 0, [BB.phase2, BB.phase3]); if (b) BossDaze.bar(ctx, w, topBarW(w, 680, 0.55), b);
+    hpBar(ctx, w, BB.name + (b && deep(b) ? (isQueen(b) ? '・天上' : '・地下') : ''), b ? Math.max(0, b.hp) : 0, b ? b.maxhp : 1, topBarW(w, 680, 0.55), 'boss', b && b.phase > 2 ? '#ff8a3d' : UI_C.blood, 0, [BB.phase2, BB.phase3]); if (b) BossDaze.bar(ctx, w, topBarW(w, 680, 0.55), b);
     if (b) drawStatusIcons(ctx, Object.assign({}, b, { armor: 0 }), (w - topBarW(w, 680, 0.55)) / 2, SY + 60, 16, 8);   // 王身上的狀態：血條左下
   } else {
     const wv = myRoom(), T = wv && ROOM_KINDS[wv.kind], left = W.enemies.length + (W.pending ? W.pending.length : 0);

@@ -12,7 +12,7 @@ const FEEL = {
   ghost: { col: '#F3E6CC', a: [0.35, 0.15], gap: 0.03 },
   dust: { col: '#9A8C78', every: 20, n: 3, size: 2, up: 4, life: 0.25 },
   boss: { eye: 2, eyeT: 0.15 },         // 倒下爬起來那一刻眼睛亮幾倍、幾秒
-  bossBits: { mother: ['#d8c8b4', '#4a2a3e'], worm: ['#c4b294', '#6e5a44'], king: ['#d8c8b4', '#3a3a52'] },   // 王沒有 MON_LOOK：取牠圖上的顏色
+  bossBits: { mother: ['#d8c8b4', '#4a2a3e'], worm: ['#c4b294', '#6e5a44'], king: ['#d8c8b4', '#3a3a52'], queen: ['#cfc3a6', '#444a62'] },   // 王沒有 MON_LOOK：取牠圖上的顏色
   push: 0.06, pushMin: 0.045,                                   // 畫面推 1 格幾秒、hitStop 多少以上才推
 };
 const NO_POSE = { up: 0, mid: 0, sink: 0, eye: 1 };

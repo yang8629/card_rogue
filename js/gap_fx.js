@@ -16,6 +16,8 @@ const pantF = t => Math.floor(t / (PANT.t / 2) + 1e-6) % 2;   // 0 頭最低、�
 // 正在喘（出完招站著喘，不是暈）：喘了幾秒；沒有＝-1。喘著被打出一點點暈（斬 0.15 秒，不算破綻的那種）照樣喘
 const panting = e => { const g = !(e.frozen > 0) && gapOf(e); return g && g.src !== 'stun' ? (e.type === 'boss' ? (e.m ? e.m.t : 0) : e.t) : -1; };
 
+const toppled = e => e.kind === 'queen' && !!e.m && e.m.id === 'drop' && e.m.t > 0.2 && e.m.t < 0.9;   // 蛛后被衝斷線翻倒：不是暈，星星一樣轉
+
 const GapFx = {
   hitAt: new Map(), q: [], head: new Map(),     // head：王的頭在哪（drawBoss 每幀記，星星繞著它）
   reset() { this.hitAt.clear(); this.head.clear(); },
@@ -26,7 +28,7 @@ const GapFx = {
   stars(e, v, top) { this.q.push([e, v, top]); },
   draw(ctx) { for (const [e, v, top] of this.q.splice(0)) { ctx.save(); upright(ctx, v.x, v.y); this.drawStars(ctx, e, v, top); ctx.restore(); } },
   drawStars(ctx, e, v, top) {
-    if (!(e.stun > 0) || e.frozen > 0 || e.held || e.buried > 0) return; const g = gapOf(e); if (!g || g.src !== 'stun') return;
+    if (!(e.stun > 0 || toppled(e)) || e.frozen > 0 || e.held || e.buried > 0) return; const g = gapOf(e); if (!g || (g.src !== 'stun' && !toppled(e))) return;
     const S = DAZE_STAR, G = 1 / CFG.VIEW.worldPx, boss = e.type === 'boss', k = boss ? 'boss' : (ENEMIES[e.type] || {}).elite ? 'elite' : 'mob', H = boss && this.head.get(e.id); if (boss && !H) return;
     const R = clamp(e.r * S.r[k] / G, 9, 20), cx = boss ? H[0] : v.x, cy = boss ? H[1] - 9 * G : top + (9 + (S.low[e.type] || 0)) * G;
     for (let i = 0; i < S.n[k]; i++) {

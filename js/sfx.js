@@ -24,7 +24,7 @@ const SFX_TABLE = {
 const SFX_EVENT = {
   num: ev => (ev.big ? 'heavy' : 'hit'), hurt: 'hurt', die: 'die', eboom: 'boom', pop: 'boom', detonate: 'boom', thud: 'boom', dig: 'boom',
   guardbreak: 'guardbreak', interrupt: 'guardbreak', wallslam: 'guardbreak', quake: 'boom', equake: 'boom', echain: 'heavy', espray: 'boom', scream: 'roar', bossdown: 'boom', roar: 'roar', bossin: 'bossin', phase: 'phase', down: 'down', revive: 'revive',
-  bossdie: 'win', enter: 'ui', clear: 'revive', travel: 'ui', crack: 'guardbreak', repair: 'revive', heal: '', counter: 'guardbreak', block: 'hit',
+  webtear: 'hit', webcut: 'heavy', websnap: 'guardbreak', webpop: 'die', qstab: 'heavy', bossdie: 'win', enter: 'ui', clear: 'revive', travel: 'ui', crack: 'guardbreak', repair: 'revive', heal: '', counter: 'guardbreak', block: 'hit',
   // 連擊只有自己聽得到（房主的會轉給隊友）
   chain: ev => (ev.s === Net.mySlot ? 'chain' : ''), nock: ev => (ev.s === Net.mySlot ? 'chain' : ''), chainGo: ev => (ev.s === Net.mySlot ? 'chainGo' : ''),
 };

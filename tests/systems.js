@@ -1154,7 +1154,7 @@ function eliteRoom(team = ['blade']) {
   ok('第 1 層的王沒有甲', !b.armor);
   b.hp = b.maxhp * 0.29; b.m = null; b.cd = 0; const seq = []; let was = null, rest = []; for (let i = 0; i < 60 * 25; i++) { step(G, 1 / 60); b.hp = b.maxhp * 0.29; if (b.m !== was) { if (b.m) seq.push([b.m.id, b.m.linked ? 1 : 0]); else rest.push(b.cd); was = b.m; } }
   ok('王血剩 30% 進第三段：兩招連著出才休息，休息少三成', b.phase === 3 && ev.join() === '3' && seq.length > 6 && seq.every(([, l], i) => l === i % 2) && rest.every(r => Math.abs(r - B.rest[1] * 0.7) < 0.001), JSON.stringify([ev, seq.slice(0, 6), rest[0]]));
-  ok('每招第三段都排得出下一招', Object.values(G.BOSSES).every(K => Object.keys(K.moves).every(id => K.moves[K.link[id]] && K.link[id] !== id)));
+  ok('每招第三段都排得出下一招', Object.values(G.BOSSES).every(K => Object.keys(K.moves).filter(id => K.moves[id].w).every(id => K.moves[K.link[id]] && K.link[id] !== id)));
   ok('第 2 層的王也沒有甲（改看暈條）', !lab(1).W.boss.armor);
 }
 {
