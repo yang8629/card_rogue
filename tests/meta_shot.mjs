@@ -40,14 +40,14 @@ await p.evaluate(() => { RoomUI.close(); Run.relics[1] = ['seal']; Run.rows[1].l
 
 // 結算
 const res = async (n, w, h, team, win, got, xp0) => {
-  await size(w, h); await start({ save: { v: 1, souls: xp0, xp: { blade: xp0 } } }, team); await p.evaluate(() => Save.begin()); await wait(200);
-  await p.evaluate((win, got) => { for (const q of W.players) { W.stats[q.slot].dmg = 2837; W.stats[q.slot].status.vuln = 12; } Run.souls = got; Run.slain = win ? 3 : 1; Run.changed(); Object.assign(W, { mode: 'end', result: { win, t: 1254, floor: win ? 2 : 1, room: 0, bossLeft: 1 } }); }, win, got);
+  await size(w, h); await start({ save: { v: 1, ck: 1, souls: xp0, xp: { blade: xp0 } }, meta: { open: [], task: { quick: 0, altar: 0 } } }, team); await p.evaluate(() => Save.begin()); await wait(200);
+  await p.evaluate((win, got) => { for (const q of W.players) { W.stats[q.slot].dmg = 2837; W.stats[q.slot].status.vuln = 12; } Run.souls = got; if (got > 50) taskAdd('quick', TASKS.quick.need); if (win) taskAdd('altar', 9); Run.slain = win ? 3 : 1; Run.changed(); Object.assign(W, { mode: 'end', result: { win, t: 1254, floor: win ? 2 : 1, room: 0, bossLeft: 1 } }); }, win, got);
   await wait(1900); await shot(`結算_${n}`);
   return p.evaluate(() => { const r = document.querySelector('#result'), m = document.querySelector('#resMeta'); return { t: m ? m.innerText.replace(/\s+/g, ' ') : '沒有', fit: r.scrollHeight <= r.clientHeight + 1, souls: Save.d.souls }; });
 };
 const r1 = await res('倒下', 1440, 900, 1, false, 47, 250); check(/\+47/.test(r1.t) && /4 級/.test(r1.t) && /還差 23/.test(r1.t) && r1.souls === 297, `結算：${r1.t}`);
-const r2 = await res('升級', 1440, 900, 1, false, 60, 110); check(/2 ?3 級/.test(r2.t) && /急收/.test(r2.t), `結算：${r2.t}`);
-const r3 = await res('通關四人', 1280, 720, 4, true, 140, 250); check(/合葬/.test(r3.t) && /輕裝/.test(r3.t) && /難度 1/.test(r3.t) && r3.fit, `結算（四人 1280×720 不用捲：${r3.fit}）：${r3.t}`);
+const r2 = await res('升級', 1440, 900, 1, false, 60, 110); check(/2 ?3 級/.test(r2.t) && /急收 遺物解鎖/.test(r2.t), `結算：${r2.t}`);
+const r3 = await res('通關四人', 1280, 720, 4, true, 140, 250); check(/急收/.test(r3.t) && /祭壇/.test(r3.t) && /難度 1/.test(r3.t) && r3.fit, `結算（四人 1280×720 不用捲：${r3.fit}）：${r3.t}`);
 await b.close();
 if (errs.length) console.log([...new Set(errs)].join('\n'));
 console.log(fails.length || errs.length ? '沒過' : '全部通過');

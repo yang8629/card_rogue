@@ -26,7 +26,7 @@ await e(); check(await ev(() => Save.d.up.hp === 1 && playerBySlot(1).maxhp === 
 await e(1200); check(await ev(() => Save.d.up.hp === 0 && Save.left() === 350), '按住 1 秒：退一級、還魂');
 await e(600); check(await ev(() => Save.d.up.hp === 0), '按了 0.6 秒放開：不買也不退');
 await stand('lever'); await e(); check((await tip()).includes('難度 1'), '拉桿：' + await tip()); await shot('拉桿'); await e(); await e(); check(await ev(() => Run.hut.grade === 0), '拉到最高再拉回普通');
-await stand('relic', 'thick'); check(/葬劍士練到 3 級|厚葬/.test(await tip()), '遺物架：' + await tip()); await stand('relic', 'seal'); check((await tip()).includes('祕術師練到 3 級'), '沒解鎖的寫怎麼解鎖：' + await tip()); await shot('遺物架');
+await stand('relic', 'thick'); { const w = await p.evaluate(() => TASKS.thick.text); check((await tip()).includes(w) || /厚葬/.test(await tip()), '遺物架：' + await tip()); } await stand('relic', 'seal'); check((await tip()).includes(await p.evaluate(() => TASKS.seal.text)), '沒解鎖的寫怎麼解鎖：' + await tip()); await shot('遺物架');
 await stand('relic', 'coffin'); await e(); check(await ev(() => Run.relics[1][0] === 'coffin' && playerBySlot(1).maxhp === CHARS.blade.hp + 25), '帶著厚棺'); await e(); check(await ev(() => !Run.relics[1].length), '再按放回去');
 await stand('mirror'); await e(); check(await ev(() => HutUI.on && document.getElementById('lobby').classList.contains('on')), '銅鏡打開選角畫面'); await shot('選角');
 await p.click('[data-s2="1"]'); await wait(150); check(await ev(() => Run.decks[1].length === 3), '切第二種開局：馬上有那兩張'); await shot('選角_第二種'); await p.click('[data-char="guard"]'); await wait(100); await p.keyboard.press('Escape'); await wait(200); check(await ev(() => !HutUI.on && !GameMenu.on && playerBySlot(1).char === 'blade'), '看了守墓騎士、Esc 關掉：沒有換');
