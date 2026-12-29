@@ -30,6 +30,7 @@ const flyPart = (d, dirs) => Object.assign({ shape: 'fly', range: K.flyLen, widt
 const flyDirs = d => (SHAPES[d.shape].round ? [0, 1, 2, 3, 4, 5].map(i => i * RING / 6) : [0]);
 const stunT = s => +(s / CFG.STUN.foe).toFixed(1);   // 說明寫的暈幾秒：打在小怪、精英身上真正暈多久
 const firmText = () => `精英暈完 ${CFG.FIRM.keep} 秒內不會再暈`;   // 站穩（sim.js stagger）
+const VULN_SAY = `受傷 ×${CFG.STATUS.vuln.mul}`;
 const TRAITS = {
   // 連擊：有這個特性的牌只負責存（打中 +1 層、打空歸零）；下一張沒有連擊的牌出手時一次用掉（sim.js 的 startCard／cardHit）
   //   要在自己電腦知道打中沒，所以只有近身形狀能有
@@ -53,7 +54,7 @@ const TRAITS = {
   twice: { name: '多打一次', col: '#ff8ad8', on: ALL, text: () => `${K.twiceAt} 秒後原地再打一次，傷害 ×${K.twiceDmg}`,
     part(d) { const c = Object.assign({}, d, { dmg: Math.round(d.dmg * K.twiceDmg), at: K.twiceAt, hitAt: 0, parts: [], step: 0, parry: 0 }); delete c.tr; d.parts.push(c); } },
   parry: { name: '格擋', col: '#cfe4ff', on: ALL, text: () => `出手 ${K.parry} 秒無敵`, mod(d) { d.parry = K.parry; } },
-  vuln: { name: '易傷', col: '#ffb14a', on: ALL, text: () => `易傷 ${K.vuln} 秒`, mod(d) { d.vuln = Math.max(d.vuln || 0, K.vuln); } },
+  vuln: { name: '易傷', col: '#ffb14a', on: ALL, text: () => `易傷 ${K.vuln} 秒（${VULN_SAY}）`, mod(d) { d.vuln = Math.max(d.vuln || 0, K.vuln); } },
   // 代價（不扣血，可以靠操作躲掉）：比較痛，但出完要停一下／自己變脆／把存的連擊丟掉
   stiff: { name: '硬直', col: '#c08a5a', on: ALL, text: () => `傷害 ×${K.cost}；打完硬直 ${K.stiff} 秒，衝刺可取消`, mod(d) { d.dmg = Math.round(d.dmg * K.cost); d.stiff = K.stiff; d.dur += K.stiff; d.cancel = d.dur; } },
   expose: { name: '空門', col: '#ff6a8a', on: ALL, text: () => `傷害 ×${K.cost}；出手後 ${K.expose} 秒受傷 ×${K.exposeMul}`, mod(d) { d.dmg = Math.round(d.dmg * K.cost); d.expose = K.expose; } },
@@ -314,7 +315,7 @@ const traitNames = c => c.tr.map(t => TRAITS[t].name);
 // 照順序讀就是這一刀：打哪裡、多痛 → 上什麼狀態 → 這張自己的效果 → 怎麼出 → 特性 → 出完要多等
 function cardText(c, ch) {
   const d = cardDef(c, ch), S = CFG.STATUS, out = hasFx(d, 'nock') ? [] : [`${SHAPES[d.shape].text(d)}・傷害 ${d.dmg}`];
-  if (d.vuln && !c.tr.includes('vuln')) out.push(`易傷 ${d.vuln} 秒`);   // 特性給的易傷，特性那條會寫
+  if (d.vuln && !c.tr.includes('vuln')) out.push(`易傷 ${d.vuln} 秒（${VULN_SAY}）`);   // 特性給的易傷，特性那條會寫
   if (d.poison) out.push(`中毒 +${d.poison}`);
   if (d.shock) out.push(`帶電 ${d.shock} 秒，受傷分 ${Math.round(S.shock.share * 100)}% 給身邊帶電的`);
   if (d.chill) out.push(`冰冷 +${d.chill}，每層慢 ${Math.round(S.chill.slow * 100)}%，${S.chill.max} 層凍住 ${S.chill.freeze} 秒`);
@@ -428,7 +429,7 @@ const BOOSTS = {
   pull: { name: '吸引', v: [100, 150, 200], max: 1, l: v => `打之前先把 ${v} 內的怪吸過來`, r: v => `落地時把 ${v} 內的怪吸過去，吸來的這一下打不到`, rb: v => `右鍵結束時把 ${v} 內的怪吸過去` },
   fly: { name: '擊飛', v: [0.5, 0.8, 1.2], rv: [0.2, 0.35, 0.5], l: v => `打飛，撞牆撞怪兩邊都受 ${pctN(v)} 傷害`, r: v => `拋更遠，撞完繼續飛，再撞到 ${pctN(v)} 傷害`, rb: v => `右鍵結束時把旁邊的怪炸飛，撞到受 ${pctN(v)}` },
   fast: { name: '快手', v: [0.3, 0.45, 0.6], rv: [0.25, 0.4, 0.5], cap: 0.6, l: v => `整招的時間 −${pctN(v)}`, r: v => `右鍵冷卻 −${pctN(v)}`, rb: v => `右鍵冷卻 −${pctN(v)}` },
-  vuln: { name: '破甲', v: [2, 4, 6], max: 1, l: v => `打中上易傷 ${v} 秒`, r: v => `撞到的都上易傷 ${v} 秒`, rb: v => `右鍵打中的上易傷 ${v} 秒` },
+  vuln: { name: '破甲', v: [2, 4, 6], max: 1, l: v => `打中上易傷 ${v} 秒（${VULN_SAY}）`, r: v => `撞到的都上易傷 ${v} 秒（${VULN_SAY}）`, rb: v => `右鍵打中的上易傷 ${v} 秒（${VULN_SAY}）` },
   guard: { name: '護身', v: [3, 5, 8], l: v => `每次出手打中 +${v} 護甲`, r: v => `鏟起時 +${v} 護甲`, rb: v => `右鍵時 +${v} 護甲` },
   // 地窖掀開才抽得到（lock；做什麼在 cellar.js）
   exec: { name: '補刀', lock: 1, v: [0.4, 0.7, 1], l: v => `打血剩 ${pctN(CFG.CELLAR.exec)} 以下的怪，傷害 +${pctN(v)}`, r: v => `打血剩 ${pctN(CFG.CELLAR.exec)} 以下的怪，右鍵傷害 +${pctN(v)}`, rb: v => `打血剩 ${pctN(CFG.CELLAR.exec)} 以下的怪，右鍵傷害 +${pctN(v)}` },
@@ -440,7 +441,7 @@ const BOOST_LV = 3;
 // 右鍵的說明：鏟起照落地寫（r），引爆另一份（RMB_POP），其他右鍵照右鍵結束的地方寫（rb，CFG.BOOST.burst）
 const RMB_POP = {   // 祕術師：照引爆打的傷害算（sim.js popAll），沒寫的同 rb
   again: v => `中毒的怪再炸 ${v} 次，每次 ${pctN(CFG.BOOST.pop.again)} 引爆傷害`, big: v => `引爆範圍 +${pctN(v)}`, quake: v => `${CFG.BOOST.pop.quakeT} 秒後中毒的怪再炸 ${pctN(v)} 引爆傷害`,
-  pull: v => `引爆前先把怪拉過來，連範圍外 ${v} 內的`, fly: v => `引爆把中毒的怪炸飛，撞到受 ${pctN(v)} 引爆傷害`, vuln: v => `引爆到的上易傷 ${v} 秒`, guard: v => `引爆時 +${v} 護甲`,
+  pull: v => `引爆前先把怪拉過來，連範圍外 ${v} 內的`, fly: v => `引爆把中毒的怪炸飛，撞到受 ${pctN(v)} 引爆傷害`, vuln: v => `引爆到的上易傷 ${v} 秒（${VULN_SAY}）`, guard: v => `引爆時 +${v} 護甲`,
 };
 const boostRV = (id, ch) => (CHARS[ch] && CHARS[ch].rmb.kind === 'detonate' && CFG.BOOST.pop.v[id]) || BOOSTS[id].rv || BOOSTS[id].v;   // 插在右鍵上每一級的數字
 const boostRText = (id, v, ch) => { const k = CHARS[ch] && CHARS[ch].rmb.kind; return ((k === 'detonate' && RMB_POP[id]) || (k === 'scoop' ? BOOSTS[id].r : BOOSTS[id].rb))(v); };

@@ -11,7 +11,7 @@ const BOOST_UI = {
   pull: v => `吸 ${v} 內`,
   fly: v => `撞到 ${pctN(v)}`,
   fast: (v, right) => (right ? `冷卻 −${pctN(v)}` : `時間 −${pctN(v)}`),
-  vuln: v => `易傷 ${v} 秒`,
+  vuln: v => `受傷 ×${CFG.STATUS.vuln.mul}・${v} 秒`,
   guard: v => `護甲 +${v}`,
   exec: v => `殘血 +${pctN(v)}`,
   drain: v => `打死回 ${v}`,
@@ -263,19 +263,19 @@ const BoostUI = {
     if (used) return ['休息', '你休息過了', '#6bff8f', `<div class="choices"><div class="choice used"><div class="pxbox">${PIX_HEART}</div><b>休息過了</b><span>每人一次</span></div></div>`];
     const p = playerBySlot(me), heal = p ? Math.round(Math.min(p.maxhp - p.hp, p.maxhp * CFG.RUN.restHeal * healUp())) : 0;
     return ['休息', '選一個', '#6bff8f', `<div class="choices">
-      <div class="choice" data-rest="heal"><div class="pxbox">${PIX_HEART}</div><b>回血</b>${p ? `<i class="hpbar"><i style="width:${p.hp / p.maxhp * 100}%"></i><i class="add" style="width:${heal / p.maxhp * 100}%"></i></i>` : ''}<span>${heal ? `回 ${heal} 血` : '滿血'}</span></div>
-      <div class="choice" data-rest="boost"><div class="pxbox">${pxImg(PX_PICK3, 5)}</div><b>強化三選一</b><span>選一張強化<br>先放備用區</span></div></div>`];
+      <div class="choice" data-rest="heal"><div class="pxbox">${PIX_HEART}</div><b>回血</b>${p ? `<i class="hpbar"><i style="width:${p.hp / p.maxhp * 100}%"></i><i class="add" style="width:${heal / p.maxhp * 100}%"></i></i>` : ''}<span>${heal ? `回 ${heal} 血` : '滿血'}</span><span class="key">1</span></div>
+      <div class="choice" data-rest="boost"><div class="pxbox">${pxImg(PX_PICK3, 5)}</div><b>強化三選一</b><span>選一張強化<br>先放備用區</span><span class="key">2</span></div></div>`];
   },
   // 商店：自己的強化；賣強化（點兩次）
   good(it, g, gold) {
-    if (!it) return '<div class="ware"><div class="good sold">賣掉了</div></div>';
+    if (!it) return '<div class="ware"><div class="good sold">賣掉了</div><div class="price gone">◆ 0</div></div>';
     const no = !canBuy(Net.mySlot, it), c = it.c;
     return `<div class="ware"><div class="good${no ? ' dis' : ''}"${no ? '' : ` data-good="${g}"`} data-info="${esc(boostInfo(c))}"><div class="gl"><div class="med"><img class="px" src="${boostIconURL(c.id)}" alt=""></div></div>
       <div><b>${BOOSTS[c.id].name}</b><div class="lvs">${lvDots(c.lv)}</div><span>${esc(BOOST_UI[c.id](bVal(c)))}</span></div></div><div class="price${gold < it.cost ? ' no' : ''}">◆ ${it.cost}</div></div>`;
   },
   // 商店的招式：跟備用區一樣的招式牌，下面價錢；買了進備用區
   shopCard(it, n, gold) {
-    if (!it) return '<div class="ware"><div class="good sold">賣掉了</div></div>';
+    if (!it) return '<div class="ware"><div class="good sold mv">賣掉了</div><div class="price gone">◆ 0</div></div>';
     const c = it.c, no = gold < it.cost, ch = Run.chars[Net.mySlot], info = infoHTML(CARDS[c.id].name, '商店', `<li>${esc(cardText(c, ch))}</li>`);
     return `<div class="ware">${moveHTML(c, { ch, p: playerBySlot(Net.mySlot), cls: ` shopc${no ? ' dis' : ''}`, attr: `${no ? '' : `data-buy="${n}"`} data-info="${esc(info)}"` })}<div class="price${no ? ' no' : ''}">◆ ${it.cost}</div></div>`;
   },

@@ -15,6 +15,18 @@ const finAbout = (us, c, L) => {
   const sum = (T ? T.flatMap(r => r.us).concat(us) : P ? P.us.concat(us) : us).reduce((t, u) => { const i = ms.findIndex(m => m.u === u), d = realDmg(ms[i], p, false, null, finCh(), ms); return t + d + (AA[i] === 1 ? Math.round(d * CFG.FINISH.aa.part) : 0); }, 0);   // 接在別色後面：兩串加起來
   return Math.round((P && kinds >= finMin(R) ? (T ? CFG.FINISH.duo.tri : CFG.FINISH.duo.pct) * (CFG.FINISH.finChar[finCh()] || 1) : finShow(kinds, c)) * sum);
 };
+// 這串的毒大概幾層：每一下打中都算（連放的多一下也算），接在別色後面的加上前一串
+const finPois = (us, L) => {
+  const ms = L.filter(x => !isBoost(x)), AA = aaCount(ms), R = rowR(), P = duoOf(us, ms, R), T = triOf(us, ms, R), n = d => (d.poison || 0) + (d.parts || []).reduce((t, x) => t + (x.poison || 0), 0);
+  return Math.round((T ? T.flatMap(r => r.us).concat(us) : P ? P.us.concat(us) : us).reduce((t, u) => { const i = ms.findIndex(m => m.u === u), d = cardDef(ms[i], finCh()); return t + n(d) + (AA[i] === 1 ? d.poison || 0 : 0); }, 0));
+};
+// 收尾打多少，連插在最後一張（雙色：還有前一串最後一張）的強化一起算：tot 全部、say 拆開寫（22＋11＝再一次多的那下）；祕術師紅是毒幾層
+const finLook = (us, c, rw) => {
+  const L = rw.left.filter(x => !isBoost(x)), tox = finTox(c), base = tox ? finPois(us, L) : finAbout(us, c, L), P = duoOf(us, L, rowR()), E = eatOf(rw).eat, last = u => (E[u] || []).map(x => rw.left.find(q => q.u === x));
+  const fx = boostSum([...last(us[us.length - 1]), ...(P ? last(P.us[P.us.length - 1]) : [])]), each = tox ? base : Math.round(base * CFG.BOOST.again), boom = tox ? 0 : Math.round(base * fx.quake);
+  return { tot: base + each * fx.again + boom, say: `${base}${fx.again ? `＋${each}${fx.again > 1 ? `×${fx.again}` : ''}` : ''}${boom ? `＋炸 ${boom}` : ''}` };
+};
+const finSay = (tox, v) => (tox ? `疊 ${v} 層毒` : `多打 ${v}`);
 const finColOf = c => (c && !isBoost(c) && FIN_COLS[CARD_COL[c.id]]) || null;
 const finVars = c => { const F = finColOf(c); return F ? `--cc:${F.col};--cb:${F.body}` : ''; };
 const finCls = c => (finColOf(c) ? ' fc' : ' f0');
@@ -28,7 +40,7 @@ const FinUI = {
 
   // ---------- 牌組：左鍵排 ----------
   title(rw, used, hint) {
-    return `<div class="hand-title">左鍵 <b>${rw.left.filter(c => !isBoost(c)).length}${rowRel('light') ? `<small>／${CFG.FINISH.light}</small>` : ''}</b> 招<small>・</small>強化 <small>${Run.train ? used : `${used}／${rw.cap}`}</small>${hint ? `<span class="hint">${hint}</span>` : ''}</div>`;
+    return `<div class="hand-title">左鍵 <b>${rw.left.filter(c => !isBoost(c)).length}${rowRel('light') ? `<small>／${CFG.FINISH.light}</small>` : ''}</b> 招<small>・</small>強化格 <small>${Run.train ? used : `${used}／${rw.cap}`}</small>${hint ? `<span class="hint">${hint}</span>` : ''}</div>`;
   },
   // 畫左鍵排。rw2：拖牌中放下去之後的樣子，跟現在的比：新接上的線淡＋虛線框、斷掉的灰虛線、收尾牌子 ▲▼；u：拖著的那張
   drawRow(rw, rw2, u) {
@@ -60,17 +72,17 @@ const FinUI = {
   },
   // 框裡每一串一格：a 現在的串、b 放下去以後的串（沒拖牌＝同一個），da／db 大概幾點，ok 1 變好、-1 變差、0 沒變。舊的留在原位、新的接在後面，拖的時候不會跳來跳去
   boxRows(rw, rw2) {
-    const min = finMin(rowR()), get = R => { const L = R.left.filter(c => !isBoost(c)), G = finGroups(R.left); return finChains(L, rowR()).map(r => ({ r, d: r.n >= min && !finTox(r.c) ? finAbout(r.us, r.c, L) : 0, bs: ((G.find(g => g.m && g.m.u === r.us[r.us.length - 1]) || {}).b || []) })); };
-    const A = get(rw), B = rw2 ? get(rw2) : A, used = new Set(), out = [], none = { r: null, d: 0, bs: [] };
+    const min = finMin(rowR()), get = R => { const L = R.left.filter(c => !isBoost(c)), G = finGroups(R.left); return finChains(L, rowR()).map(r => { const K = r.n >= min ? finLook(r.us, r.c, R) : { tot: 0, say: '' }; return { r, d: K.tot, say: K.say, bs: ((G.find(g => g.m && g.m.u === r.us[r.us.length - 1]) || {}).b || []) }; }); };
+    const A = get(rw), B = rw2 ? get(rw2) : A, used = new Set(), out = [], none = { r: null, d: 0, say: '', bs: [] };
     const duo = (x, L) => x.r && x.r.n >= min ? duoOf(x.r.us, L.left.filter(c => !isBoost(c)), rowR()) : null, hit = (d, L) => (d && d.c === 'R' && !finTox(d.c) && finCh() !== 'alch' ? Math.round(finAbout(d.us, d.c, L.left.filter(c => !isBoost(c))) * CFG.FINISH.duo.part) : 0);
-    const add = (a, b) => { const na = a.r ? a.r.n : 0, nb = b.r ? b.r.n : 0; if (Math.max(na, nb) < CFG.FINISH.min) return; const v = (nb >= min) - (na >= min) || b.d - a.d || nb - na || (b.bs.length - a.bs.length) || !!duo(b, rw2 || rw) - !!duo(a, rw); const uA = duo(a, rw), uB = duo(b, rw2 || rw); out.push({ duo: uB, duoA: uA, duoD: hit(uB, rw2 || rw), c: (a.r || b.r).c, a: a.r, b: b.r, na, nb, da: a.d, db: b.d, bs: (nb >= min ? b : a).bs, newB: b.bs.filter(x => !a.bs.some(y => y.u === x.u)), ok: rw2 ? Math.sign(v) : 0 }); };
+    const add = (a, b) => { const na = a.r ? a.r.n : 0, nb = b.r ? b.r.n : 0; if (Math.max(na, nb) < CFG.FINISH.min) return; const v = (nb >= min) - (na >= min) || b.d - a.d || nb - na || (b.bs.length - a.bs.length) || !!duo(b, rw2 || rw) - !!duo(a, rw); const uA = duo(a, rw), uB = duo(b, rw2 || rw); out.push({ duo: uB, duoA: uA, duoD: hit(uB, rw2 || rw), c: (a.r || b.r).c, a: a.r, b: b.r, na, nb, da: a.d, db: b.d, say: b.say, bs: (nb >= min ? b : a).bs, newB: b.bs.filter(x => !a.bs.some(y => y.u === x.u)), ok: rw2 ? Math.sign(v) : 0 }); };
     for (const a of A) { let best = null, n = 0; for (const b of B) { const k = b.r.c === a.r.c && !used.has(b) ? b.r.us.filter(u => a.r.us.includes(u)).length : 0; if (k > n) { n = k; best = b; } } if (best) used.add(best); add(a, best || none); }
     for (const b of B) if (!used.has(b)) add(none, b);
     return out;
   },
   // 三色大招那一行（串框最上面，第三串就寫在這裡、下面不再列一次；q＝boxRows 那一筆）：接成了＝三塊顏色＋名字＋三串加起來大概幾點；有兩色以上的串、還沒接成＝還差什麼
   triLine(L, old, q, bs) {
-    const ch = finCh(), S = triSet(L), S0 = old && triSet(old), ab = q => (finTox(q.c) ? '整組的毒' : q.ok && q.da && q.da !== q.db ? `${q.da}→${q.db}` : `約 ${q.db}`), cn = c => `<b style="color:${FIN_COLS[c].col}">${FIN_COLS[c].cn}</b>`;
+    const ch = finCh(), S = triSet(L), S0 = old && triSet(old), ab = q => finSay(finTox(q.c), q.ok && q.da && q.da !== q.db ? `${q.da}→${q.db}` : q.say), cn = c => `<b style="color:${FIN_COLS[c].col}">${FIN_COLS[c].cn}</b>`;
     if (S) return `<div class="triline${q.ok > 0 ? ' up' : q.ok < 0 ? ' dn' : ''}" data-us="${S.r.us.join()}" data-info="${esc(this.finInfo(S.r, L.filter(c => !isBoost(c))))}">${triChip(S.cs, ch)}<span>${[...S.cs].map(cn).join('<u></u>')}　三串加起來</span><b class="v">${ab(q)}</b>${bs(q)}<small>${duoSay(S.cs[1], S.cs[2], ch)}</small></div>`;
     if (S0) return `<div class="triline off">${triChip(S0.cs, ch)}<span>斷了：三串沒接在一起，沒有${triWord(S0.cs[2], ch)}了</span></div>`;
     const R = finRuns(L.filter(c => !isBoost(c)), rowR()), has = [...new Set(R.map(r => r.c))], miss = Object.keys(FIN_COLS).filter(c => !has.includes(c)); if (has.length < 2) return '';
@@ -83,9 +95,9 @@ const FinUI = {
     box.innerHTML = `${this.triLine(L, old, t3, icons)}<div class="fgrid">${rows.filter(q => q !== t3).map(q => {
       if (min > CFG.FINISH.min && q.nb < min && q.nb) return `<div class="fbc dn" style="--cc:${FIN_COLS[q.c].col}">${FIN_COLS[q.c].cn}串 ${q.nb} 招 → 不收尾，再 ${min - q.nb} 招才有</div>`;   // 厚葬：短的串
       const F = FIN_COLS[q.c], ch = q.ok !== 0, tox = finTox(q.c), n = ch && q.na !== q.nb ? `${q.na}→${q.nb}` : q.nb;
-      const hurt = q.nb < min ? `沒有${finName(q.c, finCh())}了` : tox ? `${finName(q.c, finCh())} 整串的毒` : `${finName(q.c, finCh())} ${ch && q.da && q.da !== q.db ? `${q.da}→${q.db}` : `約 ${q.db}`}${rowRel('thick') ? `＋${Math.round(q.db * CFG.FINISH.thick.part)}` : ''}`;
+      const hurt = q.nb < min ? `沒有${finName(q.c, finCh())}了` : `${finName(q.c, finCh())} ${finSay(tox, ch && q.da && q.da !== q.db ? `${q.da}→${q.db}` : q.say)}${rowRel('thick') && !tox ? `＋${Math.round(q.db * CFG.FINISH.thick.part)}` : ''}`;
       const bs = icons(q);
-      const D = q.duo || (q.nb >= min && q.duoA), say = D ? `<span class="dl${q.duo ? '' : ' off'}" style="--pc:${FIN_COLS[D.c].col}">${q.duo ? `<b>${FIN_COLS[D.c].cn}</b>接<b>${F.cn}</b>：${duoSay(D.c, q.c, finCh())}${q.duoD ? `，約 ${q.duoD}` : ''}` : `沒接在${FIN_COLS[D.c].cn}串後面，不會${DUO[D.c].w(finCh())}了`}</span>` : q.b && q.b.head ? `<span class="dl floop">最後 ${q.b.head} 張＋下一輪前 ${q.b.us.length - q.b.head} 張</span>` : '';
+      const D = q.duo || (q.nb >= min && q.duoA), say = D ? `<span class="dl${q.duo ? '' : ' off'}" style="--pc:${FIN_COLS[D.c].col}">${q.duo ? `<b>${FIN_COLS[D.c].cn}</b>接<b>${F.cn}</b>：${duoSay(D.c, q.c, finCh())}${q.duoD ? `，多打 ${q.duoD}` : ''}` : `沒接在${FIN_COLS[D.c].cn}串後面，不會${DUO[D.c].w(finCh())}了`}</span>` : q.b && q.b.head ? `<span class="dl floop">最後 ${q.b.head} 張＋下一輪前 ${q.b.us.length - q.b.head} 張</span>` : '';
       return `<div class="fbc${say ? ' duo' : ''}${q.ok > 0 ? ' up' : q.ok < 0 ? ' dn' : ''}" style="--cc:${F.col}"${q.b && q.nb >= min ? ` data-us="${q.b.us.join()}" data-info="${esc(this.finInfo(q.b, ms))}"` : ''}>${F.cn}串 ${n} 招${ch ? '　' : ' → '}${hurt}${bs}${q.duo ? `<em class="duochip" style="--pc:${FIN_COLS[q.duo.c].col}">${DUO[q.duo.c].w(finCh())}</em>` : ''}${say}</div>`;
     }).join('') || '<div class="fbc none">還沒有串</div>'}</div><small><span>同色連 ${min} 招以上，打完多放一招收尾</span>${rel ? `<span class="frel"><img src="${relicArtURL(rel, 48)}" alt="">${ROW_FOOT[rel]}</span>` : '<span>同一招不重複計算</span>'}</small>`;
   },
@@ -132,7 +144,7 @@ const FinUI = {
     const L = Run.rows[Net.mySlot].left, ms = L.filter(x => !isBoost(x)), min = finMin(rowR()), tag = (k, t, on) => `<div class="otag${on ? ' on' : ''}" style="--cc:${FIN_COLS[k].col}">${finImg(k)}${t}</div>`;
     if (isBoost(c)) {
       const r = finRuns(ms, rowR()).sort((a, b) => b.n - a.n).find(q => finGroups(L).find(g => g.m && g.m.u === q.us[q.us.length - 1]).b.length < CFG.BOOST.eat);
-      return r ? tag(r.c, `建議插 ${CARDS[ms.find(m => m.u === r.us[r.us.length - 1]).id].name}`, 1) : '';
+      return r ? tag(r.c, `<span>建議插 ${CARDS[ms.find(m => m.u === r.us[r.us.length - 1]).id].name}${r.n >= min ? '<i class="also">收尾也有效</i>' : ''}</span>`, 1) : '';
     }
     const k = CARD_COL[c.id], F = FIN_COLS[k]; if (!F) return '';
     const r = finChains(ms, rowR()).filter(q => q.c === k).sort((a, b) => b.n - a.n)[0], has = r && r.us.some(u => ms.find(m => m.u === u).id === c.id);

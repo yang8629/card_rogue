@@ -76,7 +76,8 @@ const HutUI = {
     const d = $('hutTip'), h = t ? this.html(this.about(t)) : ''; if (h !== this.last) { this.last = h; d.innerHTML = h; d.style.display = h ? '' : 'none'; }
     if (h) this.place(d, t, me); d.style.setProperty('--go', t && t.k === 'gate' && W.hutT > 0 ? clamp(W.hutT / hutWait(), 0, 1) : 0);   // 到齊了：說明框底邊跑一條
     const n = on ? Save.left() : 0, sl = on && !this.on && Save.d.souls ? `${PIX_SOUL}${n}<small>魂</small>` : ''; if (sl !== this.lastSoul) { this.lastSoul = sl; $('hutSoul').innerHTML = sl; }
-    const hint = on && !Save.d.souls && !t && !this.on ? '<span>走到大門，往下走</span>' : ''; if (hint !== this.lastHint) { this.lastHint = hint; $('hutHint').innerHTML = hint; }   // 第一次玩才有
+    const hint = on && !Save.d.souls && !t && !this.on ? '<span>走到上面的大門出發</span>' : ''; if (hint !== this.lastHint) { this.lastHint = hint; $('hutHint').innerHTML = hint; }
+    if (hint) { const q = inRoom(Run.rooms[0], HUT.gate.x, HUT.gate.y + 100), s = R.toScreen(q.x, q.y); Object.assign($('hutHint').style, { bottom: 'auto', top: `${Math.round(s.y)}px`, left: `${Math.round(s.x)}px`, right: 'auto', transform: 'translateX(-50%)', whiteSpace: 'nowrap' }); }   // 寫在大門前面，不寫在地窖旁邊   // 第一次玩才有
   },
   place(d, t, me) {
     const wall = HUT_TIP.wall.includes(t.k), k = R.pxs(), q = wall ? me : inRoom(Run.rooms[0], t.x, t.y), s = R.toScreen(q.x, q.y), m = R.toScreen(me.x, me.y), w = d.offsetWidth;

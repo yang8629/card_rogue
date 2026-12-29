@@ -30,7 +30,7 @@ const FIN_KIT = {
   great: {
     R: { say: '按住集氣，重砸一下', text: '按住集氣，越久越痛；被打就沒了', mod(d, S, K) { Object.assign(d, { hold: K.hold }); d.fx.push('hold'); } },
     B: { say: '跳過去劈，震暈一圈', name: '劈', icon: ['.WWWW....', 'WW..WW...', 'W....W...', 'W..WWWWW.', 'W...WWW..', 'W....W...', '..W.....W', '...W...W.', 'WWWWWWWWW'], text: '小一號的跳劈，落地震暈一圈', mod(d, S, K) { Object.assign(d, { leap: 1, shape: 'ring', arc: RING, range: K.leapR, stun: K.leapStun }); } },
-    Y: { say: '大劍轉一圈，上易傷', text: '大劍轉一圈，打中的上易傷', mod(d, S, K) { d.vuln = Math.max(d.vuln || 0, K.vuln); } },
+    Y: { say: '大劍轉一圈，上易傷', text: '大劍轉一圈，打中的上易傷（' + VULN_SAY + '）', mod(d, S, K) { d.vuln = Math.max(d.vuln || 0, K.vuln); } },
   },
   alch: {
     R: { say: '這串的毒再上一次', name: '疊', icon: ['....W....', '...WWW...', '..WWWWW..', '..WWWWW..', 'W..WWW..W', '.WW...WW.', 'W..WWW..W', '.WW...WW.', '...WWW...'], tox: 1, text: '這串上的毒再加一次在那隻身上，沒有傷害', mod(d, S) { d.dmg = 0; d.poison = Math.round(S.pois || 0); } },

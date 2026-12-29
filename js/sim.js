@@ -106,7 +106,7 @@ function hitEnemy(e, base, slot, mods = {}) {
     else if (vul > 1 && slot && e.vulnBy && e.vulnBy !== slot && W.stats[e.vulnBy]) W.stats[e.vulnBy].assist += dmg - dmg / vul;
     if (str && !e.dummy && P.strBy && P.strBy !== slot && W.stats[P.strBy]) W.stats[P.strBy].assist += str * S.str.per * vul;
     if (mods.soul) emitFx({ k: 'soul', x: mods.soul.x, y: mods.soul.y, id: e.id, v: Math.round(shown) });
-    else if (!mods.unite) emitFx({ k: 'num', id: e.id, x: Math.round((e.at || e).x + rand(-10, 10)), y: Math.round((e.at || e).y - e.r), v: Math.round(shown), c: vul > 1 ? '#ffb14a' : '#ffffff', big: mods.heavy || mods.big ? 1 : 0, g: mods.grp ? 1 : 0, cr: gap ? 1 : 0, fin: mods.fin || mods.duo, pop: mods.pop, fl: mods.fin === 'R' || mods.finLast ? 1 : undefined });   // g：黃的一組（畫面合成一個數字、加底線）；fin 哪色的收尾、fl 砸或衝的最後一隻（數字再大一級）
+    else if (!mods.unite) emitFx({ k: 'num', id: e.id, x: Math.round((e.at || e).x + rand(-10, 10)), y: Math.round((e.at || e).y - e.r), v: Math.round(shown), c: vul > 1 ? '#ffb14a' : '#ffffff', big: mods.heavy || mods.big ? 1 : 0, g: mods.grp ? 1 : 0, cr: gap ? 1 : 0, fin: mods.fin || mods.duo, pop: mods.pop, fl: mods.fin === 'R' || mods.finLast ? 1 : undefined, w: slot || undefined });   // g：黃的一組（畫面合成一個數字、加底線）；fin 哪色的收尾、fl 砸或衝的最後一隻（數字再大一級）
   }
   if (mods.release && !mods.shared && RELEASE[mods.release].has(e)) RELEASE[mods.release].go(e, dmg, slot);
   if (mods.vuln) { e.vuln = Math.max(e.vuln, mods.vuln); e.vulnBy = slot; if (st) st.status.vuln++; }
@@ -119,7 +119,7 @@ function hitEnemy(e, base, slot, mods = {}) {
     for (const o of roomFoes(e)) {
       if (o === e || o.dead || o.hp <= 0 || !(o.shock > 0) || dist(o, e) > K.r + o.r) continue;
       emitFx({ k: 'zap', x0: Math.round(e.x), y0: Math.round(e.y), x1: Math.round(o.x), y1: Math.round(o.y) });
-      hitEnemy(o, dmg * K.share, slot, SPLASH);
+      aidShock(e, slot, () => hitEnemy(o, dmg * K.share, slot, SPLASH));
     }
   }
   if (mods.chill && !(e.frozen > 0)) {
@@ -219,11 +219,13 @@ function pullStep(e, dt) {
   e.x += (q.x - e.x) * k; e.y += (q.y - e.y) * k; q.t -= dt;
   if (q.t <= 0) e.pull = null;
 }
+// 隊友上的電傳出去的傷害：算上電的人幫隊友多打的
+function aidShock(e, slot, hit) { const A = e.shockBy && e.shockBy !== slot && W.stats[e.shockBy], st = W.stats[slot], v = st ? st.dmg : 0; hit(); if (A && st) A.assist += st.dmg - v; }
 const foesNear = (e, R) => roomFoes(e).filter(o => o !== e && !o.dead && o.hp > 0 && dist(o, e) <= R + o.r);
 const RELEASE = {
   shock: { has: e => e.shock > 0, go(e, dmg, slot) {
     const got = foesNear(e, CFG.CARD.dischargeR).filter(o => o.shock > 0); e.shock = 0;
-    for (const o of got) { o.shock = 0; emitFx({ k: 'zap', x0: Math.round(e.x), y0: Math.round(e.y), x1: Math.round(o.x), y1: Math.round(o.y) }); hitEnemy(o, dmg, slot, SPLASH); }
+    for (const o of got) { o.shock = 0; emitFx({ k: 'zap', x0: Math.round(e.x), y0: Math.round(e.y), x1: Math.round(o.x), y1: Math.round(o.y) }); aidShock(e, slot, () => hitEnemy(o, dmg, slot, SPLASH)); }
   } },
   poison: { has: e => e.poison > 1, go(e, dmg, slot) {
     const half = Math.floor(e.poison / 2); e.poison -= half;
@@ -601,7 +603,7 @@ function giveNear(p, at, g, v) {
   }
 }
 // 給一個人（房主改他的角色；隊友的右鍵冷卻在他自己電腦，收到 gift 事件再改：OWN_FX）
-function giveTo(q, p, g, v) { const txt = GIFTS[g].give(q, p, v); emitFx({ k: 'gift', g, v, s: q.slot, by: p.slot, txt, x: Math.round(q.x), y: Math.round(q.y) }); }
+function giveTo(q, p, g, v) { if (g === 'chain') (q.lent = q.lent || {})[p.slot] = (q.lent[p.slot] || 0) + 1; const txt = GIFTS[g].give(q, p, v); emitFx({ k: 'gift', g, v, s: q.slot, by: p.slot, txt, x: Math.round(q.x), y: Math.round(q.y) }); }
 // 光球：掉在被打中的怪旁邊，走過去撿才回血
 function dropOrbs(p, got, max = CFG.CARD.orbMax) {
   const K = CFG.CARD;
@@ -639,6 +641,13 @@ function updateOrbs(dt) {
 // 連擊用掉時多打的傷害（cb＝用掉幾層；隊友送來的也照上限算）
 const nearOrbs = (p, r) => W.orbs.filter(o => o.rm === p.room && Math.hypot(o.x - p.x, o.y - p.y) <= r);
 const chainDmg = cb => Math.min(CFG.CARD.chainMax, Math.max(0, +cb || 0)) * CFG.CARD.chainDmg;
+// 隊友接力給的連擊用掉了：多打的那幾點算給的人幫隊友多打的（lent：{ 誰: 給了幾層 }）
+function lentPay(p, cb, got) {
+  let left = Math.min(CFG.CARD.chainMax, Math.max(0, +cb || 0)); if (!left || !p.lent) return;
+  const n = got.filter(e => !e.dummy).length;
+  for (const s in p.lent) { const k = Math.min(left, p.lent[s]); left -= k; if (W.stats[s]) W.stats[s].assist += chainDmg(k) * dmgUp(p.slot) * n; }
+  p.lent = null;
+}
 // 牌上顯示的傷害，要跟 hitEnemy 實際扣的一樣（易傷看目標，不算）
 //   p 持有者；next 下一張（才算連擊、甲擊）；L 這排招式（沒給照 p 現在的左鍵排）：重箭要看是不是這串最後一張，不在排裡的（備用、三選一）算沒有
 //   why：給的話把多出來的部分一條條放進去（牌上寫原因，不然數字跟說明對不起來）
@@ -679,6 +688,7 @@ const ACT_APPLY = {
     const from = def.dist && !def.push && !def.spot ? { x: p.x - Math.cos(a) * def.dist, y: p.y - Math.sin(a) * def.dist } : p;
     const main = !/\.[pq]/.test(m.key), got = oneBoss(m.ids.slice(0, 30).map(enemyById).filter(e => e && dist(e, o) <= (def.range || def.dist || 100) + e.r + 160));   // 太遠的不算（隊友畫面和房主差太多）
     if (!got.length) return;
+    lentPay(p, m.cb, got);
     const ev = { p, def, at: o, got, bonus: 0 };
     if (main) runFx(def, 'bonus', ev);   // 扣血前加的傷害（甲擊）
     // nk：擊退等整招打完（強化的再一次、裂地；ACT_APPLY.kb）
@@ -1000,7 +1010,8 @@ function stepPlayer(p, inp, dt) {
   p.charging = p.act && p.act.kind === 'hold' ? 1 : 0;   // 蓄力中：一樣送給房主（葬劍士的被動）
   const x0 = p.x, y0 = p.y;
   moveIn(p, p.x + (vx + p.kx) * dt, p.y + (vy + p.ky) * dt);
-  pushOutOfPillars(p); if (p.dashT > 0 && W.webs.length) webDash(p);
+  pushOutOfPillars(p); if (p.dashT > 0 || !(p.act && p.act.moveT && p.act.t < p.act.moveT)) slipBy(p, x0, y0, vx * dt, vy * dt);
+  if (p.dashT > 0 && W.webs.length) webDash(p);
   const act = p.act;
   if (act && act.quake && act.t > 0.03 && act.t < act.dur && Math.hypot(p.x - x0, p.y - y0) < Math.hypot(vx, vy) * dt * 0.5) {
     act.t = act.dur; report(p, { k: 'quake', key: act.key, x: Math.round(p.x + Math.cos(act.a) * p.r), y: Math.round(p.y + Math.sin(act.a) * p.r) });
@@ -1035,6 +1046,20 @@ function moveIn(p, nx, ny) {
   b = at(p.x, p.y) || b;
   p.y = at(p.x, ny) ? ny : clamp(ny, b[1], b[3]);
   if (!pushOffRock(p, p.r) && roomOf(p)) Object.assign(p, nearestFloor(roomOf(p), p.x, p.y, p.r, B));
+}
+
+// 走路、衝刺正面頂到石頭角或柱子：往旁邊挪 SLIP 以內就能再往前走 40，就往那邊滑（這一步沒走完的份）；真的牆照停
+const SLIP = 24;
+function slipBy(p, x0, y0, dx, dy) {
+  const L = Math.hypot(dx, dy), left = L - Math.hypot(p.x - x0, p.y - y0); if (L < 0.01 || left < L * 0.5) return;
+  const ux = dx / L, uy = dy / L, B = walkBoxes(p), S = solids(p.room), r = p.r - 0.5;
+  const free = (x, y) => B.some(b => x >= b[0] - 0.5 && x <= b[2] + 0.5 && y >= b[1] - 0.5 && y <= b[3] + 0.5) && !tileHit(x, y, r) && S.every(o => Math.hypot(x - o[0], y - o[1]) >= o[2] + r);
+  let best = null;
+  for (const g of [-1, 1]) for (let s = 1; s <= SLIP && (!best || s < best.s); s++) {
+    const x = p.x - uy * s * g, y = p.y + ux * s * g; if (!free(x, y)) break;
+    let ok = true; for (let q = 4; ok && q <= 40; q += 4) ok = free(x + ux * q, y + uy * q); if (ok) best = { s, g };
+  }
+  if (best) { const k = Math.min(left, best.s) * best.g; moveIn(p, p.x - uy * k, p.y + ux * k); pushOutOfPillars(p); }
 }
 
 // 平靜的房間：走過門 → 請房主換房間；站在往下一層的洞上 → 往下一層（每 0.5 秒最多問一次）
@@ -1559,7 +1584,7 @@ function updateStatuses(dt) {
         if (e.dummy) dummyHit(e, by, dmg, null, 'poison');
         else if (W.stats[by]) { W.stats[by].dmg += dmg; W.stats[by].poison += dmg; if (e.ultP > 0 && W.stats[by].ult) W.stats[by].ult.dmg += dmg * Math.min(1, e.ultP / e.poison); critStat(W.stats[by], dmg, null); }
         if (vul > 1 && !e.dummy && e.vulnBy && e.vulnBy !== by && W.stats[e.vulnBy]) W.stats[e.vulnBy].assist += dmg - dmg / vul;
-        emitFx({ k: 'num', x: Math.round(e.x), y: Math.round(e.y - e.r - 10), v: Math.round(dmg), c: '#8cff5a' });
+        emitFx({ k: 'num', x: Math.round(e.x), y: Math.round(e.y - e.r - 10), v: Math.round(dmg), c: '#8cff5a', w: by || undefined });
         if (e.dummy || e.hp > 0) e.poison--;   // 毒死的那一下毒還在（遺毒）
         checkDeath(e);
       }
@@ -1610,7 +1635,7 @@ function updateLobs(dt) {
     if (!got.length) continue;
     const ev = { p, def: L, at: { x: o.x1, y: o.y1 }, got, bonus: 0 };
     runFx(L, 'bonus', ev);
-    const extra = chainDmg(o.cb) + ev.bonus;
+    const extra = chainDmg(o.cb) + ev.bonus; if (o.cb > 0) lentPay(p, o.cb, got);
     let pois = 0, most = 0;
     for (const e of got) { const q = finHurt(p, e, () => hitEnemy(e, L.dmg + extra, o.slot, Object.assign({}, L, { ignoreShield: 1, from: { x: o.x1, y: o.y1 } }, extra ? { big: 1 } : null))); most = Math.max(most, q.all); pois = Math.max(pois, q.k); dazeBy(e, L, o.slot); }
     finGain(p, o.f, most, pois);

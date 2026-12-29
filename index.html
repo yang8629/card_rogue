@@ -132,6 +132,8 @@
   .codex-body { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding-right: 8px; } .codex-body .sec { justify-content: center; } .codex-body .relics { max-width: none; }
   #pause { display: none; position: fixed; inset: 0; z-index: 45; align-items: center; justify-content: center; background: rgba(6,4,3, 0.7); backdrop-filter: blur(3px); }
   #pause.on { display: flex; } #pause .set-box { width: 320px; } #pause button { width: 100%; } #pause .dim { margin: -8px 0 0; text-align: center; font-size: 13px; color: #9e9287; }
+  #hostGone { display: none; position: fixed; inset: 0; z-index: 60; align-items: center; justify-content: center; background: rgba(6,4,3,.72); } #hostGone.on { display: flex; } #hostGone .set-box { width: 360px; text-align: center; } #hostGone h2 { letter-spacing: 4px; } #hostGone .btn { align-self: center; min-width: 200px; }
+  #hostWait { position: fixed; left: 50%; top: 116px; transform: translateX(-50%); z-index: 59; padding: 8px 18px; font-size: 16px; font-weight: 700; color: #f3e6cc; background: #1c150fee; box-shadow: 0 0 0 2px #4a3e32; pointer-events: none; }
   .set-box { --cut: 14px; width: 420px; padding: 26px 30px; display: flex; flex-direction: column; gap: 18px; background: linear-gradient(180deg, #31261d, #1c150f); box-shadow: inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c, 0 20px 50px #000c;
     clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
   .set-box h2 { margin: 0; text-align: center; font-family: "Noto Serif TC", serif; font-size: 28px; letter-spacing: 8px; color: #f3e6cc; }
@@ -348,6 +350,7 @@
   /* 牌底下 */
   .qrail.rep { background: linear-gradient(color-mix(in srgb, var(--cc) 45%, #1c150f), color-mix(in srgb, var(--cc) 45%, #1c150f)) 0 2px / 100% 2px no-repeat; box-shadow: none; }
   /* 三選一 */
+  .otag:has(.also) { height: 44px; line-height: 18px; } .otag .also { display: block; font-style: normal; font-size: 12px; color: #ece0d6; }   /* 插在串尾：多一行「收尾也有效」 */
   .otag { width: 186px; height: 30px; box-sizing: border-box; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 7px; padding: 0 7px; background: #16100c; box-shadow: inset 0 0 0 2px var(--cc); font-size: 14px; font-weight: 900; color: #9e9287; white-space: nowrap; } .otag.on { color: #ff8a3d; }
   /* 開局選第一張招式（FinUI.firstStage）：牌底下「這張＋同色＝多放一招」 */
   .fst { width: 186px; box-sizing: border-box; padding: 9px 6px 8px; background: #16100c; box-shadow: inset 0 0 0 2px var(--cc); display: flex; flex-direction: column; align-items: center; gap: 7px; } .picks.first .pick { cursor: pointer; } .pick:hover > .fst { background: #241b14; } .pick:hover > .card:first-child { transform: translateY(-6px); }
@@ -661,6 +664,7 @@
   /* 商店：貨架一排招式＋強化（同一種直的小牌、價錢在下面）、全隊搶 2×2、賣強化自己一區 */
   .shop-mine { flex-direction: row; gap: 16px; align-items: flex-start; } .shop-mine .shelf, .goods { display: flex; gap: 16px; }
   .goods .good { --cut: 9px; --s: 3px; width: 104px; height: 128px; padding: 12px 6px 6px; flex-direction: column; gap: 6px; text-align: center; background: #221a13; box-shadow: inset 1px 1px 0 #4a3e32, inset -1px -1px 0 #16100c; clip-path: polygon(0 var(--cut), var(--s) var(--cut), var(--s) calc(var(--s) * 2), calc(var(--s) * 2) calc(var(--s) * 2), calc(var(--s) * 2) var(--s), var(--cut) var(--s), var(--cut) 0, calc(100% - var(--cut)) 0, calc(100% - var(--cut)) var(--s), calc(100% - var(--s) * 2) var(--s), calc(100% - var(--s) * 2) calc(var(--s) * 2), calc(100% - var(--s)) calc(var(--s) * 2), calc(100% - var(--s)) var(--cut), 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--s)) calc(100% - var(--cut)), calc(100% - var(--s)) calc(100% - var(--s) * 2), calc(100% - var(--s) * 2) calc(100% - var(--s) * 2), calc(100% - var(--s) * 2) calc(100% - var(--s)), calc(100% - var(--cut)) calc(100% - var(--s)), calc(100% - var(--cut)) 100%, var(--cut) 100%, var(--cut) calc(100% - var(--s)), calc(var(--s) * 2) calc(100% - var(--s)), calc(var(--s) * 2) calc(100% - var(--s) * 2), var(--s) calc(100% - var(--s) * 2), var(--s) calc(100% - var(--cut)), 0 calc(100% - var(--cut))); }
+  .price.gone { visibility: hidden; } .good.sold { opacity: .7; } .shelf .good.sold.mv { width: 104px; height: 128px; } .wares .good.sold { height: 88px; }   /* 賣掉的格子跟原本一樣大，旁邊的不會擠過來 */
   .goods .good .lvs { justify-content: center; margin: 2px 0; } .goods .good span { font-size: 12px; }
   .shelf.wares:has(.good) { display: grid; grid-template-columns: repeat(2, 272px); gap: 10px; } .wares .good { width: 272px; } .wares .ware { position: relative; }
   .ov-stage:has(.shop-mine) .wares .price { position: absolute; right: 12px; top: 13px; font-size: 14px; line-height: 20px; } .good span { font-size: 13px; } .good b { line-height: 20px; }
@@ -807,7 +811,7 @@
 <div id="tip"></div>
 <button id="setBtn">設定</button>
 <div id="settings"></div>
-<div id="pause"></div>
+<div id="pause"></div><div id="hostWait" style="display:none"></div><div id="hostGone"></div>
 <div id="codex"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -877,6 +881,7 @@
 <script src="js/dash_fx.js"></script>
 <script src="js/finish_fx.js"></script>
 <script src="js/duo_fx.js"></script>
+<script src="js/mate_fx.js"></script>
 <script src="js/tri_fx.js"></script>
 <script src="js/rmb_fx.js"></script>
 <script src="js/pop_fx.js"></script>

@@ -387,6 +387,14 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   const { G, W } = start(['blade', 'guard']);
   goto(G, 'fight'); hold(G);
   const hit = slot => { const e = G.vm('spawnEnemy')('mite', 900, 500); Object.assign(e, { spawnT: 0, hp: 500, maxhp: 500, vuln: 3, vulnBy: 1 }); G.vm('hitEnemy')(e, 10, slot, {}); };
+  {
+    const S1 = W.stats[1], mk = (x, o) => Object.assign(G.vm('spawnEnemy')('mite', x, 520), { spawnT: 0, hp: 500, maxhp: 500 }, o), was = W.enemies.splice(0), L = G.vm('lentPay'), P1 = W.players[0], P2 = W.players[1];
+    const zap = slot => { W.enemies.length = 0; const e = mk(900, { shock: 5, shockBy: 1 }); mk(940, { shock: 5, shockBy: 1 }); const a = S1.assist; G.vm('hitEnemy')(e, 20, slot, {}); return S1.assist - a; }, z2 = zap(2), z1 = zap(1);
+    G.vm('giveTo')(P2, P1, 'chain'); G.vm('giveTo')(P2, P1, 'chain'); const e = mk(900, {}), a = S1.assist; L(P2, 3, [e]); const c2 = S1.assist - a; L(P2, 3, [e]); const c3 = S1.assist - a - c2;
+    ok('幫隊友多打：我上的電被隊友打、傳出去的傷害算我的（自己打不算）', z2 > 0 && z1 === 0, [z2, z1].join()); ok('幫隊友多打：我給的連擊，隊友用掉時算我的（給 2 用 3 只算 2 層、只算一次）', c2 === 2 * G.CFG.CARD.chainDmg && c3 === 0, [c2, c3].join());
+    W.enemies.length = 0; W.enemies.push(...was);
+    const room = { packs: ['chase', 'fire'] }, say = G.vm('roomList')(room), n = [...say.matchAll(/×(\d+)/g)].reduce((s, m) => s + +m[1], 0); ok('進房寫的怪數跟實際出來的一樣（兩人）', n === G.vm('roomQueue')(room).length && n > 9, say);
+  }
   const a0 = W.stats[1].assist; hit(0);
   const a1 = W.stats[1].assist; hit(2);
   ok('幫隊友多打：爆屍（不是玩家）炸的不算、隊友打的算', a1 === a0 && W.stats[1].assist > a1, `${a0} → ${a1} → ${Math.round(W.stats[1].assist)}`);
@@ -1044,6 +1052,9 @@ function eliteRoom(team = ['blade']) {
 // ---------- 敵人加難：成組出怪、甲、骨鈴祭司、腐液蛞蝓、刺甲蟲、精英假動作 ----------
 {
   const got = [new Set(), new Set(), new Set()], K0 = loadGame(), PK = K0.vm('ENEMY_PACKS'); let bad = 0;
+  { let same = 0, n = 0, twice = 0; for (let k = 0; k < 40; k++) { const G = loadGame(); G.worldStart([{ slot: 1, name: 'a', char: 'blade' }]); const L = G.Run.rooms.filter(r => r.packs).sort((a, b) => a.depth - b.depth), all = L.flatMap(r => r.packs), five = Object.keys(PK[0]); if (L.some(r => r.packs.length <= 5 && new Set(r.packs).size !== r.packs.length)) twice++; n++; if (five.some(p => !all.includes(p)) && all.length >= 6) same++; }
+    ok('第 1 層 5 組怪：整層一個袋子，出過一輪才重複，同一間不重複', Object.keys(PK[0]).length === 5 && !same && !twice, [n, same, twice].join()); }
+  { const G = loadGame(); G.worldStart([{ slot: 1, name: 'a', char: 'blade' }]); const s0 = G.Run.souls; G.vm('ROOM_FLOW'); G.W.stepOn = true; const r = G.Run.rooms.find(x => x.kind === 'boss'); G.enterRoom(G.W.players[0], r.id, null); for (let i = 0; i < 180 && !G.W.boss; i++) G.worldUpdate(1 / 60); ok('走進王房先給 5 魂；王第一招 2.6 秒後', G.Run.souls === s0 + 5 && G.W.boss && G.W.boss.cd > 2.4, [G.Run.souls - s0, G.W.boss && G.W.boss.cd].join()); }
   for (let i = 0; i < 12; i++) for (const fl of [0, 1, 2]) {
     const { G, Run } = start(); if (fl) G.vm('startFloor')(fl);
     for (const r of Run.rooms) if (r.packs) {
@@ -1179,8 +1190,8 @@ function eliteRoom(team = ['blade']) {
   const Net = G.vm('Net'), Lobby = G.vm('Lobby'), q = W.players[1], old = q.maxhp;
   q.maxhp = old + 25; q.hp = 40; const snap = JSON.parse(JSON.stringify(G.vm('packSnap')([]))); q.maxhp = old; q.hp = 1; G.vm('applySnap')(snap);
   ok('快照帶血量上限：房主 +25，隊友跟著 +25', q.maxhp === old + 25 && q.hp === 40, `${old}→${q.maxhp}`);
-  Net.role = 'client'; W.mode = 'fight'; const quiet = sec => { for (let i = 0; i < sec * 60; i++) Net.tick(1 / 60); return Net.silent(); };
-  const a = quiet(2.9), b = quiet(0.2); Net.onClientMsg({ t: 'lobby', list: [] }); const c = Net.silent(); quiet(4); Net.role = 'host'; const d = Net.silent(); Net.role = 'client'; Net.leave();
+  Net.role = 'client'; W.mode = 'fight'; const quiet = sec => { for (let i = 0; i < sec * 60; i++) Net.tick(1 / 60); return Net.away(); };
+  const a = quiet(2.9), b = quiet(0.2); Net.onClientMsg({ t: 'lobby', list: [] }); const c = Net.away(); const f = quiet(10.2); Net.role = 'host'; const d = Net.away(); Net.role = 'client'; Net.quiet = 0; Net.gone = true; const g = Net.away(); Net.leave();
   ok('3 秒收不到房主：2.9 秒還不算、3.1 秒算、收到就消失；房主自己、離開後都不算', !a && b && !c && !d && Net.quiet === 0, [a, b, c, d].join());
   const names = L => { Lobby.list = []; L.forEach(([slot, n, ch]) => Lobby.set(slot, n, ch)); return Lobby.roster().map(e => e.name).join(); };
   ok('沒取名字用角色名，同角色加 1P、2P，取了名字照自己的', names([[1, '', 'blade'], [2, '', 'guard']]) === '竊影者,守墓騎士' && names([[1, '', 'blade'], [2, '', 'blade']]) === '竊影者 1P,竊影者 2P' && names([[1, '阿明', 'blade'], [2, '', 'blade']]) === '阿明,竊影者', names([[1, '', 'blade'], [2, '', 'blade']]));

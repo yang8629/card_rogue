@@ -52,6 +52,8 @@ const ENEMY_PACKS = [
     wall: { name: '盾牆', list: [['shield', 1], ['spitter', 2]] },
     pincer: { name: '包夾', split: 1, list: [['leaper', 2], ['bomber', 2]] },
     swarm: { name: '蟲群', list: [['charger', 1], ['mite', 4]] },
+    chase: { name: '追兵', list: [['charger', 1], ['leaper', 1], ['mite', 2]] },
+    fire: { name: '火線', list: [['spitter', 2], ['mite', 3]] },
   },
   {
     bells: { name: '鈴隊', list: [['shield', 1], ['charger', 1], ['bell', 1]] },
@@ -69,7 +71,8 @@ const packCost = P => P.list.reduce((s, [k, n]) => s + ENEMY_COST[k] * n, 0);
 
 // 一間戰鬥房的蟲：kind 房間種類（floor.js 的 ROOM_KINDS）、depth 深度（離起點幾間＋每層 CFG.FLOOR.depthPer）→ { packs 照順序出的組, list [[種類, 隻數]] }
 //   剩的點數夠一組的一半就再放一組，至少一組
-function roomEnemies(kind, depth, floor = 0) {
+//   bag：這一層的袋子，每間接著抽，全部出過才重複（同一間裡也不重複，除非每組都有了）
+function roomEnemies(kind, depth, floor = 0, bag = []) {
   if (ROOM_KINDS[kind].solo) {   // 級數 1：多一組這層的小怪；級數 5：兩隻不同的精英（那組小怪不出）
     const E = shuffle(CFG.FLOORS[floor].elites.slice()), two = gradeAt(5);
     return { packs: null, list: E.slice(0, two ? 2 : 1).map(t => [t, 1]), extra: gradeAt(1) && !two ? pick(Object.keys(ENEMY_PACKS[floor])) : null };
@@ -77,17 +80,19 @@ function roomEnemies(kind, depth, floor = 0) {
   const WV = CFG.WAVES;
   let pts = (WV.budget + WV.budgetPer * depth) * (ROOM_KINDS[kind].budget || 1);
   const F = ENEMY_PACKS[floor], packs = [], list = {};
-  let bag = [];
   for (;;) {
-    if (!bag.length) bag = shuffle(Object.keys(F));   // 每組輪過一次才重複
-    const k = bag.pop(), c = packCost(F[k]);
+    const all = Object.keys(F), dup = k => packs.includes(k) && !all.every(q => packs.includes(q)); if (!bag.some(k => !dup(k))) bag.unshift(...shuffle(all));
+    const i = bag.findLastIndex(k => !dup(k)), k = bag[i], c = packCost(F[k]);
     if (packs.length && pts < c / 2) break;
-    packs.push(k); pts -= c;
+    bag.splice(i, 1); packs.push(k); pts -= c;
     for (const [t, n] of F[k].list) list[t] = (list[t] || 0) + n;
   }
   return { packs, list: Object.entries(list) };
 }
-const roomList = room => (room.list || []).map(([k, n]) => `${ENEMIES[k].name}×${n}`).join('、');
+// 這間實際會出來幾隻：人越多越多（精英不乘，幾個人都只有一隻）
+const manyOf = (type, k) => (ENEMIES[type].elite ? k : Math.round(k * byCount(CFG.WAVES.count, W.players.length)));
+const roomLists = room => (room.packs ? room.packs.map(k => packOf(k).list) : [room.list || [], ...(room.extra ? [packOf(room.extra).list] : [])]);
+const roomList = room => { const N = {}; for (const [k, n] of roomLists(room).flat()) N[k] = (N[k] || 0) + manyOf(k, n); return Object.entries(N).map(([k, n]) => `${ENEMIES[k].name}×${n}`).join('、'); };
 
 // 敵人找目標：被戰吼嘲諷的打守墓騎士；不然照表上的 aim：
 //   'far' 找最遠的（屍甲蟲專衝後排，遠程不能一直躲在隊友後面）；'swap' 每幾秒隨機換一個；沒寫就打最近的
@@ -558,7 +563,7 @@ function newEnemy(o) {
 
 // 房間的蟲：人越多隻數越多（精英不乘，幾個人都只有一隻），一組接一組出來（g 第幾組、pack 哪一種組）；沒有分組的（精英房）打亂
 function roomQueue(room) {
-  const many = (type, k) => (ENEMIES[type].elite ? k : Math.round(k * byCount(CFG.WAVES.count, W.players.length))), rows = (list, o) => list.flatMap(([type, k]) => Array.from({ length: many(type, k) }, () => Object.assign({ type }, o)));
+  const rows = (list, o) => list.flatMap(([type, k]) => Array.from({ length: manyOf(type, k) }, () => Object.assign({ type }, o)));
   W.packAt = {};
   return room.packs ? room.packs.flatMap((pack, i) => rows(packOf(pack).list, { g: i + 1, pack })) : [...shuffle(rows(room.list)), ...(room.extra ? rows(packOf(room.extra).list, { g: 1, pack: room.extra }) : [])];
 }

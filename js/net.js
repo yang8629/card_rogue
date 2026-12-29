@@ -7,12 +7,13 @@
 const Net = {
   role: null,        // null = 單人；'host'；'client'
   peer: null, conn: null, peers: [],   // 房主：peers = [{ conn, slot }]
-  code: '', mySlot: 1, acc: 0, fxBuf: [], quiet: 0,   // quiet：隊友多久沒收到房主的東西（秒）
+  code: '', mySlot: 1, acc: 0, fxBuf: [], quiet: 0, gone: false,   // quiet：隊友多久沒收到房主的東西（秒）
   onLobby: null, onRun: null, onStart: null, onHut: null, onClose: null, onStatus: null,
 
   active() { return !!this.role; },
   isClient() { return this.role === 'client'; },
-  silent() { return this.isClient() && W.mode === 'fight' && this.quiet > CFG.NET.silent; },   // 房主沒有回應（畫面上寫一句）
+  // 隊友：房主多久沒聲音 → 0 正常、1 沒有回應、2 離開了（連線斷了，或等太久）；小屋、打架、開著面板都一樣（mate_fx.js HostGone）
+  away() { return !this.isClient() || W.mode === 'idle' ? 0 : this.gone || this.quiet > CFG.NET.gone ? 2 : this.quiet > CFG.NET.silent ? 1 : 0; },
   newCode() { const C = CFG.NET.codeChars; let s = ''; for (let i = 0; i < CFG.NET.codeLen; i++) s += C[Math.floor(Math.random() * C.length)]; return s; },
 
   host() {
@@ -48,7 +49,11 @@ const Net = {
       const t = setTimeout(() => { if (!conn.open) this.status('找不到房間（房號對嗎？）'); }, 8000);
       conn.on('open', () => { clearTimeout(t); this.status('已加入房間 ' + this.code); });
       conn.on('data', m => this.onClientMsg(m));
-      conn.on('close', () => { const was = this.role; this.leave(); if (was && this.onClose) this.onClose('房主離開了'); });
+      conn.on('close', () => {
+        if (this.conn !== conn) return;   // 自己離開的
+        if (W.mode !== 'idle') { this.gone = true; return; }   // 玩到一半：留在原地寫「房主離開了」，自己按回選單
+        this.leave(); if (this.onClose) this.onClose('房主離開了');
+      });
     });
   },
 
@@ -56,7 +61,7 @@ const Net = {
     try { if (this.conn) this.conn.close(); } catch (e) {}
     for (const q of this.peers) try { q.conn.close(); } catch (e) {}
     try { if (this.peer) this.peer.destroy(); } catch (e) {}
-    Object.assign(this, { role: null, peer: null, conn: null, peers: [], code: '', mySlot: 1, fxBuf: [], quiet: 0 });
+    Object.assign(this, { role: null, peer: null, conn: null, peers: [], code: '', mySlot: 1, fxBuf: [], quiet: 0, gone: false });
   },
 
   status(s) { if (this.onStatus) this.onStatus(s); },

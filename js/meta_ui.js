@@ -67,14 +67,14 @@ const lvTrack = ch => { const c = FIN_COLS[CARD_COL[CHAR_META[ch].start[0]]].cn,
 const altOld = (ch, k) => { const N = ALT[ch][k], D = CFG.PLAYER.dash; return k === 'trait' ? CHARS[ch].passive.text() : k === 'fin' ? '一次打完，自己那下比較痛' : N.speed ? '在地上衝過去' : N.time ? '衝得比較遠' : N.inv < D.inv ? '無敵比較久' : '沒有多的'; };
 // 下一級給的（一級可能不只一樣）：{ lv, ic 第一樣的圖示, t 名字 }；練滿了沒有
 const nextUp = (ch, lv) => { const L = metaRows(ch).filter(r => r[0] > lv), a = L[0]; return a && { lv: a[0], ic: a[1], t: L.filter(r => r[0] === a[0]).map(r => r[2]).join('＋') }; };
-const xpIn = xp => (lvOf(xp) >= META.maxLv ? META.xp : (xp || 0) % META.xp);   // 這一級裡練了多少
+const xpBar = xp => { const l = lvOf(xp), a = l > 1 ? META.xp[l - 2] : 0, b = META.xp[l - 1]; return l >= META.maxLv ? { k: 100, left: 0 } : { k: ((xp || 0) - a) / (b - a) * 100, left: b - (xp || 0) }; };   // 這一級練了幾 %、還差多少
 const MetaUI = {
   // 結算：表格下面一條，只寫自己的（Save.summary）
   result() {
     const old = $('resMeta'), R = Save.summary(Net.mySlot); if (old) old.remove(); if (!R) return;
     const a = R.from, b = R.to, KIND = { relic: ['遺物', id => relicArtURL(id, 48)], boost: ['強化', id => boostIconURL(id)], room: ['房間', id => relicArtURL('_' + id, 48)] };
     const it = [...metaRows(R.ch).filter(r => r[0] > a && r[0] <= b).map(([l, ic, n]) => [ic, n, `${l} 級`]), ...R.open.map(id => { const [t, art] = KIND[TASKS[id].kind]; return [art ? `<img src="${art(id)}" alt="">` : '', taskName(id), t + '解鎖']; }), ...(R.top ? [[`<b class="gd">${R.top}</b>`, `難度 ${R.top}`, '可以選了']] : [])];
-    $('resTable').insertAdjacentHTML('afterend', `<div id="resMeta"><div class="rs">${PIX_SOUL}<b>+${R.got}</b><span>魂</span></div><div class="rl"><b>${a === b ? `${b} 級` : `${a}<u></u>${b} 級`}</b><i class="gbar"><i style="width:${xpIn(R.xp1) / META.xp * 100}%"></i>${a === b ? `<i class="old" style="width:${xpIn(R.xp0) / META.xp * 100}%"></i>` : ''}</i><small>${b >= META.maxLv ? '練滿了' : `下一級還差 ${META.xp - xpIn(R.xp1)}`}</small></div>${it.map(([ic, n, t]) => `<div class="rn"><span class="gi">${ic}</span><b>${n}</b><span>${t}</span></div>`).join('')}</div>`);
+    $('resTable').insertAdjacentHTML('afterend', `<div id="resMeta"><div class="rs">${PIX_SOUL}<b>+${R.got}</b><span>魂</span></div><div class="rl"><b>${a === b ? `${b} 級` : `${a}<u></u>${b} 級`}</b><i class="gbar"><i style="width:${xpBar(R.xp1).k}%"></i>${a === b ? `<i class="old" style="width:${xpBar(R.xp0).k}%"></i>` : ''}</i><small>${b >= META.maxLv ? '練滿了' : `下一級還差 ${xpBar(R.xp1).left}`}</small></div>${it.map(([ic, n, t]) => `<div class="rn"><span class="gi">${ic}</span><b>${n}</b><span>${t}</span></div>`).join('')}</div>`);
   },
   // 三選一最下面那排：重抽（還有次數才有）＋都不要（no 沒有就不放）
   foot(o, no) {

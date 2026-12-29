@@ -25,7 +25,7 @@ const UniteFx = {
   // 爆殼時，同一下的收尾數字從第一格就是一般爆擊的大小（24 格）、不跳大（每次畫數字之前叫；後面幾段加進來也一樣），最大的只有爆殼的數字
   shrink() { const u = this.u; if (!u || u.t >= 0.6) return; const near = n => typeof n.v !== 'string' && Math.hypot(n.x - u.x, n.y - u.y) < 160;
     Fx.nums = Fx.nums.filter(n => { const age = n.max - n.life; return !near(n) || n.uni || age < u.t - 0.001 || (n.fin && age < u.t + 0.02); });   // 爆開那一刻只留這一下的收尾數字，之前的（前一個收尾的也是）都收掉；之後新打的照跳
-    for (const n of Fx.nums) if (near(n) && (n.fin || n.uni)) { Object.assign(n, { uni: 1, fin: 0, pop: 0, big: 0, cr: 1, fl: 0, tri: null, top: null, lay: null }); n.life = Math.min(n.life, n.max - NUM_ANIM.pop); } },
+    for (const n of Fx.nums) if (near(n) && (n.fin || n.uni)) { Object.assign(n, { uni: 1, mate: false, fin: 0, pop: 0, big: 0, cr: 1, fl: 0, tri: null, top: null, lay: null }); n.life = Math.min(n.life, n.max - NUM_ANIM.pop); } },
   // 印、數字放哪：王的上面；上面放不下（會碰到王的血條）就放旁邊，離開頭的那一側；那一側會碰到左上角（自己的血條框、狀態圖示、隊友列）或小地圖就換另一側，兩側都碰到才往下移
   //   up 離身體中心幾格、dx 往旁邊幾格、side 放旁邊時離多遠；box＝[左右半寬, 往上, 往下] 佔幾格；o.side 記住放哪一側（鏡頭在動也不會跳來跳去）
   spot(o, id, x, y, up, side, dx, box) {

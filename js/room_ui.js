@@ -142,7 +142,7 @@ const RoomUI = {
     else if (tab && this.on && now - this.autoT < 500) { /* 正要按 Tab 拿獎勵，它剛好自己跳出來 */ }
     else if (tab) { if (this.on) this.close(); else this.open(nearObj(me)); }
     else if (use && !this.on && !n && nearObj(me) === 'table') CellarRooms.use(me);   // 賭桌：沒有面板，站著押、站著指
-    else if (use) { const o = nearObj(me); if (this.on && (!o || o === this.obj)) this.close(); else this.open(o); }
+    else if (use) { const o = nearObj(me); if (this.on && (!o || o === this.obj)) this.close(); else if (o || n) this.open(o); }   // 附近沒東西：E 不打開牌組（有獎勵沒選照開）
     else if (this.auto && (this.on || Fx.settled())) { this.auto = false; if (!this.on) { this.open(null); this.autoT = now; } }
   },
 
@@ -257,11 +257,12 @@ const RoomUI = {
       `<div class="picks${o.altar ? ' alt-p' : ''}${o.list.length > 3 ? (o.k === 'card' ? ' four' : ' fit') : ''}">${items}</div>${o.altar ? '' : MetaUI.foot(o, 1)}`];
   },
   shopStage(me, room, gold) {
+    const soldTo = s => { const p = s && s !== me && playerBySlot(s); return p ? `<span><b style="color:${p.color}">${esc(p.name)}</b> 買走了</span>` : '賣掉了'; };
     const S = Run.shops[room.id] || { cards: {}, goods: {}, wares: [] };
     const shelf = (S.cards[me] || []).map((it, n) => BoostUI.shopCard(it, n, gold)).join('');
     // 共用貨架：紅水瓶、遺物（被隊友買走就變「賣掉了」）；買不了的寫原因
     const ware = (it, w) => {
-      if (!it) return '<div class="ware"><div class="sold sm">賣掉了</div></div>';
+      if (!it) return `<div class="ware"><div class="good sold">${soldTo(S.who && S.who[w])}</div><div class="price gone">◆ 0</div></div>`;
       const pot = it.k === 'potion', col = pot ? POTION_COL : RELICS[it.id].col, no = !canBuy(me, it);
       const why = gold < it.cost ? '' : pot && no ? '帶滿了' : no ? '已經有了' : '';
       const name = pot ? '紅水瓶' : RELICS[it.id].name, text = pot ? `Q 喝，回 ${Math.round(CFG.RUN.potion.heal * 100)}% 血` : RELICS[it.id].text();
@@ -312,7 +313,8 @@ const RoomUI = {
     BoostUI.init();
     // 選獎勵：1～4；R 重抽
     addEventListener('keydown', e => {
-      if (!this.on || !/^[1-5r]$/i.test(e.key) || !(Run.offers[Net.mySlot] || []).length) return;
+      if (!this.on || !/^[1-5r]$/i.test(e.key)) return;
+      if (!(Run.offers[Net.mySlot] || []).length) { const b = [...document.querySelectorAll('#panel [data-rest]')][+e.key - 1]; if (b) b.click(); return; }   // 休息：1 回血、2 強化
       const b = document.querySelector(/r/i.test(e.key) ? '#panel [data-rr]' : `#panel [data-pick="0,${+e.key - 1}"]`);
       if (b && this.click(b)) { Sfx.play('ui'); this.refresh(); }
     });

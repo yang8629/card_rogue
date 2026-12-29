@@ -155,7 +155,7 @@ const GameMenu = {
     $('pause').classList.add('on');
   },
   close() { this.on = false; $('pause').classList.remove('on'); },
-  paused() { return this.on && !Net.active(); },
+  paused() { return HostGone.on || this.on && !Net.active(); },   // 房主離開的框開著：停在那一格
 };
 const UI = {
   show(id) {
@@ -196,7 +196,7 @@ const UI = {
     const way = k => { const N = ALT[ch][k], l = META.at[k], open = lv >= l, on = alt(k), t = N.text(N); return `<div class="way${open ? '' : ' lock'}"><span class="tg o">${{ dash: '衝刺', trait: '特色', fin: '收尾' }[k]}</span><div class="s2t"><button class="${on ? '' : 'on'}" data-way="${k},0">原本的</button><button class="${on ? 'on' : ''}" data-way="${k},1">${open ? `${ALT_ICO[ch][k]}${N.name}` : `${l} 級解鎖`}</button></div><p>${on ? t : open ? altOld(ch, k) : `${N.name}：${t}`}</p></div>`; };
     $('chars').innerHTML = `<div class="cs-list">${list}</div>
       <div class="cs-stage" style="--sig:${c.sig}"><div class="nm">${c.name}</div><div class="br">${CHAR_GROUPS[c.group]}・${esc(c.brief)}</div>
-        <div class="slv"><b>${lv} 級</b><i class="gbar"><i style="width:${xpIn(xp) / META.xp * 100}%"></i></i><span>${lv < META.maxLv ? `還差 ${META.xp - xpIn(xp)}` : '練滿了'}</span></div>
+        <div class="slv"><b>${lv} 級</b><i class="gbar"><i style="width:${xpBar(xp).k}%"></i></i><span>${lv < META.maxLv ? `還差 ${xpBar(xp).left}` : '練滿了'}</span></div>
         <div class="light"></div><div class="plat"></div><canvas class="hero" data-portrait="${ch}" data-zoom="1.05" data-foot="-0.145" data-look='${JSON.stringify({ t: lvLook(lv), nd: alt('dash'), nt: alt('trait') })}'></canvas>
         ${pick.relic ? `<div class="srl"><span class="gi"><img src="${relicArtURL(pick.relic, 48)}" alt=""></span><b>${RELICS[pick.relic].name}</b><small>在遺物架換</small></div>` : ''}</div>
       <div class="cs-info"><div class="role">${esc(c.role)}</div>${stat('血量', charHp(ch), maxHp, '#3fbf5f')}${stat('速度', c.speed, maxSp, '#9e9287')}

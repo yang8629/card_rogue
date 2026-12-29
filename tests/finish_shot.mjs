@@ -34,7 +34,7 @@ if (want.includes('deck')) {
   const B = await box('#panel .ov-bag'), clip = { x: B.x, y: B.y, width: Math.min(B.width, 1440 - B.x), height: Math.min(B.height, 620) };
   await shot('deck', clip);
   const T = await text('#panel .qfin'); ok('牌組：收尾牌子', T.length === 2 && /^砸 ?\d+$/.test(T[0]) && /^衝 ?\d+ ?再砸$/.test(T[1]), T.join('｜'));
-  const FB = () => text('#panel .fbc'), F1 = await FB(); ok('串框：每一串幾招、約幾點，只有 1 招的不寫', F1.length === 2 && /^紅串 3 招 → 砸 約 \d+ ?＋$/.test(F1[0]) && /^藍串 2 招 → 衝 約 \d+ ?＋ ?紅接藍：衝完再砸一記，約 \d+$/.test(F1[1]), F1.join('｜'));
+  const FB = () => text('#panel .fbc'), F1 = await FB(); ok('串框：每一串幾招、約幾點，只有 1 招的不寫', F1.length === 2 && /^紅串 3 招 → 砸 多打 \d+(＋炸 \d+)? ?＋$/.test(F1[0]) && /^藍串 2 招 → 衝 多打 \d+(＋炸 \d+)? ?＋ ?紅接藍：衝完再砸一記，多打 \d+$/.test(F1[1]), F1.join('｜'));
   await p.hover('#panel .fbc'); await wait(80); ok('串框：停在那格，整串的牌亮框', await p.evaluate(() => document.querySelectorAll('.qs.chain').length) === 3); await p.mouse.move(5, 5);
   ok('牌組：沒有左右色條', await p.evaluate(() => !document.querySelector('#panel .bc .be')));
   const at = async (sel, n = 0, fx = 0.5, fy = 0.4) => p.evaluate((sel, n, fx, fy) => { const r = document.querySelectorAll(sel)[n].getBoundingClientRect(); return [r.x + r.width * fx, r.y + r.height * fy]; }, sel, n, fx, fy);
@@ -45,9 +45,9 @@ if (want.includes('deck')) {
     return say;
   };
   const L = '#panel [data-zone="left"] .bc', G = '#panel .bbag .bc';
-  let s = await drag(await at(G, 0), await at(L, 6, 0.95), 'join'); ok('拖牌：接上寫變好', /^三\s*色\s*掃\s*紅藍黃\s*三串加起來\s*約 \d+[^｜]*先衝過去再掃｜/.test(s), s);
-  s = await drag(await at(L, 4), await at(L, 1, 0.05), 'cut'); ok('拖牌：斷開寫變差', /紅串 3→2 招 砸 \d+→\d+/.test(s) && !/undefined|NaN/.test(s), s);
-  s = await drag(await at(G, 2), await at(L, 2), 'boost'); ok('拖強化：串尾寫收尾也吃到', /^紅串 3 招 砸 約 \d+ ?＋/.test(s) && await p.evaluate(() => 1), s);
+  let s = await drag(await at(G, 0), await at(L, 6, 0.95), 'join'); ok('拖牌：接上寫變好', /^三\s*色\s*掃\s*紅藍黃\s*三串加起來\s*多打 \d+[^｜]*先衝過去再掃｜/.test(s), s);
+  s = await drag(await at(L, 4), await at(L, 1, 0.05), 'cut'); ok('拖牌：斷開寫變差', /紅串 3→2 招 砸 多打 \d+→\d+/.test(s) && !/undefined|NaN/.test(s), s);
+  s = await drag(await at(G, 2), await at(L, 2), 'boost'); ok('拖強化：串尾寫收尾也吃到', /^紅串 3 招 砸 多打 \d+→\d+ ?＋/.test(s) && await p.evaluate(() => 1), s);
   s = await drag(await at(G, 2), await at(L, 0)); ok('拖強化：插在串中間，框裡沒變', /^紅串 3 招 → 砸/.test(s), s);
   s = await drag(await at(G, 2), await at('#panel .bbag .bcards', 0, 0.9, 0.5)); ok('拖強化：放回備用，旁邊不寫字', s.endsWith('｜'), s);
   await drag(await at(G, 2), await at(L, 2), null, true);
@@ -63,7 +63,7 @@ if (want.includes('deck')) {
   await p.evaluate(() => { ROW('zap zap dagger upper+quake@1 pounce pounce pounce chasecut'); Run.rows[1].bag = [makeCard('chasecut'), makeCard('gleap'), makeCard('gspin')]; Run.changed(); }); await wait(250); await shot('aa', clip);
   const AA = await p.evaluate(() => [[...document.querySelectorAll('#panel .aatag')].map(e => e.innerText).join(), document.querySelectorAll('#panel .aaclasp').length, document.querySelectorAll('#panel .qrail.thru').length, document.querySelectorAll('#panel .qcut').length, document.querySelectorAll('#panel .qduo').length, document.querySelectorAll('#panel .qfin').length].join('｜'));
   ok('連放：標籤、扣環、線穿過基本牌、兩串接得上就畫箭頭不畫斷口', AA.startsWith('多一下,多一下,大招｜') && AA.endsWith('｜1｜0｜1｜2'), AA);
-  s = await drag(await at(G, 0), await at(L, 7, 0.95), 'aa'); ok('連放：拖一樣的招，招數不變、變痛', /藍串 2 招 衝 \d+→\d+/.test(s), s);
+  s = await drag(await at(G, 0), await at(L, 7, 0.95), 'aa'); ok('連放：拖一樣的招，招數不變、變痛', /藍串 2 招 衝 多打 \d+→\d+/.test(s), s);
   s = await drag(await at(L, 3), await at(L, 1, 0.05), 'aacut'); ok('連放：拆開，框裡照樣寫得出來', /紅串/.test(s) && !/undefined|NaN/.test(s), s);
   // 牌多排成兩行、1280×720
   for (const [w, h] of [[1280, 720], [1440, 900]]) { await p.setViewport({ width: w, height: h, deviceScaleFactor: 2 }); await p.evaluate(() => { ROW('whirl toss pounce chasecut storm zap'); Run.changed(); }); await wait(250); const tops = await p.evaluate(() => [...document.querySelectorAll('#panel .finrow .qs')].map(q => Math.round(q.getBoundingClientRect().top))); ok(`寬 ${w}：6 張同一排`, tops.length === 6 && new Set(tops).size === 1, tops.join()); }

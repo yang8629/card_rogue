@@ -97,7 +97,7 @@ const ROOM_STEPS = {
   },
   // 王：最後一層的王打倒就贏（checkEnd 結束整局，不會走到下一步）；不然清掉小怪、往下走
   boss: {
-    start(room) { spawnBoss(Run.boss); },
+    start(room) { bossSouls(); spawnBoss(Run.boss); },
     tick() {
       if (!W.boss || W.boss.hp > 0 || isLastFloor()) return false;
       for (const e of W.enemies) e.dead = true;
@@ -197,10 +197,8 @@ function makeFloor(fl) {
   }
   // 房型：照種類抽（shapes 沒寫的從 ROOM_SHAPE_POOL 抽），隨機翻面；seed 讓每台電腦算出一樣的邊緣和通路
   for (const r of rooms) Object.assign(r, { shape: pick(ROOM_KINDS[r.kind].shapes || ROOM_SHAPE_POOL), fx: Math.random() < 0.5 ? 1 : 0, fy: Math.random() < 0.5 ? 1 : 0, seed: 1 + Math.floor(Math.random() * 2e9) });
-  for (const r of rooms) {
-    r.depth = depth[r.id] + fl * CFG.FLOOR.depthPer;
-    if (isFight(r) && !ROOM_KINDS[r.kind].boss) Object.assign(r, roomEnemies(r.kind, r.depth, fl));
-  }
+  for (const r of rooms) r.depth = depth[r.id] + fl * CFG.FLOOR.depthPer;
+  const bag = []; for (const r of rooms.filter(r => isFight(r) && !ROOM_KINDS[r.kind].boss).sort((a, b) => a.depth - b.depth)) Object.assign(r, roomEnemies(r.kind, r.depth, fl, bag));
   return rooms;
 }
 
@@ -316,13 +314,14 @@ function gainXp(v) {
   Run.xp += v;
   let up = 0;
   while (Run.xp >= xpNeed(Run.lv)) { Run.xp -= xpNeed(Run.lv); Run.lv++; up++; for (const slot of Run.order) addLevelOffer(slot); }
-  if (up) { emitFx({ k: 'lvup', lv: Run.lv }); Run.changed(); }
+  if (up) { emitFx({ k: 'lvup', lv: Run.lv, n: up }); Run.changed(); }
 }
 // 還有獎勵沒選：走不出這間（走門、地圖傳送、跳洞都不行；選了或「都不要」才能走）
 const owesPick = slot => (Run.offers[slot] || []).length > 0 || Run.late.some(q => q.s === slot);
 function addCardOffer(slot) { Run.offers[slot].push({ k: 'card', list: cardChoices(slot, pickN(slot, RN.offer), true) }); }
 // 升級：第 3、6、9…級招式三選一，其他級強化三選一
-function addLevelOffer(slot) { if (Run.lv % RN.boost.moveEvery === 0) addCardOffer(slot); else addBoostOffer(slot); }
+const moveLv = lv => lv % RN.boost.moveEvery === 0;
+function addLevelOffer(slot) { if (moveLv(Run.lv)) addCardOffer(slot); else addBoostOffer(slot); }
 const upsLeft = slot => Object.keys(RMB_UPS).filter(id => RMB_UPS[id].ch === Run.chars[slot] && !upsOf(slot).includes(id) && !Run.offers[slot].some(o => (o.list || []).some(c => c && c.up === id)));
 const relicChoices = (slot, boss) => shuffle(relicPool(slot, boss).filter(id => !Run.offers[slot].some(o => o.k === 'relic' && o.list.includes(id))));   // 排著的獎勵裡已經有的不重複出
 const oneKing = L => { const k = L.find(id => RELICS[id].king); return L.filter(id => !RELICS[id].king || id === k); };   // 有代價的一次最多一個
@@ -439,7 +438,7 @@ const RUN_OPS = {
     // op.n：自己的招式第幾張；op.g：自己的強化第幾樣；op.w：共用貨架第幾樣
     const r = roomOfSlot(slot), S = r && r.kind === 'shop' && Run.shops[r.id], L = S && (op.w != null ? S.wares : op.g != null ? S.goods[slot] : S.cards[slot]), i = op.w != null ? op.w : op.g != null ? op.g : op.n, it = L && L[i];
     if (!canBuy(slot, it) || BUY_GOT[it.k](slot, it, op) === false) return false;
-    Run.gold[slot] -= it.cost; L[i] = null;
+    Run.gold[slot] -= it.cost; L[i] = null; if (op.w != null) (S.who = S.who || {})[i] = slot;   // 共用的貨：寫誰買走的
     return true;
   },
 };

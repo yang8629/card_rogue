@@ -6,6 +6,7 @@
 
 const SAVE_V = 1, SAVE_KEY = 'deckstrike.save';
 const OLD_RELIC = { blade: 'quick', great: 'thick', alch: 'seal', guard: 'cloth', gunner: 'loop', medic: 'both', digger: 'bones' };   // 以前角色 3 級解鎖的
+const LV_WAS = xp => 1 + Math.floor((xp || 0) / 80);   // 換舊存檔用：以前每 80 經驗一級
 const Save = {
   d: null, run: null,   // run：這局已經存了多少魂、任務數到哪（seen）、新掀開哪幾格（open）、有沒有結算過
   onOpen: null,   // 打到一半掀開一格（畫面跳一行）
@@ -22,10 +23,10 @@ const Save = {
     const list = (k, of) => of.filter(x => Array.isArray(o[k]) && o[k].includes(x));
     for (const id of TASK_IDS) { const n = int(sub('task')[id], 0, TASKS[id].need); if (n) d.task[id] = n; }
     d.buy = list('buy', TASK_IDS); d.saw = list('saw', TASK_IDS); d.off = list('off', TASK_IDS.filter(id => TASKS[id].kind !== 'room')); d.qn = list('qn', CHAR_IDS); for (const b in BOSSES) { const n = int(sub('lose')[b], 0, TASKS.bell.need); if (n) d.lose[b] = n; }
-    if (!o.ck) for (const id of [...CHAR_IDS.filter(c => lvOf(sub('xp')[c]) >= 3).map(c => OLD_RELIC[c]), ...(d.multi ? ['joint'] : []), ...(d.win ? ['light'] : []), ...BOSS_TASK.slice(0, slain)]) d.task[id] = TASKS[id].need;
+    if (!o.ck) for (const id of [...CHAR_IDS.filter(c => LV_WAS(sub('xp')[c]) >= 3).map(c => OLD_RELIC[c]), ...(d.multi ? ['joint'] : []), ...(d.win ? ['light'] : []), ...BOSS_TASK.slice(0, slain)]) d.task[id] = TASKS[id].need;
     if (this.spent(d) > d.souls) for (const k in d.up) d.up[k] = 0;   // 花的比拿的多：全退；還是不夠，花魂掀的也蓋回去
     if (this.spent(d) > d.souls) d.buy = [];
-    for (const c of CHAR_IDS) { const x = int(sub('xp')[c], 0, big), q = sub('pick')[c]; if (x) d.xp[c] = x; if (q && typeof q === 'object') d.pick[c] = { s2: q.s2 ? 1 : 0, relic: RELIC_IDS.includes(q.relic) ? q.relic : '', alt: Object.fromEntries(ALT_KINDS.map(k => [k, q.alt && q.alt[k] ? 1 : 0])) }; const w = o.tb === 2 ? int(sub('old')[c], 0, 9) : x ? Math.min(9, lvOf(x)) : 0; if (w > 1) d.old[c] = w; }
+    for (const c of CHAR_IDS) { const x = int(sub('xp')[c], 0, big), q = sub('pick')[c]; if (x) d.xp[c] = x; if (q && typeof q === 'object') d.pick[c] = { s2: q.s2 ? 1 : 0, relic: RELIC_IDS.includes(q.relic) ? q.relic : '', alt: Object.fromEntries(ALT_KINDS.map(k => [k, q.alt && q.alt[k] ? 1 : 0])) }; const w = o.tb === 2 ? int(sub('old')[c], 0, 9) : x ? Math.min(9, LV_WAS(x)) : 0; if (w > 1) d.old[c] = w; }
     return d;
   },
   parse(s) { try { return this.clean(JSON.parse(s)); } catch (e) { return null; } },

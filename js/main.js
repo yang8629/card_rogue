@@ -34,7 +34,7 @@ const App = {
 
 // 自己的角色：讀鍵盤滑鼠交給 stepPlayer（移動、衝刺、出招都在自己電腦算）
 function localControl(p, dt) {
-  const wp = R.toWorld(Input.mx, Input.my), mv = Input.move();
+  const wq = R.toWorld(Input.mx, Input.my), wp = { x: wq.x - R.pan.x, y: wq.y - R.pan.y }, mv = Input.move();
   // 牌組畫面開著：角色站著不動（按鍵照樣吃掉，關掉之後不會突然衝出去）
   const ui = RoomUI.on || GameMenu.on || HutUI.on || Codex.on || CryptUI.on, dash = Input.take('dashQ'), lmbP = Input.take('lmbQ'), rmb = Input.take('rmbQ'), potion = Input.take('potQ'), ult = Input.take('ultQ'), pow = Input.take('powQ');
   stepPlayer(p, ui ? { mx: 0, my: 0, aim: p.aim, ax: p.x, ay: p.y } : { mx: mv.mx, my: mv.my, dash, lmb: Input.lmb, lmbP, rmb, potion, ult, pow, aim: Math.atan2(wp.y - p.y, wp.x - p.x), ax: wp.x, ay: wp.y }, dt);
@@ -60,7 +60,7 @@ function pump(now, draw) {
   App.last = now;
   if (App.screen === 'fight' || App.screen === 'result') {
     if (App.screen === 'fight' && !RoomUI.on && Input.take('escQ')) GameMenu.open();
-    HutUI.sync(); if (App.screen === 'fight') Save.sync(Net.mySlot);   // 地窖的任務：做到馬上存
+    HostGone.sync(); HutUI.sync(); if (App.screen === 'fight') Save.sync(Net.mySlot);   // 地窖的任務：做到馬上存
     RoomUI.sync();
     CellarRooms.sync();
     const paused = GameMenu.paused() || (RoomUI.on && !!Run.train);   // 訓練場開著面板也停
@@ -78,7 +78,7 @@ function pump(now, draw) {
     if (draw) Lerp.draw(paused ? 1 : Math.min(1, App.clock.acc / CFG.SIM.step), () => renderFight(paused ? 0 : Math.min(real, 0.1)));
   } else if (draw) {
     CellarRooms.sync();
-    HutUI.sync();   // 離開小屋：說明、房號收掉
+    HostGone.sync(); HutUI.sync();   // 離開小屋：說明、房號收掉
     const { ctx } = R;
     ctx.setTransform(R.dpr, 0, 0, R.dpr, 0, 0);
     ctx.fillStyle = '#05070f'; ctx.fillRect(0, 0, R.w, R.h);

@@ -14,7 +14,7 @@ const CFG = {
   TRAIN: { cap: 99, melee: { every: 2, wind: 0.6, r: 70, arc: 1.8, dmg: 10 }, shot: { every: 2.5, wind: 0.5, speed: 260, dmg: 8 }, hitT: 0.18, lock: 0.7, sets: { one: [[0, 0]], three: [[-90, 0], [0, 0], [90, 0]], five: [[0, 0], [-55, -20], [55, -20], [-32, 45], [32, 45]] }, walkR: 90, walkT: 8 },
   PILLARS: [[380, 300], [1220, 300], [380, 700], [1220, 700]],   // 王房大柱的位置 [x, y]（房間座標）：擋人、擋子彈
   SMASH: { bossRec: 1 },   // 王的衝撞撞碎障礙物：收招段多幾秒（破綻）
-  NET: { rate: 1 / 30, prefix: 'bossdump-proto-v3-', codeChars: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', codeLen: 4, silent: 3 },   // silent：隊友幾秒收不到房主的東西就寫「房主沒有回應」
+  NET: { rate: 1 / 30, prefix: 'bossdump-proto-v3-', codeChars: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', codeLen: 4, silent: 3, gone: 10 },   // 隊友幾秒收不到房主的東西：silent 寫「房主沒有回應」、gone 寫「房主離開了」
   MAX_PLAYERS: 4,
   // 模擬固定每步 step 秒（每台電腦畫面快慢不同，算出來要一樣）；一幀最多補 maxLag 秒；
   //   分頁在背景時瀏覽器會停掉 requestAnimationFrame，改成每 bgEvery 秒推一次（跟送快照一樣快）、最多補 bgLag 秒（房主切走，隊友的世界不能停）
@@ -76,15 +76,15 @@ const CFG = {
     // 右鍵接上左鍵（一次右鍵帶一個收尾的顏色）：紅＝at 秒後在右鍵打中最近那隻身上砸 r 內，part＝那個收尾最痛那隻的幾成（祕術師是毒）；藍＝冷卻 ×cd；黃＝範圍 +wide
     rmb: { part: 0.4, r: 60, at: 0.15, cd: 0.5, wide: 0.6 }, duo: { pct: 0.6, tri: 0.8, at: 0.15, r: 50, part: 0.4, feel: 0.7, t: 0.12, rush: 120, stop: 60, hop: 70, carry: 180, pullR: 150, pull: 70, est: 0.1 },
     time: { R: { hitAt: 0.14, cancel: 0.3, dur: 0.4, hitStop: 0.08 }, B: { hitAt: 0, cancel: 0.2, dur: 0.2, hitStop: 0.05 }, Y: { hitAt: 0.12, cancel: 0.28, dur: 0.38, hitStop: 0.05 } } },
-  // 場外成長（meta.js）：cost 變強一級幾魂；up 每種最多幾級、每級加多少；xp 角色一級幾經驗、maxLv 最高幾級；at 第幾級給什麼（relic 開局帶一個遺物、dash／trait／fin 新打法 alt.js、ultUp 大招變強、look／look2 換外觀…）；was 等級表重排之前比較早給的：那時候已經練到的人照舊有；
-  //   soul 打完一間拿多少魂（王照第幾層）、soulGrade 每一級數多幾成；grades 最高第幾級數；grade 各級數的數字：phase2 蟲母巨蟲剩幾成血進第二段、foe 第幾級怪和王的血、打人乘多少（第 0 級 ×1）、heal 回血乘多少、twin 精英兩隻時各幾成血
+  // 場外成長（meta.js）：cost 變強一級幾魂；up 每種最多幾級、每級加多少；xp 角色 2、3…10 級累計要幾經驗、maxLv 最高幾級；at 第幾級給什麼（relic 開局帶一個遺物、dash／trait／fin 新打法 alt.js、ultUp 大招變強、look／look2 換外觀…）；was 等級表重排之前比較早給的：那時候已經練到的人照舊有；
+  //   soul 打完一間拿多少魂（王照第幾層；in 走進王房就給，輸了也有）、soulGrade 每一級數多幾成；grades 最高第幾級數；grade 各級數的數字：phase2 蟲母巨蟲剩幾成血進第二段、foe 第幾級怪和王的血、打人乘多少（第 0 級 ×1）、heal 回血乘多少、twin 精英兩隻時各幾成血
   // 專屬大招（ult.js）：stop 打中的那一下停幾秒（單人整個世界、多人只有畫面和放的人）、back 多人的怪幾秒補回真的位置；train 訓練場放完幾秒再滿
   ULT: { stop: 0.12, back: 0.1, train: 3 },
   // 地窖（cellar.js）：cost 直接掀開幾魂；dodge 躲開一下之後幾秒內不再算；low 剩幾成血算「快死了」；遺物 egg（打死 n 隻孵一隻、蛋 born 秒、活 life 秒、每 every 秒咬一次、每秒基本牌 mul、最多 max 隻、走多快、站多近）、fang（n 根、隔多遠、隔幾秒、半徑）、crown 回幾成血、bell 無敵幾秒；
   //   強化 exec 剩幾成血以下、drainMax 一間最多回多少、trip（幾秒、精英和王打幾折）；room 每層多一間新房間的機會；賭桌 bet 押多少（金幣、幾成血）、mix 換幾次位置；late 猜中、燒完牌幾秒後三選一才跳出來（先演完）
   CELLAR: { cost: 150, dodge: 0.4, low: 0.2, egg: { n: 8, born: 0.55, life: 12, every: 1, mul: 0.5, max: 2, sp: 240, near: 34 }, fang: { n: 3, step: 40, gap: 0.06, r: 22 }, crown: 0.03, bell: 2, exec: 0.4, drainMax: 10, trip: { t: 2, big: 0.5 }, room: 0.5, bet: { gold: 30, blood: 0.2 }, mix: 5, late: 1.2 },
-  META: { cost: 100, up: { hp: { max: 3, per: 0.1 }, dmg: { max: 3, per: 0.08 }, pot: { max: 1 } }, xp: 80, maxLv: 10, at: { start2: 2, dash: 3, pick4: 4, reroll: 4, ult: 5, boost: 6, up: 6, trait: 7, relic: 8, fin: 9, reroll2: 10, ultUp: 10, look: 5, look2: 10 }, was: { pick4: 2, reroll2: 9 },
-    soul: { fight: 3, elite: 8, boss: [20, 25, 40] }, soulGrade: 0.25, grades: 5, grade: { phase2: 0.65, foe: [1, 1.1, 1.25, 1.4, 1.45, 1.5], heal: 0.5, twin: 0.6 } },
+  META: { cost: 100, up: { hp: { max: 3, per: 0.1 }, dmg: { max: 3, per: 0.08 }, pot: { max: 1 } }, xp: [25, 65, 120, 190, 275, 370, 480, 600, 720], maxLv: 10, at: { start2: 2, dash: 3, pick4: 4, reroll: 4, ult: 5, boost: 6, up: 6, trait: 7, relic: 8, fin: 9, reroll2: 10, ultUp: 10, look: 5, look2: 10 }, was: { pick4: 2, reroll2: 9 },
+    soul: { fight: 3, elite: 8, boss: [20, 25, 40], in: 5 }, soulGrade: 0.25, grades: 5, grade: { phase2: 0.65, foe: [1, 1.1, 1.25, 1.4, 1.45, 1.5], heal: 0.5, twin: 0.6 } },
   // 角色倍率（chars.js charDmg）：dmg 左鍵牌的傷害、毒的層數、引爆每層的傷害（右鍵其他的傷害看 BOOST.rmbMul）；col 那個顏色的牌再乘多少（傷害、毒）；沒寫的 ×1。血量只寫在 chars.js
   CHAR: { blade: { dmg: 1.35, col: { R: 1.2, B: 1.32 } }, great: { dmg: 0.97, col: { R: 1.2, B: 1.5, Y: 0.9 } }, alch: { dmg: 0.66 }, guard: { dmg: 0.73, col: { R: 1.2, B: 0.7 } }, gunner: { dmg: 1.26, col: { R: 0.7, B: 1.15, Y: 1.35 } }, medic: { dmg: 0.82, col: { R: 1.15, B: 0.82, Y: 1.25 } }, digger: { col: { R: 1.15, B: 1.38, Y: 1.6 } } },
   // 連擊（特性）：chainMax 最多存幾層、chainDmg 用掉時每層加幾點傷害

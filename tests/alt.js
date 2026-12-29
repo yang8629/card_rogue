@@ -80,7 +80,7 @@ for (const c of ['R', 'B', 'Y']) { const S = alt('blade', 'fin'), O = arena(['bl
   const old = (lv, o) => { const S = page(JSON.stringify(Object.assign({ v: 1, souls: 900, up: {}, xp: { blade: (lv - 1) * 80 } }, o))); S.load(); return S; }, has = m => { const G = loadGame(); return { pick4: G.vm('gotAt')(m, 'pick4'), rr: m.rr, s2: m.s2, relic: m.relic }; };
   const L = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(lv => has(old(lv, { pick: { blade: { s2: 1, relic: 'boots' } } }).meta('blade')));
   ok('舊存檔：每一級原本有的都還在（4 選 1、重抽幾次、第二種開局、帶遺物）', L.every((q, i) => { const lv = i + 1; return (lv < 2 || q.pick4) && q.rr >= (lv >= 5 ? 1 : 0) + (lv >= 9 ? 1 : 0) && (lv < 4 || q.s2 === 1) && (lv < 8 || q.relic === 'boots'); }), L.map(q => q.rr).join(''));
-  const S = old(3); S.put(); S.load(); ok('舊存檔：存過一次再開還是記得', S.meta('blade').old === 3 && S.d.tb === 2); const N = old(3, { tb: 2 }); ok('新存檔：照新的等級表', !has(N.meta('blade')).pick4);
+  const S = old(3); S.put(); S.load(); ok('舊存檔：存過一次再開還是記得', S.meta('blade').old === 3 && S.d.tb === 2); const N = old(3, { tb: 2, xp: { blade: 100 } }); ok('新存檔：照新的等級表', !has(N.meta('blade')).pick4);
   const Z = old(10, { tb: 2 }); ok('選新打法：等級到了才行、存得住、換得回來', Z.alt('blade', 'fin', 1) && !Z.alt('great', 'dash', 1) && (Z.load(), Z.meta('blade').alt.fin === 1) && Z.alt('blade', 'fin', 0) && Z.meta('blade').alt.fin === 0 && Z.lv('blade') === 10); Z.alt('blade', 'dash', 1); const c = Z.code(); ok('備份碼帶得走新打法', Z.read(c).pick.blade.alt.dash === 1);
 }
 console.log(bad ? `沒過 ${bad} 項` : '全部通過'); process.exit(bad ? 1 : 0);

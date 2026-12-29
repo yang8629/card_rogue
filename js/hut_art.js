@@ -18,6 +18,7 @@ const HUT_RELIC = {
 const hutRelic = id => { if (HUT_RELIC[id]) return HUT_RELIC[id]; const rows = Array.from({ length: 14 }, () => Array(14).fill(null)), at = v => Math.round(v / 6.25 - 1); RELIC_ART[id]({ fillStyle: '', getTransform: () => ({ a: 100 }), fillRect(x, y) { rows[at(y)][at(x)] = this.fillStyle; } }, RELICS[id].col); return (HUT_RELIC[id] = rows); };
 const pxRows = (R, rows, x, y, pal) => rows.forEach((r, j) => [...r].forEach((c, i) => { const q = pal(c); if (q) R(x + i, y + j, 1, 1, q); }));
 const plank2 = (R, x, y, w, h) => { R(x, y, w, h, LC.beam); R(x, y, w, 1, LC.beamH); R(x, y + h - 1, w, 1, LC.beamL); };
+const GATE_WARM = ['#1a0f08', '#4a2a12', '#7a4a1c', '#b87830', '#e8a848', '#ffdc8a'], GATE_RED = ['#1a0708', '#4a1014', '#7a1a1c', '#b02c28', '#e0503c', '#ffa070'];   // 大門裡的光：暗 → 亮
 const HUT_ART = {
   // 大門：石拱、往下的階梯、門楣掛五條鎖鏈。解開的那條斷掉、發紅；還沒開過的鎖頭是生鏽的
   gate(R, S) {
@@ -27,12 +28,13 @@ const HUT_ART = {
     for (let k = 0; k < 9; k++) { const a = Math.PI * (1 + (k + 0.5) / 9), x = Math.cos(a) * 58, y = -78 + Math.sin(a) * 22; R(Math.round(x) - 1, Math.round(y) - 3, 2, 7, L); }
     R(-9, -106, 18, 18, H); R(-9, -106, 18, 2, '#857564'); R(-7, -90, 14, 2, L);   // 拱心石
     R(-46, -74, 92, 74, '#0a0705');   // 門洞
-    const hot = S.grade || 0; for (let k = 0; k < 6; k++) { const w = 88 - k * 9, y = -4 - k * 8; R(-w / 2, y - 4, w, 8, ['#3a322b', '#2e2822', '#231e1a', '#1a1613', '#120f0d', '#0c0a08'][k]); R(-w / 2, y - 4, w, 1, ['#5a4d41', '#463c33', '#332c26', '#241f1b', '#181512', '#100d0b'][k]); }
-    if (hot) for (let k = 0; k < 4; k++) R(-30 + k * 4, -60 + k * 3, 60 - k * 8, 3, ['#2a0a0c', '#3a0d10', '#4c1115', '#5e161a'][Math.min(3, Math.max(0, hot - 2 + k))]);
+    const hot = S.grade || 0, G = hot ? GATE_RED : GATE_WARM;   // 階梯底下有光：平常暖黃，解開鎖鏈就變紅
+    R(-46, -52, 92, 52, G[0]); for (let j = 0; j < 16; j++) { const q = 21 - Math.round(j * j / 24); R(-q, -46 - j, 2 * q, 1, G[j < 4 ? 5 : j < 8 ? 4 : j < 12 ? 3 : 2]); }   // 最裡面那團光
+    for (let k = 5; k >= 0; k--) { const w = 88 - k * 9, y = -4 - k * 8; R(-w / 2, y - 4, w, 8, mixHex('#3a322b', G[4], k * 0.17)); R(-w / 2, y - 4, w, 2, mixHex('#6b5d4f', G[5], 0.2 + k * 0.15)); R(-w / 2, y + 3, w, 1, '#1a130e'); }
     R(-50, -78, 100, 6, LC.iron); R(-50, -78, 100, 1, LC.ironH); R(-50, -73, 100, 1, LC.ironL);   // 掛鎖鏈的鐵橫樑
     for (let k = 0; k < 5; k++) { const x = -36 + k * 18, off = k < S.grade, un = k >= S.gmax, C = un ? ['#5a3a28', '#3c261b'] : ['#8a8078', '#544c46'];
-      const n = off ? 2 : 6; for (let i = 0; i < n; i++) { if (i & 1) R(x - 1, -72 + i * 5, 2, 5, C[1]); else { R(x - 2, -72 + i * 5, 4, 5, C[0]); R(x - 1, -71 + i * 5, 2, 3, '#0a0705'); } }
-      if (off) { R(x - 2, -62, 4, 3, '#ff8a3d'); R(x - 1, -59, 2, 2, '#ffdca0'); } else { R(x - 5, -42, 10, 9, un ? '#6a4630' : LC.br); R(x - 5, -42, 10, 1, un ? '#8a6040' : LC.brH); R(x - 5, -34, 10, 1, un ? '#3c261b' : LC.brL); R(x - 1, -39, 2, 4, '#0a0705'); } }
+      const n = off ? 1 : 2; for (let i = 0; i < n; i++) { if (i & 1) R(x - 1, -72 + i * 5, 2, 5, C[1]); else { R(x - 2, -72 + i * 5, 4, 5, C[0]); R(x - 1, -71 + i * 5, 2, 3, '#0a0705'); } }
+      if (off) { R(x - 2, -67, 4, 3, '#ff8a3d'); R(x - 1, -64, 2, 2, '#ffdca0'); } else { R(x - 5, -62, 10, 9, un ? '#6a4630' : LC.br); R(x - 5, -62, 10, 1, un ? '#8a6040' : LC.brH); R(x - 5, -54, 10, 1, un ? '#3c261b' : LC.brL); R(x - 1, -59, 2, 4, '#0a0705'); } }
     for (const x of [-70, 52]) { R(x, -6, 18, 6, st); R(x, -7, 18, 1, H); }
   },
   torch(R) { R(-2, -26, 4, 16, LC.beam); R(-2, -26, 1, 16, LC.beamH); R(-5, -30, 10, 5, LC.iron); R(-5, -30, 10, 1, LC.ironH); R(-3, -12, 6, 3, LC.iron); },
@@ -91,7 +93,7 @@ const HUT_ART = {
     for (let i = 0; i < 6; i++) { const x = -w + 1 + i * 11, W0 = i === 5 ? 7 : 10; R(x, -h + 1, W0, 2 * h - 2, i % 2 ? LC.beam : '#54402c'); R(x, -h + 1, 1, 2 * h - 2, LC.beamH); for (let k = 0; k < 4; k++) R(x + 2 + (k * 3) % 6, -h + 4 + Math.floor(hash2(i, k, 3) * 32), 1, 4, LC.beamL); }
     for (const y of [-h + 6, h - 11]) { R(-w + 1, y, 2 * w - 2, 5, LC.iron); R(-w + 1, y, 2 * w - 2, 1, LC.ironH); R(-w + 1, y + 4, 2 * w - 2, 1, LC.ironL); for (let x = -w + 5; x < w - 3; x += 13) { R(x, y + 1, 2, 2, '#8a8078'); } }
     for (const [x, y, a, b] of [[-5, 1, 10, 2], [-6, 2, 2, 5], [4, 2, 2, 5], [-4, 7, 8, 2]]) { R(x, y, a, b, st ? LC.brH : '#8a8078'); } R(-3, -2, 6, 3, LC.ironL);
-    if (st === 1) { const g = '#ffc764', o = '#ff9a3d'; for (const x of [-w - 1, w - 1]) R(x, -h, 2, 2 * h, g); R(-w, -h - 1, 2 * w, 2, g); R(-w, h - 1, 2 * w, 2, '#fff0b4'); for (let i = 1; i < 6; i++) R(-w + i * 11, -h + 1, 1, 2 * h - 2, o); }
+    if (st === 1) { const g = '#a8722e', o = '#c8843a'; for (const x of [-w - 1, w - 1]) R(x, -h, 2, 2 * h, g); R(-w, -h - 1, 2 * w, 2, g); R(-w, h - 1, 2 * w, 2, '#d8a050'); for (let i = 1; i < 6; i++) R(-w + i * 11, -h + 1, 1, 2 * h - 2, o); }
   },
   // 王的戰利品：掛在牆上的木盾牌底板
   barrel(R) { for (let j = 0; j < 28; j++) { const q = 11 + (j > 5 && j < 23 ? 2 : j > 2 && j < 26 ? 1 : 0); R(-q, -28 + j, 2 * q, 1, LC.beam); R(-q, -28 + j, 2, 1, LC.beamH); R(q - 2, -28 + j, 2, 1, LC.beamL); } for (const y of [-23, -8]) { R(-13, y, 26, 2, LC.iron); R(-13, y, 26, 1, LC.ironH); } for (const x of [-5, 3]) R(x, -28, 1, 28, LC.beamL); R(-9, -30, 18, 3, '#241a12'); },
@@ -167,10 +169,17 @@ const HutArt = {
   },
   P: (X, Y) => { const o = roomOrg(Run.rooms[0]), P = CFG.VIEW.worldPx; return { x: o.x + HUT.o[0] + X / P, y: o.y + HUT.o[1] + Y / (P * CFG.VIEW.tilt) }; },   // 格 → 世界
   put(ctx, spr, X, Y) { const v = this.P(X, Y); ctx.save(); upright(ctx, v.x, v.y); blit(ctx, spr, v.x, v.y); ctx.restore(); },
-  // 地窖的木門：有新東西就從縫裡透光、飄火星
+  // 大門的光照到門前的地上，一格一格的光往門裡走（＝從這裡出去）
+  spill(ctx, S) {
+    const v = this.P(0, 0), P = CFG.VIEW.worldPx, c = S.grade ? '224,80,60' : '255,190,100'; ctx.save(); upright(ctx, v.x, v.y); ctx.globalCompositeOperation = 'lighter';
+    for (let j = 0; j < 84; j += 2) { const q = Math.round(42 + j * 0.3); ctx.fillStyle = `rgba(${c},${0.3 * (1 - j / 84) ** 1.4})`; ctx.fillRect(v.x - q / P, v.y + j / P, 2 * q / P, 2 / P); }
+    for (let i = 0; i < 3; i++) { const u = mod(W.t * 0.55 + i / 3, 1), y = Math.round(72 - u * 66), a = 0.75 * Math.sin(Math.PI * u); ctx.fillStyle = `rgba(${c},${a})`; for (let j = 0; j < 7; j++) for (const s of [-1, 1]) ctx.fillRect(v.x + (s < 0 ? -2 * j - 2 : 2 * j) / P, v.y + (y + j) / P, 2 / P, 3 / P); }
+    ctx.restore();
+  },
+  // 地窖的木門：有新東西就從縫裡透光、飄火星（比大門暗）
   hatch(ctx, S) {
-    const [X, Y] = hutCell('crypt'), v = this.P(X, Y), P = CFG.VIEW.worldPx; if (S.crypt) glow(ctx, v.x, v.y, WARM, S.crypt === 2 ? 110 : 80, 0.34 + 0.06 * Math.sin(W.t * 3)); this.put(ctx, hutSpr('crypt', S), X, Y); if (S.crypt !== 1) return;
-    ctx.save(); upright(ctx, v.x, v.y); for (let i = 0; i < 8; i++) { const k = mod(W.t * 0.45 + i / 8, 1); ctx.globalAlpha = 1 - k; ctx.fillStyle = i % 2 ? '#ffc764' : '#fff0b4'; ctx.fillRect(v.x + (hash2(i, 3, 1) - 0.5) * 72 / P, v.y + (hash2(i, 4, 1) - 0.5) * 30 / P - k * 34 / P, 2 / P, 2 / P); } ctx.restore();
+    const [X, Y] = hutCell('crypt'), v = this.P(X, Y), P = CFG.VIEW.worldPx; if (S.crypt) glow(ctx, v.x, v.y, WARM, S.crypt === 2 ? 110 : 52, S.crypt === 2 ? 0.34 : 0.14 + 0.04 * Math.sin(W.t * 3)); this.put(ctx, hutSpr('crypt', S), X, Y); if (S.crypt !== 1) return;
+    ctx.save(); upright(ctx, v.x, v.y); for (let i = 0; i < 5; i++) { const k = mod(W.t * 0.45 + i / 5, 1); ctx.globalAlpha = 0.8 * (1 - k); ctx.fillStyle = i % 2 ? '#ffc764' : '#fff0b4'; ctx.fillRect(v.x + (hash2(i, 3, 1) - 0.5) * 72 / P, v.y + (hash2(i, 4, 1) - 0.5) * 30 / P - k * 34 / P, 2 / P, 2 / P); } ctx.restore();
   },
   // 地面＋靠牆的東西（房間座標：外面已經移到這間）
   ground(ctx) {
@@ -181,7 +190,7 @@ const HutArt = {
     for (const [k, X, Y] of HUT_POWER) this.put(ctx, powerTrophy(k, powerLv(S.power.beat[k] || 0), !S.power.beat[k] ? 0 : S.power.pick === k ? 2 : 1), X, Y);   // 自己打倒過的王掛牆上（trophy_art.js），沒打過的只剩黑影；帶著的改掛大門上
     if (S.power.pick) this.put(ctx, powerTrophy(S.power.pick, powerLv(S.power.beat[S.power.pick]), 1, 1), 0, -88);
     if (S.st > 1) put('banner', 386, -22);
-    this.hatch(ctx, S);
+    this.spill(ctx, S); this.hatch(ctx, S);
     const hot = this.back ? Math.round(6 * Math.max(0, Math.sin(Math.PI * clamp((this.back.t - 0.8) / 1.2, 0, 1)))) : 0;   // 魂飄進來：火竄一下
     this.put(ctx, flameSprite(w, h + hot, animF(8, 8), FLAME.warm, 'warm'), hx, -3); for (const X of [-57, 57]) this.put(ctx, flameSprite(4, 12, animF(8, 8, X), FLAME.warm, 'warm'), X, -62);
     const cell = (i, c) => { const v = this.P(rx - HUT.shelf.n * 13 + (i % HUT.shelf.n) * 26, 0), y = v.y - (100 - Math.floor(i / HUT.shelf.n) * 29) / (P * CFG.VIEW.tilt), p = 2 / P; ctx.save(); upright(ctx, v.x, y); ctx.fillStyle = c; ctx.fillRect(v.x, y, 26 / P, p); ctx.fillRect(v.x, y + 23 / P, 26 / P, p); ctx.fillRect(v.x, y, p, 25 / P); ctx.fillRect(v.x + 24 / P, y, p, 25 / P); ctx.restore(); };
@@ -202,7 +211,7 @@ const HutArt = {
   },
   // 暗和光：整片蓋一層暗，有火的地方挖亮（四分之一大小的圖放大，邊緣本來就要糊）
   lights(S) {
-    const me = playerBySlot(Net.mySlot), [hx] = hutCell('hp'), [mx, my] = hutCell('mirror'), L = [[...hutCell('crypt'), S.crypt ? 130 : 70, S.crypt ? 0.8 : 0.35], [hx, 10, [130, 190, 250, 330][S.fire], 0.95], [-97, -60, 120, 0.8], [97, -60, 120, 0.8], [0, 20, 130, 0.75], [mx + 20, my - 10, 90 + S.lv * 9, 0.5 + S.lv * 0.04]];
+    const me = playerBySlot(Net.mySlot), [hx] = hutCell('hp'), [mx, my] = hutCell('mirror'), L = [[...hutCell('crypt'), S.crypt === 2 ? 130 : S.crypt ? 80 : 70, S.crypt === 2 ? 0.8 : S.crypt ? 0.5 : 0.35], [hx, 10, [130, 190, 250, 330][S.fire], 0.95], [-97, -60, 120, 0.8], [97, -60, 120, 0.8], [0, -20, 150, 1], [0, 30, 130, 0.9], [mx + 20, my - 10, 90 + S.lv * 9, 0.5 + S.lv * 0.04]];
     for (const p of W.players) if (!p.gone) { const o = roomOrg(Run.rooms[0]), [X, Y] = hutXY(p.x - o.x, p.y - o.y); L.push([X, Y, 90, p === me ? 0.45 : 0.35]); }
     for (const d of hutDecor()) { const [X, Y] = hutXY(d.x, d.y); if (d.k === 'lamp') L.push([X, Y - 4, 150, 0.8]); if (d.k === 'stand') L.push([X, Y, 110, 0.6]); }
     if (S.st > 0) L.push([-392, 60, 110, 0.6], [-190, 230, 120, 0.35]); if (S.st > 1) L.push([252, -30, 170, 0.6], [-346, -20, 120, 0.6], [0, 150, 330, 0.5]);
@@ -219,7 +228,7 @@ const HutArt = {
   glow(ctx, S) {
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; const fl = 0.03 * Math.sin(W.t * 7), [hx] = hutCell('hp');
     const gl = (X, Y, c, r, a) => { const v = this.P(X, Y), z = ctx.createRadialGradient(v.x, v.y, 0, v.x, v.y, r * 2), k = n => c + Math.round(255 * n).toString(16).padStart(2, '0'); z.addColorStop(0, k(a)); z.addColorStop(0.4, k(a * 0.4)); z.addColorStop(1, k(0)); ctx.fillStyle = z; ctx.fillRect(v.x - r * 2, v.y - r * 2, r * 4, r * 4); };
-    gl(hx, 0, '#f08a34', [90, 130, 170, 220][S.fire], 0.2 + fl + S.fire * 0.03); for (const X of [-57, 57]) gl(X, -60, '#f08a34', 70, 0.22 + fl); if (S.grade) gl(0, -34, '#d0342c', 60 + S.grade * 14, 0.1 + S.grade * 0.05); if (S.st > 1) gl(0, 120, '#a86a34', 420, 0.06);
+    gl(hx, 0, '#f08a34', [90, 130, 170, 220][S.fire], 0.2 + fl + S.fire * 0.03); for (const X of [-57, 57]) gl(X, -60, '#f08a34', 70, 0.22 + fl); gl(0, -30, S.grade ? '#d0342c' : '#f0a040', 66 + S.grade * 12, 0.2 + S.grade * 0.03 + fl); if (S.st > 1) gl(0, 120, '#a86a34', 420, 0.06);
     for (const d of hutDecor()) { const [X, Y] = hutXY(d.x, d.y); if (d.k === 'lamp') gl(X + 10, Y - 40, WARM, 90, 0.22); if (d.k === 'stand') gl(X, Y - 40, WARM, 44, 0.13); }
     ctx.restore();
   },

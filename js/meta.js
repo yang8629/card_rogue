@@ -15,7 +15,7 @@ const CHAR_META = {
   medic: { start: ['loadstaff', 'ward'] },
   digger: { start: ['pitdig', 'stomp'] },
 };
-const lvOf = xp => Math.min(META.maxLv, 1 + Math.floor((xp || 0) / META.xp));
+const lvOf = xp => 1 + META.xp.filter(v => (xp || 0) >= v).length;
 const int = (v, a, b) => (Number.isFinite(+v) ? clamp(Math.floor(+v), a, b) : a);
 const gotAt = (m, k) => m.lv >= META.at[k] || (META.was[k] > 0 && m.old >= META.was[k]);   // 這一級的好處有沒有（重排以前就練到的照舊有）
 // 別台電腦送來的、存檔算出來的都過這裡：超過上限的夾回來、不認得的丟掉、等級不夠的拿掉
@@ -64,4 +64,5 @@ const REROLL = {
 const canReroll = (slot, o) => !!o && !o.altar && !!REROLL[o.k] && metaOf(slot).rr > 0;
 // 打完一間拿多少魂（每人一份，魂和那個角色的經驗都加這麼多）
 const soulsFor = room => { const v = ROOM_KINDS[room.kind].boss ? META.soul.boss[Run.floor] : META.soul[room.kind]; return v ? Math.round(v * (1 + META.soulGrade * (Run.grade || 0))) : 0; };
+const bossSouls = () => { if (!Run.train) { Run.souls += META.soul.in; emitFx({ k: 'souls', v: META.soul.in }); } };   // 走進王房
 const gainSouls = room => { const v = Run.train ? 0 : soulsFor(room); if (v) { Run.souls += v; if (ROOM_KINDS[room.kind].boss) { Run.beat.push(Run.boss); taskBoss(); } emitFx({ k: 'souls', v }); } };
