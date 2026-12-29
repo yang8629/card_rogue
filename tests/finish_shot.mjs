@@ -151,7 +151,7 @@ if (duoArg) {
     fs.writeFileSync(path.join(OUT, `fin_duo_${ch}.png`), Buffer.from(o.img.split(',')[1], 'base64')); const L = o.log; ok(`雙色 ${ch}：六種接法都有演`, /^R中$/.test(L.RB) && /^R中$/.test(L.RY) && L.BR === 'B' && L.BY === 'B' && L.YR === 'Y' && L.YB === 'Y', JSON.stringify(L)); await p.close();
   }
 }
-// 結算：真的打幾輪、倒下，看最強的一串、提示、複製（out/fin_result.png）
+// 結算：真的打幾輪、倒下，看最強的收尾（out/fin_result.png）
 if (want.includes('result')) {
   await open('blade'); const o = await p.evaluate(async () => {
     const run = window.frame; window.frame = () => {}; let T = App.last; performance.now = () => T; const me = playerBySlot(1), step = () => { T += 1000 / 60; pump(T, true); }, r = Run.rooms.find(q => q.kind === 'fight'); enterRoom(me, r.id, null); for (let i = 0; i < 200; i++) step(); terrain().obs[r.id] = []; W.pending = []; W.stepOn = true; W.stepT = -1e9;
@@ -160,8 +160,8 @@ if (want.includes('result')) {
     const best = JSON.parse(JSON.stringify(W.stats[1].best)); e.stun = 0; me.inv = me.dInv = 0; for (let i = 0; i < 600 && W.mode === 'fight'; i++) { me.inv = me.dInv = 0; hurtPlayer(me, 50, e); step(); } for (let i = 0; i < 300; i++) step();
     return { best, mode: W.mode, screen: App.screen };
   }); await wait(300); await p.screenshot({ path: path.join(OUT, 'fin_result.png') });
-  const T = (await text('#resTable .rb')).join('｜'), tip = (await text('#resTip')).join(); ok('結算：最強的一串是真的打出來的那次', o.best && T.includes(String(Math.round(o.best.v))) && o.best.duo === 'R' && T.includes('再砸'), `${T} ${JSON.stringify(o)}`);
-  ok('結算：倒下寫一句提示', /3 張紅牌沒排在一起/.test(tip), tip); await p.evaluate(() => { window.__c = ''; navigator.clipboard.writeText = t => { window.__c = t; return Promise.resolve(); }; }); await p.click('#resTable .copy'); await wait(50); const c = await p.evaluate(() => window.__c); ok('結算：複製得到牌序', /撥刀 → /.test(c) || c.includes(' → '), c); await p.close();
+  const T = (await text('#resTable .ln')).join('｜'); ok('結算：最強的收尾是真的打出來的那次，沒有牌序、複製、提示', o.best && o.best.v > 0 && new RegExp(`最強的收尾\\s*\\S+ ${Math.round(o.best.v)}(｜|$)`).test(T) && await p.evaluate(() => !document.querySelector('#resTable .copy, #resTable .rb, #resTip')), `${T} ${JSON.stringify(o)}`);
+  await p.close();
 }
 // 每個收尾、連放、新牌各拍幾格，拼成一張長條：out/fin_fx_<角色>_<哪種>.png（只給人看，跑 finish_shot.mjs fx 或 fx=blade,great）
 const fxArg = want.find(w => w.startsWith('fx'));

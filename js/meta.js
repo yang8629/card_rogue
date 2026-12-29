@@ -57,7 +57,7 @@ function metaStart(slot) {
 // 重抽這次的三選一（招式、強化、遺物；開局選第一張也行）；右鍵升級不行。盡量不出剛剛那幾個
 const REROLL = {
   card(slot, o) { const was = new Set(o.list.map(c => c.id)), N = Array.from({ length: 8 }, () => (o.first ? firstCards(slot, o.list.length > 3) : cardChoices(slot, o.list.length, true))), same = L => L.filter(c => was.has(c.id)).length; return N.reduce((a, b) => (same(b) < same(a) ? b : a)); },
-  boost(slot, o) { const was = o.list.map(c => c.id), L = shuffle(boostPool(slot)); return [...L.filter(id => !was.includes(id)), ...L.filter(id => was.includes(id))].slice(0, o.list.length).map(id => makeBoost(id, 1)); },
+  boost: (slot, o) => boostChoices(slot, o.list.filter(c => !BOOSTS[c.id].lock).length, o.list.map(c => c.id)),
   relic(slot, o) { const L = relicChoices(slot, o.boss), N = [...L.filter(id => !o.list.includes(id)), ...L.filter(id => o.list.includes(id))]; return oneKing(N).slice(0, o.list.length); },
 };
 const canReroll = (slot, o) => !!o && !o.altar && !!REROLL[o.k] && metaOf(slot).rr > 0;

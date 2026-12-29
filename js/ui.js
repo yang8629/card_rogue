@@ -229,11 +229,10 @@ const UI = {
         ${s.downBy ? `<div class="ln"><span>打倒你的</span><b>${foeName(s.downBy)}</b></div>` : ''}
         <div class="ln"><span>${W.players.length > 3 ? '上給怪' : '給怪上的狀態'}</span><b>${tags || '—'}</b></div>
         ${t.str ? `<div class="ln"><span>加的力量</span><b style="color:${STATUS_C.str}">${t.str}</b></div>` : ''}
-        ${ResUI.best(p, s)}
+        ${s.best ? `<div class="ln"><span>最強的收尾</span><b>${s.best.tri ? triWord(s.best.c, p.char) : finName(s.best.c, p.char)} ${s.best.pois ? '毒 +' : ''}${Math.round(s.best.v)}</b></div>` : ''}
         <div class="ln dk"><span>牌組</span><b>${D.length} 招</b></div>
         <div class="arts">${D.map(c => { const f = finColOf(c); return `<img src="${cardArtURL(c)}"${f ? ` style="--fc:${f.col}"` : ''} title="${esc(cardName(c))}">`; }).join('')}</div></div>`;
     }).join('');
-    const tip = r.win ? '' : ResUI.tip(Net.mySlot); $('resTip').innerHTML = tip ? `<i>下次試試</i>${tip}` : ''; $('resTip').style.display = tip ? '' : 'none';
     MetaUI.result();
     $('resNote').style.display = W.players.length > 1 ? '' : 'none';   // 一個人沒有那一行數字
     $('again').style.display = Net.isClient() ? 'none' : '';
@@ -259,7 +258,6 @@ const UI = {
       const w = e.target.closest('[data-way]'); if (w) { const [k, on] = w.dataset.way.split(','); return HutUI.alt(k, +on); }
       const c = e.target.closest('[data-char]'); if (c) HutUI.look(c.dataset.char);
     };
-    $('resTable').onclick = e => ResUI.click(e);
     $('again').onclick = () => App.toHut();
     $('resMenu').onclick = () => { Net.leave(); this.menu(); };
     Net.onStatus = s => { $('netStatus').textContent = s; if (App.screen === 'menu') $('menuMsg').textContent = s; HutUI.bar(); };
@@ -280,3 +278,8 @@ const UI = {
     });
   },
 };
+// 複製文字；瀏覽器不給用剪貼簿時退回舊的方法
+function copyText(t, done) {
+  const old = () => { const q = document.createElement('textarea'); q.value = t; document.body.appendChild(q); q.select(); try { document.execCommand('copy'); } catch (err) {} q.remove(); done(); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, old); else old();
+}

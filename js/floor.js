@@ -297,8 +297,14 @@ function firstCards(slot, four) {
 const addFirstOffer = (slot, four) => Run.offers[slot].push({ k: 'card', first: 1, list: firstCards(slot, four) });
 // 強化三選一：名稱不重複、1 級
 const boostPool = slot => Object.keys(BOOSTS).filter(id => !BOOSTS[id].lock || opened(slot, id));   // 地窖掀開的才抽得到（cellar.js）
-const boostChoices = (slot, n) => shuffle(boostPool(slot)).slice(0, n).map(id => makeBoost(id, 1));
+// 強化三選一：原本的 8 種抽 n 張（新的不擠掉它們），掀開過新強化的人最後多一格，只從掀開的抽。was：重抽時盡量不出剛剛那幾個
+function boostChoices(slot, n, was = []) {
+  const old = L => { const S = shuffle(L); return [...S.filter(id => !was.includes(id)), ...S.filter(id => was.includes(id))]; }, P = boostPool(slot);
+  return [...old(P.filter(id => !BOOSTS[id].lock)).slice(0, n), ...old(P.filter(id => BOOSTS[id].lock)).slice(0, 1)].map(id => makeBoost(id, 1));
+}
 const addBoostOffer = slot => Run.offers[slot].push({ k: 'boost', list: boostChoices(slot, pickN(slot, RN.boost.offer)) });
+// 商店的強化：全部一起抽，新的最多 1 件
+function boostGoods(slot, n) { let k = 0; return shuffle(boostPool(slot)).filter(id => !BOOSTS[id].lock || k++ < 1).slice(0, n).map(id => makeBoost(id, 1)); }
 // ---------- 經驗（房主）：全隊一條；升級每人排一個三選一（打架中排著，房間打完才跳出來選） ----------
 //   隊友的經驗條靠快照（net.js 的 xp），升級才整包廣播
 const xpNeed = lv => RN.xp.base + RN.xp.grow * lv;   // 從 lv 升到 lv+1 要多少
@@ -326,7 +332,7 @@ function makeShop() {
   const cards = {}, goods = {}, wares = [], B = RN.boost;
   for (const s of Run.order) {
     cards[s] = cardChoices(s, B.shopMoves).map(c => ({ k: 'card', c, cost: B.price.move }));
-    goods[s] = boostChoices(s, B.shopBoosts).map(c => ({ k: 'boost', c, cost: B.price.boost }));
+    goods[s] = boostGoods(s, B.shopBoosts).map(c => ({ k: 'boost', c, cost: B.price.boost }));
   }
   for (let i = 0; i < RN.shopPotions; i++) wares.push({ k: 'potion', cost: RN.price.potion });
   for (const id of shuffle(RELIC_IDS.filter(id => relicFits(id))).slice(0, RN.shopRelics)) wares.push({ k: 'relic', id, cost: RN.price.relic });

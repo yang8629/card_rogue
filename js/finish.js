@@ -392,31 +392,29 @@ function duoDef(p, key) {
   const ch = cardOwner(p), tox = FIN_KIT[ch] && FIN_KIT[ch].R.tox, v = H ? (tox ? H.pois : H.most) * K.part : 0;
   return { duo: 'R', dz: CFG.DAZE.duo, shape: 'ring', arc: RING, range: K.r, dmg: tox ? 0 : Math.round(v), poison: tox ? Math.round(v) : 0, heavy: 1, noStr: 1, hitAt: 0, dur: 0, cancel: 0, kb: 0, hitStop: byLen(finFeel(ch, 'R').stop, s.n) * K.feel, len: s.n, tr: [], fx: [], parts: [] };
 }
-// 房主：這一次收尾是哪色、打最痛那隻多少（只留最近幾次）；all／tox 全部打了多少、幾層毒（連多的那一記，結算用），on 真的放出來了，duo 真的帶了哪一色
+// 房主：這一次收尾是哪色、打最痛那隻多少（只留最近幾次）；all／tox 全部打了多少、幾層毒（連多的那一記，結算用），on 真的放出來了
 function finNote(p, id) {
-  const L = p.finH = p.finH || {}, H = L[id] = L[id] || { c: '', most: 0, pois: 0, all: 0, tox: 0, on: 0, duo: '' };
+  const L = p.finH = p.finH || {}, H = L[id] = L[id] || { c: '', most: 0, pois: 0, all: 0, tox: 0, on: 0 };
   for (const i of Object.keys(L)) if (+i < +id - 12) delete L[i];
   return H;
 }
 function duoNote(p, key, def, v = 0, k = 0) {
   const m = FIN_KEY.exec(key.replace(FIN_JOIN, '$1')) || DUO_KEY.exec(key); if (!m) return;
-  const H = finNote(p, m[2]); H.all += v; H.tox += k; if (FIN_JOIN.test(key) || DUO_KEY.test(key)) H.join = 1; if (def.three) H.tri = 1;
+  const H = finNote(p, m[2]); H.all += v; H.tox += k; if (def.three) H.tri = 1;
   if (def.fin) { H.c = def.fin; H.on = 1; H.most = Math.max(H.most, v); H.pois = Math.max(H.pois, k); }
-  if (v || k) finBest(p, +m[1], H);
+  if (v || k) finBest(p, H);
 }
-// 房主：這局最強的一串（結算畫面 result_ui.js 讀）：有打出傷害的比傷害，整局都沒有才比毒幾層
-function finBest(p, u, H) {
-  const st = W.stats[p.slot], s = st && !Run.train && finSpot(p.slot, u); if (!s) return;
+// 房主：這局最強的收尾 W.stats[座位].best = { c 顏色, v 這一次總共打了多少（連多的那一下）, tri 1＝三色大招, pois 1＝v 是毒幾層 }，結束時跟著 stats 送給隊友；有打出傷害的比傷害，整局都沒有才比毒幾層
+function finBest(p, H) {
+  const st = Run.train ? null : W.stats[p.slot]; if (!st) return;
   const pois = H.all > 0 ? 0 : 1, v = pois ? H.tox : H.all, B = st.best; if (B && (B.pois === pois ? v <= B.v : pois)) return;
-  const G = finGroups(Run.rows[p.slot].left), of = r => r.us.map(q => G.find(g => g.m && g.m.u === q)).filter(Boolean).map(g => [g.m.id, g.b.slice(0, CFG.BOOST.eat).map(b => [b.id, b.lv])]), P = H.join && duoOf(u, deckOf(p.slot), s.run.R);
-  st.best = { c: H.c, v, n: s.n, L: of(s.run), pre: ((H.tri && triOf(u, deckOf(p.slot), s.run.R)) || (P ? [P] : [])).map(r => ({ c: r.c, L: of(r) })), tri: H.tri || 0, duo: H.duo, pois };   // pre 一起算進去的前一串（三色大招＝前兩串），照順序
+  st.best = { c: H.c, v, tri: H.tri || 0, pois };
 }
 // 房主：有人放了收尾，帶合葬的隊友記下這個顏色（他自己的電腦靠 mate 事件）
 function finMates(p, c) { for (const q of W.players) if (q !== p && !q.gone && !q.down && q.room === p.room && hasRelic(q.slot, 'joint')) { q.mate = { c }; q.mateC = { c, t: CFG.FINISH.mate }; emitFx({ k: 'mate', s: q.slot, c, by: p.slot }); } }
 // 房主：前一個收尾真的放過、顏色不同才算；前黃在這裡拉
 function duoApply(p, m) {
   const x = DUO_KEY.exec(String(m.key)), s = x && finSpot(p.slot, +x[1]), H = x && +x[3] < +x[2] && duoFrom(p, x); if (!s || !(s.last || s.run.R.includes('q')) || !H || !H.on || H.c === s.run.c) return;
-  if (m.go) finNote(p, x[2]).duo = H.c;
   const st = W.stats[p.slot], F = st && (st.fin = st.fin || { n: 0 }); if (F) { const D = F.duos = F.duos || {}, q = D[H.c + s.run.c] = D[H.c + s.run.c] || [0, 0]; q[0]++; if (m.go) q[1]++; }   // [帶前一色的收尾幾次, 其中真的有動作的]
   const at = { x: +m.x || 0, y: +m.y || 0 }; if (H.c !== 'Y' || !m.go || dist(at, p) > 900) return;
   for (const q of duoPull(p, at, m.e, e => e)) q.e.pull = { x: q.x, y: q.y, t: CFG.FINISH.duo.t };

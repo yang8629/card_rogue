@@ -90,7 +90,7 @@ const page = raw => { const G = loadGame(), box = G.box = raw ? { [KEY]: J(raw) 
   const m = T.foe(700, 500, 'mite', { hp: 1, maxhp: 100 }), h = q.hp; T.G.vm('crownStep')(); ok('王冠：小怪不算', q.hp === h && m);
 }
 {
-  const T = arena(['blade']); T.G.vm('gainRelic')(1, 'eye'); T.Run.offers[1] = []; T.G.vm('addCardOffer')(1); T.G.vm('addBoostOffer')(1); T.G.vm('addRelicOffer')(1, 3, 1); ok('獨眼骷髏：招式、強化、遺物都四選一，不重複', T.Run.offers[1].every(o => o.list.length === 4 && new Set(o.list.map(x => x.id || x)).size === 4), T.Run.offers[1].map(o => o.list.length).join());
+  const T = arena(['blade'], 5, { open: ['exec'] }); T.G.vm('gainRelic')(1, 'eye'); T.Run.offers[1] = []; T.G.vm('addCardOffer')(1); T.G.vm('addBoostOffer')(1); T.G.vm('addRelicOffer')(1, 3, 1); ok('獨眼骷髏：招式、強化、遺物都多一個（強化原本 3＋新的 1＋1），不重複', T.Run.offers[1].every(o => o.list.length === (o.k === 'boost' ? 5 : 4) && new Set(o.list.map(x => x.id || x)).size === o.list.length), T.Run.offers[1].map(o => o.list.length).join());
 }
 {
   const T = arena(['blade']); T.G.vm('gainRelic')(1, 'bell'); const die = () => { T.p.inv = 0; T.p.dInv = 0; T.G.vm('hurtPlayer')(T.p, 9999, null); }; die(); const a = !T.p.down && T.p.hp === 1 && T.p.inv === 2; die(); const b = T.p.down; T.p.down = false; T.p.hp = 50; T.Run.floor = 1; die();
@@ -110,6 +110,14 @@ const page = raw => { const G = loadGame(), box = G.box = raw ? { [KEY]: J(raw) 
   { const T = mk('blade', 'flow', 1, 1); T.p.cd = 0; T.G.vm('startRmb')(T.p, 0, 0); ok('順手（右鍵）：按右鍵後下一招快', near(T.p.flow, 0.2)); }
   { const T = mk('alch', 'exec', 1, 1), pop = hp => { const e = T.foe(660, 500, 'mite', { hp, maxhp: 10000, poison: 8 }); T.p.x = 640; const h = e.hp; T.G.vm('applyAct')(T.p, { k: 'detonate', key: 'rmb' }); e.dead = true; T.W.enemies = []; return h - e.hp; }; const a = pop(5000), b = pop(2000); ok('補刀：祕術師引爆也算', near(b / a, 1.4, 0.02), `${a} ${b}`); }
   { const T = mk('digger', 'drain', 1, 1); T.p.hp = 20; const e = T.foe(700, 500, 'mite', { hp: 5, maxhp: 99, slam: { t: 1, by: 1, src: 'r', bst: T.G.vm('boostsOf')(1, 'rmb'), dmg: 99, stun: 0 }, kx: 900 }); T.G.vm('slamCheck')(e, { x: 1 }, DT); ok('汲取：掘墓人拋去撞死的也算', near(T.p.hp, 22), T.p.hp); }
+}
+// 強化三選一：新的不擠掉原本的
+{
+  const NEW = G0.vm('taskIds')('boost'), offer = (open, rr) => { const T = arena(['blade', 'alch'], 10, {}), G = T.G; T.Run.meta[1].open = open; T.Run.meta[1].rr = 1; T.Run.offers[1] = []; G.vm('addBoostOffer')(1); const o = T.Run.offers[1][0], a = o.list.map(c => c.id); if (rr) G.vm('RUN_OPS').reroll(1, { n: 0 }); return [a, T.Run.offers[1][0].list.map(c => c.id)]; };
+  let ok0 = 1, ok1 = 1, ok2 = 1; const seen = new Set();
+  for (let i = 0; i < 25; i++) { const [a] = offer([]), [b, c] = offer(NEW, 1), [d] = offer(['drain']); if (a.length !== 3 || a.some(id => NEW.includes(id))) ok0 = 0; for (const L of [b, c]) { if (L.length !== 4 || L.slice(0, 3).some(id => NEW.includes(id)) || !NEW.includes(L[3])) ok1 = 0; seen.add(L[3]); } if (b[3] === c[3] || b.slice(0, 3).some(id => c.slice(0, 3).includes(id))) ok1 = 0; if (d.length !== 4 || d[3] !== 'drain') ok2 = 0; }
+  ok('強化三選一：沒掀開過新的照舊 3 張、都是原本的', ok0); ok('掀開過新強化：原本的 3 張＋最後一格新的，四種都抽得到；重抽照同規則、換掉剛剛那張', ok1 && seen.size === 4, [...seen].join()); ok('只掀開一種：第 4 格就是那種', ok2);
+  const T = arena(['blade'], 5, { open: NEW }); let most = 0, none = 0; for (let i = 0; i < 200; i++) { const n = T.G.vm('boostGoods')(1, 3).filter(c => NEW.includes(c.id)).length; most = Math.max(most, n); if (!n) none++; } ok('商店：強化最多 1 件新的', most === 1 && none > 20 && none < 90, `${most} ${none}`);
 }
 // ---------- 6. 賭桌、祭壇 ----------
 // 把這間改成賭桌／祭壇，全部人站進來

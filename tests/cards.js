@@ -1105,11 +1105,11 @@ const UP_TESTS = {
       const t = mk('alch', 'bigvial fog primer signal'); ok('雙色：祕術師的毒也是兩串加起來', t.d(3, '2-1').poison === 16 && t.d(3, 2).poison === 6, `${t.d(3, '2-1').poison} ${t.d(3, 2).poison}`); }
     { const s = duo('blade', 'zap upper dagger swat pounce', { net: 1 }), l = duo('blade', 'zap upper dagger swat pounce'), d = v => v.hits.filter(h => h.key.startsWith(v.act[1].key)).map(h => Math.round(h.d)).join(); ok('雙色：代號帶前一串，隊友放的算出一樣的傷害', /^f\d+@\d+-\d+/.test(s.act[1].key) && d(s) && d(s) === d(l), `${s.act[1].key} ${d(s)} ${d(l)}`); }
     { const v = duo('blade', 'zap upper swat pounce'), h = v.hits.find(q => q.key[0] === 'd'), e = v.ev[0], back = v.pos[v.pos.length - 1], o = v.pos[v.act[1].i]; ok('雙色：竊影者紅接藍，砸完才跳回原位', Math.abs(v.pos[h.i][0] - o[0]) > 60 && Math.abs(back[0] - o[0]) < 25, [o[0], v.pos[h.i][0], back[0]].map(Math.round).join()); }
-    // 結算：這局最強的一串
+    // 結算：這局最強的收尾
     { const v = duo('blade', 'zap+again@1 upper swat pounce+quake@2', { net: 1 }), B = v.S.W.stats[2].best, sum = i => v.hits.filter(h => h.key.split(/[.~%#]/)[0] === v.act[i].key.split(/[.~%#]/)[0] || (i && h.key[0] === 'd')).reduce((a, h) => a + h.all.reduce((x, y) => x + y, 0), 0), w = Math.max(sum(0), sum(1)), k = sum(1) > sum(0);
-      ok('最強的一串：記最大的那次、連多的那一記，牌和強化照順序', B && near(B.v, w, 2) && B.c === (k ? 'B' : 'R') && B.duo === (k ? 'R' : '') && B.n === 2 && !B.pois && J(B.L) === (k ? '[["swat",[]],["pounce",[["quake",2]]]]' : '[["zap",[["again",1]]],["upper",[]]]'), `${J(B)} ${sum(0)} ${sum(1)}`);
-      const t = duo('alch', 'primer signal').S.W.stats[1].best, m = duo('alch', 'primer signal bigvial fog', { near: 55 }).S.W.stats[1].best; ok('最強的一串：祕術師只有疊毒就記幾層，有打出傷害的優先', t && t.pois === 1 && t.v > 0 && m && !m.pois && m.c === 'Y' && m.v > 0, `${J(t)} ${J(m)}`);
-      const S = arena(['blade']); ok('最強的一串：沒放過收尾就沒有', !S.W.stats[1].best); }
+      ok('最強的收尾：記最大的那次、連多的那一記（隊友的房主算）', B && near(B.v, w, 2) && B.c === (k ? 'B' : 'R') && !B.pois && !B.tri && J(Object.keys(B).sort()) === '["c","pois","tri","v"]', `${J(B)} ${sum(0)} ${sum(1)}`);
+      const t = duo('alch', 'primer signal').S.W.stats[1].best, m = duo('alch', 'primer signal bigvial fog', { near: 55 }).S.W.stats[1].best; ok('最強的收尾：祕術師只有疊毒就記幾層，有打出傷害的優先', t && t.pois === 1 && t.v > 0 && m && !m.pois && m.c === 'Y' && m.v > 0, `${J(t)} ${J(m)}`);
+      const S = arena(['blade']); ok('最強的收尾：沒放過收尾就沒有', !S.W.stats[1].best); }
     const n = v => v.ev.filter(e => e.k === 'finduo').map(e => e.c).join('');
     ok('雙色：中間夾基本牌、湊不成串的照樣算', n(duo('blade', 'zap upper dagger swat pounce')) === 'R' && n(duo('blade', 'zap upper toss swat pounce')) === 'R');
     ok('雙色：同色隔著湊不成的串不算；三串接著看前一串', n(duo('blade', 'zap upper toss storm flurry')) === '' && n(duo('blade', 'zap upper swat pounce toss whirl', { es: [[680, 500], [700, 560]] })) === 'RB'.slice(0, 2), n(duo('blade', 'zap upper swat pounce toss whirl', { es: [[680, 500], [700, 560]] })));
@@ -1123,7 +1123,7 @@ const UP_TESTS = {
     { const L = 'zap upper swat pounce toss whirl', v = duo('blade', L, { fins: 3, sec: 20 }), q = v.p.finS, h = v.hits.filter(h => h.key.startsWith((v.act[2] || {}).key)), sum = [1, 2, 3].reduce((a, i) => a + (q[i] || {}).sum, 0);
       ok('三色大招：第三個收尾＝三串加總的 80%', v.act.length === 3 && /-2-1$/.test(v.act[2].key) && h.length && Math.abs(h[0].d - sum * U.tri) < 2 && v.st.tris === 1 && v.st.tri > 0, `${v.act.map(x => x.key).join()} ${h.map(x => x.d)} 三串 ${sum | 0}`);
       { const n = []; const u = duo('blade', 'zap upper toss whirl swat pounce', { fins: 3, sec: 20, each: (S, p) => { if (p.finTri !== n[n.length - 1]) n.push(p.finTri); } }), E = u.ev.filter(e => e.k === 'fintri'), B = u.S.W.stats[1].best;
-        ok('三色大招：放完一個亮一顆，第三個要放時發一次事件（在前一色的動作前面），結算列出三串', n.filter(Boolean).join() === '1,2' && u.p.finTri === 0 && E.length === 1 && E[0].cs === 'RYB' && u.ev.indexOf(E[0]) < u.ev.findLastIndex(e => e.k === 'finduo') && B.tri === 1 && B.pre.map(r => r.c).join('') === 'RY', J([n, E.map(e => e.cs), B && B.pre.map(r => r.c)])); }
+        ok('三色大招：放完一個亮一顆，第三個要放時發一次事件（在前一色的動作前面），結算記成三色', n.filter(Boolean).join() === '1,2' && u.p.finTri === 0 && E.length === 1 && E[0].cs === 'RYB' && u.ev.indexOf(E[0]) < u.ev.findLastIndex(e => e.k === 'finduo') && B.tri === 1, J([n, E.map(e => e.cs), B])); }
       const w = duo('blade', L, { fins: 3, sec: 20, net: 1 }); ok('三色大招：隊友放的房主也算 80%', w.act.length === 3 && w.st.tris === 1 && Math.abs(w.st.tri - v.st.tri) < 2, `${w.st.tri} ${v.st.tri}`);
       const x = duo('blade', L, { fins: 3, sec: 20, each: (S, p) => { if (p.finH && p.finH[1]) p.finH[1].on = 0; } }); ok('三色大招：第一個收尾沒放過，房主只照雙色算', x.act.length === 3 && !x.st.tris, J(x.st.tris || 0)); }
     { const v = duo('blade', 'zap upper swat pounce toss whirl flurry storm', { fins: 8, sec: 40, laps: 2 }), t = v.act.map(x => (x.key.match(/-/g) || []).length).join(''); ok('三色大招：一輪一次，第四串照雙色；下一輪重新算', t === '01210121', t); }
