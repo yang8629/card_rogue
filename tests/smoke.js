@@ -94,7 +94,7 @@ for (let g = 0; g < N; g++) {
     { const M = MISS[p.char] = MISS[p.char] || [0, 0, 0, 0], k = W.t - (p.__finY == null ? -9 : p.__finY) < 1 ? 0 : 2; if (!d.fin) { M[k]++; if (!L.length) M[k + 1]++; } }   // 黃收尾後 1 秒內出的招打空幾成，跟平常比
     if (W.boss || !W.enemies.some(e => e.type === 'lich' && !e.dead)) return; const SK = `${p.char} 第 ${Run.floor + 1} 層`, A = SHOT[SK] = SHOT[SK] || [0, 0, 0, 0, 0, 0]; A[0]++; const lich = (p.__bot || {}).at === 'lich', h = L.some(e => e.type === 'lich'); if (lich) { A[4]++; if (L.length && !h) A[5]++; } if (!L.length) return; A[L.some(e => e.type === 'lich') ? 1 : L.some(e => e.type === 'bones') ? 2 : 3]++; };   // 打屍巫：每一箭打中誰
   // 場外成長：沒給＝什麼都沒有；--s2 沒給 --meta 時只有那個角色 4 級（只比開局）
-  const LK = G.vm('lockedRelics')(), META0 = { half: { hp: 2, dmg: 1, pot: 1, lv: 5, relics: ['quick', 'cloth', 'loop', 'both', 'joint'] }, max: { hp: 3, dmg: 3, pot: 1, lv: 9, relics: LK, relic: 'coffin' } }[args.meta] || (args.s2 ? { lv: 4 } : {});
+  const LK = G.vm('lockedRelics')(), META0 = { half: { hp: 2, dmg: 1, pot: 1, lv: 5, relics: ['quick', 'cloth', 'loop', 'both', 'joint'] }, max: { hp: 3, dmg: 3, pot: 1, lv: 9, old: 9, relics: LK, relic: 'coffin' } }[args.meta] || (args.s2 ? { lv: 4 } : {});
   if (args.lv) META0.lv = +args.lv;   // --lv=5：只改角色等級
   if (args.alt) META0.alt = Object.fromEntries((args.alt === true || args.alt === 'all' ? 'dash,trait,fin' : String(args.alt)).split(',').map(k => { if (!G.vm('ALT_KINDS').includes(k)) throw new Error(`--alt 只有 dash,trait,fin：${k}`); return [k, 1]; }));   // --alt=dash|trait|fin（可以逗號連）|all：用新打法（要 3／7／9 級，配 --meta=max）
   if (args.noult) G.vm('META').at.ult = 99;   // --noult：沒有專屬大招（跟有的比）

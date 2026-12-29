@@ -177,12 +177,18 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   const opp = { n: 's', s: 'n', w: 'e', e: 'w' }[d], ep = G.doorPos(G.Run.rooms[to], opp);
   const along = Math.abs((p.x - ep.x) * dx + (p.y - ep.y) * dy), side = Math.abs((p.x - ep.x) * dy + (p.y - ep.y) * dx);   // 通路進門的地方會往旁邊偏幾格（一格 20，量過最多 100）：看有沒有站在門線上，不看離門中間多遠
   ok('往門外一直走：走過走道就到隔壁、站在對面的門口；隊友還在原本那間', p.room === to && q.room === r0.id && !p.go && along < 30 && side <= 120, `${p.room}/${q.room} 離門線 ${Math.round(along)}、往旁邊 ${Math.round(side)}`);
-  // 門旁邊的牆走不出去
-  const S3 = start(['blade']), p3 = S3.W.players[0], r3 = cur(S3.G), d3 = S3.G.openDoors(r3)[0], dp3 = S3.G.doorPos(r3, d3), [ex, ey] = S3.G.vm('DIRS')[d3];
-  p3.x = dp3.x + ey * 420 - ex * 40; p3.y = dp3.y + ex * 420 - ey * 40;   // 門旁邊 420（最寬的通路也到不了）
-  for (let i = 0; i < 60; i++) S3.G.stepPlayer(p3, { mx: ex, my: ey, aim: 0, ax: 0, ay: 0 }, 1 / 60);
-  const o3 = S3.G.vm('roomOrg')(r3), A3 = S3.G.vm('A');
-  ok('門旁邊是牆：走不出房間', p3.x >= o3.x && p3.x <= o3.x + A3.w && p3.y >= o3.y && p3.y <= o3.y + A3.h, `${Math.round(p3.x - o3.x)},${Math.round(p3.y - o3.y)}`);
+  // 門旁邊的牆走不出去：從房間裡真的站得到的地方（離門最遠的那排、靠牆）往外頂 1 秒，不會穿牆、不會跳到別的地方；固定 30 個亂數種子，錯了印種子可以重現
+  { const R0 = Math.random, wrong = [];
+    for (let s = 1; s <= 30; s++) {
+      let k = s; Math.random = () => { k = (k + 0x6D2B79F5) >>> 0; let t = Math.imul(k ^ (k >>> 15), k | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+      const S3 = start(['blade']), { G: g } = S3, p3 = S3.W.players[0], r3 = cur(g), floor = g.vm('floorAt'), V = g.CHARS.blade.speed / 60;
+      for (const d3 of g.openDoors(r3)) {
+        const dp3 = g.doorPos(r3, d3), [ex, ey] = g.vm('DIRS')[d3], side = q => Math.abs((q.x - dp3.x) * ey) + Math.abs((q.y - dp3.y) * ex), out = q => q.x * ex + q.y * ey, L = g.vm('roomSpots')(r3).map(q => (Array.isArray(q) ? { x: q[0], y: q[1] } : q)), most = Math.max(...L.map(side)), at = L.filter(q => side(q) > most - 60).sort((m, n) => out(n) - out(m))[0];
+        Object.assign(p3, { x: at.x, y: at.y, kx: 0, ky: 0, act: null });
+        for (let i = 0; i < 60; i++) { const x = p3.x, y = p3.y; g.stepPlayer(p3, { mx: ex, my: ey, aim: 0, ax: 0, ay: 0 }, 1 / 60); const go = Math.hypot(p3.x - x, p3.y - y); if (go > V * 3 || !floor(p3.x, p3.y)) { wrong.push(`種子 ${s} 房型 ${r3.shape} 門 ${d3} 第 ${i} 步走了 ${Math.round(go)}`); break; } }
+      }
+    }
+    Math.random = R0; ok('門旁邊是牆：往牆上頂不會穿出去、不會跳走', !wrong.length, wrong.slice(0, 3).join('；')); }
   // 剛進來一秒內站在門口不算（新開一局：上面 1P 可能走進戰鬥房開打了，別的戰鬥房會進不去）
   const S2 = start(['blade', 'guard']), q2 = S2.W.players[1], calmRoom = goto(S2.G, 'chest');
   const d2 = S2.G.openDoors(calmRoom).find(x => S2.G.canEnter(S2.Run.rooms[calmRoom.doors[x]])), dp2 = S2.G.doorPos(calmRoom, d2);
