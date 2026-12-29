@@ -48,7 +48,8 @@ function heroBody(g, L, r, c, step, back, ck, char) {
   const q = new Pix(24, 44, 6), by = -6.5 - Math.abs(step) + Math.round(ck * 2), top = by - 15, body = tone(L.body), trim = tone(L.trim), who = L.weapon, leather = tone('#5a3c24'), gold = tone('#b8903c'), steel = tone(who === 'greatsword' ? '#5e5852' : '#8e8a86');
   for (const s of [-1, 1]) { const up = s * step > 0 ? 3 : 0, x = s * 4; q.limb([[x, by, 2.4], [x, -3 - up, 2.2]], trim); q.poly([[x - 2.6, -4 - up], [x + 2.4, -4 - up], [x + 3.6, -up], [x - 2.6, -up]], tone(who === 'shield' || who === 'greatsword' ? '#4c4744' : '#3c2a1c')); }
   const fold = (u, v, X) => (v > 0.35 && (Math.abs(X + 3.5) < 0.6 || Math.abs(X - 4.5) < 0.6) ? -0.26 : 0) + (v > 0.9 ? -0.2 : 0);
-  if (!back && ['dagger', 'greatsword'].includes(who)) q.poly([[-7, top + 2], [-4, top + 1], [-7, by + 3], [-11, by + 1]], tone(L.trim), { n: 0.2 });   // 披風後擺
+  if (!back && !L.t && ['dagger', 'greatsword'].includes(who)) q.poly([[-7, top + 2], [-4, top + 1], [-7, by + 3], [-11, by + 1]], tone(L.trim), { n: 0.2 });   // 披風後擺
+  if (L.t && LOOK_UP[who]) LOOK_UP[who].cape(q, L, top, by, step, back, c);
   q.poly([[-6.5, top], [6.5, top], [9.2, by + 1], [-9.2, by + 1]], body, { tex: fold });
   if (who === 'dagger') { q.limb([[-5, top + 3, 1], [6, by - 4, 1]], leather); }
   if (who === 'greatsword') { q.poly([[-3.4, top + 3], [3.4, top + 3], [4.2, by + 3], [-4.2, by + 3]], tone('#7a302a'), { tex: (u, v) => (v > 0.88 ? -0.3 : 0) }); if (!back) q.px(-1, top + 6, 1, 6, '#c8a878').px(-3, top + 8, 5, 1, '#c8a878'); }
@@ -65,11 +66,14 @@ function heroBody(g, L, r, c, step, back, ck, char) {
   else for (const s of [-1, 1]) q.ell(s * 7, top + 4.6, 2.4, 3.4, body, { n: 0.1 });
   // 玩家顏色：圍巾（3 階，尾巴垂在背後那邊）
   const sc = tone('#' + cMix(hexRGB(c), [30, 40, 60], 0.04).map(v => Math.round(v).toString(16).padStart(2, '0')).join('')); q.poly([[-8, top + 1], [-5, top + 1], [-6.5, top + 9], [-9.5, top + 8]], sc, { tex: () => 0.04 }); q.ell(0, top + 2, 8, 3.4, sc, { n: 0.05, tex: (u, v, X) => 0.2 + (mod(X + v * 2, 5) < 1 ? -0.3 : 0) });
+  if (L.t && LOOK_UP[who]) LOOK_UP[who].body(q, L, top, by, step, back, c);
+  if (L.nd && LOOK_UP[who]) LOOK_UP[who].dash(q, top, by, back);
   q.to(g);
 }
 function heroHead(g, L, r, step, back, ck) {
   const q = new Pix(24, 48, 6), by = -6.5 - Math.abs(step) + Math.round(ck * 2), y = by - 20.5 + Math.round(ck), hat = tone(L.hat), skin = tone(L.skin), dark = '#1c1512', H = L.head, w = L.weapon;
   if (H !== 'hood') { q.ell(0, y, 6.4, 6.2, skin, { n: 0.04, tex: (u, v) => (v < -0.1 && H !== 'helm' ? -0.3 : 0.12 + 0.34 * v) }); if (!back) { q.px(1, y - 1, 2, 3, dark).px(5, y - 1, 1, 3, dark).px(1, y - 1, 1, 1, '#f3e6cc'); if (w === 'bow') q.poly([[-3, y + 3], [6, y + 2.5], [4, y + 6.5], [-2, y + 6.5]], tone('#5a3e28'), { sep: 0 }); } else q.ell(-0.5, y - 1, 6, 5.4, tone(w === 'flask' ? '#5a4634' : w === 'scepter' ? '#8a7a5c' : '#46301f'), { sep: 0 }); }
+  if (L.t && LOOK_UP[w]) LOOK_UP[w].under(q, L, y, back);
   if (H === 'hood') {
     q.poly([[-8, y + 5], [-8, y - 3], [-5.5, y - 8], [-1, y - 10.5], [4, y - 9], [7.5, y - 4], [8, y + 5], [4, y + 7], [-5, y + 7]], hat, { tex: (u, v, X, Y) => (Math.abs(X + 4.5 - v * 1.5) < 0.6 && v > 0.2 ? -0.25 : 0) + (v < 0.3 ? 0.12 : 0) });
     if (!back) { q.ell(2, y + 0.8, 5, 4.8, [dark, dark, dark, dark, dark].map(cHex), { sep: 0 }); q.shape(-4, y - 5, 8, y + 6, (X, Y) => { const d = ((X - 2) / 5.8) ** 2 + ((Y - y - 0.6) / 5.7) ** 2; return d < 1 && d > 0.76 && Y < y + 2 ? hat[Y < y - 2 ? 4 : 3] : 0; }, 0); q.px(1, y, 2, 2, '#e8dcc4').px(5, y, 2, 2, '#e8dcc4').px(2, y + 1, 1, 1, '#a89a84').px(6, y + 1, 1, 1, '#a89a84'); if (w === 'shovel') q.px(-1, y + 4, 7, 1, '#5a4634').px(0, y + 5, 5, 1, '#46301f'); }
@@ -78,16 +82,76 @@ function heroHead(g, L, r, step, back, ck) {
     q.ell(0, y - 0.5, 7.8, 8.2, hat, { n: 0.1, tex: (u, v) => (v > 0.62 ? -0.2 : 0) }); q.px(-1, y - 9, 2, 17, hat[1]).px(-1, y - 9, 1, 8, hat[3]);
     if (!back) { q.px(-1, y - 1, 9, 3, dark).px(-1, y - 2, 9, 1, hat[4]); q.px(3, y - 1, 1, 1, '#d8b070').px(6, y - 1, 1, 1, '#d8b070'); for (let i = 0; i < 3; i++) q.px(2 + i * 2, y + 4, 1, 2, dark); }
     q.px(-6, y + 1, 1, 1, hat[4]).px(-6, y + 5, 1, 1, hat[4]);
-    if (w === 'greatsword') q.limb([[0, y - 9, 1.2], [-4, y - 11.5, 1.8], [-9, y - 9, 1.2], [-10, y - 5, 0.6]], tone('#7a2a26')); else q.px(-1, y - 11, 2, 3, hat[3]).px(-1, y - 11, 1, 1, hat[4]);
+    if (w === 'greatsword' && !L.t) q.limb([[0, y - 9, 1.2], [-4, y - 11.5, 1.8], [-9, y - 9, 1.2], [-10, y - 5, 0.6]], tone('#7a2a26')); else if (!L.t || w !== 'greatsword') q.px(-1, y - 11, 2, 3, hat[3]).px(-1, y - 11, 1, 1, hat[4]);
   }
   if (H === 'hat') { q.poly([[-5.6, y - 3], [-3, y - 9.4], [2, y - 12.6], [6.5, y - 13.4], [4.5, y - 10.4], [5.8, y - 3]], hat, { tex: (u, v) => (Math.abs(v - 0.42) < 0.05 ? -0.3 : 0) }); q.px(-6, y - 6, 12, 2, '#6a4a2a').px(-6, y - 6, 12, 1, '#8a683c').px(1, y - 7, 3, 3, '#a8843c'); q.ell(0, y - 3, 11.4, 2.6, hat, { n: 0.08 }); }
   if (H === 'brim') { q.poly([[-6, y - 4], [-5.4, y - 10.5], [-1, y - 9.6], [5, y - 10.8], [6, y - 4]], hat, { tex: (u, v) => (v < 0.16 ? 0.12 : 0) }); q.px(-6, y - 6, 12, 2, '#2e1e14').px(-6, y - 6, 12, 1, '#46301f'); q.limb([[-6, y - 6, 1], [-9, y - 12, 0.6]], tone('#b8a888')); q.ell(0, y - 3.6, 12.6, 2.6, hat, { n: 0.1 }); }
   if (H === 'mitre') { q.poly([[-7.4, y - 2.4], [-7, y - 9], [0, y - 15.4], [7, y - 9], [7.4, y - 2.4]], hat, { tex: (u, v) => (Math.abs(u) > 0.8 ? -0.16 : 0) }); q.px(-7, y - 5, 14, 2, '#8a6a2c').px(-7, y - 5, 14, 1, '#d8ae4c'); q.px(0, y - 13, 1, 7, '#b8903c').px(-2, y - 11, 5, 1, '#b8903c'); }
+  if (L.t && LOOK_UP[w]) LOOK_UP[w].head(q, L, y, back);
   q.to(g);
 }
+// ---------- 5 級、10 級換的外觀（L.t＝1、2；L.nd＝用新衝刺）：輪廓要不一樣，走路大小也認得出來；圍巾留玩家顏色、越高級面積越大 ----------
+const LOOK_COL = {
+  blade: [null, { body: '#40364e', trim: '#2a2140', hat: '#352b44' }, { body: '#2a2240', trim: '#17122a', hat: '#231b38' }],
+  great: [null, { body: '#6a2a26', trim: '#4a1c1a', hat: '#6a6058' }, { body: '#33211f', trim: '#1c1110', hat: '#38343a' }],
+};
+const pTone = c => tone('#' + cMix(hexRGB(c), [30, 40, 60], 0.04).map(v => Math.round(v).toString(16).padStart(2, '0')).join(''));
+const VIO = '#9a6cf0', VIO_HI = '#d8c0ff', GOLD_T = '#c8963a', GOLD_HI = '#f0cc7a';
+const LOOK_UP = {
+  dagger: {
+    cape(q, L, top, by, step, back, c) {   // 5 級：到腳踝的長披風、紫邊；10 級：分三條的破披風，尾巴往後飄
+      const w = step * 1.2, C = tone(L.t > 1 ? '#352a5c' : '#2e2446');
+      if (L.t === 1) { q.poly([[-7, top + 1], [2, top + 1], [-3, by + 5], [-14 - w, by + 4]], C, { n: 0.16 }); q.limb([[-8, top + 4, 0.6], [-14 - w, by + 4, 0.6]], tone(VIO), { sep: 0 }).limb([[-14 - w, by + 4, 0.6], [-4, by + 5, 0.6]], tone(VIO), { sep: 0 }); }
+      else { for (const [x, y, k] of [[-20 - w, by - 3, 1], [-17 - w * 0.5, by + 3, 0.8], [-11, by + 6, 0.6]]) q.poly([[-7, top], [2, top + 2], [x + 5 * k, y - 1], [x, y], [x + 1, y - 4]], C, { n: 0.18 }); q.limb([[-9, top + 5, 0.5], [-20 - w, by - 3, 0.5]], tone(VIO), { sep: 0 }).limb([[-8, top + 9, 0.5], [-17 - w * 0.5, by + 3, 0.5]], tone(VIO), { sep: 0 }); }
+    },
+    body(q, L, top, by, step, back, c) {
+      if (L.t === 1) { if (!back) q.px(-6, by - 6, 1, 6, VIO).px(5, by - 6, 1, 6, VIO); return; }
+      const sc = pTone(c); q.limb([[-6, top + 2, 2.6], [-12, top + 3 + step, 2.2], [-18, top + 1 - step, 1.4], [-22, top + 3 + step, 0.6]], sc);   // 長圍巾往後飄（玩家顏色）
+      for (const d of [-1, 1]) q.poly([[d * 5, top + 2], [d * 12, top - 2], [d * 9.4, top + 6]], tone('#3a2f58'), { n: 0.06 });   // 尖的肩
+      if (!back) { q.px(-3, top + 8, 1, 2, VIO_HI).px(-2, top + 10, 1, 1, VIO_HI).px(-1, top + 11, 1, 2, VIO).px(0, top + 13, 1, 1, VIO); }   // 胸口一道電紋
+    },
+    under(q, L, y, back) { if (L.t === 1) q.limb([[-3, y - 8, 3], [-10, y - 7, 2], [-14, y - 2, 0.8]], tone(L.hat)); else { q.poly([[-7, y + 1], [-18, y - 9], [-4, y - 8]], tone(L.hat)).poly([[-5, y - 7], [-10, y - 17], [6, y - 7]], tone(L.hat)); q.limb([[-8, y - 2, 0.5], [-17, y - 9, 0.5]], tone(VIO), { sep: 0 }); } },   // 5 級：帽尖往後垂；10 級：兩個帽尖往後掃
+    head(q, L, y, back) {
+      if (back) return; q.shape(-5, y - 6, 9, y + 7, (X, Y) => { const d = ((X - 2) / 6.1) ** 2 + ((Y - y - 0.6) / 6) ** 2; return d < 1.02 && d > 0.74 && Y < y + 4 ? cHex(Y < y - 2 ? VIO_HI : VIO) : 0; }, 0);
+      if (L.t === 1) q.px(1, y, 2, 2, VIO_HI).px(5, y, 2, 2, VIO_HI);
+      else { const B = tone('#d8ccb4'); q.poly([[-2, y - 3], [6.5, y - 3], [7, y + 1], [5, y + 4], [2.6, y + 6], [-1, y + 4]], B, { n: 0.05 }); q.px(0, y - 1, 3, 2, '#1a1026').px(4, y - 1, 3, 2, '#1a1026').px(1, y - 1, 2, 1, VIO).px(5, y - 1, 2, 1, VIO).px(3, y + 2, 1, 2, '#5a4c44'); }   // 骨面具
+    },
+    dash(q, top, by, back) { for (const [x, y, h] of [[-9, 0, 4], [-7, -2, 5], [6, 0, 4], [8, 1, 3], [-2, 2, 3]]) q.px(x, y - h, 2, h, '#4a3478').px(x, y - h, 1, 1, VIO); },   // 新衝刺：腳邊一圈影子的火
+  },
+  greatsword: {
+    cape(q, L, top, by, step, back, c) {
+      const w = step * 1.2; if (L.t === 1) { q.poly([[-8, top + 1], [3, top + 1], [-2, by + 5], [-15 - w, by + 4]], tone('#7a2622'), { n: 0.14 }); q.limb([[-15 - w, by + 4, 0.8], [-3, by + 5, 0.8]], tone(GOLD_T), { sep: 0 }); return; }
+      const sc = pTone(c), C = tone('#2a1a1a'); for (const [x, y] of [[-21 - w, by + 1], [-16 - w, by + 5], [-10, by + 6]]) q.poly([[-9, top], [3, top + 1], [x + 7, y - 1], [x, y], [x + 1, y - 6]], C, { n: 0.16 }); q.limb([[-9, top + 2, 0.9], [-21 - w, by + 1, 0.9]], sc, { sep: 0 });
+    },
+    body(q, L, top, by, step, back, c) {
+      const S = tone(L.t > 1 ? '#47424a' : '#8e8478'), T = tone(L.t > 1 ? '#b8ac98' : GOLD_T), z = L.t > 1 ? 1 : 0;
+      if (L.t > 1) { const sc = pTone(c); q.poly([[-3.6, top + 6], [3.6, top + 6], [4.6, by + 4], [0, by + 6], [-4.6, by + 4]], sc, { tex: (u, v) => (v > 0.9 ? -0.3 : 0) }); if (!back) q.px(-1, top + 9, 2, 5, '#f3e6cc').px(-2, top + 10, 4, 1, '#f3e6cc'); }   // 前襟換成玩家顏色
+      else if (!back) q.px(-4, by - 1, 8, 1, GOLD_T).px(-1, top + 6, 1, 6, GOLD_HI).px(-3, top + 8, 5, 1, GOLD_HI);
+      for (const d of [-1, 1]) { q.ell(d * (8.6 + z), top + 3, 4.6 + z * 0.8, 4 + z * 0.4, S, { n: 0.07 }); q.limb([[d * (5 + z), top + 6, 0.7], [d * (12.6 + z * 1.6), top + 5, 0.7]], T, { sep: 0 }); if (z) q.poly([[d * 7, top], [d * 13, top - 7], [d * 13, top + 1]], T, { n: 0.04 }); }   // 大肩甲；10 級長骨刺
+      const sk = pTone(c); q.ell(0, top + 2.4, 7.6 + z * 0.6, 3.8, sk, { n: 0.05, tex: (u, v, X) => 0.2 + (mod(X + v * 2, 5) < 1 ? -0.3 : 0) }); if (!z) q.poly([[-8, top + 3], [-4.6, top + 3], [-6, by + 1], [-10, by]], sk, { tex: () => 0.04 });   // 圍巾蓋在肩甲上面：隊友的顏色不能變少
+    },
+    under(q, L, y, back) {
+      if (L.t === 1) { q.limb([[2, y - 9, 1.6], [-2, y - 14, 3], [-9, y - 13, 3], [-14, y - 6, 2], [-14, y + 1, 1]], tone('#b03a2e')); }   // 大盔纓
+      else { for (const [a, d] of [[-1, 1], [1, 1]]) q.limb([[a * 6, y - 5, 2.4], [a * 11.5, y - 8, 2], [a * 13, y - 13, 1.5], [a * 10.5, y - 18, 0.6]], tone('#c8bca4')); }   // 兩支骨角
+    },
+    head(q, L, y, back) {
+      if (L.t === 1) { q.px(-2, y - 9, 1, 8, GOLD_HI).px(-1, y - 9, 1, 8, GOLD_T); if (!back) q.px(-3, y - 3, 11, 1, GOLD_T).px(-3, y - 3, 11, 1, GOLD_HI); return; }
+      if (!back) { q.px(-1, y - 1, 9, 3, '#120c0e').px(2, y - 1, 2, 2, '#ff9a4a').px(6, y - 1, 2, 2, '#ff9a4a').px(2, y - 1, 1, 1, '#ffe0a0').px(6, y - 1, 1, 1, '#ffe0a0'); q.px(-3, y - 4, 11, 2, '#b8ac98').px(-3, y - 4, 11, 1, '#e4d8c0'); for (let i = 0; i < 4; i++) q.px(1 + i * 2, y + 4, 1, 3, '#c8bca4'); }
+      q.px(-1, y - 11, 2, 7, '#b8ac98').px(-1, y - 11, 1, 7, '#e4d8c0');
+    },
+    dash(q, top, by, back) { const S = tone('#a8a29a'); q.ell(9.5, top + 4, 5.4, 5, S, { n: 0.05 }); for (const [x, y, u, v] of [[12, top - 1, 17, top - 5], [14, top + 3, 21, top + 2], [12, top + 8, 18, top + 10]]) q.poly([[x - 1, y - 2], [x - 1, y + 2], [u, v]], tone('#e4d8c0'), { n: 0.02 }); },   // 新衝刺：前面那邊的肩甲長尖刺
+  },
+};
+// 武器也跟著換：10 級的刀；用新特色時刀上帶電／大劍的裂縫透火光（fr 第幾格）
+const LOOK_WPN = {
+  dagger(q, p, L, fr) { if (L.t > 1) { const s = tone('#cfc4e8'); q.shape(5, -8, 24 + p, 4, (X, Y) => { const u = (X - 5) / (18 + p), m = -u * u * 5, w = 2.8 * Math.sqrt(Math.max(0, 1 - u * u)); return Math.abs(Y - m) < w ? s[Y < m - 0.6 ? 4 : Y < m + 0.6 ? 3 : 1] : 0; }).px(4, -5, 2, 9, '#6a4ab0').px(4, -5, 1, 9, VIO); }
+    if (L.nt) for (const [x, y] of [[[8, -5], [10, -7], [12, -5], [14, -7], [16, -6], [18, -8]], [[9, 3], [11, 5], [13, 3], [15, 5], [17, 3], [20, 4]], [[12, -6], [14, -4], [16, -7], [19, -4], [21, -6], [23, -3]]][fr]) q.px(x, y, 2, 1, '#f3e6ff').px(x + 1, y + 1, 1, 1, '#b48cff'); },
+  greatsword(q, p, L, fr) { const E = Math.min(42 + p, 44); if (L.t > 1) { const s = tone('#5a545c'), b = tone('#d8ccb4'); q.shape(8, -6, E, 5, (X, Y) => { const w = X > E - 6 ? (E - X) * 0.75 : 4.6 + (mod(X, 9) < 2 ? -1 : 0); if (X < 8 || Math.abs(Y) > w) return 0; return Math.abs(Y) > w - 1.4 ? b[Y < 0 ? 4 : 2] : s[Y < 0 ? 3 : 1]; }).poly([[4, -9], [8, -7], [8, 7], [4, 9]], b, { n: 0.04 }); }
+    if (L.nt) { const H = ['#ff8a3d', '#ffd08a', '#ff8a3d'][fr]; for (const [x, y, w] of [[11, 0, 5], [15, -1, 4], [18, 0, 5], [22, 1, 5], [26, 0, 4], [29, -1, 5], [33, 0, 4]]) q.px(x, y, w, 1, H); q.px(20, -3, 1, 3, H).px(27, 1, 1, 3, H).px(15 + fr * 6, 0, 2, 1, '#fff0c0'); } },
+};
 // 武器：原點在手上，往 +x；多一隻戴手套的手
 const glove = (q, c = '#4a3324') => q.ell(0, 0, 2.6, 2.4, tone(c), { n: 0.05 });
-const wp = (f, up) => (g, r, c, push, a, pull) => { const q = new Pix(56, 56, 56); f(q, Math.round(push * CFG.VIEW.worldPx), a, pull || 0, c); q.to(g); };
+const wp = (f, up) => (g, r, c, push, a, pull, up2) => { const q = new Pix(56, 56, 56), P = Math.round(push * CFG.VIEW.worldPx); f(q, P, a, pull || 0, c); if (up2) { up2(q, P, a, pull || 0, c); if (up2.glove !== 0) glove(q, up2.glove); } q.to(g); };
 const WEAPON_ART = {};   // idle 待機時往下垂多少（弧度，朝右時）；upright 不跟著轉；charge 蓄力的姿勢（weaponPose）
 WEAPON_ART.dagger = { idle: 0.9, draw: wp((q, p) => { const s = tone('#b8b4ae'); q.px(-4, -1, 8, 2, '#33221a').px(-4, -1, 8, 1, '#5a3c24').px(-5, -1, 1, 2, '#a8843c'); q.shape(5, -3, 19 + p, 2, (X, Y) => { const w = X > 14 + p ? (18.5 + p - X) * 0.55 : 2.2; return X > 5 && Y > -w && Y < w * 0.75 ? s[Y < -1 ? 4 : Y < 0 ? 3 : 1] : 0; }); q.px(4, -4, 2, 7, '#8a6a2c').px(4, -4, 1, 7, '#c8a04a'); glove(q); }) };
 WEAPON_ART.greatsword = { idle: 1.0, draw: wp((q, p) => { const s = tone('#a49e96'), L = Math.min(42 + p, 44); q.px(-6, -1, 12, 2, '#33221a'); for (let i = -5; i < 5; i += 2) q.px(i, -1, 1, 2, '#6a482c'); q.ell(-7, 0, 2, 2, tone('#8a7040')); q.shape(8, -5, L, 4, (X, Y) => { const w = X > L - 5 ? (L - X) * 0.75 : 3.6; if (X < 8 || Math.abs(Y) > w) return 0; if (Math.abs(Y) < 1 && X < L - 8) return s[Y < 0 ? 1 : 2]; const nick = hash2(Math.floor(X / 3), 4, 2) > 0.8 && Math.abs(Y) > w - 1; return nick ? 0 : s[Y < 1 - w ? 4 : Y < 0 ? 3 : Y > w - 1 ? 1 : 2]; }); q.poly([[5, -7.5], [8, -7], [8, 7], [5, 7.5]], tone('#7a6a48'), { tex: (u, v) => (v < 0.15 ? 0.2 : 0) }); glove(q, '#4c4744'); }) };
@@ -456,3 +520,141 @@ const Warm = {
     if (this.list.length) this.list.shift()();
   },
 };
+// ---------- 另外五個角色的 5 級、10 級外觀（接在 LOOK_UP、LOOK_WPN 後面） ----------
+Object.assign(LOOK_COL, {
+  alch: [null, { body: '#2c5a3e', trim: '#183424', hat: '#1f4a30' }, { body: '#22301f', trim: '#131c12', hat: '#1c2a1a' }],
+  guard: [null, { body: '#8e8a90', trim: '#3e4658', hat: '#ccc8c4' }, { body: '#5c626e', trim: '#262c3a', hat: '#6e7684' }],
+  gunner: [null, { body: '#4e5a66', trim: '#2c3640', hat: '#4a3a2e' }, { body: '#2e4458', trim: '#1a2836', hat: '#26384a' }],
+  medic: [null, { body: '#ece4d0', trim: '#a88a48', hat: '#f6eeda' }, { body: '#f3ecdc', trim: '#c89a3c', hat: '#fbf4e2' }],
+  digger: [null, { body: '#6a5a38', trim: '#3a3020', hat: '#80683a' }, { body: '#3c362c', trim: '#221e18', hat: '#4a4234' }],
+});
+const LK_TOX = '#7ed04a', LK_TOX_HI = '#d8f59a', LK_ICE = '#8fd0f0', LK_ICE_HI = '#e4f8ff', LK_BONE = '#d8ccb4', LK_SOULB = '#9ac4e8', LK_SOULB_HI = '#e8f4ff';
+const iceShard = (q, x, y, u, v, w = 2.4) => { const dx = u - x, dy = v - y, l = Math.hypot(dx, dy) || 1, nx = -dy / l * w, ny = dx / l * w; q.poly([[x + nx, y + ny], [x + dx * 0.6 + nx * 0.7, y + dy * 0.6 + ny * 0.7], [u, v], [x - nx, y - ny]], tone(LK_ICE), { n: 0.02, tex: a => (a < 0 ? 0.24 : -0.1) }); };
+Object.assign(LOOK_UP, {
+  // 祕術師：5 級背一個大毒瓶、尖帽拉高掛綠邊；10 級鳥嘴面具、破帽、兩支冒綠光的管子
+  flask: {
+    cape(q, L, top, by, step, back, c) {
+      const w = step * 1.2;
+      if (L.t === 1) { q.poly([[-7, top + 6], [2, top + 6], [0, by + 5], [-12 - w, by + 5]], tone('#1f4230'), { n: 0.14 }).limb([[-12 - w, by + 5, 0.7], [0, by + 5, 0.7]], tone(LK_TOX), { sep: 0 }); }
+      else for (const [x, y] of [[-17 - w, by + 2], [-12 - w * 0.5, by + 6], [-5, by + 6]]) q.poly([[-8, top + 4], [3, top + 6], [x + 7, y - 2], [x, y], [x + 1, y - 5]], tone('#1a2618'), { n: 0.16 });
+      const jar = (x, y, r, h) => { const g = tone('#3e5a40'), li = tone('#5fae3c'); q.poly([[x - r, y - h], [x + r, y - h], [x + r, y + h], [x - r, y + h]], g, { n: 0, paint: (u, v, X, Y) => (v > 0.24 && Math.abs(u) < 0.72 ? li[v < 0.34 ? 4 : hash2(Math.floor(X), Math.floor(Y), 3) > 0.84 ? 4 : v > 0.8 ? 1 : 2] : 0) }).px(x - r, y - h - 2, r * 2, 2, '#6a4a2c').px(x - r, y - h - 2, r * 2, 1, '#a8803c').px(x - r + 1, y - h + 1, 1, 4, '#d8e8d0'); };
+      if (L.t === 1) jar(-12, top + 6, 4, 7); else { jar(-17, top + 5, 3, 8); jar(-10.5, top + 2, 3, 9); }
+    },
+    body(q, L, top, by, step, back, c) {
+      if (L.t === 1) { if (!back) for (const x of [-4, 0, 4]) q.px(x, top + 7, 2, 1, LK_TOX).px(x, top + 11, 2, 1, '#4a8a34'); return; }
+      const sc = pTone(c); q.poly([[-9, top + 1], [9, top + 1], [11, top + 8], [5, top + 7], [2, top + 11], [-3, top + 8], [-8, top + 12], [-11, top + 7]], sc, { n: 0.05, tex: (u, v) => 0.12 - 0.3 * (v > 0.8) });   // 破披肩＝玩家顏色
+      if (!back) q.px(-1, top + 2, 3, 3, '#a8843c').px(0, top + 3, 1, 1, LK_TOX_HI);
+    },
+    under(q, L, y, back) {},
+    head(q, L, y, back) {
+      const H = tone(L.hat);
+      if (L.t === 1) { q.poly([[-6, y - 4], [-4, y - 11], [-1, y - 16], [-8, y - 20], [3, y - 19], [6, y - 11], [6, y - 4]], H, { n: 0.08 }); q.px(-6, y - 7, 12, 2, '#3f7a2c').px(-6, y - 7, 12, 1, LK_TOX); q.ell(0, y - 3.4, 13, 2.8, H, { n: 0.08 }); if (!back) { q.px(0, y - 1, 3, 3, '#8a683c').px(4, y - 1, 3, 3, '#8a683c').px(1, y, 1, 1, LK_TOX_HI).px(5, y, 1, 1, LK_TOX_HI).px(1, y - 1, 2, 1, LK_TOX).px(5, y - 1, 2, 1, LK_TOX); } }
+      else {
+        q.poly([[-6, y - 4], [-5, y - 12], [-10, y - 17], [-17, y - 14], [-13, y - 20], [-4, y - 21], [5, y - 13], [6, y - 4]], H, { n: 0.14 }); q.px(-6, y - 7, 12, 2, '#5a4c34').px(-6, y - 7, 12, 1, '#a8843c').px(1, y - 8, 3, 3, LK_TOX).px(1, y - 8, 1, 1, LK_TOX_HI); q.poly([[-15, y - 2], [-12, y - 5], [12, y - 5], [15, y - 1], [9, y - 2], [4, y - 1], [-4, y - 2], [-9, y]], H, { n: 0.12 });
+        if (!back) { const B = tone(LK_BONE); q.ell(1, y + 1, 5.8, 4.8, B, { n: 0.05 }).poly([[2, y - 1], [8, y], [14, y + 4], [16, y + 8], [10, y + 6], [3, y + 5]], B, { n: 0.05 }); q.px(1, y - 1, 4, 4, '#2a2418').px(2, y, 2, 2, LK_TOX).px(2, y, 1, 1, LK_TOX_HI).px(9, y + 3, 3, 1, '#6a5c48'); }   // 鳥嘴
+      }
+    },
+    dash(q, top, by, back) { for (const s of [-1, 1]) q.poly([[s * 4 - 3, -5], [s * 4 + 3, -5], [s * 4 + 4, 0], [s * 4 - 3, 0]], tone('#5fae3c'), { n: 0.1 }); for (const [x, y, h] of [[-10, 2, 3], [-7, 4, 2], [-13, 4, 2], [1, 3, 2], [9, 3, 2]]) q.px(x, y - h, 3, h, LK_TOX).px(x, y - h, 1, 1, LK_TOX_HI); },   // 靴子泡著毒、後面滴
+  },
+  // 守墓騎士：5 級盔上兩片鐵翼、藍披風；10 級背後一塊墓碑、王冠一樣的盔、藍白魂光
+  shield: {
+    cape(q, L, top, by, step, back, c) {
+      const w = step * 1.2;
+      if (L.t === 1) { q.poly([[-8, top + 1], [3, top + 1], [0, by + 5], [-14 - w, by + 5]], tone('#3a4c78'), { n: 0.12 }).limb([[-14 - w, by + 5, 0.8], [0, by + 5, 0.8]], tone('#c8c4be'), { sep: 0 }); return; }
+      q.poly([[-7, top + 3], [4, top + 3], [1, by + 5], [-16 - w, by + 5]], pTone(c), { n: 0.08, tex: (u, v) => (v > 0.88 ? -0.3 : 0.04) });   // 整片披風＝玩家顏色
+      const S = tone('#6a6e78'); q.poly([[-17, top + 9], [-17, top - 10], [-14, top - 16], [-8, top - 18], [-3, top - 14], [-3, top + 9]], S, { n: 0.22 }); q.px(-13, top - 10, 5, 1, LK_SOULB).px(-11, top - 12, 1, 9, LK_SOULB).px(-11, top - 12, 1, 3, LK_SOULB_HI).px(-13, top + 2, 5, 1, LK_SOULB).px(-13, top + 5, 4, 1, '#5f86ac');   // 背一塊墓碑
+    },
+    body(q, L, top, by, step, back, c) {
+      const S = tone(L.t > 1 ? '#7a828e' : '#b4b0ac'), z = L.t > 1 ? 1 : 0;
+      for (const d of [-1, 1]) { q.ell(d * (8.6 + z), top + 3, 4.6 + z, 4 + z * 0.6, S, { n: z ? 0.18 : 0.06 }); q.limb([[d * (5 + z), top + 6, 0.7], [d * (12.4 + z), top + 5, 0.7]], tone(z ? LK_SOULB : GOLD_T), { sep: 0 }); }
+      const sk = pTone(c); q.ell(0, top + 2.4, 7.6 + z * 0.6, 3.8, sk, { n: 0.05, tex: (u, v, X) => 0.2 + (mod(X + v * 2, 5) < 1 ? -0.3 : 0) }); if (!z) q.poly([[-8, top + 3], [-4.6, top + 3], [-6, by + 1], [-10, by]], sk, { tex: () => 0.04 });
+    },
+    under(q, L, y, back) {
+      if (L.t === 1) for (const d of [-1, 1]) for (const [i, u, v] of [[0, 15, -13], [1, 15.5, -8], [2, 13.5, -4]]) q.poly([[d * 6, y - 5 + i * 2], [d * u, y + v], [d * (u - 3), y + v + 5], [d * 6, y - 1 + i * 2]], tone('#dcd8d0'), { n: 0.04 });   // 鐵翼
+    },
+    head(q, L, y, back) {
+      if (L.t === 1) { q.px(-1, y - 9, 2, 8, GOLD_T).px(-1, y - 9, 1, 8, GOLD_HI); if (!back) q.px(-3, y - 3, 11, 1, GOLD_HI); return; }
+      const S = tone('#8a92a0'); for (const [x, h] of [[-7, 6], [-3.5, 9], [0.5, 12], [4.5, 9], [7.5, 6]]) q.poly([[x - 2, y - 5], [x, y - 7 - h], [x + 2, y - 5]], S, { n: 0.06 }); q.px(-8, y - 6, 17, 3, '#5a6270').px(-8, y - 6, 17, 1, '#c4cad4').px(0, y - 6, 3, 3, LK_SOULB).px(0, y - 6, 1, 1, LK_SOULB_HI);   // 尖冠
+      if (!back) q.px(-1, y - 1, 9, 3, '#0c1018').px(2, y - 1, 2, 2, LK_SOULB).px(6, y - 1, 2, 2, LK_SOULB).px(2, y - 1, 1, 1, LK_SOULB_HI).px(6, y - 1, 1, 1, LK_SOULB_HI);
+    },
+    dash(q, top, by, back) { const S = tone('#a8a29a'), x = -13, y = top + 9; q.shape(x - 6, y - 8, x + 6, y + 9, (X, Y) => { const v = Y - y, h = v < 1 ? 5.6 : 5.6 * Math.sqrt(Math.max(0, 1 - ((v - 1) / 8) ** 2)), e = Math.abs(X - x); if (v < -7 || e > h) return 0; return e > h - 1.4 || v < -5.6 ? S[4] : Math.abs(X - x) < 1.1 || Math.abs(v + 1) < 1 ? cHex('#5a7aa0') : S[2]; }); },   // 背後多一面小盾
+  },
+  // 盜墓遊俠：5 級毛領披肩、帽上長羽、背後一把箭；10 級整頂帽結冰、冰柱、發光的眼
+  bow: {
+    cape(q, L, top, by, step, back, c) {
+      const w = step * 1.2, C = tone(L.t > 1 ? '#22384c' : '#3a4854');
+      q.poly([[-7, top + 2], [2, top + 2], [-2, by + 4], [-13 - w, by + 2]], C, { n: 0.14 }); if (L.t > 1) for (const [x, y] of [[-12 - w, by + 1], [-8 - w * 0.6, by + 3], [-4, by + 3]]) iceShard(q, x, y - 2, x - 1, y + 4, 1.6);
+      q.poly([[-13, top - 3], [-7, top - 5], [-4, top + 9], [-10, top + 11]], tone('#5a3e28'), { n: 0.08 }); for (const [x, y] of [[-15, -11], [-12, -13], [-9, -12]]) { q.limb([[x + 3, top - 3, 0.6], [x, top + y + 2, 0.6]], tone('#b8a47c'), { sep: 0 }); if (L.t > 1) iceShard(q, x + 0.6, top + y + 3, x - 0.6, top + y - 3, 1.8); else q.px(x - 1, top + y, 3, 3, LK_ICE).px(x - 1, top + y, 1, 2, LK_ICE_HI); }
+    },
+    body(q, L, top, by, step, back, c) {
+      if (L.t === 1) { for (let i = 0; i < 6; i++) q.ell(-7.5 + i * 3, top + 5.4 + (i % 2), 2.4, 2, tone('#cfd8dc'), { n: 0.2 }); }
+      else for (const d of [-1, 1]) { iceShard(q, d * 7, top + 5, d * 14, top - 5, 2.6); iceShard(q, d * 8, top + 6, d * 16, top + 1, 2.2); }
+      const sk = pTone(c); q.ell(0, top + 2, 8, 3.4, sk, { n: 0.05, tex: (u, v, X) => 0.2 + (mod(X + v * 2, 5) < 1 ? -0.3 : 0) }); if (L.t > 1) q.limb([[-6, top + 2, 2.4], [-13, top + 5 + step, 2.2], [-19, top + 4 - step, 1.5], [-22, top + 7 + step, 0.7]], sk);
+    },
+    under(q, L, y, back) { if (L.t === 1) q.limb([[-4, y - 7, 1.4], [-10, y - 14, 2.2], [-16, y - 15, 1.8], [-20, y - 11, 0.7]], tone('#dfe8ea')); },
+    head(q, L, y, back) {
+      const H = tone(L.hat); if (L.t === 1) { q.ell(0, y - 3.6, 14, 2.8, H, { n: 0.1 }); q.px(-6, y - 7, 12, 2, '#4a86a4').px(-6, y - 7, 12, 1, LK_ICE); return; }
+      for (const [x, u, h] of [[-4, -6, 10], [1, 1, 13], [5, 8, 9]]) iceShard(q, x, y - 8, u, y - 9 - h, 2.6); q.ell(0, y - 3.6, 15, 3, H, { n: 0.1 }); q.px(-14, y - 5, 28, 1, LK_ICE).px(-6, y - 7, 12, 2, '#6ab4dc').px(-6, y - 7, 12, 1, LK_ICE_HI); for (const [x, h] of [[-13, 5], [-9, 3], [10, 4], [13, 5]]) iceShard(q, x, y - 2, x, y - 1 + h, 1.4);
+      if (!back) q.poly([[-4, y + 1], [6.6, y + 0.6], [4, y + 6.5], [-2, y + 6.5]], tone('#22384c'), { n: 0.04 }).px(1, y - 1, 2, 2, LK_ICE_HI).px(5, y - 1, 2, 2, LK_ICE_HI).px(0, y, 4, 1, LK_ICE).px(4, y, 3, 1, LK_ICE);
+    },
+    dash(q, top, by, back) { for (const [x, y, u, v] of [[-9, 8, -20, 4], [-9, 11, -21, 11], [-8, 14, -19, 18]]) { q.limb([[x, top + y, 0.6], [u + 3, top + v, 0.6]], tone('#b8a47c'), { sep: 0 }); iceShard(q, u + 4, top + v, u - 1, top + v, 1.6); } },   // 腰後三支朝後的冰箭
+  },
+  // 驅魔神官：5 級高冠金邊、寬金帶；10 級頭後一圈大光輪、金肩、長袍拖地
+  scepter: {
+    cape(q, L, top, by, step, back, c) {
+      const w = step * 1.2; q.poly([[-7, top + 1], [3, top + 1], [1, by + 5], [-12 - w - (L.t > 1 ? 3 : 0), by + 5]], tone(L.t > 1 ? '#e8dcc0' : '#cfc4a8'), { n: 0.08 }).limb([[-12 - w - (L.t > 1 ? 3 : 0), by + 5, 0.9], [1, by + 5, 0.9]], tone(GOLD_T), { sep: 0 });
+      q.poly([[-6.5, by - 4], [6.5, by - 4], [9, by + 5], [-8, by + 5]], tone(L.body), { n: 0.06 }).limb([[-8, by + 5, 0.7], [9, by + 5, 0.7]], tone(GOLD_T), { sep: 0 });   // 袍子到腳踝
+    },
+    body(q, L, top, by, step, back, c) {
+      const sk = pTone(c), G = tone(GOLD_T);
+      if (L.t === 1) { if (!back) q.px(-8, top + 6, 16, 2, GOLD_T).px(-8, top + 6, 16, 1, GOLD_HI); for (const d of [-1, 1]) q.ell(d * 7.6, top + 4, 3.2, 3, G, { n: 0.04 }); }
+      else for (const d of [-1, 1]) { q.poly([[d * 4, top + 1], [d * 14, top - 2], [d * 15, top + 3], [d * 7, top + 8]], G, { n: 0.05 }); q.px(d * 10 - 1, top + 1, 2, 2, '#fff0c0'); }
+      q.ell(0, top + 2, 8, 3.4, sk, { n: 0.05, tex: (u, v, X) => 0.2 + (mod(X + v * 2, 5) < 1 ? -0.3 : 0) });
+      if (L.t > 1) { q.poly([[-3.4, top + 4], [3.4, top + 4], [3.8, by + 4], [0, by + 2], [-3.8, by + 4]], sk, { n: 0.05 }); if (!back) q.px(0, top + 7, 1, 7, '#fff0c0').px(-2, top + 9, 5, 1, '#fff0c0'); }   // 聖帶＝玩家顏色
+      else q.poly([[-8, top + 2], [-5, top + 2], [-6, by + 2], [-10, by + 1]], sk, { tex: () => 0.04 });
+    },
+    under(q, L, y, back) {
+      // 5 級：帽子後面兩條垂帶；10 級：光輪
+      if (L.t < 2) { for (const [u, v] of [[-13, 3], [-17, -3]]) q.limb([[-6, y - 6, 1.8], [u + 3, y + v - 4, 2], [u, y + v + 5, 1.6]], tone('#efe4c8'), { n: 0.04 }).px(u - 2, y + v + 4, 4, 2, GOLD_HI); return; } const G = tone('#e0b050'); q.shape(-18, y - 20, 18, y + 16, (X, Y) => { const d = Math.hypot(X, Y - y + 3), a = Math.atan2(Y - y + 3, X), k = mod(a / TAU * 12, 1); return d < 14.4 && d > 11.8 ? G[Y < y - 6 ? 4 : 3] : d < 17.6 && d >= 14.4 && Math.abs(k - 0.5) < 0.17 * (17.8 - d) / 2 ? G[3] : 0; });   // 光輪
+    },
+    head(q, L, y, back) {
+      const H = tone(L.hat), z = L.t > 1 ? 2 : 0; q.poly([[-7.4, y - 2.4], [-8, y - 11], [-3 , y - 18 - z], [0, y - 19 - z], [3, y - 18 - z], [8, y - 11], [7.4, y - 2.4]], H, { n: 0.05 }); q.px(-8, y - 5, 16, 3, '#a87e30').px(-8, y - 5, 16, 1, GOLD_HI).limb([[-7.6, y - 11, 0.6], [0, y - 19 - z, 0.6], [7.6, y - 11, 0.6]], tone('#d8ae4c'), { sep: 0 }); q.px(0, y - 16 - z, 1, 10 + z, '#c8963a').px(-3, y - 13, 7, 1, '#c8963a'); if (z) q.px(-1, y - 14, 3, 3, '#fff0c0');
+      if (z && !back) q.px(0, y - 1, 3, 2, '#7a5a20').px(4, y - 1, 3, 2, '#7a5a20').px(1, y - 1, 2, 1, '#ffe8a0').px(5, y - 1, 2, 1, '#ffe8a0');
+    },
+    dash(q, top, by, back) { for (const s of [-1, 1]) q.poly([[s * 4 - 3, -5], [s * 4 + 3, -5], [s * 4 + 4, 0], [s * 4 - 3, 0]], tone('#e8c878'), { n: 0.03 }); for (const [x, y] of [[-12, -3], [-15, -9], [-10, -13], [11, -4], [14, -10]]) q.px(x, y - 1, 1, 3, '#fff6dc').px(x - 1, y, 3, 1, '#fff6dc'); },   // 靴子發光、旁邊飄光點
+  },
+  // 掘墓人：5 級頭燈＋一大包工具；10 級戴野獸頭骨、背一具小棺材
+  shovel: {
+    cape(q, L, top, by, step, back, c) {
+      if (L.t === 1) { q.limb([[-17, top - 9, 1], [-7, by - 2, 1]], tone('#6a4a2c')).poly([[-23, top - 5], [-17, top - 12], [-9, top - 11], [-16, top - 8]], tone('#8e8a82'), { n: 0.05 }); q.ell(-10, top + 7, 6.4, 7.6, tone('#7a5a34'), { n: 0.12 }); q.ell(-10, top - 1, 6, 2.6, tone('#b09a6c'), { n: 0.1, tex: (u, v, X) => stripes(X, 0.4, 0.3, -0.2) }); q.px(-14, top + 6, 8, 2, '#33221a'); return; }   // 十字鎬＋背包
+      const W = tone('#5e4028'); q.poly([[-19, top - 6], [-15, top - 16], [-7, top - 16], [-3, top - 6], [-6, by + 3], [-16, by + 3]], W, { n: 0.12, tex: u => (Math.abs(Math.abs(u) - 0.45) < 0.07 ? -0.35 : 0) }); q.px(-12, top - 11, 2, 11, '#c8bca4').px(-15, top - 8, 8, 2, '#c8bca4'); for (const y of [-2, 11]) q.limb([[-18, top + y, 0.7], [-4, top + y, 0.7]], tone('#8e8a82'), { sep: 0 });   // 棺材
+    },
+    body(q, L, top, by, step, back, c) {
+      const sk = pTone(c);
+      if (L.t === 1) { if (!back) q.limb([[7, top + 3, 1.1], [-6, by - 4, 1.1]], tone('#4a3020')); q.px(-6, top + 8, 3, 2, '#a8843c'); }
+      else { for (const d of [-1, 1]) { q.ell(d * 9, top + 4, 4.4, 4, tone('#6a5c48'), { n: 0.24 }); q.poly([[d * 8, top + 1], [d * 14, top - 5], [d * 12, top + 4]], tone(LK_BONE), { n: 0.03 }); } q.poly([[-4.6, top + 8], [4.6, top + 8], [6, by + 3], [0, by + 5], [-6, by + 3]], sk, { n: 0.05, tex: (u, v) => (v > 0.9 ? -0.3 : 0.04) }); }   // 圍裙＝玩家顏色
+      q.ell(0, top + 2, 8, 3.6, sk, { n: 0.05, tex: (u, v, X) => 0.2 + (mod(X + v * 2, 5) < 1 ? -0.3 : 0) });
+    },
+    under(q, L, y, back) { if (L.t > 1) for (const d of [-1, 1]) q.limb([[d * 5, y - 8, 2.2], [d * 12, y - 12, 1.8], [d * 17, y - 9, 1.2], [d * 18, y - 5, 0.6]], tone('#b8a888')); },
+    head(q, L, y, back) {
+      if (L.t === 1) { q.px(-8, y - 6, 16, 3, '#4a3020').px(-8, y - 6, 16, 1, '#6a4a2c'); if (!back) q.ell(4.5, y - 6, 3.8, 3.6, tone('#a8843c'), { n: 0.02 }).px(3, y - 8, 4, 4, '#ffd070').px(3, y - 8, 2, 2, '#fff6dc'); return; }   // 頭燈
+      const B = tone(LK_BONE); q.poly([[-7.6, y - 2], [-7, y - 9], [-1, y - 12], [6, y - 10], [9, y - 5], [13, y - 1], [12, y + 2], [6, y + 1], [3, y - 1], [-3, y - 1]], B, { n: 0.12 }); if (!back) { q.px(3, y - 7, 4, 3, '#1c1512').px(11, y - 2, 2, 2, '#1c1512').px(4, y - 6, 1, 1, '#ffbe5a'); for (const x of [6, 8, 10]) q.px(x, y + 1, 1, 3, '#f3e6cc'); q.px(1, y + 1, 2, 2, '#ffbe5a').px(5, y + 2, 2, 1, '#ffbe5a'); } else q.px(-1, y - 11, 1, 9, '#8a7c66');   // 獸骨
+    },
+    dash(q, top, by, back) { for (const s of [-1, 1]) { q.poly([[s * 4 - 3, -6], [s * 4 + 3, -6], [s * 4 + 4, -2], [s * 4 - 3, -2]], tone('#8e8a82'), { n: 0.08 }); for (const i of [-1, 1]) q.poly([[s * 4 + i * 2 - 1, -3], [s * 4 + i * 2 + 2, -3], [s * 4 + i * 2 + 3, 4]], tone(LK_BONE), { n: 0 }); } for (const [x, y, w] of [[-14, 1, 4], [-11, 3, 3], [10, 2, 4]]) q.px(x, y, w, 2, '#7a5c3a').px(x, y, w, 1, '#b08a5c'); },   // 靴子套鐵爪、旁邊翻起土
+  },
+});
+Object.assign(LOOK_WPN, {
+  flask(q, p, L, fr) { const x = 9 + p; if (L.t > 1) { q.px(x - 5, -1, 1, 3, '#a8843c').px(x + 4, -1, 1, 3, '#a8843c').px(x - 2, -10, 5, 2, LK_BONE).px(x - 1, -12, 3, 2, LK_BONE); } if (L.nt) for (const [u, v] of [[[0, -13], [3, -16], [-2, -18]], [[1, -14], [-2, -16], [2, -20]], [[-1, -13], [2, -18], [-3, -21]]][fr]) q.px(x + u, v, 2, 2, LK_TOX).px(x + u, v, 1, 1, LK_TOX_HI); },
+  shield(q, p, L, fr, a, pull, c) {
+    const d = 6.4 + p, x = Math.round(Math.cos(a) * d), y = Math.round(Math.sin(a) * d * 0.7 + 2.6);
+    if (L.t === 1) q.px(x - 8, y - 10, 16, 1, GOLD_HI).px(x - 8, y - 9, 1, 11, GOLD_T).px(x + 7, y - 9, 1, 11, GOLD_T);
+    if (L.t > 1) { const S = tone('#6a6e78'); q.poly([[x - 9, y + 13], [x - 9, y - 9], [x - 6, y - 14], [x, y - 16], [x + 6, y - 14], [x + 9, y - 9], [x + 9, y + 13]], S, { n: 0.24 }); q.px(x - 1, y - 11, 2, 14, LK_SOULB).px(x - 4, y - 7, 8, 2, LK_SOULB).px(x - 1, y - 11, 1, 5, LK_SOULB_HI).px(x - 5, y + 6, 10, 1, '#5f86ac').px(x - 4, y + 9, 8, 1, '#5f86ac'); }   // 盾＝墓碑
+    if (L.nt) { const H = ['#ffffff', '#cfe4f6', '#9ac4e8'][fr]; for (const [u, v, w, h] of [[-6, -6, 1, 3], [-5, -3, 1, 3], [-4, 0, 2, 1], [-3, 1, 1, 4], [3, 1, 1, 3], [4, -2, 1, 3], [5, -5, 1, 3], [2, 4, 1, 4]]) q.px(x + u, y + v, w, h, H); }   // 裂紋發白光＝存著的傷害
+  },
+  bow(q, p, L, fr, a, pull) { const x = 5 - p * 0.4, cx = x - 4; if (L.t > 1) { for (const s of [-1, 1]) for (const [t, l] of [[0.35, 5], [0.7, 6], [1.05, 7]]) iceShard(q, cx + Math.cos(t) * 15, s * Math.sin(t) * 15, cx + Math.cos(t) * (15 + l), s * Math.sin(t) * (15 + l) + s * 2, 1.8); }
+    if (L.nt) { const sx = x - 2.5 - p - pull * 11.5; q.px(sx + 6 + fr * 3, -1, 6, 1, LK_ICE_HI).px(sx + 16, -3, 5, 5, LK_ICE).px(sx + 17, -2, 3, 3, LK_ICE_HI).px(sx + 21, -1, 2 + fr, 1, LK_ICE_HI); } },
+  shovel(q, p, L, fr) { const x = Math.min(33, 22 + p); if (L.t > 1) { const B = tone(LK_BONE); q.poly([[x - 1, -8], [x + 9, -7], [x + 18, 0], [x + 9, 7], [x - 1, 8]], tone('#5a544c'), { n: 0.08 }); q.poly([[x + 8, -8], [x + 18, 0], [x + 8, 8], [x + 12, 0]], B, { n: 0.03 }); q.px(x - 2, -9, 3, 18, B[3]); }
+    if (L.nt) { q.poly([[x + 1, -5], [x + 8, -9], [x + 13, -5], [x + 11, 0], [x + 2, 0]], tone('#7a5c3a'), { n: 0.3 }); q.px(x + 5, -9, 2, 5, '#e8dcc4').px(x + 8, -10, 2, 5, '#e8dcc4').px(x + 11, -8, 2, 4, '#e8dcc4'); } },   // 鏟面一坨土伸出一隻手骨
+  scepter(q, p, L, fr) { const x = 25 + p; if (L.t > 1) { const G = tone('#e0b050'); q.px(x - 1, -11, 4, 22, G[2]).px(x - 1, -11, 1, 22, G[4]).px(x + 3, -2, 8, 4, G[3]).px(x - 3, -12, 8, 2, G[3]).px(x - 3, 10, 8, 2, G[2]).px(x + 10, -4, 2, 8, G[4]); q.ell(x + 1, 0, 3.4, 3.4, tone('#fff0c0'), { n: 0 }); }
+    if (L.nt) { const k = [0, 2, -1][fr]; for (const [v, l, w] of [[-5, 10 - k, 3], [0, 15 + k, 4], [5, 9 + k, 3]]) q.poly([[x - 3, v - w], [x + 3, v - w], [x + l, v + k * 0.6], [x + 3, v + w], [x - 3, v + w]], tone('#eaa83c'), { n: 0.06, sep: 0 }); for (const [v, l] of [[-3, 5], [1, 9 + k], [4, 5]]) q.poly([[x - 1, v - 2], [x + l, v], [x - 1, v + 2]], tone('#fff0c0'), { n: 0, sep: 0 }); } },   // 杖頭燒著聖火
+});

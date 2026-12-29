@@ -129,7 +129,7 @@ const Fx = {
   // 房間收尾的動畫還要演多久（怪死掉的爆開、王倒下、「清完了」的大字）：演完才算這間結束，選牌畫面才跳出來
   endT: 0,
   settled() { return this.endT <= 0; },   // 出招的動畫：[{ s 誰, key 招式代號, a 方向, x, y 出手的位置, t, dir 這一刀往哪邊揮 }]（一個人可以同時有好幾個：主刀＋飛出去的刀光）
-  reset() { EliteFx.reset(); UltFx.reset(); TombFx.reset(); TombView.reset(); this.whits = []; this.spills = []; this.flares = []; this.bursts = []; this.waves = []; this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; FinUI.reset(); FinFx.reset(); DuoFx.reset(); TriFx.reset(); RmbFx.reset(); PopFx.reset(); SoulFx.reset(); UniteFx.reset(); Notice.reset(); Dash.reset(); PFX.reset(); Feel.reset(); },
+  reset() { EliteFx.reset(); UltFx.reset(); AltFx.reset(); TombFx.reset(); TombView.reset(); this.whits = []; this.spills = []; this.flares = []; this.bursts = []; this.waves = []; this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; FinUI.reset(); FinFx.reset(); DuoFx.reset(); TriFx.reset(); RmbFx.reset(); PopFx.reset(); SoulFx.reset(); UniteFx.reset(); Notice.reset(); Dash.reset(); PFX.reset(); Feel.reset(); },
   burst(x, y, n, color, sp, life, size) { for (let i = 0; i < n; i++) { const a = rand(0, 7), v = rand(sp * 0.3, sp); this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life, max: life, size: rand(size * 0.5, size), color }); } },
   // 跳出的字（傷害、提示）：一律跳出放大 → 往上飛 → 淡出（drawNums）；life＝留多久
   num(o) { TriFx.tag(o); o.max = o.life; o.y0 = o.y; this.nums.push(o); },
@@ -166,8 +166,8 @@ const Fx = {
   banner(text, sub, line, life = 2, room = false) { this.banners.push({ text, sub, line, life, max: life, room }); if (this.banners.length > 3) this.banners.shift(); },
   add(ev) { safe(null, () => this.play(ev)); },   // 特效出錯不能讓模擬那一步斷在一半
   play(ev) {
-    if (!fxHere(ev) || (/^(finduo|fintri|rmbuse)$/.test(ev.k) && ev.s === Net.mySlot && !ev.local)) return;   // finduo、fintri、rmbuse：自己的已經馬上畫了，房主轉回來的不再演
-    for (const q of [FinUI, FinFx, DuoFx, TriFx, RmbFx, PopFx, SoulFx, UniteFx, UltFx, Notice]) safe(null, () => q.add(ev));
+    if (!fxHere(ev) || (/^(finduo|fintri|rmbuse|altecho)$/.test(ev.k) && ev.s === Net.mySlot && !ev.local)) return;   // finduo、fintri、rmbuse、altecho：自己的已經馬上畫了，房主轉回來的不再演
+    for (const q of [FinUI, FinFx, DuoFx, TriFx, RmbFx, PopFx, SoulFx, UniteFx, UltFx, AltFx, Notice]) safe(null, () => q.add(ev));
     if (typeof Sfx !== 'undefined') Sfx.event(ev);
     const me = Net.mySlot, pl = s => playerBySlot(s);
     switch (ev.k) {
@@ -295,7 +295,7 @@ const SERIF_FONT = '"Noto Serif TC", "Songti TC", serif';   // 角色名、牌�
 // ---------- 畫一幀 ----------
 function renderFight(dt) {
   const main = R.ctx, me = playerBySlot(Net.mySlot);
-  PXC.frame(); for (const q of [Fx, PFX, Feel, FinUI, FinFx, DuoFx, TriFx, RmbFx, PopFx, SoulFx, UniteFx, UltFx, EliteFx, TombFx, Notice, HutArt]) safe(null, () => q.update(dt));
+  PXC.frame(); for (const q of [Fx, PFX, Feel, FinUI, FinFx, DuoFx, TriFx, RmbFx, PopFx, SoulFx, UniteFx, UltFx, AltFx, EliteFx, TombFx, Notice, HutArt]) safe(null, () => q.update(dt));
   const pxs = R.pxs(), PX = CFG.VIEW.worldPx;
   R.Z = pxs * CFG.VIEW.worldPx;   // 鏡頭：至少看到 res／worldPx（1200×750）的範圍
   const T = CFG.VIEW.tilt, vw = R.w / R.Z, vh = R.h / (R.Z * T), fx = me ? me.x : A.w / 2, fy = me ? me.y : A.h / 2;
@@ -347,7 +347,7 @@ function renderFight(dt) {
   if (fightOn) for (const e of W.enemies.concat(W.boss && W.boss.hp > 0 ? [W.boss] : [])) safe(ctx, () => { const v = viewPos(e); ctx.save(); upright(ctx, v.x, v.y); drawEnemyStatus(ctx, e); ctx.restore(); });
   for (const d of W.dummies) if (near.some(r => r.id === d.room)) safe(ctx, () => { const v = R.ease.get('e' + d.id) || d; ctx.save(); upright(ctx, v.x, v.y); drawEnemyStatus(ctx, d); if (!Run.train) drawDpsPlate(ctx, d, v, me); ctx.restore(); });
   safe(ctx, () => GapFx.draw(ctx));
-  safe(ctx, () => TriFx.draw(ctx, false)); safe(ctx, () => UniteFx.draw(ctx, false)); safe(ctx, () => UniteFx.mark(ctx)); safe(ctx, () => TriFx.hands(ctx)); safe(ctx, () => RmbFx.draw(ctx, false)); safe(ctx, () => PopFx.draw(ctx, false)); safe(ctx, () => UltFx.draw(ctx, false));   // 在自己前面畫：自己永遠疊在光上面
+  safe(ctx, () => TriFx.draw(ctx, false)); safe(ctx, () => UniteFx.draw(ctx, false)); safe(ctx, () => UniteFx.mark(ctx)); safe(ctx, () => TriFx.hands(ctx)); safe(ctx, () => RmbFx.draw(ctx, false)); safe(ctx, () => PopFx.draw(ctx, false)); safe(ctx, () => UltFx.draw(ctx, false)); safe(ctx, () => AltFx.draw(ctx, false));   // 在自己前面畫：自己永遠疊在光上面
   if (fightOn) safe(ctx, () => Notice.drawSelf(ctx, me));
   for (const f of [() => DuoFx.draw(ctx, false), () => FinUI.drawNames(ctx), () => UniteFx.shrink(), () => drawNums(ctx), () => UniteFx.num(ctx), () => SoulFx.drawNum(ctx), () => Notice.drawWords(ctx)]) safe(ctx, f);
   ctx.restore();
@@ -372,7 +372,7 @@ function drawMarks(ctx, fightOn, dt) {
   for (const p of W.players) if (!p.gone && !p.down) for (const an of Fx.anims) if (an.s === p.slot) safe(ctx, () => drawSlash(ctx, p, an.part ? an : p.slot !== Net.mySlot && R.ease.get('p' + p.slot) || p, an, true));
   for (const q of Fx.waves) safe(ctx, () => drawWave(ctx, q));
   for (const q of Fx.spills) safe(ctx, () => drawSpill(ctx, q));
-  for (const f of [() => UltFx.draw(ctx, true), () => TriFx.draw(ctx, true), () => UniteFx.draw(ctx, true), () => RmbFx.draw(ctx, true), () => PopFx.draw(ctx, true), () => EliteFx.draw(ctx), () => TombFx.draw(ctx), () => TombView.draw(ctx)]) safe(ctx, f);   // 大片的光：在紅圈下面
+  for (const f of [() => UltFx.draw(ctx, true), () => AltFx.draw(ctx, true), () => TriFx.draw(ctx, true), () => UniteFx.draw(ctx, true), () => RmbFx.draw(ctx, true), () => PopFx.draw(ctx, true), () => EliteFx.draw(ctx), () => TombFx.draw(ctx), () => TombView.draw(ctx)]) safe(ctx, f);   // 大片的光：在紅圈下面
   if (Run.train) for (const d of W.dummies) drawDummyTele(ctx, d);
   if (fightOn) {
     for (const c of W.tele) safe(ctx, () => drawTele(ctx, c));
@@ -410,7 +410,7 @@ function drawStanding(ctx, near, fightOn, me, dt) {
   for (const r of near) (terrain().obs[r.id] || []).forEach((o, i) => { if (!(r.broke || []).includes(i)) stand.push([o.y, () => drawObstacle(ctx, o)]); });
   for (const r of near) fenceItems(ctx, r, stand);
   for (const s of W.stones || []) if (s.t >= 0) stand.push([s.y, () => (s.slot ? drawStone(ctx, s) : TombView.stele(ctx, s))]);
-  TombView.stand(ctx, stand, fightOn); safe(ctx, () => UltFx.stand(ctx, stand));
+  TombView.stand(ctx, stand, fightOn); safe(ctx, () => AltFx.stand(ctx, stand)); safe(ctx, () => UltFx.stand(ctx, stand));
   if (Run.hut) HutArt.stand(ctx, stand);
   stand.sort((a, b) => a[0] - b[0]);
   for (const [, f] of stand) safe(ctx, f);
@@ -924,6 +924,7 @@ function prepOf(p, mine) { const a = mine ? p.act : null; return mine ? (a && (a
 const HOLD_SHAKE = 0.75;
 const holdK = pr => (pr && pr.m === 'hold' ? clamp(pr.t / (pr.fin ? CFG.FINISH.kit.hold : CFG.CARD.holdT), 0, 1) : 0);
 function weaponPose(p, a, anim, W0, pr) {
+  if (p.wa != null) return { a: p.wa, push: 0 };   // 影子的動作（alt_fx.js）
   const U = UltFx.pose(p); if (U) return U;   // 大招的動作
   let def = anim && (anim.def || moveDef(p, anim.key));
   if (def && def.wind) { if (anim.t < def.wind) return { a: viewAng(anim.a), push: -3 / CFG.VIEW.worldPx * Math.min(1, anim.t / def.wind * 2) }; [anim, def] = aaShow(anim, def); }   // 連放第 3 張：先往後拉
@@ -945,23 +946,27 @@ function weaponPose(p, a, anim, W0, pr) {
 }
 // 腳要不要動：自己看走路速度；隊友的速度沒有傳過來，看他在畫面上走多快
 const heroMoving = (p, mine) => Math.hypot(p.vx || 0, p.vy || 0) > 30 || (!mine && !p.down && ((R.ease.get('p' + p.slot) || {}).sp || 0) > 30);
+// 等級換的外觀（char_art.js 的 LOOK_COL、LOOK_UP、LOOK_WPN）：照這個人的 meta 算（seenLook）；畫像、影子自己給 p.look＝{ t 1（5 級）、2（10 級）, nd 用新衝刺, nt 用新特色 }。key 給小圖的代號
+const LOOKS = new Map(), seenLook = p => { const lv = metaOf(p.slot).lv; return { t: lvLook(lv), nd: altOf(p, 'dash') ? 1 : 0, nt: altOf(p, 'trait') ? 1 : 0 }; };
+function lookOf(p) { const B = HERO_LOOK[p.char] || HERO_LOOK.blade, U = p.look || (p.slot && !p.bare ? seenLook(p) : null); if (!U || !(U.t || U.nd || U.nt)) return B; const k = `${p.char}|${U.t || 0}${U.nd ? 'd' : ''}${U.nt ? 's' : ''}`; let L = LOOKS.get(k); if (!L) LOOKS.set(k, L = Object.assign({}, B, (LOOK_COL[p.char] || [])[U.t || 0], { t: U.t || 0, nd: U.nd, nt: U.nt, key: k })); return L; }
 function drawHero(ctx, p, x, y, mine, anim) {
-  const L = HERO_LOOK[p.char] || HERO_LOOK.blade, r = p.r, c = p.color, a = viewAng(p.aim), WA = WEAPON_ART[L.weapon];
+  const L = lookOf(p), r = p.r, c = p.color, a = viewAng(p.aim), WA = WEAPON_ART[L.weapon];
   const H = r * 2.4, moving = heroMoving(p, mine), step = moving ? Math.round(Math.sin(W.t * 16 + (p.slot || 0))) : 0;   // 走路三格：左腳、站、右腳
   const face = Math.cos(a) < 0 ? -1 : 1, back = Math.sin(a) < -0.45;   // 朝左翻面；往上走背對鏡頭（看不到臉）
   const w = weaponPose(p, a, anim, WA, prepOf(p, mine)), behind = Math.sin(w.a) < -0.2, ck = Math.round((w.crouch || 0) * 2) / 2;
   const by = -r * 0.5 - Math.abs(step) * 1.5 + ck * r * 0.18, hand = { x: face * r * (0.6 - ck * 0.25) + Dash.lean(p, anim) * H * 0.42, y: by - H * 0.22 };   // 蓄力：蹲低、手往後
   const push = Math.round(w.push / 3) * 3, pull = Math.round((w.pull || 0) * 4) / 4;
+  const fr = L.nt ? Math.floor(W.t * 9) % 3 : 0, W2 = L.key && LOOK_WPN[L.weapon] ? q0 => { const f = (q, P, ...o) => LOOK_WPN[L.weapon](q, P, L, fr, ...o); f.glove = { greatsword: '#4c4744', scepter: '#8a7a5c', shield: 0, flask: 0 }[L.weapon]; return f; } : null;
   const weapon = () => {
-    if (WA.upright) { const aq = Math.round(w.a / (Math.PI / 8)) * (Math.PI / 8); blit(ctx, spriteOf(`hw|${L.weapon}|${c}|${push}|${pull}|${aq.toFixed(2)}|${r}`, r * 4.5, g => { g.lineCap = 'round'; WA.draw(g, r, c, push, aq, pull); }, { frame: frameBox(FRAME.weapon).fill(FRAME.weapon / 2) }), hand.x, hand.y); return; }
-    const s = spriteOf(`hw|${L.weapon}|${c}|${push}|${pull}|${r}`, r * 4.5, g => { g.lineCap = 'round'; WA.draw(g, r, c, push, 0, pull); }, { frame: frameBox(FRAME.weapon).fill(FRAME.weapon / 2) });
+    if (WA.upright) { const aq = Math.round(w.a / (Math.PI / 8)) * (Math.PI / 8); blit(ctx, spriteOf(`hw|${L.weapon}|${c}|${push}|${pull}|${aq.toFixed(2)}|${r}|${L.key || ''}|${fr}`, r * 4.5, g => { g.lineCap = 'round'; WA.draw(g, r, c, push, aq, pull, W2 && W2()); }, { frame: frameBox(FRAME.weapon).fill(FRAME.weapon / 2) }), hand.x, hand.y); return; }
+    const s = spriteOf(`hw|${L.weapon}|${c}|${push}|${pull}|${r}|${L.key || ''}|${fr}`, r * 4.5, g => { g.lineCap = 'round'; WA.draw(g, r, c, push, 0, pull, W2 && W2()); }, { frame: frameBox(FRAME.weapon).fill(FRAME.weapon / 2) });
     ctx.save(); ctx.translate(hand.x, hand.y); ctx.rotate(w.a); blit(ctx, s, 0, 0); ctx.restore();
   };
   ctx.save(); ctx.translate(x + (w.shake ? Math.sin(W.t * 90) * 1.2 : 0), y);
   pxShadow(ctx, 0, 0, r * 0.95, r * 0.5);
   // 疊的順序：身體 → 武器 → 頭（武器往上揮、在身體後面時先畫武器）；頭和身體兩張圖，原點都在腳底
   const lean = Dash.lean(p, anim), ln = lean * face, tip = f => g => { g.transform(1, 0, -ln, 1, 0, 0); f(g); };   // 衝的時候往前傾：做圖時一列一列挪，不旋轉
-  const pose = `${ln}|${p.char}|${c}|${step}|${back ? 1 : 0}|${ck}|${r}`, box = { frame: frameBox(FRAME.normal).map((v, i) => (ln && i < 2 ? v + 4 : v)) };   // 傾的時候帽子會往前後多伸幾格
+  const pose = `${ln}|${L.key || p.char}|${c}|${step}|${back ? 1 : 0}|${ck}|${r}`, box = { frame: frameBox(FRAME.normal).map((v, i) => (ln && i < 2 ? v + 4 : v)) };   // 傾的時候帽子會往前後多伸幾格
   const body = spriteOf(`hb|${pose}`, r * 3.8, tip(g => heroBody(g, L, r, c, step, back, ck)), box), head = spriteOf(`hh|${pose}`, r * 3.8, tip(g => heroHead(g, L, r, step, back, ck)), box);
   const part = s => { ctx.save(); ctx.scale(face, 1); blit(ctx, s, 0, 0); ctx.restore(); };
   if (behind && !p.bare) weapon();   // bare：小頭像不畫武器

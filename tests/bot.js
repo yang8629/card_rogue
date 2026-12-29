@@ -392,7 +392,7 @@ function makeBots(G, opt = {}) {
       const q = n.lob ? ahead(face, n.hitAt + n.fly) : ahead(face, n.hitAt * 0.8);
       inp.ax = q.x; inp.ay = q.y; inp.aim = Math.atan2(inp.ay - p.y, inp.ax - p.x);
     }
-    const inv = Math.max(p.inv, p.dInv), v = CHARS[p.char].speed * (1 + F.relicStats(p.slot).speed), v0 = F.rooted(p) ? 0 : v * (CHARS[p.char].passive.noSlow ? 1 : CFG.PLAYER.actSlow);
+    const PV = G.vm('passiveOf')(p), inv = Math.max(p.inv, p.dInv), v = CHARS[p.char].speed * (1 + F.relicStats(p.slot).speed), v0 = F.rooted(p) ? 0 : v * (PV.noSlow ? 1 : PV.actSlow || CFG.PLAYER.actSlow);
     const busy = p.act ? Math.max(0, (p.act.dur || 0) - p.act.t) : 0;   // 現在這一下還要慢多久
 
     // 走位（每 THINK 步想一次）
@@ -445,8 +445,10 @@ function makeBots(G, opt = {}) {
       const tryAll = (sp, slowT) => { let m = null; for (const a of [null, ...DIRS]) { trace(p, a, v, sp, slowT); const k = risk(L, inv), s = good(a) - k.r * 3; if (!m || s > m.s) m = { a, s, r: k.r, t: k.t }; } return m; };
       const walk = tryAll(v0, busy), slow = !p.act ? Math.min(busy + (p.dashCd <= 0 ? Math.min(n.total, 0.45) : n.total), 1) : busy;
       const atk = L.length ? tryAll(v0, slow) : walk;   // 繼續出手的話
-      const ok = atk.r <= walk.r + 2, use = ok ? atk : walk;
-      b.plan = { a: use.a, ok, walk, L, dash: null };
+      let ok2 = false; const ok = atk.r <= walk.r + 2, use = ok ? atk : walk;
+      // 盜墓遊俠換了「站定」：射得到、200 內沒怪、站著不會被打，就站著射
+      if (G.vm('altOf')(p, 'trait') && G.vm('altOf')(p, 'trait').wait && t && !es.some(e => dist(e, p) - e.r < 200) && dist(p, t) - t.r <= n.reach - 8 && open(p, t, n)) { trace(p, null, v, v0, slow); if (risk(L, inv).r <= 0) { use.a = null; ok2 = true; } }
+      b.plan = { a: use.a, ok: ok || ok2, walk, L, dash: null };
       // 走路躲不掉才衝刺，衝向安全的地方
       if (walk.r >= 3 && walk.t < 0.4 && p.dashCd <= 0) {
         let m = null;

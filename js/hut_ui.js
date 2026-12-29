@@ -80,9 +80,9 @@ const HutUI = {
     return `<b${q.dim ? ' class="dk"' : ''}>${esc(q.name)}${q.lv ? `<span class="lvn">${q.lv}</span>` : ''}${q.pips ? `<span class="pips">${Array.from({ length: q.pips[1] }, (_, i) => `<i class="${i < q.pips[0] ? 'on' : ''}"></i>`).join('')}</span>` : ''}</b>${L.length || up ? `<p>${L.join('<br>')}${up}</p>` : ''}${q.key ? `<div>${q.key.map(([k, x]) => (k ? `<span class="nk"><kbd>${k}</kbd>${x.soul ? `${PIX_SOUL}${x.soul} 魂` : esc(x)}</span>` : `<span class="mx">${esc(x)}</span>`)).join('')}</div>` : ''}`;
   },
   // ---------- 銅鏡：選角畫面 ----------
-  open() { this.on = true; this.pick = Lobby.myChar; Input.clear(); Input.keys = {}; Input.lmb = false; UI.show('lobby'); UI.renderChars(); },
+  open() { this.on = true; this.lvSee = 0; this.pick = Lobby.myChar; Input.clear(); Input.keys = {}; Input.lmb = false; UI.show('lobby'); UI.renderChars(); },
   close() { this.on = false; UI.show('none'); Input.clear(); },
-  look(ch) { this.pick = ch; UI.renderChars(); },   // 先看看，按「換成…」才換
+  look(ch) { this.pick = ch; this.lvSee = 0; UI.renderChars(); },   // 先看看，按「換成…」才換
   take() { const ch = this.pick; this.close(); this.be(ch); },
   be(ch) { if (ch !== Lobby.myChar) { Lobby.myChar = ch; Lobby.sendMine(); } },   // 當場換人（測試也用這個）
   alt(k, on) { if (Save.alt(this.pick, k, on)) { if (this.pick === Lobby.myChar) Lobby.sendMine(); UI.renderChars(); } },   // 銅鏡：第幾種新打法用哪一個（alt.js）

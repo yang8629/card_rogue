@@ -107,7 +107,6 @@
   .cs-sec { display: flex; gap: 12px; align-items: baseline; margin-top: 4px; } .cs-sec b { font-family: "Noto Serif TC", serif; font-size: 18px; color: #f3e6cc; } .cs-sec span { font-size: 15px; color: #9e9287; }
   .cs-info .cs-hand { justify-content: start; max-height: none; overflow: visible; padding-left: 0; } .cs-info .cs-hand .card { cursor: default; }   /* 起始牌組：牌組面板那排，不能拖 */
   .cs-info .hand-info { margin-top: 0; min-height: 96px; }
-  .cs-pool { font-size: 15px; color: #9e9287; } .cs-pool b { font-size: 16px; color: #f3e6cc; }
   .l-foot { left: 80px; right: 80px; bottom: 45px; display: flex; justify-content: space-between; align-items: center; }
   .l-foot .btn.main { min-width: 200px; font-size: 24px; }
   #code { text-transform: uppercase; letter-spacing: 6px; }
@@ -708,11 +707,19 @@
   #lobby .l-foot { justify-content: flex-end; } #lobby .l-foot .bar { display: flex; gap: 12px; align-items: center; }
   .crow { position: relative; } .crow .clv, .crow .cnow { position: absolute; right: 12px; top: 13px; font-size: 14px; line-height: 20px; font-style: normal; font-weight: 700; color: #b8c0cc; } .crow .cnow { top: auto; bottom: 11px; color: #ffd84d; }
   .cs-stage .slv { left: 90px; right: 90px; top: 126px; display: flex; align-items: center; gap: 12px; } .slv b { font-size: 16px; color: #e6e8ea; } .slv .gbar { flex: 1; height: 6px; } .slv span { font-size: 15px; color: #9e9287; }
-  .cs-stage .snx { left: 90px; right: 90px; top: 164px; z-index: 3; height: 64px; box-sizing: border-box; padding: 0 14px 0 8px; display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-content: center; background: linear-gradient(180deg, #31261d, #1c150f); box-shadow: inset 2px 2px 0 #4a3e32, inset -2px -2px 0 #16100c; } .snx .gi { grid-row: 1 / 3; width: 48px; height: 48px; } .snx .gi:has(.g2) { width: 116px; } .snx .gi .px { width: 36px; height: 36px; } .snx small { font-size: 15px; line-height: 19px; color: #9e9287; } .snx b { font: 900 18px/24px "Noto Serif TC", serif; color: #f3e6cc; white-space: nowrap; }
-  .cs-stage .snx.ult { height: auto; padding: 8px 14px 10px 8px; box-shadow: inset 0 0 0 2px #ffd84d; } .snx.ult p { grid-column: 1 / 3; margin: 6px 0 0 6px; font-size: 15px; line-height: 21px; color: #ece0d6; } .snx.ult p i { font-style: normal; color: #9e9287; }  .cs-stage .snx + .snx.ult { top: 236px; }   /* 專屬大招（解鎖了一直寫著；還沒練滿就排在「下一級」下面） */
   .cs-stage .srl { right: 6px; top: 470px; z-index: 4; width: 92px; display: flex; flex-direction: column; align-items: center; } .srl b { margin-top: 6px; font: 900 16px/20px "Noto Serif TC", serif; color: #f3e6cc; } .srl small { font-size: 15px; line-height: 19px; color: #9e9287; }
   .cs-sec:has(.s2t) { align-items: center; } .s2t { display: flex; } .s2t button, .s2t button:hover { height: 30px; padding: 0 14px; font-size: 15px; font-weight: 700; letter-spacing: 0; color: #9e9287; background: #16100c; box-shadow: inset 0 0 0 1px #4a3e32; clip-path: none; filter: none; } .s2t button::before { display: none; } .s2t button.on { color: #f3e6cc; background: #31261d; box-shadow: inset 0 0 0 2px #ffd84d; }
   .cs-info .cs-start.three .hand-row { width: 450px; grid-template-columns: repeat(3, 150px); }
+  /* 換角色：等級那一排、打法切換 */
+  .cs-info { gap: 9px; top: 96px; } .cs-info .role { height: 27px; } .cs-info .skill { padding: 9px 16px; } .cs-info .skill .two { height: 84px; font-size: 16px; line-height: 21px; margin-top: 3px; } .cs-info .cs-sec { margin-top: 0; }
+  .cs-stage .light { top: 130px; bottom: 80px; } .cs-stage .plat { top: 556px; } .cs-stage .hero { left: 50px; top: 126px; width: 400px; height: 500px; }
+  .ways { display: flex; flex-direction: column; gap: 5px; } .way { display: grid; grid-template-columns: 56px 214px 1fr; align-items: center; column-gap: 12px; height: 42px; padding: 0 12px; background: linear-gradient(180deg, #31261d, #1c150f); box-shadow: inset 1px 1px 0 #4a3e32, inset -1px -1px 0 #16100c; }
+  .cs-info .way .tg { margin: 0; padding: 0; text-align: center; } .way p { margin: 0; font-size: 16px; line-height: 20px; color: #ece0d6; } .way .s2t button, .way .s2t button:hover { width: 107px; height: 32px; padding: 0; display: flex; align-items: center; justify-content: center; gap: 6px; } .way .pix { width: 24px; height: 24px; }
+  .way.lock p { color: #9e9287; } .way.lock .s2t button:last-child { color: #7d7060; } .way .ub { width: 214px; height: 32px; display: flex; align-items: center; justify-content: center; gap: 8px; font: 900 17px "Noto Serif TC", serif; color: #f3e6cc; background: #16100c; box-shadow: inset 0 0 0 1px #4a3e32; }
+  #chars .lvs { left: 80px; top: 716px; width: 756px; } .lvs .say { height: 30px; display: flex; align-items: center; gap: 12px; font-size: 17px; color: #ece0d6; } .lvs .say b { font: 900 19px "Noto Serif TC", serif; color: #f3e6cc; } .lvs .say em { font-style: normal; font-size: 14px; color: #9e9287; }
+  .lvs .row { display: flex; gap: 6px; margin-top: 6px; } .lc { position: relative; width: 70px; height: 104px; display: flex; flex-direction: column; align-items: center; background: #16100c; box-shadow: inset 0 0 0 1px #33281e; } .lc i { position: absolute; left: 7px; top: 5px; font-style: normal; font-weight: 900; font-size: 15px; line-height: 16px; color: #7d7060; } .lc .gi { position: relative; margin-top: 18px; width: 46px; height: 46px; background: none; box-shadow: none; opacity: .32; filter: grayscale(1); } .lc .gi .pix, .lc .gi .px { width: 42px; height: 42px; } .lc b { margin-top: 5px; font-size: 15px; line-height: 20px; color: #7d7060; white-space: nowrap; }
+  .lc.got { background: linear-gradient(180deg, #3a2d22, #1f1811); box-shadow: inset 2px 2px 0 #5a4a3a, inset -2px -2px 0 #16100c; } .lc.got .gi { opacity: 1; filter: none; } .lc.got i { color: #ffd84d; } .lc.got b { color: #f3e6cc; } .lc.nx { box-shadow: inset 0 0 0 1px #9f7f63; } .lc.nx .gi { opacity: .6; } .lc.see { outline: 2px solid #f3e6cc; }
+  .lc.sw u { position: absolute; right: 7px; top: 8px; width: 0; border: 5px solid transparent; border-left-color: #ffd84d; border-right: 0; } .lc.sw u::before { content: ''; position: absolute; right: 7px; top: -5px; border: 5px solid transparent; border-right-color: #ffd84d; border-left: 0; } .lc:not(.got) u { opacity: 0; } .lc .g1 { width: 44px; height: 36px; background: center/cover no-repeat; image-rendering: pixelated; box-shadow: 0 0 0 2px var(--cc); }
   /* 場外成長：結算那一條、重抽、開局 4 選 1（meta_ui.js） */
   .gi { flex: none; width: 56px; height: 56px; display: grid; place-items: center; background: #16100c; box-shadow: inset 2px 2px 0 #0a0705, inset -1px -1px 0 #4a3e32; }
   .gi .pix { width: 36px; height: 36px; }
@@ -850,6 +857,7 @@
 <script src="js/soul_fx.js"></script>
 <script src="js/unite_fx.js"></script>
 <script src="js/ult_fx.js"></script>
+<script src="js/alt_fx.js"></script>
 <script src="js/card_fx.js"></script>
 <script src="js/weapon_fx.js"></script>
 <script src="js/main.js"></script>

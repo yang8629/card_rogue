@@ -22,7 +22,7 @@ const UltFx = {
   add(ev) {
     if (ev.k === 'ult') {
       const p = playerBySlot(ev.s); if (!p) return; const self = ['alch', 'guard', 'medic'].includes(p.char);
-      this.on = this.on.filter(u => u.s !== ev.s); this.on.push({ t: 0, late: 0, done: {}, ids: [], cuts: [], bl: [], id: ++this.id, s: ev.s, ch: p.char, col: p.color, x0: ev.x, y0: ev.y, x: self ? ev.x : ev.tx, y: self ? ev.y : ev.ty, a: Math.atan2(ev.ty - ev.y, ev.tx - ev.x), up: p.char === 'medic' ? W.players.filter(q => q.down && !q.gone).map(q => q.slot) : [] }); return;
+      this.on = this.on.filter(u => u.s !== ev.s); this.on.push({ U: ultOf(p), t: 0, late: 0, done: {}, ids: [], cuts: [], bl: [], id: ++this.id, s: ev.s, ch: p.char, col: p.color, x0: ev.x, y0: ev.y, x: self ? ev.x : ev.tx, y: self ? ev.y : ev.ty, a: Math.atan2(ev.ty - ev.y, ev.tx - ev.x), up: p.char === 'medic' ? W.players.filter(q => q.down && !q.gone).map(q => q.slot) : [] }); return;
     }
     const u = this.of(ev.s); if (!u && ev.k !== 'ultstop') return;
     if (ev.k === 'ultcut') u.cuts[ev.i] = { id: ev.id, x: ev.x, y: ev.y, at: u.t };
@@ -98,14 +98,15 @@ function ultGlyph(ctx, x, y, rows, size, ramp, k, id, v = 1) {
 const ULT_SKULL = ['....33344433....', '..344455555443..', '.34455555555433.', '.34455555554433.', '3445555555444332', '3445555554444332', '3441113443111332', '3411111441111132', '3411111441111132', '3441113443111332', '2344443113443322', '.23344311344322.', '.22334444433322.', '..223333333222..', '...2414141412...', '...2414141412...', '...2313131312...', '....22222222....'];
 const ULT_CROSS = ['......44......', '.....4554.....', '......55......', '......55......', '.....4554.....', '.4..445544..4.', '45555555555554', '45555555555554', '.4..445544..4.', '.....4554.....', '......55......', '......55......', '......55......', '......55......', '......55......', '......55......', '.....4554.....', '......44......'];
 
+const cutsOf = u => ({ r: u.U.r, cuts: u.U.n, end: u.U.at + u.U.t / u.U.n * (u.U.n - 1) });   // 千刃：10 級多砍幾刀
 const ULT_FX = {
   // ---------- 竊影者・千刃：人散成影子 → 影子在怪之間跳著砍、每刀留一道暗的刀口 → 全部刀口一起亮、裂開、放電 ----------
   blade: {
-    life: 2.1, busy: 1.5, wait: ULT.blade.end, at: u => u, hide: u => u.t > 0.15 && u.t < ULT.blade.end + 0.02,
+    life: 2.1, busy: 1.5, wait: ULT.blade.end, at: u => u, hide: u => u.t > 0.15 && u.t < cutsOf(u).end + 0.02,
     dark: u => (u.t < 0.15 ? u.t / 0.15 : u.t < 1.25 ? 1 : Math.max(0, 1 - (u.t - 1.25) / 0.5)),
-    cut(u, i) { const C = u.cuts[i]; if (!C) return null; const e = enemyById(C.id), v = e ? viewPos(e) : (u.last && u.last[i]) || C; (u.last = (u.last || []).filter(Boolean))[i] = u.last[i] && u.t > 1.3 ? u.last[i] : { x: v.x, y: v.y - (e ? Math.min(26, e.r) : 14) }; return Object.assign({ a: [-0.55, 0.62, -0.12, 1.05, -0.95, 0.3, -0.35, 0.85][i % 8] + (hash2(i, u.id, 5) - 0.5) * 0.3, L: (e && e === W.boss ? 190 : 118), at: i === ULT.blade.cuts - 1 ? ULT.blade.end : C.at }, u.last[i]); },
+    cut(u, i) { const C = u.cuts[i]; if (!C) return null; const e = enemyById(C.id), v = e ? viewPos(e) : (u.last && u.last[i]) || C; (u.last = (u.last || []).filter(Boolean))[i] = u.last[i] && u.t > 1.3 ? u.last[i] : { x: v.x, y: v.y - (e ? Math.min(26, e.r) : 14) }; return Object.assign({ a: [-0.55, 0.62, -0.12, 1.05, -0.95, 0.3, -0.35, 0.85][i % 8] + (hash2(i, u.id, 5) - 0.5) * 0.3, L: (e && e === W.boss ? 190 : 118), at: i === u.U.n - 1 ? cutsOf(u).end : C.at }, u.last[i]); },
     step(u) {
-      const B = ULT.blade; if (u.t > 0.15 && UltFx.once(u, 'gone')) Fx.burst(u.x0, u.y0 - 14, 16, '#3a2e24', 150, 0.45, 4);
+      const B = cutsOf(u); if (u.t > 0.15 && UltFx.once(u, 'gone')) Fx.burst(u.x0, u.y0 - 14, 16, '#3a2e24', 150, 0.45, 4);
       for (let i = 0; i < B.cuts - 1; i++) { const c = this.cut(u, i); if (c && UltFx.once(u, 'c' + i)) { UltFx.jolt(u, 3, 'a', c.a); } }
       if (u.t > B.end && UltFx.once(u, 'end')) { UltFx.jolt(u, 16); }
     },
@@ -116,7 +117,7 @@ const ULT_FX = {
       if (u.t > 1.2 && u.t < 1.65) { const q = (u.t - 1.2) / 0.45; pxRing(ctx, u.x, u.y, ULT.blade.r * (1 - (1 - q) ** 3), 1 - q, 'shock', 5, 7, { k: id + 'w' }); }
     },
     top(ctx, u, G, id) {
-      const B = ULT.blade, now = u.t; let pv = { x: u.x0, y: u.y0 - 16 };
+      const B = cutsOf(u), now = u.t; let pv = { x: u.x0, y: u.y0 - 16 };
       for (let i = 0; i < B.cuts; i++) {
         const c = this.cut(u, i); if (!c) continue; const t = now - c.at; ctx.save(); upright(ctx, c.x, c.y); const cx = Math.cos(c.a) * c.L / 2 * G, cy = Math.sin(c.a) * c.L / 2 * G;
         // 影子從上一刀衝過來：一道暗的尾巴

@@ -679,6 +679,7 @@ const ACT_APPLY = {
       const { v, k, all } = finHurt(p, e, () => hitEnemy(e, def.dmg + extra, p.slot, Object.assign({ from }, def, extra ? { big: 1 } : null, def.push ? { kbA: a } : null, m.nk ? { kb: 0 } : null, def.fin === 'B' && e === got[got.length - 1] ? { finLast: 1 } : null)));
       most = Math.max(most, all); pois = Math.max(pois, k);
       if (def.fin && v) { finStat(p.slot, def.fin, v); ultNote(p, v); }
+      if (def.still && v) altNote(p.slot, 'trait', v * def.still);   // 站定多打的
       if (def.fin && k) finStat(p.slot, 'tox', all - v);   // 收尾加的毒，照引爆每層算
       if ((def.fin || def.duo) && !e.dummy) duoNote(p, String(m.key), def, v, k);
       if (def.three && v) finStat(p.slot, 'tri', v); if (def.three && k) finStat(p.slot, 'tritox', all - v);
@@ -977,7 +978,7 @@ function stepPlayer(p, inp, dt) {
     vx = Math.cos(p.dashA) * p.dashV; vy = Math.sin(p.dashA) * p.dashV;
   }
   else if (p.act && p.act.moveT && p.act.t < p.act.moveT) { const k = stop ? 0 : 1; vx = p.act.vx * k; vy = p.act.vy * k; }
-  else { const slow = p.act && !passiveOf(p).noSlow, sp = rooted(p) ? 0 : C.speed * (1 + relicStats(p.slot).speed) * (slow ? P.actSlow : 1); vx = mx * sp; vy = my * sp; }   // 盜墓遊俠（被動）出招不減速；祈禱、架勢、硬直時不能動
+  else { const slow = p.act && !passiveOf(p).noSlow, sp = rooted(p) ? 0 : C.speed * (1 + relicStats(p.slot).speed) * (slow ? passiveOf(p).actSlow || P.actSlow : 1); vx = mx * sp; vy = my * sp; }   // 盜墓遊俠（被動）出招不減速；祈禱、架勢、硬直時不能動
   p.vx = vx; p.vy = vy; altStill(p, dt); p.mv = [vx, vy];   // mv：怪拿來猜你會走到哪；送給房主
   brewing(p);
   p.dashing = p.dashT > 0 || (p.act && p.act.lockAim && p.act.kind !== 'leap' && !p.act.def.fin && p.act.t < p.act.moveT) ? 1 : 0;   // 正在衝（衝刺、衝過去的右鍵；跳劈、收尾不算，它們自己畫）：只拿來畫，送給別人（net.js）

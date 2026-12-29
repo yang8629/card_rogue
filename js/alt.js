@@ -2,7 +2,7 @@
 //   選哪種：meta.alt = { dash, trait, fin }（存檔 save.js → 開局名單 → Run.meta，每台電腦都有一份）；altOf(p, 哪一種) 拿數字，沒選＝null
 //   會動人的（衝多遠、無敵幾秒、站了幾秒）在自己電腦算；打人、上毒、補血、留在地上的東西由房主算（回報 { k: 'alt', f, … } → ALT_ACT）
 //   留在地上的 W.marks（房主算、快照送）：{ id, k 哪一種, slot, rm, x, y, x1, y1（一條；一點的兩頭一樣）, r 離那條多近算踩到, t, life, n 作用過幾次 }，每 MARK.every 秒作用一次（MARKS）
-//   事件：altecho 影子要砍了、altjump 電跳過去、altbounce 箭彈過去、altarm 收尾給護甲、altfire 補血燒到怪、altpull 收尾拉怪、altspread 毒傳開、alttrack 回射、altpop 鑽出來（畫面還沒接）
+//   事件：altecho 影子要砍了、altjump 電跳過去、altbounce 箭彈過去、altarm 收尾給護甲、altfire 補血燒到怪、altpull 收尾拉怪、altspread 毒傳開、alttrack 回射、altpop 鑽出來；altbump 衝撞撞飛誰（畫面 alt_fx.js）
 //   名單外的數字：mul 照基本牌的幾倍、body 收尾本體剩幾成
 'use strict';
 
@@ -10,7 +10,7 @@ const MARK = { every: 0.5 };
 const ALT = {
   blade: {
     dash: { name: '留影', time: 0.13, at: 0.35, part: 0.5, text: A => `衝短一點，原地留影子，補砍上一刀的 ${pctN(A.part)}` },
-    trait: { name: '連鎖', r: 160, max: 6, gap: 0.08, text: A => `帶電的怪死掉，電跳到 ${A.r} 內最近一隻，再砍牠一下；最多連跳 ${A.max} 隻` },
+    trait: { name: '連鎖', r: 160, max: 6, gap: 0.08, text: A => `帶電的怪死掉，電跳到旁邊那隻再砍一下，最多連跳 ${A.max} 隻` },
     fin: { name: '雙影', body: 0.8, at: 0.25, part: 0.35, text: A => `收尾 ×${A.body}，影子從對面再放一次 ×${A.part}` },
   },
   great: {
@@ -30,7 +30,7 @@ const ALT = {
   },
   gunner: {
     dash: { name: '回射', inv: 0.2, n: 5, spread: 0.12, mul: 0.4, chill: 1, text: A => `衝完往出發的地方射 ${A.n} 支冰箭；無敵短一點` },
-    trait: { name: '站定', wait: 1, mul: 1.3, text: A => `站著不動 ${A.wait} 秒，下一箭 ×${A.mul}；出招會減速` },
+    trait: { name: '站定', wait: 0.6, mul: 1.5, actSlow: 0.7, text: A => `站著不動 ${A.wait} 秒（可以邊站邊射），下一箭 ×${A.mul}；出招慢 ${pctN(1 - A.actSlow)}` },
     fin: { name: '彈射', body: 0.85, r: 250, part: 0.5, text: A => `收尾 ×${A.body}，箭彈向最近的怪一次` },
   },
   medic: {
@@ -57,16 +57,18 @@ const altEv = (k, p, at, more) => emitFx(Object.assign({ k, s: p.slot, x: Math.r
 function altDef(p, key) {
   const t = key[0], fin = key[1] === 'f', A = t === 's' ? altOf(p, 'trait') : altOf(p, fin ? 'fin' : 'dash'); if (!A || (t === 's' ? !A.wait || fin : !A.at)) return null;
   const d = moveDef(p, key.slice(1)); if (!d) return null;
-  if (t === 's') return !d.shot ? null : Object.assign({}, d, { dmg: Math.round(d.dmg * A.mul), parts: d.parts && d.parts.map(q => Object.assign({}, q, { dmg: Math.round(q.dmg * A.mul) })) });
+  if (t === 's') return !d.shot ? null : Object.assign({}, d, { still: 1 - 1 / A.mul, dmg: Math.round(d.dmg * A.mul), parts: d.parts && d.parts.map(q => Object.assign({}, q, { dmg: Math.round(q.dmg * A.mul) })) });
   const sum = fin ? d.dmg / A.body : [d, ...d.parts].reduce((a, q) => a + (q.dmg || 0), 0), o = { alt: fin ? 'fin' : 'dash', dmg: Math.round(sum * A.part), dz: 0, kb: 0, hitStop: 0, hitAt: 0, dur: 0, cancel: 0, noStr: 1, tr: [], fx: [], parts: [] };
   for (const k of ['shape', 'range', 'arc', 'width', 'dirs', 'reach', 'one', 'fin']) if (d[k] != null) o[k] = d[k];
   return o;
 }
+// 影子要砍了：自己電腦馬上演，再告訴房主（轉給大家；自己的不演第二次，render.js play）
+const altShow = (p, o) => { emitLocal(Object.assign({ k: 'altecho', s: p.slot, rm: p.room }, o)); report(p, Object.assign({ k: 'alt', f: 'echo' }, o)); };
 // 衝刺開始：記住從哪開始衝；竊影者的影子過一下朝滑鼠砍上一張打過的牌（沒打過＝基本牌）
 function altDashGo(p, A) {
   p.altD = { x: p.x, y: p.y, rm: p.room, a: p.dashA, got: [] }; if (!A.at) return;
   const c = p.lastKey && moveDef(p, p.lastKey) ? p.lastKey : (q => q && 'c' + q.u)(deckOf(p.slot).find(q => CARDS[q.id])), o = finAt(p), a = Math.atan2(p.aimY - p.y, p.aimX - p.x); if (!c) return;
-  p.later.push({ t: A.at, key: 'e' + c, a, o, q: 1 }); report(p, { k: 'alt', f: 'echo', key: 'e' + c, x: Math.round(o.x), y: Math.round(o.y), a: +a.toFixed(3), t: A.at });
+  p.later.push({ t: A.at, key: 'e' + c, a, o, q: 1 }); altShow(p, { key: 'e' + c, x: Math.round(o.x), y: Math.round(o.y), a: +a.toFixed(3), t: A.at });
 }
 // 衝的每一步（end：衝完了）：葬劍士路上撞到誰馬上推；其他的衝完再回報從哪衝到哪
 function altDashStep(p, end) {
@@ -90,7 +92,7 @@ function altFin(p, key, def, ids, at, a) {
   const A = altOf(p, 'fin'); if (!A) return; const dash = def.rush && !def.leap && !def.flip, live = ids.map(enemyById).filter(Boolean), last = live[live.length - 1], L = lenOf(at, def, a);
   if (A.at) {   // 影子：衝的從另一頭衝回來，其他的打同一個地方
     const o = dash ? finAt(p) : finAt(p, at), b = dash ? angTo(p, at) : a + Math.PI;
-    p.later.push({ t: A.at, key: 'e' + key, a: b, o, q: 1 }); report(p, { k: 'alt', f: 'echo', key: 'e' + key, x: Math.round(o.x), y: Math.round(o.y), a: +b.toFixed(3), t: A.at }); return;
+    p.later.push({ t: A.at, key: 'e' + key, a: b, o, q: 1 }); altShow(p, { key: 'e' + key, x: Math.round(o.x), y: Math.round(o.y), a: +b.toFixed(3), t: A.at }); return;
   }
   // 停在哪：射的撞到牆就是牆邊（wall）；衝的、射的看最後打中的那隻；砸的、掃的就是那裡
   const wall = !!def.shot && L < def.range - 1, q = wall ? { x: at.x + Math.cos(a) * L, y: at.y + Math.sin(a) * L } : (dash || def.shot || def.self) && last ? W.viewPos(last) : def.shot ? { x: at.x + Math.cos(a) * L, y: at.y + Math.sin(a) * L } : dash ? p : at;
@@ -103,9 +105,9 @@ const onMark = (m, o, r = 0) => { const dx = m.x1 - m.x, dy = m.y1 - m.y, t = cl
 const keepMarks = (p, k, max) => { const L = W.marks.filter(m => m.k === k && m.slot === p.slot); if (L.length >= max) { const cut = L.slice(0, L.length - max + 1); W.marks = W.marks.filter(m => !cut.includes(m)); } };
 // 踩著的每 MARK.every 秒一次：tox 上毒、light 人回血怪受傷、crack 受傷；hold 一直作用：halo 虛弱。shield 擋子彈（markBlock）
 const MARKS = {
-  tox: { tick(m) { for (const e of foesIn(m.rm)) if (onMark(m, e, e.r)) hitEnemy(e, 0, m.slot, { poison: 1, ignoreShield: 1 }); } },
+  tox: { tick(m) { for (const e of foesIn(m.rm)) if (onMark(m, e, e.r)) { hitEnemy(e, 0, m.slot, { poison: 1, ignoreShield: 1 }); altNote(m.slot, m.k, 1); } } },
   light: { tick(m, p) {
-    for (const q of alivePlayers()) if (q.room === m.rm && onMark(m, q, q.r) && (m.got[q.slot] || 0) < m.max && healBy(q, m.heal, m.slot) > 0) m.got[q.slot] = (m.got[q.slot] || 0) + m.heal;
+    for (const q of alivePlayers()) if (q.room === m.rm && onMark(m, q, q.r) && (m.got[q.slot] || 0) < m.max && healBy(q, m.heal, m.slot) > 0) { m.got[q.slot] = (m.got[q.slot] || 0) + m.heal; altNote(m.slot, 'heal', m.heal); }
     for (const e of foesIn(m.rm)) if (onMark(m, e, e.r)) altHit(p, 'dash', e, m.v);
   } },
   crack: { tick(m, p) { for (const e of foesIn(m.rm)) if (onMark(m, e, e.r)) altHit(p, 'trait', e, m.v); } },
@@ -120,14 +122,15 @@ function updateMarks(dt) {
   }
   W.marks = W.marks.filter(m => m.t < m.life);
 }
-const markBlock = b => W.marks.some(m => m.k === 'shield' && m.rm === W.room && onMark(m, b, b.r));
+const markBlock = b => { const m = W.marks.find(m => m.k === 'shield' && m.rm === W.room && onMark(m, b, b.r)); if (m) altNote(m.slot, 'block', 1); return !!m; };
 // 自己電腦回報的：每一種先看這個人真的選了那個打法、位置沒有太遠
 const closeTo = (p, at, d) => Math.hypot(at.x - p.x, at.y - p.y) <= d;
 const ALT_ACT = {
   echo(p, m) { const d = moveDef(p, String(m.key)), at = posOf(p, m); if (d && d.alt && closeTo(p, at, 900)) altEv('altecho', p, at, { key: m.key, a: +m.a || 0, t: Math.min(1, +m.t || 0) }); },
   bump(p, m) {
     const A = altOf(p, 'dash'); if (!A || !A.fly || !Array.isArray(m.ids)) return;
-    for (const e of m.ids.slice(0, 30).map(enemyById)) if (e && !e.dead && dist(e, p) < 260) altHit(p, 'dash', e, baseHit(p) * A.mul, smallFoe(e) ? { from: p, kb: A.fly * Math.LN10 * 2, kbA: +m.a || 0, wallStun: A.stun * CFG.STUN.foe } : null);   // 推的速度每秒剩百分之一：飛多遠 × ln100
+    const L = m.ids.slice(0, 30).map(enemyById).filter(e => e && !e.dead && dist(e, p) < 260), fly = L.filter(smallFoe).map(e => e.id); if (fly.length) altEv('altbump', p, p, { ids: fly });
+    for (const e of L) altHit(p, 'dash', e, baseHit(p) * A.mul, smallFoe(e) ? { from: p, kb: A.fly * Math.LN10 * 2, kbA: +m.a || 0, wallStun: A.stun * CFG.STUN.foe } : null);   // 推的速度每秒剩百分之一：飛多遠 × ln100
   },
   dash(p, m) {
     const A = altOf(p, 'dash'), at = posOf(p, m), o = { x: +m.x0 || at.x, y: +m.y0 || at.y }, a = +m.a || 0; if (!A || !closeTo(p, at, 200) || Math.hypot(at.x - o.x, at.y - o.y) > 260) return;
@@ -165,9 +168,9 @@ const ALT_FIN = {
   // 毒的三成傳給旁邊：一隻同時被好幾隻傳到，只算最多的那份（不然一群怪會互相加爆）
   alch(p, A, d, at, L) {
     const got = new Map(); for (const e of L) { const n = e.dead ? 0 : Math.floor(e.poison * A.part); if (n > 0) for (const o of foesNear(e, A.r)) got.set(o, Math.max(got.get(o) || 0, n)); }
-    for (const [o, n] of got) hitEnemy(o, 0, p.slot, { poison: n, ignoreShield: 1 }); if (got.size) altEv('altspread', p, at, { r: A.r, ids: [...got.keys()].map(e => e.id) });
+    for (const [o, n] of got) { hitEnemy(o, 0, p.slot, { poison: n, ignoreShield: 1 }); altNote(p.slot, 'spread', n); } if (got.size) altEv('altspread', p, at, { r: A.r, ids: [...got.keys()].map(e => e.id) });
   },
-  guard(p, A, d, at, L) { if (!L.length) return; const T = alivePlayers().filter(q => q.room === p.room && dist(q, p) <= A.r); for (const q of T) q.armor = Math.min(S.armor.max, q.armor + A.armor); altEv('altarm', p, p, { r: A.r, to: T.map(q => q.slot) }); },
+  guard(p, A, d, at, L) { if (!L.length) return; const T = alivePlayers().filter(q => q.room === p.room && dist(q, p) <= A.r); for (const q of T) { const v = Math.min(S.armor.max, q.armor + A.armor); altNote(p.slot, 'armor', v - q.armor); q.armor = v; } altEv('altarm', p, p, { r: A.r, to: T.map(q => q.slot) }); },
   // 撞牆的從牆邊彈（剛剛打中的也算），沒撞牆的從最後一隻彈向別隻
   gunner(p, A, d, at, L, wall) {
     if (!wall && !L.length) return; const last = wall ? null : L[L.length - 1], T = foesIn(p.room).filter(e => e !== last && dist(e, at) <= A.r + e.r).sort((a, b) => dist(a, at) - dist(b, at))[0];
@@ -193,6 +196,7 @@ function altJump(p, J, at, left, n) {
 const altGrudge = (p, v) => { const A = altOf(p, 'trait'); if (A && A.max && p.char === 'guard') p.grudge = Math.min(A.max, (p.grudge || 0) + v); };
 function altPay(p, def, n) { if (!def.fin || def.alt || !(p.grudge > 0) || !altOf(p, 'trait')) return 0; const v = p.grudge, st = W.stats[p.slot]; p.grudge = 0; if (st) altStat(st, 'trait', v * n); return v; }
 const altStat = (st, f, v) => { const L = st.alt = st.alt || {}; L[f] = (L[f] || 0) + v; };   // 新打法各打了多少（smoke 印）
+const altNote = (slot, f, v) => { const st = W.stats[slot]; if (st) altStat(st, f, v); };   // 不是傷害的：tox、tox0、spread 上了幾層毒，heal 補血，block 擋幾發，armor 給多少護甲
 // 驅魔神官補了誰 v 血：旁邊的怪燒一下
 function altHeal(q, v, by) {
   const p = playerBySlot(by), A = p && altOf(p, 'trait'); if (!A || p.char !== 'medic') return;
