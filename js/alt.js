@@ -10,7 +10,7 @@ const MARK = { every: 0.5 };
 const ALT = {
   blade: {
     dash: { name: '留影', time: 0.148, at: 0.35, part: 0.9, text: A => `衝短一點，原地留影子，補砍上一刀的 ${pctN(A.part)}` },
-    trait: { name: '連鎖', r: 200, mul: 1.8, max: 6, gap: 0.08, text: A => `帶電的怪死掉，電跳到旁邊那隻再砍一下，最多連跳 ${A.max} 隻` },
+    trait: { name: '連鎖', r: 200, mul: 1.8, max: 6, gap: 0.08, rush: [1.5, 1.15], text: A => `帶電的怪死掉，電跳到旁邊那隻再砍一下，最多連跳 ${A.max} 隻；衝刺後 ${A.rush[0]} 秒出招 +${pctN(A.rush[1] - 1)}` },
     fin: { name: '雙影', body: 0.9, at: 0.25, part: 0.4, text: A => `收尾 ×${A.body}，影子從對面再放一次 ×${A.part}` },
   },
   great: {
