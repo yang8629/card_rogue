@@ -72,7 +72,7 @@ const MetaUI = {
   // 結算：表格下面一條，只寫自己的（Save.summary）
   result() {
     const old = $('resMeta'), R = Save.summary(Net.mySlot); if (old) old.remove(); if (!R) return;
-    const a = R.from, b = R.to, KIND = { relic: ['遺物', id => relicArtURL(id, 48)], boost: ['強化', id => boostIconURL(id)], room: ['房間'] };
+    const a = R.from, b = R.to, KIND = { relic: ['遺物', id => relicArtURL(id, 48)], boost: ['強化', id => boostIconURL(id)], room: ['房間', id => relicArtURL('_' + id, 48)] };
     const it = [...metaRows(R.ch).filter(r => r[0] > a && r[0] <= b).map(([l, ic, n]) => [ic, n, `${l} 級`]), ...R.open.map(id => { const [t, art] = KIND[TASKS[id].kind]; return [art ? `<img src="${art(id)}" alt="">` : '', taskName(id), t + '解鎖']; }), ...(R.top ? [[`<b class="gd">${R.top}</b>`, `難度 ${R.top}`, '可以選了']] : [])];
     $('resTable').insertAdjacentHTML('afterend', `<div id="resMeta"><div class="rs">${PIX_SOUL}<b>+${R.got}</b><span>魂</span></div><div class="rl"><b>${a === b ? `${b} 級` : `${a}<u></u>${b} 級`}</b><i class="gbar"><i style="width:${xpIn(R.xp1) / META.xp * 100}%"></i>${a === b ? `<i class="old" style="width:${xpIn(R.xp0) / META.xp * 100}%"></i>` : ''}</i><small>${b >= META.maxLv ? '練滿了' : `下一級還差 ${META.xp - xpIn(R.xp1)}`}</small></div>${it.map(([ic, n, t]) => `<div class="rn"><span class="gi">${ic}</span><b>${n}</b><span>${t}</span></div>`).join('')}</div>`);
   },

@@ -79,6 +79,20 @@ const HUT_ART = {
       pxRows(R, hutRelic(id), x + 6, y + 9, has ? c => (c && c[0] === '#' ? c : RELIC_PAL[c]) : c => (!c || c === '.' ? null : '#2e2620')); });
     for (let k = 0; k < 3; k++) { R(-w - 2, y0 + 24 + k * 29, 2 * w + 4, 4, LC.beam); R(-w - 2, y0 + 24 + k * 29, 2 * w + 4, 1, LC.beamH); } for (let k = 1; k < n; k++) R(x0 + k * W1 - 1, -104, 2, 88, LC.beamL);
   },
+  // 地上的木門：原點在正中間，平貼地面，走得過去。S.crypt 0 關著、1 有新東西（縫裡透光）、2 打開（正在看）
+  crypt(R, S) {
+    const st = S.crypt, w = 32, h = 21; R(-w - 5, -h - 4, 2 * w + 10, 2 * h + 9, LC.stL); for (let x = -w - 5; x < w + 5; x += 12) { R(x, -h - 4, 11, 4, LC.st); R(x, -h - 4, 11, 1, LC.stH); R(x, h, 11, 5, LC.st); R(x, h, 11, 1, LC.stH); } for (let y = -h; y < h; y += 10) { R(-w - 5, y, 5, 9, LC.st); R(-w - 5, y, 1, 9, LC.stH); R(w, y, 5, 9, LC.st); }
+    R(-w, -h, 2 * w, 2 * h, '#0a0705');
+    if (st === 2) {   // 洞：往下的木梯，越下面越亮（底下有燭火）
+      for (let y = 0; y < 2 * h; y++) R(-w + 2, -h + y, 2 * w - 4, 1, y < 9 ? '#2b2520' : ['#1a130d', '#22180e', '#2f2010', '#3f2a12', '#523614'][Math.min(4, (y - 9) >> 3)]); for (let x = -w + 2; x < w - 2; x += 11) R(x, -h, 1, 9, '#17110d');
+      for (const x of [-13, 10]) { R(x, -h + 4, 3, 2 * h - 6, LC.beam); R(x, -h + 4, 1, 2 * h - 6, LC.beamH); } for (let y = -h + 8; y < h - 3; y += 7) { R(-13, y, 26, 3, LC.beam); R(-13, y, 26, 1, '#8a6642'); }
+      R(-w - 1, -h - 27, 2 * w + 2, 24, LC.beamL); for (let i = 0; i < 6; i++) { R(-w + i * 11, -h - 26, 10, 21, i % 2 ? '#3a2a1c' : '#422f20'); R(-w + i * 11, -h - 26, 1, 21, LC.beam); } for (const y of [-h - 23, -h - 11]) { R(-w, y, 2 * w, 3, LC.iron); R(-w, y, 2 * w, 1, LC.ironH); } R(-w - 1, -h - 28, 2 * w + 2, 2, LC.beamH); return;
+    }
+    for (let i = 0; i < 6; i++) { const x = -w + 1 + i * 11, W0 = i === 5 ? 7 : 10; R(x, -h + 1, W0, 2 * h - 2, i % 2 ? LC.beam : '#54402c'); R(x, -h + 1, 1, 2 * h - 2, LC.beamH); for (let k = 0; k < 4; k++) R(x + 2 + (k * 3) % 6, -h + 4 + Math.floor(hash2(i, k, 3) * 32), 1, 4, LC.beamL); }
+    for (const y of [-h + 6, h - 11]) { R(-w + 1, y, 2 * w - 2, 5, LC.iron); R(-w + 1, y, 2 * w - 2, 1, LC.ironH); R(-w + 1, y + 4, 2 * w - 2, 1, LC.ironL); for (let x = -w + 5; x < w - 3; x += 13) { R(x, y + 1, 2, 2, '#8a8078'); } }
+    for (const [x, y, a, b] of [[-5, 1, 10, 2], [-6, 2, 2, 5], [4, 2, 2, 5], [-4, 7, 8, 2]]) { R(x, y, a, b, st ? LC.brH : '#8a8078'); } R(-3, -2, 6, 3, LC.ironL);
+    if (st === 1) { const g = '#ffc764', o = '#ff9a3d'; for (const x of [-w - 1, w - 1]) R(x, -h, 2, 2 * h, g); R(-w, -h - 1, 2 * w, 2, g); R(-w, h - 1, 2 * w, 2, '#fff0b4'); for (let i = 1; i < 6; i++) R(-w + i * 11, -h + 1, 1, 2 * h - 2, o); }
+  },
   // 王的戰利品：掛在牆上的木盾牌底板
   plaque(R) { [[4, 28], [2, 32], [1, 34], [0, 36], [0, 36], [0, 36], [0, 36], [0, 36], [0, 36], [0, 36], [0, 36], [0, 36], [0, 36], [0, 36], [0, 36], [0, 36], [1, 34], [2, 32], [3, 30], [5, 26], [7, 22], [9, 18], [12, 12], [15, 6]].forEach(([x, w], j) => { R(x - 18, -34 + j * 1.4 | 0, w, 2, LC.beam); R(x - 18, -34 + j * 1.4 | 0, 2, 2, LC.beamH); }); },
   brood(R) { HUT_ART.plaque(R); const C = ['#7a5a34', '#a47e4a', '#4a3520']; for (let j = 0; j < 18; j++) { const q = Math.round(13 * Math.sqrt(1 - ((j - 9) / 9.5) ** 2)); R(-q, -32 + j, 2 * q, 1, C[0]); R(-q, -32 + j, 3, 1, C[1]); R(q - 3, -32 + j, 3, 1, C[2]); } for (const [x, y] of [[-8, -26], [-3, -28], [3, -28], [7, -26]]) { R(x - 1, y, 3, 3, '#0a0705'); R(x - 1, y, 1, 1, '#d0ff7a'); } for (const s of [-1, 1]) { R(s * 7 - 1, -15, 3, 5, LC.bone); R(s * 5 - 1, -11, 3, 4, LC.boneL); } },
@@ -112,7 +126,7 @@ const HUT_ART = {
   hooks(R) { for (const x of [-20, 18]) { R(x, -20, 3, 5, LC.iron); R(x, -20, 3, 1, LC.ironH); } },   // 還沒打倒墓王：兩個空掛鉤
   banner(R) { R(-14, -78, 28, 3, LC.br); R(-14, -78, 28, 1, LC.brH); for (let j = 0; j < 58; j++) { const cut = j > 50 ? (j - 50) * 1.6 | 0 : 0; R(-11, -75 + j, 11 - cut, 1, LC.red); R(cut, -75 + j, 11 - cut, 1, LC.red); R(-11, -75 + j, 2, 1, LC.redH); R(9, -75 + j, 2, 1, LC.redL); } R(-1, -64, 3, 20, LC.brH); R(-6, -58, 13, 3, LC.brH); },
 };
-const hutSpr = (k, S, ext = 90) => spriteOf(`hut|${k}|${{ gate: `${S.grade}${S.gmax}`, lever: `${S.grade}${S.gmax ? 1 : 0}`, hearth: S.fire, grind: S.blade, pots: S.pot, books: S.st, mirror: S.st, bed: S.st, coffin: S.st, relics: [...S.relics].join() + S.carry }[k] || ''}`, ext, g => HUT_ART[k](obsPen(g, FLOOR_LOOK[0]).R, S));
+const hutSpr = (k, S, ext = 90) => spriteOf(`hut|${k}|${{ crypt: S.crypt, gate: `${S.grade}${S.gmax}`, lever: `${S.grade}${S.gmax ? 1 : 0}`, hearth: S.fire, grind: S.blade, pots: S.pot, books: S.st, mirror: S.st, bed: S.st, coffin: S.st, relics: [...S.relics].join() + S.carry }[k] || ''}`, ext, g => HUT_ART[k](obsPen(g, FLOOR_LOOK[0]).R, S));
 // 地板和牆：0 破木板、露出泥土、牆角蜘蛛網；1 補好、一條舊地毯；2 鑲金邊的地毯
 function hutFloor(st) {
   const S = { st };
@@ -154,10 +168,15 @@ const HutArt = {
   // 現在的樣子：房主的（變強、解鎖、打倒的王、難度）＋自己的（用哪個角色、幾級、帶什麼）
   now() {
     const H = Run.hut, L = H.look || {}, up = L.up || {}, me = playerBySlot(Net.mySlot), ch = me ? me.char : Lobby.myChar;
-    return { st: hutStage(), fire: up.hp || 0, blade: up.dmg || 0, pot: 2 + (up.pot || 0), grade: H.grade, gmax: H.top, slain: L.slain || 0, ch, col: me ? me.color : '#c8b898', lv: Save.lv(ch), carry: (Save.d.pick[ch] || {}).relic || '', relics: new Set(RELIC_IDS.filter(id => !RELICS[id].lock || (L.relics || []).includes(id))) };
+    return { crypt: CryptUI.on ? 2 : Save.unseen().length ? 1 : 0, st: hutStage(), fire: up.hp || 0, blade: up.dmg || 0, pot: 2 + (up.pot || 0), grade: H.grade, gmax: H.top, slain: L.slain || 0, ch, col: me ? me.color : '#c8b898', lv: Save.lv(ch), carry: (Save.d.pick[ch] || {}).relic || '', relics: new Set(RELIC_IDS.filter(id => !RELICS[id].lock || (L.relics || []).includes(id))) };
   },
   P: (X, Y) => { const o = roomOrg(Run.rooms[0]), P = CFG.VIEW.worldPx; return { x: o.x + HUT.o[0] + X / P, y: o.y + HUT.o[1] + Y / (P * CFG.VIEW.tilt) }; },   // 格 → 世界
   put(ctx, spr, X, Y) { const v = this.P(X, Y); ctx.save(); upright(ctx, v.x, v.y); blit(ctx, spr, v.x, v.y); ctx.restore(); },
+  // 地窖的木門：有新東西就從縫裡透光、飄火星
+  hatch(ctx, S) {
+    const [X, Y] = hutCell('crypt'), v = this.P(X, Y), P = CFG.VIEW.worldPx; if (S.crypt) glow(ctx, v.x, v.y, WARM, S.crypt === 2 ? 110 : 80, 0.34 + 0.06 * Math.sin(W.t * 3)); this.put(ctx, hutSpr('crypt', S), X, Y); if (S.crypt !== 1) return;
+    ctx.save(); upright(ctx, v.x, v.y); for (let i = 0; i < 8; i++) { const k = mod(W.t * 0.45 + i / 8, 1); ctx.globalAlpha = 1 - k; ctx.fillStyle = i % 2 ? '#ffc764' : '#fff0b4'; ctx.fillRect(v.x + (hash2(i, 3, 1) - 0.5) * 72 / P, v.y + (hash2(i, 4, 1) - 0.5) * 30 / P - k * 34 / P, 2 / P, 2 / P); } ctx.restore();
+  },
   // 地面＋靠牆的東西（房間座標：外面已經移到這間）
   ground(ctx) {
     const S = this.S = this.now(), o = roomOrg(Run.rooms[0]), P = CFG.VIEW.worldPx, G = this.floor[S.st] || (this.floor[S.st] = hutFloor(S.st)), q = this.P(-this.W2, -this.H0), sm = ctx.imageSmoothingEnabled, near = HutUI.near;
@@ -165,6 +184,7 @@ const HutArt = {
     const put = (k, X, Y, ext) => this.put(ctx, hutSpr(k, S, ext), X, Y), [hx] = hutCell('hp'), [bx] = hutCell('book'), rx = HUT.shelf.cx, [w, h] = this.FIRE[S.fire];
     put('books', bx, 0); put('relics', rx, 0, 160); put('hearth', hx, 0, 130); put('gate', 0, 0, 110); for (const x of [-84, 84]) put('torch', x, -40);
     put(S.slain > 0 ? 'brood' : 'plaque', -114, -72); put(S.slain > 1 ? 'worm' : 'plaque', 114, -72); put(S.slain > 2 ? 'king' : 'hooks', 0, -92); if (S.st > 1) put('banner', 386, -22);
+    this.hatch(ctx, S);
     const hot = this.back ? Math.round(6 * Math.max(0, Math.sin(Math.PI * clamp((this.back.t - 0.8) / 1.2, 0, 1)))) : 0;   // 魂飄進來：火竄一下
     this.put(ctx, flameSprite(w, h + hot, animF(8, 8), FLAME.warm, 'warm'), hx, -3); for (const X of [-84, 84]) this.put(ctx, flameSprite(4, 12, animF(8, 8, X), FLAME.warm, 'warm'), X, -68);
     const cell = (i, c) => { const v = this.P(rx - HUT.shelf.n * 13 + (i % HUT.shelf.n) * 26, 0), y = v.y - (100 - Math.floor(i / HUT.shelf.n) * 29) / (P * CFG.VIEW.tilt), p = 2 / P; ctx.save(); upright(ctx, v.x, y); ctx.fillStyle = c; ctx.fillRect(v.x, y, 26 / P, p); ctx.fillRect(v.x, y + 23 / P, 26 / P, p); ctx.fillRect(v.x, y, p, 25 / P); ctx.fillRect(v.x + 24 / P, y, p, 25 / P); ctx.restore(); };
@@ -184,7 +204,7 @@ const HutArt = {
   },
   // 暗和光：整片蓋一層暗，有火的地方挖亮（四分之一大小的圖放大，邊緣本來就要糊）
   lights(S) {
-    const me = playerBySlot(Net.mySlot), [hx] = hutCell('hp'), [mx, my] = hutCell('mirror'), L = [[hx, 10, [130, 190, 250, 330][S.fire], 0.95], [-84, -60, 120, 0.8], [84, -60, 120, 0.8], [0, 20, 130, 0.75], [mx + 20, my - 10, 90 + S.lv * 9, 0.5 + S.lv * 0.04]];
+    const me = playerBySlot(Net.mySlot), [hx] = hutCell('hp'), [mx, my] = hutCell('mirror'), L = [[...hutCell('crypt'), S.crypt ? 130 : 70, S.crypt ? 0.8 : 0.35], [hx, 10, [130, 190, 250, 330][S.fire], 0.95], [-84, -60, 120, 0.8], [84, -60, 120, 0.8], [0, 20, 130, 0.75], [mx + 20, my - 10, 90 + S.lv * 9, 0.5 + S.lv * 0.04]];
     for (const p of W.players) if (!p.gone) { const o = roomOrg(Run.rooms[0]), [X, Y] = hutXY(p.x - o.x, p.y - o.y); L.push([X, Y, 90, p === me ? 0.45 : 0.35]); }
     for (const d of hutDecor()) { const [X, Y] = hutXY(d.x, d.y); if (d.k === 'lamp') L.push([X, Y - 4, 150, 0.8]); if (d.k === 'stand') L.push([X, Y, 110, 0.6]); }
     if (S.st > 0) L.push([-392, 60, 110, 0.6], [-190, 230, 120, 0.35]); if (S.st > 1) L.push([252, -30, 170, 0.6], [-346, -20, 120, 0.6], [0, 150, 330, 0.5]);

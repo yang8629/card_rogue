@@ -129,7 +129,7 @@ const Fx = {
   // 房間收尾的動畫還要演多久（怪死掉的爆開、王倒下、「清完了」的大字）：演完才算這間結束，選牌畫面才跳出來
   endT: 0,
   settled() { return this.endT <= 0; },   // 出招的動畫：[{ s 誰, key 招式代號, a 方向, x, y 出手的位置, t, dir 這一刀往哪邊揮 }]（一個人可以同時有好幾個：主刀＋飛出去的刀光）
-  reset() { EliteFx.reset(); UltFx.reset(); AltFx.reset(); RelicFx.reset(); CellarRooms.reset(); TombFx.reset(); TombView.reset(); this.whits = []; this.spills = []; this.flares = []; this.bursts = []; this.waves = []; this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; FinUI.reset(); FinFx.reset(); DuoFx.reset(); TriFx.reset(); RmbFx.reset(); PopFx.reset(); SoulFx.reset(); UniteFx.reset(); Notice.reset(); Dash.reset(); PFX.reset(); Feel.reset(); },
+  reset() { EliteFx.reset(); UltFx.reset(); AltFx.reset(); RelicFx.reset(); CellarRooms.reset(); UnlockNote.reset(); TombFx.reset(); TombView.reset(); this.whits = []; this.spills = []; this.flares = []; this.bursts = []; this.waves = []; this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; FinUI.reset(); FinFx.reset(); DuoFx.reset(); TriFx.reset(); RmbFx.reset(); PopFx.reset(); SoulFx.reset(); UniteFx.reset(); Notice.reset(); Dash.reset(); PFX.reset(); Feel.reset(); },
   burst(x, y, n, color, sp, life, size) { for (let i = 0; i < n; i++) { const a = rand(0, 7), v = rand(sp * 0.3, sp); this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life, max: life, size: rand(size * 0.5, size), color }); } },
   // 跳出的字（傷害、提示）：一律跳出放大 → 往上飛 → 淡出（drawNums）；life＝留多久
   num(o) { TriFx.tag(o); o.max = o.life; o.y0 = o.y; this.nums.push(o); },
@@ -2219,7 +2219,7 @@ function drawHud(ctx, me) {
   drawMyPanel(ctx, me);
   drawStatusIcons(ctx, me, SX, SY + MY_PANEL_H + 8, STATUS_S, 8);
   drawActionBar(ctx, me, w, h);
-  drawHint(ctx, me, w);
+  drawHint(ctx, me, w); UnlockNote.draw(ctx, w);
   // 準星
   ctx.strokeStyle = '#f3e6cc'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(Input.mx, Input.my, 9, 0, 7);
   ctx.moveTo(Input.mx - 15, Input.my); ctx.lineTo(Input.mx - 5, Input.my); ctx.moveTo(Input.mx + 5, Input.my); ctx.lineTo(Input.mx + 15, Input.my); ctx.stroke();

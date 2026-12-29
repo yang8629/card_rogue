@@ -1,5 +1,5 @@
 // DECKSTRIKE · save.js：場外成長的存檔（自己電腦的瀏覽器）；規則在 meta.js
-//   存的東西 { v 版本, souls 總共拿過多少魂（花掉的照變強幾級算，退掉重買不扣）, up: { hp, dmg, pot }, xp: { 角色: 經驗 }, multi 打完過多人的一局, win 通關過, slain 打倒過前幾隻王（蟲母 1、巨蟲 2、墓王 3；小屋牆上的戰利品）, top 開到第幾級數, grade 這次選第幾級數, pick: { 角色: { s2, relic, alt: { dash, trait, fin } } }, task 地窖的任務做到幾次 { id: 幾次 }、buy 花魂直接掀的 [id]、off 蓋回去的 [id]、qn 哪些角色打倒過蟲母、lose 輸給每隻王幾次、ck 有地窖以後的存檔（cellar.js）, tb 第幾版的等級表, old: { 角色: 換等級表的時候幾級 }（那時候有的好處照舊有，meta.js gotAt） }
+//   存的東西 { v 版本, souls 總共拿過多少魂（花掉的照變強幾級算，退掉重買不扣）, up: { hp, dmg, pot }, xp: { 角色: 經驗 }, multi 打完過多人的一局, win 通關過, slain 打倒過前幾隻王（蟲母 1、巨蟲 2、墓王 3；小屋牆上的戰利品）, top 開到第幾級數, grade 這次選第幾級數, pick: { 角色: { s2, relic, alt: { dash, trait, fin } } }, task 地窖的任務做到幾次 { id: 幾次 }、buy 花魂直接掀的 [id]、off 蓋回去的 [id]、saw 掀開以後進地窖看過的 [id]、qn 哪些角色打倒過蟲母、lose 輸給每隻王幾次、ck 有地窖以後的存檔（cellar.js）, tb 第幾版的等級表, old: { 角色: 換等級表的時候幾級 }（那時候有的好處照舊有，meta.js gotAt） }
 //   ck 沒有＝有地窖以前的存檔：以前解鎖的遺物（角色 3 級、合葬、輕裝）留著，打倒過的王直接給牠那格
 //   沒有、壞掉、認不得的都當全新的（不能讓遊戲開不了）；壞掉的那份另外留著
 'use strict';
@@ -9,7 +9,7 @@ const OLD_RELIC = { blade: 'quick', great: 'thick', alch: 'seal', guard: 'cloth'
 const Save = {
   d: null, run: null,   // run：這局已經存了多少魂、任務數到哪（seen）、新掀開哪幾格（open）、有沒有結算過
   onOpen: null,   // 打到一半掀開一格（畫面跳一行）
-  blank: () => ({ v: SAVE_V, souls: 0, up: { hp: 0, dmg: 0, pot: 0 }, xp: {}, multi: 0, win: 0, slain: 0, top: 0, grade: 0, pick: {}, tb: 2, old: {}, ck: 1, task: {}, buy: [], off: [], qn: [], lose: {} }),
+  blank: () => ({ v: SAVE_V, souls: 0, up: { hp: 0, dmg: 0, pot: 0 }, xp: {}, multi: 0, win: 0, slain: 0, top: 0, grade: 0, pick: {}, tb: 2, old: {}, ck: 1, task: {}, buy: [], off: [], saw: [], qn: [], lose: {} }),
   // 一格一格撿認得的、夾在範圍內；整份看不懂回傳 null
   clean(o) {
     if (!o || typeof o !== 'object' || o.v !== SAVE_V) return null;
@@ -18,7 +18,7 @@ const Save = {
     for (const k in d.up) d.up[k] = int(sub('up')[k], 0, META.up[k].max);
     const list = (k, of) => of.filter(x => Array.isArray(o[k]) && o[k].includes(x));
     for (const id of TASK_IDS) { const n = int(sub('task')[id], 0, TASKS[id].need); if (n) d.task[id] = n; }
-    d.buy = list('buy', TASK_IDS); d.off = list('off', TASK_IDS.filter(id => TASKS[id].kind !== 'room')); d.qn = list('qn', CHAR_IDS); for (const b in BOSSES) { const n = int(sub('lose')[b], 0, TASKS.bell.need); if (n) d.lose[b] = n; }
+    d.buy = list('buy', TASK_IDS); d.saw = list('saw', TASK_IDS); d.off = list('off', TASK_IDS.filter(id => TASKS[id].kind !== 'room')); d.qn = list('qn', CHAR_IDS); for (const b in BOSSES) { const n = int(sub('lose')[b], 0, TASKS.bell.need); if (n) d.lose[b] = n; }
     if (!o.ck) for (const id of [...CHAR_IDS.filter(c => lvOf(sub('xp')[c]) >= 3).map(c => OLD_RELIC[c]), ...(d.multi ? ['joint'] : []), ...(d.win ? ['light'] : []), ...BOSS_TASK.slice(0, d.win ? 3 : d.slain)]) d.task[id] = TASKS[id].need;
     if (this.spent(d) > d.souls) for (const k in d.up) d.up[k] = 0;   // 花的比拿的多：全退；還是不夠，花魂掀的也蓋回去
     if (this.spent(d) > d.souls) d.buy = [];
@@ -47,6 +47,8 @@ const Save = {
   opens(kind) { return TASK_IDS.filter(id => (!kind || TASKS[id].kind === kind) && this.on(id)); },
   dig(id) { if (!TASKS[id] || this.done(id) || this.left() < CL.cost) return false; this.d.buy.push(id); this.put(); return true; },
   cover(id) { const d = this.d; if (!TASKS[id] || TASKS[id].kind === 'room' || !this.done(id)) return false; if (d.off.includes(id)) d.off = d.off.filter(x => x !== id); else d.off.push(id); this.put(); return true; },
+  unseen() { return TASK_IDS.filter(id => this.done(id) && !this.d.saw.includes(id)); },   // 掀開了、還沒進地窖看過（木門透光、格子寫「新」）
+  sawAll() { const L = this.unseen(); if (L.length) { this.d.saw.push(...L); this.put(); } },
   relics() { return this.opens('relic'); },
   meta(ch) { const d = this.d; return cleanMeta(Object.assign({}, d.up, d.pick[ch], { lv: this.lv(ch), old: d.old[ch], open: this.opens(), task: this.tasks(ch), top: d.top })); },
   tasks(ch) { const o = {}; for (const id of TASK_IDS) if (!this.done(id) && !(id === 'flow' && this.d.qn.includes(ch))) o[id] = this.taskN(id); return o; },   // 還沒掀開的帶進去接著數；這個角色打過蟲母了，再打不算

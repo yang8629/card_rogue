@@ -12,7 +12,7 @@ const gradeLines = g => [GRADE_TEXT[g], `怪和王的血、打人 +${pctT(META.g
 // 沒解鎖的怎麼解鎖
 const unlockHow = id => (Save.done(id) ? '蓋回去了' : TASKS[id].text);
 const UP_TEXT = { hp: ['火爐', n => `最大血 +${pctT(META.up.hp.per * n)}`, n => `+${pctT(META.up.hp.per * n)}`], dmg: ['磨刀石', n => `傷害 +${pctT(META.up.dmg.per * n)}`, n => `+${pctT(META.up.dmg.per * n)}`], pot: ['水瓶架', n => `開局 ${CFG.RUN.potion.start + n} 瓶${n ? `，最多帶 ${CFG.RUN.potion.max + n} 瓶` : ''}`, n => `${CFG.RUN.potion.start + n} 瓶`] };   // 名字、現在、下一級
-const HUT_TIP = { wall: ['gate', 'lever', 'hp', 'book', 'relic'], up: { dmg: 62, pot: 76, dummy: 62, mirror: 80 }, head: 58 };   // 靠牆的；東西、人頭上幾格
+const HUT_TIP = { wall: ['gate', 'lever', 'hp', 'book', 'relic'], up: { dmg: 62, pot: 76, dummy: 62, mirror: 80, crypt: 34 }, head: 58 };   // 靠牆的；東西、人頭上幾格
 const HOLD = { tap: 0.4, sell: 1 };   // 按 E 多快放開算「按一下」、按住幾秒退一級
 
 const HutUI = {
@@ -32,6 +32,7 @@ const HutUI = {
     },
     mirror() { const ch = Lobby.myChar, lv = Save.lv(ch), nx = nextUp(ch, lv), U = lv >= META.at.ult; return { name: CHARS[ch].name, lv: `${lv} 級`, lines: [nx ? { sub: '下一級', s: nx.t } : '', U ? { sub: '大招', s: CHARS[ch].ult.name } : '', U ? { small: `放 ${CHARS[ch].ult.need} 個收尾集滿，按 R` } : ''], key: [['E', '換角色']] }; },
     dummy: () => ({ name: '木樁', lines: ['直接打打看'], key: Net.active() ? [['', '訓練場只有單人能進']] : [['E', '進訓練場']] }),
+    crypt: () => { const n = Save.unseen().length; return { name: '地窖', lv: `${TASK_IDS.filter(id => Save.done(id)).length}／${TASK_IDS.length}`, lines: [n ? `掀開了 ${n} 樣新東西` : '遺物、強化牌、房間，做到了就掀開'], key: [['E', '打開']] }; },
     book: () => ({ name: '書架', lines: [], key: [['E', '翻圖鑑']] }),
     relic({ id }) {
       const T = RELICS[id], ch = Lobby.myChar, mine = (Save.d.pick[ch] || {}).relic === id; if (!Save.has(id)) return { name: '還沒解鎖', dim: 1, lines: [unlockHow(id)] };
@@ -48,6 +49,7 @@ const HutUI = {
     if (UP_TEXT[t.k]) { this.hold = { k: t.k, t: performance.now() }; return; }
     if (t.k === 'mirror') this.open();
     else if (t.k === 'book') Codex.open();
+    else if (t.k === 'crypt') CryptUI.open();
     else if (t.k === 'dummy') { if (!Net.active()) App.startTrain(); }
     else if (t.k === 'lever') { if (Net.isClient() || !Run.hut.top) return; Save.setGrade((Run.hut.grade + 1) % (Run.hut.top + 1)); this.changed(); }
     else if (t.k === 'relic' && Save.carry(Lobby.myChar, t.id)) this.changed();
@@ -63,7 +65,7 @@ const HutUI = {
   sync() {
     const on = !!Run.hut && App.screen === 'fight' && W.mode === 'fight', me = on && playerBySlot(Net.mySlot);
     $('hutBar').style.display = on ? '' : 'none'; if (!on && this.on) this.close();
-    const t = this.near = me && !this.on && !GameMenu.on && !Codex.on ? hutNear(me) : null, use = on && Input.take('useQ');
+    const t = this.near = me && !this.on && !GameMenu.on && !Codex.on && !CryptUI.on ? hutNear(me) : null, use = on && Input.take('useQ');
     if (t && use) this.use(t); if (me) this.holding(t);
     const d = $('hutTip'), h = t ? this.html(this.about(t)) : ''; if (h !== this.last) { this.last = h; d.innerHTML = h; d.style.display = h ? '' : 'none'; }
     if (h) this.place(d, t, me); d.style.setProperty('--go', t && t.k === 'gate' && W.hutT > 0 ? clamp(W.hutT / hutWait(), 0, 1) : 0);   // 到齊了：說明框底邊跑一條

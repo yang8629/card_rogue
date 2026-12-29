@@ -36,7 +36,7 @@ const App = {
 function localControl(p, dt) {
   const wp = R.toWorld(Input.mx, Input.my), mv = Input.move();
   // 牌組畫面開著：角色站著不動（按鍵照樣吃掉，關掉之後不會突然衝出去）
-  const ui = RoomUI.on || GameMenu.on || HutUI.on || Codex.on, dash = Input.take('dashQ'), lmbP = Input.take('lmbQ'), rmb = Input.take('rmbQ'), potion = Input.take('potQ'), ult = Input.take('ultQ');
+  const ui = RoomUI.on || GameMenu.on || HutUI.on || Codex.on || CryptUI.on, dash = Input.take('dashQ'), lmbP = Input.take('lmbQ'), rmb = Input.take('rmbQ'), potion = Input.take('potQ'), ult = Input.take('ultQ');
   stepPlayer(p, ui ? { mx: 0, my: 0, aim: p.aim, ax: p.x, ay: p.y } : { mx: mv.mx, my: mv.my, dash, lmb: Input.lmb, lmbP, rmb, potion, ult, aim: Math.atan2(wp.y - p.y, wp.x - p.x), ax: wp.x, ay: wp.y }, dt);
 }
 
@@ -105,7 +105,7 @@ function startBgTimer() {
 
 addEventListener('load', () => {
   const cv = document.getElementById('cv');
-  Save.load(); R.init(cv); Input.init(cv); Sfx.init(); UI.init(); Settings.init(); Codex.init(); GameMenu.init(); RoomUI.init(); HutUI.init();
+  Save.load(); R.init(cv); Input.init(cv); Sfx.init(); UI.init(); Settings.init(); Codex.init(); GameMenu.init(); RoomUI.init(); HutUI.init(); CryptUI.init(); Save.onOpen = id => UnlockNote.push(id);
   W.onDepart = () => App.startHost();   // 小屋：全隊到門口了
   // 一局的狀態（地圖、牌組、遺物、金幣、獎勵）改了：房主廣播給隊友；面板重畫
   Run.onChange = () => { if (Net.role === 'host') Net.broadcast({ t: 'run', f: Run.pack() }); Save.sync(Net.mySlot); RoomUI.refresh(); };
