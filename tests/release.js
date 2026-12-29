@@ -6,7 +6,7 @@
 //   會開 Chrome、要網路的（shot.mjs、coop*.mjs）太慢，不在這裡跑：改到畫面或連線時自己跑
 const fs = require('fs');
 const path = require('path');
-const { spawnSync } = require('child_process');
+const { spawnSync, spawn } = require('child_process');
 
 const REPO = path.join(__dirname, '..');
 const push = process.argv.includes('--push');
@@ -33,16 +33,18 @@ const git = (...a) => {
   return r.stdout;
 };
 
-// ---- 1. 測試（只跑模擬層的，幾十秒內跑完） ----
+// ---- 1. 測試（只跑模擬層的，約 1 分多） ----
 const TESTS = [['systems.js'], ['cards.js'], ['tomb.js'], ['meta.js'], ['hut.js'], ['ult.js'], ['alt.js'], ['cellar.js'], ['rules.js'], ['smoke.js', '--n=2', '--team=blade,alch,guard']];
-for (const [f, ...a] of TESTS) {
-  if (!fs.existsSync(path.join(__dirname, f))) continue;   // 換系統時測試檔可能改名
-  const t0 = Date.now(), r = spawnSync(process.execPath, [f, ...a], { cwd: __dirname, encoding: 'utf8' });
-  const out = (r.stdout || '') + (r.stderr || '');
-  const bad = r.status !== 0 || /沒過|✗|Error|錯誤：/.test(out);
-  ok(!bad, `${f}（${((Date.now() - t0) / 1000).toFixed(0)} 秒）`, out);
-}
+const runTest = ([f, ...a]) => new Promise(done => {
+  if (!fs.existsSync(path.join(__dirname, f))) return done();   // 換系統時測試檔可能改名
+  const t0 = Date.now(), c = spawn(process.execPath, [f, ...a], { cwd: __dirname }), buf = [];
+  c.stdout.on('data', d => buf.push(d)); c.stderr.on('data', d => buf.push(d)); c.on('error', e => { buf.push(Buffer.from('Error ' + e.message)); });
+  c.on('close', code => { const out = Buffer.concat(buf).toString('utf8'); ok(code === 0 && !/沒過|✗|Error|錯誤：/.test(out), `${f}（${((Date.now() - t0) / 1000).toFixed(0)} 秒）`, out); done(); });
+});
+const lane = async L => { for (const t of L) await runTest(t); };   // 同時跑 2 支：smoke 最久自己一邊，其他一支接一支
+Promise.all([lane(TESTS.filter(t => t[0] === 'smoke.js')), lane(TESTS.filter(t => t[0] !== 'smoke.js'))]).then(rest);
 
+function rest() {
 // ---- 2. 私人資訊：要上傳的檔案內容、提交訊息、提交者 ----
 const PRIVATE = [
   [/[\w.+-]+@(?!users\.noreply\.github\.com|anthropic\.com|\d+\.\d)[\w-]+\.[\w.]+/i, 'email'],
@@ -79,3 +81,4 @@ if (git('diff', '--cached', '--name-only').trim()) { git('reset', '-q'); console
 const branch = git('rev-parse', '--abbrev-ref', 'HEAD').trim();
 git('push', '-u', 'origin', branch);
 console.log(`已上傳：${git('log', '--oneline', '-1').trim()}`);
+}
