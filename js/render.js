@@ -1191,7 +1191,7 @@ function drawPlayer(ctx, p, mine, dt) {
     if (!up) onTop(c => { c.save(); upright(c, e.x, e.y); c.font = '900 13px ' + GAME_FONT; c.textAlign = 'center'; c.fillStyle = '#ff8098'; c.fillText('倒地', e.x, e.y - 40); c.restore(); });
     return;
   }
-  UltMeter.ring(ctx, p, mine);
+  ctx.save(); if (!mine) ctx.globalAlpha *= MateFx.alpha(p); UltMeter.ring(ctx, p, mine); ctx.restore();
   // 祕術師：引爆好了就畫出引爆範圍（要走進去才炸得到）
   if (mine && CHARS[p.char].rmb.kind === 'detonate' && p.cd <= 0 && (!Run.hut || HutUI.near && HutUI.near.k === 'dummy')) { pxDots(ctx, e.x, e.y, rmbDef(p).r, 'poison', 0.6, 8, 3, { k: 'det' }); }
   // 揮砍的刀光（畫在角色底下）：主刀跟著角色，後面那幾段畫在出手的地方
@@ -1205,7 +1205,7 @@ function drawPlayer(ctx, p, mine, dt) {
   Dash.draw(ctx, p, e, mine, dt || 0);
   ctx.save(); upright(ctx, e.x, e.y);
   if (p.str > 0) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, e.x, e.y, '#ff5a5a', 20, 0.35 + 0.1 * Math.sin(W.t * 8)); ctx.globalCompositeOperation = 'source-over'; }
-  ctx.globalAlpha = p.inv > 0 && !Run.hut && Math.sin(W.t * 60) > 0 ? 0.45 : 1;
+  ctx.globalAlpha = (p.inv > 0 && !Run.hut && Math.sin(W.t * 60) > 0 ? 0.45 : 1) * (mine ? 1 : MateFx.alpha(p));   // 疊到自己的隊友變淡
   const lift = p.act && p.act.kind === 'leap' ? Math.sin(Math.PI * clamp(p.act.t / p.act.dur, 0, 1)) * 40 : FinFx.liftOf(p, anim);   // 跳劈：整個人跳起來
   const pr = prepOf(p, mine), hk = holdK(pr);   // 集氣多少：白邊跟著亮，滿了閃
   drawOutlined(ctx, 'p' + p.slot, { x: e.x, y: e.y - lift }, HERO_BOX, g => drawHero(g, p, e.x, e.y - lift, mine, anim), hk >= 1 ? 0.7 + 0.3 * Math.sin(W.t * 30) : hk);   // 只有角色本體描邊（刀光、腳下的圈不描）

@@ -3,8 +3,9 @@
 'use strict';
 const GIFT_BEAM = { fly: 0.16, hold: 0.12, dur: 0.5, h: 24, rise: 16, w: 7, core: '#fff4d8', trait: { chain: 'rally', cd: 'charge', breath: 'breath' } };   // 飛過去幾秒、停多久、總共幾秒；從胸口幾格高出發、中間多拱幾格、外框多粗
 const MateFx = {
-  list: [],
-  reset() { this.list = []; },
+  list: [], dim: new Map(), LOW: 0.45, FADE: 0.2,   // dim：疊到自己的隊友淡掉幾成（0～1，FADE 秒漸變）、最淡剩多少
+  reset() { this.list = []; this.dim.clear(); },
+  alpha(p) { return lerp(1, this.LOW, this.dim.get(p.slot) || 0); },
   at: p => (p.slot === Net.mySlot ? p : R.ease.get('p' + p.slot) || p),
   // ---------- 給隊友的光：拿到的人、給的人看到最亮，旁邊的人淡一點 ----------
   gift(ev) {
@@ -12,7 +13,10 @@ const MateFx = {
     if (by && by !== to) this.list.push({ a: ev.by, b: ev.s, col: T.col, t: 0, k: mine ? 1 : 0.5 });
     if (ev.s === me || ev.by === ev.s) Fx.num({ x: to.x, y: to.y - 50, v: by && by !== to ? `${by.name}給你${ev.txt}` : ev.txt, c: T.col, life: 1.2 }); else if (ev.by === me) Fx.num({ x: to.x, y: to.y - 50, v: ev.txt, c: T.col, life: 0.8 });
   },
-  update(dt) { for (const q of this.list) q.t += dt; this.list = this.list.filter(q => q.t < GIFT_BEAM.dur + 0.2); },
+  update(dt) {
+    const L = this.on(playerBySlot(Net.mySlot)); for (const p of W.players) this.dim.set(p.slot, clamp((this.dim.get(p.slot) || 0) + (L.includes(p) ? dt : -dt) / this.FADE, 0, 1));
+    for (const q of this.list) q.t += dt; this.list = this.list.filter(q => q.t < GIFT_BEAM.dur + 0.2);
+  },
   draw(ctx) {
     const K = GIFT_BEAM, P = CFG.VIEW.worldPx, tl = CFG.VIEW.tilt;
     for (const q of this.list) {
@@ -36,7 +40,7 @@ const MateFx = {
   // 頭上的名字、血條：只寫隊友。跟自己疊在一起時往上讓到自己頭上面、一人一行，變淡；自己頭上什麼都不寫
   name(c, p, ex, ey, mine) {
     if (mine) return; const me = playerBySlot(Net.mySlot), i = this.on(me).indexOf(p), hid = i >= 0;
-    c.globalAlpha = hid ? 0.4 : 1; c.font = '900 12px ' + GAME_FONT; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#0a0705'; c.fillStyle = p.color; const y = hid ? ey + (me.y - ey) * CFG.VIEW.tilt - 66 - 15 * i : ey - 62; c.strokeText(p.name, ex, y); c.fillText(p.name, ex, y);
+    c.globalAlpha = this.alpha(p); c.font = '900 12px ' + GAME_FONT; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#0a0705'; c.fillStyle = p.color; const y = hid ? ey + (me.y - ey) * CFG.VIEW.tilt - 66 - 15 * i : ey - 62; c.strokeText(p.name, ex, y); c.fillText(p.name, ex, y);
     c.fillStyle = '#300'; c.fillRect(ex - 18, ey + 8, 36, 4); c.fillStyle = '#6bff8f'; c.fillRect(ex - 18, ey + 8, 36 * p.hp / p.maxhp, 4); c.globalAlpha = 1;
   },
 };
