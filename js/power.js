@@ -5,12 +5,12 @@
 'use strict';
 
 const POWERS = {
-  mother: { boss: '蟲母', name: '蟲母的力量', text: '全隊受傷減半、不會被打退', ramp: 'soil', hurt: 0.5 },
-  queen: { boss: '墓穴蛛后', name: '蛛后的力量', text: '怪和王變慢', ramp: 'soul', foe: 0.6, king: 0.8 },
+  mother: { boss: '蟲母', name: '蟲母的力量', text: '全隊受傷少 30%、不會被打退', ramp: 'soil', hurt: 0.7 },
+  queen: { boss: '墓穴蛛后', name: '蛛后的力量', text: '怪慢 20%、王慢 10%', ramp: 'soul', foe: 0.8, king: 0.9 },
   worm: { boss: '鑽地巨蟲', name: '巨蟲的力量', text: '全隊衝刺 1 秒就能再衝', ramp: 'soil', dash: 1 },
-  king: { boss: '墓王', name: '墓王的力量', text: '全隊換色、打完一輪都不用停', ramp: 'soul' },
+  king: { boss: '墓王', name: '墓王的力量', text: '全隊換色不用停', ramp: 'soul' },
 };
-const POWER_IDS = Object.keys(POWERS), POWER_NEED = [1, 4, 10], POWER_SEC = [6, 8, 10];   // 打倒幾次到第 1、2、3 級；各幾秒
+const POWER_IDS = Object.keys(POWERS), POWER_NEED = [1, 4, 10], POWER_SEC = [5, 6, 8];   // 打倒幾次到第 1、2、3 級；各幾秒
 const powerLv = n => POWER_NEED.filter(x => n >= x).length;
 const powerWin = grade => (grade >= 3 ? 2 : 1);   // 難度 3 以上打倒一次算兩次
 const HUT_POWER = [['mother', -113], ['queen', -81], ['worm', 81], ['king', 113]];   // 小屋牆上擺哪（格；原點＝大門正中間）
@@ -26,8 +26,8 @@ FIGHT_ACTS.add('pow');
 function powStep(dt) { if (W.pow && (W.pow.t -= dt) <= 0) W.pow = null; }
 const powReset = () => { W.pow = null; W.powUsed = 0; };   // 換層才能再用
 const powSlow = boss => (powOn('queen') ? POWERS.queen[boss ? 'king' : 'foe'] : 1);
-// 自己的角色每一步：巨蟲開著冷卻最多剩 1 秒；墓王開著，換色、打完一輪正在停的馬上不停（牌自己的冷卻照等）
+// 自己的角色每一步：巨蟲開著冷卻最多剩 1 秒；墓王開著，換色正在停的馬上不停（打完一輪的停、牌自己的冷卻照等）
 function powMine(p) {
   if (powOn('worm')) p.dashCd = Math.min(p.dashCd, POWERS.worm.dash);
-  if (powOn('king') && p.lcd > 0 && p.lcdStop > 0) { p.lcd = Math.min(p.lcd, p.lcdMax - p.lcdStop); p.lcdStop = 0; }
+  if (powOn('king') && p.lcd > 0 && p.lcdStop > 0 && p.lcdWhy !== 'lap') { p.lcd = Math.min(p.lcd, p.lcdMax - p.lcdStop); p.lcdStop = 0; }
 }

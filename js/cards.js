@@ -371,7 +371,7 @@ function drawCard(p) {
 // 整副牌打一輪的單體每秒（電腦排牌、tests/value.js 用）：每招 打中＋喘（蓄力 ×2 多 1 秒、易傷 ×1.5）、冷卻、換色多停；
 //   搭箭存的箭給下一張齊射。跑兩輪算第二輪（上一輪剩的箭會帶過來）。沒算連擊、遺物
 // 這一招打完停多久：同一串、基本牌不停；換色停 gap；一輪打完停 FINISH.lap（只打一張、一直重複的每下都要付）
-const stopAfter = nx => (nx.link || powOn('king') ? 0 : nx.last && !nx.light ? CFG.FINISH.lap : CFG.BOOST.gap);
+const stopAfter = nx => (nx.link ? 0 : nx.last && !nx.light ? CFG.FINISH.lap : powOn('king') ? 0 : CFG.BOOST.gap);
 //   hitsOf(招式資料)：打一群時這一下打到幾隻（電腦排牌用，tests/build.js）；有給就多算一個 dps4
 function deckLap(slot, hitsOf) {
   const q = { slot, pile: [] }, many = B => (B ? (1 + B.quake) * (1 + B.pull * CFG.BOOST.est.pull) : 1), out = { dmg: 0, dmg4: 0, t: 0, n: 0, cards: 0, fin: 0, combos: [] };

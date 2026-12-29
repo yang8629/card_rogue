@@ -17,9 +17,9 @@ function lab(metas, team = metas.map(() => 'blade'), boss = 'mother') {
 
 // ---------- 按 F ----------
 {
-  const S = lab([M('mother', 2), M('king', 3)]), { W, G, Run } = S, [a, b] = W.players; S.f(b); S.f(a); ok('兩個人同時按只算一次：用先按的人帶的那隻和他的級數', J(W.pow) === J({ k: 'king', t: 10, dur: 10, by: 2 }) && W.powUsed === 1 && S.n('power') === 1, J(W.pow));
-  S.run(9.9); ok('10 秒內都開著', !!W.pow); S.run(0.2); ok('時間到就沒了', W.pow === null); S.f(a); S.f(b); ok('這層用過了：誰都不能再按', !W.pow && S.n('power') === 1);
-  G.vm('startFloor')(1); ok('換層才能再用', !W.powUsed); S.enter(); S.f(a); ok('第 2 層又能按一次（2 級 8 秒）', W.pow && W.pow.k === 'mother' && W.pow.dur === 8); G.vm('startFloor')(2); ok('換層時還開著的收掉', !W.pow && !W.powUsed);
+  const S = lab([M('mother', 2), M('king', 3)]), { W, G, Run } = S, [a, b] = W.players; S.f(b); S.f(a); ok('兩個人同時按只算一次：用先按的人帶的那隻和他的級數', J(W.pow) === J({ k: 'king', t: 8, dur: 8, by: 2 }) && W.powUsed === 1 && S.n('power') === 1, J(W.pow));
+  S.run(7.9); ok('8 秒內都開著', !!W.pow); S.run(0.2); ok('時間到就沒了', W.pow === null); S.f(a); S.f(b); ok('這層用過了：誰都不能再按', !W.pow && S.n('power') === 1);
+  G.vm('startFloor')(1); ok('換層才能再用', !W.powUsed); S.enter(); S.f(a); ok('第 2 層又能按一次（2 級 6 秒）', W.pow && W.pow.k === 'mother' && W.pow.dur === 6); G.vm('startFloor')(2); ok('換層時還開著的收掉', !W.pow && !W.powUsed);
 }
 {
   const no = (n, f, m = M('mother')) => { const S = lab([m]); f(S); S.f(S.p); ok('不能按：' + n, !S.W.pow && !S.W.powUsed); }; no('沒帶', () => {}, { beat: ALL }); no('倒地', S => { S.p.down = true; }); no('帶沒打倒過的', () => {}, { beat: ['worm'], pow: 'mother', powLv: 3 });
@@ -29,24 +29,24 @@ function lab(metas, team = metas.map(() => 'blade'), boss = 'mother') {
 // ---------- 四種 ----------
 {
   const hit = on => { const S = lab([M('mother'), M('mother')]), q = S.W.players[1]; if (on) S.f(S.p); const h = q.hp; S.G.vm('hurtPlayer')(q, 40, S.W.boss); S.G.vm('pushPlayer')(q, q.x - 50, q.y, 400); const kx = q.kx; S.G.vm('pushPlayer')(q, q.x - 50, q.y, -300); return [h - q.hp, kx, q.kx - kx, S.n('powhit')]; }, a = hit(0), b = hit(1);
-  ok('蟲母：全隊受傷一半、打不退（被拉還是會動）', near(b[0], a[0] / 2, 0.01) && a[1] === 400 && !b[1] && b[2] === -300 && b[3] === 1 && !a[3], J([a, b]));
+  ok('蟲母：全隊受傷少三成、打不退（被拉還是會動）', near(b[0], a[0] * 0.7, 0.01) && a[1] === 400 && !b[1] && b[2] === -300 && b[3] === 1 && !a[3], J([a, b]));
 }
 {
   const go = on => { const S = lab([M('queen')]), { W, G, C } = S; if (on) S.f(S.p); const e = Object.assign(G.vm('spawnEnemy')('mite', C.x - 600, C.y), { spawnT: 0, cd: 9 }), x0 = e.x; Object.assign(S.p, { x: C.x + 600, y: C.y, inv: 99 }); W.boss.m = Object.assign({ id: 'spit' }, G.BOSSES.mother.moves.spit.start(W.boss, S.p)); W.tele = [{ id: 1, x: 0, y: 0, r: 5, t: 0, dur: 9, dmg: 0 }, { id: 2, x: 0, y: 0, r: 5, t: 0, dur: 9, dmg: 0, mob: 1 }]; S.run(0.3); return [e.x - x0, W.boss.m ? W.boss.m.t : 0, W.tele[0].t, W.tele[1].t]; }, a = go(0), b = go(1);
-  ok('蛛后：怪 ×0.6、王 ×0.8，預兆一起慢', near(b[0] / a[0], 0.6, 0.06) && near(b[1] / a[1], 0.8, 0.03) && near(b[2] / a[2], 0.8, 0.01) && near(b[3] / a[3], 0.6, 0.01), J(b.map((v, i) => +(v / a[i]).toFixed(2))));
+  ok('蛛后：怪 ×0.8、王 ×0.9，預兆一起慢', near(b[0] / a[0], 0.8, 0.06) && near(b[1] / a[1], 0.9, 0.03) && near(b[2] / a[2], 0.9, 0.01) && near(b[3] / a[3], 0.8, 0.01), J(b.map((v, i) => +(v / a[i]).toFixed(2))));
 }
 {
-  const S = lab([M('worm'), {}]), { W, p } = S, q = W.players[1], cd = S.G.CFG.PLAYER.dash.cd; S.step(q, { dash: true, mx: 1 }); const c0 = q.dashCd; S.f(p); S.step(q, {}); const c1 = q.dashCd; let n = 0, was = 0; S.run(5.9, i => ({ dash: true, mx: i % 120 < 60 ? 1 : -1 }), () => { if (p.dashT > 0 && !was) n++; was = p.dashT > 0; });
-  ok('巨蟲：正在等的變 1 秒、之後 1 秒衝一次', near(c0, cd, 0.05) && c1 <= 1 && n >= 5 && n <= 7, J([c0, c1, n]));
+  const S = lab([M('worm'), {}]), { W, p } = S, q = W.players[1], cd = S.G.CFG.PLAYER.dash.cd; S.step(q, { dash: true, mx: 1 }); const c0 = q.dashCd; S.f(p); S.step(q, {}); const c1 = q.dashCd; let n = 0, was = 0; S.run(4.9, i => ({ dash: true, mx: i % 120 < 60 ? 1 : -1 }), () => { if (p.dashT > 0 && !was) n++; was = p.dashT > 0; });
+  ok('巨蟲：正在等的變 1 秒、之後 1 秒衝一次', near(c0, cd, 0.05) && c1 <= 1 && n >= 4 && n <= 6, J([c0, c1, n]));
 }
 {
-  const go = on => { const S = lab([M('king', 3)]), { G, Run, p } = S, by = c => G.vm('CHARS').blade.pool.filter(id => G.vm('CARD_COL')[id] === c)[0]; Run.rows[1].left = ['R', 'B', 'Y'].map(c => G.makeCard(by(c))); G.vm('syncDeck')(1); p.pile = []; if (on) S.f(p); S.W.boss.hp = S.W.boss.maxhp = 1e6; p.inv = 99; let stop = 0; S.run(9, () => ({ lmb: true }), () => { if (p.lcd > 0 && p.lcdWhy !== 'cd') stop++; }); return [p.cstat.cards, stop]; }, a = go(0), b = go(1);
-  ok('墓王：換色、打完一輪不停，同樣時間多出好幾張', a[1] > 30 && !b[1] && b[0] > a[0], J([a, b]));
-  const S = lab([M('king')]), p = S.p; Object.assign(p, { lcd: 1.2, lcdMax: 1.2, lcdStop: 0.9, lcdWhy: 'lap' }); S.f(p); S.step(p, {}); ok('按下去時正在停的馬上不停，牌自己的冷卻照等', near(p.lcd, 0.3, 0.05), p.lcd);
+  const go = on => { const S = lab([M('king', 3)]), { G, Run, p } = S, by = c => G.vm('CHARS').blade.pool.filter(id => G.vm('CARD_COL')[id] === c)[0]; Run.rows[1].left = ['R', 'B', 'Y'].map(c => G.makeCard(by(c))); G.vm('syncDeck')(1); p.pile = []; if (on) S.f(p); S.W.boss.hp = S.W.boss.maxhp = 1e6; p.inv = 99; let stop = 0, lap = 0; S.run(7.5, () => ({ lmb: true }), () => { if (p.lcd > 0 && p.lcdWhy === 'gap') stop++; if (p.lcd > 0 && p.lcdWhy === 'lap') lap++; }); return [p.cstat.cards, stop, lap]; }, a = go(0), b = go(1);
+  ok('墓王：換色不停、打完一輪照停，同樣時間多出幾張', a[1] > 30 && !b[1] && b[2] > 30 && b[0] > a[0], J([a, b]));
+  const S = lab([M('king')]), p = S.p; Object.assign(p, { lcd: 1.2, lcdMax: 1.2, lcdStop: 0.9, lcdWhy: 'cd' }); S.f(p); S.step(p, {}); ok('按下去時換色正在停的馬上不停，牌自己的冷卻照等', near(p.lcd, 0.3, 0.05), p.lcd); Object.assign(p, { lcd: 1.2, lcdStop: 0.9, lcdWhy: 'lap' }); S.step(p, {}); ok('打完一輪正在停的照停', p.lcd > 1.1);
 }
 // ---------- 隊友看到的 ----------
 {
-  const S = lab([M('worm', 3), M('king')]), { G, W } = S; S.f(S.p); S.run(2); const t = W.pow.t, wire = J(G.vm('packSnap')([])); W.pow = null; W.powUsed = 0; G.vm('applySnap')(JSON.parse(wire)); ok('快照：哪隻、誰按的、剩幾秒跟房主一樣', W.pow && W.pow.k === 'worm' && W.pow.by === 1 && W.pow.dur === 10 && near(W.pow.t, t, 0.02) && W.powUsed === 1); G.vm('clientExtrapolate')(0.5); ok('兩次快照之間自己倒數', near(W.pow.t, t - 0.5, 0.02));
+  const S = lab([M('worm', 3), M('king')]), { G, W } = S; S.f(S.p); S.run(2); const t = W.pow.t, wire = J(G.vm('packSnap')([])); W.pow = null; W.powUsed = 0; G.vm('applySnap')(JSON.parse(wire)); ok('快照：哪隻、誰按的、剩幾秒跟房主一樣', W.pow && W.pow.k === 'worm' && W.pow.by === 1 && W.pow.dur === 8 && near(W.pow.t, t, 0.02) && W.powUsed === 1); G.vm('clientExtrapolate')(0.5); ok('兩次快照之間自己倒數', near(W.pow.t, t - 0.5, 0.02));
   W.pow = null; W.powUsed = 1; const w2 = J(G.vm('packSnap')([])); W.powUsed = 0; G.vm('applySnap')(JSON.parse(w2)); ok('快照：用過了也看得到', !W.pow && W.powUsed === 1);
 }
 // ---------- 存檔 ----------

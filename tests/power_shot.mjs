@@ -16,7 +16,7 @@ const shot = n => p.screenshot({ path: path.join(OUT, `power_${n}.png`) }), ev =
 const stand = id => ev(id => { const t = hutThings().find(t => t.k === 'power' && t.id === id), q = inRoom(Run.rooms[0], t.x, t.y + 15), me = playerBySlot(1); me.x = q.x; me.y = q.y; }, id).then(() => wait(200)), key = async k => { await p.keyboard.down(k); await wait(60); await p.keyboard.up(k); await wait(200); };
 await p.click('#title'); await wait(100);
 await ev(() => { Save.d = Save.clean({ v: 1, xp: { blade: 600 }, souls: 100, beat: { mother: 5, queen: 1, worm: 12 } }); Save.put(); for (const h of HINTS) Hint.seen.add(h.id); }); await p.click('#solo'); await wait(400);
-await stand('mother'); check(/蟲母的力量/.test(await tip()) && /8 秒/.test(await tip()), '牌子下面：' + await tip()); await key('e'); check(await ev(() => Save.d.power === 'mother' && metaOf(1).pow === 'mother' && metaOf(1).powLv === 2 && !!Run.hut), '按 E 帶著（馬上報給房主），站在牌子下面不會出發'); await shot('小屋_帶著');
+await stand('mother'); check(/蟲母的力量/.test(await tip()) && /6 秒/.test(await tip()), '牌子下面：' + await tip()); await key('e'); check(await ev(() => Save.d.power === 'mother' && metaOf(1).pow === 'mother' && metaOf(1).powLv === 2 && !!Run.hut), '按 E 帶著（馬上報給房主），站在牌子下面不會出發'); await shot('小屋_帶著');
 await stand('king'); check(/打倒墓王一次就能帶/.test(await tip()), '沒打倒：' + await tip()); await key('e'); check(await ev(() => Save.d.power === 'mother'), '沒打倒的按 E 沒反應'); await shot('小屋_沒打倒');
 for (const id of ['queen', 'worm']) { await stand(id); await wait(1200); check(await ev(() => !!Run.hut && !(W.hutT > 0)), `站在${id}牌子下面 1.2 秒，沒有開始倒數`); }
 await stand('worm'); await key('e'); await key('e'); check(await ev(() => Save.d.power === ''), '再按一次掛回去'); await stand('mother'); await key('e');
