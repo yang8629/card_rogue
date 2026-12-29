@@ -85,6 +85,7 @@ const HutUI = {
   look(ch) { this.pick = ch; UI.renderChars(); },   // 先看看，按「換成…」才換
   take() { const ch = this.pick; this.close(); this.be(ch); },
   be(ch) { if (ch !== Lobby.myChar) { Lobby.myChar = ch; Lobby.sendMine(); } },   // 當場換人（測試也用這個）
+  alt(k, on) { if (Save.alt(this.pick, k, on)) { if (this.pick === Lobby.myChar) Lobby.sendMine(); UI.renderChars(); } },   // 銅鏡：第幾種新打法用哪一個（alt.js）
   start2(on) { if (Save.start2(this.pick, on)) { if (this.pick === Lobby.myChar) Lobby.sendMine(); UI.renderChars(); } },
   // 剛打完回來：這局的魂飄進火爐、新解鎖的遺物亮一下（一局只演一次）
   home() { const R0 = Save.run; if (!R0 || !R0.end || R0.shown || !R0.got) return; R0.shown = 1; HutArt.home(R0.got, Save.relics().filter(id => !(R0.rel0 || []).includes(id))); },
