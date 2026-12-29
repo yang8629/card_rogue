@@ -51,7 +51,7 @@ function handStep(b, dt) {
     h.t += dt; h.flash = Math.max(0, (h.flash || 0) - dt);
     if (h.st === 'idle') { const k = Math.min(1, dt * 8); h.x = lerp(h.x, b.x + (h.i ? 1 : -1) * HAND.side, k); h.y = lerp(h.y, b.y + 10, k); }
     else if (h.st === 'stuck' && h.t >= HAND.stuck) handSt(h, 'idle');
-    else if (h.st === 'move' && m && m.id === 'sweep' && m.h === h.i && m.st === 'go') { const s = Math.min(m.len, BOSSES.golem.moves.sweep.speed * m.t); h.x = m.x + Math.cos(m.a) * s; h.y = m.y; }
+    else if (h.st === 'move' && m && m.id === 'sweep' && m.h === h.i && m.st === 'go') { const s = Math.min(m.len, sweepSp(m) * m.t); h.x = m.x + Math.cos(m.a) * s; h.y = m.y; }
   }
 }
 
@@ -74,6 +74,7 @@ function slapStep(b, m, t, dt, V, mv, stick) {
   return true;
 }
 // 第三段接著要用同一雙手的招：等手拔出來再接
+const sweepSp = m => m.len / BOSSES.golem.moves.sweep.cross;   // 房間多寬都是 cross 秒掃完
 const handRec = (b, m, V) => m.t >= (b.phase >= 3 && !m.linked ? HAND.stuck + 0.05 : V.rec);
 
 BOSSES.golem = {
@@ -96,7 +97,7 @@ BOSSES.golem = {
     },
     // 掃過去：貼著地從房間一邊掃到另一邊，掃到底卡住
     sweep: {
-      from: 1, w: 2, wind: 1, wide: 110, thick: 24, speed: 1100, rec: 0.5, ok: b => handsFree(b).length >= 1,
+      from: 1, w: 2, wind: 1, wide: 110, thick: 24, cross: 0.8, rec: 0.5, ok: b => handsFree(b).length >= 1,
       start(b, t) {
         const H = handsFree(b), h = pick(H), y = handSpot(t.x, t.y).y, edge = s => { let x = t.x; while (floorAt(x + s * (HAND.r + 10), y) && Math.abs(x - t.x) < A.w) x += s * 10; return x; }, L = edge(-1), Q = edge(1), a = h.i ? Math.PI : 0;   // 左手從左邊、右手從右邊
         useHand(b, h); Object.assign(h, { x: a ? Q : L, y }); return { st: 'wind', t: 0, a, h: h.i, x: a ? Q : L, y, len: Math.max(1, Q - L), hit: {} };
@@ -112,7 +113,7 @@ BOSSES.golem = {
     },
     // 合掌：停在一個人左右兩邊，往中間夾，兩隻一起卡住
     clap: {
-      from: 1, w: 2, wind: 0.9, gap: 150, wide: 110, rec: 0.6, ok: b => handsFree(b).length >= 2,
+      from: 1, w: 2, wind: 0.9, gap: 150, reach: 90, wide: 108, rec: 0.6, ok: b => handsFree(b).length >= 2,
       start(b, t) { const c = handSpot(t.x, t.y); for (const h of b.hands) { useHand(b, h); h.x = c.x + (h.i ? 1 : -1) * this.gap; h.y = c.y; } return { st: 'wind', t: 0, a: angTo(b, t), x: c.x, y: c.y }; },
       update(b, m) {
         if (m.st === 'rec') return handRec(b, m, this);
@@ -123,7 +124,7 @@ BOSSES.golem = {
     },
     // 噴骨頭：往每個人一扇；手少一隻就更常出
     bones: {
-      from: 1, w: 2, wind: 0.45, n: 5, fan: 1.1, speed: 280, rec: 1, pant: 0.8, wt: b => 2 + 2 * handsOf(b, 'gone').length,
+      from: 1, w: 2, wind: 0.6, n: 5, fan: 56 * Math.PI / 180, speed: 300, rec: 1.15, pant: 0.8, wt: b => 2 + 2 * handsOf(b, 'gone').length,
       start(b, t) { return { st: 'wind', t: 0, a: angTo(b, t) }; },
       update(b, m, t) {
         if (m.st === 'done') return m.t >= this.rec - this.wind; if (m.t < this.wind) return false;
@@ -145,7 +146,7 @@ BOSSES.golem = {
     },
     // 第 2 階段：兩手槌自己面前，天花板掉石頭（每人腳下一個＋隨機幾個），兩隻手卡住
     hammer: {
-      from: 2, w: 2, wind: 0.7, r: 100, rock: 70, fall: 1, extra: 4, rec: 0.6, ok: b => handsFree(b).length >= 2,
+      from: 2, w: 2, wind: 0.8, r: 90, rock: 60, fall: 1, extra: 4, rec: 0.6, ok: b => handsFree(b).length >= 2,
       start(b, t) { for (const h of b.hands) useHand(b, h); const a = angTo(b, t), c = clampTo(fightRoom(), b.x + Math.cos(a) * (b.r + 60), b.y + Math.sin(a) * (b.r + 60), HAND.r); return { st: 'wind', t: 0, a, x: c.x, y: c.y }; },
       update(b, m) {
         if (m.st === 'rec') return handRec(b, m, this);
@@ -161,9 +162,9 @@ BOSSES.golem = {
 };
 
 // 會打到哪（畫面、隊友、電腦玩家都看這裡）
-const golemSweep = m => { const V = BOSSES.golem.moves.sweep, s = Math.min(m.len, V.speed * m.t); return { k: 's', x: m.x + Math.cos(m.a) * s, y: m.y, a: m.a, half: V.wide / 2, w: V.thick, sp: V.speed, go: m.len - s, left: 0, dur: V.wind, dmg: bossHit('big') }; };
-const golemClap = m => { const V = BOSSES.golem.moves.clap; return { k: 'l', x: m.x - V.gap, y: m.y, a: 0, len: V.gap * 2, w: V.wide, left: V.wind - m.t, dur: V.wind, dmg: bossHit('big') }; };
-const golemHammer = m => { const V = BOSSES.golem.moves.hammer; return [{ k: 'c', x: m.x, y: m.y, r: V.r, left: V.wind - m.t, dur: V.wind, dmg: bossHit('shot') }]; };
+const golemSweep = m => { const V = BOSSES.golem.moves.sweep, sp = sweepSp(m), s = Math.min(m.len, sp * m.t); return { k: 's', x: m.x + Math.cos(m.a) * s, y: m.y, a: m.a, half: V.wide / 2, w: V.thick, sp, go: m.len - s, left: 0, dur: V.wind, dmg: bossHit('big') }; };
+const golemClap = m => { const V = BOSSES.golem.moves.clap; return { k: 'l', x: m.x - V.reach, y: m.y, a: 0, len: V.reach * 2, w: V.wide, left: V.wind - m.t, dur: V.wind, dmg: bossHit('big') }; };
+const golemHammer = m => { const V = BOSSES.golem.moves.hammer; return [{ k: 'c', x: m.x, y: m.y, r: V.r, left: V.wind - m.t, dur: V.wind, dmg: bossHit('big') }]; };
 BOSS_WARN.golem = (b, m) => {
   const V = BOSSES.golem.moves[m.id], S = BOSSES.golem.moves.sweep;
   if ((m.id === 'slap' || m.id === 'flurry') && m.st === 'aim') return (m.L || []).map(q => ({ k: 'c', x: q.tx, y: q.ty, r: V.r, left: V.follow - m.t + V.hold, dur: V.follow + V.hold, dmg: bossHit('big'), soft: 1 }));
