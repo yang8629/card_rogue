@@ -71,7 +71,7 @@ const queenSkull = (u, v) => { const x = (u + 0.08) / 0.62, y = (v + 0.12) / 0.6
   if ((Math.abs(x) - 0.42) ** 2 / 0.085 + (y - 0.06) ** 2 / 0.1 < 1) return 2; if (Math.abs(x) < 0.13 - (0.62 - y) * 0.3 && y > 0.36 && y < 0.62) return 2;
   if (jaw && y > 0.76 && mod(x * 3.2 + 0.5, 1) < 0.24) return 2; return 1; };
 const queenRip = (d, w, beat) => (d > w ? 0 : cHex(d > w * 0.62 ? '#2a0c10' : d > w * 0.28 ? '#d8502a' : beat > 0.5 ? '#ffe0a0' : '#ff9a4a'));
-function queenBody(g, phase, fl, act, down) {
+function queenBody(phase, fl, act, down) {
   const [id, st, n] = act.split('/'), k = +(n == null ? st : n), move = id === 'walk', idle = id === 'idle', t = k / 8, p2 = phase > 1, p3 = phase > 2, P = n == null ? QUEEN_POSE[p3 ? 'rage' : 'rest'] : queenPose(id, st, k, p3), L = QUEEN_COL[phase - 1];
   const q = new Pix(100, 178, 18), C = h => tone(h, fl), bob = move ? (k % 4 < 2 ? 0 : -1) : idle ? Math.round(Math.sin(t * Math.PI) * 1.1) : 0, beat = 0.5 + 0.5 * Math.sin((idle ? t : k / 7.5) * Math.PI * (p3 ? 6 : 2));
   const cx = Math.round(P.c[0]), cy = Math.round(P.c[1]) + bob, dark = fl ? C('#1a120f')[0] : cHex('#120e14');
@@ -114,9 +114,9 @@ function queenBody(g, phase, fl, act, down) {
   G.forEach(([x, l, gem], i) => { const w = p3 && i > 2 ? 4 : l; q.limb([[hx + x * 0.9, hy - 9, 2.6], [hx + x * 1.15 - 1, hy - 10 - w, p3 && i > 2 ? 1.8 : 0.6]], gold, { l: i < 2 ? 0.06 : -0.1 }); });
   q.poly([[hx - 12, hy - 11], [hx + 11, hy - 11], [hx + 12, hy - 6], [hx - 13, hy - 6]], gold, { n: 0.06, tex: (u, v) => (v > 0.75 ? -0.3 : 0) }); q.px(hx - 1, hy - 10, 3, 3, fl ? '#ffffff' : p3 ? '#ff9a4a' : '#8a3a9a').px(hx - 1, hy - 10, 1, 1, '#f0d8ff');
   const ec = L.eye; for (const [x, y, z] of [[3, -3, 3], [9, -2, 3], [-3, -2, 2], [0, 2, 2], [6, 3, 1], [-6, 1, 1]]) q.eye(hx + x, hy + y, ec, z, down);
-  arm(0); q.to(g);
+  arm(0); return q;
 }
-const QUEEN_FRAME = 200, queenSprite = (r, phase, fl, act, down) => spriteOf(`Q|${phase}|${fl ? 1 : 0}${down ? 1 : 0}|${act}`, r * 2.7, g => queenBody(g, phase, fl, act, down), { frame: frameBox(QUEEN_FRAME) });
+const QUEEN_FRAME = 200, queenSprite = (r, phase, fl, act, down, q) => spriteOf(`Q|${phase}|${fl ? 1 : 0}${down ? 1 : 0}|${act}`, r * 2.2, g => { (q = q || queenBody(phase, fl, act, down)).to(g); }, { frame: frameBox(QUEEN_FRAME).map((v, i) => v + (i === 3 ? 1 : 0)) });   // spriteOf 會叫兩次，圖只算一次；翻過來時肚子比腳低 1 格
 // 嘴巴、尾巴、兩隻前腳尖在哪（格，朝右）：絲從這裡出來
 const queenAt = (act, phase) => { const [id, st, n] = act.split('/'), P = n == null ? QUEEN_POSE[phase > 2 ? 'rage' : 'rest'] : queenPose(id, st, +n, phase > 2), [cx, cy] = P.c, rot = 0.32 + P.ab[2];
   return { mouth: [40 + cx + P.h[0], -34 + cy + P.h[1]], tail: [-28 + cx + P.ab[0] - 36 * Math.cos(rot), -72 + cy + P.ab[1] - 36 * Math.sin(rot)], head: [28 + cx + P.h[0], -48 + cy + P.h[1]], hand: P.n ? [18 + cx + P.n[2][0], -38 + cy + P.n[2][1]] : [40, -40] }; };
