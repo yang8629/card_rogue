@@ -5,20 +5,20 @@
 'use strict';
 
 BOSSES.queen = {
-  name: '墓穴蛛后', col: '#cbc5b8', hp: [1980, 4400, 10800, 17000], r: 46, speed: 110, phase2: 0.5, phase3: 0.3, rest: [1.1, 0.8, 0.56], touch: 7,
+  name: '墓穴蛛后', col: '#cbc5b8', hp: [1980, 4400, 10800, 17000], r: 46, speed: 110, phase2: 0.5, phase3: 0.3, rest: [0.9, 0.65, 0.45], touch: 7,
   web: { r: 70, life: 10, slow: 0.5, max: 4, per: 2, hatch: 1.5 },   // 半徑、留幾秒、走路乘多少、最多幾張、每多一人多幾張、鼓幾秒爬出來
   link: { spit: 'line', hang: 'stab', rain: 'line', hatch: 'hang', stab: 'spit', line: 'spit' },
   intro: '踩到網會變慢：衝刺穿過去就破', p2: '新招式：孵小蜘蛛、滿地網', p3: '兩招連著出，休息更短',
   moves: {
-    // 吐網：每個人腳下一張
+    // 吐網：每個人腳下一張，連吐兩波（第二波晚 again 秒，落在那時候站的地方）
     spit: {
-      from: 1, w: 3, wait: 0.8,
+      from: 1, w: 3, wait: 0.8, again: 0.6,
       start(b, t) { for (const p of fighters()) webDrop(p, this.wait, 'spit'); return { st: 'wind', t: 0, a: angTo(b, t) }; },
-      update(b, m) { return m.t >= this.wait + 0.02; },
+      update(b, m, t) { if (!m.two && m.t >= this.again) { m.two = 1; if (t) m.a = b.a = angTo(b, t); for (const p of fighters()) webDrop(p, this.wait, 'spit'); } return m.t >= this.again + this.wait + 0.02; },
     },
     // 繃線：從牠身上連到最近的網、再一張連一張（pull 秒拉好），變紅 wait 秒後一起割，割完網收掉。拉線、變紅的時候衝破一張＝翻倒
     line: {
-      from: 1, w: 3, pull: 0.35, wait: 1.2, wide: 30, rec: 0.8, daze: 0.25, ok: () => W.webs.length >= 2,
+      from: 1, w: 3, pull: 0.35, wait: 1.0, wide: 30, rec: 0.8, daze: 0.25, ok: () => W.webs.length >= 2,
       start(b) {
         const L = []; let c = b, R = W.webs.slice();
         while (R.length) { const w = R.reduce((a, q) => (dist(q, c) < dist(a, c) ? q : a)); L.push(w); R = R.filter(q => q !== w); c = w; }

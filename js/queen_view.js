@@ -42,7 +42,7 @@ const QueenView = {
   silk: b => !!b.m && !(b.stun > 0) && ((b.m.id === 'line' && b.m.st === 'wind') || (b.m.id === 'hang' && (b.m.st === 'fall' || (b.m.st === 'wind' && b.m.t > 0.3)))),
   frame(b) {
     const m = b.m, G = this.gait, dn = BossDaze.fallT(b); if (dn >= 0) return queenDown(dn);
-    if (m && QUEEN_ACT[m.id] && QUEEN_ACT[m.id][m.st]) return queenFrame(m.id, m.st, m.t); return G.still < 0.12 ? 'walk/' + Math.floor(G.go / QUEEN_STEP * 8) % 8 : 'idle/' + animF(8, 16);
+    if (m && QUEEN_ACT[m.id] && QUEEN_ACT[m.id][m.st]) return queenFrame(m.id, m.st, m.id === 'spit' && m.t >= BOSSES.queen.moves.spit.again ? m.t - BOSSES.queen.moves.spit.again : m.t); return G.still < 0.12 ? 'walk/' + Math.floor(G.go / QUEEN_STEP * 8) % 8 : 'idle/' + animF(8, 16);
   },
   face: b => (Math.cos(b.m && b.m.a != null ? b.m.a : b.a) < 0 ? -1 : 1),
   at(b, k) { const v = viewPos(b), h = queenAt(this.frame(b), b.phase)[k], P = CFG.VIEW.worldPx; return { x: v.x + this.face(b) * h[0] / P, y: v.y, h: (this.lift(b) || 0) - h[1] }; },   // 嘴巴、尾巴、手（世界座標＋離地幾格）

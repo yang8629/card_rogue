@@ -42,12 +42,12 @@ for (const ch of ['blade', 'great', 'guard', 'medic', 'alch', 'gunner', 'digger'
 { const S = lab(), { W, G, p } = S; S.web(0, 200); S.put(p, 0, 200); G.vm('applyAct')(p, { k: 'web', id: W.webs[0].id, a: 0 }); ok('沒在衝就說破了：房主不理', W.webs.length === 1); }
 // ---------- 每一招 ----------
 {
-  const S = lab(['blade', 'alch']), { W, p, b } = S, q = W.players[1]; S.put(q, 200, 200); S.go('spit'); ok('吐網：每人腳下一張，0.8 秒、半徑 70', W.tele.length === 2 && W.tele.every(c => c.dur === 0.8 && c.r === 70)); S.run(1); ok('吐網：落下 1 格、留一張網、收招', S.lost(p) > 0 && near(S.lost(p), S.hit('shot'), 1) && W.webs.length === 2 && !b.m, `${S.lost(p)} ${S.hit('shot')}`);
+  const S = lab(['blade', 'alch']), { W, p, b } = S, q = W.players[1]; S.put(q, 200, 200); S.go('spit'); ok('吐網：每人腳下一張，0.8 秒、半徑 70', W.tele.length === 2 && W.tele.every(c => c.dur === 0.8 && c.r === 70)); S.run(0.55); S.put(p, -100, 200); S.run(0.1); ok('第二波晚 0.6 秒、落在那時候站的地方', W.tele.length === 4 && S.G.dist(W.tele[2], p) < 5); S.run(0.2); ok('吐網：落下 1 格、留一張網、走開的沒事', !S.lost(p) && S.lost(q) > 0 && near(S.lost(q), S.hit('shot'), 1) && W.webs.length === 2, `${S.lost(q)} ${S.hit('shot')}`); S.run(0.7); ok('兩波都落下、收招', W.webs.length === 4 && !b.m);
 }
 {
   const mk = () => { const S = lab(); S.put(S.b, 0, -200); S.web(-200, 0); S.web(200, 0); S.web(400, 200); return S; };
   { const S = mk(), { W, b, p } = S, one = lab(); one.web(0, 0); ok('繃線：要 2 張網以上', !one.V.moves.line.ok() && S.V.moves.line.ok());
-    S.go('line'); ok('繃線：從近的一張連一張', b.m.line.length === 3 && W.webs[2].id === b.m.line[2]); S.put(p, 0, 0); const at = S.run(3, null, () => !S.n('webcut')); ok('繃線：拉 0.35 秒、變紅 1.2 秒後割，2 格，割完網收掉、喘 0.8 秒', near(at, 1.55, 0.05) && near(S.lost(p), S.hit('big'), 1) && !W.webs.length && b.m.st === 'rec', `${at.toFixed(2)} ${S.lost(p)}`); const r = S.run(3, null, () => !!b.m); ok('喘完收招', near(r, 0.8, 0.05), r.toFixed(2)); }
+    S.go('line'); ok('繃線：從近的一張連一張', b.m.line.length === 3 && W.webs[2].id === b.m.line[2]); S.put(p, 0, 0); const at = S.run(3, null, () => !S.n('webcut')); ok('繃線：拉 0.35 秒、變紅 1 秒後割，2 格，割完網收掉、喘 0.8 秒', near(at, 1.35, 0.05) && near(S.lost(p), S.hit('big'), 1) && !W.webs.length && b.m.st === 'rec', `${at.toFixed(2)} ${S.lost(p)}`); const r = S.run(3, null, () => !!b.m); ok('喘完收招', near(r, 0.8, 0.05), r.toFixed(2)); }
   { const S = mk(), { b, p } = S; S.go('line'); S.put(p, 0, 60); S.run(2); ok('繃線：站開就沒事', !S.lost(p)); }
   { const S = mk(), { W, b, p } = S, z0 = b.dz, M = b.dzMax; S.go('line'); S.run(0.6); S.put(p, 60, 0); p.dashCd = 0; S.dash(0, 0.3); ok('繃線被衝斷：翻倒、破綻、暈條 +25%、沒有割', b.m && b.m.id === 'drop' && !!S.G.vm('gapOf')(b) && near(b.dz - z0, M * 0.25, 1) && !(b.stun > 0) && S.n('websnap') === 1, `${b.dz}/${M}`);
     W.webs.slice().forEach(w => { Object.assign(p, { x: w.x, y: w.y, dashT: 0.1, dashA: 0 }); S.G.vm('applyAct')(p, { k: 'web', id: w.id, a: 0 }); }); ok('一次繃線只算一次', near(b.dz - z0, M * 0.25, 1) && !W.webs.length); p.dashT = 0; const t = S.run(3, null, () => !!b.m); ok('翻倒 1 秒', t > 0.4 && t < 1.05 && !S.n('webcut') && !S.lost(p), t.toFixed(2)); }
@@ -66,10 +66,10 @@ for (const ch of ['blade', 'great', 'guard', 'medic', 'alch', 'gunner', 'digger'
   const S = lab(), { W, b, p } = S; S.put(p, 0, 400); p.inv = 99; b.phase = 2; ok('孵小蜘蛛：沒有網就不出', !S.V.moves.hatch.ok()); S.web(-200, 0); const w = S.web(200, 0); S.go('hatch'); S.run(1); p.dashCd = 0; Object.assign(p, { x: w.x - 100, y: w.y }); S.dash(0, 0.3); S.run(0.4); ok('孵小蜘蛛：1.5 秒爬出來，衝破的那張沒有', W.enemies.length === 1 && W.enemies[0].type === 'leaper' && S.n('webpop') === 1, W.enemies.length);
 }
 { const n = k => { const S = lab(['blade', 'alch', 'guard', 'great'].slice(0, k)); S.go('rain'); S.run(0.25); const L = S.W.tele.length; S.run(1.2); return [L, S.W.webs.length, !S.b.m]; }; ok('滿地網：5 張、每多一人 +2、最多 10', J([1, 2, 4].map(n)) === '[[5,4,true],[7,6,true],[10,10,true]]', J([1, 2, 4].map(n))); }
-{ const S = lab(), { b, V } = S; b.hp = b.maxhp * 0.29; S.web(-200, 0); S.web(200, 0); S.go('spit'); const L = []; S.p.inv = 99; S.run(1.2, null, () => { if (b.m && b.m.id !== L[L.length - 1]) L.push(b.m.id); }); ok('第 3 階段：吐完網接繃線', L.join() === 'spit,line' && b.phase === 3 && J(Object.keys(V.link)) === J(['spit', 'hang', 'rain', 'hatch', 'stab', 'line']), L.join()); }
+{ const S = lab(), { b, V } = S; b.hp = b.maxhp * 0.29; S.web(-200, 0); S.web(200, 0); S.go('spit'); const L = []; S.p.inv = 99; S.run(2, null, () => { if (b.m && b.m.id !== L[L.length - 1]) L.push(b.m.id); }); ok('第 3 階段：吐完網接繃線', L.join() === 'spit,line' && b.phase === 3 && J(Object.keys(V.link)) === J(['spit', 'hang', 'rain', 'hatch', 'stab', 'line']), L.join()); }
 // ---------- 多人：隊友看到的跟房主一樣 ----------
 {
-  const S = lab(['blade', 'alch']), { W, G, b, p } = S; S.web(-200, 0); S.web(200, 0); S.web(300, 200); W.webs[1].sac = 0.5; S.go('line'); S.run(0.6);
+  const S = lab(['blade', 'alch']), { W, G, b, p } = S; S.web(-200, 0); S.web(200, 0); S.web(300, 200); W.webs[1].sac = 0.5; S.go('line'); S.run(0.57);
   const f = 'JSON.stringify([W.webs.map(w => [w.id, Math.round(w.x), Math.round(w.y), w.sac > 0]), W.boss.m.id, WARN.boss(W.boss).map(s => [Math.round(s.x), Math.round(s.y), Math.round(s.x1), Math.round(s.y1), s.w, Math.round(s.left * 10)])])', a = G.vm(f), wire = J(G.vm('packSnap')([])); G.vm('applySnap')(JSON.parse(wire)); const c = G.vm(f); ok('快照：網、鼓包、線的位置都一樣', a === c && JSON.parse(a)[2].length === 3, c);
 }
 { // 隊友自己電腦：衝刺碰到就報，不等房主、只報一次，馬上不慢
