@@ -34,7 +34,7 @@ const git = (...a) => {
 };
 
 // ---- 1. 測試（只跑模擬層的，約 1 分多） ----
-const TESTS = [['systems.js'], ['cards.js'], ['tomb.js'], ['meta.js'], ['hut.js'], ['ult.js'], ['alt.js'], ['cellar.js'], ['rules.js'], ['smoke.js', '--n=2', '--team=blade,alch,guard']];
+const TESTS = [['systems.js'], ['cards.js'], ['tomb.js'], ['meta.js'], ['hut.js'], ['ult.js'], ['alt.js'], ['cellar.js'], ['queen.js'], ['rules.js'], ['smoke.js', '--n=2', '--team=blade,alch,guard']];
 const runTest = ([f, ...a]) => new Promise(done => {
   if (!fs.existsSync(path.join(__dirname, f))) return done();   // 換系統時測試檔可能改名
   const t0 = Date.now(), c = spawn(process.execPath, [f, ...a], { cwd: __dirname }), buf = [];
