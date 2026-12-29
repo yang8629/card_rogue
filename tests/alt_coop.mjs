@@ -37,7 +37,8 @@ await put(host, -300, 200); await foeAt(-60); await put(mate, 0); await wait(300
 for (const pg of [host, mate]) await pg.evaluate(() => { Run.rows[2].left = [Object.assign(makeCard('shot'), { u: 900 })]; syncDeck(2); playerBySlot(2).pile = []; });
 await foeAt(200); await put(mate, 0); await wait(400);
 const shot = async still => { await foeAt(200); await mate.keyboard.down('w'); await wait(80); await mate.keyboard.up('w'); await wait(still ? 900 : 60); await aimF(); await wait(60); const v = await F(); await mate.mouse.down(); await wait(80); await mate.mouse.up(); await wait(700); return await F() - v; };
-{ const a = await shot(0), b = await shot(1); check(a > 0 && Math.abs(b / a - 1.5) < 0.08, `站定：剛走過 ${a}、站了 0.6 秒 ${b}`); }
+await host.evaluate(() => { window.SEEN = []; const o = W.onFx; W.onFx = e => { if (e.k === 'altshot') SEEN.push(e.s); return o && o(e); }; });
+{ const a = await shot(0), n0 = await host.evaluate(() => SEEN.length), b = await shot(1); check(n0 === 0 && await host.evaluate(() => SEEN.length === 1 && SEEN[0] === 2), '站定：隊友滿了那一箭，房主那邊也演（只演一次）'); check(a > 0 && Math.abs(b / a - 1.5) < 0.08, `站定：剛走過 ${a}、站了 0.6 秒 ${b}`); }
 // 箭雨 10 級：跟著隊友的滑鼠走
 await foeAt(150); await wait(200); await host.evaluate(() => { Object.assign(playerBySlot(2), { ult: 99, ultX: 100 }); playerBySlot(2).ult = CHARS.gunner.ult.need; }); await wait(400); await aimF(); await wait(100); await mate.keyboard.press('r'); await wait(700);
 { const a = await host.evaluate(() => playerBySlot(2).rain && playerBySlot(2).rain.x), m = await mate.evaluate(() => !!playerBySlot(2).rain); await aimF(300); await wait(900); const b = await host.evaluate(() => playerBySlot(2).rain && playerBySlot(2).rain.x); check(a && b && b - a > 80 && b - a < 260, `箭雨：房主那邊跟著隊友的滑鼠走（${Math.round(b - a)}）`); check(m, '箭雨：隊友那台也看得到在哪'); await wait(2500); check(await host.evaluate(() => !playerBySlot(2).rain) && await mate.evaluate(() => !playerBySlot(2).rain), '箭雨：下完兩邊都收掉'); }

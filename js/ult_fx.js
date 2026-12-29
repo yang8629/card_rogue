@@ -21,7 +21,7 @@ const UltFx = {
   of(s) { for (let i = this.on.length; i--;) if (this.on[i].s === s) return this.on[i]; return null; },
   add(ev) {
     if (ev.k === 'ult') {
-      const p = playerBySlot(ev.s); if (!p) return; const self = ['alch', 'guard', 'medic'].includes(p.char);
+      const p = playerBySlot(ev.s); if (!p) return; const self = ['alch', 'guard', 'medic'].includes(p.char); Fx.banners = Fx.banners.filter(b => b.who !== ev.s);   // 倒地自己放復甦：收掉「倒地」那條
       this.on = this.on.filter(u => u.s !== ev.s); this.on.push({ U: ultOf(p), t: 0, late: 0, done: {}, ids: [], cuts: [], bl: [], id: ++this.id, s: ev.s, ch: p.char, col: p.color, x0: ev.x, y0: ev.y, x: self ? ev.x : ev.tx, y: self ? ev.y : ev.ty, a: Math.atan2(ev.ty - ev.y, ev.tx - ev.x), up: p.char === 'medic' ? W.players.filter(q => q.down && !q.gone).map(q => q.slot) : [] }); return;
     }
     const u = this.of(ev.s); if (!u && ev.k !== 'ultstop') return;
@@ -33,8 +33,9 @@ const UltFx = {
       if (Net.active()) for (const id of ev.ids || []) { const e = enemyById(id), k = e && viewKey(e); if (e && !this.held.has(k)) { const v = viewPos(e); this.held.set(k, { x: v.x, y: v.y, t: 0 }); } }   // 已經定住的不加長（兩個人同時放）
     }
   },
+  v: (u, k) => { const f = ULT_FX[u.ch][k]; return typeof f === 'function' ? f(u) : f; },   // wait、life：10 級會變長的寫成 u => …
   // 最重的那一下到了：畫面跳到剛打到的樣子
-  go(u) { const w = ULT_FX[u.ch].wait; if (u.go) return; u.go = 1; if (u.t < w + 0.02) u.t = w + 0.02; },
+  go(u) { const w = this.v(u, 'wait'); if (u.go) return; u.go = 1; if (u.t < w + 0.02) u.t = w + 0.02; },
   // 擋到一下：從哪邊來的事件沒說，看離那個人最近的子彈、怪在哪邊
   block(u, ev) {
     const v = ultV(u), near = [...W.eb, ...W.enemies.filter(e => !e.dead), ...(W.boss && W.boss.hp > 0 ? [W.boss] : [])].sort((a, b) => dist(a, ev) - dist(b, ev))[0], q = near && dist(near, v) > 20 ? near : ev; ULT_FX.guard.block(u, Math.atan2(q.y - v.y, q.x - v.x) || 0);
@@ -45,10 +46,10 @@ const UltFx = {
       const S = ULT_FX[u.ch], p = playerBySlot(u.s); if (!p || p.gone || (u.ch === 'guard' && p.down)) { u.t = 99; continue; }
       if (u.ch === 'great' && u.t < ULT.great.wind) u.a = p.aim;   // 舉劍的時候還可以轉
       if (u.hold > 0) { u.hold -= dt; S.step(u); continue; }
-      if (!u.go && u.t + dt > S.wait && (u.late += dt) < 0.6) u.t = S.wait; else u.t += dt;   // 隊友那台事件晚到：等一下；等不到就照演
+      if (!u.go && u.t + dt > this.v(u, 'wait') && (u.late += dt) < 0.6) u.t = this.v(u, 'wait'); else u.t += dt;   // 隊友那台事件晚到：等一下；等不到就照演
       S.step(u);
     }
-    this.on = this.on.filter(u => u.t < ULT_FX[u.ch].life); UltMeter.update();
+    this.on = this.on.filter(u => u.t < this.v(u, 'life')); UltMeter.update();
   },
   at(key, v) {
     const h = this.held.get(key), K = CFG.ULT; if (!h) return v;
@@ -98,11 +99,12 @@ function ultGlyph(ctx, x, y, rows, size, ramp, k, id, v = 1) {
 const ULT_SKULL = ['....33344433....', '..344455555443..', '.34455555555433.', '.34455555554433.', '3445555555444332', '3445555554444332', '3441113443111332', '3411111441111132', '3411111441111132', '3441113443111332', '2344443113443322', '.23344311344322.', '.22334444433322.', '..223333333222..', '...2414141412...', '...2414141412...', '...2313131312...', '....22222222....'];
 const ULT_CROSS = ['......44......', '.....4554.....', '......55......', '......55......', '.....4554.....', '.4..445544..4.', '45555555555554', '45555555555554', '.4..445544..4.', '.....4554.....', '......55......', '......55......', '......55......', '......55......', '......55......', '......55......', '.....4554.....', '......44......'];
 
+const wallOf = u => ({ r: u.U.r, wind: u.U.at, hold: u.U.wall }), rainOf = u => ({ r: u.U.r, wind: u.U.at, rain: u.U.t, ticks: u.U.n });
 const cutsOf = u => ({ r: u.U.r, cuts: u.U.n, end: u.U.at + u.U.t / u.U.n * (u.U.n - 1) });   // 千刃：10 級多砍幾刀
 const ULT_FX = {
   // ---------- 竊影者・千刃：人散成影子 → 影子在怪之間跳著砍、每刀留一道暗的刀口 → 全部刀口一起亮、裂開、放電 ----------
   blade: {
-    life: 2.1, busy: 1.5, wait: ULT.blade.end, at: u => u, hide: u => u.t > 0.15 && u.t < cutsOf(u).end + 0.02,
+    life: 2.1, busy: 1.5, wait: u => cutsOf(u).end, at: u => u, hide: u => u.t > 0.15 && u.t < cutsOf(u).end + 0.02,
     dark: u => (u.t < 0.15 ? u.t / 0.15 : u.t < 1.25 ? 1 : Math.max(0, 1 - (u.t - 1.25) / 0.5)),
     cut(u, i) { const C = u.cuts[i]; if (!C) return null; const e = enemyById(C.id), v = e ? viewPos(e) : (u.last && u.last[i]) || C; (u.last = (u.last || []).filter(Boolean))[i] = u.last[i] && u.t > 1.3 ? u.last[i] : { x: v.x, y: v.y - (e ? Math.min(26, e.r) : 14) }; return Object.assign({ a: [-0.55, 0.62, -0.12, 1.05, -0.95, 0.3, -0.35, 0.85][i % 8] + (hash2(i, u.id, 5) - 0.5) * 0.3, L: (e && e === W.boss ? 190 : 118), at: i === u.U.n - 1 ? cutsOf(u).end : C.at }, u.last[i]); },
     step(u) {
@@ -224,23 +226,23 @@ const ULT_FX = {
   },
   // ---------- 守墓騎士・不動：盾往地上一插 → 一圈石盾的影子圍起來（跟著他走）→ 擋到的那面亮 → 全部往外炸 ----------
   guard: {
-    life: 4.2, busy: 0.7, wait: ULT.guard.wind + ULT.guard.hold, at: ultV, dark: u => (u.t < 0.15 ? u.t / 0.15 : Math.max(0, 1 - (u.t - 0.4) / 0.4)), word: u => { const v = ultV(u); return [v.x, v.y, u.t - 0.15, 96]; },
-    pose: u => (u.t < ULT.guard.wind ? { a: -Math.PI / 2 + 0.3, push: 6 } : u.t < ULT.guard.wind + ULT.guard.hold ? { a: Math.PI / 2 - 0.6, push: -2, crouch: 0.6 } : u.t < 3.6 ? { a: viewAng(u.a), push: 12 } : null),
-    end: ULT.guard.wind + ULT.guard.hold,
+    life: u => u.U.at + u.U.wall + 0.95, busy: 0.7, wait: u => u.U.at + u.U.wall, at: ultV, dark: u => (u.t < 0.15 ? u.t / 0.15 : Math.max(0, 1 - (u.t - 0.4) / 0.4)), word: u => { const v = ultV(u); return [v.x, v.y, u.t - 0.15, 96]; },
+    pose: u => (u.t < u.U.at ? { a: -Math.PI / 2 + 0.3, push: 6 } : u.t < u.U.at + u.U.wall ? { a: Math.PI / 2 - 0.6, push: -2, crouch: 0.6 } : u.t < u.U.at + u.U.wall + 0.35 ? { a: viewAng(u.a), push: 12 } : null),
+    end: u => u.U.at + u.U.wall,
     // 擋到一下：a 從哪個方向
-    block(u, a) { u.bl.push({ a, t: u.t }); const v = ultV(u), r = ULT.guard.r, x = v.x + Math.cos(a) * r, y = v.y + Math.sin(a) * r; Fx.burst(x, y - 16, 10, '#d4e2f4', 170, 0.35, 3); Fx.num({ x, y: y - 44, v: '擋', c: '#b8cce4', life: 0.7 }); UltFx.jolt(u, 2, 'a', a + Math.PI); },
-    step(u) { const v = ultV(u); if (u.t > ULT.guard.wind && UltFx.once(u, 'in')) { UltFx.jolt(u, 9, 'd'); FinFx.drops(v, 14, ['#6e6052', '#8a7a66', '#4c4036']); } if (u.t > this.end && UltFx.once(u, 'end')) { UltFx.jolt(u, 20); FinFx.drops(v, 18, ['#7a90ac', '#b8cce4', '#6e6052']); } },
+    block(u, a) { u.bl.push({ a, t: u.t }); const v = ultV(u), r = u.U.r, x = v.x + Math.cos(a) * r, y = v.y + Math.sin(a) * r; Fx.burst(x, y - 16, 10, '#d4e2f4', 170, 0.35, 3); Fx.num({ x, y: y - 44, v: '擋', c: '#b8cce4', life: 0.7 }); UltFx.jolt(u, 2, 'a', a + Math.PI); },
+    step(u) { const v = ultV(u); if (u.t > u.U.at && UltFx.once(u, 'in')) { UltFx.jolt(u, 9, 'd'); FinFx.drops(v, 14, ['#6e6052', '#8a7a66', '#4c4036']); } if (u.t > this.end(u) && UltFx.once(u, 'end')) { UltFx.jolt(u, 20); FinFx.drops(v, 18, ['#7a90ac', '#b8cce4', '#6e6052']); } },
     ground(ctx, u, G, id) {
-      const S = ULT.guard, v = ultV(u), t = u.t - S.wind, n = u.bl.length;
+      const S = wallOf(u), v = ultV(u), t = u.t - S.wind, n = u.bl.length;
       if (t < 0) { pxDots(ctx, v.x, v.y, S.r, 'guardline', 0.6 * u.t / S.wind, 9, 4, { k: id + 'r' }); pxRing(ctx, v.x, v.y, (70 - 50 * u.t / S.wind) * G, 1, 'guardline', 4, 3, { k: id + 'g' }); return; }
-      if (u.t < this.end) { const g = Math.min(1, t / 0.18), r = S.r * g, hot = Math.min(1, n / 6), pls = 0.5 + 0.5 * Math.sin(u.t * 5);   // 擋越多下，圈裡越亮
+      if (u.t < this.end(u)) { const g = Math.min(1, t / 0.18), r = S.r * g, hot = Math.min(1, n / 6), pls = 0.5 + 0.5 * Math.sin(u.t * 5);   // 擋越多下，圈裡越亮
         pxFx(ctx, v.x, v.y, r + 2, r + 2, 'guardline', (dx, dy) => { const d = rad(dx, dy), b = r - d; if (b < 0) return 0; if (b < 1.6 * G) return 0.72; if (b < 14 * G) return 0.34 * (1 - b / (14 * G)); const a = mod(Math.atan2(dy, dx) / TAU * 6, 1); return Math.abs(a - 0.5) / 6 * TAU * d < 1.1 * G && d > 30 * G ? 0.16 + 0.32 * hot : (0.05 + 0.1 * hot * pls); }, { k: id + 'z', r1: r }); if (t < 0.4) pxSplit(ctx, v.x, v.y, 62 * G, t / 0.4, 'guardline', 8, { k: id + 's' });
         for (const p of W.players) if (p.slot !== u.s && !p.gone && dist(p, v) < S.r) { const q = R.ease.get('p' + p.slot) || p; pxRing(ctx, q.x, q.y, 24 * G, 1, 'guardline', 3, 5, { k: id + 'm' + p.slot }); }   // 罩住的隊友
         return; }
-      const k = (u.t - this.end) / 0.5; if (k < 1) { pxBlast(ctx, v.x, v.y, S.r, 1 - k, 'guardline', { k: id + 'b' }); pxSplit(ctx, v.x, v.y, S.r * 0.8, k, 'steel', 11, { k: id + 'q' }); } if (k < 0.7) pxRing(ctx, v.x, v.y, S.r * (0.4 + 0.6 * (1 - (1 - k / 0.7) ** 2)), 1 - k / 0.7, 'guardline', 6, 4, { k: id + 'w' });
+      const k = (u.t - this.end(u)) / 0.5; if (k < 1) { pxBlast(ctx, v.x, v.y, S.r, 1 - k, 'guardline', { k: id + 'b' }); pxSplit(ctx, v.x, v.y, S.r * 0.8, k, 'steel', 11, { k: id + 'q' }); } if (k < 0.7) pxRing(ctx, v.x, v.y, S.r * (0.4 + 0.6 * (1 - (1 - k / 0.7) ** 2)), 1 - k / 0.7, 'guardline', 6, 4, { k: id + 'w' });
     },
     stand(u, list) {
-      const S = ULT.guard, v = ultV(u), G = 1 / CFG.VIEW.worldPx, t = u.t - S.wind, N = 14, out = u.t - this.end; if (t < 0 || out > 0.45) return;
+      const S = wallOf(u), v = ultV(u), G = 1 / CFG.VIEW.worldPx, t = u.t - S.wind, N = S.r > 180 ? 18 : 14, out = u.t - this.end(u); if (t < 0 || out > 0.45) return;
       for (let i = 0; i < N; i++) {
         const a = -Math.PI / 2 + i / N * TAU, up = Math.min(1, (t - Math.abs(((i + N / 2) % N) - N / 2) * 0.012) / 0.12); if (up <= 0) continue; let hot = 0; for (const b of u.bl) { const q = Math.abs(mod(a - b.a + Math.PI, TAU) - Math.PI), l = u.t - b.t; if (q < 0.34 && l < 0.35) hot = Math.max(hot, 1 - l / 0.35); }
         const r = S.r + (out > 0 ? 95 * (1 - (1 - out / 0.45) ** 2) : -3 * hot), x = v.x + Math.cos(a) * r, y = v.y + Math.sin(a) * r, front = Math.sin(a) > 0.2, al = (front ? 0.5 : 0.85) * (out > 0 ? 1 - out / 0.45 : 1) + 0.5 * hot;
@@ -255,23 +257,24 @@ const ULT_FX = {
   },
   // ---------- 盜墓遊俠・箭雨：往天上連射 → 2 秒箭一直掉、插滿地、地上結霜 → 最後一波一起掉，冰和箭一起碎 ----------
   gunner: {
-    life: 3.1, busy: 0.5, wait: ULT.gunner.wind + ULT.gunner.rain, at: u => u, dark: u => (u.t < 0.15 ? u.t / 0.15 : u.t < 0.5 ? 1 : Math.max(0.35 * fade01(u.t, 2.4, 2.9), 1 - (u.t - 0.5) / 0.6)), word: u => [ultV(u).x, ultV(u).y, u.t - 0.05, 84],
+    life: u => u.U.at + u.U.t + 0.75, busy: 0.5, wait: u => u.U.at + u.U.t, at: u => u, dark: u => (u.t < 0.15 ? u.t / 0.15 : u.t < 0.5 ? 1 : Math.max(0.35 * fade01(u.t, u.U.at + u.U.t + 0.05, u.U.at + u.U.t + 0.55), 1 - (u.t - 0.5) / 0.6)), word: u => [ultV(u).x, ultV(u).y, u.t - 0.05, 84],
     pose: u => (u.t < 0.4 ? { a: -Math.PI / 2 + 0.2, push: 0, pull: 1 - mod(u.t / 0.13, 1), crouch: 0.3 } : null),
-    end: ULT.gunner.wind + ULT.gunner.rain,
-    arrows(u) { if (u.ar) return u.ar; const S = ULT.gunner, L = []; for (let i = 0; i < 128; i++) { const big = i >= 104, a = hash2(i, u.id, 1) * TAU, r = Math.sqrt(hash2(i, u.id, 2)) * (S.r - 8); L.push({ x: u.x + Math.cos(a) * r, y: u.y + Math.sin(a) * r, t: big ? this.end - 0.02 + hash2(i, 1, 4) * 0.04 : S.wind + 0.1 + (i / 104) * (S.rain - 0.25), big }); } return (u.ar = L); },
+    end: u => u.U.at + u.U.t,
+    arrows(u) { if (u.ar) return u.ar; const S = rainOf(u), L = []; const n = Math.round(52 * S.rain); for (let i = 0; i < n + 24; i++) { const big = i >= n, a = hash2(i, u.id, 1) * TAU, r = Math.sqrt(hash2(i, u.id, 2)) * (S.r - 8); L.push({ ox: Math.cos(a) * r, oy: Math.sin(a) * r, x: u.x + Math.cos(a) * r, y: u.y + Math.sin(a) * r, t: big ? this.end(u) - 0.02 + hash2(i, 1, 4) * 0.04 : S.wind + 0.1 + (i / n) * (S.rain - 0.25), big }); } return (u.ar = L); },
     step(u) {
-      const S = ULT.gunner; for (let i = 1; i <= S.ticks; i++) if (u.t > S.wind + i * S.rain / S.ticks && UltFx.once(u, 'k' + i)) { UltFx.jolt(u, i === S.ticks ? 16 : 3, i === S.ticks ? undefined : 'd'); if (i === S.ticks) for (let j = 0; j < 40; j++) { const a = hash2(j, 3, 1) * TAU, r = Math.sqrt(hash2(j, 3, 2)) * S.r; Fx.chunks.push({ x: u.x + Math.cos(a) * r, y: u.y + Math.sin(a) * r, vx: Math.cos(a) * 90, vy: Math.sin(a) * 70, z: 5, vz: RUBBLE.fly.g * (0.14 + 0.12 * hash2(j, 3, 3)), t: 0, n: 2 + j % 4, color: ['#9ee6ff', '#e8f8ff', '#5aa8cc'][j % 3] }); } }
+      const S = rainOf(u), q = playerBySlot(u.s), w = q && q.rain; if (w && u.U.follow) { const k = u.s === Net.mySlot || !Net.active() ? 1 : 0.35; u.x += (w.x - u.x) * k; u.y += (w.y - u.y) * k; for (const a of this.arrows(u)) if (u.t < a.t - 0.2) { a.x = u.x + a.ox; a.y = u.y + a.oy; } }   // 10 級：圈跟著滑鼠走，已經在掉的箭落在原來的地方
+      for (let i = 1; i <= S.ticks; i++) if (u.t > S.wind + i * S.rain / S.ticks && UltFx.once(u, 'k' + i)) { UltFx.jolt(u, i === S.ticks ? 16 : 3, i === S.ticks ? undefined : 'd'); if (i === S.ticks) for (let j = 0; j < 40; j++) { const a = hash2(j, 3, 1) * TAU, r = Math.sqrt(hash2(j, 3, 2)) * S.r; Fx.chunks.push({ x: u.x + Math.cos(a) * r, y: u.y + Math.sin(a) * r, vx: Math.cos(a) * 90, vy: Math.sin(a) * 70, z: 5, vz: RUBBLE.fly.g * (0.14 + 0.12 * hash2(j, 3, 3)), t: 0, n: 2 + j % 4, color: ['#9ee6ff', '#e8f8ff', '#5aa8cc'][j % 3] }); } }
     },
     ground(ctx, u, G, id) {
-      const S = ULT.gunner, g = clamp((u.t - S.wind) / S.rain, 0, 1), f = fade01(u.t, this.end + 0.05, this.end + 0.6); if (u.t < S.wind + 0.1) { pxDots(ctx, u.x, u.y, S.r, 'chill', 0.8 * Math.min(1, u.t / 0.2), 9, 5, { k: id + 'r' }); return; } if (f <= 0) return;
+      const S = rainOf(u), g = clamp((u.t - S.wind) / S.rain, 0, 1), f = fade01(u.t, this.end(u) + 0.05, this.end(u) + 0.6); if (u.t < S.wind + 0.1) { pxDots(ctx, u.x, u.y, S.r, 'chill', 0.8 * Math.min(1, u.t / 0.2), 9, 5, { k: id + 'r' }); return; } if (f <= 0) return;
       // 結霜：從落點長出來，越下越滿
-      pxFx(ctx, u.x, u.y, S.r + 2, S.r + 2, 'chill', (dx, dy) => { const d = rad(dx, dy), b = S.r - d; if (b < 0) return 0; if (b < 1.8 * G) return 0.75 * f; const n = noise2(dx / 26, dy / 20, u.id) * 0.65 + noise2(dx / 8, dy / 8, 3) * 0.35; return n > 0.86 - 0.42 * g ? (0.16 + 0.35 * (n - (0.86 - 0.42 * g))) * f + (Math.abs(n - (0.86 - 0.42 * g)) < 0.02 ? 0.3 * f : 0) : 0; }, { k: id + 'f', r1: S.r });
+      pxFx(ctx, u.x, u.y, S.r + 2, S.r + 2, 'chill', (dx, dy) => { const d = rad(dx, dy), b = S.r - d; if (b < 0) return 0; if (b < 1.8 * G) return 0.75 * f; const X = dx + u.x - u.x0, Y = dy + u.y - u.y0, n = noise2(X / 26 + 90, Y / 20 + 90, u.id) * 0.65 + noise2(X / 8 + 90, Y / 8 + 90, 3) * 0.35; return n > 0.86 - 0.42 * g ? (0.16 + 0.35 * (n - (0.86 - 0.42 * g))) * f + (Math.abs(n - (0.86 - 0.42 * g)) < 0.02 ? 0.3 * f : 0) : 0; }, { k: id + 'f', r1: S.r });
       for (let i = 1; i <= S.ticks; i++) { const k = (u.t - S.wind - i * S.rain / S.ticks) / 0.35; if (k > 0 && k < 1) pxRing(ctx, u.x, u.y, S.r * (0.3 + 0.7 * (1 - (1 - k) ** 2)), 1 - k, 'chill', i === S.ticks ? 7 : 3, i, { k: id + 't' + i }); }
       for (const [i, a] of this.arrows(u).entries()) { const k = (u.t - a.t) / 0.2; if (k > 0 && k < 1) pxRing(ctx, a.x, a.y, (a.big ? 26 : 13) * G * (0.4 + 0.6 * k), 1 - k, 'chill', 2, i % 7, { k: id + 'p' + i }); }
     },
     // 插在地上的箭：斜斜一根細桿，尾巴兩片羽毛往後張
     stick: big => spriteOf('ustick' + (big ? 1 : 0), 30, g => { const { R } = obsPen(g, FLOOR_LOOK[0]), h = big ? 24 : 17, X = y => Math.round(y * 0.34); for (let y = 0; y < h; y++) R(X(y), -y - 1, 1, 1, '#b89468'); for (let q = 0; q < 6; q++) { const y = h - 7 + q, o = q < 2 ? 1 : 2; R(X(y) - o, -y - 1, o, 1, q > 3 ? '#9ee6ff' : '#e8e0d0'); R(X(y) + 1, -y - 1, o, 1, q > 3 ? '#9ee6ff' : '#bfb49e'); } }),
-    stand(u, list) { if (u.t > this.end + 0.06) return; for (const a of this.arrows(u)) if (u.t > a.t) list.push([a.y, c => { c.save(); upright(c, a.x, a.y); blit(c, this.stick(a.big), a.x, a.y); c.restore(); }]); },
+    stand(u, list) { if (u.t > this.end(u) + 0.06) return; for (const a of this.arrows(u)) if (u.t > a.t) list.push([a.y, c => { c.save(); upright(c, a.x, a.y); blit(c, this.stick(a.big), a.x, a.y); c.restore(); }]); },
     top(ctx, u, G, id) {
       if (u.t < 0.55) for (let i = 0; i < 6; i++) { const k = (u.t - 0.04 - i * 0.06) / 0.22; if (k > 0 && k < 1) { ctx.save(); upright(ctx, u.x0, u.y0); pxStreak(ctx, u.x0 + 4 * G, u.y0 - 26 * G, -Math.PI / 2 + 0.16 - i * 0.07, Math.max(0, 340 * k - 110) * G, 340 * k * G, 6 * G, i % 2 ? 'steel' : 'chill', 1, { up: 1, k: id + 'u' + i }); ctx.restore(); } }
       for (const [i, a] of this.arrows(u).entries()) { const k = (a.t - u.t) / 0.24; if (k < 0 || k > 1) continue; ctx.save(); upright(ctx, a.x, a.y); const L = a.big ? 92 : 64, h = 330 * k * G; pxStreak(ctx, a.x + h * 0.25, a.y - h, Math.PI / 2 + 0.24, -L * G, 0, (a.big ? 6.5 : 4) * G, i % 3 ? 'steel' : 'chill', 1, { up: 1, k: id + 'a' + i }); ctx.restore(); }
@@ -280,7 +283,8 @@ const ULT_FX = {
   // ---------- 驅魔神官・復甦：權杖舉起來 → 光從天上照下來、頭上浮出十字 → 倒地的隊友被光拉起來站好 ----------
   medic: {
     life: 2.4, busy: 1, wait: ULT.medic.wind, at: u => u, dark: darkOf(1), word: u => [u.x0 - 84, u.y0, u.t - 0.1, 62], pose: u => (u.t < 0.4 ? { a: -Math.PI / 2, push: 4 * u.t / 0.4, shake: u.t > 0.25 } : u.t < 1.1 ? { a: -Math.PI / 2, push: 11 } : null),
-    step(u) { const S = ULT.medic; if (u.t > S.wind && UltFx.once(u, 'go')) { UltFx.jolt(u, 15); } if (u.t > S.wind + S.rise && UltFx.once(u, 'up')) for (const s of u.up) { const p = playerBySlot(s); if (p) { Fx.burst(p.x, p.y - 10, 16, '#e0c884', 150, 0.5, 3); } } },
+    step(u) { const S = ULT.medic; if (u.t < S.wind + 0.1) for (const q of W.players) if (q.down && !q.gone && !u.up.includes(q.slot)) u.up.push(q.slot);   // 自己被打倒放的：倒地的消息可能晚一點到
+      if (u.t > S.wind && UltFx.once(u, 'go')) { UltFx.jolt(u, 15); } if (u.t > S.wind + S.rise && UltFx.once(u, 'up')) for (const s of u.up) { const p = playerBySlot(s); if (p) { Fx.burst(p.x, p.y - 10, 16, '#e0c884', 150, 0.5, 3); } } },
     hides(u, p) { const S = ULT.medic; return u.up.includes(p.slot) && u.t > S.wind && (u.t < S.wind + S.rise || (p.down && u.t < S.wind + S.rise + 0.5)); },
     ground(ctx, u, G, id) {
       const S = ULT.medic, t = u.t - S.wind; if (t < 0) { const k = u.t / S.wind; pxDots(ctx, u.x, u.y, S.r, 'holy', 0.7 * k, 9, 4, { k: id + 'r' }); pxRing(ctx, u.x0, u.y0, (84 - 60 * k) * G, 0.4 + 0.6 * k, 'holy', 4, 3, { k: id + 'g' }); return; }

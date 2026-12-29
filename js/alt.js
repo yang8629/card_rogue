@@ -2,7 +2,7 @@
 //   選哪種：meta.alt = { dash, trait, fin }（存檔 save.js → 開局名單 → Run.meta，每台電腦都有一份）；altOf(p, 哪一種) 拿數字，沒選＝null
 //   會動人的（衝多遠、無敵幾秒、站了幾秒）在自己電腦算；打人、上毒、補血、留在地上的東西由房主算（回報 { k: 'alt', f, … } → ALT_ACT）
 //   留在地上的 W.marks（房主算、快照送）：{ id, k 哪一種, slot, rm, x, y, x1, y1（一條；一點的兩頭一樣）, r 離那條多近算踩到, t, life, n 作用過幾次 }，每 MARK.every 秒作用一次（MARKS）
-//   事件：altecho 影子要砍了、altjump 電跳過去、altbounce 箭彈過去、altarm 收尾給護甲、altfire 補血燒到怪、altpull 收尾拉怪、altspread 毒傳開、alttrack 回射、altpop 鑽出來；altbump 衝撞撞飛誰（畫面 alt_fx.js）
+//   事件：altecho 影子要砍了、altjump 電跳過去、altbounce 箭彈過去、altarm 收尾給護甲、altfire 補血燒到怪、altpull 收尾拉怪、altspread 毒傳開、alttrack 回射、altpop 鑽出來；altbump 衝撞撞飛誰、altbonk 撞到埋住、altdent 收尾留坑、altshot 站定的那一箭（畫面 alt_fx.js）
 //   名單外的數字：mul 照基本牌的幾倍、body 收尾本體剩幾成
 'use strict';
 
@@ -82,7 +82,10 @@ function altDashStep(p, end) {
 // 每一步：站定站了幾秒（動一下就重來；出招站著不算動）
 const altStill = (p, dt) => { const A = altOf(p, 'trait'); if (A && A.wait) p.stillT = p.vx || p.vy || Math.hypot(p.kx, p.ky) > 20 ? 0 : (p.stillT || 0) + dt; };
 // 這一箭吃到站定：代號前面加 s
-function altShot(p, key) { const A = altOf(p, 'trait'); if (!A || !A.wait || (p.stillT || 0) < A.wait || key[0] !== 'c' || !moveDef(p, 's' + key)) return key; p.stillT = 0; return 's' + key; }
+// 射的那一刻自己電腦馬上演長光，再告訴房主轉給大家
+function altShot(p, key) { const A = altOf(p, 'trait'); if (!A || !A.wait || (p.stillT || 0) < A.wait || key[0] !== 'c' || !moveDef(p, 's' + key)) return key; p.stillT = 0;
+  const o = { key: 's' + key, x: Math.round(p.x), y: Math.round(p.y), a: +p.act.a.toFixed(3) }; emitLocal(Object.assign({ k: 'altshot', s: p.slot, rm: p.room }, o)); report(p, Object.assign({ k: 'alt', f: 'shot' }, o)); return o.key;
+}
 // 一刀打出去：重擊、蓄滿的留裂縫
 function altSwing(p, key, def, a) { const A = altOf(p, 'trait'); if (A && A.len && !def.fin && (def.held ? def.held === 4 : def.heavy)) report(p, { k: 'alt', f: 'crack', key, x: Math.round(p.x), y: Math.round(p.y), a: +a.toFixed(3) }); }
 // 收尾要打下去了：葬劍士先拉怪（at 打在哪）
@@ -127,6 +130,7 @@ const markBlock = b => { const m = W.marks.find(m => m.k === 'shield' && m.rm ==
 const closeTo = (p, at, d) => Math.hypot(at.x - p.x, at.y - p.y) <= d;
 const ALT_ACT = {
   echo(p, m) { const d = moveDef(p, String(m.key)), at = posOf(p, m); if (d && d.alt && closeTo(p, at, 900)) altEv('altecho', p, at, { key: m.key, a: +m.a || 0, t: Math.min(1, +m.t || 0) }); },
+  shot(p, m) { const key = String(m.key), at = posOf(p, m); if (key[0] === 's' && moveDef(p, key) && closeTo(p, at, 200)) altEv('altshot', p, at, { key, a: +m.a || 0 }); },
   bump(p, m) {
     const A = altOf(p, 'dash'); if (!A || !A.fly || !Array.isArray(m.ids)) return;
     const L = m.ids.slice(0, 30).map(enemyById).filter(e => e && !e.dead && dist(e, p) < 260), fly = L.filter(smallFoe).map(e => e.id); if (fly.length) altEv('altbump', p, p, { ids: fly });
@@ -177,7 +181,7 @@ const ALT_FIN = {
     if (T) { altEv('altbounce', p, at, { id: T.id, x1: Math.round(T.x), y1: Math.round(T.y) }); altHit(p, 'fin', T, d.dmg * A.part, { fin: d.fin, chill: d.chill }); }
   },
   medic(p, A, d, at) { addMark(p, 'halo', { x: at.x, y: at.y, r: A.r, life: A.life }); },
-  digger(p, A, d, at) { digPit(p, at.x, at.y); },
+  digger(p, A, d, at) { digPit(p, at.x, at.y); altEv('altdent', p, at, { r: CFG.CARD.pitR }); },
 };
 // 帶電、中毒的怪死了（checkDeath）
 function altDie(e) {
@@ -203,4 +207,4 @@ function altHeal(q, v, by) {
   const L = foesIn(q.room).filter(e => dist(e, q) <= A.r + e.r); if (!L.length) return; altEv('altfire', p, q, { r: A.r }); for (const e of L) altHit(p, 'trait', e, v * A.mul);
 }
 // 掘墓人拋出去的怪撞到 o：小怪埋起來
-const altBury = (by, o) => { const p = playerBySlot(by), A = p && altOf(p, 'trait'); if (A && A.t && o && !o.dead && smallFoe(o)) buryFoe(o, A.t); };
+const altBury = (by, o) => { const p = playerBySlot(by), A = p && altOf(p, 'trait'); if (A && A.t && o && !o.dead && smallFoe(o) && buryFoe(o, A.t)) altEv('altbonk', p, o, { a: +angTo(p, o).toFixed(2), rm: o.room ?? p.room }); };

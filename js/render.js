@@ -166,7 +166,7 @@ const Fx = {
   banner(text, sub, line, life = 2, room = false) { this.banners.push({ text, sub, line, life, max: life, room }); if (this.banners.length > 3) this.banners.shift(); },
   add(ev) { safe(null, () => this.play(ev)); },   // 特效出錯不能讓模擬那一步斷在一半
   play(ev) {
-    if (!fxHere(ev) || (/^(finduo|fintri|rmbuse|altecho)$/.test(ev.k) && ev.s === Net.mySlot && !ev.local)) return;   // finduo、fintri、rmbuse、altecho：自己的已經馬上畫了，房主轉回來的不再演
+    if (!fxHere(ev) || (/^(finduo|fintri|rmbuse|altecho|altshot)$/.test(ev.k) && ev.s === Net.mySlot && !ev.local)) return;   // finduo、fintri、rmbuse、altecho、altshot：自己的已經馬上畫了，房主轉回來的不再演
     for (const q of [FinUI, FinFx, DuoFx, TriFx, RmbFx, PopFx, SoulFx, UniteFx, UltFx, AltFx, Notice]) safe(null, () => q.add(ev));
     if (typeof Sfx !== 'undefined') Sfx.event(ev);
     const me = Net.mySlot, pl = s => playerBySlot(s);
@@ -215,7 +215,7 @@ const Fx = {
       case 'bell': HardFx.bell(ev); break;
       case 'interrupt': this.num({ x: ev.x, y: ev.y - 30, v: '打斷了', c: '#f3e6cc', life: 1, big: 1 }); this.shake = Math.max(this.shake, 6); break;   // 屍巫唸到一半被打斷
       case 'hurt': HardFx.thorn(ev); this.burst(ev.x, ev.y, 10, ev.arm ? '#ece1d8' : '#ff5470', 200, 0.35, 4); if (ev.s === me) { this.hurtFlash = ev.arm && !ev.v ? 0.12 : 0.35; this.shake = Math.max(this.shake, 7); } break;
-      case 'down': this.ring(ev.x, ev.y, 10, 90, 0.6, '#ff5470', 5); { const p = pl(ev.s); this.banner((p ? p.name : '') + ' 倒地', W.players.length > 1 ? '靠近他就能救起來' : '', null, 1.8); } break;
+      case 'down': this.ring(ev.x, ev.y, 10, 90, 0.6, '#ff5470', 5); { const p = pl(ev.s); this.banner((p ? p.name : '') + ' 倒地', W.players.length > 1 ? '靠近他就能救起來' : '', null, 1.8); this.banners[this.banners.length - 1].who = ev.s; } break;
       case 'revive': this.ring(ev.x, ev.y, 10, 90, 0.6, '#6bff8f', 5); this.burst(ev.x, ev.y, 20, '#6bff8f', 200, 0.5, 4); break;
       case 'splash': if (ev.n) { this.splat(ev); break; } if (ev.out) this.bursts.push({ x: ev.x, y: ev.y, r: ev.r, t: 0 }); this.spills.push({ x: ev.x, y: ev.y, r: ev.r, t: 0, n: (ev.x * 7 + ev.y * 3) % 97 | 0 }); break;
       case 'repair': this.ring(ev.x, ev.y, 16, ev.r, 0.6, '#ffe8a0', 6); this.burst(ev.x, ev.y, 10 + ev.n * 4, '#ffe8a0', 160, 0.6, 4); this.num({ x: ev.x, y: ev.y - 70, v: `祈禱！光球 ${ev.n} 顆`, c: '#ffe8a0', life: 1.1, big: 1 });
@@ -1168,14 +1168,15 @@ function drawOccluded(ctx, near) {
 function drawPlayer(ctx, p, mine, dt) {
   if (p.gone) return;
   const e = mine ? p : R.eased('p' + p.slot, p.x, p.y, dt), mineA = Fx.anims.filter(an => an.s === p.slot), anim = mineA.filter(an => !an.part).pop() || null;
-  if (UltFx.hidden(p)) return;   // 千刃消失、復甦正在被光拉起來（ult_fx.js 畫）
+  if (UltFx.hidden(p) || AltFx.hidden(p)) return;   // 千刃消失、復甦正在被光拉起來（ult_fx.js 畫）
   if (p.down) {
-    pxDots(ctx, e.x, e.y, CFG.REVIVE.r, 'danger', 0.5, 7, 3, { k: 'dn' + p.slot }); pxGauge(ctx, e.x, e.y, 28, p.rev, '#6bff8f', 3, { k: 'rv' + p.slot });
+    const up = UltFx.of(p.slot);   // 復甦 10 級：自己正在站起來，不畫救人的圈
+    if (!up) pxDots(ctx, e.x, e.y, CFG.REVIVE.r, 'danger', 0.5, 7, 3, { k: 'dn' + p.slot }); if (!up) pxGauge(ctx, e.x, e.y, 28, p.rev, '#6bff8f', 3, { k: 'rv' + p.slot });
     // 倒地：躺在地上（整個人往旁邊倒）
     ctx.save(); ctx.translate(e.x - 22, e.y + 4); ctx.rotate(-Math.PI / 2); ctx.scale(1, CFG.VIEW.tilt);
     ctx.globalAlpha = 0.6; drawHero(ctx, Object.assign({}, p, { vx: 0, vy: 0, aim: 0.5 }), 0, 0, mine, null); ctx.globalAlpha = 1;
     ctx.restore();
-    onTop(c => { c.save(); upright(c, e.x, e.y); c.font = '900 13px ' + GAME_FONT; c.textAlign = 'center'; c.fillStyle = '#ff8098'; c.fillText('倒地', e.x, e.y - 40); c.restore(); });
+    if (!up) onTop(c => { c.save(); upright(c, e.x, e.y); c.font = '900 13px ' + GAME_FONT; c.textAlign = 'center'; c.fillStyle = '#ff8098'; c.fillText('倒地', e.x, e.y - 40); c.restore(); });
     return;
   }
   UltMeter.ring(ctx, p, mine);
@@ -2233,7 +2234,7 @@ function drawHud(ctx, me) {
     by2 += 90;
   }
   ctx.globalAlpha = 1;
-  if (me.down && W.mode === 'fight') { ctx.font = '900 22px ' + GAME_FONT; ctx.textAlign = 'center'; ctx.fillStyle = '#ff8098'; ctx.fillText(W.players.length > 1 ? '你倒地了：隊友靠近就能救你起來' : '你倒地了', w / 2, h * 0.62); }
+  if (me.down && W.mode === 'fight' && !(me.rising > W.t) && !UltFx.of(me.slot)) { ctx.font = '900 22px ' + GAME_FONT; ctx.textAlign = 'center'; ctx.fillStyle = '#ff8098'; ctx.fillText(W.players.length > 1 ? '你倒地了：隊友靠近就能救你起來' : '你倒地了', w / 2, h * 0.62); }
 }
 
 // 第一次碰到才教：一次一條，做到了（或看夠久了）就收掉，這台電腦之後不再出現
