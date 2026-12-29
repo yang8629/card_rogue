@@ -20,7 +20,7 @@ await p.keyboard.down('w'); for (let i = 0; i < 100 && await ev(() => !!Run.hut)
 check(await ev(() => !Run.hut && myRoom().kind === 'start') && took < 5, `按住 W 走進大門就開始，從按下到進起點 ${took.toFixed(1)} 秒`);
 await wait(1200); check(await ev(() => RoomUI.on && Run.offers[1][0].first === 1), '進去照常跳出第一張招式');
 // 有存檔的：各樣東西
-await ev(() => { Save.d = Save.clean({ v: 1, souls: 350, xp: { blade: 600, great: 250 }, top: 2, slain: 2 }); App.toHut(); }); await wait(300);
+await ev(() => { Save.d = Save.clean({ v: 1, souls: 350, xp: { blade: 600, great: 250 }, top: 2, beat: { mother: 1, queen: 1, worm: 1 } }); App.toHut(); }); await wait(300);
 await stand('hp'); const e = async (ms = 60) => { await p.keyboard.down('e'); await wait(ms); await p.keyboard.up('e'); await wait(150); };
 await e(); check(await ev(() => Save.d.up.hp === 1 && playerBySlot(1).maxhp === Math.round(CHARS.blade.hp * 1.1)), '火爐按一下：升一級、血馬上變多'); await shot('火爐');
 await e(1200); check(await ev(() => Save.d.up.hp === 0 && Save.left() === 350), '按住 1 秒：退一級、還魂');

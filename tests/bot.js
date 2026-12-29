@@ -114,6 +114,7 @@ function makeBots(G, opt = {}) {
       if ((T.ai === 'hook' || T.ai === 'brood') && e.st === 'move' && e.cd < 0.3) fly(e, 0, 0, body + 3, Math.max(0, e.cd), 1, T.dmg, -9, { w: 0.6 });   // 碰到就痛的精英
     }
     if (W.boss && W.boss.kind === 'king') { warns(W.boss, 'echo', now, null, fly, add, G.vm('echoWarn')()); warns(W.boss, 'moon', now, null, fly, add, W.moons.map(G.vm('moonShape'))); warns(W.boss, 'king', now, null, fly, add); }
+    if (W.boss && W.boss.kind === 'queen' && W.boss.hp > 0) warns(W.boss, 'queen', now, null, fly, add);
     const b = W.boss;
     if (b && b.hp > 0 && !b.under && !(b.stun > 0)) {
       const B = BOSSES[b.kind], m = b.m, big = G.vm('bossHit("big")');
@@ -375,6 +376,13 @@ function makeBots(G, opt = {}) {
     for (const e of G.allEnemies()) if (!balled(e)) curlAt.delete(e); else if (!curlAt.has(e)) curlAt.set(e, W.t - (e.st === 'wind' ? e.t : 0));
     for (const e of G.allEnemies()) { const v = vel.get(e); if (!v) { vel.set(e, { x: e.x, y: e.y, vx: 0, vy: 0 }); continue; } const dx = e.x - v.x, dy = e.y - v.y; if (Math.hypot(dx, dy) > 40) { v.vx = v.vy = 0; } else { v.vx += (dx / dt - v.vx) * 0.2; v.vy += (dy / dt - v.vy) * 0.2; } v.x = e.x; v.y = e.y; }
   }
+  // 繃線那幾張網裡離自己最近的（過了反應時間才看到）；left 還剩幾秒割
+  const WEB = G.BOSSES.queen.web, webOn = G.vm('webOn');
+  function webCut(p, b) {
+    const o = W.boss, m = o && o.kind === 'queen' && o.hp > 0 && o.m; if (!m || m.id !== 'line' || m.st !== 'wind') return null;
+    const V = G.BOSSES.queen.moves.line, at = W.t - m.t, id = 'cut' + at.toFixed(1); if (!b.react.has(id)) b.react.set(id, rnd(...react)); if (W.t - at - V.pull < b.react.get(id)) return null;
+    const w = W.webs.filter(q => m.line.includes(q.id)).sort((x, y) => dist(x, p) - dist(y, p))[0]; return w ? { w, left: V.pull + V.wait - m.t } : null;
+  }
   return function step(p, dt) {
     const b = mem[p.slot] || (mem[p.slot] = { side: p.slot % 2 ? 1 : -1, react: new Map(), miss: new Map(), n: p.slot, wait: 0, plan: null });
     const inp = { mx: 0, my: 0, dash: false, lmb: false, rmb: false, aim: p.aim, ax: p.aimX, ay: p.aimY };
@@ -392,7 +400,7 @@ function makeBots(G, opt = {}) {
       const q = n.lob ? ahead(face, n.hitAt + n.fly) : ahead(face, n.hitAt * 0.8);
       inp.ax = q.x; inp.ay = q.y; inp.aim = Math.atan2(inp.ay - p.y, inp.ax - p.x);
     }
-    const PV = G.vm('passiveOf')(p), inv = Math.max(p.inv, p.dInv), v = CHARS[p.char].speed * (1 + F.relicStats(p.slot).speed), v0 = F.rooted(p) ? 0 : v * (PV.noSlow ? 1 : PV.actSlow || CFG.PLAYER.actSlow);
+    const PV = G.vm('passiveOf')(p), inv = Math.max(p.inv, p.dInv), v = CHARS[p.char].speed * (1 + F.relicStats(p.slot).speed) * (webOn(p) ? WEB.slow : 1), v0 = F.rooted(p) ? 0 : v * (PV.noSlow ? 1 : PV.actSlow || CFG.PLAYER.actSlow);
     const busy = p.act ? Math.max(0, (p.act.dur || 0) - p.act.t) : 0;   // 現在這一下還要慢多久
 
     // 走位（每 THINK 步想一次）
@@ -424,6 +432,8 @@ function makeBots(G, opt = {}) {
       if (far && t && at === t && b.dry > 6) { at = null; head = F.pathAngle(p, G.fightRoom(), t.x, t.y); }   // 太久打不到：直接貼上去
       const d0 = at ? dist(p, at) : 0;
       if (at && (d0 > want + 130 || !(at === t ? open(p, at, n) : clear(p.x, p.y, at.x, at.y)))) { head = F.pathAngle(p, G.fightRoom(), at.x, at.y); at = null; }
+      // 墓穴蛛后繃線：看到了就去衝破最近的一張（衝刺快好了才去）
+      const cut = webCut(p, b); if (cut && !mate && p.dashCd <= Math.max(0, cut.left - 0.35)) { at = null; str = 2; head = Math.atan2(cut.w.y - p.y, cut.w.x - p.x); }
       if (Math.random() < 0.02) b.side *= -1;
       // 近身被圍（2 隻以上、不在同一邊）：0＝全在同一邊、1＝四面都是。往人少的那邊退，把怪拉到同一側再打
       const ringed = far || mate ? [] : es.filter(e => e !== holding && dist(e, p) - e.r < RING);
@@ -440,6 +450,7 @@ function makeBots(G, opt = {}) {
           s += open * 0.8;
         }
         if (crowd) s -= PULL * around(x, y);
+        if (W.webs.length && !cut) for (const w of W.webs) if (Math.hypot(w.x - x, w.y - y) < WEB.r + 6) { s -= 5; break; }   // 不站在網上
         return s;
       };
       const tryAll = (sp, slowT) => { let m = null; for (const a of [null, ...DIRS]) { trace(p, a, v, sp, slowT); const k = risk(L, inv), s = good(a) - k.r * 3; if (!m || s > m.s) m = { a, s, r: k.r, t: k.t }; } return m; };
@@ -449,6 +460,7 @@ function makeBots(G, opt = {}) {
       // 盜墓遊俠換了「站定」：射得到、200 內沒怪、站著不會被打，就站著射
       if (G.vm('altOf')(p, 'trait') && G.vm('altOf')(p, 'trait').wait && t && !es.some(e => dist(e, p) - e.r < 200) && dist(p, t) - t.r <= n.reach - 8 && open(p, t, n)) { trace(p, null, v, v0, slow); if (risk(L, inv).r <= 0) { use.a = null; ok2 = true; } }
       b.plan = { a: use.a, ok: ok || ok2, walk, L, dash: null };
+      if (cut && p.dashCd <= 0) { const d = dist(p, cut.w) - WEB.r + 14; if (d < D.time * D.speed && clear(p.x, p.y, cut.w.x, cut.w.y)) b.plan.dash = angTo(p, cut.w); }
       // 走路躲不掉才衝刺，衝向安全的地方
       if (walk.r >= 3 && walk.t < 0.4 && p.dashCd <= 0) {
         let m = null;

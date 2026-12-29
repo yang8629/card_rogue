@@ -5,7 +5,7 @@
 
 // 每一難度多了什麼（門口、拉桿寫的）；第 3 級只有怪變強一大截
 const GRADE_TEXT = [
-  '', '精英房多帶一組小怪', `墓王一開場就有影子；蟲母、巨蟲血剩 ${pctT(META.grade.phase2)} 就進第二段`, '',
+  '', '精英房多帶一組小怪', `墓王一開場就有影子；其他的王血剩 ${pctT(META.grade.phase2)} 就進第二段`, '',
   '往下一層、休息的回血減半', `精英房一次兩隻，血各 ${pctT(META.grade.twin)}（不帶小怪）`,
 ];
 const gradeLines = g => [GRADE_TEXT[g], `怪和王的血、打人 +${pctT(META.grade.foe[g] - 1)}`].filter(Boolean);

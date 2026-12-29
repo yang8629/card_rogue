@@ -509,8 +509,8 @@ const wormTrail = [];   // 頭走過的路，身體一節一節跟著
 const Warm = {
   kind: null, list: [],
   step() {
-    if (W.boss || W.enemies.length || !CFG.FLOORS[Run.floor]) return;
-    const kind = CFG.FLOORS[Run.floor].boss, r = BOSSES[kind].r;
+    if (W.boss || W.enemies.length || !BOSSES[Run.boss]) return;
+    const kind = Run.boss, r = BOSSES[kind].r;
     if (kind !== this.kind) {
       this.kind = kind; this.list = [];
       if (kind === 'worm') this.list = wormWarm();

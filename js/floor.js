@@ -47,11 +47,11 @@ const doorEnd = (room, d) => { const dp = doorPos(room, d); return { x: dp.x + D
 const clampTo = (room, x, y, pad = 0, back) => { const o = roomOrg(room), p = { x: clamp(x, o.x + pad, o.x + A.w - pad), y: clamp(y, o.y + pad, o.y + A.h - pad) }; return pad < 0 ? p : keepOnFloor(room, p, pad, back); };
 
 const Run = {
-  order: [], chars: {}, decks: {}, relics: {}, ups: {}, gold: {}, potions: {}, offers: {}, shops: {}, rows: {}, floor: 0, rooms: [], uid: 1, xp: 0, lv: 0, train: null, hut: null, meta: {}, grade: 0, souls: 0, slain: 0, tally: {}, elites: 0, lost: '', late: [],   // late：過一下才塞的獎勵（cellar.js）；tally、elites、lost：地窖的任務（cellar.js）
+  order: [], chars: {}, decks: {}, relics: {}, ups: {}, gold: {}, potions: {}, offers: {}, shops: {}, rows: {}, floor: 0, rooms: [], uid: 1, xp: 0, lv: 0, train: null, hut: null, meta: {}, grade: 0, souls: 0, beat: [], boss: '', tally: {}, elites: 0, lost: '', late: [],   // late：過一下才塞的獎勵（cellar.js）；tally、elites、lost：地窖的任務（cellar.js）
   onChange: null,
   changed() { if (this.onChange) this.onChange(); },
   init(roster) {
-    Object.assign(this, { order: roster.map(r => r.slot), chars: {}, decks: {}, relics: {}, gold: {}, potions: {}, offers: {}, shops: {}, rows: {}, floor: 0, rooms: [], uid: 1, xp: 0, lv: 0, train: null, hut: null, meta: teamMeta(roster), souls: 0, slain: 0, tally: {}, elites: 0, lost: '', late: [] }); this.grade = teamGrade(roster, this.meta);
+    Object.assign(this, { order: roster.map(r => r.slot), chars: {}, decks: {}, relics: {}, gold: {}, potions: {}, offers: {}, shops: {}, rows: {}, floor: 0, rooms: [], uid: 1, xp: 0, lv: 0, train: null, hut: null, meta: teamMeta(roster), souls: 0, beat: [], boss: '', tally: {}, elites: 0, lost: '', late: [] }); this.grade = teamGrade(roster, this.meta);
     for (const r of roster) this.seat(r);
   },
   // 一個人的牌組、金幣…回到開局（小屋裡換角色、中途加入也用）
@@ -60,7 +60,7 @@ const Run = {
     this.chars[r.slot] = ch; this.relics[r.slot] = []; this.ups[r.slot] = []; this.gold[r.slot] = 0; this.potions[r.slot] = RN.potion.start + this.meta[r.slot].pot; this.offers[r.slot] = [];
     this.rows[r.slot] = startRows(ch); syncDeck(r.slot);
   },
-  pack() { const o = {}; for (const k of ['order', 'chars', 'decks', 'relics', 'ups', 'gold', 'potions', 'offers', 'shops', 'rows', 'floor', 'rooms', 'uid', 'xp', 'lv', 'meta', 'grade', 'souls', 'slain', 'tally', 'lost', 'late', 'hut']) o[k] = this[k]; return o; },
+  pack() { const o = {}; for (const k of ['order', 'chars', 'decks', 'relics', 'ups', 'gold', 'potions', 'offers', 'shops', 'rows', 'floor', 'rooms', 'uid', 'xp', 'lv', 'meta', 'grade', 'souls', 'beat', 'boss', 'tally', 'lost', 'late', 'hut']) o[k] = this[k]; return o; },
   unpack(f) { Object.assign(this, f); },
 };
 const makeCard = id => ({ u: Run.uid++, id, tr: CARDS[id].tr.slice() });
@@ -97,12 +97,12 @@ const ROOM_STEPS = {
   },
   // 王：最後一層的王打倒就贏（checkEnd 結束整局，不會走到下一步）；不然清掉小怪、往下走
   boss: {
-    start(room) { spawnBoss(CFG.FLOORS[Run.floor].boss); },
+    start(room) { spawnBoss(Run.boss); },
     tick() {
       if (!W.boss || W.boss.hp > 0 || isLastFloor()) return false;
       for (const e of W.enemies) e.dead = true;
       emitFx({ k: 'bossdie', x: Math.round(W.boss.x), y: Math.round(W.boss.y), mid: 1, kind: W.boss.kind });
-      W.boss = null; W.moons = []; W.echo = null;
+      W.boss = null; W.moons = []; W.webs = []; W.echo = null;
       return true;
     },
   },
@@ -204,11 +204,13 @@ function makeFloor(fl) {
 }
 
 // ---------- 進房間、流程、走門（房主） ----------
+// 這層的王：隊裡還沒有人打倒過這層的任何一隻＝第一隻（最簡單的）；打倒過就全部一起抽
+const pickBoss = fl => { const L = CFG.FLOORS[fl].boss; return Run.order.some(s => L.some(k => metaOf(s).beat.includes(k))) ? pick(L) : L[0]; };
 function startFloor(fl) {
-  Run.floor = fl; if (fl === 2) taskAdd('altar'); Run.rooms = makeFloor(fl); Run.shops = {}; W.room = null;   // 商店（含別人賣的寶石）換層就不見
+  Run.floor = fl; Run.boss = pickBoss(fl); if (fl === 2) taskAdd('altar'); Run.rooms = makeFloor(fl); Run.shops = {}; W.room = null;   // 商店（含別人賣的寶石）換層就不見
   // 往下一層：王戰打完常常剩一點血，兩層之間又沒有別的回血，直接進下一層太難（試玩 12-08：打完蟲母剩 14／110）
   if (fl > 0) for (const p of W.players) if (!p.gone) { p.down = false; p.rev = 0; p.hp = Math.min(p.maxhp, Math.max(0, p.hp) + p.maxhp * RN.floorHeal * healUp()); }
-  emitFx({ k: 'floor', n: fl, heal: fl > 0 ? Math.round(RN.floorHeal * healUp() * 100) : 0 });
+  emitFx({ k: 'floor', n: fl, boss: Run.boss, heal: fl > 0 ? Math.round(RN.floorHeal * healUp() * 100) : 0 });
   W.dummies = Run.rooms.filter(r => ROOM_KINDS[r.kind].dummy).map(makeDummy);
   for (const p of W.players) { p.go = null; enterRoom(p, 0, null); }
 }
@@ -236,7 +238,7 @@ function enterRoom(p, id, from, walked) {
 function beginFlow(room) {
   W.room = room.id; room.step = room.step || 0;
   for (const p of W.players) p.drained = 0;   // 汲取：一間的上限
-  Object.assign(W, { eb: [], lobs: [], grubs: [], jobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], marks: [], acids: [], souls: [], moons: [], echo: null, pending: [], enemies: [], boss: null, stepOn: false, stepT: 0 });
+  Object.assign(W, { eb: [], lobs: [], grubs: [], jobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], marks: [], acids: [], souls: [], moons: [], webs: [], echo: null, pending: [], enemies: [], boss: null, stepOn: false, stepT: 0 });
 }
 // 每幀（房主）：每個人的走門倒數、正在打的那間的流程
 function updateRoom(dt) {

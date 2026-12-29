@@ -158,14 +158,17 @@ function updateEcho(dt) {
 const echoWarn = () => (W.echo ? W.echo.L.filter(q => q.left <= q.dur).flatMap(q => q.S.map(s => Object.assign({}, s, { left: Math.max(0, q.left), dur: q.dur, dmg: bossHit('shot') }))) : []);
 
 // ---------- 預兆 ----------
-WARN.boss = b => {
-  const m = b.m, V = m && b.kind === 'king' && BOSSES.king.moves[m.id]; if (!V) return [];
+// 每隻王自己的：BOSS_WARN[哪隻](b, m) 現在會打到哪；BOSS_MORE[哪隻]＝快照多送的欄位 [m → 陣列, 陣列 → 放回 m]（王的 m 是 applySnap 後來才放的，先記在 e.mx）
+const BOSS_WARN = {}, BOSS_MORE = {};
+WARN.boss = b => (b.m && BOSS_WARN[b.kind] ? BOSS_WARN[b.kind](b, b.m) : []);
+EXTRA.boss = [b => (BOSS_MORE[b.kind] && b.m ? [b.kind, ...BOSS_MORE[b.kind][0](b.m)] : 0), (e, a) => { e.mx = BOSS_MORE[a[0]][1](a.slice(1)); }];
+BOSS_WARN.king = (b, m) => {
+  const V = BOSSES.king.moves[m.id]; if (!V) return [];
   if (m.id === 'slash' && m.st === 'wind') { const w = V.winds[m.n || 0]; return [{ k: 'f', x: b.x, y: b.y, a: m.a, r: V.r, arc: V.arc, left: w - m.t, dur: w, dmg: bossHit(V.dmg[m.n || 0]), soft: m.t < w * 0.5 }]; }
   if (m.id === 'dash' && m.st === 'wind') return [{ k: 'l', x: b.x, y: b.y, a: m.a, len: V.len + b.r, w: V.wide, left: V.wind - m.t, dur: V.wind, dmg: bossHit('big'), soft: m.t < V.lock }];
   if (m.id === 'wave' && m.st === 'wind') return (m.as || []).map(a => ({ k: 's', x: b.x, y: b.y, a, half: V.wide / 2, sp: V.speed, go: V.len, w: 12, left: V.wind - m.t, dur: V.wind, dmg: bossHit('shot'), soft: m.t < V.lock }));
   if (m.id === 'doom' && (m.st === 'mark' || m.st === 'air')) return [{ k: 'c', x: m.tx, y: m.ty, r: V.r, left: m.st === 'mark' ? V.wait - m.t : V.air - m.t, dur: V.wait, dmg: bossHit('big'), soft: m.st === 'mark' && m.t < V.follow }];
   return [];
 };
-// 快照：王這招多的欄位（第幾下、處刑的記號在哪）；王的 m 是 applySnap 後來才放的，先記在 e.mx
-EXTRA.boss = [b => (b.kind === 'king' && b.m ? [b.m.n || 0, Math.round(b.m.tx || 0), Math.round(b.m.ty || 0)] : 0), (e, a) => { e.mx = { n: a[0], tx: a[1], ty: a[2] }; }];
+BOSS_MORE.king = [m => [m.n || 0, Math.round(m.tx || 0), Math.round(m.ty || 0)], a => ({ n: a[0], tx: a[1], ty: a[2] })];   // 第幾下、處刑的記號在哪
 const packShape = s => { const o = {}; for (const k in s) o[k] = typeof s[k] === 'number' ? Math.round(s[k] * 100) / 100 : s[k]; return o; };

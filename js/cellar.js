@@ -16,7 +16,7 @@ const TASKS = {
   quick: { kind: 'relic', need: 20, text: '衝刺躲開 20 下攻擊' },
   joint: { kind: 'relic', need: 1, text: '打完一局多人（輸贏都算）' },
   light: { kind: 'relic', need: 1, text: '第一次通關' },
-  egg: { kind: 'relic', need: 1, text: '第一次打倒蟲母' },
+  egg: { kind: 'relic', need: 1, text: '第一次打倒第 1 層的王' },
   fang: { kind: 'relic', need: 1, text: '第一次打倒鑽地巨蟲' },
   crown: { kind: 'relic', need: 1, text: '第一次打倒墓王' },
   eye: { kind: 'relic', need: 3, text: '打開 3 間密室' },
@@ -24,7 +24,7 @@ const TASKS = {
   exec: { kind: 'boost', need: 10, text: '打倒 10 隻精英' },
   drain: { kind: 'boost', need: 1, text: '剩兩成血以下打贏一間' },
   trip: { kind: 'boost', need: 1, text: '放出一次三色大招' },
-  flow: { kind: 'boost', need: 3, text: '用 3 個角色各打倒蟲母' },
+  flow: { kind: 'boost', need: 3, text: '用 3 個角色各打倒第 1 層的王' },
   table: { kind: 'room', need: 1, text: '一局打倒 3 隻精英' },
   altar: { kind: 'room', need: 1, text: '第一次走到第 3 層' },
 };

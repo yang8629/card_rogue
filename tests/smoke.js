@@ -2,7 +2,7 @@
 //   平靜的房間：電腦把能做的都做掉（runAuto：拿牌、遺物、融合、休息、商店），然後選一個門走（autoDoor：先走沒去過的，都去過就去王房）
 //   一半的機會去打開密室的裂牆
 //   印出：通關幾局、打多久、走過的房間、升到幾級、每人最後的牌組和遺物、每種牌翻到幾次、一招的統計（幾張、紅藍黃、斷招、打完一輪）
-//   node smoke.js [--n=5] [--team=blade,alch,guard] [--elite=lich] [--probe] [--growth] [--build=good|random|rmb] [--mix 招式三選一隨機拿] [--mix2 左鍵排相鄰不同色，不放收尾] [--duo 剛好兩串不同色、各 2 招，開局就發] [--tri 選牌買牌先湊滿三色各 2 種招] [--mono 左鍵排只有一種顏色，開局發 3 招] [--one 只拿開局那一招的同名牌、強化全插它] [--relic=quick,thick@2 開局（或到第 2 層）就帶這些遺物] [--meta=half|max 場外成長半滿（血 2、傷害 1、水瓶 1、角色 5 級、解鎖一半的新遺物）／全滿（9 級、帶厚棺）；--s2 用第二種開局] [--cellar=all|none|id,id 地窖掀開哪些] [--boost=exec@2 開局多一張強化] [--grade=3 級數] [--cell=old 加格台都拿格子] [--react=0.3,0.5] [--miss=0.25]（--build：有湊 build／隨便選，見 build.js；--react：幾秒後才反應；--miss：每個危險有多少機會沒注意到；--elite：每層的精英都換成這一隻，看打不打得過；--elite=brood@2 只換第 2 層；--growth：每次升級選完印整副牌每秒傷害表）
+//   node smoke.js [--n=5] [--team=blade,alch,guard] [--elite=lich] [--boss=queen 第 1 層的王；queen@2 換第 2 層的] [--probe] [--growth] [--build=good|random|rmb] [--mix 招式三選一隨機拿] [--mix2 左鍵排相鄰不同色，不放收尾] [--duo 剛好兩串不同色、各 2 招，開局就發] [--tri 選牌買牌先湊滿三色各 2 種招] [--mono 左鍵排只有一種顏色，開局發 3 招] [--one 只拿開局那一招的同名牌、強化全插它] [--relic=quick,thick@2 開局（或到第 2 層）就帶這些遺物] [--meta=half|max 場外成長半滿（血 2、傷害 1、水瓶 1、角色 5 級、解鎖一半的新遺物）／全滿（9 級、帶厚棺）；--s2 用第二種開局] [--cellar=all|none|id,id 地窖掀開哪些] [--boost=exec@2 開局多一張強化] [--grade=3 級數] [--cell=old 加格台都拿格子] [--react=0.3,0.5] [--miss=0.25]（--build：有湊 build／隨便選，見 build.js；--react：幾秒後才反應；--miss：每個危險有多少機會沒注意到；--elite：每層的精英都換成這一隻，看打不打得過；--elite=brood@2 只換第 2 層；--growth：每次升級選完印整副牌每秒傷害表）
 //   電腦玩家怎麼打在 bot.js、打得怎樣的數字在 bot_stats.js
 'use strict';
 const { loadGame } = require('./load'), { makeBots } = require('./bot'), { makeBuild } = require('./build'), STAT = require('./bot_stats');
@@ -88,6 +88,7 @@ for (let g = 0; g < N; g++) {
       if (ok) { const k = it.k + (it.by ? '(別人賣的)' : ''); EC.buy[k] = (EC.buy[k] || 0) + 1; EC.spent += it.cost; if (it.k === 'card') cgGot(slot, it.c, '商店'); } return ok; };
     O.sellBoost = (slot, op) => { const ok = sl(slot, op); if (ok) EC.sell++; return ok; };
     O.rest = (slot, op) => { const ok = rs(slot, op); if (ok) FZ[op.v]++; return ok; }; }
+  if (args.boss) { const [who, fl] = args.boss.split('@'); G.CFG.FLOORS[(+fl || 1) - 1].boss = who.split(','); }   // 指定那層的王（第 1 層的兩隻：mother、queen）
   if (args.elite) { const [who, fl] = args.elite.split('@'); G.CFG.FLOORS.forEach((F, i) => { if (!fl || +fl === i + 1) F.elites = [who]; }); }
   G.__build = BUILD ? makeBuild(G, BUILD, COLOR, Object.assign({}, args, { open: args.open && args.open[g % args.open.length] })) : G.runAuto; if (G.__build.cell) G.__build.cell = CELL;
   W.__onSwing = (p, L, d) => {
@@ -117,7 +118,7 @@ for (let g = 0; g < N; g++) {
     const who = src ? (src.kind && G.BOSSES[src.kind] ? 'boss:' + src.kind : src.type || '其他') : by || '其他(紅圈等)';
     if (src && src.kind && G.BOSSES[src.kind]) {   // 王每一招各打多少：蟲母照傳進來的傷害分（一樣痛的幾招再看正在出哪招）
       const raw = G.vm('globalThis').__hurtRaw, mid = src.m && src.m.id, BK = G.BOSSES[src.kind];
-      const mv = raw === BK.touch ? '碰到' : src.kind === 'king' ? ({ slash: '三段斬', dash: '直衝', graves: '落碑', wave: '劍氣', doom: '處刑' }[src.hitBy] || src.hitBy || '?') : src.kind === 'mother' ? ({ [G.vm('bossHit("shot")')]: '酸液扇', [G.vm('bossHit("rain")')]: '酸雨' }[raw] || ({ pounce: '撲擊', sweep: '橫掃', charge: '連續衝撞', jet: '長噴' }[mid]) || `撲擊(落地時已換招)`) : (mid || '?') + '/' + raw;
+      const mv = raw === BK.touch ? '碰到' : src.kind === 'king' ? ({ slash: '三段斬', dash: '直衝', graves: '落碑', wave: '劍氣', doom: '處刑' }[src.hitBy] || src.hitBy || '?') : src.kind === 'queen' ? ({ spit: '吐網', rain: '滿地網', line: '繃線', stab: '前腳連刺', hang: '吊上去' }[src.hitBy] || '?') : src.kind === 'mother' ? ({ [G.vm('bossHit("shot")')]: '酸液扇', [G.vm('bossHit("rain")')]: '酸雨' }[raw] || ({ pounce: '撲擊', sweep: '橫掃', charge: '連續衝撞', jet: '長噴' }[mid]) || `撲擊(落地時已換招)`) : (mid || '?') + '/' + raw;
       const K = BOSSMV[BK.name] = BOSSMV[BK.name] || {}; K[mv] = (K[mv] || 0) + Math.max(0, hp0 - p.hp);
       if (PROBE) { const A = PB.bossArm[BK.name] = PB.bossArm[BK.name] || {}, R = PB.bossRaw[BK.name] = PB.bossRaw[BK.name] || {}; A[mv] = (A[mv] || 0) + Math.max(0, arm0 - p.armor); R[mv] = (R[mv] || 0) + raw; }
       if (src.kind === 'worm' && raw === G.vm('bossHit("big")')) { const c = W.tele.filter(x => x.r === 115).sort((u, v) => Math.hypot(u.x - p.x, u.y - p.y) - Math.hypot(v.x - p.x, v.y - p.y))[0];

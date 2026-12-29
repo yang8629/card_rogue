@@ -238,7 +238,7 @@ const Fx = {
       case 'bossin': { const B = BOSSES[ev.kind] || BOSSES.mother; this.banner(B.name + '出現', B.intro, UI_C.blood, 3); this.shake = 14; } break;
       case 'phase': { const B = W.boss && BOSSES[W.boss.kind] || BOSSES.mother; this.banner(B.name + (ev.n === 3 ? '拼命了' : '發狂了'), B['p' + ev.n], UI_C.blood, 2.4); TombView.on(ev); } break;
       case 'dig': this.burst(ev.x, ev.y, 30, '#a07a4a', 260, 0.6, 6); this.shake = Math.max(this.shake, 6); break;
-      case 'floor': { const B = BOSSES[CFG.FLOORS[ev.n].boss]; this.banner(`第 ${ev.n + 1} 層`, `這層的王：${B.name}${ev.heal ? `　每人回 ${ev.heal}% 血` : ''}`, null, 3); } break;
+      case 'floor': { const B = BOSSES[ev.boss]; this.banner(`第 ${ev.n + 1} 層`, `這層的王：${B.name}${ev.heal ? `　每人回 ${ev.heal}% 血` : ''}`, null, 3); } break;
       case 'wave': { const w = Run.rooms[ev.id]; if (w && w.list) this.banner(ROOM_KINDS[w.kind].name, roomList(w), null, 1.8, true); } break;
       case 'enter': { this.banners = this.banners.filter(b => !b.room); const w = Run.rooms[ev.id], T = w && ROOM_KINDS[w.kind]; if (T && !T.fight && !['start', 'train', 'hut'].includes(w.kind)) this.banner(T.name, T.desc, null, 2, true); } break;
       // 王房清完不出「門開了」：要走的是中間的洞（打倒王的標題已經講了），兩個一起出會互相矛盾
@@ -2198,7 +2198,7 @@ function drawHud(ctx, me) {
   if (Run.train) drawTrainPanel(ctx);
   else if (!Run.hut) { const mh = drawMinimap(ctx, w - SX - 6, SY + 6);
   ctx.font = '700 13px ' + GAME_FONT; ctx.textAlign = 'right'; ctx.fillStyle = '#9e9287';
-  ctx.fillText(`第 ${Run.floor + 1}／${CFG.FLOORS.length} 層・王：${BOSSES[CFG.FLOORS[Run.floor].boss].name}・${fmtTime(W.t)}`, w - SX, SY + 6 + mh + 22); if (me && !me.down) drawMapTip(ctx, w - SX, SY + 6 + mh + 34, mh + 12); }
+  ctx.fillText(`第 ${Run.floor + 1}／${CFG.FLOORS.length} 層・王：${BOSSES[Run.boss].name}・${fmtTime(W.t)}`, w - SX, SY + 6 + mh + 22); if (me && !me.down) drawMapTip(ctx, w - SX, SY + 6 + mh + 34, mh + 12); }
   // 左上：自己的面板＋狀態列；隊友在下面一人一行（顏色點、職業名、細血條、小狀態圖示）
   let ty = SY + MY_PANEL_H + 8 + STATUS_S + 12; HudL.w = me ? statusList(me).length * (STATUS_S + 8) : 0;
   for (const p of W.players) {

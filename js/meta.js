@@ -1,7 +1,7 @@
 // DECKSTRIKE · meta.js：場外成長的規則（規則：docs/設計方向.md；數字：CFG.META）。不碰存檔、畫面、網路
 //   每個人帶進來的一份 meta：{ hp, dmg, pot 變強幾級, lv 這個角色幾級, open 地窖掀開（沒蓋回去）的遺物、強化、房間, task { 還沒掀開的: 做到幾次 }（cellar.js）, top 開到第幾級數, s2 用第二種開局, relic 開局帶哪個遺物, alt 用哪幾種新打法 { dash, trait, fin }（alt.js）, old 等級表重排的時候已經幾級 }
 //     自己電腦的由 save.js 算出來，跟著開局名單送給房主；沒給＝什麼都沒有（數字跟沒有場外成長一模一樣）
-//   一局裡：Run.meta[slot]（Run.init 用 teamMeta 整理過的，多一個 rr 還能重抽幾次）、Run.grade 第幾級數、Run.souls 這局到現在拿了多少魂（每個人都一樣多）、Run.slain 打倒了幾隻王
+//   一局裡：Run.meta[slot]（Run.init 用 teamMeta 整理過的，多一個 rr 還能重抽幾次）、Run.grade 第幾級數、Run.souls 這局到現在拿了多少魂（每個人都一樣多）、Run.beat 打倒了哪幾隻王
 'use strict';
 
 const META = CFG.META;
@@ -21,7 +21,7 @@ const gotAt = (m, k) => m.lv >= META.at[k] || (META.was[k] > 0 && m.old >= META.
 // 別台電腦送來的、存檔算出來的都過這裡：超過上限的夾回來、不認得的丟掉、等級不夠的拿掉
 function cleanMeta(m) {
   m = m && typeof m === 'object' ? m : {};
-  const o = { hp: int(m.hp, 0, META.up.hp.max), dmg: int(m.dmg, 0, META.up.dmg.max), pot: int(m.pot, 0, META.up.pot.max), lv: int(m.lv, 1, META.maxLv), top: int(m.top, 0, META.grades), s2: 0, relic: '' };
+  const o = { hp: int(m.hp, 0, META.up.hp.max), dmg: int(m.dmg, 0, META.up.dmg.max), pot: int(m.pot, 0, META.up.pot.max), lv: int(m.lv, 1, META.maxLv), top: int(m.top, 0, META.grades), s2: 0, relic: '', beat: Object.keys(BOSSES).filter(k => Array.isArray(m.beat) && m.beat.includes(k)) };   // beat：打倒過哪幾隻王
   o.old = int(m.old, 0, o.lv); const L = m.alt && typeof m.alt === 'object' ? m.alt : {}; o.alt = {}; for (const k of ALT_KINDS) o.alt[k] = L[k] && o.lv >= META.at[k] ? 1 : 0;
   const T = m.task && typeof m.task === 'object' ? m.task : {}; o.open = TASK_IDS.filter(id => Array.isArray(m.open) && m.open.includes(id)); o.task = {};
   for (const id of TASK_IDS) if (T[id] != null && !o.open.includes(id)) o.task[id] = int(T[id], 0, TASKS[id].need - 1);
@@ -63,4 +63,4 @@ const REROLL = {
 const canReroll = (slot, o) => !!o && !o.altar && !!REROLL[o.k] && metaOf(slot).rr > 0;
 // 打完一間拿多少魂（每人一份，魂和那個角色的經驗都加這麼多）
 const soulsFor = room => { const v = ROOM_KINDS[room.kind].boss ? META.soul.boss[Run.floor] : META.soul[room.kind]; return v ? Math.round(v * (1 + META.soulGrade * (Run.grade || 0))) : 0; };
-const gainSouls = room => { const v = Run.train ? 0 : soulsFor(room); if (v) { Run.souls += v; if (ROOM_KINDS[room.kind].boss) { Run.slain = Run.floor + 1; taskBoss(); } emitFx({ k: 'souls', v }); } };
+const gainSouls = room => { const v = Run.train ? 0 : soulsFor(room); if (v) { Run.souls += v; if (ROOM_KINDS[room.kind].boss) { Run.beat.push(Run.boss); taskBoss(); } emitFx({ k: 'souls', v }); } };

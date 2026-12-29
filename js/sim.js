@@ -6,7 +6,7 @@
 
 const W = {
   mode: 'idle',      // 'fight'（在房間裡，打仗或整理）| 'end'
-  t: 0, players: [], enemies: [], boss: null, eb: [], lobs: [], jobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], marks: [], acids: [], souls: [], moons: [], echo: null, packAt: {},
+  t: 0, players: [], enemies: [], boss: null, eb: [], lobs: [], jobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], marks: [], acids: [], souls: [], moons: [], webs: [], echo: null, packAt: {},
   waveT: 0, started: false, pending: [], hpMul: 1, mobMul: 1, nextId: 1, stats: {}, result: null,
   dummies: [],       // 練習木樁（起點房間；不在 enemies：不鎖門、不給經驗、電腦玩家不理）
   room: null,        // 正在打架（走流程）的房間；同時只有一間。怪、子彈、預兆都屬於這間
@@ -41,7 +41,7 @@ function newPlayer(r, i, n) {
 const newStats = () => ({ dmg: 0, assist: 0, poison: 0, taken: 0, downs: 0, heal: 0, status: { vuln: 0, weak: 0, poison: 0, chill: 0, shock: 0, str: 0 }, played: {}, crit: { room: { all: 0, crit: 0, src: {} }, boss: { all: 0, crit: 0, src: {} } } });
 function worldStart(roster, train) {   // train：訓練場（train.js）或小屋（hut.js，{ hut: 1 }），不蓋一層地圖
   const n = roster.length;
-  Object.assign(W, { mode: 'fight', t: 0, enemies: [], boss: null, eb: [], lobs: [], grubs: [], jobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], marks: [], acids: [], souls: [], moons: [], echo: null, nextId: 1, result: null, hpMul: byCount(CFG.HP_N, n), mobMul: byCount(CFG.HP_MOB, n), pending: [], room: null, stepOn: false, stepT: 0 });
+  Object.assign(W, { mode: 'fight', t: 0, enemies: [], boss: null, eb: [], lobs: [], grubs: [], jobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], marks: [], acids: [], souls: [], moons: [], webs: [], echo: null, nextId: 1, result: null, hpMul: byCount(CFG.HP_N, n), mobMul: byCount(CFG.HP_MOB, n), pending: [], room: null, stepOn: false, stepT: 0 });
   W.players = roster.map((r, i) => newPlayer(r, i, n));
   W.stats = {};
   for (const p of W.players) W.stats[p.slot] = newStats();
@@ -802,6 +802,7 @@ const ACT_APPLY = {
   },
   dash() {},
   fang: (p, m) => fangGo(p, m),
+  web: (p, m) => webTear(p, m),   // 衝破一張網（queen.js）
   // 衝撞自己撞到牆、柱子、墓碑：震一圈，撞到的墓碑碎掉
   quake(p, m) {
     const D = moveDef(p, m.key || 'rmb'), at = posOf(p, m);
@@ -862,7 +863,7 @@ const ACT_APPLY = {
 };
 // 只有人在打架那間才算的招（打中、引爆）：剛走出去的那台電腦可能還送過來
 //   丟出去的（lob）不在這裡：哪間都丟得出去，飛到牆就停（lobLand），落在打架那間裡面才打得到怪
-const FIGHT_ACTS = new Set(['alt', 'fang', 'hit', 'kb', 'detonate', 'rmbred', 'fx', 'quake', 'scoop', 'drop', 'burst']);
+const FIGHT_ACTS = new Set(['alt', 'fang', 'web', 'hit', 'kb', 'detonate', 'rmbred', 'fx', 'quake', 'scoop', 'drop', 'burst']);
 function applyAct(p, m) {
   if (!p || p.down || p.gone || W.mode !== 'fight' || !m || !ACT_APPLY[m.k]) return;
   if (FIGHT_ACTS.has(m.k) && p.room !== W.room && !dummiesIn(p.room).length) return;   // 起點房間打木樁也算
@@ -985,7 +986,7 @@ function stepPlayer(p, inp, dt) {
     vx = Math.cos(p.dashA) * p.dashV; vy = Math.sin(p.dashA) * p.dashV;
   }
   else if (p.act && p.act.moveT && p.act.t < p.act.moveT) { const k = stop ? 0 : 1; vx = p.act.vx * k; vy = p.act.vy * k; }
-  else { const slow = p.act && !passiveOf(p).noSlow, sp = rooted(p) ? 0 : C.speed * (1 + relicStats(p.slot).speed) * (slow ? passiveOf(p).actSlow || P.actSlow : 1); vx = mx * sp; vy = my * sp; }   // 盜墓遊俠（被動）出招不減速；祈禱、架勢、硬直時不能動
+  else { const slow = p.act && !passiveOf(p).noSlow, sp = rooted(p) ? 0 : C.speed * (1 + relicStats(p.slot).speed) * (slow ? passiveOf(p).actSlow || P.actSlow : 1) * (webOn(p) ? WEB.slow : 1); vx = mx * sp; vy = my * sp; }   // 盜墓遊俠（被動）出招不減速；祈禱、架勢、硬直時不能動
   p.vx = vx; p.vy = vy; altStill(p, dt); p.mv = [vx, vy];   // mv：怪拿來猜你會走到哪；送給房主
   brewing(p);
   p.dashing = p.dashT > 0 || (p.act && p.act.lockAim && p.act.kind !== 'leap' && !p.act.def.fin && p.act.t < p.act.moveT) ? 1 : 0;   // 正在衝（衝刺、衝過去的右鍵；跳劈、收尾不算，它們自己畫）：只拿來畫，送給別人（net.js）
@@ -993,7 +994,7 @@ function stepPlayer(p, inp, dt) {
   p.charging = p.act && p.act.kind === 'hold' ? 1 : 0;   // 蓄力中：一樣送給房主（葬劍士的被動）
   const x0 = p.x, y0 = p.y;
   moveIn(p, p.x + (vx + p.kx) * dt, p.y + (vy + p.ky) * dt);
-  pushOutOfPillars(p);
+  pushOutOfPillars(p); if (p.dashT > 0 && W.webs.length) webDash(p);
   const act = p.act;
   if (act && act.quake && act.t > 0.03 && act.t < act.dur && Math.hypot(p.x - x0, p.y - y0) < Math.hypot(vx, vy) * dt * 0.5) {
     act.t = act.dur; report(p, { k: 'quake', key: act.key, x: Math.round(p.x + Math.cos(act.a) * p.r), y: Math.round(p.y + Math.sin(act.a) * p.r) });
@@ -1444,7 +1445,7 @@ function worldUpdate(dt) {
   runJobs(dt); updateGrubs(dt);
   if (W.boss && W.boss.hp > 0) { if (W.boss.held) holdStep(W.boss, dt); if (W.boss.stun > 0) W.boss.stun = Math.max(0, W.boss.stun - dt); else updateBoss(dt); }
   ultStep(dt); crownStep();
-  updateEcho(dt); updateMoons(dt);
+  updateEcho(dt); updateMoons(dt); updateWebs(dt);
   W.enemies = W.enemies.filter(e => !e.dead);
   updateLobs(dt);
   updateZones(dt); updateMarks(dt);
@@ -1654,6 +1655,7 @@ function updateTele(dt) {
       for (const o of allEnemies()) if (o !== e && Math.hypot(o.x - c.x, o.y - c.y) < c.r + o.r) hitEnemy(o, ENEMIES.bomber.friendly, 0, { ignoreShield: 1 });
     }
     if (c.stone) W.stones.push(Object.assign({ id: nid(), slot: 0, rm: W.room, x: c.x, y: c.y, t: 0 }, c.stone));   // 墓王的落碑
+    if (c.web) addWeb(c.x, c.y);   // 墓穴蛛后的網
     if (c.mv && W.boss) W.boss.hitBy = c.mv;
     const src = c.src ? enemyById(c.src) : W.boss, by = c.by || foeKind(src);
     emitFx({ k: 'eboom', x: Math.round(c.x), y: Math.round(c.y), r: c.r, by, look: c.look });
@@ -1685,7 +1687,7 @@ function checkEnd() {
 function endFight(win, quit) {   // quit：自己結束的，不算輸給王
   if (win) { taskWin(Run.rooms[W.room]); gainSouls(Run.rooms[W.room]); } taskEnd(win, quit);
   W.mode = 'end'; Run.changed();
-  W.result = { win, t: W.t, floor: Run.floor, room: W.room, bossLeft: W.boss ? Math.max(0, W.boss.hp) / W.boss.maxhp : 1 };
+  W.result = { win, t: W.t, floor: Run.floor, boss: Run.boss, room: W.room, bossLeft: W.boss ? Math.max(0, W.boss.hp) / W.boss.maxhp : 1 };
   if (win) emitFx({ k: 'bossdie', x: Math.round(W.boss.x), y: Math.round(W.boss.y) });
   emitFx({ k: win ? 'win' : 'lose' });
 }

@@ -331,7 +331,7 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   Object.assign(p, G.vm('roomMid')(cur(G))); G.applyAct(p, { k: 'down' }); step(G, G.CFG.RUN.doorWait + 0.2);
   ok('第 3 層：回血、只有 3 間戰鬥房', Run.floor === 2 && p.hp > 10 + p.maxhp * 0.25 && Run.rooms.filter(r => r.kind === 'fight').length === 3, `${Run.floor} ${p.hp}`);
   goto(G, 'boss'); step(G, 1.5);
-  ok('第 3 層的王', W.boss && W.boss.kind === G.CFG.FLOORS[2].boss);
+  ok('第 3 層的王', W.boss && W.boss.kind === 'king');
   W.boss.hp = 0; step(G, 0.1);
   ok('打倒最後的王就贏', W.result && W.result.win);
 }
@@ -339,7 +339,7 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
 // 10. 鑽地巨蟲鑽到地下時打不到
 {
   const { G, W, Run } = start();
-  Run.floor = 1; goto(G, 'boss'); step(G, 1.5);
+  Run.floor = 1; Run.boss = 'worm'; goto(G, 'boss'); step(G, 1.5);
   const b = W.boss;
   b.m = Object.assign({ id: 'burrow' }, G.BOSSES.worm.moves.burrow.start(b, W.players[0]));
   { const x0 = b.x, on = []; W.players[0].inv = 99; let n = 0; while (G.allEnemies().includes(b) && n < 99) { step(G, 1 / 60); n++; on.push(b.x === x0); }
@@ -932,7 +932,7 @@ function eliteRoom(team = ['blade']) {
   const f1 = field(1), f2 = field(2), f3 = field(3), f4 = field(4), K = loadGame().CFG.WAVES;
   ok(`戰鬥房一隻一隻補（每 ${K.gap}／人數 秒：單人 0.3 秒時還只有 1 隻、兩人已經 2 隻），場上上限 ${K.field.join('／')} 隻、總隻數 ×${K.count.join('／')}`, f1.first === 1 && f1.early === 1 && f2.early === 2 && [f1, f2, f3, f4].every((f, i) => f.full === K.field[i] && f.all === Math.round(30 * K.count[i])), JSON.stringify({ f1, f2, f3, f4 }));
   // 王：n 個人站開，叫王出某一招，數紅圈、子彈、半徑
-  const boss = (n, floor = 0) => { const S = start(Array(n).fill('blade')), { G, W, Run } = S; Run.floor = floor; goto(G, 'boss'); step(G, 1.5);
+  const boss = (n, floor = 0) => { const S = start(Array(n).fill('blade')), { G, W, Run } = S; Run.floor = floor; Run.boss = G.CFG.FLOORS[floor].boss[0]; goto(G, 'boss'); step(G, 1.5);
     W.players.forEach((p, i) => Object.assign(p, { inv: 999, hp: 9999, maxhp: 9999 }, here(G, 300 + 330 * i, 800)));
     const b = W.boss; b.cd = 99; b.m = null; Object.assign(b, here(G, 800, 480)); W.tele = []; W.eb = [];
     S.run = (id, sec, phase = 1) => { b.phase = phase; W.tele = []; W.eb = []; b.m = Object.assign({ id }, G.BOSSES[b.kind].moves[id].start(b, W.players[0])); const m = b.m, tele = []; for (let i = 0; i < sec * 60 && b.m; i++) { step(G, 1 / 60); for (const c of W.tele) if (!tele.includes(c)) tele.push(c); } b.m = null; b.cd = 99; return { m, tele }; };
@@ -1149,7 +1149,7 @@ function eliteRoom(team = ['blade']) {
 }
 {
   // 王第三段：血 30%，一招打完馬上接下一招、兩招休息一次；王沒有甲
-  const lab = floor => { const S = start(), { G, W, Run } = S; Run.floor = floor; goto(G, 'boss'); step(G, 1.5); Object.assign(W.players[0], { inv: 1e9, hp: 9999, maxhp: 9999 }); return S; };
+  const lab = floor => { const S = start(), { G, W, Run } = S; Run.floor = floor; Run.boss = G.CFG.FLOORS[floor].boss[0]; goto(G, 'boss'); step(G, 1.5); Object.assign(W.players[0], { inv: 1e9, hp: 9999, maxhp: 9999 }); return S; };
   const { G, W } = lab(0), b = W.boss, B = G.BOSSES.mother, ev = []; W.onFx = e => { if (e.k === 'phase') ev.push(e.n); };
   ok('第 1 層的王沒有甲', !b.armor);
   b.hp = b.maxhp * 0.29; b.m = null; b.cd = 0; const seq = []; let was = null, rest = []; for (let i = 0; i < 60 * 25; i++) { step(G, 1 / 60); b.hp = b.maxhp * 0.29; if (b.m !== was) { if (b.m) seq.push([b.m.id, b.m.linked ? 1 : 0]); else rest.push(b.cd); was = b.m; } }

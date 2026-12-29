@@ -32,7 +32,7 @@ const CFG = {
     shock: { share: 0.4, r: 120 },   // 帶電：受到的傷害 40% 分給身邊 120 內也帶電的怪（原本那隻照扣）；牌上的 shock＝帶電幾秒   // 冰冷：每層走路慢 12%，疊到 5 層凍住 2 秒（凍完歸零）；keep 秒沒再被冰到就退掉；王不會凍住、只會變慢
   },
   //   mul：打人再乘幾倍（hurtPlayer 照是誰打的查 hurtMulOf）：兩隻王各一個、第 1／2 層的小怪（foe）和精英（elite）；eliteN、bossN：精英、王再照全隊人數（1～4 人）乘幾倍——一隻要分給更多人打，每個人挨到的才不會變少（精英生的小怪不算）
-  HIT: { unit: 15, boss: { big: 2, rain: 1.6, spike: 1.5, shot: 1 }, mul: { mother: 1.15, worm: 0.9, king: 0.7, foe1: 1.1, elite1: 1.15, foe2: 1.0, elite2: 1.15, foe3: 1.15, elite3: 1.25 }, eliteN: [1, 1.4, 1.7, 2], bossN: [1, 1.22, 1.3, 1.62], more: { king: [1, 1, 1, 1.3] } },   // more：哪隻王再照人數多乘；王打人分格：一格 unit，每招幾格（bossHit 取整數、捨去）
+  HIT: { unit: 15, boss: { big: 2, rain: 1.6, spike: 1.5, shot: 1 }, mul: { mother: 1.15, queen: 1.15, worm: 0.9, king: 0.7, foe1: 1.1, elite1: 1.15, foe2: 1.0, elite2: 1.15, foe3: 1.15, elite3: 1.25 }, eliteN: [1, 1.4, 1.7, 2], bossN: [1, 1.22, 1.3, 1.62], more: { king: [1, 1, 1, 1.3] } },   // more：哪隻王再照人數多乘；王打人分格：一格 unit，每招幾格（bossHit 取整數、捨去）
   CRIT: { mul: 1.25, stunMin: 0.3 },   // 爆擊：怪在破綻中（gapOf）每一下的倍率，乘在最後；stunMin：一開始就暈不到這麼久的不算破綻（斬每下暈 0.15 秒，會一直閃）
   STUN: { foe: 1.2 },   // 招式寫的暈幾秒，打在小怪、精英身上除以它（說明 stunT 寫除完的；凍住、埋進坑、鏟在鏟子上不算）
   // 王的暈條（sim.js bossDaze）：打中王漲多少看牌的 dz、收尾 fin（[2 招, 3 招以上]）、雙色再砸 duo、右鍵 CHARS.rmb.dz；again 再一次多的那下算幾成
@@ -113,7 +113,7 @@ const CFG = {
   },
   // 地圖（floor.js）：每層有哪些房間各幾間（另外有起點、王房、一間密室）；depthPer：每下一層，蟲的強度算深幾間
   FLOOR: { rooms: { fight: 4, elite: 1, chest: 1, cell: 1, rest: 1, shop: 1 }, depthPer: 5, eliteMin: [5, 1, 1] },   // rooms：每種房幾間（那一層要不一樣寫在 FLOORS 的 rooms）；eliteMin：每層的精英房離起點至少幾間（隔壁＝1）
-  FLOORS: [{ boss: 'mother', elites: ['lich', 'butcher'] }, { boss: 'worm', elites: ['brood', 'horn', 'spike'] }, { boss: 'king', elites: ['general', 'casket'], rooms: { fight: 3 } }],
+  FLOORS: [{ boss: ['mother', 'queen'], elites: ['lich', 'butcher'] }, { boss: ['worm'], elites: ['brood', 'horn', 'spike'] }, { boss: ['king'], elites: ['general', 'casket'], rooms: { fight: 3 } }],
   // 一局：offer 拿招式幾選一、relicOffer 遺物幾選一（密室；bossRelicOffer 王）；gold 打完房間每人拿多少金幣；price 商店全隊貨架的價錢；shopPotions／shopRelics 全隊貨架幾樣；
   //   secret 密室抽哪種獎勵的機率；
   //   restHeal 休息回幾成血；floorHeal 往下一層時每人回幾成血（倒地的也站起來）；clearRevive 清完房間倒地的人站起來時的血；doorWait 精英／王房把全隊拉進來、往下一層的倒數；soloWait 一個人玩跳洞的倒數；clearWait 最後一隻死掉後多久算清完；endWait 整局結束多久跳結算；intro 進戰鬥房幾秒後出怪；

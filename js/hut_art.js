@@ -168,7 +168,7 @@ const HutArt = {
   // 現在的樣子：房主的（變強、解鎖、打倒的王、難度）＋自己的（用哪個角色、幾級、帶什麼）
   now() {
     const H = Run.hut, L = H.look || {}, up = L.up || {}, me = playerBySlot(Net.mySlot), ch = me ? me.char : Lobby.myChar;
-    return { crypt: CryptUI.on ? 2 : Save.unseen().length ? 1 : 0, st: hutStage(), fire: up.hp || 0, blade: up.dmg || 0, pot: 2 + (up.pot || 0), grade: H.grade, gmax: H.top, slain: L.slain || 0, ch, col: me ? me.color : '#c8b898', lv: Save.lv(ch), carry: (Save.d.pick[ch] || {}).relic || '', relics: new Set(RELIC_IDS.filter(id => !RELICS[id].lock || (L.relics || []).includes(id))) };
+    return { crypt: CryptUI.on ? 2 : Save.unseen().length ? 1 : 0, st: hutStage(), fire: up.hp || 0, blade: up.dmg || 0, pot: 2 + (up.pot || 0), grade: H.grade, gmax: H.top, beat: L.beat || [], ch, col: me ? me.color : '#c8b898', lv: Save.lv(ch), carry: (Save.d.pick[ch] || {}).relic || '', relics: new Set(RELIC_IDS.filter(id => !RELICS[id].lock || (L.relics || []).includes(id))) };
   },
   P: (X, Y) => { const o = roomOrg(Run.rooms[0]), P = CFG.VIEW.worldPx; return { x: o.x + HUT.o[0] + X / P, y: o.y + HUT.o[1] + Y / (P * CFG.VIEW.tilt) }; },   // 格 → 世界
   put(ctx, spr, X, Y) { const v = this.P(X, Y); ctx.save(); upright(ctx, v.x, v.y); blit(ctx, spr, v.x, v.y); ctx.restore(); },
@@ -183,7 +183,7 @@ const HutArt = {
     ctx.save(); ctx.translate(-o.x, -o.y); ctx.imageSmoothingEnabled = false; ctx.drawImage(G, q.x, q.y, G.width / P, G.height / (P * CFG.VIEW.tilt)); ctx.imageSmoothingEnabled = sm;
     const put = (k, X, Y, ext) => this.put(ctx, hutSpr(k, S, ext), X, Y), [hx] = hutCell('hp'), [bx] = hutCell('book'), rx = HUT.shelf.cx, [w, h] = this.FIRE[S.fire];
     put('books', bx, 0); put('relics', rx, 0, 160); put('hearth', hx, 0, 130); put('gate', 0, 0, 110); for (const x of [-84, 84]) put('torch', x, -40);
-    put(S.slain > 0 ? 'brood' : 'plaque', -114, -72); put(S.slain > 1 ? 'worm' : 'plaque', 114, -72); put(S.slain > 2 ? 'king' : 'hooks', 0, -92); if (S.st > 1) put('banner', 386, -22);
+    put(S.beat.includes('mother') ? 'brood' : 'plaque', -114, -72); put(S.beat.includes('worm') ? 'worm' : 'plaque', 114, -72); put(S.beat.includes('king') ? 'king' : 'hooks', 0, -92); if (S.st > 1) put('banner', 386, -22);
     this.hatch(ctx, S);
     const hot = this.back ? Math.round(6 * Math.max(0, Math.sin(Math.PI * clamp((this.back.t - 0.8) / 1.2, 0, 1)))) : 0;   // 魂飄進來：火竄一下
     this.put(ctx, flameSprite(w, h + hot, animF(8, 8), FLAME.warm, 'warm'), hx, -3); for (const X of [-84, 84]) this.put(ctx, flameSprite(4, 12, animF(8, 8, X), FLAME.warm, 'warm'), X, -68);
