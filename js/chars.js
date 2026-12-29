@@ -4,7 +4,7 @@
 //   rmb 的欄位：cd 冷卻、dist 衝多遠、dur 多久、dmg 傷害、width 寬、r 範圍、per 每層多少、lock 定住幾秒；狀態：vuln 易傷秒數
 //     back 打中後幾秒內可以再按一次衝回去；kb 推多大力、wallDmg／wallStun 被推去撞牆的傷害和暈、quakeR／quakeDmg／quakeStun 自己撞到牆震一圈；keep 滾完幾秒內的下一箭變強、big 變粗幾倍
 //   passive：被動（跟著角色走，照搬 Cubeborn 的職業被動）；noSlow 出招時走路不減速、revive 救人速度倍率、reviveHp 救起來的血、
-//     rush [秒, 倍率] 衝刺、突進斬後這麼多秒內出招加快、cdMul 右鍵冷卻倍率、hurtMul 受到傷害倍率；text 選角畫面寫的
+//     rush [秒, 倍率] 衝刺、突進斬後這麼多秒內出招加快、cdMul 右鍵冷卻倍率、hurtMul 受到傷害倍率、arc 盾擋多寬（沒寫照 shieldArc，換了 7 級特色也照它）；text 選角畫面寫的
 //   brief：選角色列表上的一句話
 //   ult：專屬大招（ult.js）；up 10 級變強的時候換掉的數字（r2 最後帶電的範圍、after 幾秒後再炸一次、auto 幾秒後自己引爆、follow 跟著滑鼠每秒走多遠、self 自己倒地也放、fly 小怪炸飛多遠）
 //   流派只寫在 docs/開發規劃.md，不上畫面
@@ -35,14 +35,14 @@ const CHARS = {
     passive: { cdMul: 0.9, text: () => '右鍵冷卻 −10%' },
   },
   guard: {
-    name: '守墓騎士', hp: 150, speed: 228, look: 'guard', group: 'melee', sig: '#a8c0d8', brief: '擋了再反擊', shieldArc: 1.75,
+    name: '守墓騎士', hp: 146, speed: 228, look: 'guard', group: 'melee', sig: '#a8c0d8', brief: '擋了再反擊', shieldArc: 1.75,
     role: '近戰，擋住攻擊再反擊。右鍵衝撞，撞牆暈眩',
     basic: 'bash',
     pool: ['shieldslam', 'bash', 'shove', 'charge', 'spinshield', 'wall', 'crush', 'call', 'shieldup', 'maul', 'wrath', 'rift', 'loadbash', 'chasebash'],
     rmb: { kind: 'ram', name: '衝撞', dz: 175, grow: ['dist', 'quakeR'], cd: 6, dist: 300, dur: 0.34, dmg: 10, kb: 1500, push: 1, ignoreShield: 1, wallDmg: 30, wallStun: 1.5, quakeR: 140, quakeDmg: 20, quakeStun: 1 },
     rmbText: r => `舉盾衝 ${r.dist}，推怪 ${r.dmg} 傷害；怪撞牆 ${r.wallDmg} 傷害、暈 ${stunT(r.wallStun)} 秒，王直接受 ${r.wallDmg}；自己撞牆震一圈 ${r.quakeR}・傷害 ${r.quakeDmg}・暈 ${stunT(r.quakeStun)} 秒，墓碑撞碎・冷卻 ${r.cd} 秒`,
     ult: { name: '不動', need: 9, at: 0.25, lock: 3.35, walk: 1, wall: 3, r: 170, k: 1.5, per: 0.25, max: 3, up: { lock: 5.35, wall: 5, r: 220 } },
-    passive: { text: () => '盾擋正面子彈' },
+    passive: { arc: 2.4, text: () => '盾擋正面和兩側的子彈' },
   },
   // 盜墓遊俠（學 Cubeborn 的盜墓遊俠）：遠程直線；一輪的最後一張是重箭（學它的箭袋）
   gunner: {

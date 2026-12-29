@@ -144,7 +144,7 @@ function makeBots(G, opt = {}) {
   }
   // 這個人看到的（過了反應時間的）；守墓騎士正面的子彈不用躲
   function seen(p, b, face) {
-    const arc = CHARS[p.char].shieldArc;
+    const arc = G.vm('shieldArcOf')(p);
     return threats().filter(t => {
       const mk = miss && (t.mk || t.id);
       if (mk) { if (!b.miss.has(mk)) b.miss.set(mk, Math.random() < miss); if (b.miss.get(mk)) return false; }

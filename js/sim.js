@@ -405,6 +405,7 @@ function checkDeath(e, boom) {
 }
 
 const passiveOf = p => altOf(p, 'trait') || CHARS[p.char].passive || {};   // 7 級換了新特色（alt.js）就沒有原本的被動
+const shieldArcOf = p => passiveOf(p).arc || CHARS[p.char].shieldArc || 0;   // 盾擋多寬（守墓騎士）
 const rmbCd = p => rmbDef(p).cd * (passiveOf(p).cdMul || 1);   // 右鍵真正的冷卻（祕術師的被動算進去）
 // 怪和王的名字：foeKind 給代號（事件、統計記的），foeName 換成名字
 const foeKind = e => (e ? (e.type === 'boss' ? e.kind : e.type) : undefined), foeName = k => (ENEMIES[k] || BOSSES[k] || {}).name || (k === 'dummy' ? '假人' : '');
@@ -1665,7 +1666,7 @@ function updateBullets(dt) {
       // 守墓騎士的盾：正面飛來的子彈擋掉
       const C = CHARS[p.char];
       // 擺架勢時讓架勢先接（接到才會反擊）；平常盾牌（被動）擋正面的
-      if (!p.stance && C.shieldArc && Math.abs(angDiff(p.aim, Math.atan2(b.y - p.y, b.x - p.x))) < C.shieldArc / 2) { b.dead = true; emitFx({ k: 'block', x: Math.round(b.x), y: Math.round(b.y) }); break; }
+      if (!p.stance && C.shieldArc && Math.abs(angDiff(p.aim, Math.atan2(b.y - p.y, b.x - p.x))) < shieldArcOf(p) / 2) { b.dead = true; emitFx({ k: 'block', x: Math.round(b.x), y: Math.round(b.y) }); break; }
       if (hurtPlayer(p, b.dmg, enemyById(b.from), b.by) || p.stance || ultGuard(p, 1)) { b.dead = true; break; }   // 架勢、插著的盾接住的子彈也消失
     }
   }
