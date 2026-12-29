@@ -172,6 +172,10 @@
     .rp { grid-template-columns: 1fr auto; padding: 12px 18px 10px; gap: 2px 8px; align-content: start; } .rp > * { grid-column: 1 / -1; } .rp .nm { grid-column: 1; align-self: center; white-space: nowrap; font-size: 18px; } .rp .big { grid-column: 2; font-size: 28px; line-height: 1.2; }
     .rp .ln { line-height: 18px; } .res-note { font-size: 12px; } #result .btn { padding-top: 8px; padding-bottom: 8px; }
   }
+  @media (max-height: 560px) {   /* 更矮又有四個人：標題、行距、下面那排再縮，不用捲 */
+    #result:has(.rp:nth-child(4)) { gap: 5px; padding-top: 10px; padding-bottom: 10px; } #result:has(.rp:nth-child(4)) #resTitle { font-size: 32px; line-height: 1; }
+    #resTable:has(.rp:nth-child(4)) .rp .ln { line-height: 16px; } #resTable:has(.rp:nth-child(4)) .arts { row-gap: 3px; margin-top: 2px; } #result:has(.rp:nth-child(4)) #resMeta > div { height: 44px; } #result:has(.rp:nth-child(4)) #resMeta .rn .gi { width: 40px; height: 40px; }
+  }
 
   /* ---------- 卡片（room_ui.js 的 cardHTML） ---------- */
   /* 牌身（docs/畫面規範.md 第五節）：平塗石板、左上亮邊右下暗邊、角切成一階一階；不用漸層、不發光 */
@@ -804,7 +808,7 @@
   <div id="resTitle"></div>
   <div id="resSub"></div>
   <div id="resTable"></div>
-  <div id="resNote" class="res-note">幫隊友多打：你上的易傷、你給的力量，讓隊友多打出來的傷害</div>
+  <div id="resNote" class="res-note">幫隊友多打：你上的易傷和電、你給的力量和連擊，讓隊友多打出來的傷害</div>
   <div class="bar"><button id="resMenu" class="btn ghost">回選單</button><span id="resWait" class="dim">等房主回小屋</span><button id="again" class="btn main">回小屋</button></div>
 </div>
 

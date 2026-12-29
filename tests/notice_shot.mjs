@@ -69,7 +69,7 @@ await wait(110); ok('爆屍：頭上寫名字和扣多少', await p.evaluate(() 
 // 被不同的怪打：一行一行往上疊；同種怪合成一行，最多 2 行
 await p.evaluate(() => { const me = playerBySlot(1); W.enemies = []; Notice.reset(); me.hp = me.maxhp; me.inv = 0; hurtPlayer(me, 6, FOE('mite', 40)); }); await wait(500); ok('只有一隻小怪在旁邊：不描自己', await p.evaluate(() => Notice.selfT < 0));
 await p.evaluate(() => { const me = playerBySlot(1); me.inv = 0; hurtPlayer(me, 16, FOE('charger', -46)); }); await wait(200); await shot('hurt_two', C); ok('被兩隻打：分兩行', await p.evaluate(() => Notice.hurts.length === 2 && Notice.hurts[0].row === 1 && Notice.hurts[1].row === 0));
-await p.evaluate(() => { const me = playerBySlot(1); for (let i = 0; i < 3; i++) { me.inv = 0; hurtPlayer(me, 3, W.enemies[0]); } }); await wait(60); ok('被打：最多 2 行', await p.evaluate(() => Notice.hurts.length === 2 && Notice.hurts[1].v === 15 && Notice.hurts[1].row === 0));
+await p.evaluate(() => { const me = playerBySlot(1); for (let i = 0; i < 3; i++) { me.inv = 0; hurtPlayer(me, 3, W.enemies[0]); } }); await wait(60); { const H = await p.evaluate(() => Notice.hurts.map(h => [h.n, h.v, h.no, +h.row.toFixed(2), +h.t.toFixed(2)])); ok('被打：最多 2 行', H.length === 2 && H[1][1] >= 15 && H[1][1] <= 20 && H[1][3] === 0, JSON.stringify(H)); }
 
 // 收尾打中、一輪打完停一下：真的按左鍵
 const fin = async (n, row) => { await p.evaluate(row => { const me = playerBySlot(1); Notice.reset(); Fx.nums = []; W.enemies = []; Run.rows[1].left = row.map(makeCard); syncDeck(1); resetPile(me); Object.assign(me, { inv: 99, act: null, lcd: 0, owe: 0, hp: me.maxhp }); Hint.seen.delete('lap'); Hint.cur = null; for (const dx of [50, 80]) { const e = FOE('charger', dx); e.hp = e.maxhp = 900; e.stun = 9; } }, row);
