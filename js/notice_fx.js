@@ -26,12 +26,12 @@ const Notice = {
   clear() { const n = this.hurts.length; return n ? (52 * CFG.VIEW.tilt + 13 + 19 * CFG.VIEW.tilt * (n - 1) + 10) / CFG.VIEW.worldPx : 0; },
   eachBack(f) { for (const [id, t] of this.backs) { const e = enemyById(id); if (e && !e.dead && !(e.stun > 0)) f(viewPos(e), e, t); } },
   drawGround(ctx) { this.eachBack((v, e, t) => drawShieldBack(ctx, v, e, t)); for (const b of this.blasts) drawBlast(ctx, b.x, b.y, b.r, b.t, b.id); },
-  // 2 隻以上貼著我、有一隻蓋到我、我正在放收尾、或旁邊有怪我正在出招（打中的特效會蓋住人）：自己再畫一次在最上面（怪頭上的字條畫完之後）
+  // 2 隻以上貼著我、有一隻蓋到我、跟隊友疊在一起、我正在放收尾、或旁邊有怪我正在出招（打中的特效會蓋住人）：自己再畫一次在最上面（怪頭上的字條畫完之後）
   drawSelf(ctx, me) {
     if (!me || me.down || me.gone || UltFx.hidden(me) || AltFx.hidden(me)) return;   // 人不見了（千刃、鑽地）就不畫
     const L = W.enemies.concat(W.boss || []).filter(e => !e.dead && !e.under && !(e.spawnT > 0)), now = performance.now() / 1000;
     const hides = e => { const v = viewPos(e), d = v.y - me.y; return d > 0 && Math.abs(v.x - me.x) < e.r + me.r && (e === W.boss ? bossTop(e) : headUp(e)) - d * CFG.VIEW.tilt > 16; };   // 畫在我前面、蓋到我（只碰到腳邊不算）
-    if (L.filter(e => dist(viewPos(e), me) < e.r + 30).length >= 2 || L.some(hides) || Fx.anims.some(a => a.s === me.slot && (String(a.key).includes('@') || L.some(e => dist(viewPos(e), me) < e.r + 100)))) this.selfT = now;
+    if (L.filter(e => dist(viewPos(e), me) < e.r + 30).length >= 2 || L.some(hides) || MateFx.on(me).length || Fx.anims.some(a => a.s === me.slot && (String(a.key).includes('@') || L.some(e => dist(viewPos(e), me) < e.r + 100)))) this.selfT = now;
     if (!(now - this.selfT < 0.6)) return;   // 停了再留 0.6 秒：打中的電、火光還沒散，也不會一閃一閃
     const an = Fx.anims.filter(a => a.s === me.slot && !a.part).pop() || null; drawSelfTop(ctx, me, an, FinFx.liftOf(me, an));
   },

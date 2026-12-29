@@ -33,12 +33,10 @@ const MateFx = {
   // ---------- 跟隊友疊在一起：自己畫在他們上面 ----------
   on(me) { return !me || me.down || me.gone ? [] : W.players.filter(q => q !== me && !q.gone && !q.down && (v => Math.abs(v.x - me.x) < 34 && Math.abs(v.y - me.y) < 44)(this.at(q))); },   // 疊到自己的隊友
   y(p, me) { return p === me ? Math.max(p.y, ...this.on(me).map(q => q.y + 0.01)) : p.y; },   // 站著的東西照這個排前後
-  // 頭上的名字：平常只寫隊友；疊在一起時隊友的往上讓、變淡，自己頭上寫「▼你」
+  // 頭上的名字、血條：只寫隊友。跟自己疊在一起時往上讓到自己頭上面、一人一行，變淡；自己頭上什麼都不寫
   name(c, p, ex, ey, mine) {
-    const me = playerBySlot(Net.mySlot), L = this.on(me), hid = !mine && L.includes(p); if (mine && (!L.length || FinUI.names.some(q => q.s === p.slot))) return;   // 收尾的名字也在頭上：讓它
-    c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#0a0705'; c.fillStyle = p.color;
-    if (mine) { c.font = '900 14px ' + GAME_FONT; c.strokeText('你', ex, ey - 68); c.fillText('你', ex, ey - 68); const G = 1 / CFG.VIEW.worldPx; for (const [q, o] of [['#0a0705', 1], [p.color, 0]]) { c.fillStyle = q; for (let j = -o; j < 5 + o; j++) c.fillRect(ex - (5 - j + o) * G, ey - 64 + j * G, 2 * (5 - j + o) * G, G); } return; }
-    c.globalAlpha = hid ? 0.4 : 1; c.font = '900 12px ' + GAME_FONT; const y = hid ? ey + (me.y - ey) * CFG.VIEW.tilt - 88 - 15 * L.indexOf(p) : ey - 62; c.strokeText(p.name, ex, y); c.fillText(p.name, ex, y);
+    if (mine) return; const me = playerBySlot(Net.mySlot), i = this.on(me).indexOf(p), hid = i >= 0;
+    c.globalAlpha = hid ? 0.4 : 1; c.font = '900 12px ' + GAME_FONT; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#0a0705'; c.fillStyle = p.color; const y = hid ? ey + (me.y - ey) * CFG.VIEW.tilt - 66 - 15 * i : ey - 62; c.strokeText(p.name, ex, y); c.fillText(p.name, ex, y);
     c.fillStyle = '#300'; c.fillRect(ex - 18, ey + 8, 36, 4); c.fillStyle = '#6bff8f'; c.fillRect(ex - 18, ey + 8, 36 * p.hp / p.maxhp, 4); c.globalAlpha = 1;
   },
 };
