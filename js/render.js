@@ -1893,7 +1893,7 @@ function drawRoom(ctx, room, me) {
     if (obj === 'altar') CellarRooms.altar(ctx, room, cx, cy, used); else if (!mine) drawRoomObj(ctx, room, obj, used, cx, cy);   // 賭桌跟人排前後：CellarRooms.stand
     // 自己在這間才寫字；走近了換成按鍵提示
     const near = mineHere && nearObj(me) && !RoomUI.on;
-    if (mineHere && !near && !(mine && tblBet(room, Net.mySlot))) onTop(c => { c.save(); upright(c, cx, cy - 92); c.globalAlpha = used ? 0.5 : 1; c.font = '900 15px ' + GAME_FONT; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = '#0a0705'; c.strokeText(L.text, cx, cy - 92); c.fillStyle = L.col; c.fillText(L.text, cx, cy - 92); c.restore(); });
+    if (mineHere && !near && !(mine && tblBet(room, Net.mySlot)) && !CellarRooms.burns.some(q => q.room === room.id)) onTop(c => { c.save(); upright(c, cx, cy - 92); c.globalAlpha = used ? 0.5 : 1; c.font = '900 15px ' + GAME_FONT; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = '#0a0705'; c.strokeText(L.text, cx, cy - 92); c.fillStyle = L.col; c.fillText(L.text, cx, cy - 92); c.restore(); });
     if (near && !own) keyPrompt(cx, cy - (obj === 'shop' ? 122 : 96), 'E', used ? ((Run.offers[Net.mySlot] || []).length ? '選獎勵' : '用過了（看牌組）') : L.act.replace('按 E ', ''));   // 用過了但還有獎勵沒選：按 E 會先跳獎勵
   }
   // 精英、王房：四個角落的火盆（精英橘火、王房紅火），從走道看過去就知道

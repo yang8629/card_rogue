@@ -43,7 +43,8 @@ function drawTable(ctx, x, y, b, col, me, sel) {
   }
   if (u >= 0 && u < 0.6 && !win) { const c = (b.pick - 1) * TBL.side; for (let i = 0; i < 7; i++) { const a = Math.PI * (1 + i / 6), r = 6 + 14 * u / 0.6; put('tdust', 8, R => R(-1, -1, 3, 3, '#7a6a58'), c + Math.cos(a) * r, -32 + Math.sin(a) * r * 0.4); } }
   ctx.restore();
-  if (u > (win ? 0 : 0.2) && !over) onTop(c => { const Y = y - (win ? 128 : 94) * G; c.save(); upright(c, x, y); c.font = `900 ${me ? 24 : 17}px ${GAME_FONT}`; c.textAlign = 'center'; c.lineWidth = 5; c.strokeStyle = '#0a0705'; c.strokeText(win ? '猜中了' : '猜錯了', x, Y); c.fillStyle = win ? '#ffd84d' : '#c8b898'; c.fillText(win ? '猜中了' : '猜錯了', x, Y); c.restore(); });
+  // 字：猜中放寶石旁邊（往桌子中間那側）、猜錯放骷髏頭上面一點；再高會被上面的房名、教學蓋住。隊友的放正上方（放旁邊會疊到自己的下一招）
+  if (u > (win ? 0 : 0.2) && !over) onTop(c => { const s = !win || !me ? 0 : gm.x > 1 ? -1 : 1, X = x + (s ? gm.x + s * 38 : 0) * G, Y = y - (!me ? (win ? 128 : 94) : win ? 84 : 79) * G, T = win ? '猜中了' : '猜錯了'; c.save(); upright(c, x, y); c.font = `900 ${me ? 24 : 17}px ${GAME_FONT}`; c.textAlign = s > 0 ? 'left' : s < 0 ? 'right' : 'center'; c.lineWidth = 5; c.strokeStyle = '#0a0705'; c.strokeText(T, X, Y); c.fillStyle = win ? '#ffd84d' : '#c8b898'; c.fillText(T, X, Y); c.restore(); });
 }
 // 祭壇：石台、暗紅長布、兩邊壁龕的小頭骨、台上的火。burn 0～1：火竄高、牌掉進去從下往上燒掉、灰往上飄
 function drawAltar(ctx, cx, cy, used, q) {

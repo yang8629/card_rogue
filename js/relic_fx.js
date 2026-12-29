@@ -1,6 +1,6 @@
 // DECKSTRIKE · relic_fx.js：地窖解鎖的新遺物在戰鬥裡的畫面（畫法 docs/畫面規範.md「地窖的新遺物」）
 //   蟲卵：看狀態 W.grubs（id、s 誰的、x、y、a、t 活了幾秒、bt 離上次咬幾秒）；前 hatch 秒是蛋，之後是小蟲
-//   巨蟲牙：事件 fang（s、x、y、a）衝刺停下的地方往前三根
+//   巨蟲牙：事件 fang（s、x、y、a、n 幾根：碰到牆會少）衝刺停下的地方往前三根
 //   招魂鈴：事件 soulbell（bell 是怪的搖鈴；s、x、y、t 無敵幾秒）本來要倒下那一下；無敵的圈畫面自己數
 //   只畫，不改位置和傷害；隊友的一樣大一樣亮，只有震動不給
 'use strict';
@@ -71,7 +71,7 @@ const RelicFx = {
   put(k, o) { this.on.push(Object.assign({ k, t: 0, id: 'rel' + ++this.n }, o)); },
   add(ev) {
     if (ev.k !== 'fang' && ev.k !== 'soulbell') return; const p = playerBySlot(ev.s), own = ev.s === Net.mySlot; if (!p || !roomHere(p.room)) return;
-    if (ev.k === 'fang') { const c = Math.cos(ev.a), s = Math.sin(ev.a); this.put('fang', { f: Math.abs(c) < 0.2 ? 0 : Math.sign(c), P: FANG.at.map(d => ({ x: ev.x + c * d, y: ev.y + s * d })) }); if (own) FinFx.jolt(4, 'a', ev.a); }
+    if (ev.k === 'fang') { const c = Math.cos(ev.a), s = Math.sin(ev.a); this.put('fang', { f: Math.abs(c) < 0.2 ? 0 : Math.sign(c), P: FANG.at.slice(0, ev.n || 3).map(d => ({ x: ev.x + c * d, y: ev.y + s * d })) }); if (own) FinFx.jolt(4, 'a', ev.a); }
     if (ev.k === 'soulbell') { this.on = this.on.filter(q => q.p !== p); this.put('bell', { p }); this.put('guard', { p, T: ev.t }); if (own) FinFx.jolt(8, 'd'); }
   },
   update(dt) {
