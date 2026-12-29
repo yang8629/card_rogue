@@ -116,7 +116,7 @@ function bellSave(p) {
 }
 
 // ---------- 掀開的強化做什麼（房主；順手在自己電腦，sim.js） ----------
-const execMul = (e, B) => (B && B.exec && !e.dummy && e.hp < e.maxhp * CL.exec ? 1 + B.exec : 1);   // 補刀：剩三成以下的怪更痛
+const execMul = (e, B) => (B && B.exec && !e.dummy && e.hp < e.maxhp * CL.exec ? 1 + B.exec : 1);   // 補刀：剩四成以下的怪更痛
 // 打中之後：汲取（打死回血，每間有上限）、絆腳（變慢）
 function boostAfter(e, B, slot, was) {
   if (!B || e.dummy) return; const p = playerBySlot(slot); if (!p) return;

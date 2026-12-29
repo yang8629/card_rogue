@@ -102,7 +102,7 @@ const page = raw => { const G = loadGame(), box = G.box = raw ? { [KEY]: J(raw) 
   const mk = (ch, id, lv = 1, right) => { const T = arena([ch]), L = row(T, [T.G.CHARS[ch].basic]); const b = T.G.vm('makeBoost')(id, lv); if (right) T.Run.rows[1].right.push(b); else T.Run.rows[1].left.push(b); T.key = right ? 'rmb' : 'c' + L[0].u; T.hit = e => { T.p.x = e.x - 30; T.p.y = e.y; T.G.vm('applyAct')(T.p, { k: 'hit', key: T.key, ids: [e.id], a: 0 }); }; return T; };
   for (const right of [0, 1]) {
     const w = right ? '右鍵' : '左鍵';
-    { const T = mk('blade', 'exec', 2, right), a = T.foe(700, 500, 'mite', { hp: 4000, maxhp: 10000 }), b = T.foe(1000, 700, 'mite', { hp: 2900, maxhp: 10000 }), a0 = a.hp, b0 = b.hp; T.hit(a); T.hit(b); ok(`補刀（${w}）：剩三成以下 +70%`, near((b0 - b.hp) / (a0 - a.hp), 1.7, 0.02), `${a0 - a.hp} → ${b0 - b.hp}`); }
+    { const T = mk('blade', 'exec', 2, right), a = T.foe(700, 500, 'mite', { hp: 4100, maxhp: 10000 }), b = T.foe(1000, 700, 'mite', { hp: 3900, maxhp: 10000 }), a0 = a.hp, b0 = b.hp; T.hit(a); T.hit(b); ok(`補刀（${w}）：剩四成以下 +70%`, near((b0 - b.hp) / (a0 - a.hp), 1.7, 0.02), `${a0 - a.hp} → ${b0 - b.hp}`); }
     { const T = mk('blade', 'drain', 3, right); T.p.hp = 20; for (let i = 0; i < 4; i++) T.hit(T.foe(700, 500, 'mite', { hp: 1 })); const a = T.p.hp; T.G.vm('beginFlow')(T.Run.rooms[T.W.room]); T.hit(T.foe(700, 500, 'mite', { hp: 1 })); ok(`汲取（${w}）：打死一隻回 4，一間最多 10，換一間重算`, near(a, 30) && near(T.p.hp, 34), `${a} ${T.p.hp}`); }
     { const T = mk('blade', 'trip', 1, right), a = T.foe(700, 500), b = T.foe(700, 500, 'butcher'), m = T.G.vm('chillMul'); T.hit(a); T.hit(b); const x = [m(a), m(b)]; T.run(2.1); ok(`絆腳（${w}）：慢 30%、精英一半，2 秒後好`, near(x[0], 0.7) && near(x[1], 0.85) && m(a) === 1, x.join()); }
   }
