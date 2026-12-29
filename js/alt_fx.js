@@ -274,11 +274,17 @@ const ALT_FX = {   // life 演多久、step 每幀、ground 貼地、top 最上�
     stand(ctx, q, G, list) { if (q.out != null) return; const x = q.x + Math.cos(q.a) * q.L, y = q.y + Math.sin(q.a) * q.L; list.push([y, () => drawMound(ctx, { x, y: y + Math.sin(q.t * 60) }, 19)]); },
     top(ctx, q, G) { const t = q.out == null ? -1 : q.t - q.out; if (t < 0 || t > 0.26) return; const x = q.x + Math.cos(q.a) * q.L, y = q.y + Math.sin(q.a) * q.L; altUp(ctx, x, y, () => { for (let i = 0; i < 7; i++) { const a = -Math.PI / 2 + (i - 3) * 0.36, k = t / 0.26; pxStreak(ctx, x, y, a, (10 + 46 * k) * G, (26 + 62 * k) * G, 6 * G, 'soil', 1 - k, { up: 1, k: q.id + 'j' + i }); } }); },
   },
-  // 撞在一起（連埋、炸飛撞到別隻）：一道彎的衝擊＋土
+  // 7 級 連埋：拋出去的撞到或落地，一圈土往外翻、圈裡的小怪一起埋
   bonk: {
-    life: () => 0.4,
+    life: () => 0.5,
     step(q) { if (AltFx.once(q, 'in')) { if (q.own) FinFx.jolt(5, 'a', q.a); FinFx.drops(q, 9, ['#6b5236', '#94754e', '#40301f']); } },
-    ground(ctx, q, G) { const k = q.t / 0.35; if (k < 1) { pxRing(ctx, q.x, q.y, q.r > 38 ? q.r * (0.3 + 0.7 * k) : (12 + 26 * k) * G, 1 - k, 'heavy', 5, 3, { k: q.id + 'r' }); pxFront(ctx, q.x, q.y, (16 + 30 * k) * G, q.a, 1.2, 6, 'soil', 1 - k, { k: q.id + 'f' }); } },
+    // 一圈土從落地的地方翻出去：0.12 秒推到 r（埋到多遠就到多遠），停一下再散；邊上一圈翻起來的土塊
+    ground(ctx, q, G) {
+      const k = clamp(q.t / 0.12, 0, 1), r = q.r * (0.35 + 0.65 * (1 - (1 - k) ** 2)), f = 1 - clamp((q.t - 0.2) / 0.28, 0, 1), z = q.id + 'r'; if (f <= 0) return;
+      pxRing(ctx, q.x, q.y, r, f, 'soil', 6, 3, { k: z }); if (k < 1) pxRing(ctx, q.x, q.y, r * 0.8, 1 - k * 0.6, 'soil', 9, 5, { k: z + '2' });
+      const n = Math.round(q.r / 5), up = Math.sin(Math.PI * clamp(q.t / 0.34, 0, 1)) * 13;
+      for (let i = 0; i < n; i++) { const a = (i + 0.6 * hash2(i, 1, 7)) / n * TAU, d = (r - 7) * (0.86 + 0.14 * hash2(i, 2, 7)), w = 4 + Math.floor(4 * hash2(i, 3, 7)), x = q.x + Math.cos(a) * d, y = q.y + Math.sin(a) * d - up * (0.5 + hash2(i, 4, 7)) * G; if (f < 1 && hash2(i, 5, 7) > f) continue; ctx.fillStyle = '#40301f'; ctx.fillRect(x - G, y - G, (w + 2) * G, 7 * G); ctx.fillStyle = i % 3 ? '#94754e' : '#b8956a'; ctx.fillRect(x, y, w * G, 5 * G); }
+    },
   },
   // 9 級 留坑：打的地方往下塌，坑本身照遊戲原本的坑
   dent: {
