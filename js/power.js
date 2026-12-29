@@ -8,13 +8,13 @@ const POWERS = {
   mother: { boss: '蟲母', name: '蟲母的力量', text: '全隊受傷少 25%、不會被打退', ramp: 'soil', hurt: 0.75 },
   queen: { boss: '墓穴蛛后', name: '蛛后的力量', text: '怪慢 20%、王慢 10%', ramp: 'soul', foe: 0.8, king: 0.9 },
   worm: { boss: '鑽地巨蟲', name: '巨蟲的力量', text: '全隊衝刺 1.5 秒就能再衝', ramp: 'soil', dash: 1.5 },
-  golem: { boss: '拼骨巨像', name: '巨像的力量', text: '全隊邊打邊走不會變慢', ramp: 'soil' },
+  golem: { boss: '拼骨巨像', name: '巨像的力量', text: '全隊邊打邊走不會變慢', ramp: 'soul' },
   king: { boss: '墓王', name: '墓王的力量', text: '全隊換色不用停', ramp: 'soul' },
 };
 const POWER_IDS = Object.keys(POWERS), POWER_NEED = [1, 4, 10], POWER_SEC = [5, 6, 8];   // 打倒幾次到第 1、2、3 級；各幾秒
 const powerLv = n => POWER_NEED.filter(x => n >= x).length;
 const powerWin = grade => (grade >= 3 ? 2 : 1);   // 難度 3 以上打倒一次算兩次
-const HUT_POWER = [['mother', -113], ['queen', -81], ['golem', -145], ['worm', 81], ['king', 113]];   // 小屋牆上擺哪（格；原點＝大門正中間）
+const HUT_POWER = [['mother', -113, -76], ['queen', -81, -76], ['worm', 81, -76], ['golem', 113, -76], ['king', -97, -34]];   // 小屋牆上擺哪（格；原點＝大門正中間的牆腳）：第 1 層左上、第 2 層右上、第 3 層下面一左一右（[97, -34] 留給第 3 層第二隻王）
 const powOf = p => (p && metaOf(p.slot).pow) || '';
 const powOn = k => !!W.pow && W.pow.t > 0 && W.pow.k === k;
 // 現在能不能按：帶著、站著、這層還沒用過、這間正在打

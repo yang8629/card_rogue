@@ -39,7 +39,7 @@ const PFX_KIND = {
   charge: { fx: 'arcane/spell-charge', pal: 'danger', layer: 'act', actor: 1, keep: 1, hand: [18, -22] },
 };
 // 一直掛著的狀態：哪個欄位有值就掛（怪、王都看快照有的欄位）
-const PFX_KEEP = { shock: e => e.shock > 0, poison: e => e.poison > 0, charge: e => e === W.boss && e.kind !== 'king' && !isQueen(e) && !!e.m && (e.kind === 'mother' ? motherCharge(e.m) : e.m.st === 'wind' && e.m.id !== 'slam') };   // 巨蟲甩尾用身體、墓王看刀的姿勢，不集氣
+const PFX_KEEP = { shock: e => e.shock > 0, poison: e => e.poison > 0, charge: e => e === W.boss && e.kind !== 'king' && !isQueen(e) && !isGolem(e) && !!e.m && (e.kind === 'mother' ? motherCharge(e.m) : e.m.st === 'wind' && e.m.id !== 'slam') };   // 巨蟲甩尾用身體、墓王看刀的姿勢，不集氣
 // 蟲母的集氣球只給用嘴巴的招：吐酸（三波吐完為止）、長噴、酸雨。前腳打的看舉手，身體撞的看壓低刨土，生蟲看抬頭
 const motherCharge = m => (m.id === 'spit' && m.st === 'fire' && m.t < 1.14) || (m.id === 'jet' && m.st === 'wind') || (m.id === 'rain' && m.t < 0.35);
 
@@ -126,9 +126,9 @@ const PFX = {
   },
   // 外形：那種怪站著那張圖（腳底在 0,0），每種做一次；蟲母倒下、爬起來時每一格各一張，不然身上會閃一隻站著的
   actorOf(e) {
-    const boss = e === W.boss, dn = boss ? BossDaze.fallT(e) : -1, king = boss && e.kind === 'king', act = king ? (dn >= 0 ? 'daze' : 'idle') : dn >= 0 ? (isQueen(e) ? queenDown(dn) : broodDown(dn)) : 'idle/0', key = boss ? `B${e.kind}|${e.r}|${e.phase || 1}|${act}` : `${e.type}|${e.r}`;
+    const boss = e === W.boss, dn = boss ? BossDaze.fallT(e) : -1, king = boss && e.kind === 'king', act = king ? (dn >= 0 ? 'daze' : 'idle') : boss && isGolem(e) ? (dn < 0 ? 'rest' : dn > 0.3 && e.stun > 0.42 ? 'heap' : 'reel') : dn >= 0 ? (isQueen(e) ? queenDown(dn) : broodDown(dn)) : 'idle/0', key = boss ? `B${e.kind}|${e.r}|${e.phase || 1}|${act}` : `${e.type}|${e.r}`;
     let A = this.actors.get(key); if (A) return boss && UniteFx.cracked(e) ? A.bare : A;
-    const s = king ? kingSprite(act, e.phase || 1, false, 0) : boss ? (isQueen(e) ? queenSprite : bossSprite)(e.r, e.phase || 1, false, act, isQueen(e) && dn >= 0) : monSprite(e.type, e.r, MON_STAND), w = s.cv.width, h = s.cv.height;
+    const s = king ? kingSprite(act, e.phase || 1, false, 0)  : boss && isGolem(e) ? golemSprite(e.phase || 1, false, act) : boss ? (isQueen(e) ? queenSprite : bossSprite)(e.r, e.phase || 1, false, act, isQueen(e) && dn >= 0) : monSprite(e.type, e.r, MON_STAND), w = s.cv.width, h = s.cv.height;
     const px = new Uint32Array(s.cv.getContext('2d').getImageData(0, 0, w, h).data.buffer), data = new Uint8Array(w * h);
     for (let i = 0; i < w * h; i++) if (px[i] >>> 24) { data[i] = 1; px[i] |= 0xff000000; } else px[i] = 0;
     A = { mask: { w, h, data }, pixels: px, x: -s.ax, y: -s.ay, w, h, k: 2, head: [0, -s.ay], chest: [0, Math.round(-s.ay * 0.6)] };

@@ -177,17 +177,17 @@ const HutArt = {
     const S = this.S = this.now(), o = roomOrg(Run.rooms[0]), P = CFG.VIEW.worldPx, G = this.floor[S.st] || (this.floor[S.st] = hutFloor(S.st)), q = this.P(-this.W2, -this.H0), sm = ctx.imageSmoothingEnabled, near = HutUI.near;
     ctx.save(); ctx.translate(-o.x, -o.y); ctx.imageSmoothingEnabled = false; ctx.drawImage(G, q.x, q.y, G.width / P, G.height / (P * CFG.VIEW.tilt)); ctx.imageSmoothingEnabled = sm;
     const put = (k, X, Y, ext) => this.put(ctx, hutSpr(k, S, ext), X, Y), [hx] = hutCell('hp'), [bx] = hutCell('book'), rx = HUT.shelf.cx, [w, h] = this.FIRE[S.fire];
-    put('books', bx, 0); put('relics', rx, 0, 160); put('hearth', hx, 0, 130); put('gate', 0, 0, 110); for (const x of [-97, 97]) put('torch', x, -40);
-    for (const [k, X] of HUT_POWER) this.put(ctx, powerTrophy(k, powerLv(S.power.beat[k] || 0), !S.power.beat[k] ? 0 : S.power.pick === k ? 2 : 1), X, -72);   // 自己打倒過的王掛牆上（trophy_art.js），沒打過的只剩黑影；帶著的改掛大門上
+    put('books', bx, 0); put('relics', rx, 0, 160); put('hearth', hx, 0, 130); put('gate', 0, 0, 110); for (const x of [-57, 57]) put('torch', x, -34);
+    for (const [k, X, Y] of HUT_POWER) this.put(ctx, powerTrophy(k, powerLv(S.power.beat[k] || 0), !S.power.beat[k] ? 0 : S.power.pick === k ? 2 : 1), X, Y);   // 自己打倒過的王掛牆上（trophy_art.js），沒打過的只剩黑影；帶著的改掛大門上
     if (S.power.pick) this.put(ctx, powerTrophy(S.power.pick, powerLv(S.power.beat[S.power.pick]), 1, 1), 0, -88);
     if (S.st > 1) put('banner', 386, -22);
     this.hatch(ctx, S);
     const hot = this.back ? Math.round(6 * Math.max(0, Math.sin(Math.PI * clamp((this.back.t - 0.8) / 1.2, 0, 1)))) : 0;   // 魂飄進來：火竄一下
-    this.put(ctx, flameSprite(w, h + hot, animF(8, 8), FLAME.warm, 'warm'), hx, -3); for (const X of [-97, 97]) this.put(ctx, flameSprite(4, 12, animF(8, 8, X), FLAME.warm, 'warm'), X, -68);
+    this.put(ctx, flameSprite(w, h + hot, animF(8, 8), FLAME.warm, 'warm'), hx, -3); for (const X of [-57, 57]) this.put(ctx, flameSprite(4, 12, animF(8, 8, X), FLAME.warm, 'warm'), X, -62);
     const cell = (i, c) => { const v = this.P(rx - HUT.shelf.n * 13 + (i % HUT.shelf.n) * 26, 0), y = v.y - (100 - Math.floor(i / HUT.shelf.n) * 29) / (P * CFG.VIEW.tilt), p = 2 / P; ctx.save(); upright(ctx, v.x, y); ctx.fillStyle = c; ctx.fillRect(v.x, y, 26 / P, p); ctx.fillRect(v.x, y + 23 / P, 26 / P, p); ctx.fillRect(v.x, y, p, 25 / P); ctx.fillRect(v.x + 24 / P, y, p, 25 / P); ctx.restore(); };
     if (this.back && this.back.t < 4 && this.back.t * 4 % 2 < 1.3) for (const id of this.back.relics) cell(RELIC_IDS.indexOf(id), '#ff8a3d');   // 這局新解鎖的
     if (near && near.k === 'relic') cell(RELIC_IDS.indexOf(near.id), '#ffd84d');
-    if (near && near.k === 'power') { const v = this.P(HUT_POWER.find(q => q[0] === near.id)[1], -72), p = 2 / P; ctx.save(); upright(ctx, v.x, v.y); ctx.fillStyle = '#ffd84d'; const x = v.x - 18 / P, y = v.y - 38 / P, w = 36 / P, h = 38 / P; ctx.fillRect(x, y, w, p); ctx.fillRect(x, y + h - p, w, p); ctx.fillRect(x, y, p, h); ctx.fillRect(x + w - p, y, p, h); ctx.restore(); }
+    if (near && near.k === 'power') { const v = this.P(...HUT_POWER.find(q => q[0] === near.id).slice(1)), p = 2 / P; ctx.save(); upright(ctx, v.x, v.y); ctx.fillStyle = '#ffd84d'; const x = v.x - 18 / P, y = v.y - 38 / P, w = 36 / P, h = 38 / P; ctx.fillRect(x, y, w, p); ctx.fillRect(x, y + h - p, w, p); ctx.fillRect(x, y, p, h); ctx.fillRect(x + w - p, y, p, h); ctx.restore(); }
     this.glow(ctx, S); ctx.restore();
   },
   // 站著的東西
@@ -219,7 +219,7 @@ const HutArt = {
   glow(ctx, S) {
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; const fl = 0.03 * Math.sin(W.t * 7), [hx] = hutCell('hp');
     const gl = (X, Y, c, r, a) => { const v = this.P(X, Y), z = ctx.createRadialGradient(v.x, v.y, 0, v.x, v.y, r * 2), k = n => c + Math.round(255 * n).toString(16).padStart(2, '0'); z.addColorStop(0, k(a)); z.addColorStop(0.4, k(a * 0.4)); z.addColorStop(1, k(0)); ctx.fillStyle = z; ctx.fillRect(v.x - r * 2, v.y - r * 2, r * 4, r * 4); };
-    gl(hx, 0, '#f08a34', [90, 130, 170, 220][S.fire], 0.2 + fl + S.fire * 0.03); for (const X of [-97, 97]) gl(X, -66, '#f08a34', 70, 0.22 + fl); if (S.grade) gl(0, -34, '#d0342c', 60 + S.grade * 14, 0.1 + S.grade * 0.05); if (S.st > 1) gl(0, 120, '#a86a34', 420, 0.06);
+    gl(hx, 0, '#f08a34', [90, 130, 170, 220][S.fire], 0.2 + fl + S.fire * 0.03); for (const X of [-57, 57]) gl(X, -60, '#f08a34', 70, 0.22 + fl); if (S.grade) gl(0, -34, '#d0342c', 60 + S.grade * 14, 0.1 + S.grade * 0.05); if (S.st > 1) gl(0, 120, '#a86a34', 420, 0.06);
     for (const d of hutDecor()) { const [X, Y] = hutXY(d.x, d.y); if (d.k === 'lamp') gl(X + 10, Y - 40, WARM, 90, 0.22); if (d.k === 'stand') gl(X, Y - 40, WARM, 44, 0.13); }
     ctx.restore();
   },

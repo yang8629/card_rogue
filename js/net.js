@@ -136,7 +136,7 @@ function packSnap(fx) {
     e: W.enemies.map(packEnemy),
     dm: W.dummies.map(d => packEnemy(d).concat([d.room, r2(d.hitT), d.hitDir, d.dps, d.hx, d.hy])),   // 練習木樁：在哪間、上次被打（晃）、每人的每秒傷害
     b: b ? packEnemy(b).concat([b.phase, b.m ? b.m.id : '', b.m ? b.m.st : '', b.m ? r2(b.m.t) : 0, b.m && b.m.a != null ? r2(b.m.a) : null, b.kind, b.under ? 1 : 0, r2(b.cd || 0), b.m && b.m.as ? b.m.as.map(r2) : 0, Math.round(b.dz), b.dzMax]) : null,
-    eb: W.eb.map(e => (e.by === 'spike' ? [r1(e.x), r1(e.y), r1(e.vx), r1(e.vy), e.r, 1] : [r1(e.x), r1(e.y), r1(e.vx), r1(e.vy), e.r])),
+    eb: W.eb.map(e => (e.by === 'spike' || e.by === 'golem' ? [r1(e.x), r1(e.y), r1(e.vx), r1(e.vy), e.r, e.by === 'golem' ? 2 : 1] : [r1(e.x), r1(e.y), r1(e.vx), r1(e.vy), e.r])),
     ob: W.orbs.map(o => [o.id, r1(o.x), r1(o.y), o.rm, r2(o.t)]),   // 隊友要畫、要判斷能不能祈禱
     sn: W.stones.map(s => [s.id, r1(s.x), r1(s.y), s.rm, s.r, r2(s.t), s.life]),   // 隊友自己電腦算走路要被擋
     zn: W.zones.map(z => [z.id, r1(z.x), r1(z.y), z.r, r2(z.t), z.life]),   // 聖域：隊友要畫
@@ -181,7 +181,7 @@ function applySnap(s) {
     b.kind = s.b[o + 5]; b.under = !!s.b[o + 6]; b.cd = s.b[o + 7]; b.dz = s.b[o + 9]; b.dzMax = s.b[o + 10]; b.r = BOSSES[b.kind].r;
     b.hands = unpackHands(s.hd); W.boss = b;
   } else W.boss = null;
-  W.eb = s.eb.map(a => ({ x: a[0], y: a[1], vx: a[2], vy: a[3], r: a[4], by: a[5] ? 'spike' : '' }));
+  W.eb = s.eb.map(a => ({ x: a[0], y: a[1], vx: a[2], vy: a[3], r: a[4], by: ['', 'spike', 'golem'][a[5] || 0] }));
   W.orbs = (s.ob || []).map(a => ({ id: a[0], x: a[1], y: a[2], rm: a[3], t: a[4] }));
   W.stones = (s.sn || []).map(a => ({ id: a[0], x: a[1], y: a[2], rm: a[3], r: a[4], t: a[5], life: a[6] }));
   W.zones = (s.zn || []).map(a => ({ id: a[0], x: a[1], y: a[2], r: a[3], t: a[4], life: a[5] }));

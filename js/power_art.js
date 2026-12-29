@@ -8,7 +8,7 @@ const POWER_PX = {
   mother: [{ b: '#7a5a34', h: '#a47e4a', d: '#4a3520', k: '#0a0705', e: '#d0ff7a', w: '#d8c9ad' }, ['................', '.....hhhhhb.....', '...hhbbbbbbbd...', '..hhbbbbbbbbbd..', '..hbbkebbkebbd..', '.hbkebbbbbbkebd.', '.hbkkbbbbbbkkbd.', '.hbbbbbbbbbbbbd.', '.hbbbbbbbbbbbdd.', '..hbbbbbbbbbbd..', '..dbbbbbbbbbdd..', '...ddbbbbbddd...', '...ww.dddd.ww...', '...www....www...', '....ww....ww....', '................']],
   queen: [{ b: '#565c78', h: '#8a90a8', d: '#343950', w: '#cfc3a6', k: '#1a1826', l: '#444a62' }, ['.w............w.', '..l..hhhhhb..l..', '..l.hbbbbbbd.l..', '...lbwwwwwwbl...', '...hwwwwwwwwd...', '..hbwkkwwkkwbd..', '..hbwkkwwkkwbd..', '..hbwwwkkwwwbd..', '..hbbwwwwwwbbd..', '..hbbwkwkwkbdd..', '...hbwkwkwkbd...', '...lbbbbbbbdl...', '..l.dbbbbbdd.l..', '.l...dddddd...l.', '.w............w.', '................']],
   worm: [{ b: '#7a4a4a', h: '#a86a62', d: '#523032', k: '#1a0a0c', w: '#e0d2b6' }, ['................', '.....hhhhbb.....', '...hhbbbbbbbd...', '..hbbwbbbwbbbd..', '..hbwwkkkwwbbd..', '.hbbkkkkkkkkbbd.', '.hwwkkkkkkkkwwd.', '.hbkkkkkkkkkkbd.', '.hbkkkkkkkkkkbd.', '.hwwkkkkkkkkwwd.', '.hbbkkkkkkkkbbd.', '..hbwwkkkwwbbd..', '..hbbwbbbwbbdd..', '...dbbbbbbbdd...', '.....dddddd.....', '................']],
-  golem: [{ b: '#a89878', h: '#d8c8a4', d: '#5a4c3a', k: '#2a2018' }, ['................', '...hh.hh.hh.....', '...hb.hb.hb.....', '...hb.hb.hb.hh..', '...hb.hb.hb.hb..', '...hb.hb.hb.hb..', '...hbbbbbbbbbb..', '.h.hbbbbbbbbbb..', '.hbhbbkbbkbbbb..', '..hbbbbbbbbbbd..', '...hbbkbbkbbbd..', '....hbbbbbbbd...', '....hbbbbbbdd...', '.....ddddddd....', '................', '................']],   // 先代替
+  golem: [{ b: '#b3ac9c', h: '#e2dccb', d: '#7a7164', r: '#6a3a30', k: '#2a2018' }, ['................', '......h..h......', '...h..b..b..h...', '...b..h..h..b...', '...h..b..b..h...', '...bb.h..h.bb...', '....h.b..b.h....', '.h..bbhbbhbb....', '.bb..hbbbbbd..h.', '..hb.hbkkbbd.hb.', '...bbhbbbbbdbb..', '....bhbbbbbdb...', '.....dbbbbd.....', '......rrrr......', '......hd.hd.....', '......bd.bd.....']],
   king: [{ b: '#94702f', h: '#d0a650', d: '#5e4520', s: '#4fa3ff' }, ['................', '.......h........', '.......h........', '.h....hbb....h..', '.h....hbb....h..', '.hb.h.hbb.h.hb..', '.hb.hbhbbhb.hb..', '.hbbhbhbbhbbbb..', '.hbbbbhbbbbbbb..', '.hhhhhhhhhhhhh..', '.bbsbbbsbbbsbb..', '.bbsbbbsbbbsbb..', '.bbbbbbbbbbbbb..', '.ddddddddddddd..', '................', '................']],
 };
 const powerIcon = (k, grey) => { const id = k + (grey ? '|g' : ''), C = powerIcon.C || (powerIcon.C = {}); if (C[id]) return C[id]; const [pal, L] = POWER_PX[k], cv = newCv(16, 16), g = cv.getContext('2d'), on = (x, y) => L[y] && L[y][x] && L[y][x] !== '.';
@@ -17,8 +17,8 @@ const powerIcon = (k, grey) => { const id = k + (grey ? '|g' : ''), C = powerIco
 const drawPowerIcon = (ctx, k, x, y, s, grey) => { const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.drawImage(powerIcon(k, grey), x, y, s, s); ctx.imageSmoothingEnabled = sm; };
 
 const PowerFx = {
-  casts: [], hits: {}, trails: [], word: null, pos: {},
-  reset() { this.casts = []; this.hits = {}; this.trails = []; this.word = null; this.pos = {}; },
+  casts: [], hits: {}, trails: [], word: null, pos: {}, lag: {},
+  reset() { this.casts = []; this.hits = {}; this.trails = []; this.word = null; this.pos = {}; this.lag = {}; },
   // 最後 1.5 秒一閃一閃＝快沒了
   on(k) { const P = W.pow; if (!P || P.t <= 0 || (k && P.k !== k)) return 0; return P.t < 1.5 && P.t * 5 % 1 < 0.42 ? 0.25 : 1; },
   // 力量飄到這個人身上了沒（按的人馬上有，隊友晚 0.35 秒）
@@ -42,6 +42,7 @@ const PowerFx = {
     const P = CFG.VIEW.worldPx, up = (x, y, f) => { ctx.save(); upright(ctx, x, y); f(); ctx.restore(); ctx.globalAlpha = 1; };
     for (const q of this.trails) stand.push([q.y - 2, () => up(q.x, q.y, () => { const h = q.t < 0.08 ? q.t / 0.08 : 1 - Math.max(0, q.t - 0.2) / 0.35; blit(ctx, mudSpr(q.n % 3, Math.max(1, Math.ceil(h * 4))), q.x, q.y); })]);
     const k = W.pow && W.pow.t > 0 ? W.pow.k : '', a = this.on(); if (!k) return;
+    if (k === 'golem') return void golemHands(ctx, stand, a);
     if (k === 'queen') { for (const e of W.enemies.concat(W.boss && W.boss.hp > 0 ? [W.boss] : [])) if (!(e.spawnT > 0) && !e.dead) stand.push([viewPos(e).y + 0.6, () => silkOn(ctx, e, a)]); return; }
     for (const p of W.players) {
       if (p.down || p.gone || !this.got(p)) continue; const e = this.at(p);
@@ -100,4 +101,13 @@ function silkOn(ctx, e, a) {
   const v = viewPos(e), big = e === W.boss, r = Math.max(16, e.r), n = big ? 9 : 4; ctx.save(); ctx.globalAlpha = a;
   for (let i = 0; i < n; i++) { const an = big ? -0.15 + i / (n - 1) * (Math.PI + 0.3) : 0.2 + i / (n - 1) * (Math.PI - 0.4), c = Math.cos(an), s = Math.sin(an); QueenFx.thread(ctx, { x: v.x + c * r * 0.72, y: v.y + s * r * 0.3, h: (big ? 26 : 11) + (i % 2) * 6 }, { x: v.x + c * (r + (big ? 22 : 12)), y: v.y + s * (r * 0.55 + (big ? 16 : 9)) + 2, h: 0 }, { sag: big ? 4 : 2 }); }
   ctx.restore();
+}
+// 巨像：身體兩邊各飄一隻小骨手（TINY_HAND：張開、握），走路時慢半拍跟上；走動時腳後面一小排骨灰
+const TINY_HAND = [['....hd.hd....', '....bd.bd....', '...rrrrrr....', '...hbbbbbd...', '..hbbbbbbbd..', '.hhbbbbbbbd..', 'hb.bbbbbbbd..', 'b..hd.hd.hd..', 'hd.bd.bd.bd..', '...hd.hd.hd..', '...bd.bd.bd..', '....h..h..h..'], ['....hd.hd....', '....bd.bd....', '...rrrrrr....', '...hbbbbbd...', '..hbbbbbbbd..', '..bbbbbbbbd..', '.hhd.hd.hdd..', '.bbd.bd.bdd..', '..hhhdhhdhd..', '..bbd.bd.bd..']];
+const tinyHand = (f, s) => spriteOf(`pwgh|${f ? 1 : 0}|${s}`, 20, g => { const { R } = obsPen(g, FLOOR_LOOK[0]), C = { b: '#b3ac9c', h: '#efe8d8', d: '#7a7164', r: '#8a4a3c' }; TINY_HAND[f ? 1 : 0].forEach((L, y) => [...L].forEach((c, x) => { if (C[c]) R(s > 0 ? 5 - x : x - 6, y - 11, 1, 1, C[c]); })); });
+function golemHands(ctx, stand, a) {
+  const P = CFG.VIEW.worldPx, F = PowerFx;
+  for (const p of W.players) { if (p.down || p.gone || !F.got(p)) continue; const e = F.at(p), L = F.lag[p.slot] || (F.lag[p.slot] = { x: e.x, y: e.y, t: W.t }), dt = clamp(W.t - L.t, 0, 0.1); L.t = W.t; const k = 1 - Math.exp(-dt * 14); L.x += (e.x - L.x) * k; L.y += (e.y - L.y) * k; if (Math.hypot(e.x - L.x, e.y - L.y) > 60) { L.x = e.x; L.y = e.y; }
+    const mv = Math.hypot(e.x - L.x, e.y - L.y) > 3, act = p.lcd > 0 && mv; for (const s of [-1, 1]) { const x = L.x + s * 27 / P, y = L.y; stand.push([e.y + 0.8, () => { ctx.save(); upright(ctx, x, y); ctx.globalAlpha = a; blit(ctx, tinyHand(act && Math.floor(W.t * 8 + (s > 0 ? 1 : 0)) % 2, s), x, y - (18 + Math.round(2 * Math.sin(W.t * 4 + s))) / P); ctx.restore(); }]); }
+    if (mv) for (let i = 0; i < 5; i++) { const u = mod(W.t * 3 + i / 5, 1), dx = L.x - e.x, dy = L.y - e.y, l = Math.hypot(dx, dy) || 1, x = e.x + dx / l * (8 + u * 30) + (i % 2 ? 6 : -6) * dy / l, y = e.y + dy / l * (8 + u * 30) + (i % 2 ? -6 : 6) * dx / l; stand.push([e.y - 1, () => { ctx.save(); upright(ctx, x, y); ctx.globalAlpha = a * (1 - u); ctx.fillStyle = i % 2 ? '#c4bdac' : '#8b8475'; ctx.fillRect(Math.round(x * P) / P, Math.round(y * P - 2 - u * 3) / P, (4 - u * 2) / P, 2 / P); ctx.restore(); }]); } }
 }

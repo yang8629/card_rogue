@@ -66,7 +66,7 @@ function slapStep(b, m, t, dt, V, mv, stick, hit = 'big') {
   if (m.st === 'aim') {
     for (const q of m.L) { const p = aimAt(q, t), c = p ? handSpot(p.x, p.y) : { x: q.tx, y: q.ty }, k = Math.min(1, dt * 9), h = b.hands[q.h]; q.tx = h.x = lerp(q.tx, c.x, k); q.ty = h.y = lerp(q.ty, c.y, k); }
     if (m.t < V.follow) return false;
-    for (const q of m.L) { Object.assign(q, handSpot(q.tx, q.ty)); q.tx = Math.round(q.x); q.ty = Math.round(q.y); Object.assign(b.hands[q.h], { x: q.tx, y: q.ty }); W.tele.push({ id: nid(), x: q.tx, y: q.ty, r: V.r, t: 0, dur: V.hold, dmg: bossHit(hit), kb: 420, by: 'golem', mv }); }
+    for (const q of m.L) { Object.assign(q, handSpot(q.tx, q.ty)); q.tx = Math.round(q.x); q.ty = Math.round(q.y); Object.assign(b.hands[q.h], { x: q.tx, y: q.ty }); W.tele.push({ id: nid(), x: q.tx, y: q.ty, r: V.r, t: 0, dur: V.hold, dmg: bossHit(hit), kb: 420, by: 'golem', mv, look: 'gslap' }); }
     m.st = 'fall'; m.t = 0; return false;
   }
   if (m.t < V.hold - 1e-6) return false;
@@ -154,7 +154,7 @@ BOSSES.golem = {
         if (m.t < this.wind) return false;
         b.hitBy = 'hammer'; strike(b, golemHammer(m), 420); b.hitBy = ''; emitFx({ k: 'handslam', x: Math.round(m.x), y: Math.round(m.y), big: 1 });
         const L = fighters().map(p => clampTo(fightRoom(), p.x, p.y, 40)), S = shuffle(roomSpots(fightRoom())), n = L.length + this.extra; for (const s of S) if (L.length < n && L.every(q => dist(q, s) >= this.rock)) L.push(s);
-        for (const q of L) W.tele.push({ id: nid(), x: q.x, y: q.y, r: this.rock, t: 0, dur: this.fall, dmg: bossHit('shot'), by: 'golem', mv: 'hammer' });
+        for (const q of L) W.tele.push({ id: nid(), x: q.x, y: q.y, r: this.rock, t: 0, dur: this.fall, dmg: bossHit('shot'), by: 'golem', mv: 'hammer', look: 'grock' });
         for (const h of b.hands) { Object.assign(h, handSpot(h.x, h.y)); handSt(h, 'stuck'); } m.st = 'rec'; m.t = 0; return false;
       },
     },

@@ -177,3 +177,29 @@ const DEN = {
     live(ctx, P, t) { for (const [i, l] of this.spots(P).entries()) { const f = (n) => flameSprite(3, 8, (Math.floor(t * 8) + i * 3 + n) % 8, FLAME.warm, 'warm'); glow(ctx, l.x, l.y - 34, WARM, 40, 0.2 + 0.03 * Math.sin(t * 6 + i)); for (const [n, [x, y]] of [[-12, -31], [12, -31], [0, -40]].entries()) { const s = f(n * 2); ctx.imageSmoothingEnabled = false; ctx.drawImage(s.cv, l.x + x - s.ax, l.y + y - s.ay); } } },
   },
 };
+// ================= 拼骨巨像：骨頭從走道零散幾根，越裡面堆越高，北牆一整面砌滿骷髏和骨頭
+//   佈置的骨頭都比牠暗一階、偏褐，不發光；牠是灰白的，站在前面分得開
+const GDEN = { a: '#70675a', b: '#574e43', c: '#443c33' };
+DEN.golem = {
+  // 靠牆的骨頭堆：v 0 幾根、1 小堆、2 中堆、3 高堆（上面插長骨頭）
+  pile: v => denSpr('gpile' + v, 56, 74, q => { const [w, h] = [[13, 4], [21, 12], [30, 23], [37, 36]][v], A = tone(GDEN.a), B = tone(GDEN.b); if (v > 1) for (let i = 0; i < v * 2; i++) { const u = (i + 0.5) / (v * 2) * 2 - 1, l = (v > 2 ? 24 : 13) * (0.6 + 0.5 * hash2(i, v, 1)); boneSeg(q, [u * w * 0.55, -h * 0.6], [u * w * 0.8 + 4 * u, -h * 0.75 - l], 2.3, i % 2 ? A : B); } golemHeap(q, w, h, null, A, B, 11 + v, 0); }),
+  // 骷髏牆：一排骷髏、一排骨頭的斷面，一層一層砌；上緣參差
+  wall: (w, h, sd) => denSpr(`gwall${w}|${h}|${sd}`, w / 2 + 14, h + 30, q => { const A = tone(GDEN.a), B = tone(GDEN.b), C = tone(GDEN.c), top = x => h * (0.8 + 0.2 * Math.sin(x * 0.09 + sd) + 0.12 * hash2(Math.floor(x / 9), sd, 2)) ; q.shape(-w / 2, -h * 1.2, w / 2, 3, (X, Y) => (Math.abs(X) < w / 2 && -Y < top(X) ? C[rough(X, Y, 2) > 0.1 ? 1 : 0] : 0), 0);
+    for (let y = -h * 1.1, r = 0; y < 0; r++) { const sk = r % 3 === 1, st = sk ? 11 : 6; for (let x = -w / 2 + 5 + (r % 2) * st / 2; x < w / 2 - 3; x += st) { if (-y > top(x) - 3) continue; const D = hash2(Math.floor(x), r, sd) < 0.5 ? A : B; if (sk) boneSkull(q, x, y, 5.4, D, { nojaw: 1 }); else { q.ell(x - 1.3, y, 2.4, 2.2, D, { n: 0.2 }); q.ell(x + 1.6, y + 0.4, 2, 2, D, { n: 0.2, sep: 0 }); q.px(Math.round(x), Math.round(y) - 1, 1, 2, '#221a14'); } } y += sk ? 7.5 : 5; } }),
+  // 最裡面：一個拱形的龕，像牠爬出來的地方；兩隻大骨手撐在兩邊
+  niche: () => denSpr('gniche', 120, 128, q => { const A = tone('#7d7465'), B = tone(GDEN.b), hole = cHex('#0b0706'); q.shape(-60, -94, 60, 4, (X, Y) => { const d = Math.hypot(X / 50, Math.min(0, Y + 42) / 44); return d < 1 && Math.abs(X) < 50 ? (d > 0.9 || Math.abs(X) > 45 ? cHex('#1c1410') : hole) : 0; }, 0);
+    for (let i = 0; i <= 14; i++) { const a = Math.PI * (1 + i / 14), x = Math.cos(a) * 55, y = -42 + Math.sin(a) * 47; if (i % 2) boneSkull(q, x, y, 7.5, A, { nojaw: 1 }); else boneSeg(q, [Math.cos(a) * 48, -42 + Math.sin(a) * 42], [Math.cos(a) * 64, -42 + Math.sin(a) * 54], 3, B); } for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { if (i % 2) boneSkull(q, s * 55, -8 - i * 12, 7, B, { nojaw: 1 }); else boneSeg(q, [s * 47, -8 - i * 12], [s * 64, -9 - i * 12], 3, A); }
+    for (const s of [-1, 1]) boneSeg(q, [s * 30, -2], [s * 12, 5], 2.5, B); }),
+  bones(p, x, y, h, n) { for (let i = 0; i < n; i++) p.bone(x + (h(30 + i) - 0.5) * 22, y + (h(40 + i) - 0.5) * 12, k => h(k + i * 3)); },
+  paint(p, P) {
+    DenArt.litter(p, P, (x, y, st, h) => { if (st > 1 && h(4) < 0.3) p.put(this.pile(0), x, y, h(5) < 0.5); else p.bone(x, y, h); });
+    DenArt.rest(P, 40, k => 0.55 + k, (q, dx, dy) => { const x = q.x + dx * 13, y = q.y + (dy ? -4 : 5); if (q.h(4) < 0.35 + q.k) p.put(this.pile(q.k > 0.19 && q.h(5) < 0.4 ? 1 : 0), x, y, q.h(7) < 0.5); else this.bones(p, x, y, q.h, 2); });
+    // 北牆：一段一段骷髏牆，越靠中間越高
+    const L = [...P.N0].sort((a, b) => a.y - b.y || a.x - b.x); DenArt.each(L.filter(q => !q.cor && q.y < P.foot + 30 && Math.abs(q.x - P.X) < 545), 58, () => 1, q => { if (Math.abs(q.x - P.cx) < 40) return; const h = Math.round((12 + 60 * q.k ** 1.25) / 6) * 6; p.put(this.wall(74, h, Math.floor(q.h(3) * 4)), q.x, q.y + 2, q.h(8) < 0.5); });
+    for (const s of [-1, 1]) for (const [x, h] of [[196, 58], [140, 70], [92, 78]]) p.put(this.wall(74, h, x % 5), P.cx + s * x, P.foot + 3, s < 0); p.put(this.niche(), P.cx, P.foot + 5);
+    DenArt.each(P.N.filter(q => Math.abs(q.x - P.cx) > 74), 34, k => 0.3 + k, q => p.put(this.pile(q.k < 0.5 ? 1 : q.k < 0.75 ? 2 : 3), q.x, q.y + 9 + 4 * q.h(6), q.h(7) < 0.5));
+    DenArt.sides(P, [96, 58, 42, 32], 3, (q, st, s) => { const x = q.x - s * [13, 19, 27, 33][st], y = q.y + 7; if (denOpen(x, y)) p.put(this.pile(st === 0 ? 0 : st === 1 ? (q.h(6) < 0.6 ? 1 : 0) : st === 2 ? (q.h(6) < 0.6 ? 2 : 1) : q.h(6) < 0.65 ? 3 : 2), x, y, q.h(7) < 0.5); });
+  },
+  // 牆上幾顆骷髏的眼窩一明一暗、偶爾掉一點骨灰
+  live(ctx, P, t) { for (let i = 0; i < 6; i++) { const x = P.cx + [-168, -112, -78, 84, 128, 180][i], u = mod(t * 0.25 + i * 0.37, 1); if (u < 0.3) { ctx.fillStyle = '#7d7465'; ctx.fillRect(Math.round(x + Math.sin(i * 9) * 8), Math.round(P.foot - 60 + 62 * (u / 0.3) ** 2), 1, 2); } } },
+};
