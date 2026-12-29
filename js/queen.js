@@ -35,12 +35,12 @@ BOSSES.queen = {
     },
     // 前腳連刺：左、右各偏 side，再中間；每下隔 gap 秒
     stab: {
-      from: 1, w: 3, near: 240, gap: 0.45, lock: 0.25, side: 24 * Math.PI / 180, len: 170, wide: 50, rec: 0.6, dmg: ['shot', 'shot', 'big'],
+      from: 1, w: 3, near: 240, wind: 0.45, gap: 0.35, at: n => (n ? BOSSES.queen.moves.stab.gap : BOSSES.queen.moves.stab.wind), lock: 0.25, side: 24 * Math.PI / 180, len: 170, wide: 50, rec: 0.6, dmg: ['shot', 'shot', 'big'],
       start(b, t) { return { st: 'wind', t: 0, n: 0, a: angTo(b, t) }; },
       update(b, m, t) {
         if (m.st === 'rec') return m.t >= this.rec;
         if (m.n === 0 && m.t < this.lock && t) m.a = b.a = angTo(b, t);
-        if (m.t < this.gap) return false;
+        if (m.t < this.at(m.n)) return false;
         const s = stabShape(b, m); b.hitBy = 'stab'; strike(b, [s]); b.hitBy = ''; emitFx({ k: 'qstab', x: Math.round(b.x), y: Math.round(b.y), a: +s.a.toFixed(2), n: m.n, len: s.len });
         m.st = ['s0', 's1', 'rec'][m.n]; m.t = 0; m.n++; return false;
       },
@@ -117,7 +117,7 @@ function webTear(p, m) {
 // 線的轉折點：牠 → 每一張網（隊友那邊照快照的網算；gone＝剛被拿掉的那張）
 const linePts = (b, m, gone) => [b, ...(m.line || []).map(id => (gone && gone.id === id ? gone : W.webs.find(w => w.id === id))).filter(Boolean)];
 const lineShapes = (b, m) => { const V = BOSSES.queen.moves.line, P = linePts(b, m), left = Math.max(0, V.pull + V.wait - m.t); return P.slice(1).map((q, i) => ({ k: 'l', x: P[i].x, y: P[i].y, x1: q.x, y1: q.y, a: angTo(P[i], q), len: dist(P[i], q), w: V.wide, left, dur: V.wait, dmg: bossHit('big') })); };
-const stabShape = (b, m) => { const V = BOSSES.queen.moves.stab, n = m.n || 0; return { k: 'l', x: b.x, y: b.y, a: m.a + [-V.side, V.side, 0][n], len: V.len + b.r, w: V.wide, left: V.gap - m.t, dur: V.gap, dmg: bossHit(V.dmg[n]), soft: !n && m.t < V.lock }; };
+const stabShape = (b, m) => { const V = BOSSES.queen.moves.stab, n = m.n || 0; return { k: 'l', x: b.x, y: b.y, a: m.a + [-V.side, V.side, 0][n], len: V.len + b.r, w: V.wide, left: V.at(n) - m.t, dur: V.at(n), dmg: bossHit(V.dmg[n]), soft: !n && m.t < V.lock }; };
 
 BOSS_WARN.queen = (b, m) => {
   const V = BOSSES.queen.moves;

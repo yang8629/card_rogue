@@ -61,7 +61,7 @@ const QueenView = {
   tele(ctx, b) {
     const m = b.m, V = BOSSES.queen.moves; if (!m || b.stun > 0) return;
     if (m.id === 'line' && m.st === 'wind' && m.t >= V.line.pull) { const k = m.t - V.line.pull, P = linePts(b, m); QueenFx.lanes(ctx, P.slice(1).map((q, i) => [P[i], q]), clamp(k / V.line.wait, 0, 1), V.line.wait - k); }
-    if (m.id === 'stab' && m.st !== 'rec') { const v = viewPos(b), s = stabShape(b, m); ctx.save(); ctx.translate(v.x, v.y); ctx.rotate(s.a); ctx.translate(b.r * 0.6, 0); tele(ctx, clamp(m.t / V.stab.gap, 0, 1), s.left, teleRect(ctx, s.len - b.r * 0.6, s.w / 2)); ctx.restore(); }
+    if (m.id === 'stab' && m.st !== 'rec') { const v = viewPos(b), s = stabShape(b, m); ctx.save(); ctx.translate(v.x, v.y); ctx.rotate(s.a); ctx.translate(b.r * 0.6, 0); tele(ctx, clamp(m.t / s.dur, 0, 1), s.left, teleRect(ctx, s.len - b.r * 0.6, s.w / 2)); ctx.restore(); }
     if (m.id === 'hang' && (m.st === 'up' || (m.st === 'fall' && m.t < V.hang.hold))) { const up = m.st === 'up'; QueenFx.shade(ctx, m.tx, m.ty, up ? 0.2 + 0.4 * clamp(m.t / V.hang.follow, 0, 1) : 0.6 + 0.4 * clamp(m.t / V.hang.hold, 0, 1), 1); if (up) pxDots(ctx, m.tx, m.ty, V.hang.r, 'danger', 0.62, 7, 3, { k: 'qsh' }); }
   },
   // ---------- 地上（紅圈下面） ----------
