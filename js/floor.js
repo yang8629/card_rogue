@@ -143,7 +143,7 @@ const isLastFloor = () => Run.floor >= CFG.FLOORS.length - 1;
 const openDoors = room => Object.keys(room.doors).filter(d => room.hidden !== d || room.revealed);
 
 // ---------- 地圖 ----------
-// 從起點長出房間（隨機挑一間往旁邊長），王房＝離起點最遠的死路，其他種類打亂分配；再挑一個空格當密室（從旁邊那間的牆打開）
+// 從起點長出房間（隨機挑一間往旁邊長），王房＝離起點最遠、門不在北邊的死路，其他種類打亂分配；再挑一個空格當密室（從旁邊那間的牆打開）
 // 房間怎麼接：{ rooms, depth 離起點幾間, boss, free 這格空著嗎 }
 const floorRooms = fl => Object.assign({}, CFG.FLOOR.rooms, CFG.FLOORS[fl].rooms);   // 這一層每種房幾間
 function floorLayout(fl, more = 0) {   // more：多幾間（賭桌、祭壇）
@@ -167,14 +167,15 @@ function floorLayout(fl, more = 0) {   // more：多幾間（賭桌、祭壇）
   const depth = { 0: 0 }, q = [0];
   while (q.length) { const r = rooms[q.shift()]; for (const id of Object.values(r.doors)) if (depth[id] == null) { depth[id] = depth[r.id] + 1; q.push(id); } }
   const far = rooms.slice(1).sort((a, b) => depth[b.id] - depth[a.id] || Object.keys(a.doors).length - Object.keys(b.doors).length);
-  const boss = far.find(r => Object.keys(r.doors).length === 1) || far[0];
-  return { rooms, depth, boss, free };
+  // 王站北牆中間、最滿的佈置也在那裡：王房的門不開在北邊；最遠的都朝北就不算（ok 0），makeFloor 重排
+  const boss = far.find(r => Object.keys(r.doors).length === 1 && r.doors.n == null) || far[0];
+  return { rooms, depth, boss, free, ok: boss.doors.n == null && depth[boss.id] === depth[far[0].id] };
 }
 function makeFloor(fl) {
   // 精英房離起點至少 eliteMin 間（太早碰到還沒拿到牌）：這張排不出來就重排
   const min = CFG.FLOOR.eliteMin[fl] || 1, okAt = L => L.rooms.filter(r => r.id && r !== L.boss && L.depth[r.id] >= min);
   const news = taskIds('room').filter(openedAny), extra = news.length && Math.random() < CL.room ? [pick(news)] : [];
-  let L = floorLayout(fl, extra.length); for (let k = 0; k < 300 && !okAt(L).length; k++) L = floorLayout(fl, extra.length);
+  let L = floorLayout(fl, extra.length); for (let k = 0; k < 300 && !(L.ok && okAt(L).length); k++) L = floorLayout(fl, extra.length);
   const { rooms, depth, boss, free } = L;
   boss.kind = 'boss';
   rooms[0].kind = 'start';

@@ -364,7 +364,7 @@ const secretHidden = r => r.kind === 'secret' && !Run.rooms.some(x => x.hidden &
 function drawRoomGround(ctx, room, me) {
   if (Run.hut) return HutArt.ground(ctx);
   drawGround(ctx, room);
-  drawCandles(ctx, room);
+  drawCandles(ctx, room); safe(ctx, () => DenArt.live(ctx, room));
   drawRoom(ctx, room, me);
 }
 // 地上的記號：貼地的揮擊和衝擊波（最下面，才不會蓋住預兆）、預兆紅圈、瓶子的影子
@@ -434,7 +434,8 @@ const PASS_LOOK = {
   arcade: { stub: 1, rubble: 0.04 },
   rubble: { stub: 0, rubble: 0.25 },
 };
-const GROUND = { terr: null, cv: {} };
+const GROUND = { terr: null, boss: '', cv: {} };   // boss：王房照這層的王佈置（boss_den.js）
+const denGround = G => { const i = Math.round(G.x / MT), j = Math.round(G.y / MT); safe(null, () => DenArt.paint(G.cv.getContext('2d'), i, j, Math.round((G.x + G.w) / MT), Math.round((G.y + G.h) / MT))); return G; };
 const hash2 = (i, j, s) => { let h = (i * 374761393 + j * 668265263 + s * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 // 平滑的雜訊（格子點隨機、中間平滑內插）：斑塊用
 function noise2(x, y, s) {
@@ -444,8 +445,8 @@ function noise2(x, y, s) {
 }
 function groundOf(room) {
   const T = terrain();
-  if (GROUND.terr !== T) { GROUND.terr = T; GROUND.cv = {}; }
-  return GROUND.cv[room.id] || (GROUND.cv[room.id] = makeGround(room, T));
+  if (GROUND.terr !== T || GROUND.boss !== Run.boss) { GROUND.terr = T; GROUND.boss = Run.boss; GROUND.cv = {}; }
+  return GROUND.cv[room.id] || (GROUND.cv[room.id] = denGround(makeGround(room, T)));
 }
 // ---------- 地面圖集（像 Godot 的 TileSet）：每種圖塊畫一次排在一張圖上，地圖只記每格用哪一塊、畫的時候照編號貼 ----------
 //   每層一套（FLOOR_LOOK）。之後換手繪圖：照同樣的排法畫一張圖集換掉 tileSet 的 cv 就好（shot.mjs 輸出程式畫的範本 tests/out/tileset_*.png）

@@ -455,6 +455,14 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   ok('精英房：第 1 層離起點至少 5 間、每種房間的數量照表', !bad.length, JSON.stringify(n));
 }
 
+// 16a1. 王房的門不開在北邊（王站那裡、佈置最滿）、是最遠的死路：固定種子每層抽 800 張，多賭桌祭壇的也算
+{
+  const { G } = start(['blade']), R0 = Math.random, bad = []; let far = 0, more = 0; Object.assign(G.vm('metaOf')(1), { open: ['table', 'altar'] });
+  for (let s = 1; s <= 800; s++) for (const fl of [0, 1, 2]) { let k = s * 97 + fl; Math.random = () => { k = (k + 0x6D2B79F5) >>> 0; let t = Math.imul(k ^ (k >>> 15), k | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const R = G.vm('makeFloor')(fl), b = R.find(r => r.kind === 'boss'); if (R.some(r => r.kind === 'altar')) more++; if (b.doors.n != null || Object.keys(b.doors).length !== 1) bad.push([s, fl, Object.keys(b.doors).join('')]); if (R.every(r => r.kind === 'secret' || r.depth <= b.depth)) far++; }
+  Math.random = R0; ok('王房：2400 張地圖門都不在北邊、都只有一個門、都是最遠的那間', !bad.length && far === 2400 && more > 200, `${JSON.stringify(bad.slice(0, 4))} ${far}，有祭壇的 ${more}`);
+}
+
 // 16a2. 整局第一間戰鬥房打完：每人一次招式三選一；第二間、第 2 層都沒有
 {
   const { G, Run } = start(['blade', 'medic']), n = () => [1, 2].map(s => Run.offers[s].filter(o => o.k === 'card').length).join(), rw = G.vm('ROOM_STEPS').reward, F = Run.rooms.filter(r => r.kind === 'fight');
