@@ -89,7 +89,7 @@ if (want.includes('dash')) {   // 衝刺：往右、左上（面向右）、下�
     let wy = m.y; { const q = { x: m.x + 200, y: m.y, r: me.r, room: me.room }; for (let i = 0; i < 400; i++) { const y = q.y; moveIn(q, q.x, q.y - 6); if (y - q.y < 1) break; } wy = q.y; }
     for (const [ax, ay, x, y = m.y] of [[1, 0, m.x], [-1, -1, m.x], [0, 1, m.x], [1, -1, m.x + 140, wy + 60]]) {
       Object.assign(me, { x, y, act: null, dashCd: 0, inv: 0 }); Dash.reset(); R.cam = null; step(20); const bx = me.x, by = me.y;
-      me.dashT = CFG.PLAYER.dash.time; me.dashA = Math.atan2(ay, ax); me.dashCd = 2;
+      me.dashT = CFG.PLAYER.dash.time; me.dashV = CFG.PLAYER.dash.speed; me.dashA = Math.atan2(ay, ax); me.dashCd = 2;
       for (let i = 0; i < 20; i++) { const s = R.toScreen(me.x + 200, me.y); Input.mx = s.x; Input.my = s.y; Fx.banners = []; step(1); if (i % 3 === 2 && L.length % 6 < 6) L.push(cut(320, 240, bx - me.x + ax * 60, by - me.y + ay * 60)); }
     }
     return sheet(L, 6);
