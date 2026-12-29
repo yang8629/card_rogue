@@ -86,7 +86,7 @@ const page = raw => { const G = loadGame(), box = G.box = raw ? { [KEY]: J(raw) 
 }
 {
   const T = arena(['blade', 'alch']); T.G.vm('gainRelic')(1, 'crown'); const q = T.W.players[1], b = T.boss(); Object.assign(b, { hp: 1000, maxhp: 1000 }); T.p.hp = q.hp = 10; b.hp = 760; T.G.vm('crownStep')(); const a = q.hp; b.hp = 740; T.G.vm('crownStep')(); T.G.vm('crownStep')(); const c = q.hp; b.hp = 240; T.G.vm('crownStep')();
-  ok('王冠：每少四分之一血全隊回 5%，一次少兩段回兩份，同一段不重複', a === 10 && near(c, 10 + q.maxhp * 0.05) && near(q.hp, 10 + q.maxhp * 0.15) && T.p.hp > 10, q.hp);
+  ok('王冠：每少四分之一血全隊回 3%，一次少兩段回兩份，同一段不重複', a === 10 && near(c, 10 + q.maxhp * 0.03) && near(q.hp, 10 + q.maxhp * 0.09) && T.p.hp > 10, q.hp);
   const m = T.foe(700, 500, 'mite', { hp: 1, maxhp: 100 }), h = q.hp; T.G.vm('crownStep')(); ok('王冠：小怪不算', q.hp === h && m);
 }
 {
