@@ -2,7 +2,7 @@
 //   事件 mark { id 王, slot 誰, t 還剩幾秒 }、unite { id, x, y 王在哪, a, b 先後兩人, v }（sim.js finUnite）；裂縫固定在每隻王最看得清楚的那一塊，不看打中哪裡
 'use strict';
 const mixHex = (a, b, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
-const UNITE_AT = { worm: 0.42, mother: [-46, -34], king: [3, -24], queen: [-28, -72] };   // 裂在哪：巨蟲＝從土裡數起第幾成的那一節；蟲母、墓王＝離中心幾格（朝右時）
+const UNITE_AT = { worm: 0.42, mother: [-46, -34], king: [3, -24], queen: [-30, -12] };   // 裂在哪：巨蟲＝從土裡數起第幾成的那一節；蟲母、墓王、蛛后＝離中心幾格（朝右、倒下時）
 const UNITE_FIT = { king: { z: 0.7, top: -33 } };   // 裂縫縮多小、離腳幾格以上不畫（墓王：只裂在胸甲和腰，臉要看得到）
 const UNITE_SHELL = { worm: [['#d8c8a4', '#a48c68', '#5f4a34'], ['#d8c8a4', '#a48c68', '#5f4a34'], ['#c08a68', '#86543c', '#4a2a20']], mother: [['#e0d4b4', '#b4a488', '#74644e'], ['#d08c80', '#a8645c', '#643834'], ['#94484a', '#5e2428', '#381418']], queen: [['#cfc3a6', '#565c78', '#343950'], ['#cfc3a6', '#62506e', '#3a2c44'], ['#b8a68c', '#40303e', '#201820']] };   // 碎殼的顏色：三段血各一組（亮、本色、暗）
 UNITE_SHELL.king = ['#8f929e', '#5a5c66', '#33353d'].reduce((o, c) => o.map(q => [...q, c]), [[], [], []]);   // 墓王：跪著的胸甲，鐵的顏色
