@@ -10,7 +10,7 @@ const GRADE_TEXT = [
 ];
 const gradeLines = g => [GRADE_TEXT[g], `怪和王的血、打人 +${pctT(META.grade.foe[g] - 1)}`].filter(Boolean);
 // 沒解鎖的怎麼解鎖
-const unlockHow = id => (id === 'joint' ? '打完一局多人（輸贏都算）' : id === 'light' ? '通關一次' : `${CHARS[CHAR_IDS.find(c => CHAR_META[c].relic === id)].name}練到 ${META.at.unlock} 級`);
+const unlockHow = id => (Save.done(id) ? '蓋回去了' : TASKS[id].text);
 const UP_TEXT = { hp: ['火爐', n => `最大血 +${pctT(META.up.hp.per * n)}`, n => `+${pctT(META.up.hp.per * n)}`], dmg: ['磨刀石', n => `傷害 +${pctT(META.up.dmg.per * n)}`, n => `+${pctT(META.up.dmg.per * n)}`], pot: ['水瓶架', n => `開局 ${CFG.RUN.potion.start + n} 瓶${n ? `，最多帶 ${CFG.RUN.potion.max + n} 瓶` : ''}`, n => `${CFG.RUN.potion.start + n} 瓶`] };   // 名字、現在、下一級
 const HUT_TIP = { wall: ['gate', 'lever', 'hp', 'book', 'relic'], up: { dmg: 62, pot: 76, dummy: 62, mirror: 80 }, head: 58 };   // 靠牆的；東西、人頭上幾格
 const HOLD = { tap: 0.4, sell: 1 };   // 按 E 多快放開算「按一下」、按住幾秒退一級
@@ -88,7 +88,7 @@ const HutUI = {
   alt(k, on) { if (Save.alt(this.pick, k, on)) { if (this.pick === Lobby.myChar) Lobby.sendMine(); UI.renderChars(); } },   // 銅鏡：第幾種新打法用哪一個（alt.js）
   start2(on) { if (Save.start2(this.pick, on)) { if (this.pick === Lobby.myChar) Lobby.sendMine(); UI.renderChars(); } },
   // 剛打完回來：這局的魂飄進火爐、新解鎖的遺物亮一下（一局只演一次）
-  home() { const R0 = Save.run; if (!R0 || !R0.end || R0.shown || !R0.got) return; R0.shown = 1; HutArt.home(R0.got, Save.relics().filter(id => !(R0.rel0 || []).includes(id))); },
+  home() { const R0 = Save.run; if (!R0 || !R0.end || R0.shown || !R0.got) return; R0.shown = 1; HutArt.home(R0.got, R0.open.filter(id => RELICS[id])); },
   // 右上：房號（可以複製）、連線狀態
   bar() {
     const copy = Net.code && Net.active() ? `<button class="copy" data-copy>${performance.now() < (this.copiedT || 0) ? '已複製' : '複製'}</button>` : '';

@@ -4,7 +4,8 @@
 //     sidestep：stepPlayer 衝刺時 skipCard　finale：peekCards 標 big
 //     riposte：自己被打中時（onMyHurt）下一張加格擋　twin：fillPile 排一輪時　recall：startRmb
 //     quick：衝刺時 finQuick　cloth、loop、bones、thick：哪裡算一串（rowRule → finish.js finChains）　both：startRmb　joint：隊友收尾時記 p.mateC、duoStart 帶　seal：finStart 先存、按右鍵 finRelease　light：peekCards、rowsAfter（rows.max）
-//     cost 代價那一句（有代價的才有）　lock 要解鎖才抽得到（meta.js）　king 有代價的（只有王掉、三選一裡最多一個）　team 只在多人出　not 有了它就不出　got 拿到的時候做一次
+//     egg、fang、crown、eye、bell：cellar.js
+//     cost 代價那一句（有代價的才有）　lock 地窖掀開才抽得到（cellar.js）　king 有代價的（只有王掉、三選一裡最多一個）　team 只在多人出　not 有了它就不出　got 拿到的時候做一次
 //     stat：加數值（relicStats），血量上限、防禦、走路、衝刺急速
 'use strict';
 
@@ -28,6 +29,11 @@ const RELICS = {
   thick: { name: '厚葬', col: '#9a9ea8', king: 1, not: 'light', lock: 1, text: () => `${CFG.FINISH.thick.min} 種招以上的收尾放兩次，第二次 ${CFG.FINISH.thick.part * 100}% 傷害`, cost: () => `2、${CFG.FINISH.thick.min - 1} 種招的串不收尾` },
   light: { name: '輕裝', col: '#8fd8ff', king: 1, not: 'thick', lock: 1, text: () => '打完一輪不用停', cost: () => `左鍵最多排 ${CFG.FINISH.light} 招`,
     got(slot) { const rw = Run.rows[slot], G = finGroups(rw.left); rw.max = CFG.FINISH.light; rw.left = finFlat(G.slice(0, rw.max)); rw.bag.push(...finFlat(G.slice(rw.max))); syncDeck(slot); } },
+  egg: { name: '蟲卵', col: '#c9e07a', lock: 1, text: () => `每打死 ${CFG.CELLAR.egg.n} 隻，孵一隻小蟲幫你咬 ${CFG.CELLAR.egg.life} 秒，最多 ${CFG.CELLAR.egg.max} 隻` },
+  fang: { name: '巨蟲牙', col: '#e0c090', lock: 1, text: () => `衝刺停下的地方往前冒${'零一二三四'[CFG.CELLAR.fang.n]}根刺，傷害跟基本牌一下一樣` },
+  crown: { name: '王冠', col: '#ffd84d', lock: 1, text: () => `精英和王每少四分之一的血，全隊回 ${pctN(CFG.CELLAR.crown)} 血` },
+  eye: { name: '獨眼骷髏', col: '#ff8ad8', lock: 1, text: () => '三選一都變四選一' },
+  bell: { name: '招魂鈴', col: '#8fd8ff', lock: 1, text: () => `每層第一次被打倒時留 1 血、無敵 ${CFG.CELLAR.bell} 秒` },
 };
 const RELIC_IDS = Object.keys(RELICS);
 
@@ -37,7 +43,7 @@ const hasRelic = (slot, id) => relicsOf(slot).includes(id);
 const ROW_RULES = { cloth: 'c', bones: 'b', loop: 'o', thick: 't', quick: 'q' };
 const rowRule = slot => { let s = ''; for (const id of relicsOf(slot)) s += ROW_RULES[id] || ''; return s; };
 // 這個人現在抽得到哪些：boss 王掉的（有代價的只有王掉）
-const relicFits = (id, boss, slot) => { const X = RELICS[id]; return (!X.king || !!boss) && !(X.team && soloRun()) && (!X.lock || (slot ? [slot] : Run.order).some(s => metaOf(s).relics.includes(id))); };   // 沒給 slot（商店，全隊一個貨架）：隊裡有人解鎖就會賣
+const relicFits = (id, boss, slot) => { const X = RELICS[id]; return (!X.king || !!boss) && !(X.team && soloRun()) && (!X.lock || (slot ? opened(slot, id) : openedAny(id))); };   // 沒給 slot（商店，全隊一個貨架）：隊裡有人掀開就會賣
 const relicPool = (slot, boss) => RELIC_IDS.filter(id => relicFits(id, boss, slot) && !hasRelic(slot, id) && !hasRelic(slot, RELICS[id].not));
 function gainRelic(slot, id) { if (hasRelic(slot, id)) return false; Run.relics[slot].push(id); if (RELICS[id].got) RELICS[id].got(slot); return true; }
 const previewN = () => CFG.DECK.preview;

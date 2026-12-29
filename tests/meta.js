@@ -7,7 +7,7 @@ const { loadGame } = require('./load');
 let bad = 0;
 const ok = (name, cond, info = '') => { if (!cond) bad++; console.log(`${cond ? '✓' : '✗'} ${name}${info !== '' ? '　' + info : ''}`); };
 const J = JSON.stringify, near = (a, b) => Math.abs(a - b) < 1e-6;
-const FULL = { hp: 3, dmg: 3, pot: 1, lv: 9, top: 5, relics: ['quick', 'cloth', 'loop', 'both', 'bones', 'joint', 'seal', 'thick', 'light'] };
+const FULL = { hp: 3, dmg: 3, pot: 1, lv: 9, top: 5, open: ['quick', 'cloth', 'loop', 'both', 'bones', 'joint', 'seal', 'thick', 'light'] };
 const mk = (metas = [null], grade = 0, ch = ['blade', 'great', 'alch', 'guard']) => { const G = loadGame(); G.worldStart(metas.map((m, i) => Object.assign({ slot: i + 1, name: 'p' + i, char: ch[i], grade }, m ? { meta: m } : null))); return Object.assign(G, { p: G.W.players[0] }); };
 // 進某一種房間，流程停在出怪前
 const into = (G, kind) => { const r = G.Run.rooms.find(x => x.kind === kind); r.seen = 1; for (const p of G.W.players) G.enterRoom(p, r.id, null); r.step = G.ROOM_FLOW[kind].indexOf('intro'); Object.assign(G.W, { stepOn: true, stepT: -1e9, pending: [] }); return r; };
@@ -22,7 +22,7 @@ const foe = (G, type = 'mite') => { const o = G.vm('roomOrg')(G.fightRoom()); re
   Object.assign(e, { hp: 1e4, maxhp: 1e4 }); const d = V('hitEnemy')(e, 37, 1, { ignoreShield: 1 });
   ok('沒有場外成長：怪的血、打牠的傷害、打人的倍率、回血不變', d === 37 && near(V('hurtMulOf')('mite'), CFG.HIT.mul.foe1) && V('healUp')() === 1 && mk() && (() => { const X = mk(); into(X, 'fight'); const q = foe(X); return q.maxhp === Math.round(T.hp * CFG.HP_MOB[0] * CFG.WAVES.hp * (1 + CFG.WAVES.hpPerDepth * X.fightRoom().depth)); })(), `${d} ${hp}`);
   ok('沒有場外成長：精英房只有一隻精英，王的血、第二段照舊', Run.rooms.filter(x => x.kind === 'elite').every(x => x.list.length === 1 && x.list[0][1] === 1 && !x.extra));
-  const Z = mk([{}]); ok('空的、亂寫的 meta 當作沒有', [{}, 5, 'x', [], { hp: -3, dmg: 'NaN', lv: null, relics: 'quick' }].every(m => J(G.vm('cleanMeta')(m)) === J(G.vm('cleanMeta')())) && Z.p.maxhp === p.maxhp);
+  const Z = mk([{}]); ok('空的、亂寫的 meta 當作沒有', [{}, 5, 'x', [], { hp: -3, dmg: 'NaN', lv: null, open: 'quick', task: 3 }].every(m => J(G.vm('cleanMeta')(m)) === J(G.vm('cleanMeta')())) && Z.p.maxhp === p.maxhp);
 }
 // ---------- 2. 變強 ----------
 {
@@ -34,8 +34,8 @@ const foe = (G, type = 'mite') => { const o = G.vm('roomOrg')(G.fightRoom()); re
   Object.assign(e, { hp: 1000, maxhp: 1000, poison: 10, poisonBy: 1, poisonT: CFG.STATUS.poison.every, vuln: 0 }); V('updateStatuses')(1 / 60); ok('變強：毒每次扣的也 +24%', near(1000 - e.hp, 12.4), `${1000 - e.hp}`);
   const c = Run.decks[1][0]; ok('變強：牌上寫的數字也照變強', V('realDmg')(c, p) === Math.round(G.cardDef(c, 'blade').dmg * 1.24));
   const T = mk([{ hp: 3, dmg: 2 }, null, { hp: 1, dmg: 0 }]), m = T.Run.meta; ok('多人：血、傷害補到隊裡最高的一半（進位），水瓶不補', m[2].hp === 2 && m[2].dmg === 1 && m[3].hp === 2 && m[3].dmg === 1 && m[1].hp === 3 && m[2].pot === 0, J([m[2], m[3]]));
-  const X = V('cleanMeta')({ hp: 99, dmg: 9, pot: 9, lv: 99, top: 99, relics: ['quick', 'nope', 'coffin'], relic: 'thick', s2: 1 });
-  ok('送來的數字夾在上限內、不認得的丟掉、有代價的不能開局帶', X.hp === K.up.hp.max && X.dmg === K.up.dmg.max && X.pot === 1 && X.lv === K.maxLv && X.top === K.grades && J(X.relics) === '["quick"]' && X.relic === '');
+  const X = V('cleanMeta')({ hp: 99, dmg: 9, pot: 9, lv: 99, top: 99, open: ['quick', 'nope', 'coffin'], relic: 'thick', s2: 1 });
+  ok('送來的數字夾在上限內、不認得的丟掉、有代價的不能開局帶', X.hp === K.up.hp.max && X.dmg === K.up.dmg.max && X.pot === 1 && X.lv === K.maxLv && X.top === K.grades && J(X.open) === '["quick"]' && X.relic === '');
   ok('等級不夠：第二種開局、開局帶遺物、重抽都沒有', (x => !x.s2 && !x.relic && !x.rr && !x.alt.dash)(V('cleanMeta')({ lv: 1, s2: 1, relic: 'twin', alt: { dash: 1 } })));
 }
 // ---------- 3. 角色等級 ----------
@@ -47,14 +47,13 @@ const foe = (G, type = 'mite') => { const o = G.vm('roomOrg')(G.fightRoom()); re
   const R = at(8, { relic: 'boots', relics: [] }), C = at(8, { relic: 'coffin' }); ok('8 級：開局帶一個遺物，加血的馬上算', R.Run.relics[1].join() === 'boots' && C.p.maxhp === C.CHARS.blade.hp + 25 && C.p.hp === C.p.maxhp && !at(8, { relic: 'quick' }).Run.relics[1].length);
   const G0 = loadGame(), CM = G0.vm('CHAR_META'), COL = G0.vm('CARD_COL');
   ok('第二種開局：基本牌＋兩張同色、不同名、自己牌池的牌，第一間前不選招', G0.CHAR_IDS.every(ch => { const S = CM[ch].start, G = mk([{ lv: 2, s2: 1 }], 0, [ch]); return S.length === 2 && S[0] !== S[1] && COL[S[0]] && COL[S[0]] === COL[S[1]] && S.every(id => G0.CHARS[ch].pool.includes(id)) && G.Run.decks[1].map(c => c.id).join() === [G0.CHARS[ch].basic, ...S].join() && !G.Run.offers[1].length; }));
-  ok('3 級解鎖：七個角色各一個、不重複、都是要解鎖的', new Set(G0.CHAR_IDS.map(c => CM[c].relic)).size === 7 && G0.CHAR_IDS.every(c => G0.RELICS[CM[c].relic].lock));
   // 重抽
   { const G = at(5), { Run } = G, op = k => G.runOp(1, { k: 'reroll', n: k }); { const F = Run.offers[1][0], a = F.list.map(c => c.id).join(), r = op(0), C = F.list.map(c => G.vm('CARD_COL')[c.id]); ok('重抽：開局選第一張也行，照樣紅藍黃各一張＋第四張', r && !op(0) && C.length === 4 && C.slice(0, 3).join() === 'R,B,Y' && F.list.map(c => c.id).join() !== a); Run.meta[1].rr = 1; }
     ok('4 級：重抽一次、10 級兩次', Run.meta[1].rr === 1 && at(9).Run.meta[1].rr === 1 && at(10).Run.meta[1].rr === 2 && at(3).Run.meta[1].rr === 0);
     const kinds = { card: () => G.vm('addCardOffer')(1), boost: () => G.vm('addBoostOffer')(1), relic: () => G.vm('addRelicOffer')(1, 3) }, out = {};
     for (const k in kinds) { Run.offers[1] = []; Run.meta[1].rr = 1; kinds[k](); const id = c => c.id || c, a = Run.offers[1][0].list.map(id), r = op(0), b = Run.offers[1][0].list.map(id); out[k] = r && !op(0) && b.length === a.length && new Set(b).size === b.length && b.filter(x => a.includes(x)).length < a.length; }
     ok('重抽：招式、強化、遺物都行，換成別的，用完就沒了', Object.values(out).every(Boolean), J(out));
-    Run.offers[1] = []; Run.meta[1].rr = 1; Run.meta[1].relics = FULL.relics; G.vm('addRelicOffer')(1, 3, 1); let k2 = 0; for (let i = 0; i < 60; i++) { Run.meta[1].rr = 1; op(0); if (Run.offers[1][0].list.filter(x => G.RELICS[x].king).length > 1) k2++; } ok('重抽王掉的遺物：有代價的照樣最多一個', !k2); }
+    Run.offers[1] = []; Run.meta[1].rr = 1; Run.meta[1].open = FULL.open; G.vm('addRelicOffer')(1, 3, 1); let k2 = 0; for (let i = 0; i < 60; i++) { Run.meta[1].rr = 1; op(0); if (Run.offers[1][0].list.filter(x => G.RELICS[x].king).length > 1) k2++; } ok('重抽王掉的遺物：有代價的照樣最多一個', !k2); }
 }
 // ---------- 4. 級數 ----------
 {
@@ -82,7 +81,7 @@ const foe = (G, type = 'mite') => { const o = G.vm('roomOrg')(G.fightRoom()); re
 {
   const KEY = 'deckstrike.save', SRC = fs.readFileSync(path.join(__dirname, '..', 'js', 'save.js'), 'utf8');
   const page = (init = {}, broken) => { const G = loadGame(), box = G.box = Object.assign({}, init); G.vm('(b => { globalThis.localStorage = b; globalThis.btoa = s => __b(s); globalThis.atob = s => __a(s); })')({ getItem: k => { if (broken) throw new Error('不能用'); return k in box ? box[k] : null; }, setItem: (k, v) => { if (broken) throw new Error('不能用'); box[k] = String(v); } }); const g = G.vm('globalThis'); g.__b = s => Buffer.from(s, 'binary').toString('base64'); g.__a = s => Buffer.from(s, 'base64').toString('binary'); G.vm(SRC); G.S = G.vm('Save'); G.S.load(); return G; };
-  const zero = G => J(G.S.meta('blade')) === J(G.vm('cleanMeta')());
+  const zero = G => { const m = G.S.meta('blade'), T = Object.values(m.task); m.task = {}; return T.length === 20 && T.every(n => n === 0) && J(m) === J(G.vm('cleanMeta')()); };
   const BAD = ['', 'null', '{', '[]', '5', '"x"', '{}', '{"v":0,"souls":999}', '{"v":99,"souls":999}', '{"v":1}', '{"v":1,"souls":"abc","up":null,"xp":7,"pick":[1],"top":-4}', '{"v":1,"souls":-50,"up":{"hp":3}}'];
   ok('存檔：沒有、壞掉、舊版本、欄位亂寫都開得了，當全新的', zero(page()) && BAD.every(s => zero(page({ [KEY]: s }))), BAD.filter(s => !zero(page({ [KEY]: s }))).join(' '));
   ok('存檔：瀏覽器不給存也能玩', (G => { G.worldStart([{ slot: 1, name: '', char: 'blade', meta: G.S.meta('blade') }]); G.S.begin(); G.Run.souls = 5; G.S.sync(1); return G.S.d.souls === 5; })(page({}, 1)));
@@ -92,10 +91,10 @@ const foe = (G, type = 'mite') => { const o = G.vm('roomOrg')(G.fightRoom()); re
     S.d.souls = 9999; for (let i = 0; i < 9; i++) for (const k of ['hp', 'dmg', 'pot']) S.buy(k); ok('變強：最多 7 級', S.spent(S.d) === 700); }
   // 一局：每打完一間馬上存；多人每人一份；重複對不會多加
   { const G = page({ [KEY]: J({ v: 1, souls: 10, xp: { great: 155 } }) }), S = G.S; G.worldStart([{ slot: 1, name: 'a', char: 'blade' }, { slot: 2, name: 'b', char: 'great', meta: S.meta('great') }]); S.begin();
-    G.Run.souls = 3; S.sync(2); S.sync(2); const a = JSON.parse(G.box[KEY]); G.Run.souls = 11; S.sync(2); S.sync(2, { win: false }); S.sync(2, { win: false }); const m = S.summary(2);
+    G.Run.souls = 3; S.sync(2); S.sync(2); const a = JSON.parse(G.box[KEY]); G.Run.souls = 11; S.sync(2); G.vm('taskEnd')(false); S.sync(2, { win: false }); S.sync(2, { win: false }); const m = S.summary(2);
     ok('一局裡：打完一間馬上存，同一筆不會加兩次；魂和那個角色的經驗各一份', a.souls === 13 && a.xp.great === 158 && S.d.souls === 21 && S.d.xp.great === 166, J(S.d));
-    ok('結算：升到 3 級、解鎖厚葬；第一次多人解鎖合葬；輸了不開級數', m.got === 11 && m.from === 2 && m.to === 3 && m.relics.join() === 'joint,thick' && m.top === 0 && S.d.top === 0, J(m)); }
-  { const G = page({ [KEY]: J({ v: 1, top: 2, grade: 2 }) }), S = G.S; G.worldStart([{ slot: 1, name: 'a', char: 'blade', meta: S.meta('blade'), grade: S.d.grade }]); S.begin(); G.Run.souls = 40; G.Run.slain = 3; S.sync(1, { win: true }); const m = S.summary(1); ok('通關：解鎖輕裝、開下一級數', G.Run.grade === 2 && S.d.top === 3 && S.d.slain === 3 && m.top === 3 && m.relics.join() === 'light', J(m)); }
+    ok('結算：升到 3 級（不再給遺物）；第一次多人解鎖合葬；輸了不開級數', m.got === 11 && m.from === 2 && m.to === 3 && m.open.join() === 'joint' && !S.has('thick') && m.top === 0 && S.d.top === 0, J(m)); }
+  { const G = page({ [KEY]: J({ v: 1, top: 2, grade: 2 }) }), S = G.S; G.worldStart([{ slot: 1, name: 'a', char: 'blade', meta: S.meta('blade'), grade: S.d.grade }]); S.begin(); G.Run.souls = 40; G.Run.slain = 3; G.vm('taskEnd')(true); S.sync(1, { win: true }); const m = S.summary(1); ok('通關：解鎖輕裝、開下一級數', G.Run.grade === 2 && S.d.top === 3 && S.d.slain === 3 && m.top === 3 && m.open.join() === 'light', J(m)); }
   { const G = page({ [KEY]: J({ v: 1, souls: 777, up: { hp: 2 }, xp: { blade: 400 }, multi: 1, top: 1, pick: { blade: { s2: 1, relic: 'boots' } } }) }), code = G.S.code(), N = page(), keep = J(N.S.d);
     ok('備份碼：錯一個字、亂貼都不收，原本的不動', !N.S.restore(code.slice(0, 12) + (code[12] === 'A' ? 'B' : 'A') + code.slice(13)) && !N.S.restore('') && !N.S.restore('DS1-xx-1') && !N.S.restore(null) && J(N.S.d) === keep);
     ok('備份碼：貼到別台電腦一模一樣（中間有空白、換行也行）', N.S.restore(` ${code.slice(0, 20)}\n${code.slice(20)} `) && J(N.S.d) === J(G.S.d) && N.S.meta('blade').s2 === 1, `${code.length} 個字`); }

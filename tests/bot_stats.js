@@ -43,7 +43,7 @@ function attach(G) {
   const AA = G.vm('ACT_APPLY');
   let inR = 0;
   for (const k of ['hit', 'detonate', 'quake', 'scoop', 'fling']) { const o = AA[k]; AA[k] = (p, m) => { if (k === 'hit' && !/^rmb/.test(m.key)) return o(p, m); inR++; try { return dealt(p.slot, () => o(p, m)); } finally { inR--; } }; }
-  wrap('slamHit', o => function (e, dmg, stun, by, free, ult) { return inR ? o(e, dmg, stun, by, free, ult) : dealt(by, () => o(e, dmg, stun, by, free, ult)); });
+  wrap('slamHit', o => function (e, dmg, stun, by, free, ult, from) { return inR ? o(e, dmg, stun, by, free, ult, from) : dealt(by, () => o(e, dmg, stun, by, free, ult, from)); });
   // 靠隊友多打的：別人的 assist 在我打的時候漲了多少（毒跳的另外算）
   let deep = 0;
   wrap('hitEnemy', o => function (e, base, slot, mods) {

@@ -66,7 +66,7 @@ const CFG = {
   //   est：deckLap 估強化值多少（變大每 +100% 範圍當多打 60%、吸引每 100 當多打 40%、擊飛撞到兩隻當 1.5 倍；只拿來比排法）
   //   右鍵（sim.js rmbSmash）：landR 落地打一圈的基本半徑（變大、裂地照它放大）、hop 再一次每次彈起多久、rmbFly 有擊飛時拋的力道倍率、landPullT 落地吸引幾秒吸完
   //   pop：祕術師的右鍵強化照這次引爆打的傷害算（sim.js popAll）：v 每級的數字跟別的角色不一樣的、again 再一次每次幾成、hop 每次隔幾秒、quakeT 裂地幾秒後炸
-  BOOST: { cells: 3, eat: 3, eatRmb: 6, again: 0.5, rmbMul: { digger: 2, gunner: 1.4 }, quakeT: 0.4, gap: 0.25, pullT: 0.8, flyV: 900, flyStun: 0.4, slamStun: 0.6, landR: 35, hop: 0.25, rmbFly: 1.4, landPullT: 0.15, est: { big: 0.6, pull: 0.004, fly: 1.5 },
+  BOOST: { cells: 3, eat: 3, eatRmb: 6, again: 0.5, rmbMul: { digger: 2, gunner: 1.4 }, quakeT: 0.4, gap: 0.25, pullT: 0.8, flyV: 900, flyStun: 0.4, slamStun: 0.6, landR: 35, hop: 0.25, rmbFly: 1.4, landPullT: 0.15, est: { big: 0.6, pull: 0.004, fly: 1.5, exec: 0.3, drain: 0.02, trip: 0.2 },
     burst: { r: 60, dmg: { dashslash: 26, ram: 20, leap: 45, roll: 20, repair: 16 } }, pop: { v: { quake: [0.4, 0.65, 1] }, again: 0.4, hop: 0.12, quakeT: 0.5 } },
   // 同色連成一串、打完放收尾（js/finish.js）：min 幾張算一串（收尾的比例每色一行，在 finish.js FIN_COLS 的 pct：這串每一下打中最痛那隻的傷害加總 × 它）
   //   dash／dashW 藍衝多遠、多寬；spinR 黃掃半徑；redR 紅砸的半徑（只打最近一隻）；front 最後一下沒打中怪時，打在身前多遠；near 要打的那隻死了，改打離那裡多近的一隻；aa 同名牌連著放：第 2 張多打一下（part 傷害）、第 3 張範圍 +big 又暈 stun 秒，最多算 max 張；finChar 只乘收尾的傷害；kit 每個角色收尾的招牌（finish.js FIN_KIT）：竊影者 shock 帶電幾秒、wave 刀光飛多遠、ret 跳回幾秒；葬劍士 hold 集氣最久幾秒、holdMul 滿了幾倍、leapR／leapStun 落地那圈、vuln；祕術師 hop 往後跳多遠、vortR 炸的那圈多大、vortD 往中心拉多遠、vortT 幾秒拉完；守墓騎士 pushKb、wallStun、parry 擋幾秒；遊俠 arrow／arrowW 箭多遠多粗、flip 往後翻多遠、chill；神官 hammerR、weak；掘墓人 spade／spadeR 重鏟、outKb；char 開著時的角色傷害倍率（取代下面 CHAR 的 dmg，沒寫的照舊）；lap 排尾接回排頭停幾秒（換色、基本牌照 BOOST.gap）；time 每種收尾的動作時間
@@ -80,7 +80,10 @@ const CFG = {
   //   soul 打完一間拿多少魂（王照第幾層）、soulGrade 每一級數多幾成；grades 最高第幾級數；grade 各級數的數字：phase2 蟲母巨蟲剩幾成血進第二段、foe 第幾級怪和王的血、打人乘多少（第 0 級 ×1）、heal 回血乘多少、twin 精英兩隻時各幾成血
   // 專屬大招（ult.js）：stop 打中的那一下停幾秒（單人整個世界、多人只有畫面和放的人）、back 多人的怪幾秒補回真的位置；train 訓練場放完幾秒再滿
   ULT: { stop: 0.12, back: 0.1, train: 3 },
-  META: { cost: 100, up: { hp: { max: 3, per: 0.1 }, dmg: { max: 3, per: 0.08 }, pot: { max: 1 } }, xp: 80, maxLv: 10, at: { start2: 2, dash: 3, unlock: 3, pick4: 4, reroll: 4, ult: 5, boost: 6, up: 6, trait: 7, relic: 8, fin: 9, reroll2: 10, ultUp: 10, look: 5, look2: 10 }, was: { pick4: 2, reroll2: 9 },
+  // 地窖（cellar.js）：cost 直接掀開幾魂；dodge 躲開一下之後幾秒內不再算；low 剩幾成血算「快死了」；遺物 egg（打死 n 隻孵一隻、蛋 born 秒、活 life 秒、每 every 秒咬一次、每秒基本牌 mul、最多 max 隻、走多快、站多近）、fang（n 根、隔多遠、隔幾秒、半徑）、crown 回幾成血、bell 無敵幾秒；
+  //   強化 exec 剩幾成血以下、drainMax 一間最多回多少、trip（幾秒、精英和王打幾折）；room 每層多一間新房間的機會
+  CELLAR: { cost: 150, dodge: 0.4, low: 0.2, egg: { n: 8, born: 0.55, life: 12, every: 1, mul: 0.5, max: 2, sp: 240, near: 34 }, fang: { n: 3, step: 40, gap: 0.06, r: 22 }, crown: 0.05, bell: 2, exec: 0.3, drainMax: 10, trip: { t: 2, big: 0.5 }, room: 0.5 },
+  META: { cost: 100, up: { hp: { max: 3, per: 0.1 }, dmg: { max: 3, per: 0.08 }, pot: { max: 1 } }, xp: 80, maxLv: 10, at: { start2: 2, dash: 3, pick4: 4, reroll: 4, ult: 5, boost: 6, up: 6, trait: 7, relic: 8, fin: 9, reroll2: 10, ultUp: 10, look: 5, look2: 10 }, was: { pick4: 2, reroll2: 9 },
     soul: { fight: 3, elite: 8, boss: [20, 25, 40] }, soulGrade: 0.25, grades: 5, grade: { phase2: 0.65, foe: [1, 1.1, 1.25, 1.4, 1.45, 1.5], heal: 0.5, twin: 0.6 } },
   // 角色倍率（chars.js charDmg）：dmg 左鍵牌的傷害、毒的層數、引爆每層的傷害（右鍵其他的傷害看 BOOST.rmbMul）；col 那個顏色的牌再乘多少（傷害、毒）；沒寫的 ×1。血量只寫在 chars.js
   CHAR: { blade: { dmg: 1.35, col: { R: 1.2, B: 1.32 } }, great: { dmg: 0.97, col: { R: 1.2, B: 1.5, Y: 0.9 } }, alch: { dmg: 0.66 }, guard: { dmg: 0.73, col: { R: 1.2, B: 0.7 } }, gunner: { dmg: 1.26, col: { R: 0.7, B: 1.15, Y: 1.35 } }, medic: { dmg: 0.82, col: { R: 1.15, B: 0.82, Y: 1.25 } }, digger: { col: { R: 1.15, B: 1.38, Y: 1.6 } } },

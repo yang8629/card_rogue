@@ -14,7 +14,7 @@ const size = (w, h) => p.setViewport({ width: w, height: h }), shot = (n, clip) 
 const box = q => p.evaluate(q => { const r = document.querySelector(q).getBoundingClientRect(); return { x: Math.max(0, r.x - 6), y: Math.max(0, r.y - 6), width: r.width + 12, height: r.height + 12 }; }, q);
 await size(1440, 900); await p.goto(pathToFileURL(path.join(here, '..', 'index.html')).href); await wait(500);
 const REL = await p.evaluate(() => RELIC_IDS.filter(id => RELICS[id].lock));
-const start = (o, team = 1) => p.evaluate((o, REL, team) => { Net.leave(); Net.mySlot = 1; Save.d = Save.clean(o.save || { v: 1 }); const meta = Object.assign({ lv: 10, relics: REL, top: 5 }, o.meta); App.startFight(['blade', 'alch', 'gunner', 'digger'].slice(0, team).map((char, i) => ({ slot: i + 1, name: '', char, meta }))); }, o, REL, team);
+const start = (o, team = 1) => p.evaluate((o, REL, team) => { Net.leave(); Net.mySlot = 1; Save.d = Save.clean(o.save || { v: 1 }); const meta = Object.assign({ lv: 10, open: REL, top: 5 }, o.meta); App.startFight(['blade', 'alch', 'gunner', 'digger'].slice(0, team).map((char, i) => ({ slot: i + 1, name: '', char, meta }))); }, o, REL, team);
 
 // 開局 4 選 1＋重抽
 await start({}); await wait(1200);

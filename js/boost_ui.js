@@ -13,6 +13,10 @@ const BOOST_UI = {
   fast: (v, right) => (right ? `冷卻 −${pctN(v)}` : `時間 −${pctN(v)}`),
   vuln: v => `易傷 ${v} 秒`,
   guard: v => `護甲 +${v}`,
+  exec: v => `殘血 +${pctN(v)}`,
+  drain: v => `打死回 ${v}`,
+  trip: v => `慢 ${pctN(v)}`,
+  flow: v => `接著快 ${pctN(v)}`,
 };
 // 右鍵卡右上的小字：怎麼打
 const RMB_HOW = { dashslash: '突進', detonate: '範圍', ram: '突進', roll: '閃避', repair: '範圍', leap: '跳躍', scoop: '拋出' };

@@ -60,7 +60,7 @@ function pump(now, draw) {
   App.last = now;
   if (App.screen === 'fight' || App.screen === 'result') {
     if (App.screen === 'fight' && !RoomUI.on && Input.take('escQ')) GameMenu.open();
-    HutUI.sync();
+    HutUI.sync(); if (App.screen === 'fight') Save.sync(Net.mySlot);   // 地窖的任務：做到馬上存
     RoomUI.sync();
     const paused = GameMenu.paused() || (RoomUI.on && !!Run.train);   // 訓練場開著面板也停
     if (!paused) runSteps(App.clock, real, draw ? CFG.SIM.maxLag : CFG.SIM.bgLag, dt => {

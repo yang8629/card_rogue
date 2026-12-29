@@ -105,7 +105,7 @@ function enemyTarget(e) {
   return best;
 }
 
-const chillMul = e => 1 - CFG.STATUS.chill.slow * Math.min(e.chill || 0, CFG.STATUS.chill.max);   // 冰冷：越多層走越慢
+const chillMul = e => (1 - CFG.STATUS.chill.slow * Math.min(e.chill || 0, CFG.STATUS.chill.max)) * (e.tripT > 0 ? 1 - e.trip : 1);   // 冰冷：越多層走越慢；絆腳（強化）
 // 走路：大致朝著目標走時，看不到目標（牆、柱子擋著）就照格子繞路（terrain.js 的 pathAngle）；往別的方向走（拉開距離）照原本的方向
 function walk(e, a, sp, dt) {
   sp *= chillMul(e);

@@ -11,7 +11,7 @@ const mk = (...R) => { const G = loadGame(); G.vm('hutStart')(R, {}); G.go = 0; 
   ok('小屋：只有一間、沒有門沒有怪、三選一不會跳出來', Run.rooms.length === 1 && Run.rooms[0].kind === 'hut' && !Object.keys(Run.rooms[0].doors).length && !W.enemies.length && !Run.offers[1].length && W.dummies.length === 1);
   const off = T.filter(t => { const q = G.vm('inRoom')(Run.rooms[0], t.x, t.y + 25), c = G.vm('clampTo')(Run.rooms[0], q.x, q.y, p.r); return Math.hypot(c.x - q.x, c.y - q.y) > 2; }); ok('每樣東西前面都站得到人', !off.length, off.map(t => t.k + (t.id || '')).join());
   const miss = T.filter(t => { G.put(p, t.x, t.y + (t.id ? 0 : 25)); return G.near(p) !== t.k + (t.id ? ':' + t.id : ''); }); ok('站在每樣東西前面：認得出是哪一樣（不會被旁邊的搶走）', !miss.length, miss.map(t => t.k + (t.id || '')).join());
-  ok('遺物架 18 格，每個遺物一格', T.filter(t => t.k === 'relic').length === 18 && G.RELIC_IDS.length === 18);
+  ok('遺物架 23 格，每個遺物一格', T.filter(t => t.k === 'relic').length === 23 && G.RELIC_IDS.length === 23);
   // 屋子三個階段（東西越來越多）：從出生點走得到每樣東西前面；紅毯一路沒東西；門邊、出生點站四個人都不卡
   for (const lv of [0, 5, 24]) {
     Run.hut.look = { up: {}, lv }; const S = G.vm('hutSolid')(), r = p.r, room = Run.rooms[0], o = G.vm('inRoom')(room, 0, 0), free = (x, y) => x > 280 + r && x < 1320 - r && y > 240 && y < 720 - r && !S.some(c => Math.hypot(c[0] - o.x - x, c[1] - o.y - y) < c[2] + r);

@@ -376,7 +376,7 @@ const stopAfter = nx => (nx.link ? 0 : nx.last && !nx.light ? CFG.FINISH.lap : C
 function deckLap(slot, hitsOf) {
   const q = { slot, pile: [] }, many = B => (B ? (1 + B.quake) * (1 + B.pull * CFG.BOOST.est.pull) : 1), out = { dmg: 0, dmg4: 0, t: 0, n: 0, cards: 0, fin: 0, combos: [] };
   const U0 = CFG.FINISH.thick, thick = hasRelic(slot, 'thick');   // 厚葬：收尾放兩次
-  let nock = 0, run = null, prev = null; const pp = finPoison(playerBySlot(slot));
+  let nock = 0, run = null, prev = null, flow = 0; const pp = finPoison(playerBySlot(slot));
   for (let lap = 0, k = 0; lap < 2 && k < 400; k++) {
     const nx = drawCard(q);
     if (!nx) break;
@@ -384,7 +384,7 @@ function deckLap(slot, hitsOf) {
     let dmg = 0, dmg4 = 0, one = 0, pois = 0, t = stopAfter(nx);
     if (d) {
       const hold = d.mode === 'hold', mul = (hold ? 1 + K.holdMul : 1) * (d.vuln ? CFG.STATUS.vuln.mul : 1);
-      t += d.cancel + (hold ? K.holdT : 0) + (d.cd || 0);
+      t += d.cancel * (1 - flow) + (hold ? K.holdT : 0) + (d.cd || 0); flow = (d.bst && d.bst.flow) || 0;
       if (hasFx(d, 'nock')) nock = Math.min(K.nockMax, nock + 1);
       else {
         let m = mul;
@@ -411,7 +411,7 @@ function deckLap(slot, hitsOf) {
   return out;
 }
 // 招式牌＋強化牌：一下的傷害照強化估幾倍（裂地多炸一次；變大、吸引當多打到幾隻，數字是估的，只拿來比排法）
-const boostEst = B => (1 + B.quake) * (1 + CFG.BOOST.est.big * B.big) * (1 + B.pull * CFG.BOOST.est.pull);
+const boostEst = B => (1 + B.exec * CFG.BOOST.est.exec) * (1 + B.drain * CFG.BOOST.est.drain) * (1 + B.trip * CFG.BOOST.est.trip) * (1 + B.quake) * (1 + CFG.BOOST.est.big * B.big) * (1 + B.pull * CFG.BOOST.est.pull);
 // 跳過下一張（閃身）
 function skipCard(p) { fillPile(p, 1); finSkip(p); takeTop(p); }
 
@@ -430,6 +430,11 @@ const BOOSTS = {
   fast: { name: '快手', v: [0.3, 0.45, 0.6], rv: [0.25, 0.4, 0.5], cap: 0.6, l: v => `整招的時間 −${pctN(v)}`, r: v => `右鍵冷卻 −${pctN(v)}`, rb: v => `右鍵冷卻 −${pctN(v)}` },
   vuln: { name: '破甲', v: [2, 4, 6], max: 1, l: v => `打中上易傷 ${v} 秒`, r: v => `撞到的都上易傷 ${v} 秒`, rb: v => `右鍵打中的上易傷 ${v} 秒` },
   guard: { name: '護身', v: [3, 5, 8], l: v => `每次出手打中 +${v} 護甲`, r: v => `鏟起時 +${v} 護甲`, rb: v => `右鍵時 +${v} 護甲` },
+  // 地窖掀開才抽得到（lock；做什麼在 cellar.js）
+  exec: { name: '補刀', lock: 1, v: [0.4, 0.7, 1], l: v => `打血剩 ${pctN(CFG.CELLAR.exec)} 以下的怪，傷害 +${pctN(v)}`, r: v => `打血剩 ${pctN(CFG.CELLAR.exec)} 以下的怪，右鍵傷害 +${pctN(v)}`, rb: v => `打血剩 ${pctN(CFG.CELLAR.exec)} 以下的怪，右鍵傷害 +${pctN(v)}` },
+  drain: { name: '汲取', lock: 1, v: [2, 3, 4], l: v => `打死一隻回 ${v} 血，一間最多 ${CFG.CELLAR.drainMax}`, r: v => `右鍵打死一隻回 ${v} 血，一間最多 ${CFG.CELLAR.drainMax}`, rb: v => `右鍵打死一隻回 ${v} 血，一間最多 ${CFG.CELLAR.drainMax}` },
+  trip: { name: '絆腳', lock: 1, v: [0.3, 0.4, 0.5], max: 1, l: v => `打中的怪慢 ${pctN(v)}，${CFG.CELLAR.trip.t} 秒；精英、王減半`, r: v => `右鍵打中的怪慢 ${pctN(v)}，${CFG.CELLAR.trip.t} 秒；精英、王減半`, rb: v => `右鍵打中的怪慢 ${pctN(v)}，${CFG.CELLAR.trip.t} 秒；精英、王減半` },
+  flow: { name: '順手', lock: 1, v: [0.2, 0.3, 0.4], cap: 0.6, l: v => `這招之後，下一招出手快 ${pctN(v)}`, r: v => `按右鍵後，下一招出手快 ${pctN(v)}`, rb: v => `按右鍵後，下一招出手快 ${pctN(v)}` },
 };
 const BOOST_LV = 3;
 // 右鍵的說明：鏟起照落地寫（r），引爆另一份（RMB_POP），其他右鍵照右鍵結束的地方寫（rb，CFG.BOOST.burst）
@@ -491,7 +496,7 @@ function boostDef(d, fx) {
   return o;
 }
 // 裂地炸的那一下：同一個範圍、只有傷害（不推、不暈、不上狀態、不再裂）
-const quakeDef = d => Object.assign({}, d, { dmg: Math.round(d.dmg * d.bst.quake), dz: 0, dzR: 0, hitAt: 0, parts: [], fx: [], kb: 0, stun: 0, push: 0, wallDmg: 0, breakShield: 0, release: null, vuln: 0, weak: 0, poison: 0, shock: 0, chill: 0, hitStop: 0, quake: 1, bst: null, bk: 0 });
+const quakeDef = d => Object.assign({}, d, { dmg: Math.round(d.dmg * d.bst.quake), dz: 0, dzR: 0, hitAt: 0, parts: [], fx: [], kb: 0, stun: 0, push: 0, wallDmg: 0, breakShield: 0, release: null, vuln: 0, weak: 0, poison: 0, shock: 0, chill: 0, hitStop: 0, quake: 1, bst: hitBst(d.bst), bk: 0 });
 // 排牌：從現在的 rw 算出排完的樣子，不動原本的（房主照它改、畫面拿它預覽）；回傳 { rows } 或 { err: 'full' 強化格滿了｜'max' 招式排滿了（輕裝）｜'last' 左鍵排最後一張招式｜'no' 不能這樣放 }
 const ROWS = ['left', 'right', 'bag'];
 const seatOf = (rw, u) => { for (const z of ROWS) { const i = rw[z].findIndex(c => c.u === u); if (i >= 0) return { z, i, c: rw[z][i] }; } return null; };

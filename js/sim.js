@@ -41,7 +41,7 @@ function newPlayer(r, i, n) {
 const newStats = () => ({ dmg: 0, assist: 0, poison: 0, taken: 0, downs: 0, heal: 0, status: { vuln: 0, weak: 0, poison: 0, chill: 0, shock: 0, str: 0 }, played: {}, crit: { room: { all: 0, crit: 0, src: {} }, boss: { all: 0, crit: 0, src: {} } } });
 function worldStart(roster, train) {   // train：訓練場（train.js）或小屋（hut.js，{ hut: 1 }），不蓋一層地圖
   const n = roster.length;
-  Object.assign(W, { mode: 'fight', t: 0, enemies: [], boss: null, eb: [], lobs: [], jobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], marks: [], acids: [], souls: [], moons: [], echo: null, nextId: 1, result: null, hpMul: byCount(CFG.HP_N, n), mobMul: byCount(CFG.HP_MOB, n), pending: [], room: null, stepOn: false, stepT: 0 });
+  Object.assign(W, { mode: 'fight', t: 0, enemies: [], boss: null, eb: [], lobs: [], grubs: [], jobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], marks: [], acids: [], souls: [], moons: [], echo: null, nextId: 1, result: null, hpMul: byCount(CFG.HP_N, n), mobMul: byCount(CFG.HP_MOB, n), pending: [], room: null, stepOn: false, stepT: 0 });
   W.players = roster.map((r, i) => newPlayer(r, i, n));
   W.stats = {};
   for (const p of W.players) W.stats[p.slot] = newStats();
@@ -83,9 +83,10 @@ function hitEnemy(e, base, slot, mods = {}) {
   const gap = base > 0 && !mods.shared && !mods.duo && !mods.unite && !mods.ult && (!mods.alt || mods.fin) ? gapOf(e) : null, crit = gap ? CFG.CRIT.mul : 1;   // 波及（帶電分出去、碎冰）不算「被打到那一下」
   const T = ENEMIES[e.type], ball = curled(e), fresh = !!slot && !mods.shared && (!mods.grp || mods.grp !== e.lastGrp);   // fresh：黃的一組、波及不重複算（刺甲蟲反彈）
   const up = mods.fin || mods.shared ? 1 : dmgUp(slot);   // 變強（meta.js）：收尾、帶電分出去的照已經打出來的算，不再乘一次
-  const dmg = mods.duo || mods.unite || mods.ult ? base : up * (base + str * S.str.per) * vul * open * crit * (ball ? T.curlMul : 1);   // 雙色多的那一記：前一個收尾已經乘過易傷、爆擊了，不再乘一次（爆殼、大招也是）
+  const dmg = mods.duo || mods.unite || mods.ult ? base : up * (base + str * S.str.per) * vul * open * crit * (ball ? T.curlMul : 1) * execMul(e, mods.bst), was = e.hp;   // 雙色多的那一記：前一個收尾已經乘過易傷、爆擊了，不再乘一次（爆殼、大招也是）
   let lost = dmg;
   if (dmg > 0) {
+    if (slot) { e.lastBy = slot; e.lastSrc = mods.src || ''; }   // 打死的算誰的、用什麼打的（cellar.js）
     const arm0 = e.armor || 0; lost = wearDown(e, dmg, mods.stun || mods.kb || mods.wallStun || mods.breakShield);
     const shown = lost + arm0 - (e.armor || 0);
     if (!mods.soul) e.flash = 0.1;   // 火飛到了才反應（soul_fx.js）
@@ -129,9 +130,9 @@ function hitEnemy(e, base, slot, mods = {}) {
   if (!boss) {
     if (mods.stun) stagger(e, mods.keep ? mods.stun : foeStun(mods.stun), mods.fin || mods.free);
     if (mods.kb && mods.from) knockBack(e, mods.kb, mods.from, mods.kbA);
-    if (mods.wallDmg || mods.wallStun) e.slam = { t: CFG.CARD.slamT, by: slot, dmg: mods.wallDmg || 0, stun: mods.wallStun, pile: mods.pile, free: mods.fin };
+    if (mods.wallDmg || mods.wallStun) e.slam = { t: CFG.CARD.slamT, by: slot, src: mods.src, bst: mods.bst, dmg: mods.wallDmg || 0, stun: mods.wallStun, pile: mods.pile, free: mods.fin };
   }
-  checkDeath(e);
+  checkDeath(e); boostAfter(e, mods.bst, slot, was);
   return lost;   // 扣到血的（打在甲上的不算）
 }
 // 王的暈條：打中漲 v，滿了倒下 CFG.DAZE.down 秒（正在出的招、牠放的紅圈都收掉，整段算破綻）；倒著、鑽在地下不漲
@@ -234,9 +235,9 @@ const RELEASE = {
   } },
 };
 // 撞牆：被衝撞推出去的怪撞到牆、柱子（連環撞：別的怪）；王推不動，直接當撞上去
-function slamHit(e, dmg, stun, by, free, ult) {
+function slamHit(e, dmg, stun, by, free, ult, from) {   // from：從哪一招撞出去的 { src, bst }
   emitFx({ k: 'wallslam', x: Math.round(e.x), y: Math.round(e.y) });
-  return hitEnemy(e, dmg, by, { stun, free, heavy: 1, ignoreShield: 1, ult });
+  return hitEnemy(e, dmg, by, { stun, free, heavy: 1, ignoreShield: 1, ult, src: from && from.src, bst: from && from.bst });
 }
 // hitWall：{ x, y } 哪個方向撞到牆。s.land：右鍵拋出去的，撞到或停下來就落地（rmbSmash）；s.go：撞完繼續飛（got 撞過的不再撞）；s.chain：撞死了右鍵馬上好
 function slamCheck(e, hitWall, dt) {
@@ -249,19 +250,19 @@ function slamCheck(e, hitWall, dt) {
     if (s.go) { slamGo(e, s, other, hitWall); return; }
     e.slam = null; e.kx = e.ky = 0;
     if (s.land) { rmbLand(e, s, other, hitWall); if (s.fling) altBury(s.by, e); return; }
-    for (const q of other ? [e, other] : [e]) if (!s.ult || other) slamHit(q, s.dmg, s.stun, s.by, s.free, s.ult);
+    for (const q of other ? [e, other] : [e]) if (!s.ult || other) slamHit(q, s.dmg, s.stun, s.by, s.free, s.ult, s);
     if (s.fling) altBury(s.by, e);
   } else if (s.t <= 0 || (s.land && !fast)) { e.slam = null; if (s.land) rmbLand(e, s, null, null); if (s.fling) altBury(s.by, e); }
 }
 function slamGo(e, s, other, wall) {
   if (other) s.got.push(other.id);
   if (wall) { if (wall.x) e.kx *= -0.7; if (wall.y) e.ky *= -0.7; } else if (!other) { e.kx *= -0.7; e.ky *= -0.7; }
-  for (const q of other ? [e, other] : [e]) { const h = q.hp; if (slamHit(q, s.dmg, s.stun, s.by, s.free) >= h && s.chain) rmbReady(s.by, q); }
+  for (const q of other ? [e, other] : [e]) { const h = q.hp; if (slamHit(q, s.dmg, s.stun, s.by, s.free, 0, s) >= h && s.chain) rmbReady(s.by, q); }
 }
 // 飛出去：撞到牆、別隻怪兩邊都受傷（擊飛強化、右鍵落地後）；slam 照 slamCheck
 function launchFoe(e, a, slam) {
   const B = CFG.BOOST;
-  if (braced(e)) { hitEnemy(e, slam.dmg, slam.by, { stun: B.slamStun, heavy: 1, ignoreShield: 1 }); return; }   // 推不動：跟王一樣直接吃那一下
+  if (braced(e)) { hitEnemy(e, slam.dmg, slam.by, { stun: B.slamStun, heavy: 1, ignoreShield: 1, src: slam.src, bst: slam.bst }); return; }   // 推不動：跟王一樣直接吃那一下
   stagger(e, foeStun(B.flyStun));
   const v = B.flyV * firmKb(e);
   e.kx = Math.cos(a) * v; e.ky = Math.sin(a) * v; e.pull = null;
@@ -289,11 +290,11 @@ function rmbBurst(p, R0, P, a) {
     emitFx(Object.assign({ k: 'pull', s: slot, r: B.pull, t: K.landPullT }, at));
   }
   const within = o => live(o) && Math.max(dist(o, P), from.get(o) || 0) < R + o.r, t0 = B.pull ? K.landPullT : 0;
-  const hit = (v, dz) => { for (const o of foes()) if (within(o)) { hitEnemy(o, v, slot, { vuln: B.vuln, heavy: 1, ignoreShield: 1, grp }); bossDaze(o, dz, slot, 'r'); } };
+  const hit = (v, dz) => { for (const o of foes()) if (within(o)) { hitEnemy(o, v, slot, { vuln: B.vuln, heavy: 1, ignoreShield: 1, grp, src: 'r', bst: B }); bossDaze(o, dz, slot, 'r'); } };
   for (let i = 1; i <= B.again; i++) job(t0 + K.hop * i, () => { emitFx(Object.assign({ k: 'land', r: Math.round(R) }, at)); hit(dmg * K.again, (R0.dz || 0) * CFG.DAZE.again); });
   if (B.quake) { emitFx(Object.assign({ k: 'crack', r: Math.round(R), t: K.quakeT }, at)); job(t0 + K.quakeT, () => { emitFx(Object.assign({ k: 'land', r: Math.round(R), c: 1 }, at)); hit(dmg * B.quake); }); }
   if (B.fly) job(t0 + K.hop * B.again + 0.001, () => { emitFx(Object.assign({ k: 'land', r: Math.round(R) }, at));
-    for (const o of foes()) if (within(o)) { if (o === W.boss) hitEnemy(o, dmg * B.fly, slot, { heavy: 1, ignoreShield: 1 }); else if (!o.held) launchFoe(o, Math.hypot(o.x - P.x, o.y - P.y) > 1 ? angTo(P, o) : a, { by: slot, dmg: Math.round(dmg * B.fly), grp }); } });
+    for (const o of foes()) if (within(o)) { if (o === W.boss) hitEnemy(o, dmg * B.fly, slot, { heavy: 1, ignoreShield: 1, src: 'r', bst: B }); else if (!o.held) launchFoe(o, Math.hypot(o.x - P.x, o.y - P.y) > 1 ? angTo(P, o) : a, { by: slot, src: 'r', bst: B, dmg: Math.round(dmg * B.fly), grp }); } });
 }
 // 引爆 n 層打多少：每層 per（＋餘毒 more、蓄爆 add），full 層以上 ×fullMul，最多算 cap 層
 const popDmg = (D, n, add = 0) => Math.min(n, D.cap) * (D.per + (D.more || 0) + add) * (n >= D.full ? D.fullMul : 1);
@@ -302,7 +303,7 @@ const popFx = (e, full, more) => emitFx(Object.assign({ k: 'pop', id: e.id, x: M
 function popHit(p, e, D, add) {
   const v = popDmg(D, e.poison, add), full = e.poison >= D.full ? 1 : 0;
   popFx(e, full);
-  hitEnemy(e, v, p.slot, { ignoreShield: 1, heavy: 1, noStr: 1, vuln: D.vuln, pop: 1 + full }); dazeBy(e, D, p.slot);
+  hitEnemy(e, v, p.slot, { ignoreShield: 1, heavy: 1, noStr: 1, vuln: D.vuln, pop: 1 + full, src: 'r', bst: D.bst }); dazeBy(e, D, p.slot);
   return v;
 }
 // 引爆：範圍內有毒的各炸一下，再照右鍵排的強化（都照那隻被引爆打的傷害 v）：再一次 → 裂地 → 炸飛
@@ -311,10 +312,10 @@ function popAll(p, D, key, add) {
   const K = CFG.BOOST, B = D.bst || {}, slot = p.slot, got = foesOf(p).filter(e => e.poison > 0 && dist(e, p) <= D.r), hits = got.map(e => ({ e, full: e.poison >= D.full ? 1 : 0, v: popHit(p, e, D, add) }));
   { const e = nearOf(p, got); if (e) rmbRed(p, key, e, 1); }
   if (D.blast) for (const e of foesOf(p)) if (dist(e, p) <= D.r) hitEnemy(e, 0, slot, { kb: D.blast, from: p, ignoreShield: 1 });
-  const more = (k, dz, ev) => { for (const { e, v, full } of hits) if (!e.dead && e.hp > 0) { popFx(e, full, ev); hitEnemy(e, v * k, slot, { ignoreShield: 1, heavy: 1, noStr: 1, pop: 1 + full }); bossDaze(e, dz, slot, 'r'); } };
+  const more = (k, dz, ev) => { for (const { e, v, full } of hits) if (!e.dead && e.hp > 0) { popFx(e, full, ev); hitEnemy(e, v * k, slot, { ignoreShield: 1, heavy: 1, noStr: 1, pop: 1 + full, src: 'r', bst: B }); bossDaze(e, dz, slot, 'r'); } };
   for (let i = 1; i <= B.again; i++) job(K.pop.hop * i, () => more(K.pop.again, (D.dz || 0) * CFG.DAZE.again, { i }));
   if (B.quake) { for (const { e, full } of hits) if (!e.dead && e.hp > 0) emitFx({ k: 'popcrack', id: e.id, x: Math.round(e.x), y: Math.round(e.y), full, t: K.pop.quakeT, rm: e.room }); job(K.pop.quakeT, () => more(B.quake, 0, { q: 1 })); }
-  if (B.fly) job(K.pop.hop * (B.again || 0) + 0.001, () => { const grp = W.gseq = (W.gseq || 0) + 1; for (const { e, v } of hits) if (!e.dead && e.hp > 0 && !e.held) { if (e === W.boss) hitEnemy(e, v * B.fly, slot, { heavy: 1, ignoreShield: 1, noStr: 1 }); else launchFoe(e, angTo(p, e), { by: slot, dmg: Math.round(v * B.fly), grp }); } });
+  if (B.fly) job(K.pop.hop * (B.again || 0) + 0.001, () => { const grp = W.gseq = (W.gseq || 0) + 1; for (const { e, v } of hits) if (!e.dead && e.hp > 0 && !e.held) { if (e === W.boss) hitEnemy(e, v * B.fly, slot, { heavy: 1, ignoreShield: 1, noStr: 1, src: 'r', bst: B }); else launchFoe(e, angTo(p, e), { by: slot, src: 'r', bst: B, dmg: Math.round(v * B.fly), grp }); } });
 }
 // 右鍵帶紅砸在哪：右鍵打中的怪裡離自己最近的那隻身上，都沒打中才砸在右鍵結束的地方 at
 const nearOf = (p, L) => L.reduce((a, b) => (a && dist(a, p) <= dist(b, p) ? a : b), null);
@@ -332,7 +333,7 @@ function rmbRed(p, key, at, pop) {
   job(K.at, () => {
     const L = foesOf(p).filter(e => dist(e, P) < K.r + e.r); if (!L.length) return;
     for (const e of L) {
-      const d = hitEnemy(e, pop ? 0 : v, p.slot, pop ? { poison: v, ignoreShield: 1 } : { duo: 'R', heavy: 1, noStr: 1, ignoreShield: 1 });
+      const d = hitEnemy(e, pop ? 0 : v, p.slot, pop ? { poison: v, ignoreShield: 1 } : { src: 'r', duo: 'R', heavy: 1, noStr: 1, ignoreShield: 1 });
       if (pop) { if (st) st.fin.rtox = (st.fin.rtox || 0) + v; } else if (!e.dummy) finStat(p.slot, 'rred', d);
     }
     emitFx({ k: 'rmbsmashhit', s: p.slot, x: x0, y: y0, ids: L.map(e => e.id), rm: p.room });
@@ -354,7 +355,7 @@ function rmbSmash(p, R0, e, P, other, wall, a, pin) {
     emitFx(Object.assign({ k: 'pull', s: slot, r: B.pull, t: K.landPullT }, at));
   }
   const within = (o, r) => live(o) && Math.max(dist(o, P), from.get(o) || 0) < r + o.r;
-  const hit = (o, v, stun) => { const h = o.hp; if (hitEnemy(o, v, slot, { stun, vuln: B.vuln, heavy: 1, ignoreShield: 1 }) >= h && R0.chainUp && !pin) rmbReady(slot, o); };
+  const hit = (o, v, stun) => { const h = o.hp; if (hitEnemy(o, v, slot, { stun, vuln: B.vuln, heavy: 1, ignoreShield: 1, src: 'r', bst: B }) >= h && R0.chainUp && !pin) rmbReady(slot, o); };
   const beat = (k, i) => {
     const vs = new Set(roomFoes(e).filter(o => o !== e && !o.held && within(o, R || e.r + 6)));
     if (!i && live(other)) vs.add(other);
@@ -373,8 +374,8 @@ function rmbSmash(p, R0, e, P, other, wall, a, pin) {
   if (B.again && !pin && !braced(e)) setStun(e, K.hop * B.again + 0.3);
   job(K.hop * B.again + (B.quake ? K.quakeT : 0) + 0.001, () => {
     if (pin) { if (B.fly) hit(e, dmg * B.fly, 0); return; }
-    if (B.fly && live(e)) { let b = a; if (wall && wall.x) b = Math.PI - b; if (wall && wall.y) b = -b; launchFoe(e, b, { by: slot, dmg: Math.round(dmg * B.fly), go: 1, got: first.map(o => o.id), grp, chain: R0.chainUp }); }
-    if (R0.pushUp) for (const o of first) if (live(o) && o !== W.boss && !o.held) launchFoe(o, a, { by: slot, dmg, grp, chain: R0.chainUp });
+    if (B.fly && live(e)) { let b = a; if (wall && wall.x) b = Math.PI - b; if (wall && wall.y) b = -b; launchFoe(e, b, { by: slot, src: 'r', bst: B, dmg: Math.round(dmg * B.fly), go: 1, got: first.map(o => o.id), grp, chain: R0.chainUp }); }
+    if (R0.pushUp) for (const o of first) if (live(o) && o !== W.boss && !o.held) launchFoe(o, a, { by: slot, src: 'r', bst: B, dmg, grp, chain: R0.chainUp });
   });
 }
 // 叫出來的被打死，叫的那隻扣血（ENEMIES 的 kinHurt ÷ 人數）：當成一般打中（先扣甲、算進打斷、跳數字），不算誰打的；叫的那隻自己死了、一起死的不算
@@ -393,6 +394,7 @@ function checkDeath(e, boom) {
   if (isProp(e)) emitFx({ k: 'crush', x: Math.round(e.x), y: Math.round(e.y), what: e.type, flip: Math.cos(e.a) < 0 ? 1 : 0 });
   else emitFx({ k: 'die', x: Math.round(e.x), y: Math.round(e.y), big: e.r > 14 ? 1 : 0, boom, egg: ENEMIES[e.type].hatch ? 1 : undefined });
   if (!boom) leaveSoul(e);
+  if (!isProp(e)) { taskKill(e, e.lastBy, e.lastSrc); relicKill(e, e.lastBy); }
   altDie(e);
   kinHurt(e);
 }
@@ -413,7 +415,7 @@ function hurtPlayer(p, dmg, src, by = foeKind(src), dot = 0) {
     if (!(W.t - (p.cntT || -9) < 0.5)) { p.cntT = W.t; emitFx({ k: 'counter', s: p.slot, x: Math.round(p.x), y: Math.round(p.y) }); }
     return false;
   }
-  if (p.inv > 0 || p.dInv > 0) return false;
+  if (p.inv > 0 || p.dInv > 0) { if (p.dInv > 0 && !dot) taskDodge(p); return false; }
   if (ultGuard(p, dot)) return false;   // 站在守墓騎士插的盾裡（ult.js）
   dmg *= hurtMulOf(by);
   if (p.exposeT > W.t) dmg *= CFG.CARD.exposeMul;   // 空門（代價）
@@ -431,7 +433,7 @@ function hurtPlayer(p, dmg, src, by = foeKind(src), dot = 0) {
   W.stats[p.slot].taken += dmg;
   emitFx({ k: 'hurt', s: p.slot, x: Math.round(p.x), y: Math.round(p.y), v: Math.round(dmg), arm: absorbed > 0 ? 1 : 0, by, e: src ? src.id : undefined, dot: dot || undefined });
   if (!dot) onMyHurt(p);   // 隊友的角色：他的電腦收到 hurt 事件再做一次（OWN_FX）
-  if (p.hp <= 0) {
+  if (p.hp <= 0 && !bellSave(p)) {
     p.hp = 0; p.down = true; p.rev = 0; p.act = null; W.stats[p.slot].downs++; W.stats[p.slot].downBy = by;
     emitFx({ k: 'down', s: p.slot, x: Math.round(p.x), y: Math.round(p.y) }); ultSelf(p);
   }
@@ -568,8 +570,8 @@ const BOOST_FX = {
       for (const id of m.ids.slice(0, 30)) {
         const e = enemyById(id);
         if (!e || e.dead || e.hp <= 0 || e.held || dist(e, o) > (def.range || 100) + e.r + 160) continue;
-        if (e === W.boss) { hitEnemy(e, dmg, p.slot, { heavy: 1, ignoreShield: 1 }); continue; }
-        launchFoe(e, angTo(o, e), { by: p.slot, dmg, grp });
+        if (e === W.boss) { hitEnemy(e, dmg, p.slot, { heavy: 1, ignoreShield: 1, src: srcOf(m.key), bst: def.bst }); continue; }
+        launchFoe(e, angTo(o, e), { by: p.slot, src: srcOf(m.key), bst: def.bst, dmg, grp });
       }
     },
   },
@@ -662,6 +664,7 @@ function syncStr(p) {
 // m = { k: 'hit', key, ids, a, cb? } | { k: 'lob', key, tx, ty, cb? }（cb：這一刀用掉幾層連擊） | { k: 'play', key } | { k: 'boost', f, key, … }（強化：BOOST_FX） | { k: 'detonate' } | { k: 'roar' }（衝撞停下的戰吼） | { k: 'repair' } | { k: 'dash' }
 //   | { k: 'door', d, x, y } | { k: 'crack', x, y } | { k: 'down', x, y }（走進門、打開裂牆、跳進往下一層的洞；帶著自己電腦上的位置）
 const posOf = (p, m) => (m && Number.isFinite(m.x) && Number.isFinite(m.y) ? { x: m.x, y: m.y } : p);
+const srcOf = key => { key = String(key); if (/^rmb/.test(key)) return 'r'; const x = /^e?[fd]\d+@(\d+)/.exec(key); return x ? 'f' + x[1] : ''; };   // 這一下是右鍵（r）、第幾次收尾（f12），其他空的
 const ACT_APPLY = {
   hit(p, m) {
     const def = moveDef(p, m.key);
@@ -676,7 +679,7 @@ const ACT_APPLY = {
     // nk：擊退等整招打完（強化的再一次、裂地；ACT_APPLY.kb）
     const extra = chainDmg(m.cb) + ev.bonus + (main ? altPay(p, def, got.length) : 0), arm = p.armor; let most = 0, pois = 0;
     for (const e of got) {
-      const { v, k, all } = finHurt(p, e, () => hitEnemy(e, def.dmg + extra, p.slot, Object.assign({ from }, def, extra ? { big: 1 } : null, def.push ? { kbA: a } : null, m.nk ? { kb: 0 } : null, def.fin === 'B' && e === got[got.length - 1] ? { finLast: 1 } : null)));
+      const { v, k, all } = finHurt(p, e, () => hitEnemy(e, def.dmg + extra, p.slot, Object.assign({ from, src: srcOf(m.key) }, def, extra ? { big: 1 } : null, def.push ? { kbA: a } : null, m.nk ? { kb: 0 } : null, def.fin === 'B' && e === got[got.length - 1] ? { finLast: 1 } : null)));
       most = Math.max(most, all); pois = Math.max(pois, k);
       if (def.fin && v) { finStat(p.slot, def.fin, v); ultNote(p, v); }
       if (def.still && v) altNote(p.slot, 'trait', v * def.still);   // 站定多打的
@@ -729,7 +732,7 @@ const ACT_APPLY = {
     e.held = { by: p.slot, key: m.key, t: 0, life: R0.hold + 0.5, pin: e === W.boss || isElite(e) || braced(e) ? 1 : 0 };   // 王、精英、有甲或被骨鈴罩著的拿不起來：插進去撬
     if (e.held.pin) return;
     e.kx = e.ky = 0; e.slam = null;
-    hitEnemy(e, R0.dmg, p.slot, { ignoreShield: 1, stun: R0.hold + 0.5, keep: 1 });
+    hitEnemy(e, R0.dmg, p.slot, { ignoreShield: 1, stun: R0.hold + 0.5, keep: 1, src: 'r', bst: R0.bst });
   },
   fling(p, m) {
     const R0 = moveDef(p, m.key), e = enemyById(p.hold);
@@ -740,16 +743,16 @@ const ACT_APPLY = {
     const a = Math.atan2((+m.ty || e.y) - p.y, (+m.tx || e.x) - p.x), B = R0.bst;
     if (pin) {
       if (m.soft) return;
-      if (!B) { hitEnemy(e, R0.pryDmg, p.slot, { heavy: 1, ignoreShield: 1 }); bossDaze(e, R0.dz, p.slot, 'r'); emitFx({ k: 'wallslam', x: Math.round(e.x), y: Math.round(e.y) }); return; }
+      if (!B) { hitEnemy(e, R0.pryDmg, p.slot, { heavy: 1, ignoreShield: 1, src: 'r' }); bossDaze(e, R0.dz, p.slot, 'r'); emitFx({ k: 'wallslam', x: Math.round(e.x), y: Math.round(e.y) }); return; }
       rmbSmash(p, R0, e, { x: e.x, y: e.y }, null, null, a, 1); rmbRed(p, m.key, { x: e.x, y: e.y });
       return;
     }
     e.stun = e.stun0 = Math.max(0.4, foeStun(R0.wallStun * 0.5));
-    hitEnemy(e, 0, p.slot, { from: p, kb: R0.kb * (B && B.fly ? CFG.BOOST.rmbFly : 1), kbA: a, wallDmg: R0.wallDmg, wallStun: R0.wallStun, pile: 1, ignoreShield: 1 });
+    hitEnemy(e, 0, p.slot, { from: p, kb: R0.kb * (B && B.fly ? CFG.BOOST.rmbFly : 1), kbA: a, wallDmg: R0.wallDmg, wallStun: R0.wallStun, pile: 1, ignoreShield: 1, src: 'r', bst: B });
     if (e.slam) e.slam.fling = 1; if (B && e.slam) e.slam.land = { key: m.key, a };
   },
   // 結束這局（Esc 選單）：只有房主能按（slot 1 是房主）
-  quit(p) { if (p.slot === 1) endFight(false); },
+  quit(p) { if (p.slot === 1) endFight(false, 1); },
   // 紅水瓶：滿血不喝（不浪費）
   potion(p) {
     if (!(Run.potions[p.slot] > 0) || p.hp >= p.maxhp) return;
@@ -763,6 +766,7 @@ const ACT_APPLY = {
     const x = KEY_RE.exec(String(m.key)), c = x && findCard(p.slot, +x[1]);
     if (c && CARDS[c.id]) { const P = W.stats[p.slot].played; P[c.id] = (P[c.id] || 0) + 1; }
     const d = moveDef(p, String(m.key)); if (d && d.fin) { finStat(p.slot, d.fin); if (d.three) W.stats[p.slot].fin.tris = (W.stats[p.slot].fin.tris || 0) + 1; duoNote(p, String(m.key), d); finMates(p, d.fin); ultGain(p, String(m.key)); }
+    if (d) taskPlay(p, String(m.key), d);
     if (d) runFx(d, 'played', { p, def: d });
     runBoost(d, 'played', { p, def: d, c: x ? x[1] : guardId(String(m.key)) });
   },
@@ -797,6 +801,7 @@ const ACT_APPLY = {
     rmbBurst(p, R0, at, +m.a || 0);
   },
   dash() {},
+  fang: (p, m) => fangGo(p, m),
   // 衝撞自己撞到牆、柱子、墓碑：震一圈，撞到的墓碑碎掉
   quake(p, m) {
     const D = moveDef(p, m.key || 'rmb'), at = posOf(p, m);
@@ -843,7 +848,7 @@ const ACT_APPLY = {
     if (!room || !room.hidden || room.revealed || !roomCalm(room)) return;
     const dp = crackPos(room), at = posOf(p, m);
     if (Math.hypot(at.x - dp.x, at.y - dp.y) > CFG.RUN.crackR + 120) return;
-    room.revealed = 1; Run.rooms[room.doors[room.hidden]].known = 1;
+    room.revealed = 1; taskAdd('eye'); Run.rooms[room.doors[room.hidden]].known = 1;
     emitFx({ k: 'crack', x: Math.round(dp.x), y: Math.round(dp.y), rm: room.id });
     Run.changed();
   },
@@ -857,7 +862,7 @@ const ACT_APPLY = {
 };
 // 只有人在打架那間才算的招（打中、引爆）：剛走出去的那台電腦可能還送過來
 //   丟出去的（lob）不在這裡：哪間都丟得出去，飛到牆就停（lobLand），落在打架那間裡面才打得到怪
-const FIGHT_ACTS = new Set(['alt', 'hit', 'kb', 'detonate', 'rmbred', 'fx', 'quake', 'scoop', 'drop', 'burst']);
+const FIGHT_ACTS = new Set(['alt', 'fang', 'hit', 'kb', 'detonate', 'rmbred', 'fx', 'quake', 'scoop', 'drop', 'burst']);
 function applyAct(p, m) {
   if (!p || p.down || p.gone || W.mode !== 'fight' || !m || !ACT_APPLY[m.k]) return;
   if (FIGHT_ACTS.has(m.k) && p.room !== W.room && !dummiesIn(p.room).length) return;   // 起點房間打木樁也算
@@ -881,6 +886,7 @@ function runSteps(clock, real, maxLag, step) {
 // 每個玩家的角色在自己電腦算（位置、牌堆、招式）。房主改到它（推開、換房間排位置、被打換牌）時：
 //   房主改自己那份＋發事件；那個玩家的電腦收到「關於自己的」事件，照這張表改自己那份。單人、房主自己的角色不會收到這種事件（房主那份就是本人）。
 const OWN_FX = {
+  tally(p, ev) { Run.tally[ev.id] = Math.max(Run.tally[ev.id] || 0, ev.n); },   // 地窖的任務又做到一次：不等 Run 廣播（cellar.js）
   smash(p, ev) { const r = Run.rooms[ev.rm]; if (r && !(r.broke || []).includes(ev.i)) (r.broke = r.broke || []).push(ev.i); },   // 不等 Run 廣播：我這邊走路馬上不被擋
   push(p, ev) { if (ev.s === p.slot) { p.kx += ev.vx; p.ky += ev.vy; } },
   enter(p, ev) {
@@ -923,6 +929,7 @@ function stepPlayer(p, inp, dt) {
   p.bufU = inp.ult && ultFull(p) ? 1 : Math.max(0, (p.bufU || 0) - dt); p.ultWait = Math.max(0, (p.ultWait || 0) - dt);
   p.bufD = inp.dash ? B : Math.max(0, (p.bufD || 0) - dt);
   p.bufC = dashing && p.dashT <= 0 ? B : Math.max(0, (p.bufC || 0) - dt);   // 追身（特性）：衝完自動出牌組裡有追身的牌
+  if (dashing && p.dashT <= 0 && hasRelic(p.slot, 'fang') && !p.down) report(p, { k: 'fang', x: Math.round(p.x), y: Math.round(p.y), a: +p.dashA.toFixed(3) });   // 巨蟲牙（遺物）
   if (p.altD) altDashStep(p, p.dashT <= 0);   // 新衝刺（alt.js）
   if (p.down || p.gone) { p.altD = null; p.vx = p.vy = p.kx = p.ky = 0; p.act = null; p.later = []; p.finQ = []; p.seal = []; p.dashing = 0; p.rmbC = null; resetPile(p, '倒地'); return; }
   // 換房間、清完房間才回到第一張（連擊這類存起來的不歸零）；打架中停多久都接著打：躲一次招不能讓湊到一半的串白湊
@@ -1106,7 +1113,7 @@ function strikeBeat(p, key, at) {
   p.act = null;
   if (!def) return; if (key[0] === 'c') p.lastKey = key;   // 影子補砍的那一張（alt.js）
   const a = !at ? p.aim : at.a != null ? at.a : angTo(p, at), hitAt = def.hitAt;
-  p.act = { kind: 'card', key, def, segs: [{ key, def }], t: 0, hitAt, cancel: hitAt + def.cancel - def.hitAt, dur: hitAt + def.dur - def.hitAt, a, done: false, o: at, f: def.fin ? 0 : p.cardF || 0 };   // f：算在第幾次的串裡（finish.js）
+  p.act = { kind: 'card', key, def, segs: [{ key, def }], t: 0, hitAt, cancel: hitAt + def.cancel - def.hitAt, dur: hitAt + def.dur - def.hitAt, a, done: false, o: at, f: def.fin ? 0 : p.cardF || 0, quick: 1 / (1 - (p.flow || 0)) }; p.flow = (def.bst && def.bst.flow) || 0;   // f：算在第幾次的串裡（finish.js）；quick：上一招的順手（強化）
   runFx(def, 'play', { p, def, key, a, act: p.act, o: p });
   report(p, { k: 'play', key });
   runBoost(def, 'play', { p, def, key, a, o: at });
@@ -1221,6 +1228,7 @@ function startRmb(p, mx, my) {
   const R0 = rmbDef(p, n, C ? C.c : ''), a = p.aim, S0 = RMB_START[R0.kind];
   if (S0.ok && !S0.ok(p, R0)) { emitLocal({ k: S0.no, s: p.slot, x: Math.round(p.x), y: Math.round(p.y) }); return; }
   p.cd = R0.cd * (passiveOf(p).cdMul || 1);   // 祕術師（被動）；跟 rmbCd 同一個算法
+  if (R0.bst && R0.bst.flow) p.flow = R0.bst.flow;
   p.load = 0; p.rmbC = null; if (C) { emitLocal(rmbUse(p, C.c, R0)); report(p, { k: 'rcol', key }); }
   S0.go(p, R0, a, mx, my, key);
   if (hasRelic(p.slot, 'both')) sideCard(p);
@@ -1268,7 +1276,7 @@ function stepAct(p, dt) {
     if (CARD_FX[act.pf].prep.done(act)) releaseCard(p);
     return;
   }
-  act.t += dt * (rush && p.rushT > 0 && act.kind === 'card' ? rush[1] : 1);
+  act.t += dt * (rush && p.rushT > 0 && act.kind === 'card' ? rush[1] : 1) * (act.quick || 1);
   if (act.cut && act.t < act.dur) finPass(p, act);
   if (act.got && act.t < act.dur) {   // 頂著怪衝：碰到就打
     const front = foesOf(p).filter(e => !act.got.includes(e.id) && dist(W.viewPos(e), p) < ramW(p, act.def) + e.r && Math.abs(angDiff(act.a, angTo(p, W.viewPos(e)))) < 1.3);
@@ -1410,7 +1418,7 @@ function worldUpdate(dt) {
   if (W.mode !== 'fight') return;
   W.t += dt;
   for (const p of W.players) {
-    p.inv = Math.max(0, p.inv - dt);
+    p.inv = Math.max(0, p.inv - dt); if (p.dashing) p.dashAt = W.t;
     if (p.strL && p.strL.length) { for (const L of p.strL) L.t -= dt; p.strL = p.strL.filter(L => L.t > 0); syncStr(p); }   // 隊友電腦沒有 strL：str／strT 照快照
   }
   if (Run.hut) { hutStep(dt); if (!Run.hut) return; }   // 小屋：倒數完就換成新的一局了
@@ -1433,9 +1441,9 @@ function worldUpdate(dt) {
   }
   separate();
   updateDummies(dt);
-  runJobs(dt);
+  runJobs(dt); updateGrubs(dt);
   if (W.boss && W.boss.hp > 0) { if (W.boss.held) holdStep(W.boss, dt); if (W.boss.stun > 0) W.boss.stun = Math.max(0, W.boss.stun - dt); else updateBoss(dt); }
-  ultStep(dt);
+  ultStep(dt); crownStep();
   updateEcho(dt); updateMoons(dt);
   W.enemies = W.enemies.filter(e => !e.dead);
   updateLobs(dt);
@@ -1530,7 +1538,7 @@ function holdStep(e, dt) {
 }
 function updateStatuses(dt) {
   for (const e of allEnemies().concat(W.dummies)) {
-    e.vuln = Math.max(0, e.vuln - dt); e.weak = Math.max(0, e.weak - dt); e.taunt = Math.max(0, e.taunt - dt); e.firm = Math.max(0, (e.firm || 0) - dt); e.ward = Math.max(0, (e.ward || 0) - dt); e.rest = e.stun > 0 ? CFG.CARD.stunRest : Math.max(0, (e.rest || 0) - dt);
+    e.vuln = Math.max(0, e.vuln - dt); e.tripT = Math.max(0, (e.tripT || 0) - dt); e.weak = Math.max(0, e.weak - dt); e.taunt = Math.max(0, e.taunt - dt); e.firm = Math.max(0, (e.firm || 0) - dt); e.ward = Math.max(0, (e.ward || 0) - dt); e.rest = e.stun > 0 ? CFG.CARD.stunRest : Math.max(0, (e.rest || 0) - dt);
     e.frozen = Math.max(0, (e.frozen || 0) - dt); e.shock = Math.max(0, (e.shock || 0) - dt);
     if (e.chill > 0 && (e.chillT = (e.chillT || 0) + dt) > S.chill.keep) e.chill = 0;
     e.flash = Math.max(0, (e.flash || 0) - dt);
@@ -1539,6 +1547,7 @@ function updateStatuses(dt) {
       if (e.poisonT >= S.poison.every) {
         e.poisonT = 0;
         const vul = e.vuln > 0 ? S.vuln.mul : 1, by = e.poisonBy, dmg = e.poison * vul * dmgUp(by);
+        if (by) { e.lastBy = by; e.lastSrc = ''; }
         if (e.dummy) e.hp -= dmg; else wearDown(e, curled(e) ? dmg * ENEMIES[e.type].curlMul : dmg);
         if (e.dummy) dummyHit(e, by, dmg, null, 'poison');
         else if (W.stats[by]) { W.stats[by].dmg += dmg; W.stats[by].poison += dmg; if (e.ultP > 0 && W.stats[by].ult) W.stats[by].ult.dmg += dmg * Math.min(1, e.ultP / e.poison); critStat(W.stats[by], dmg, null); }
@@ -1673,8 +1682,9 @@ function checkEnd() {
   if (W.boss && W.boss.hp <= 0 && isLastFloor() && fr && ROOM_KINDS[fr.kind].boss) return endFight(true);
   if (!W.players.some(p => !p.gone && (!p.down || p.rising > W.t))) return endFight(false);
 }
-function endFight(win) {
-  W.mode = 'end'; if (win) { gainSouls(Run.rooms[W.room]); Run.changed(); }
+function endFight(win, quit) {   // quit：自己結束的，不算輸給王
+  if (win) { taskWin(Run.rooms[W.room]); gainSouls(Run.rooms[W.room]); } taskEnd(win, quit);
+  W.mode = 'end'; Run.changed();
   W.result = { win, t: W.t, floor: Run.floor, room: W.room, bossLeft: W.boss ? Math.max(0, W.boss.hp) / W.boss.maxhp : 1 };
   if (win) emitFx({ k: 'bossdie', x: Math.round(W.boss.x), y: Math.round(W.boss.y) });
   emitFx({ k: win ? 'win' : 'lose' });

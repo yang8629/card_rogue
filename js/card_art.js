@@ -370,7 +370,17 @@ function mouseIcon(ctx, x, y, col) {
 const RELIC_PAL = { K: '#0a0705', B: '#f3e6cc', b: '#b8a88c', W: '#8a6a48', L: '#b08a5c', D: '#5a4430', C: '#3a2a1c', Y: '#ffb02e', O: '#ff6a1a', S: '#8fd8ff', s: '#4f86a8', R: '#e5484d', r: '#8c2a28', H: '#9a9ea8', h: '#5e626c', G: '#d8a040', g: '#8f6224', A: '#4fa3ff', N: '#c8cbd0' };
 // 每格的邊對到整數像素（圖常常縮放，6.25 一格會留下一條一條的細線）
 const relicPix = (g, rows) => { const k = g.getTransform().a, q = v => Math.round(v * k) / k, e = i => q(6.25 * (i + 1)); rows.forEach((r, y) => [...r].forEach((ch, x) => { if (RELIC_PAL[ch]) { g.fillStyle = RELIC_PAL[ch]; g.fillRect(e(x), e(y), e(x + 1) - e(x), e(y + 1) - e(y)); } })); };
+const BELL_PIX = ['.....KKKK.....', '....KBKKBK....', '....KbKKbK....', '.....KbbK.....', '....KGGGgK....', '...KGYGGGgK...', '...KGYGGGgK...', '..KGGYGGGGgK..', '..KGYGGGGGgK..', '..KGYGGGGGgK..', '.KGGGGGGGGGgK.', '.KggggggggggK.', '..KKKKAAKKKK..', '.....KSAK.....'];   // 招魂鈴：遺物圖、戰鬥裡頭上那個大的都用
 const RELIC_ART = {
+  // 地窖的五個
+  egg: ctx => relicPix(ctx, ['.....KKKK.....', '....KBBBbK....', '...KBBBBBbK...', '..KBBKBBKBbK..', '..KBKRKKRKbK..', '.KBBBKRRKBBbK.', '.KBBKRYRRKBbK.', '.KBBBKRRKBBbK.', '.KBBBBKKBBbbK.', '.KBBBBBBBbbbK.', '..KBBBBBbbbK..', '.KKKbBBbbbKKK.', 'KDWDKKKKKKDWDK', '.KKKKKKKKKKKK.']),
+  fang: ctx => relicPix(ctx, ['..........KKK.', '........KKBBK.', '......KKBBbK..', '.....KBBBbK...', '....KBBBBbK...', '...KBBBBbK....', '...KBBBBbK....', '..KBBBBbbK....', '..KBBBBbK.....', '..KBBBBbK.....', '.KRRBBRrrK....', '.KRRRRRrrK....', '..KrrrrrK.....', '...KKKKK......']),
+  crown: ctx => relicPix(ctx, ['......KK......', '.KK..KYYK..KK.', 'KYYK.KGGK.KYYK', '.KGK.KGGK.KGK.', '.KGGKGGGGKGGK.', '.KYGGGGGGGGgK.', '.KYGGKRRKGGgK.', '.KYGGRYRRGGgK.', '.KYGGKrrKGGgK.', '.KGGGGGGGGGgK.', '.KggggggggggK.', '.KBbBbBbBbBbK.', '..KKKKKKKKKK..', '..............']),
+  eye: ctx => relicPix(ctx, ['...KKKKKKKK...', '..KBBBBBBBbK..', '.KBBBBBBBBBbK.', '.KBBKKKKKBBbK.', '.KBKOYYYOKBbK.', '.KBKYYKYYKBbK.', '.KBKOYYYOKBbK.', '.KBBKKKKKBBbK.', '.KBBBBBBBBbbK.', '..KKBBKBBbKK..', '...KBBKBBbK...', '...KBKBKBbK...', '...KBKBKBbK...', '....KKKKKK....']),
+  bell: ctx => relicPix(ctx, BELL_PIX),
+  // 房間（地窖的格子、解鎖那行）
+  _table: ctx => relicPix(ctx, ['..............', '....KKKKKK....', '...KBBBBBbK...', '..KBBBBBBBbK..', '..KBKKBKKBbK..', '..KBKKBKKBbK..', '..KBBBKBBBbK..', '...KBBBBBbK...', '...KBKBKBbK...', '..KKKKKKKKKK..', '.....KSSK.....', '....KSBAAK....', '....KAAAsK....', '.....KKKK.....']),
+  _altar: ctx => relicPix(ctx, ['......YY......', '.....YOY......', '.....YYOY.....', '....YOYYO.....', '....OYBYYO....', '....OYBBYO....', '.....OYYO.....', '.KKKKKKKKKKKK.', 'KHHHHHHHHHHHhK', 'KhhhhhhhhhhhhK', '.KKHHHHHHHhKK.', '..KHHRRHHHhK..', '..KHHRRHHHhK..', '..KKKKKKKKKK..']),
   // 要解鎖的九個：14×14 的實物
   quick: ctx => relicPix(ctx, ['.........Y....', '.....O...Y...O', '......Y.YBY.Y.', 'SSSS...YBBBY..', '......YBBBBBY.', 'SSSSSYYBBBBBYY', '......YBBBBBY.', '.sss...YBBBY..', '......Y.YBY.Y.', '.SSS.O...Y...O', '.........Y....', '...sss........', '..............', '..............']),
   cloth: ctx => relicPix(ctx, ['..KKKKKKKKKK..', '.KBBBBBBBBBBK.', '.KBBBRRBBBbBK.', '.KBBRRRRBBbBK.', '.KBRRRRRRBbBK.', '.KBRRrRRRbbBK.', '.KBBRRrRBBbBK.', '.KBBBRRBRbBBK.', '.KBBBRBBRbBBK.', '.KBBBRBBBbBBK.', '.KBBKRKBBKBBK.', '..KK.R.KK.KK..', '.....r........', '..............']),
@@ -416,7 +426,7 @@ const relicArtCache = new Map();
 function relicArtURL(id, s = 100) {
   const k = id + s;
   if (relicArtCache.has(k)) return relicArtCache.get(k);
-  const col = id === '_up' ? UP_COL : id === '_potion' ? POTION_COL : id === '_pas' ? '#ffb14a' : RELICS[id].col, c = 14;
+  const col = id === '_up' ? UP_COL : id === '_potion' ? POTION_COL : id === '_pas' ? '#ffb14a' : (RELICS[id] || {}).col, c = 14;
   const cv = pixelize(s, s, ctx => { ctx.scale(s / 100, s / 100); relicArt(ctx, id, col, c); });
   const url = cv.toDataURL();
   relicArtCache.set(k, url);
@@ -454,6 +464,58 @@ const shortLine = s => { s = String(s).replace(/（[^）]*）/g, '').replace(/\(
 // 強化牌組的像素圖示（boost_ui.js）：PX_BOOST[id] 12×12，X 火光、W 骨白；pxCanvas 外面自動加 1 格黑邊，CSS 放大整數倍
 const PX_PAL = { X: '#FF8A3D', W: '#F3E6CC', D: '#2A2017', O: '#D8C8B8', R: '#E5484D', B: '#4FA3FF', Y: '#FFC93D', S: '#4A3E32', K: '#0A0705' };
 const PX_BOOST = {
+  exec: [   // 補刀：刀往下插，下面一條快空的血
+    '.....XX.....',
+    '.....XX.....',
+    '...XXXXXX...',
+    '....WWWW....',
+    '....WWWW....',
+    '....WWWW....',
+    '.....WW.....',
+    '.....WW.....',
+    '............',
+    'WWWWWWWWWWWW',
+    'WXXXKKKKKKKW',
+    'WWWWWWWWWWWW'],
+  drain: [   // 汲取：心裡一個加號
+    '............',
+    '.XXX....XXX.',
+    'XXXXX..XXXXX',
+    'XXXXXWWXXXXX',
+    'XXXXXWWXXXXX',
+    'XXXWWWWWWXXX',
+    '.XXWWWWWWXX.',
+    '..XXXWWXXX..',
+    '...XXWWXX...',
+    '....XXXX....',
+    '.....XX.....',
+    '............'],
+  trip: [   // 絆腳：腳踝套著鐵環
+    '....XXXX....',
+    '....XXXX....',
+    '....XXXX....',
+    '....XXXX....',
+    '..WWWWWWWW..',
+    '..W.XXXX.W..',
+    '..WWWWWWWW..',
+    '....XXXXXX..',
+    '....XXXXXXXX',
+    '....XXXXXXXX',
+    '............',
+    'WW.WW.WW.WW.'],
+  flow: [   // 順手：打完一張，推著下一張
+    '............',
+    '.WWWWW......',
+    '.W...W..X...',
+    '.W...W..XX..',
+    '.W...WXXXXX.',
+    '.W...WXXXXXX',
+    '.W...WXXXXXX',
+    '.W...WXXXXX.',
+    '.W...W..XX..',
+    '.W...W..X...',
+    '.WWWWW......',
+    '............'],
   again: [   // 再一次：繞一圈的箭頭（再打一次）
     '....XXXXX...',
     '..XXX...XX..',

@@ -41,11 +41,10 @@ const ALT_ICO = {
   medic: { dash: PIX_ALT(['..............', '......BB......', '......BB......', '....BBBBBB....', '....BBBBBB....', '......BB......', '......BB......', 'BBBBBBBBBBBBBB', 'GbbbbbbbbbbbbG', 'GbBbbbBbbbBbbG', 'GBBBbBBBbBBBbG', 'GbBbbbBbbbBbbG', 'GbbbbbbbbbbbbG', 'BBBBBBBBBBBBBB']), trait: PIX_ALT(['......G.......', '......GG......', '.....GGG......', '....GGGGG..G..', '....GGBGG.GG..', '..G.GBBGGGGG..', '..GGGBBBGGGG..', '.GGGBBBBBGGGG.', '.GGGBB5BBBGGG.', '.GGBB555BBGGG.', '.GGBB555BBBGG.', '..GGBB5BBBGG..', '...GGBBBBGG...', '.....GGGG.....']), fin: PIX_ALT(['......G.......', '......B.......', '.G.BBBBBBB.G..', '.BBB.....BBB..', 'BB...G.G...BB.', 'B....BBB....B.', 'B...BBBBB...B.', 'B....BBB....B.', 'BB...G.G...BB.', '.BB.......BB..', '.GBBB...BBBG..', '.B.BBBBBBB.B..', '......B.......', '......B.......']) },
   digger: { dash: PIX_ALT(['.....KKKK.....', '.....KWWK.....', '.....KWWK.....', '.....KWWK.....', '...KKKWWKKK...', '...K444433K...', '...K444433K...', '....K4433K....', 'WW...K43K...WW', '.WWD..KK..DWW.', '..WWDD..DDWW..', '...DWWDDWWD...', '.....DWWD.....', '..............']), trait: PIX_ALT(['..............', '.........KKK..', '........KWWWK.', '..KKK...KKKKK.', '.KWWWK..K5K5K.', '.KKKKK...KKK..', '.K5K5K..WWWWW.', '..KKK..WWDWWWW', '.WWWWW.WWWWDWW', 'WWDWWWWWDWWWWW', 'WWWWDWWWWWWDWW', 'WDWWWWWDWWWWWW', '.WWWDWWWWDWWW.', '..WWWWWWWWWW..']), fin: PIX_ALT(['.........KKK..', '........K44K..', '.......K44K...', '......K44K....', '..W..KWKK..W..', '.WWW.KWK..WWW.', '..WWWWWWWWWW..', '.WWKKKKKKKKWW.', 'WWKKKKKKKKKKWW', 'WKKKKKKKKKKKKW', 'WKKKKKKKKKKKKW', 'WWKKKKKKKKKKWW', '.WWWKKKKKKWWW.', '...WWWWWWWW...']) },
 };
-// 每一級給什麼：[級, 圖示, 名字, 說明, 1＝解鎖遺物的那行]
-const metaRows = ch => { const K = CHAR_META[ch], S = K.start, c = CARD_COL[S[0]], T = RELICS[K.relic], rr = n => `一局一共 ${n} 次`; return [
+// 每一級給什麼：[級, 圖示, 名字, 說明]
+const metaRows = ch => { const K = CHAR_META[ch], S = K.start, c = CARD_COL[S[0]], rr = n => `一局一共 ${n} 次`; return [
   [META.at.start2, `<span class="g2">${S.map(id => `<i style="--cc:${FIN_COLS[c].col};background-image:url(${cardArtURL(makeCard(id))})"></i>`).join('')}</span>`, '第二種開局', `${S.map(id => CARDS[id].name).join('＋')}，一開始就是${FIN_COLS[c].cn}串`],
   [META.at.dash, ALT_ICO[ch].dash, `新衝刺：${ALT[ch].dash.name}`, ALT[ch].dash.text(ALT[ch].dash)],
-  [META.at.unlock, `<img src="${relicArtURL(K.relic, 48)}" alt="">`, T.name, '遺物解鎖', 1],
   [META.at.pick4, PIX_FOUR, '開局多一張可選', '第一次選招 3 選 1 → 4 選 1'],
   [META.at.reroll, PIX_DIE, '重抽 1 次', '三選一不喜歡，換一批'],
   [META.at.ult, PIX_ULT[ch], `大招：${CHARS[ch].ult.name}`, `放 ${CHARS[ch].ult.need} 個收尾集滿，按 R`],
@@ -62,19 +61,19 @@ const LV_NAME = { [META.at.pick4]: '4 選 1', [META.at.boost]: '帶強化', [MET
 const lvTrack = ch => { const c = FIN_COLS[CARD_COL[CHAR_META[ch].start[0]]].cn, A = META.at, U = CHARS[ch].ult.name, T = metaRows(ch); return Array.from({ length: META.maxLv }, (_, i) => {
   const l = i + 1, R = T.filter(r => r[0] === l), way = ALT_KINDS.find(k => A[k] === l); if (!R.length) return { l, ic: PIX_BASIC, n: '基本牌', t: `從「${CARDS[CHARS[ch].basic].name}」開始` };
   return { l, ic: R[0][1], n: way ? ALT[ch][way].name : l === A.start2 ? `開局${c}串` : l === A.ult ? U : l === A.ultUp ? `${U}・強` : LV_NAME[l] || R[0][2].slice(0, 4), k: way ? 1 : l === A.ult || l === A.ultUp ? 2 : 0,
-    t: R.map((r, j) => (r[4] ? `解鎖遺物「${r[2]}」` : j ? r[2] : `${r[2]}：${r[3]}`)).concat(l === A.look || l === A.look2 ? '換外觀' : []).join('；') };
+    t: R.map((r, j) => (j ? r[2] : `${r[2]}：${r[3]}`)).concat(l === A.look || l === A.look2 ? '換外觀' : []).join('；') };
 }); };
 // 原本的打法一句：新的衝短一點＝原本比較遠、新的無敵短＝原本比較久
 const altOld = (ch, k) => { const N = ALT[ch][k], D = CFG.PLAYER.dash; return k === 'trait' ? CHARS[ch].passive.text() : k === 'fin' ? '一次打完，自己那下比較痛' : N.speed ? '在地上衝過去' : N.time ? '衝得比較遠' : N.inv < D.inv ? '無敵比較久' : '沒有多的'; };
 // 下一級給的（一級可能不只一樣）：{ lv, ic 第一樣的圖示, t 名字 }；練滿了沒有
-const nextUp = (ch, lv) => { const L = metaRows(ch).filter(r => r[0] > lv), a = L[0]; return a && { lv: a[0], ic: a[1], t: L.filter(r => r[0] === a[0]).map(r => (r[4] ? `解鎖遺物：${r[2]}` : r[2])).join('＋') }; };
+const nextUp = (ch, lv) => { const L = metaRows(ch).filter(r => r[0] > lv), a = L[0]; return a && { lv: a[0], ic: a[1], t: L.filter(r => r[0] === a[0]).map(r => r[2]).join('＋') }; };
 const xpIn = xp => (lvOf(xp) >= META.maxLv ? META.xp : (xp || 0) % META.xp);   // 這一級裡練了多少
 const MetaUI = {
   // 結算：表格下面一條，只寫自己的（Save.summary）
   result() {
     const old = $('resMeta'), R = Save.summary(Net.mySlot); if (old) old.remove(); if (!R) return;
-    const a = R.from, b = R.to, own = CHAR_META[R.ch].relic, rel = R.relics.filter(id => id !== own);
-    const it = [...metaRows(R.ch).filter(r => r[0] > a && r[0] <= b).map(([l, ic, n, t, r]) => [ic, n, r ? t : `${l} 級`]), ...rel.map(id => [`<img src="${relicArtURL(id, 48)}" alt="">`, RELICS[id].name, '遺物解鎖']), ...(R.top ? [[`<b class="gd">${R.top}</b>`, `難度 ${R.top}`, '可以選了']] : [])];
+    const a = R.from, b = R.to, KIND = { relic: ['遺物', id => relicArtURL(id, 48)], boost: ['強化', id => boostIconURL(id)], room: ['房間'] };
+    const it = [...metaRows(R.ch).filter(r => r[0] > a && r[0] <= b).map(([l, ic, n]) => [ic, n, `${l} 級`]), ...R.open.map(id => { const [t, art] = KIND[TASKS[id].kind]; return [art ? `<img src="${art(id)}" alt="">` : '', taskName(id), t + '解鎖']; }), ...(R.top ? [[`<b class="gd">${R.top}</b>`, `難度 ${R.top}`, '可以選了']] : [])];
     $('resTable').insertAdjacentHTML('afterend', `<div id="resMeta"><div class="rs">${PIX_SOUL}<b>+${R.got}</b><span>魂</span></div><div class="rl"><b>${a === b ? `${b} 級` : `${a}<u></u>${b} 級`}</b><i class="gbar"><i style="width:${xpIn(R.xp1) / META.xp * 100}%"></i>${a === b ? `<i class="old" style="width:${xpIn(R.xp0) / META.xp * 100}%"></i>` : ''}</i><small>${b >= META.maxLv ? '練滿了' : `下一級還差 ${META.xp - xpIn(R.xp1)}`}</small></div>${it.map(([ic, n, t]) => `<div class="rn"><span class="gi">${ic}</span><b>${n}</b><span>${t}</span></div>`).join('')}</div>`);
   },
   // 三選一最下面那排：重抽（還有次數才有）＋都不要（no 沒有就不放）

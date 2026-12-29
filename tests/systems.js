@@ -904,7 +904,7 @@ function eliteRoom(team = ['blade']) {
     return a && got && ups && p().char === ch && Run.rows[1].left.length === cards.length + 1 && Run.ups[1].length === V('trainUps')(ch).length && Run.uid > n; });
   ok('訓練場：七個角色都能換，每張牌、每個右鍵升級都拿得到', all.length === 7 && all.every(Boolean), J(all));
   op({ v: 'char', ch: 'blade' }); ok('訓練場：換角色牌組回開局、升級清空', left() === 'dagger' && !Run.ups[1].length && Run.rows[1].cap === G.CFG.TRAIN.cap);
-  const bs = Object.keys(V('BOOSTS')).every(id => op({ v: 'boost', id, lv: 3 })), n3 = V('finGroups')(Run.rows[1].left).map(g => g.b.length).join(); ok('訓練場：強化都拿得到、可選等級，插到最後一張有空格的、都滿了放備用區，格數沒有上限', bs && n3 === '3' && Run.rows[1].bag.length === 5 && Run.rows[1].bag.every(c => c.lv === 3), n3);
+  const bs = Object.keys(V('BOOSTS')).every(id => op({ v: 'boost', id, lv: 3 })), n3 = V('finGroups')(Run.rows[1].left).map(g => g.b.length).join(); ok('訓練場：強化都拿得到、可選等級，插到最後一張有空格的、都滿了放備用區，格數沒有上限', bs && n3 === '3' && Run.rows[1].bag.length === 9 && Run.rows[1].bag.every(c => c.lv === 3), n3);
   const no = [op({ v: 'card', id: 'slash' }), op({ v: 'boost', id: 'fast', lv: 4 }), op({ v: 'up', id: 'farleap' }), op({ v: 'char', ch: 'x' }), op({ v: 'constructor' }), op({ v: 'set', set: 'nine' })]; ok('訓練場：別的角色的牌、沒有的東西拿不到', no.every(x => !x), J(no));
   op({ v: 'clear' }); ok('訓練場：一鍵清空', !Run.rows[1].left.length && !Run.rows[1].bag.length); op({ v: 'boost', id: 'fast', lv: 1 }); op({ v: 'reset' }); ok('訓練場：回開局牌組', left() === 'dagger' && !Run.rows[1].bag.length);
   const sizes = ['one', 'three', 'five'].map(set => op({ v: 'set', set }) && W.dummies.length); ok('訓練場：假人三種擺法 1／3／5 隻', J(sizes) === '[1,3,5]', J(sizes));
@@ -1027,7 +1027,7 @@ function eliteRoom(team = ['blade']) {
     const r = Run.rooms.find(x => x.kind === 'secret'); r.cleared = 1; r.seen = 1; for (const p of G.W.players) G.enterRoom(p, r.id, null);
     G.runOp(1, { k: 'open' });
     ok('拿牌：密室 強化那間給強化三選一', Run.offers[1][0] && Run.offers[1][0].k === 'boost', `${Run.offers[1].map(o => o.k)}`); }
-  { const { G, Run, W } = mk(), got = new Set(); Run.meta[1].relics = G.vm('lockedRelics')();
+  { const { G, Run, W } = mk(), got = new Set(); Run.meta[1].open = G.vm('taskIds')('relic');
     for (let i = 0; i < 200; i++) { Run.offers[1] = []; G.vm('addRelicOffer')(1, 3); for (const id of Run.offers[1][0].list) got.add(id); }
     ok('拿牌：遺物 每種都出得到（有代價的只有王掉，cards.js 測）', G.RELIC_IDS.every(id => got.has(id) === !G.RELICS[id].king), [...got].join());
     const p = W.players[0], hp0 = p.maxhp; Run.relics[1].push('coffin'); G.vm('syncMaxHp')(p);

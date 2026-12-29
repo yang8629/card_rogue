@@ -14,7 +14,7 @@ const near = (a, b, e = 1) => Math.abs(a - b) <= e;
   const st0 = S.W.stats[1].dmg; S.run(0.3, i => ({ ult: i === 0 })); ok('按 R：歸零重新集', S.p.ult === 0 && S.W.stats[1].ult.n === 1);
   const C = arena(['blade']); C.full(); C.run(1, i => ({ ult: i === 0 })); ok('沒有怪：放不出來、格子留著', C.p.ult === 9 && !C.p.act);
   C.p.ult = 5; C.G.enterRoom(C.p, C.Run.rooms[0].id, null); ok('換房間：格子留著', C.p.ult === 5); C.G.vm('startFloor')(1); ok('換層：格子留著', C.p.ult === 5);
-  const T = arena(['great'], 5, { relics: ['thick'] }); T.G.vm('ultGain')(T.p, 'f12@3'); T.G.vm('ultGain')(T.p, 'f12@3x'); T.G.vm('ultGain')(T.p, 'f12@4:2'); ok('厚葬放的第二次不算一格', T.p.ult === 2, T.p.ult);
+  const T = arena(['great'], 5, { open: ['thick'] }); T.G.vm('ultGain')(T.p, 'f12@3'); T.G.vm('ultGain')(T.p, 'f12@3x'); T.G.vm('ultGain')(T.p, 'f12@4:2'); ok('厚葬放的第二次不算一格', T.p.ult === 2, T.p.ult);
 }
 // ---------- 出手的時候：無敵、不能動、不能衝刺出招，串不會斷 ----------
 for (const ch of loadGame().CHAR_IDS) {

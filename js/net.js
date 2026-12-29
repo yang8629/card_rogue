@@ -124,9 +124,9 @@ const Net = {
 
 // ---------- 快照 ----------
 const r1 = v => Math.round(v), r2 = v => Math.round(v * 100) / 100;
-const packEnemy = e => [e.id, e.type, r1(e.x), r1(e.y), r2(e.a), r1(e.hp), e.maxhp, e.st, r2(e.t), r2(e.stun), r2(e.vuln), r2(e.weak), e.poison, r2(e.spawnT), r2(e.taunt), e.tauntBy || 0, e.held ? [e.held.by, e.held.pin || 0] : 0, r2(e.buried || 0), e.chill || 0, r2(e.frozen || 0), r2(e.shock || 0), r1(e.tx || 0), r1(e.ty || 0), r2(e.open || 0), r2(e.firm || 0), Math.ceil(e.armor || 0), r2(e.ward || 0), e.sham || 0, r2(Math.max(0, e.hopT || 0)), r2(e.stun0 || 0), e.rage || 0, foeExtra(e)];   // held：鏟子上（王是插著）
+const packEnemy = e => [e.id, e.type, r1(e.x), r1(e.y), r2(e.a), r1(e.hp), e.maxhp, e.st, r2(e.t), r2(e.stun), r2(e.vuln), r2(e.weak), e.poison, r2(e.spawnT), r2(e.taunt), e.tauntBy || 0, e.held ? [e.held.by, e.held.pin || 0] : 0, r2(e.buried || 0), e.chill || 0, r2(e.frozen || 0), r2(e.shock || 0), r1(e.tx || 0), r1(e.ty || 0), r2(e.open || 0), r2(e.firm || 0), Math.ceil(e.armor || 0), r2(e.ward || 0), e.sham || 0, r2(Math.max(0, e.hopT || 0)), r2(e.stun0 || 0), e.rage || 0, foeExtra(e), r2(e.tripT || 0)];   // held：鏟子上（王是插著）
 const unpackEnemy = a => { const e = unpackBase(a); if (a[31] && EXTRA[e.type]) EXTRA[e.type][1](e, a[31]); return e; };
-const unpackBase = a => ({ id: a[0], type: a[1], x: a[2], y: a[3], a: a[4], hp: a[5], maxhp: a[6], st: a[7], t: a[8], stun: a[9], vuln: a[10], weak: a[11], poison: a[12], spawnT: a[13], taunt: a[14], tauntBy: a[15], held: a[16] ? { by: a[16][0], pin: a[16][1] } : null, buried: a[17] || 0, chill: a[18] || 0, frozen: a[19] || 0, shock: a[20] || 0, tx: a[21] || 0, ty: a[22] || 0, open: a[23] || 0, firm: a[24] || 0, armor: a[25] || 0, ward: a[26] || 0, sham: a[27] || 0, hopT: a[28] || 0, stun0: a[29] || 0, rage: a[30] || 0,  r: a[1] === 'boss' ? 40 : (ENEMIES[a[1]] || CFG.DUMMY).r });
+const unpackBase = a => ({ id: a[0], type: a[1], x: a[2], y: a[3], a: a[4], hp: a[5], maxhp: a[6], st: a[7], t: a[8], stun: a[9], vuln: a[10], weak: a[11], poison: a[12], spawnT: a[13], taunt: a[14], tauntBy: a[15], held: a[16] ? { by: a[16][0], pin: a[16][1] } : null, buried: a[17] || 0, chill: a[18] || 0, frozen: a[19] || 0, shock: a[20] || 0, tx: a[21] || 0, ty: a[22] || 0, open: a[23] || 0, firm: a[24] || 0, armor: a[25] || 0, ward: a[26] || 0, sham: a[27] || 0, hopT: a[28] || 0, stun0: a[29] || 0, rage: a[30] || 0, tripT: a[32] || 0, r: a[1] === 'boss' ? 40 : (ENEMIES[a[1]] || CFG.DUMMY).r });
 function packSnap(fx) {
   const b = W.boss;
   return {
@@ -142,6 +142,7 @@ function packSnap(fx) {
     zn: W.zones.map(z => [z.id, r1(z.x), r1(z.y), z.r, r2(z.t), z.life]),   // 聖域：隊友要畫
     pt: W.pits.map(q => [q.id, r1(q.x), r1(q.y), q.r, r2(q.t), q.life]),   // 坑
     mk: W.marks.length ? W.marks.map(m => [m.id, m.k, m.slot, m.rm, r1(m.x), r1(m.y), r1(m.x1), r1(m.y1), m.r, r2(m.t), m.life]) : undefined,   // 新打法留在地上的（alt.js）
+    gb: W.grubs.length ? W.grubs.map(g => [g.id, g.s, r1(g.x), r1(g.y), r2(g.a), r2(g.t), r2(g.bt), r2(g.life)]) : undefined,   // 蟲卵孵的小蟲
     ac: W.acids.map(c => [c.id, r1(c.x), r1(c.y), c.r, r2(c.t), c.life]),   // 地上的酸
     mo: W.moons.map(o => [o.id, r1(o.x), r1(o.y), r2(o.a), o.half, o.sp, r1(o.go), o.w]),   // 墓王的月牙
     ec: W.echo ? W.echo.L.map(q => [q.mv, r1(q.x), r1(q.y), r2(q.a), r2(q.left), q.dur, q.S.map(packShape), q.n]) : 0,   // 墓王的影子
@@ -183,6 +184,7 @@ function applySnap(s) {
   W.zones = (s.zn || []).map(a => ({ id: a[0], x: a[1], y: a[2], r: a[3], t: a[4], life: a[5] }));
   W.pits = (s.pt || []).map(a => ({ id: a[0], x: a[1], y: a[2], r: a[3], t: a[4], life: a[5] }));
   W.marks = (s.mk || []).map(a => ({ id: a[0], k: a[1], slot: a[2], rm: a[3], x: a[4], y: a[5], x1: a[6], y1: a[7], r: a[8], t: a[9], life: a[10] }));
+  W.grubs = (s.gb || []).map(a => ({ id: a[0], s: a[1], x: a[2], y: a[3], a: a[4], t: a[5], bt: a[6], life: a[7] }));
   W.acids = (s.ac || []).map(a => ({ id: a[0], x: a[1], y: a[2], r: a[3], t: a[4], life: a[5] }));
   W.moons = (s.mo || []).map(a => ({ id: a[0], x: a[1], y: a[2], a: a[3], half: a[4], sp: a[5], go: a[6], w: a[7] }));
   W.echo = s.ec ? { L: s.ec.map(a => ({ mv: a[0], x: a[1], y: a[2], a: a[3], left: a[4], dur: a[5], S: a[6], n: a[7] })) } : null;
@@ -204,6 +206,7 @@ function clientExtrapolate(dt) {
   for (const z of W.zones) z.t = Math.min(z.life, z.t + dt);
   for (const q of W.pits.concat(W.acids, W.marks)) q.t = Math.min(q.life, q.t + dt);
   for (const c of W.tele) c.t += dt;
+  for (const g of W.grubs) { g.t += dt; g.bt += dt; }
   for (const o of W.moons) { const s = Math.min(o.go, o.sp * dt); o.x += Math.cos(o.a) * s; o.y += Math.sin(o.a) * s; o.go -= s; }
   if (W.echo) for (const q of W.echo.L) q.left -= dt;
   for (const e of W.enemies) { e.t += dt; if (e.gt != null) e.gt += dt; if (e.hopT > 0) e.hopT -= dt; }
