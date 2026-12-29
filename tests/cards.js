@@ -315,7 +315,7 @@ const MODE_TESTS = {
   ok('光球：受傷的人走過去撿回血；滿血撿不起來；放久了消失', hurtP.hp === 50 + K.orbHeal && hurtP.left === 0 && fullP.hp === fullP.max && fullP.left === 1 && old === 0, `受傷 ${JSON.stringify(hurtP)}　滿血 ${JSON.stringify(fullP)}　放久剩 ${old}`);
   // 被動（照搬 Cubeborn 的三個職業）：同一件事換角色做，有被動的跟沒有的比
   const hurt = ch => { const S = arena([ch]), { G, p } = S; p.inv = 0; p.dInv = 0; p.armor = 0; const h0 = p.hp; G.vm('hurtPlayer')(p, 20, null); return Math.round((h0 - p.hp) * 10) / 10; };
-  ok('守墓騎士被動：受到傷害 −10%（竊影者照算）', hurt('guard') === 18 && hurt('blade') === 20, `守墓騎士 ${hurt('guard')}　竊影者 ${hurt('blade')}`);
+  ok('守墓騎士血最多、受到的傷害照算（不減傷）', hurt('guard') === 20 && hurt('blade') === 20 && Object.values(loadGame().CHARS).every(c => c.hp <= loadGame().CHARS.guard.hp), `守墓騎士 ${hurt('guard')}　竊影者 ${hurt('blade')}`);
   const cool = ch => { const S = arena([ch]), { G, p } = S; p.cd = 0; G.stepPlayer(p, { mx: 0, my: 0, rmb: true, aim: 0, ax: 900, ay: 500 }, DT); return +(p.cd / G.CHARS[ch].rmb.cd).toFixed(2); };
   ok('祕術師被動：右鍵冷卻 −10%（守墓騎士照算）', cool('alch') === 0.9 && cool('guard') === 1, `祕術師 ×${cool('alch')}　守墓騎士 ×${cool('guard')}`);
   // 竊影者：衝刺完馬上出招，揮完的時間比較短（守墓騎士也衝刺再出招，照平常）

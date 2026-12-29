@@ -42,7 +42,7 @@ const CHARS = {
     rmb: { kind: 'ram', name: '衝撞', dz: 175, grow: ['dist', 'quakeR'], cd: 6, dist: 300, dur: 0.34, dmg: 10, kb: 1500, push: 1, ignoreShield: 1, wallDmg: 30, wallStun: 1.5, quakeR: 140, quakeDmg: 20, quakeStun: 1 },
     rmbText: r => `舉盾衝 ${r.dist}，推怪 ${r.dmg} 傷害；怪撞牆 ${r.wallDmg} 傷害、暈 ${stunT(r.wallStun)} 秒，王直接受 ${r.wallDmg}；自己撞牆震一圈 ${r.quakeR}・傷害 ${r.quakeDmg}・暈 ${stunT(r.quakeStun)} 秒，墓碑撞碎・冷卻 ${r.cd} 秒`,
     ult: { name: '不動', need: 9, at: 0.25, lock: 3.35, walk: 1, wall: 3, r: 170, k: 1.5, per: 0.25, max: 3, up: { lock: 5.35, wall: 5, r: 220 } },
-    passive: { hurtMul: 0.9, text: () => '受傷 −10%・盾擋正面子彈' },
+    passive: { text: () => '盾擋正面子彈' },
   },
   // 盜墓遊俠（學 Cubeborn 的盜墓遊俠）：遠程直線；一輪的最後一張是重箭（學它的箭袋）
   gunner: {
