@@ -248,10 +248,10 @@ function slamCheck(e, hitWall, dt) {
   if (fast && (hitWall || e.bumped || other)) {
     if (s.go) { slamGo(e, s, other, hitWall); return; }
     e.slam = null; e.kx = e.ky = 0;
-    if (s.land) { rmbLand(e, s, other, hitWall); if (s.fling) altBury(s.by, other); return; }
+    if (s.land) { rmbLand(e, s, other, hitWall); if (s.fling) altBury(s.by, e); return; }
     for (const q of other ? [e, other] : [e]) if (!s.ult || other) slamHit(q, s.dmg, s.stun, s.by, s.free, s.ult);
-    if (s.fling) altBury(s.by, other);
-  } else if (s.t <= 0 || (s.land && !fast)) { e.slam = null; if (s.land) rmbLand(e, s, null, null); }
+    if (s.fling) altBury(s.by, e);
+  } else if (s.t <= 0 || (s.land && !fast)) { e.slam = null; if (s.land) rmbLand(e, s, null, null); if (s.fling) altBury(s.by, e); }
 }
 function slamGo(e, s, other, wall) {
   if (other) s.got.push(other.id);

@@ -9,9 +9,9 @@
 const MARK = { every: 0.5 };
 const ALT = {
   blade: {
-    dash: { name: '留影', time: 0.13, at: 0.35, part: 0.5, text: A => `衝短一點，原地留影子，補砍上一刀的 ${pctN(A.part)}` },
-    trait: { name: '連鎖', r: 160, max: 6, gap: 0.08, text: A => `帶電的怪死掉，電跳到旁邊那隻再砍一下，最多連跳 ${A.max} 隻` },
-    fin: { name: '雙影', body: 0.8, at: 0.25, part: 0.35, text: A => `收尾 ×${A.body}，影子從對面再放一次 ×${A.part}` },
+    dash: { name: '留影', time: 0.148, at: 0.35, part: 0.9, text: A => `衝短一點，原地留影子，補砍上一刀的 ${pctN(A.part)}` },
+    trait: { name: '連鎖', r: 200, mul: 1.8, max: 6, gap: 0.08, text: A => `帶電的怪死掉，電跳到旁邊那隻再砍一下，最多連跳 ${A.max} 隻` },
+    fin: { name: '雙影', body: 0.9, at: 0.25, part: 0.4, text: A => `收尾 ×${A.body}，影子從對面再放一次 ×${A.part}` },
   },
   great: {
     dash: { name: '衝撞', inv: 0.17, fly: 180, mul: 0.5, stun: 0.8, text: A => `撞飛小怪，撞牆暈 ${A.stun} 秒；無敵短一點` },
@@ -39,9 +39,9 @@ const ALT = {
     fin: { name: '聖環', body: 0.85, r: 80, life: 3, text: A => `收尾 ×${A.body}，留一圈光 ${A.life} 秒，怪在裡面虛弱` },
   },
   digger: {
-    dash: { name: '鑽地', time: 0.295, speed: 500, inv: 0.3, r: 70, stun: 0.6, text: A => `鑽進地裡，從另一邊冒出來，旁邊小怪暈 ${A.stun} 秒` },
-    trait: { name: '連埋', t: 1.5, text: A => `拋出去的怪撞到誰，誰也被埋 ${A.t} 秒` },
-    fin: { name: '留坑', body: 0.85, text: A => `收尾 ×${A.body}，打的地方留一個坑` },
+    dash: { name: '鑽地', time: 0.295, speed: 500, inv: 0.3, r: 70, stun: 0.4, text: A => `鑽進地裡，從另一邊冒出來，旁邊小怪暈 ${A.stun} 秒` },
+    trait: { name: '連埋', t: 1.5, r: 90, holdHurt: 0.88, text: A => `拋出去的怪撞到或落地，旁邊的小怪一起埋 ${A.t} 秒；鏟上有怪時受傷 −${pctN(1 - A.holdHurt)}` },
+    fin: { name: '留坑', body: 1, text: () => '收尾打的地方多留一個坑' },
   },
 };
 const ALT_KINDS = ['dash', 'trait', 'fin'];
@@ -194,7 +194,7 @@ MARKS.tox0 = MARKS.tox;   // tox0：遺毒的一灘（跟毒路分開算上限�
 function altJump(p, J, at, left, n) {
   const o = foesIn(W.room).filter(e => !e.dummy && dist(e, at) <= J.r + e.r).sort((a, b) => dist(a, at) - dist(b, at))[0]; if (!o || p.gone) return;
   altEv('altjump', p, at, { id: o.id, x1: Math.round(o.x), y1: Math.round(o.y), n, rm: W.room }); o.jumpN = n;   // 被這一下打死才接著算第幾跳
-  altHit(p, 'trait', o, baseHit(p), { shock: left }); if (!o.dead) o.jumpN = 0;
+  altHit(p, 'trait', o, baseHit(p) * J.mul, { shock: left }); if (!o.dead) o.jumpN = 0;
 }
 // 守墓騎士：被打多少記多少（護甲擋的也算）；下一個收尾全部加上去
 const altGrudge = (p, v) => { const A = altOf(p, 'trait'); if (A && A.max && p.char === 'guard') p.grudge = Math.min(A.max, (p.grudge || 0) + v); };
@@ -207,4 +207,4 @@ function altHeal(q, v, by) {
   const L = foesIn(q.room).filter(e => dist(e, q) <= A.r + e.r); if (!L.length) return; altEv('altfire', p, q, { r: A.r }); for (const e of L) altHit(p, 'trait', e, v * A.mul);
 }
 // 掘墓人拋出去的怪撞到 o：小怪埋起來
-const altBury = (by, o) => { const p = playerBySlot(by), A = p && altOf(p, 'trait'); if (A && A.t && o && !o.dead && smallFoe(o) && buryFoe(o, A.t)) altEv('altbonk', p, o, { a: +angTo(p, o).toFixed(2), rm: o.room ?? p.room }); };
+const altBury = (by, e) => { const p = playerBySlot(by), A = p && altOf(p, 'trait'); if (!A || !A.t) return; const n = foesNear(e, A.r).filter(o => smallFoe(o) && buryFoe(o, A.t)).length; if (n) { altNote(by, 'bury', n); altEv('altbonk', p, e, { a: +angTo(p, e).toFixed(2), r: A.r, rm: e.room ?? p.room }); } };

@@ -24,7 +24,7 @@ const AltFx = {
     if (ev.k === 'alttrack') { const o = { x: ev.x, y: ev.y, room: p.room }, B = cardDef({ id: CHARS[p.char].basic, tr: [] }, p.char); this.put('back', { x: ev.x, y: ev.y, a: ev.a, n: ev.n, sp: ev.sp, L: ev.len, T: ALT_LOOK.back, stop: Array.from({ length: ev.n }, (_, i) => lenOf(o, B, ev.a + (i - (ev.n - 1) / 2) * ev.sp)) }); }
     if (ev.k === 'altbounce') { const v = { x: ev.x1, y: ev.y1 }, L = dist(ev, v); this.put('bounce', { x: ev.x, y: ev.y, a: angTo(ev, v), L, end: L / ALT_LOOK.arrow, own }); }
     if (ev.k === 'altfire') { const q = this.on.find(q => q.k === 'fire' && dist(q, ev) < 30 && q.t < 0.45); if (!q) this.put('fire', { x: ev.x, y: ev.y, r: ev.r }); }   // 光路半秒補一次：同一個人身上不疊兩圈
-    if (ev.k === 'altbonk') this.put('bonk', { x: ev.x, y: ev.y, a: ev.a, own });
+    if (ev.k === 'altbonk') this.put('bonk', { x: ev.x, y: ev.y, a: ev.a, r: ev.r || 38, own });
     if (ev.k === 'altdent') this.put('dent', { x: ev.x, y: ev.y, r: ev.r });
     if (ev.k === 'altecho') {
       const fin = ev.key[1] === 'f', d = moveDef(p, fin ? ev.key.slice(1) : ev.key); if (!d) return; const look = lookOf(p), o = { x: ev.x, y: ev.y, a: ev.a, at: ev.t, def: d, p, look: { t: look.t || 0 } };
@@ -278,7 +278,7 @@ const ALT_FX = {   // life 演多久、step 每幀、ground 貼地、top 最上�
   bonk: {
     life: () => 0.4,
     step(q) { if (AltFx.once(q, 'in')) { if (q.own) FinFx.jolt(5, 'a', q.a); FinFx.drops(q, 9, ['#6b5236', '#94754e', '#40301f']); } },
-    ground(ctx, q, G) { const k = q.t / 0.35; if (k < 1) { pxRing(ctx, q.x, q.y, (12 + 26 * k) * G, 1 - k, 'heavy', 5, 3, { k: q.id + 'r' }); pxFront(ctx, q.x, q.y, (16 + 30 * k) * G, q.a, 1.2, 6, 'soil', 1 - k, { k: q.id + 'f' }); } },
+    ground(ctx, q, G) { const k = q.t / 0.35; if (k < 1) { pxRing(ctx, q.x, q.y, q.r > 38 ? q.r * (0.3 + 0.7 * k) : (12 + 26 * k) * G, 1 - k, 'heavy', 5, 3, { k: q.id + 'r' }); pxFront(ctx, q.x, q.y, (16 + 30 * k) * G, q.a, 1.2, 6, 'soil', 1 - k, { k: q.id + 'f' }); } },
   },
   // 9 級 留坑：打的地方往下塌，坑本身照遊戲原本的坑
   dent: {
