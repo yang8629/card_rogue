@@ -35,7 +35,7 @@ const CHARS = {
     passive: { cdMul: 0.9, text: () => '右鍵冷卻 −10%' },
   },
   guard: {
-    name: '守墓騎士', hp: 146, speed: 228, look: 'guard', group: 'melee', sig: '#a8c0d8', brief: '擋了再反擊', shieldArc: 1.75,
+    name: '守墓騎士', hp: 145, speed: 228, look: 'guard', group: 'melee', sig: '#a8c0d8', brief: '擋了再反擊', shieldArc: 1.75,
     role: '近戰，擋住攻擊再反擊。右鍵衝撞，撞牆暈眩',
     basic: 'bash',
     pool: ['shieldslam', 'bash', 'shove', 'charge', 'spinshield', 'wall', 'crush', 'call', 'shieldup', 'maul', 'wrath', 'rift', 'loadbash', 'chasebash'],
