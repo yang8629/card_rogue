@@ -21,7 +21,7 @@ ok('打得到假人、有統計', await p.evaluate(() => W.train.dmg > 0), Strin
 for (const ch of ['blade', 'alch', 'guard', 'gunner', 'medic', 'digger']) { await op({ v: 'char', ch }); await wait(200); }
 ok('換角色：擺法照舊', await p.evaluate(() => W.players[0].char === 'digger' && W.dummies.length === 5));
 // 面板：E 開、按鈕都有用、開著時遊戲停住
-await op({ v: 'char', ch: 'great' }); await p.setViewport({ width: 1600, height: 900, deviceScaleFactor: 1 }); await p.keyboard.press('KeyE'); await wait(400);
+await op({ v: 'char', ch: 'great' }); await p.setViewport({ width: 1600, height: 900, deviceScaleFactor: 1 }); await p.keyboard.press('KeyE'); await wait(400); ok('訓練場按 E：打開換角色、拿牌', await p.evaluate(() => RoomUI.on && !!document.querySelector('#panel [data-tr]')));
 const row = () => p.evaluate(() => Run.rows[1].left.map(c => c.id + (c.lv || '')).join()), hit = async s => { await p.evaluate(s => document.querySelector(`#panel [data-tr="${s}"]`).click(), s); await wait(60); };
 for (const s of ['card,heavy', 'card,bigcharge', 'card,gload', 'card,gleap', 'card,quake', 'card,gspin', 'lv,3', 'boost,big', 'lv,2', 'boost,again', 'boost,fast']) await hit(s);
 const t0 = await p.evaluate(() => W.t); await wait(400); ok('面板開著遊戲停住', await p.evaluate(t => W.t === t, t0)); const L = await row();

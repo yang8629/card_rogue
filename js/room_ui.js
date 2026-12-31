@@ -143,7 +143,7 @@ const RoomUI = {
     else if (tab && this.on && now - this.autoT < 500) { /* 正要按 Tab 拿獎勵，它剛好自己跳出來 */ }
     else if (tab) { if (this.on) this.close(); else this.open(nearObj(me)); }
     else if (use && !this.on && !n && nearObj(me) === 'table') CellarRooms.use(me);   // 賭桌：沒有面板，站著押、站著指
-    else if (use) { const o = nearObj(me); if (this.on && (!o || o === this.obj)) this.close(); else if (o || n) this.open(o); }   // 附近沒東西：E 不打開牌組（有獎勵沒選照開）
+    else if (use) { const o = nearObj(me); if (this.on && (!o || o === this.obj)) this.close(); else if (o || n || Run.train) this.open(o); }   // 附近沒東西：E 不打開牌組（有獎勵沒選照開；訓練場的 E 是換角色、拿牌）
     else if (this.auto && (this.on || Fx.settled())) { this.auto = false; if (!this.on) { this.open(null); this.autoT = now; } }
   },
 
