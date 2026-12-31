@@ -7,6 +7,15 @@
 const SAVE_V = 1, SAVE_KEY = 'deckstrike.save';
 const OLD_RELIC = { blade: 'quick', great: 'thick', alch: 'seal', guard: 'cloth', gunner: 'loop', medic: 'both', digger: 'bones' };   // 以前角色 3 級解鎖的
 const LV_WAS = xp => 1 + Math.floor((xp || 0) / 80);   // 換舊存檔用：以前每 80 經驗一級
+// 隊友：上次加入的房號、這局的位子碼，和這局已經存了多少魂（重整後接回來才不會再領一次）
+const SEAT_KEY = 'deckstrike.seat';
+const Seat = {
+  get() { try { return JSON.parse(localStorage.getItem(SEAT_KEY)) || {}; } catch (e) { return {}; } },
+  put(o) { try { localStorage.setItem(SEAT_KEY, JSON.stringify(o)); } catch (e) { } },
+  take(code, key) { this.put({ code, key, run: null }); },
+  key(code) { const q = this.get(); return q.code === code ? q.key || '' : ''; },
+  keep(run) { if (run && typeof Net !== 'undefined' && Net.isClient()) { const q = this.get(); if (q.key) this.put(Object.assign(q, { run })); } },
+};
 const Save = {
   d: null, run: null,   // run：這局已經存了多少魂、任務數到哪（seen）、新掀開哪幾格（open）、有沒有結算過
   onOpen: null,   // 打到一半掀開一格（畫面跳一行）
@@ -35,7 +44,7 @@ const Save = {
     this.d = s ? this.parse(s) : null;
     if (!this.d) { if (s) try { localStorage.setItem(SAVE_KEY + '.bad', s); } catch (e) { } this.d = this.blank(); }
   },
-  put() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.d)); } catch (e) { } },
+  put() { Seat.keep(this.run); try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.d)); } catch (e) { } },
   // ---------- 變強 ----------
   spent: d => META.cost * Object.values(d.up).reduce((a, b) => a + b, 0) + CL.cost * d.buy.length,
   left() { return this.d.souls - this.spent(this.d); },
@@ -69,6 +78,7 @@ const Save = {
   look() { return { up: this.d.up, relics: this.relics(), beat: Object.keys(this.d.beat), lv: Object.values(this.d.xp).reduce((a, x) => a + lvOf(x) - 1, 0) }; },   // 房主的小屋長怎樣（畫面用）
   // ---------- 一局裡 ----------
   begin() { this.run = { got: 0, beat: 0, end: 0, seen: {}, open: [] }; },
+  resume() { this.begin(); Object.assign(this.run, Seat.get().run); },   // 接回那一局：從存到的地方繼續
   // 這局又做到的加進自己的進度，回傳新掀開的
   tally(ch) {
     const R0 = this.run, d = this.d, T = Run.tally || {}, out = [];

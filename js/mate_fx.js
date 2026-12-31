@@ -10,7 +10,7 @@ const MateLine = {
   drop(slot) { this.list = this.list.filter(q => q.slot !== slot); },
   update(dt) { for (const q of this.list) q.t += dt; this.list = this.list.filter(q => q.t < this.T); },
   draw(ctx, w, y) {
-    for (const [k, txt, tip] of [['down', '倒地了', '靠近就能救'], ['left', '斷線了', ''], ['bye', '離開了', '']]) {
+    for (const [k, txt, tip] of [['down', '倒地了', '靠近就能救'], ['left', '斷線了', ''], ['bye', '離開了', ''], ['back', '回來了', '']]) {
       const L = this.list.filter(q => q.k === k); if (!L.length) continue; const al = Math.max(...L.map(q => clamp(Math.min(q.t * 8, (this.T - q.t) * 4), 0, 1)));
       ctx.save(); ctx.globalAlpha = al; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.font = '900 15px ' + GAME_FONT;
       const S = [...L.map(q => [q.n, q.c, 10]), [txt, k === 'down' ? '#ff8098' : '#ece0d6', tip ? 14 : 0], ...(tip ? [[tip, '#cbbeb3', 0]] : [])], W0 = S.reduce((a, [t, , g]) => a + ctx.measureText(t).width + g, 0) + 32; let x = Math.round((w - W0) / 2);

@@ -23,6 +23,11 @@ const App = {
   // 名單變了（房主、單人）：人在小屋就照新的名單改
   onLobby() { HutUI.bar(); if (!Net.isClient() && this.screen === 'fight' && Run.hut) { const r = Lobby.roster(), look = Save.look(); Net.sendHut(r, look, 1); hutSync(r, look); } },
   startFight(roster) { this.enter(() => worldStart(roster)); Save.begin(); },
+  // 斷線、重整後接回那一局：照房主那份整個換上（快照、Run、站在哪）
+  onBack(m) {
+    Save.run = null; this.enter(() => { worldStart(m.roster); Run.unpack(m.f); Fx.reset(); applySnap(m.s); applyOwnFx(playerBySlot(Net.mySlot), m.at); });
+    Save.resume(); Save.sync(Net.mySlot); RoomUI.refresh();
+  },
   // 訓練場：小屋的木樁進去（只有單人），離開回小屋；角色用現在的，在裡面換
   startTrain() { Net.leave(); Net.mySlot = 1; this.enter(() => trainStart(Lobby.myChar)); },
   enter(start) {

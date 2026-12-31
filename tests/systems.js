@@ -1196,6 +1196,9 @@ function eliteRoom(team = ['blade']) {
   Net.role = 'client'; W.mode = 'fight'; const quiet = sec => { for (let i = 0; i < sec * 60; i++) Net.tick(1 / 60); return Net.away(); };
   const a = quiet(2.9), b = quiet(0.2); Net.onClientMsg({ t: 'lobby', list: [] }); const c = Net.away(); const f = quiet(10.2); Net.role = 'host'; const d = Net.away(); Net.role = 'client'; Net.quiet = 0; Net.gone = true; const g = Net.away(); Net.leave();
   ok('3 秒收不到房主：2.9 秒還不算、3.1 秒算、收到就消失；房主自己、離開後都不算', !a && b && !c && !d && Net.quiet === 0, [a, b, c, d].join());
+  { const Run = G.vm('Run'), back = () => G.vm('comeBack')(q), p = W.players[0]; W.mode = 'fight'; W.room = null; Object.assign(q, { gone: true, down: true, hp: 0, go: { to: 1, t: 1 }, finS: { 9: {} }, finH: { 9: {} }, inv: 0 }); p.room = Run.rooms.find(r => r.id !== q.room).id; const m = G.vm('roomMid')(Run.rooms[p.room]); p.x = m.x; p.y = m.y; const at = back();
+    ok('斷線接回來：站到隊友那間、旁邊，倒地還是倒地，無敵照救起來那個，舊的編號清掉', !q.gone && q.down && q.hp === 0 && !q.go && q.room === p.room && Math.hypot(q.x - p.x, q.y - p.y) < 50 && q.inv === G.CFG.REVIVE.inv && !q.finS && !q.finH && at.ps[2][0] === Math.round(q.x), [q.room, p.room, q.inv].join()); q.down = false;
+    Net.seats = { 2: 'abc' }; ok('位子碼：對得上才是那個人；沒帶、亂寫、空的都不是', Net.seatOf({ key: 'abc' }) === 2 && !Net.seatOf() && !Net.seatOf({ key: 'x' }) && !Net.seatOf({ key: '' }) && !Net.seatOf({ key: ['abc'] })); Net.seats = {}; }
   const names = L => { Lobby.list = []; L.forEach(([slot, n, ch]) => Lobby.set(slot, n, ch)); return Lobby.roster().map(e => e.name).join(); };
   ok('沒取名字用角色名，同角色加 1P、2P，取了名字照自己的', names([[1, '', 'blade'], [2, '', 'guard']]) === '竊影者,守墓騎士' && names([[1, '', 'blade'], [2, '', 'blade']]) === '竊影者 1P,竊影者 2P' && names([[1, '阿明', 'blade'], [2, '', 'blade']]) === '阿明,竊影者', names([[1, '', 'blade'], [2, '', 'blade']]));
 }

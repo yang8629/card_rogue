@@ -213,6 +213,18 @@ function startFloor(fl) {
   W.dummies = Run.rooms.filter(r => ROOM_KINDS[r.kind].dummy).map(makeDummy);
   for (const p of W.players) { p.go = null; enterRoom(p, 0, null); }
 }
+// 斷線的人接回來（房主）：站到隊友旁邊（正在打的那間有人站著就去那裡），血、倒地都照斷線那時候；回傳那台電腦要照著改的事件（OWN_FX.enter）
+//   收尾、右鍵的編號是他自己電腦數的，重整後從頭數：舊的紀錄要清掉，不然會加到以前那幾串上
+function comeBack(p) {
+  const up = alivePlayers().filter(q => q !== p), here = up.filter(q => q.room === W.room), L = here.length ? here : up, near = q => (q.room === p.room ? 0 : 1e6) + dist(q, p);
+  const m = L.sort((a, b) => near(a) - near(b))[0] || W.players.find(q => q !== p && !q.gone);
+  if (m) {
+    p.room = m.room; p.x = m.x; p.y = m.y; const r = roomOf(m), free = q => { const c = clampTo(r, q.x, q.y, p.r); return Math.hypot(c.x - q.x, c.y - q.y) < 1 && !tileHit(q.x, q.y, p.r) && !solids(m.room).some(([x, y, R]) => Math.hypot(q.x - x, q.y - y) < R + p.r); };
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, q = { x: m.x + Math.cos(a) * 44, y: m.y + Math.sin(a) * 44 }; if (free(q)) { p.x = q.x; p.y = q.y; break; } }
+  }
+  Object.assign(p, { gone: false, go: null, act: null, later: [], kx: 0, ky: 0, hold: null, stance: 0, charging: 0, dashing: 0, brew: 0, finS: null, finH: null, mate: null, inv: CFG.REVIVE.inv, enterT: W.t });
+  emitFx({ k: 'back', s: p.slot }); return { k: 'enter', id: p.room, s: p.slot, ps: { [p.slot]: [Math.round(p.x), Math.round(p.y)] } };
+}
 // p 進 id 這間。walked：走過門進來的（位置已經換算好，不動）；from：傳送過來時從哪個門（站在對面的門口），沒有就站中間
 function enterRoom(p, id, from, walked) {
   const room = Run.rooms[id];

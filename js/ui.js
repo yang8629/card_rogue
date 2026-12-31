@@ -250,6 +250,7 @@ const UI = {
     $('solo').onclick = () => { Net.leave(); Net.mySlot = 1; App.toHut(); };
     $('hostBtn').onclick = () => { Net.host(); App.toHut(); };
     $('joinBtn').onclick = () => { const c = $('code').value.trim(); if (c.length < 4) { $('menuMsg').textContent = '請輸入 4 碼房號'; return; } Net.join(c); };
+    $('code').value = Seat.get().code || ''; $('code').onfocus = () => $('code').select();   // 重整後填好上次的房號；點進去整格選起來，直接打就換掉
     $('code').addEventListener('keydown', e => { if (e.key === 'Enter') $('joinBtn').click(); });
     $('chars').onmouseover = e => { const box = $('chars').querySelector('.hand-info'); if (box) { const c = e.target.closest('[data-info]'); box.innerHTML = c ? c.dataset.info : INFO_EMPTY; } const l = e.target.closest('[data-lc]'); if (l && HutUI.lvSee !== +l.dataset.lc) { HutUI.lvSee = +l.dataset.lc; this.renderChars(); } };   // 起始牌組：滑鼠停著寫那張的說明
     $('chars').onclick = e => {
@@ -262,6 +263,7 @@ const UI = {
     Net.onStatus = s => { $('netStatus').textContent = s; if (App.screen === 'menu') $('menuMsg').textContent = s; HutUI.bar(); };
     Net.onLobby = () => App.onLobby();
     Net.onStart = roster => App.startFight(roster);
+    Net.onBack = m => App.onBack(m);
     Net.onHut = (roster, look, late) => App.onHut(roster, look, late);
     Net.onClose = why => this.menu(why);
     // 卡片的完整說明：滑鼠移上去才出現（大卡、面板下面的牌組本來就寫在卡上）；固定在那張牌正上方，不蓋住旁邊的牌（上面放不下就放下面）

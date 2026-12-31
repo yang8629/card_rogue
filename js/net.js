@@ -7,8 +7,9 @@
 const Net = {
   role: null,        // null = 單人；'host'；'client'
   peer: null, conn: null, peers: [],   // 房主：peers = [{ conn, slot }]
+  seats: {},   // 房主：這局每個隊友的位子碼（開局時發，隊友存著；斷線、重整後帶著它才接得回原本的角色）
   code: '', mySlot: 1, acc: 0, fxBuf: [], quiet: 0, gone: false,   // quiet：隊友多久沒收到房主的東西（秒）
-  onLobby: null, onRun: null, onStart: null, onHut: null, onClose: null, onStatus: null,
+  onLobby: null, onRun: null, onStart: null, onHut: null, onBack: null, onClose: null, onStatus: null,
 
   active() { return !!this.role; },
   isClient() { return this.role === 'client'; },
@@ -25,17 +26,28 @@ const Net = {
     peer.on('error', err => { if (err.type === 'unavailable-id') return this.host(); this.status('連不上網路，朋友可能加不進來'); });
     peer.on('connection', conn => {
       conn.on('open', () => {
-        const used = [1, ...this.peers.map(q => q.slot)];
+        const going = App.screen === 'fight' && !Run.hut, used = [1, ...this.peers.map(q => q.slot)];
+        const back = going && W.mode === 'fight' && this.seatOf(conn.metadata); if (back) return this.takeBack(conn, back);
         let slot = 2; while (used.includes(slot)) slot++;
-        if (slot > CFG.MAX_PLAYERS || (App.screen === 'fight' && !Run.hut)) { conn.send({ t: 'full', why: slot > CFG.MAX_PLAYERS ? '房間滿了' : '這局已經開始，等他們回小屋再加入' }); setTimeout(() => conn.close(), 300); return; }
-        const q = { conn, slot };
-        this.peers.push(q);
+        if (slot > CFG.MAX_PLAYERS || going) { conn.send({ t: 'full', why: going ? '這局已經開始，等他們回小屋再加入' : '房間滿了' }); setTimeout(() => conn.close(), 300); return; }
+        this.seat(conn, slot);
         conn.send({ t: 'welcome', slot });
-        conn.on('data', m => { if (this.peers.includes(q)) this.onHostMsg(q, m); });
-        conn.on('close', () => this.dropPeer(q));
-        conn.on('error', () => this.dropPeer(q));
       });
     });
+  },
+  seat(conn, slot) {
+    const q = { conn, slot }; this.peers.push(q);
+    conn.on('data', m => { if (this.peers.includes(q)) this.onHostMsg(q, m); });
+    conn.on('close', () => this.dropPeer(q));
+    conn.on('error', () => this.dropPeer(q));
+  },
+  // 帶來的位子碼是這局的哪一個人（0＝不是）
+  seatOf(meta) { const k = meta && meta.key; return typeof k === 'string' && k ? +Object.keys(this.seats).find(s => this.seats[s] === k && playerBySlot(+s)) || 0 : 0; },
+  // 接回原本的角色：舊連線還沒斷乾淨就直接換掉（先從名單拿掉再關，不會又被標成斷線）；整局的狀態一次給他
+  takeBack(conn, slot) {
+    const old = this.peers.filter(q => q.slot === slot); this.peers = this.peers.filter(q => q.slot !== slot); for (const q of old) try { q.conn.close(); } catch (e) {}
+    const at = comeBack(playerBySlot(slot)), roster = W.players.map(p => ({ slot: p.slot, name: p.name, char: p.char, meta: Run.meta[p.slot], grade: Run.grade }));
+    conn.send({ t: 'back', slot, roster, f: Run.pack(), s: packSnap([]), at }); this.seat(conn, slot);
   },
 
   // 加入失敗：自動再試一次（again），還是不行才寫；跟房號有沒有關只有「伺服器說沒這個號碼」才知道
@@ -54,7 +66,7 @@ const Net = {
     peer.on('error', err => fail(err.type === 'peer-unavailable'));
     peer.on('open', () => {
       if (this.peer !== peer) return;
-      const conn = this.conn = peer.connect(CFG.NET.prefix + this.code, { reliable: true });
+      const conn = this.conn = peer.connect(CFG.NET.prefix + this.code, { reliable: true, metadata: { key: Seat.key(this.code) } });
       conn.on('open', () => { if (this.conn !== conn) return; clearTimeout(t); this.status('已加入房間 ' + this.code); });
       conn.on('data', m => { if (this.conn === conn) this.onClientMsg(m); });
       conn.on('close', () => {
@@ -71,7 +83,7 @@ const Net = {
     for (const c of all) try { c.send({ t: 'bye' }); } catch (e) {}
     const shut = () => { for (const c of [conn, ...peers.map(q => q.conn)]) try { if (c) c.close(); } catch (e) {} try { if (peer && peer.destroy) peer.destroy(); } catch (e) {} };
     if (all.length) setTimeout(shut, 300); else shut();
-    Object.assign(this, { role: null, peer: null, conn: null, peers: [], code: '', mySlot: 1, fxBuf: [], quiet: 0, gone: false });
+    Object.assign(this, { role: null, peer: null, conn: null, peers: [], code: '', mySlot: 1, seats: {}, fxBuf: [], quiet: 0, gone: false });
   },
 
   status(s) { if (this.onStatus) this.onStatus(s); },
@@ -106,8 +118,10 @@ const Net = {
     else if (m.t === 'anim') emitFx(Object.assign({ k: 'act', s: p.slot, key: String(m.key), a: +m.a || 0, x: +m.x || p.x, y: +m.y || p.y, at: m.at ? 1 : 0 }, m.sx != null ? { sx: +m.sx || p.x, sy: +m.sy || p.y } : null));   // 隊友出招的動作：轉給其他人畫（at：接在串裡的，畫在它出手的地方；sx、sy：祕術師藍收尾的瓶子）
   },
   broadcastLobby() { if (this.role === 'host') this.broadcast({ t: 'lobby', list: Lobby.list }); if (this.onLobby) this.onLobby(); },
-  startFight(roster) { this.broadcast({ t: 'start', roster }); },
-  sendHut(roster, look, late) { this.broadcast({ t: 'hut', roster, look, late: late ? 1 : 0 }); },   // 小屋：進去、名單變了都送整份
+  startFight(roster) {
+    this.seats = {}; for (const q of this.peers) { const key = this.seats[q.slot] = Array.from(crypto.getRandomValues(new Uint32Array(3)), n => n.toString(36)).join(''); try { if (q.conn.open) q.conn.send({ t: 'start', roster, key }); } catch (e) {} }
+  },
+  sendHut(roster, look, late) { this.seats = {}; this.broadcast({ t: 'hut', roster, look, late: late ? 1 : 0 }); },   // 小屋：進去、名單變了都送整份
 
   // ---------- 隊友收到 ----------
   onClientMsg(m) {
@@ -117,7 +131,8 @@ const Net = {
     if (m.t === 'welcome') { this.mySlot = m.slot; Lobby.sendMine(); this.status('已加入，等房主回小屋'); }
     else if (m.t === 'full') { this.leave(); if (this.onClose) this.onClose(m.why); }
     else if (m.t === 'lobby') { Lobby.list = m.list; if (this.onLobby) this.onLobby(); }
-    else if (m.t === 'start') { if (this.onStart) this.onStart(m.roster); }
+    else if (m.t === 'back') { this.mySlot = m.slot; Lobby.sendMine(); this.status(''); if (this.onBack) this.onBack(m); }   // 接回原本的角色
+    else if (m.t === 'start') { Seat.take(this.code, m.key); if (this.onStart) this.onStart(m.roster); }
     else if (m.t === 'hut') { this.status(''); if (this.onHut) this.onHut(m.roster, m.look, m.late); }
     else if (m.t === 's') applySnap(m);
     else if (m.t === 'run') { Run.unpack(m.f); if (this.onRun) this.onRun(); }
