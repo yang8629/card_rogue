@@ -191,7 +191,7 @@ const CARDS = {
   wrath: { name: '怒擊', shape: 'fan', dmg: 16, dz: 43, range: 80, arc: 2.0, dur: 0.34, hitAt: 0.11, cancel: 0.55, kb: 120, hitStop: 0.08, heavy: 1, tr: ['expose'], feel: '很痛，但出手後被打多扣' },
   // 墓碑是這張牌本身的（不是特性）
   rift: { name: '裂碑', shape: 'line', fx: ['stone'], dmg: 18, dz: 46, range: 260, width: 20, dur: 0.46, hitAt: 0.14, cancel: 0.5, cd: 0.2, hitStop: 0.05, tr: [], feel: '地上裂一條線，盡頭冒出墓碑' },
-  bash: { name: '盾擊', shape: 'fan', dmg: 16, dz: 59, range: 72, arc: 1.9, dur: 0.34, hitAt: 0.1, cancel: 0.5, stun: 0.45, kb: 260, breakShield: 1, hitStop: 0.06, tr: [], feel: '破盾、打暈' },
+  bash: { name: '盾擊', shape: 'fan', dmg: 30, dz: 59, range: 72, arc: 1.9, dur: 0.34, hitAt: 0.1, cancel: 0.5, stun: 0.45, kb: 260, breakShield: 1, hitStop: 0.06, tr: [], feel: '破盾、打暈' },
   shove: { name: '盾推', shape: 'fan', dmg: 14, dz: 72, range: 92, arc: 2.4, dur: 0.4, hitAt: 0.14, cancel: 0.55, breakShield: 1, hitStop: 0.06, heavy: 1, tr: ['knock'], feel: '把一排推開' },
   charge: { name: '盾衝', mode: 'lunge', shape: 'fan', dmg: 14, dz: 52, range: 76, arc: 1.9, dur: 0.36, hitAt: 0.16, cancel: 0.5, stun: 0.3, kb: 120, breakShield: 1, hitStop: 0.06, tr: [], feel: '衝上去頂人・無敵' },
   wall: { name: '鐵壁', shape: 'fan', dmg: 11, dz: 29, range: 76, arc: 2.0, dur: 0.32, hitAt: 0.1, cancel: 0.45, kb: 80, hitStop: 0.05, tr: ['plate'], feel: '邊打邊變硬' },
