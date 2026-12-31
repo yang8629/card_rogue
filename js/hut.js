@@ -49,7 +49,7 @@ function hutRoom(roster, look) {
   const d = makeDummy(Run.rooms[0]), t = HUT.things.find(x => x.k === 'dummy'), q = inRoom(Run.rooms[0], t.x, t.y); W.dummies = [Object.assign(d, { x: q.x, y: q.y, hx: q.x, hy: q.y })];
 }
 // door：中途加入的站門邊
-function hutPlace(p, i, door) { const n = W.players.length, q = inRoom(Run.rooms[0], HUT.spawn[0] + (i - (n - 1) / 2) * 24, door ? HUT.gate.y + 130 : HUT.spawn[1]); p.x = q.x; p.y = q.y; p.aim = -Math.PI / 2; }
+function hutPlace(p, i, door) { const n = W.players.length, q = inRoom(Run.rooms[0], HUT.spawn[0] + (i - (n - 1) / 2) * 52, (door ? HUT.gate.y + 130 : HUT.spawn[1]) + (i % 2) * 24); p.x = q.x; p.y = q.y; p.aim = -Math.PI / 2; }
 // 開局的牌（木樁打得到的就是進去會有的）：基本牌、第二種開局、帶的遺物
 function hutDeck(slot) {
   const m = metaOf(slot); Run.offers[slot] = []; Run.ups[slot] = []; Run.relics[slot] = []; Run.rows[slot] = startRows(Run.chars[slot]);

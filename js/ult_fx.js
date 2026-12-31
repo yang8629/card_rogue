@@ -21,7 +21,7 @@ const UltFx = {
   of(s) { for (let i = this.on.length; i--;) if (this.on[i].s === s) return this.on[i]; return null; },
   add(ev) {
     if (ev.k === 'ult') {
-      const p = playerBySlot(ev.s); if (!p) return; const self = ['alch', 'guard', 'medic'].includes(p.char); Fx.banners = Fx.banners.filter(b => b.who !== ev.s);   // 倒地自己放復甦：收掉「倒地」那條
+      const p = playerBySlot(ev.s); if (!p) return; const self = ['alch', 'guard', 'medic'].includes(p.char); MateLine.drop(ev.s);   // 倒地自己放復甦：收掉「倒地」那條
       this.on = this.on.filter(u => u.s !== ev.s); this.on.push({ U: ultOf(p), t: 0, late: 0, done: {}, ids: [], cuts: [], bl: [], id: ++this.id, s: ev.s, ch: p.char, col: p.color, x0: ev.x, y0: ev.y, x: self ? ev.x : ev.tx, y: self ? ev.y : ev.ty, a: Math.atan2(ev.ty - ev.y, ev.tx - ev.x), up: p.char === 'medic' ? W.players.filter(q => q.down && !q.gone).map(q => q.slot) : [] }); return;
     }
     const u = this.of(ev.s); if (!u && ev.k !== 'ultstop') return;

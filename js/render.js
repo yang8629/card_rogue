@@ -221,8 +221,8 @@ const Fx = {
       case 'bell': HardFx.bell(ev); break;
       case 'interrupt': this.num({ x: ev.x, y: ev.y - 30, v: '打斷了', c: '#f3e6cc', life: 1, big: 1 }); this.shake = Math.max(this.shake, 6); break;   // 屍巫唸到一半被打斷
       case 'hurt': HardFx.thorn(ev); this.burst(ev.x, ev.y, 10, ev.arm ? '#ece1d8' : '#ff5470', 200, 0.35, 4); if (ev.s === me) { this.hurtFlash = ev.arm && !ev.v ? 0.12 : 0.35; this.shake = Math.max(this.shake, 7); } break;
-      case 'down': this.ring(ev.x, ev.y, 10, 90, 0.6, '#ff5470', 5); { const p = pl(ev.s); this.banner((p ? p.name : '') + ' 倒地', W.players.length > 1 ? '靠近他就能救起來' : '', null, 1.8); this.banners[this.banners.length - 1].who = ev.s; } break;
-      case 'revive': this.ring(ev.x, ev.y, 10, 90, 0.6, '#6bff8f', 5); this.burst(ev.x, ev.y, 20, '#6bff8f', 200, 0.5, 4); break;
+      case 'down': this.ring(ev.x, ev.y, 10, 90, 0.6, '#ff5470', 5); MateLine.add(ev.s, 'down'); break;
+      case 'revive': MateLine.drop(ev.s); this.ring(ev.x, ev.y, 10, 90, 0.6, '#6bff8f', 5); this.burst(ev.x, ev.y, 20, '#6bff8f', 200, 0.5, 4); break;
       case 'splash': if (ev.n) { this.splat(ev); break; } if (ev.out) this.bursts.push({ x: ev.x, y: ev.y, r: ev.r, t: 0 }); this.spills.push({ x: ev.x, y: ev.y, r: ev.r, t: 0, n: (ev.x * 7 + ev.y * 3) % 97 | 0 }); break;
       case 'repair': this.ring(ev.x, ev.y, 16, ev.r, 0.6, '#ffe8a0', 6); this.burst(ev.x, ev.y, 10 + ev.n * 4, '#ffe8a0', 160, 0.6, 4); this.num({ x: ev.x, y: ev.y - 70, v: `祈禱！光球 ${ev.n} 顆`, c: '#ffe8a0', life: 1.1, big: 1 });
         for (const [x, y] of ev.from || []) this.burst(x, y, 6, '#fff0a0', 120, 0.4, 3);
@@ -269,7 +269,7 @@ const Fx = {
       case 'uring': this.ring(ev.x, ev.y, 10, ev.r, 0.4, ev.c, 4); break;
       case 'bossdie': this.burst(ev.x, ev.y, 120, '#ff5ad1', 600, 1.4, 9); this.ring(ev.x, ev.y, 20, 400, 1, '#ffd84d', 12); this.shake = 20; this.endT = Math.max(this.endT, 1.4); if (ev.mid) { this.banner(`打倒${BOSSES[ev.kind].name}！`, '中間的洞通往下一層', null, 2.4, true); this.endT = Math.max(this.endT, 2.4); } break;
       case 'buff': { const p = pl(ev.s); this.ring(ev.x, ev.y, 10, ev.r, 0.4, '#ff8a8a', 4); } break;
-      case 'left': { const p = pl(ev.s); this.banner((p ? p.name : '') + (ev.bye ? ' 離開了' : ' 斷線了'), '', null, 2); } break;
+      case 'left': MateLine.add(ev.s, ev.bye ? 'bye' : 'left'); break;
     }
   },
   update(dt) {
@@ -300,6 +300,17 @@ const Fx = {
 // 遊戲畫面上的字一律思源黑體 900（index.html 載入；沒載到退回系統字）
 const GAME_FONT = '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif';
 const SERIF_FONT = '"Noto Serif TC", "Songti TC", serif';   // 角色名、牌名、標題、橫幅
+// 打王的鏡頭：王被上面的血條蓋到、或跑到畫面外，往牠那邊挪剛好看得到整隻；挪到頂自己也還在畫面裡。王本來就看得到就不挪。各看各的
+const BossCam = {
+  x: 0, y: 0, k: 3.5, max: [0.35, 0.75], pad: 14,   // k 跟多快；max 最多讓自己離中間幾成（左右、上下）；pad 離邊幾個畫面點
+  want(me, g, vw, vh) {
+    const b = W.boss; if (!iFight() || !b || !(b.hp > 0) || deep(b) || !me || me.down) return [0, 0];
+    const v = viewPos(b), T = CFG.VIEW.tilt, u = R.Z * T, P = this.pad, w = b.r * 1.7, x0 = g.x - vw / 2 + P / R.Z, y0 = g.y - vh / 2 + (safeY() + 58 + P) / u, y1 = g.y + vh / 2 - (HUD_H() + P) / u, fit = (a, b0, lo, hi) => (b0 - a > hi - lo ? (a + b0 - lo - hi) / 2 : a < lo ? a - lo : b0 > hi ? b0 - hi : 0);
+    const mx = vw / 2 * this.max[0], my = (y1 - y0) / 2 * this.max[1];
+    return [clamp(fit(v.x - w, v.x + w, x0, x0 + vw - 2 * P / R.Z), -mx, mx), clamp(fit(v.y - bossTop(b) / T, v.y + b.r * 0.4, y0, y1), -my, my)];
+  },
+  step(dt, me, g, vw, vh) { const [x, y] = this.want(me, g, vw, vh), q = 1 - Math.exp(-this.k * dt); this.x += (x - this.x) * q; this.y += (y - this.y) * q; g.x += this.x; g.y += this.y; },
+};
 // ---------- 畫一幀 ----------
 function renderFight(dt) {
   const main = R.ctx, me = playerBySlot(Net.mySlot);
@@ -310,6 +321,7 @@ function renderFight(dt) {
   // 鏡頭一直跟著人；人放在扣掉下面 HUD 之後的正中間
   const mine = myRoom(), hud = HUD_H() / (R.Z * T), goal = { x: fx, y: fy + hud / 2 };
   if (Run.hut) { const B = HUT.box, fit = (v, a, b, w) => (b - a <= w ? (a + b) / 2 : clamp(v, a + w / 2, b - w / 2)); goal.x = fit(goal.x, B[0], B[2], vw); goal.y = fit(fy, B[1], B[3], vh); }   // 小屋：看得到整間就不動，放不下才跟著人、不露出外面
+  BossCam.step(dt, me, goal, vw, vh);
   if (!R.cam || Math.hypot(R.cam.x - goal.x, R.cam.y - goal.y) > 1500) R.cam = goal;   // 傳送、換層：直接過去
   else { const k = 1 - Math.exp(-9 * dt); R.cam = { x: R.cam.x + (goal.x - R.cam.x) * k, y: R.cam.y + (goal.y - R.cam.y) * k }; }
   R.lookStep(dt, me);
@@ -1648,7 +1660,7 @@ function drawEnemyStatus(ctx, e) {
   if (e.spawnT > 0) return;
   const v = R.ease.get((e.type === 'boss' ? 'b' : 'e') + e.id) || e, top0 = v.y - (e.dummy ? DUMMY_ART.top / CFG.VIEW.worldPx + 4 : headUp(e)), arm = e.type !== 'boss' && e.armor > 0;   // 木樁比怪高：字條放頭上
   const top = top0 - (arm ? 5 : 0);   // 有甲：上面多一條，字條、記號往上讓
-  if (arm) { const w = e.r * 2; ctx.fillStyle = '#0a0705'; ctx.fillRect(v.x - e.r - 1, top0 - 2, w + 2, 11); ctx.fillStyle = PLATE.barBg; ctx.fillRect(v.x - e.r, top0 - 1, w, 4); ctx.fillStyle = PLATE.bar; ctx.fillRect(v.x - e.r, top0 - 1, w * clamp(e.armor / (e.maxhp * CFG.ARMOR.part), 0, 1), 4); }
+  if (arm) { const w = e.r * 2; ctx.fillStyle = '#0a0705'; ctx.fillRect(v.x - e.r - 1, top0 - 2, w + 2, 11); ctx.fillStyle = PLATE.barBg; ctx.fillRect(v.x - e.r, top0 - 1, w, 4); plateBar(ctx, v.x - e.r, top0 - 1, w, 4, e.armor / (e.maxhp * CFG.ARMOR.part), 5, 1); }
   if ((arm || e.hp < e.maxhp) && e.type !== 'boss' && !e.dummy) {
     ctx.fillStyle = '#2a0a12'; ctx.fillRect(v.x - e.r, top0 + 4, e.r * 2, 4);
     ctx.fillStyle = '#ff5470'; ctx.fillRect(v.x - e.r, top0 + 4, e.r * 2 * clamp(e.hp / e.maxhp, 0, 1), 4);
@@ -2179,8 +2191,8 @@ function hpBar(ctx, w, name, hp, max, bw, key, col, armor, half) {
   ctx.fillStyle = '#f3e6cc'; ctx.fillRect(bx, by + 4, bw * H.trail, 14);
   ctx.fillStyle = col; ctx.fillRect(bx, by + 4, bw * k, 14);
   ctx.fillStyle = '#0d0a07'; for (const q of half || []) ctx.fillRect(bx + bw * q - 1, by + 4, 2, 14);
-  if (armor > 0) { ctx.fillStyle = PLATE.barBg; ctx.fillRect(bx, by + 1, bw, 4); ctx.fillStyle = PLATE.bar; ctx.fillRect(bx, by + 1, bw * clamp(armor / (max * CFG.ARMOR.part), 0, 1), 4); }
-  ctx.textAlign = 'left'; ctx.font = `900 17px ${SERIF_FONT}`; ctx.fillStyle = '#f3e6cc'; ctx.fillText(name, bx, by - 8);
+  if (armor > 0) { ctx.fillStyle = PLATE.barBg; ctx.fillRect(bx, by, bw, 5); plateBar(ctx, bx, by, bw, 5, armor / (max * CFG.ARMOR.part), 10, 3); }
+  ctx.textAlign = 'left'; ctx.font = `900 17px ${SERIF_FONT}`; ctx.fillStyle = '#f3e6cc'; ctx.fillText(name, bx, by - (half ? 8 : 10));   // 精英多一條護甲條：名字往上 2
   ctx.textAlign = 'right'; ctx.font = '700 13px ' + GAME_FONT; ctx.fillStyle = '#9e9287'; ctx.fillText(`${Math.ceil(hp)} / ${max}`, bx + bw, by - 8);
 }
 // 自己被打：只有畫面四邊一圈紅，中間八成（寬、高）完全不染色，才不會蓋掉地上的紅色預兆
@@ -2188,11 +2200,11 @@ function drawHurtEdge(ctx, w, h, a) {
   const X = w * 0.1, Y = h * 0.1, c = k => `rgba(255,0,40,${k})`;
   for (const [x0, y0, x1, y1] of [[0, 0, X, 0], [w, 0, w - X, 0], [0, 0, 0, Y], [0, h, 0, h - Y]]) { const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, c(a)); g.addColorStop(0.35, c(a * 0.45)); g.addColorStop(1, c(0)); ctx.fillStyle = g; if (y0 === y1) ctx.fillRect(Math.min(x0, x1), 0, X, h); else ctx.fillRect(0, Math.min(y0, y1), w, Y); }
 }
-// 右上小地圖：底下有自己、能用的東西、門口的時候變淡（0.2 秒），看得到後面
+// 右上小地圖：底下有自己、王、能用的東西、門口的時候變淡（0.2 秒），看得到後面
 const MiniFade = {
   k: 0, t: 0, low: 0.22, pad: 26,
   spots(me) {
-    const r = myRoom(), L = []; if (me && !me.down) L.push(viewPos(me)); if (!r || !roomCalm(r)) return L; const obj = ROOM_KINDS[r.kind].obj;
+    const r = myRoom(), L = []; if (me && !me.down) L.push(viewPos(me)); if (iFight() && W.boss && W.boss.hp > 0 && !deep(W.boss)) { const v = viewPos(W.boss); for (const k of [-1.4, 0, 1.4]) L.push({ x: v.x + k * W.boss.r, y: v.y }); } if (!r || !roomCalm(r)) return L; const obj = ROOM_KINDS[r.kind].obj;
     if (obj) L.push(obj === 'table' ? tblSpot(r, Net.mySlot) || roomMid(r) : roomMid(r)); if (r.stairs) L.push(roomMid(r)); for (const d of openDoors(r)) L.push(doorPos(r, d)); return L;
   },
   // 東西站著：腳底往上 60 格也算；[x0, y0, x1, y1] 小地圖（含下面那行字）在螢幕上的框
@@ -2250,7 +2262,7 @@ function drawHud(ctx, me) {
   drawMyPanel(ctx, me);
   drawStatusIcons(ctx, me, SX + PowerFx.status(ctx, SX, SY + MY_PANEL_H + 8, STATUS_S), SY + MY_PANEL_H + 8, STATUS_S, 8);
   drawActionBar(ctx, me, w, h);
-  drawHint(ctx, me, w); UnlockNote.draw(ctx, w); PowerFx.line(ctx, w, SY + 106);
+  drawHint(ctx, me, w); UnlockNote.draw(ctx, w); PowerFx.line(ctx, w, SY + 106); MateLine.draw(ctx, w, h - HUD_H() - 34);
   // 準星
   ctx.strokeStyle = '#f3e6cc'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(Input.mx, Input.my, 9, 0, 7);
   ctx.moveTo(Input.mx - 15, Input.my); ctx.lineTo(Input.mx - 5, Input.my); ctx.moveTo(Input.mx + 5, Input.my); ctx.lineTo(Input.mx + 15, Input.my); ctx.stroke();

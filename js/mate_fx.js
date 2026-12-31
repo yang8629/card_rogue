@@ -2,9 +2,25 @@
 //   只看事件（gift：s 拿到的人、by 給的人、txt 拿到什麼）和玩家位置，不改規則
 'use strict';
 const GIFT_BEAM = { fly: 0.16, hold: 0.12, dur: 0.5, h: 24, rise: 16, w: 7, core: '#fff4d8', trait: { chain: 'rally', cd: 'charge', breath: 'breath' } };   // 飛過去幾秒、停多久、總共幾秒；從胸口幾格高出發、中間多拱幾格、外框多粗
+// 隊友倒地、斷線、離開：招式列上面一小條（不用中間的大橫幅，會擋住打架）；差不多同時的寫在同一條。自己倒地看畫面中間那行字，這裡不寫
+const MateLine = {
+  T: 2.6, list: [],
+  reset() { this.list = []; },
+  add(slot, k) { const p = playerBySlot(slot); if (!p || slot === Net.mySlot) return; this.drop(slot); this.list.push({ slot, k, n: p.name, c: p.color, t: 0 }); },
+  drop(slot) { this.list = this.list.filter(q => q.slot !== slot); },
+  update(dt) { for (const q of this.list) q.t += dt; this.list = this.list.filter(q => q.t < this.T); },
+  draw(ctx, w, y) {
+    for (const [k, txt, tip] of [['down', '倒地了', '靠近就能救'], ['left', '斷線了', ''], ['bye', '離開了', '']]) {
+      const L = this.list.filter(q => q.k === k); if (!L.length) continue; const al = Math.max(...L.map(q => clamp(Math.min(q.t * 8, (this.T - q.t) * 4), 0, 1)));
+      ctx.save(); ctx.globalAlpha = al; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.font = '900 15px ' + GAME_FONT;
+      const S = [...L.map(q => [q.n, q.c, 10]), [txt, k === 'down' ? '#ff8098' : '#ece0d6', tip ? 14 : 0], ...(tip ? [[tip, '#cbbeb3', 0]] : [])], W0 = S.reduce((a, [t, , g]) => a + ctx.measureText(t).width + g, 0) + 32; let x = Math.round((w - W0) / 2);
+      plate(ctx, x, y - 17, W0, 34, null, 8); ctx.textAlign = 'left'; x += 16; for (const [t, c, g] of S) { ctx.fillStyle = c; ctx.fillText(t, x, y + 1); x += ctx.measureText(t).width + g; } ctx.restore(); y -= 38;
+    }
+  },
+};
 const MateFx = {
   list: [], dim: new Map(), LOW: 0.45, FADE: 0.2,   // dim：疊到自己的隊友淡掉幾成（0～1，FADE 秒漸變）、最淡剩多少
-  reset() { this.list = []; this.dim.clear(); },
+  reset() { this.list = []; this.dim.clear(); this.up.clear(); MateLine.reset(); },
   alpha(p) { return lerp(1, this.LOW, this.dim.get(p.slot) || 0); },
   at: p => (p.slot === Net.mySlot ? p : R.ease.get('p' + p.slot) || p),
   // ---------- 給隊友的光：拿到的人、給的人看到最亮，旁邊的人淡一點 ----------
@@ -14,6 +30,7 @@ const MateFx = {
     if (ev.s === me || ev.by === ev.s) Fx.num({ x: to.x, y: to.y - 50, v: by && by !== to ? `${by.name}給你${ev.txt}` : ev.txt, c: T.col, life: 1.2 }); else if (ev.by === me) Fx.num({ x: to.x, y: to.y - 50, v: ev.txt, c: T.col, life: 0.8 });
   },
   update(dt) {
+    MateLine.update(dt); this.rows(dt);
     const L = this.on(playerBySlot(Net.mySlot)); for (const p of W.players) this.dim.set(p.slot, clamp((this.dim.get(p.slot) || 0) + (L.includes(p) ? dt : -dt) / this.FADE, 0, 1));
     for (const q of this.list) q.t += dt; this.list = this.list.filter(q => q.t < GIFT_BEAM.dur + 0.2);
   },
@@ -37,10 +54,22 @@ const MateFx = {
   // ---------- 跟隊友疊在一起：自己畫在他們上面 ----------
   on(me) { return !me || me.down || me.gone ? [] : W.players.filter(q => q !== me && !q.gone && !q.down && (v => Math.abs(v.x - me.x) < 34 && Math.abs(v.y - me.y) < 44)(this.at(q))); },   // 疊到自己的隊友
   y(p, me) { return p === me ? Math.max(p.y, ...this.on(me).map(q => q.y + 0.01)) : p.y; },   // 站著的東西照這個排前後
+  // 隊友的名字排開：前面的（畫面下面）先放，後面的碰到就往上讓一行。up：讓了多少
+  up: new Map(), wide: new Map(), ROW: 15,
+  len(n) { let w = this.wide.get(n); if (!w) { const c = R.ctx; c.save(); c.font = '900 12px ' + GAME_FONT; w = c.measureText(n).width; c.restore(); this.wide.set(n, w); } return w; },
+  base(p, me, i) { const T = CFG.VIEW.tilt; return i >= 0 ? me.y * T - 66 - this.ROW * i : this.at(p).y * T - 62; },
+  rows(dt) {
+    const me = playerBySlot(Net.mySlot), on = this.on(me), put = [];
+    for (const p of W.players.filter(q => q !== me && !q.gone && me && q.room === me.room).sort((a, b) => this.at(b).y - this.at(a).y)) {
+      const x = this.at(p).x, w = this.len(p.name), y0 = this.base(p, me, on.indexOf(p)); let y = y0;
+      for (let n = 0; n < 4; n++) { const h = put.find(q => Math.abs(q.x - x) < (q.w + w) / 2 + 3 && Math.abs(q.y - y) < this.ROW - 0.5); if (!h) break; y = h.y - this.ROW; }
+      put.push({ x, y, w }); const u = this.up.get(p.slot) || 0, d = y0 - y - u; this.up.set(p.slot, u + clamp(d, -150 * dt, 150 * dt));
+    }
+  },
   // 頭上的名字、血條：只寫隊友。跟自己疊在一起時往上讓到自己頭上面、一人一行，變淡；自己頭上什麼都不寫
   name(c, p, ex, ey, mine) {
     if (mine) return; const me = playerBySlot(Net.mySlot), i = this.on(me).indexOf(p), hid = i >= 0;
-    c.globalAlpha = this.alpha(p); c.font = '900 12px ' + GAME_FONT; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#0a0705'; c.fillStyle = p.color; const y = hid ? ey + (me.y - ey) * CFG.VIEW.tilt - 66 - 15 * i : ey - 62; c.strokeText(p.name, ex, y); c.fillText(p.name, ex, y);
+    c.globalAlpha = this.alpha(p); c.font = '900 12px ' + GAME_FONT; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#0a0705'; c.fillStyle = p.color; const y = (hid ? ey + (me.y - ey) * CFG.VIEW.tilt - 66 - this.ROW * i : ey - 62) - (this.up.get(p.slot) || 0); c.strokeText(p.name, ex, y); c.fillText(p.name, ex, y);
     c.fillStyle = '#300'; c.fillRect(ex - 18, ey + 8, 36, 4); c.fillStyle = '#6bff8f'; c.fillRect(ex - 18, ey + 8, 36 * p.hp / p.maxhp, 4); c.globalAlpha = 1;
   },
 };

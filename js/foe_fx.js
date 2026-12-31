@@ -70,7 +70,9 @@ function mobFx(e, v, spr, face, lift, dt) {   // 換段落的那一刻放一次�
   if (e.st === GO && (!l || W.t - l.t >= LEAP.gap - 1e-6)) L.push({ x: v.x, y: v.y, up: lift, spr, face, t: W.t });
 }
 // ================= 敵人加難：骨鈴的光、酸液灘、刺球反彈、甲、假衝、王第三段的火星 =================
-const PLATE = { rim: '#e6b450', w: 2, a: 0.95, bits: ['#e6b450', '#8a5e1e', '#fff0c0'], bar: '#e6b450', barBg: '#33240c' };
+const PLATE = { rim: '#8fb4e6', w: 2, a: 0.95, bits: ['#8fb4e6', '#40597f', '#e8f1ff'], bar: '#8fb4e6', barBg: '#161d29' };   // 甲＝鋼藍（跟「上甲」的牌同一個藍），黃的留給王的暈條
+// 護甲條：n 塊甲片，從右邊一塊一塊掉；gap 塊跟塊之間空多少
+function plateBar(ctx, x, y, w, h, k, n, gap) { k = clamp(k, 0, 1) * n; const s = (w + gap) / n; ctx.fillStyle = PLATE.bar; for (let i = 0; i < n && i < k; i++) ctx.fillRect(x + i * s, y, (s - gap) * Math.min(1, k - i), h); }
 const HardFx = {
   rings: [], thorns: [], cracks: [], poke: new Map(), rang: new Map(),
   since(m, e) { return m.has(e.id) ? W.t - m.get(e.id) : 9; },
