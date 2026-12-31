@@ -1292,10 +1292,13 @@ function cardHit(p, key, def, a, local, cb, more, at) {
     p.hitStop = Math.max(p.hitStop || 0, ((def.hitStop || 0) + (def.each || 0) * (ids.length - 1)) * (blocked ? 0.5 : 1));
     if (W.onLocalHit && !def.alt) W.onLocalHit(p, ids, { a, def }, blocked);
   }
-  // 密室：對著裂牆揮刀就打開
-  const room = roomOf(p);
-  if (local && room && room.hidden && !room.revealed && roomCalm(room)) { const dp = crackPos(room); if (Math.hypot(p.x - dp.x, p.y - dp.y) < CFG.RUN.crackR) report(p, { k: 'crack', x: Math.round(p.x), y: Math.round(p.y) }); }
+  if (local) hitCrack(p);
   return ids;
+}
+// 密室：對著裂牆揮刀、守墓騎士衝撞撞過去，就打開
+function hitCrack(p) {
+  const room = roomOf(p); if (!room || !room.hidden || room.revealed || !roomCalm(room)) return;
+  const dp = crackPos(room); if (Math.hypot(p.x - dp.x, p.y - dp.y) < CFG.RUN.crackR) report(p, { k: 'crack', x: Math.round(p.x), y: Math.round(p.y) });
 }
 // 頂著怪衝：離自己中心多近算碰到（右鍵帶黃的衝撞 wideK 倍）
 const ramW = (p, def) => (p.r + 12) * (def.wideK || 1);
@@ -1331,7 +1334,7 @@ function stepAct(p, dt) {
     if (act.kind === 'finrush') finRushEnd(p, act);
     if (act.kind === 'finduo') finGo(p, act.due, act.key, act.def);
     if (act.kind === 'finwait') finBack(p, act.key, act.def, act.origin);
-    if (act.kind === 'ram' && act.def.roar) report(p, { k: 'roar' });
+    if (act.kind === 'ram') { hitCrack(p); if (act.def.roar) report(p, { k: 'roar' }); }
     if (act.kind === 'leap') report(p, { k: 'quake', key: act.key, x: Math.round(p.x), y: Math.round(p.y) });
     if (act.kind === 'roll') { p.rollT = act.def.keep; const x = RMB_KEY.exec(act.key) || []; p.rollN = +(x[1] || 0); p.rollY = x[2] === 'Y' || (act.again && p.rollY); }
     const rd = act.def || act.rd;   // rd：引爆、祈禱的右鍵（施法的 act 沒有 def）

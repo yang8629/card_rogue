@@ -299,6 +299,10 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   const dp = G.crackPos(r);
   const far = !r.revealed;
   Object.assign(p, G.vm('clampTo')(r, dp.x, dp.y, 60)); G.applyAct(p, { k: 'crack' });
+  // 守墓騎士的衝撞：從房間裡撞向裂牆也打得開；別的角色的右鍵不會
+  { const X = start(['guard', 'blade']), q = X.Run.rooms.find(x => x.hidden), g = X.W.players[0], b = X.W.players[1], dq = X.G.crackPos(q); for (const z of X.W.players) X.G.enterRoom(z, q.id, null); clear(X.G); q.step = 99;
+    const rush = z => { Object.assign(z, X.G.vm('clampTo')(q, dq.x, dq.y, 60)); z.act = null; z.cd = 0; z.recast = null; const a = Math.atan2(dq.y - z.y, dq.x - z.x); for (let i = 0; i < 60; i++) X.G.stepPlayer(z, { mx: 0, my: 0, rmb: i === 0, rmbP: i === 0, aim: a, ax: dq.x, ay: dq.y }, 1 / 60); return !!q.revealed; };
+    const no = rush(b), yes = rush(g); ok('守墓騎士衝撞也撞得開裂牆（竊影者的突進不會）', !no && yes, JSON.stringify([no, yes])); }
   ok('站太遠打不開、站在裂牆旁邊打得開', far && r.revealed && G.openDoors(r).includes(r.hidden), JSON.stringify({ far, rev: r.revealed, shape: r.shape, mid: G.vm('roomMid')(r), dp, p: { x: Math.round(p.x), y: Math.round(p.y) } }));
   goto(G, 'secret');
   for (const x of Run.rooms) if (x.kind === 'secret') x.prize = 'relic';   // 密室獎勵是抽的（四種都測在 cards.js 4d），這裡固定遺物
