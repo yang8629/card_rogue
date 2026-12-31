@@ -46,6 +46,8 @@ await p.evaluate(() => { Run.shops[myRoom().id].wares.push({ k: 'relic', id: 'ri
 // 用完的加格台、休息：左邊不空白
 for (const k of ['cell', 'rest']) { await p.evaluate(k => { RoomUI.close(); const r = Run.rooms.find(x => x.kind === k) || Object.assign(Run.rooms.find(x => x.kind === 'shop'), { kind: k }); r.used[1] = k === 'cell' ? 9 : 1; enterRoom(playerBySlot(1), r.id, null); RoomUI.open(k); }, k); await wait(400); await p.mouse.move(2, 2);
   ok(`${k} 用完：寫用過了、不能點`, await p.evaluate(() => !!document.querySelector('#panel .choice.used') && !document.querySelector('#panel .choice[data-cell], #panel .choice[data-rest]')), await text('#panel .choice')); await shot('used_' + k); }
+// 按 E 的距離：離中間 140 就打得開，160 還不行
+{ const near = await p.evaluate(() => { const me = playerBySlot(1), r = myRoom(), m = roomMid(r), c = [me.x, me.y], L = [140, 160].map(d => { Object.assign(me, { x: m.x, y: m.y + d }); return !!nearObj(me); }); [me.x, me.y] = c; return L; }); ok('離東西 140 就能按 E，160 不行', near[0] && !near[1], near.join()); }
 await p.evaluate(() => { Run.rows[1].left = ['dagger', 'pounce', 'chasecut', 'zap'].map(makeCard); syncDeck(1); Run.changed(); RoomUI.refresh(); }); await over('#panel .ov-bag .bc', 2); await shot('bag_card');
 
 // 3. 地圖

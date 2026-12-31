@@ -126,7 +126,7 @@ const CFG = {
     xp: { base: 18, grow: 2 },
     // 招式牌＋強化牌（floor.js）：moveEvery 每幾級給招式（其他級給強化）；offer 強化幾選一；shopBoosts／shopMoves 商店每人幾張；price 價錢；sell 賣強化 1／2／3 級
     boost: { moveEvery: 3, offer: 3, shopBoosts: 3, shopMoves: 1, price: { boost: 25, move: 25 }, sell: [12, 24, 48] },
-    restHeal: 0.2, floorHeal: 0.3, clearRevive: 0.3, doorWait: 2.5, soloWait: 0.4, clearWait: 0.6, endWait: 1.2, intro: 1.2, hall: 240, objR: 110, crackR: 150,
+    restHeal: 0.2, floorHeal: 0.3, clearRevive: 0.3, doorWait: 2.5, soloWait: 0.4, clearWait: 0.6, endWait: 1.2, intro: 1.2, hall: 240, objR: 150, crackR: 150,
   },
 };
 
