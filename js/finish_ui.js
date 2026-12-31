@@ -140,11 +140,13 @@ const FinUI = {
     if (z === 'bag') return { k: 'place', op: { u: c.u, z, i: rw.bag.length } };
     return { k: 'place', op: { u: c.u, z, i: Math.max(0, [...zone.querySelectorAll('.bc')].filter(q => { const b = q.getBoundingClientRect(); return b.left + b.width / 2 < x; }).length - 1) } };
   },
+  // 強化建議插哪一串的最後一張（種類最多、還插得下的那串）；沒有＝undefined
+  boostRun(L, ms) { return finRuns(ms, rowR()).sort((a, b) => b.n - a.n).find(q => finGroups(L).find(g => g.m && g.m.u === q.us[q.us.length - 1]).b.length < CFG.BOOST.eat); },
   // ---------- 三選一底下的石板 ----------
   offerTag(c) {
     const L = Run.rows[Net.mySlot].left, ms = L.filter(x => !isBoost(x)), min = finMin(rowR()), tag = (k, t, on) => `<div class="otag${on ? ' on' : ''}" style="--cc:${FIN_COLS[k].col}">${finImg(k)}${t}</div>`;
     if (isBoost(c)) {
-      const r = finRuns(ms, rowR()).sort((a, b) => b.n - a.n).find(q => finGroups(L).find(g => g.m && g.m.u === q.us[q.us.length - 1]).b.length < CFG.BOOST.eat);
+      const r = this.boostRun(L, ms);
       return r ? tag(r.c, `<span>建議插 ${CARDS[ms.find(m => m.u === r.us[r.us.length - 1]).id].name}${r.n >= min ? '<i class="also">收尾也有效</i>' : ''}</span>`, 1) : '';
     }
     const k = CARD_COL[c.id], F = FIN_COLS[k]; if (!F) return '';

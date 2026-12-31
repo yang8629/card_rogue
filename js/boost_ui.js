@@ -70,6 +70,7 @@ function boostTile(c, attr) {
 
 const BoostUI = {
   drag: null,     // 正在拖的牌 { u, el, x0, y0, on, T 放下去的操作 }
+  tap: null,      // 剛剛點了一下（沒拖）：{ u, x, y }
   sellU: null,    // 賣強化：點第一次標起來
   upDone: null,   // 加格台剛升的那張 { u, room, floor }：用完的畫面秀出來
   bagX: 0,        // 備用區捲到哪（面板重畫時留著）
@@ -159,6 +160,23 @@ const BoostUI = {
     const x = a && b && Math.abs(a.top - b.top) < 5 ? (a.right + b.left) / 2 : a ? a.right + 4 : b.left - 4;
     Object.assign(L.style, { display: 'block', left: x - 2 + 'px', top: r.top - 6 + 'px', height: r.height + 12 + 'px' });
   },
+  // 不能放的原因
+  whyNot(err, on) {
+    return { full: on != null && finGroups(Run.rows[Net.mySlot].left).some(g => g.m && g.m.u === on && g.b.length >= CFG.BOOST.eat) ? '這張插滿了' : '強化格滿了', last: '左鍵至少留 1 招', max: '輕裝：左鍵最多 ' + CFG.FINISH.light + ' 招' }[err] || '不能這樣放';
+  },
+  // 點一下備用的牌：招式裝到左鍵排最後面、強化插到建議的那張；放不了就在牌旁邊寫原因
+  equip(u, at) {
+    const me = Net.mySlot, rw = Run.rows[me], c = this.byU[u]; if (!c || !rw.bag.some(x => x.u === u)) return false;
+    const ms = rw.left.filter(x => !isBoost(x)), r = isBoost(c) && FinUI.boostRun(rw.left, ms), op = !isBoost(c) ? { u, z: 'left', i: rw.left.length } : r ? { u, z: 'left', on: r.us[r.us.length - 1] } : null;
+    const res = op && rowsAfter(rw, 'place', op, upsOf(me).length), why = !op ? (finRuns(ms, rowR()).length ? '這張插滿了' : '拖到招式上') : res.err ? this.whyNot(res.err, op.on) : '';
+    if (why) { this.sayAt(why, at); return false; }
+    return runDo(Object.assign({ k: 'place' }, op)) !== false;
+  },
+  sayAt(t, at) {   // 跟拖牌同一塊小石板，1.2 秒後收
+    const G = $('bghost'); clearTimeout(this.sayT); G.innerHTML = `<span class="say bad">${t}</span>`; G.style.display = 'flex';
+    G.style.left = clamp(at.x + 12, 0, innerWidth - G.offsetWidth - 4) + 'px'; G.style.top = clamp(at.y - 12 - G.offsetHeight, 0, innerHeight - G.offsetHeight) + 'px';
+    this.sayT = setTimeout(() => { if (!this.drag || !this.drag.on) G.style.display = 'none'; }, 1200);
+  },
   hover(x, y) {
     const me = Net.mySlot, d = this.drag, c = this.byU[d.u], T = FinUI.target(x, y, d), res = T && !T.err ? rowsAfter(Run.rows[me], T.k, T.op, upsOf(me).length) : null, G = $('bghost');
     document.querySelectorAll('#panel .mg').forEach(e => e.classList.remove('mg'));
@@ -169,7 +187,7 @@ const BoostUI = {
     this.dropLine(d.T);
     let t = '', bad = false, sw = false;   // 只寫不能放的原因、合成、換掉哪張；放下去會怎樣看串框
     if (T && T.err) { t = T.err; bad = true; }
-    else if (res && res.err) { t = { full: T.op.on != null && finGroups(Run.rows[me].left).some(g => g.m && g.m.u === T.op.on && g.b.length >= CFG.BOOST.eat) ? '這張插滿了' : '強化格滿了', last: '左鍵至少留 1 招', max: '輕裝：左鍵最多 ' + CFG.FINISH.light + ' 招' }[res.err] || '不能這樣放'; bad = true; }
+    else if (res && res.err) { t = this.whyNot(res.err, T.op.on); bad = true; }
     else if (T && T.k === 'merge') { document.querySelector(`#panel [data-bu="${T.op.v}"]`).classList.add('mg'); t = `合成 ${c.lv + 1} 級`; }
     else if (d.T && T.k === 'swap') { t = this.swapWho(T).t; sw = true; }
     const say = G.querySelector('.say'); say.textContent = t; say.classList.toggle('bad', bad); say.classList.toggle('sw', sw);
@@ -190,23 +208,26 @@ const BoostUI = {
   init() {
     document.body.insertAdjacentHTML('beforeend', '<div id="bghost"></div><div id="bdrop"></div>');
     $('panel').addEventListener('pointerdown', e => {
+      this.tap = null; clearTimeout(this.sayT); if (!this.drag) $('bghost').style.display = 'none';
       const el = e.button === 0 && RoomUI.on && !RoomUI.pickMode && (e.target.closest('#panel [data-zone="left"] .bchip.own') || e.target.closest('#panel .brow .bc:not(.r)'));
       if (!el) return;
       e.preventDefault();
-      this.drag = { u: +el.dataset.bu, el, x0: e.clientX, y0: e.clientY, on: false, T: null };
+      this.drag = { u: +el.dataset.bu, el, x0: e.clientX, y0: e.clientY, far: e.pointerType === 'touch' ? 10 : 5, on: false, T: null };
     });
     addEventListener('pointermove', e => {
       const d = this.drag;
       if (!d) return;
       if (!e.buttons) return this.drop(false);
       if (!d.on) {
-        if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 5) return;
+        if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < d.far) return;
         d.on = true; this.light(null); d.at = FinUI.grab(); d.el.classList.add('lift'); document.body.classList.add('dragging');
         const G = $('bghost'); G.innerHTML = (d.el.classList.contains('bchip') ? boostHTML(this.byU[d.u]) : d.el.outerHTML).replace(/ (lift|hov|lit)\b/g, '') + '<span class="say"></span>'; G.style.display = 'flex';
       }
       this.hover(e.clientX, e.clientY);
     });
-    addEventListener('pointerup', () => this.drop(true));
+    addEventListener('pointerup', e => {   // 沒拖過、放開也還在原地才算點一下；移開過就是拖，拖回原位也不算
+      const d = this.drag; this.tap = d && !d.on && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < d.far ? { u: d.u, x: e.clientX, y: e.clientY } : null; this.drop(true);
+    });
     addEventListener('pointercancel', () => this.drop(false));
     $('panel').addEventListener('pointerover', e => { if (this.drag && this.drag.on) return; this.light(e.target.closest('#panel .brow .bc'));
       const w = e.target.closest('#panel .uprow'); document.querySelectorAll('#panel .upat').forEach(q => q.classList.remove('upat')); if (w) document.querySelectorAll(`#panel .ov-bag [data-bu="${w.dataset.bu}"]`).forEach(q => q.classList.add('upat')); });   // 停在左邊那列：右邊牌組裡那張跟著亮
@@ -227,6 +248,7 @@ const BoostUI = {
       const u = +d.bu;
       if (RoomUI.obj === 'altar') { if (!AltarUI.can(this.byU[u]) || objLeft(myRoom(), Net.mySlot) <= 0) return false; AltarUI.u = u; return true; }   // 祭壇：挑要燒哪張
       if (RoomUI.pickMode === 'up') { const c = this.byU[u]; if (!c || !isBoost(c) || c.lv >= BOOST_LV) return false; this.upDone = { u, room: myRoom().id, floor: Run.floor }; runDo({ k: 'cell', u }); RoomUI.pickMode = null; return true; }   // 加格台：升級這張
+      if (!RoomUI.pickMode) { const T = this.tap; this.tap = null; return !!T && T.u === u && this.equip(u, T); }
       if (RoomUI.pickMode !== 'sell' || !isBoost(this.byU[u] || {})) return false;
       if (this.sellU !== u) { this.sellU = u; return true; }
       runDo({ k: 'sellBoost', u }); this.sellU = null; return true;

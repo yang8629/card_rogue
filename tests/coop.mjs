@@ -266,6 +266,12 @@ check(await mate.evaluate(() => RoomUI.on && Run.offers[2].length === 1) && awai
 await mate.screenshot({ path: path.join(OUT, 'coop_隊友開寶箱.png') });
 await mate.evaluate(() => document.querySelector('[data-pick="0,0"]').click()); await wait(700);
 check(await host.evaluate(n0 => Run.rows[2].bag.length === n0 + 1 && !Run.offers[2].length, n0) && await mate.evaluate(n0 => Run.rows[2].bag.length === n0 + 1, n0), '隊友選牌 → 房主和隊友那邊隊友的備用區都多一張');
+// 隊友點一下備用的招式：走房主那條，兩邊都裝到左鍵排最後面（測完放回去）
+{ if (!await mate.evaluate(() => RoomUI.on)) { await mate.keyboard.press('Tab'); await wait(400); }
+  const q = await mate.evaluate(() => { const c = Run.rows[2].bag.find(x => !isBoost(x)), r = c && document.querySelector(`#panel .bbag .bc[data-bu="${c.u}"]`).getBoundingClientRect(); return c && { u: c.u, x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  if (q) { await mate.mouse.click(q.x, q.y); await wait(500); }
+  const end = pg => pg.evaluate(() => Run.rows[2].left.filter(c => !isBoost(c)).pop().u); check(!!q && await end(host) === q.u && await end(mate) === q.u, '隊友點一下備用的招式 → 房主和隊友那邊都裝到左鍵排最後面', JSON.stringify(q));
+  if (q) await host.evaluate(u => { rowOp(2, 'place', { u, z: 'bag' }); Run.changed(); }, q.u); await wait(300); }
 if (await mate.evaluate(() => RoomUI.on)) await mate.keyboard.press('Escape');
 
 // 加格台：隊友在自己的面板加一格，房主那邊跟著變
