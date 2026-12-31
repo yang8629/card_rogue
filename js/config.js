@@ -47,7 +47,7 @@ const CFG = {
   AI: { lead: 0.4, same: 3, ring: 40, ringT: 4, hop: { slow: 0.45, near: 120, odds: 0.5, dist: 60, t: 0.25 } },
   ACID: { every: 0.5 },   // 地上的酸每幾秒痛一次
   FIRM: { keep: 3, kb: 0.25, min: 0.2, show: 100 },
-  REVIVE: { r: 70, time: 2.2, hp: 0.4, inv: 2.5 },
+  REVIVE: { r: 70, time: 2.2, hp: 0.4, inv: 1.5 },
   HP_N: [1, 2, 4, 6],                // 精英的血照全隊人數乘幾倍（1～4 人；王的在 BOSSES 的 hp）。三、四人會互相救，跳得比較多
   ELITE_WAIT: [1, 1.15, 1.3, 1.4],   // 精英出招之間等的時間（enemies.js WAIT_KEYS）照全隊人數除以幾；預兆多久不變，才躲得掉
   HP_MOB: [1, 1.5, 2.4, 3.5],        // 小怪的血照全隊人數乘幾倍：隻數（WAVES.count）已經照人數變多，兩個會乘在一起，所以比精英低
