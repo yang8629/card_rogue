@@ -73,18 +73,35 @@ const MateFx = {
     c.fillStyle = '#300'; c.fillRect(ex - 18, ey + 8, 36, 4); c.fillStyle = '#6bff8f'; c.fillRect(ex - 18, ey + 8, 36 * p.hp / p.maxhp, 4); c.globalAlpha = 1;
   },
 };
-// ---------- 房主不見了：先上面一條小字等他，10 秒後（或他關掉）跳框。畫面停在最後一格、變暗，隊友只能回選單 ----------
+// ---------- 房主不見了：先上面一條小字等他，10 秒後（或他關掉）跳框。畫面停在最後一格、變暗 ----------
 //   sync 每幀叫（main.js）：看 Net.away()；等太久跳的框，房主又有聲音就收掉。結算畫面不跳框，「等房主」那行改字
+//   房主自己關的（Net.bye）：只能回選單。其他（自己網路斷、房主沒聲音）：「重新連線」用同一個房號、位子碼接回來（Net.join）；st：'' 剛斷、try 正在連、fail 連不上
 const HostGone = {
-  on: false,
+  on: false, st: '', code: '', slot: 0, t0: 0,
   sync() {
+    if (this.on && this.st) {   // 重新連線：接回來由 Net.onBack／onHut 收框；角色還是我的（Net.leave 會改成 1）
+      if (!Net.joined) Net.mySlot = this.slot; else if (performance.now() - Net.joined > 800) { this.hide(); RoomUI.close(); UI.menu('已加入，等房主回小屋'); }   // 那局結束了、房主還在看結算
+      if (this.on) { const N = CFG.NET; this.cut(this.st, N.joinWait * 2 + N.retry - (performance.now() - this.t0) / 1000); Input.clear(); } return;
+    }
     const k = Net.away(), play = App.screen === 'fight'; this.wait(play && k ? Net.quiet : 0);
     if (play && k === 2) this.show(); else if (this.on && !k) this.hide();
     if (this.on) Input.clear();   // 框開著：按鍵不要留到後面的面板
-    if (App.screen === 'result') { const e = $('resWait'), q = e.dataset.t || (e.dataset.t = e.textContent), s = k === 2 ? '房主離開了' : q; if (e.textContent !== s) e.textContent = s; }
+    if (App.screen === 'result') { const e = $('resWait'), q = e.dataset.t || (e.dataset.t = e.textContent), s = k === 2 ? (Net.bye ? '房主離開了' : '連線斷了') : q; if (e.textContent !== s) e.textContent = s; }
   },
-  hide() { this.on = false; $('hostGone').classList.remove('on'); },
+  hide() { this.on = false; this.st = ''; $('hostGone').classList.remove('on'); },
   wait(sec) { const e = $('hostWait'), s = this.on || !(sec > CFG.NET.silent) ? '' : `房主沒有回應… ${Math.max(0, Math.ceil(CFG.NET.gone - sec))}`; if (e.textContent !== s) { e.textContent = s; e.style.display = s ? '' : 'none'; } },
-  show() { if (this.on) return; this.on = true; this.wait(0); GameMenu.close(); Input.clear(); Input.keys = {}; Input.lmb = false; const e = $('hostGone'); e.innerHTML = '<div class="set-box"><h2>房主離開了</h2><p class="dim">這局沒辦法繼續</p><button class="btn main">回選單</button></div>'; e.querySelector('button').onclick = () => this.back(); e.classList.add('on'); },
+  show() {
+    if (this.on) return; this.st = ''; this.code = Net.code; this.slot = Net.mySlot; if (!Net.bye) return this.cut('cut', 0, () => this.join());
+    this.on = true; this.wait(0); GameMenu.close(); Input.clear(); Input.keys = {}; Input.lmb = false; const e = $('hostGone'); e.innerHTML = '<div class="set-box"><h2>房主離開了</h2><p class="dim">這局沒辦法繼續</p><button class="btn main">回選單</button></div>'; e.querySelector('button').onclick = () => this.back(); e.classList.add('on');
+  },
+  join() { if (!this.on || this.st === 'try') return; this.st = 'try'; this.t0 = performance.now(); Net.join(this.code); },
+  fail() { if (this.on && this.st === 'try') this.st = 'fail'; },
   back() { this.hide(); RoomUI.close(); Net.leave(); UI.menu(); },
+  // 連線斷了（自己網路斷、房主沒聲音 10 秒）：st＝'cut' 剛斷、'try' 正在連（left 還剩幾秒）、'fail' 連不上。每幀叫也可以，字有變才改
+  cut(st, left = 0, retry = null) {
+    const e = $('hostGone');
+    if (!this.on || !e.querySelector('.cut')) { this.on = true; this.wait(0); GameMenu.close(); Input.clear(); Input.keys = {}; Input.lmb = false; e.innerHTML = '<div class="set-box cut"><h2>連線斷了</h2><p class="dim"></p><div class="row"><button class="btn ghost">回選單</button><button class="btn main"></button></div></div>'; e.querySelector('.ghost').onclick = () => this.back(); e.classList.add('on'); }
+    const m = e.querySelector('.main'), p = e.querySelector('p'), t = st === 'try' ? `正在找房主… ${Math.max(0, Math.ceil(left))}` : st === 'fail' ? '連不上，再試一次' : '連上就能接著打', b = st === 'try' ? '連線中' : '重新連線';
+    if (p.textContent !== t) p.textContent = t; if (m.textContent !== b) m.textContent = b; p.classList.toggle('bad', st === 'fail'); m.classList.toggle('dis', st === 'try'); m.disabled = st === 'try'; if (retry) m.onclick = retry;
+  },
 };

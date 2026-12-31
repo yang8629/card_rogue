@@ -68,7 +68,11 @@ await host.evaluate(() => { const r = Run.rooms.find(x => x.kind === 'shop') || 
 await A.evaluate(() => { const S = Run.shops[playerBySlot(2).room], c = roomMid(myRoom()); Object.assign(playerBySlot(2), { x: c.x, y: c.y + 60 }); setTimeout(() => runOpMine(S), 300); function runOpMine(S) { RoomUI.open('shop'); const b = document.querySelector('#panel [data-ware]'); if (b) b.click(); } }); await wait(900);
 check(await till(() => host.evaluate(() => Run.gold[2] === 40 && Run.potions[2] === 1), 3), '回來後買得了東西 ' + await host.evaluate(() => [Run.gold[2], Run.potions[2]].join())); await same('買完');
 
-// 7. 這局結束回小屋：位子碼作廢，照一般加入
+// 7. 自己的網路斷了（底下的連線直接斷，沒有說再見）：跳「連線斷了」，按「重新連線」接回原本的角色
+{ const me0 = JSON.parse(await see(host))[0].find(p => p[0] === 2).join(); await A.evaluate(() => { RoomUI.close(); Net.conn.peerConnection.close(); }); const box = () => A.evaluate(() => (HostGone.on ? document.getElementById('hostGone').innerText.replace(/\s+/g, ' ') : '')); check(await till(async () => /連線斷了.*回選單.*重新連線/.test(await box()), 14), '自己斷網：' + await box()); await A.screenshot({ path: path.join(OUT, 'back_連線斷了.png') });
+  await A.click('#hostGone button.main'); await wait(60); await A.screenshot({ path: path.join(OUT, 'back_連線中.png') }); check(await till(async () => (await inGame(A)) && !(await A.evaluate(() => HostGone.on))), '按「重新連線」：接回那一局，框收掉'); await same('重新連線'); const me1 = JSON.parse(await see(host))[0].find(p => p[0] === 2).join(); check(me0 === me1 && await A.evaluate(() => Net.mySlot === 2), '還是原本的角色 ' + me1); const t = await A.evaluate(() => W.t); await wait(500); check(await A.evaluate(t => W.t > t, t), '接回來以後世界繼續走'); }
+
+// 8. 這局結束回小屋：位子碼作廢，照一般加入
 await A.reload(); await till(() => gone(2), 15); await host.evaluate(() => { RoomUI.close(); report(playerBySlot(1), { k: 'quit' }); }); await wait(2500); await host.click('#again'); await wait(600); check(await host.evaluate(() => !!Run.hut && Object.keys(Net.seats).length === 0), '回小屋：位子碼作廢'); await A.click('#title'); await wait(150); await A.click('#joinBtn'); check(await till(() => A.evaluate(() => !!Run.hut)) && await till(() => host.evaluate(() => W.players.length === 3)), '回小屋以後照一般加入，三個人');
 
 check(!errors.length, errors.length ? '頁面錯誤：' + errors.slice(0, 5).join('\n') : '沒有頁面錯誤');

@@ -8,8 +8,8 @@ const Net = {
   role: null,        // null = 單人；'host'；'client'
   peer: null, conn: null, peers: [],   // 房主：peers = [{ conn, slot }]
   seats: {},   // 房主：這局每個隊友的位子碼（開局時發，隊友存著；斷線、重整後帶著它才接得回原本的角色）
-  code: '', mySlot: 1, acc: 0, fxBuf: [], quiet: 0, gone: false,   // quiet：隊友多久沒收到房主的東西（秒）
-  onLobby: null, onRun: null, onStart: null, onHut: null, onBack: null, onClose: null, onStatus: null,
+  code: '', mySlot: 1, acc: 0, fxBuf: [], quiet: 0, gone: false, bye: false, joined: 0,   // quiet：隊友多久沒收到房主的東西（秒）；bye：房主自己關的；joined：照一般加入、等房主帶進小屋（什麼時候加入的）
+  onLobby: null, onRun: null, onStart: null, onHut: null, onBack: null, onClose: null, onFail: null, onStatus: null,
 
   active() { return !!this.role; },
   isClient() { return this.role === 'client'; },
@@ -60,7 +60,7 @@ const Net = {
       if (this.peer !== peer || (this.conn && this.conn.open)) return;   // 已經離開、換一間，或早就連上了
       clearTimeout(t); this.leave();
       if (!again) { this.status('連不上，再試一次…'); this.role = 'client'; const mark = this.peer = {}; setTimeout(() => { if (this.peer === mark) this.join(c0, 1); }, CFG.NET.retry * 1000); }
-      else this.status(none ? `找不到房間 ${c0}，請朋友看一下房號` : '連不上，再試一次');
+      else this.status(none ? `找不到房間 ${c0}，請朋友看一下房號` : '連不上，再試一次'), this.onFail && this.onFail();
     };
     t = setTimeout(fail, CFG.NET.joinWait * 1000);
     peer.on('error', err => fail(err.type === 'peer-unavailable'));
@@ -83,7 +83,7 @@ const Net = {
     for (const c of all) try { c.send({ t: 'bye' }); } catch (e) {}
     const shut = () => { for (const c of [conn, ...peers.map(q => q.conn)]) try { if (c) c.close(); } catch (e) {} try { if (peer && peer.destroy) peer.destroy(); } catch (e) {} };
     if (all.length) setTimeout(shut, 300); else shut();
-    Object.assign(this, { role: null, peer: null, conn: null, peers: [], code: '', mySlot: 1, seats: {}, fxBuf: [], quiet: 0, gone: false });
+    Object.assign(this, { role: null, peer: null, conn: null, peers: [], code: '', mySlot: 1, seats: {}, fxBuf: [], quiet: 0, gone: false, bye: false, joined: 0 });
   },
 
   status(s) { if (this.onStatus) this.onStatus(s); },
@@ -127,14 +127,14 @@ const Net = {
   onClientMsg(m) {
     if (!m || typeof m !== 'object') return;
     this.quiet = 0;
-    if (m.t === 'bye') { if (W.mode !== 'idle') this.gone = true; else { this.leave(); if (this.onClose) this.onClose('房主離開了'); } return; }
-    if (m.t === 'welcome') { this.mySlot = m.slot; Lobby.sendMine(); this.status('已加入，等房主回小屋'); }
+    if (m.t === 'bye') { if (W.mode !== 'idle') this.gone = this.bye = true; else { this.leave(); if (this.onClose) this.onClose('房主離開了'); } return; }
+    if (m.t === 'welcome') { this.mySlot = m.slot; this.joined = performance.now(); Lobby.sendMine(); this.status('已加入，等房主回小屋'); }
     else if (m.t === 'full') { this.leave(); if (this.onClose) this.onClose(m.why); }
     else if (m.t === 'lobby') { Lobby.list = m.list; if (this.onLobby) this.onLobby(); }
     else if (m.t === 'back') { this.mySlot = m.slot; Lobby.sendMine(); this.status(''); if (this.onBack) this.onBack(m); }   // 接回原本的角色
     else if (m.t === 'start') { Seat.take(this.code, m.key); if (this.onStart) this.onStart(m.roster); }
     else if (m.t === 'hut') { this.status(''); if (this.onHut) this.onHut(m.roster, m.look, m.late); }
-    else if (m.t === 's') applySnap(m);
+    else if (m.t === 's') { if (App.screen !== 'menu') applySnap(m); }   // 在選單等房主回小屋：上一局的不套
     else if (m.t === 'run') { Run.unpack(m.f); if (this.onRun) this.onRun(); }
   },
 

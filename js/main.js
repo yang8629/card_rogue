@@ -65,7 +65,7 @@ function pump(now, draw) {
   App.last = now;
   if (App.screen === 'fight' || App.screen === 'result') {
     if (App.screen === 'fight' && !RoomUI.on && Input.take('escQ')) GameMenu.open();
-    HostGone.sync(); HutUI.sync(); if (App.screen === 'fight') Save.sync(Net.mySlot);   // 地窖的任務：做到馬上存
+    HostGone.sync(); HutUI.sync(); if (App.screen === 'fight' && !HostGone.on) Save.sync(Net.mySlot);   // 地窖的任務：做到馬上存
     RoomUI.sync();
     CellarRooms.sync();
     const paused = GameMenu.paused() || (RoomUI.on && !!Run.train);   // 訓練場開著面板也停

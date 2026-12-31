@@ -263,9 +263,10 @@ const UI = {
     Net.onStatus = s => { $('netStatus').textContent = s; if (App.screen === 'menu') $('menuMsg').textContent = s; HutUI.bar(); };
     Net.onLobby = () => App.onLobby();
     Net.onStart = roster => App.startFight(roster);
-    Net.onBack = m => App.onBack(m);
-    Net.onHut = (roster, look, late) => App.onHut(roster, look, late);
-    Net.onClose = why => this.menu(why);
+    Net.onBack = m => { HostGone.hide(); RoomUI.close(); App.onBack(m); };
+    Net.onHut = (roster, look, late) => { HostGone.hide(); App.onHut(roster, look, late); };
+    Net.onClose = why => { if (HostGone.on) { HostGone.hide(); RoomUI.close(); } this.menu(why); };
+    Net.onFail = () => HostGone.fail();
     // 卡片的完整說明：滑鼠移上去才出現（大卡、面板下面的牌組本來就寫在卡上）；固定在那張牌正上方，不蓋住旁邊的牌（上面放不下就放下面）
     const tip = $('tip');
     addEventListener('mouseover', e => {
