@@ -24,7 +24,7 @@ const RELICS = {
   loop: { name: '頭尾相連', col: '#d8a040', lock: 1, text: () => '這輪最後一串和下一輪第一串同色，就接成一串' },
   both: { name: '左右開弓', col: '#4fa3ff', lock: 1, text: () => '按右鍵時，左鍵的下一張一起打出來' },
   bones: { name: '雙生骨', col: '#d8d0c0', lock: 1, text: () => '同一招重複放，也算這串的張數' },
-  joint: { name: '合葬', col: '#8fb8d8', team: 1, lock: 1, text: () => `隊友放完收尾 ${CFG.FINISH.mate} 秒內，你的收尾多帶他那色的動作` },
+  joint: { name: '合葬', col: '#8fb8d8', team: 1, lock: 1, text: () => `收尾多做隊友剛放的那色動作（${CFG.FINISH.mate} 秒內，顏色不同才有；他放藍、你放紅＝先衝過去再砸）` },
   seal: { name: '封棺', col: '#b08a5c', king: 1, lock: 1, text: () => `收尾先存著，按右鍵一次全放；存滿 ${CFG.FINISH.seal.max} 個再收尾，最舊的先放出來`, cost: () => '沒存滿不會自己放；換房間、倒地就沒了' },
   thick: { name: '厚葬', col: '#9a9ea8', king: 1, not: 'light', lock: 1, text: () => `${CFG.FINISH.thick.min} 種招以上的收尾放兩次，第二次 ${CFG.FINISH.thick.part * 100}% 傷害`, cost: () => `2、${CFG.FINISH.thick.min - 1} 種招的串不收尾` },
   light: { name: '輕裝', col: '#8fd8ff', king: 1, not: 'thick', lock: 1, text: () => '打完一輪不用停', cost: () => `左鍵最多排 ${CFG.FINISH.light} 招`,

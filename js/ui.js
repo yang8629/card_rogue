@@ -151,7 +151,7 @@ const GameMenu = {
     this.on = true; Input.clear(); Input.keys = {}; Input.lmb = false;
     $('pause').innerHTML = `<div class="set-box"><h2>${Net.active() ? '選單' : '暫停'}</h2>${Net.active() ? '<p class="dim">多人時遊戲不會停</p>' : ''}
       <button class="btn main" data-go="resume"><span class="key">Esc</span> 繼續</button><button class="btn" data-go="codex">圖鑑</button><button class="btn" data-go="settings">設定</button>
-      <hr class="sep">${Run.hut ? `<button class="btn quit" data-go="menu">${Net.role === 'host' ? '關掉房間' : '回選模式'}</button>` : Run.train ? '<button class="btn quit" data-go="hut">回小屋</button>' : Net.isClient() ? '<p class="dim">只有房主能結束這局</p>' : `<button class="btn quit" data-go="quit">結束這局${Net.active() ? '（全隊）' : ''}</button>`}</div>`;
+      <hr class="sep">${Run.hut ? `<button class="btn quit" data-go="menu">${Net.role === 'host' ? '關掉房間' : '回選模式'}</button>` : Run.train ? '<button class="btn quit" data-go="hut">回小屋</button>' : Net.isClient() ? '<button class="btn quit" data-go="menu">離開這局</button><p class="dim">只有你離開，其他人繼續打</p>' : `<button class="btn quit" data-go="quit">結束這局${Net.active() ? '（全隊）' : ''}</button>`}</div>`;
     $('pause').classList.add('on');
   },
   close() { this.on = false; $('pause').classList.remove('on'); },
@@ -218,7 +218,7 @@ const UI = {
     // 每個人一塊：傷害、幫隊友多打、被打、倒地、上的狀態、最後的牌組（牌圖）
     $('resTable').innerHTML = W.players.map(p => {
       const s = W.stats[p.slot] || { dmg: 0, assist: 0, poison: 0, taken: 0, downs: 0, status: {} }, t = s.status || {};
-      const tags = [['易傷', t.vuln, STATUS_C.vuln], ['虛弱', t.weak, STATUS_C.weak], ['毒', t.poison, STATUS_C.poison], ['冰', t.chill, STATUS_C.chill], ['電', t.shock, STATUS_C.shock]].filter(x => x[1]).map(([n, v, c]) => `<span style="color:${c}">${n}×${v}</span>`).join(' ');
+      const tags = [['易傷', t.vuln, STATUS_C.vuln], ['虛弱', t.weak, STATUS_C.weak], ['毒', t.poison, STATUS_C.poison], ['冰', t.chill, STATUS_C.chill], ['電', t.shock, STATUS_C.shock], ['暈', t.stun, TRAITS.stun.col]].filter(x => x[1]).map(([n, v, c]) => `<span style="color:${c}">${n}×${v}</span>`).join(' ');
       const D = deckOf(p.slot);
       return `<div class="rp" style="--mc:${p.color}"><div class="nm">${esc(p.name)}${p.name.startsWith(CHARS[p.char].name) ? '' : `<small>${CHARS[p.char].name}</small>`}</div>
         <div class="big">${Math.round(s.dmg)}<small>傷害</small></div>

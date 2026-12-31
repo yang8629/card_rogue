@@ -22,33 +22,41 @@ const Net = {
     this.status('開房中…');
     const peer = this.peer = new Peer(CFG.NET.prefix + this.code);
     peer.on('open', () => this.status('把房號給朋友'));
-    peer.on('error', err => { if (err.type === 'unavailable-id') return this.host(); this.status('連線錯誤：' + err.type); });
+    peer.on('error', err => { if (err.type === 'unavailable-id') return this.host(); this.status('連不上網路，朋友可能加不進來'); });
     peer.on('connection', conn => {
       conn.on('open', () => {
         const used = [1, ...this.peers.map(q => q.slot)];
         let slot = 2; while (used.includes(slot)) slot++;
-        if (slot > CFG.MAX_PLAYERS || (App.screen === 'fight' && !Run.hut)) { conn.send({ t: 'full', why: slot > CFG.MAX_PLAYERS ? '房間滿了' : '戰鬥進行中，等這場打完再加入' }); setTimeout(() => conn.close(), 300); return; }
+        if (slot > CFG.MAX_PLAYERS || (App.screen === 'fight' && !Run.hut)) { conn.send({ t: 'full', why: slot > CFG.MAX_PLAYERS ? '房間滿了' : '這局已經開始，等他們回小屋再加入' }); setTimeout(() => conn.close(), 300); return; }
         const q = { conn, slot };
         this.peers.push(q);
         conn.send({ t: 'welcome', slot });
-        conn.on('data', m => this.onHostMsg(q, m));
+        conn.on('data', m => { if (this.peers.includes(q)) this.onHostMsg(q, m); });
         conn.on('close', () => this.dropPeer(q));
         conn.on('error', () => this.dropPeer(q));
       });
     });
   },
 
-  join(code) {
+  // 加入失敗：自動再試一次（again），還是不行才寫；跟房號有沒有關只有「伺服器說沒這個號碼」才知道
+  join(code, again = 0) {
     this.leave();
     this.role = 'client'; this.code = code.toUpperCase().trim();
-    this.status('連線中…');
-    const peer = this.peer = new Peer();
-    peer.on('error', err => this.status('連線錯誤：' + err.type));
+    this.status(again ? '連不上，再試一次…' : '連線中…');
+    const peer = this.peer = new Peer(), c0 = this.code; let t = 0;
+    const fail = none => {
+      if (this.peer !== peer || (this.conn && this.conn.open)) return;   // 已經離開、換一間，或早就連上了
+      clearTimeout(t); this.leave();
+      if (!again) { this.status('連不上，再試一次…'); this.role = 'client'; const mark = this.peer = {}; setTimeout(() => { if (this.peer === mark) this.join(c0, 1); }, CFG.NET.retry * 1000); }
+      else this.status(none ? `找不到房間 ${c0}，請朋友看一下房號` : '連不上，再試一次');
+    };
+    t = setTimeout(fail, CFG.NET.joinWait * 1000);
+    peer.on('error', err => fail(err.type === 'peer-unavailable'));
     peer.on('open', () => {
+      if (this.peer !== peer) return;
       const conn = this.conn = peer.connect(CFG.NET.prefix + this.code, { reliable: true });
-      const t = setTimeout(() => { if (!conn.open) this.status('找不到房間（房號對嗎？）'); }, 8000);
-      conn.on('open', () => { clearTimeout(t); this.status('已加入房間 ' + this.code); });
-      conn.on('data', m => this.onClientMsg(m));
+      conn.on('open', () => { if (this.conn !== conn) return; clearTimeout(t); this.status('已加入房間 ' + this.code); });
+      conn.on('data', m => { if (this.conn === conn) this.onClientMsg(m); });
       conn.on('close', () => {
         if (this.conn !== conn) return;   // 自己離開的
         if (W.mode !== 'idle') { this.gone = true; return; }   // 玩到一半：留在原地寫「房主離開了」，自己按回選單
@@ -57,10 +65,12 @@ const Net = {
     });
   },
 
+  // 離開、關掉房間：先跟對方說一聲（bye），等它送出去再關線——直接關的話對方要等很久才知道
   leave() {
-    try { if (this.conn) this.conn.close(); } catch (e) {}
-    for (const q of this.peers) try { q.conn.close(); } catch (e) {}
-    try { if (this.peer) this.peer.destroy(); } catch (e) {}
+    const { conn, peers, peer } = this, all = [conn, ...peers.map(q => q.conn)].filter(c => c && c.open);
+    for (const c of all) try { c.send({ t: 'bye' }); } catch (e) {}
+    const shut = () => { for (const c of [conn, ...peers.map(q => q.conn)]) try { if (c) c.close(); } catch (e) {} try { if (peer && peer.destroy) peer.destroy(); } catch (e) {} };
+    if (all.length) setTimeout(shut, 300); else shut();
     Object.assign(this, { role: null, peer: null, conn: null, peers: [], code: '', mySlot: 1, fxBuf: [], quiet: 0, gone: false });
   },
 
@@ -68,18 +78,19 @@ const Net = {
   send(m) { try { if (this.conn && this.conn.open) this.conn.send(m); } catch (e) {} },
   broadcast(m) { for (const q of this.peers) try { if (q.conn.open) q.conn.send(m); } catch (e) {} },
 
-  dropPeer(q) {
+  dropPeer(q, bye) {
     if (!this.peers.includes(q)) return;
     this.peers = this.peers.filter(x => x !== q);
     Lobby.remove(q.slot);
     const p = playerBySlot(q.slot);
-    if (p && W.mode === 'fight') { p.gone = true; emitFx({ k: 'left', s: q.slot }); }
+    if (p && W.mode === 'fight') { p.gone = true; emitFx({ k: 'left', s: q.slot, bye: bye ? 1 : 0 }); }
     this.broadcastLobby();
   },
 
   // ---------- 房主收到 ----------
   onHostMsg(q, m) {
     if (!m || typeof m !== 'object') return;
+    if (m.t === 'bye') return this.dropPeer(q, 1);   // 隊友自己離開
     if (m.t === 'load') { Lobby.set(q.slot, m.name, m.char, m.meta); this.broadcastLobby(); return; }
     if (m.t === 'rop') { runOp(q.slot, m.op); return; }   // 隊友整理牌組、用房間的東西
     const p = playerBySlot(q.slot);
@@ -102,6 +113,7 @@ const Net = {
   onClientMsg(m) {
     if (!m || typeof m !== 'object') return;
     this.quiet = 0;
+    if (m.t === 'bye') { if (W.mode !== 'idle') this.gone = true; else { this.leave(); if (this.onClose) this.onClose('房主離開了'); } return; }
     if (m.t === 'welcome') { this.mySlot = m.slot; Lobby.sendMine(); this.status('已加入，等房主回小屋'); }
     else if (m.t === 'full') { this.leave(); if (this.onClose) this.onClose(m.why); }
     else if (m.t === 'lobby') { Lobby.list = m.list; if (this.onLobby) this.onLobby(); }

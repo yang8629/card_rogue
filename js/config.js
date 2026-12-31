@@ -14,7 +14,7 @@ const CFG = {
   TRAIN: { cap: 99, melee: { every: 2, wind: 0.6, r: 70, arc: 1.8, dmg: 10 }, shot: { every: 2.5, wind: 0.5, speed: 260, dmg: 8 }, hitT: 0.18, lock: 0.7, sets: { one: [[0, 0]], three: [[-90, 0], [0, 0], [90, 0]], five: [[0, 0], [-55, -20], [55, -20], [-32, 45], [32, 45]] }, walkR: 90, walkT: 8 },
   PILLARS: [[380, 300], [1220, 300], [380, 700], [1220, 700]],   // 王房大柱的位置 [x, y]（房間座標）：擋人、擋子彈
   SMASH: { bossRec: 1 },   // 王的衝撞撞碎障礙物：收招段多幾秒（破綻）
-  NET: { rate: 1 / 30, prefix: 'bossdump-proto-v3-', codeChars: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', codeLen: 4, silent: 3, gone: 10 },   // 隊友幾秒收不到房主的東西：silent 寫「房主沒有回應」、gone 寫「房主離開了」
+  NET: { rate: 1 / 30, prefix: 'bossdump-proto-v3-', codeChars: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', codeLen: 4, silent: 3, gone: 10, joinWait: 8, retry: 1 },   // 隊友幾秒收不到房主的東西：silent 寫「房主沒有回應」、gone 寫「房主離開了」；joinWait 加入等幾秒算失敗、retry 隔幾秒自動再試一次
   MAX_PLAYERS: 4,
   // 模擬固定每步 step 秒（每台電腦畫面快慢不同，算出來要一樣）；一幀最多補 maxLag 秒；
   //   分頁在背景時瀏覽器會停掉 requestAnimationFrame，改成每 bgEvery 秒推一次（跟送快照一樣快）、最多補 bgLag 秒（房主切走，隊友的世界不能停）
@@ -47,7 +47,7 @@ const CFG = {
   AI: { lead: 0.4, same: 3, ring: 40, ringT: 4, hop: { slow: 0.45, near: 120, odds: 0.5, dist: 60, t: 0.25 } },
   ACID: { every: 0.5 },   // 地上的酸每幾秒痛一次
   FIRM: { keep: 3, kb: 0.25, min: 0.2, show: 100 },
-  REVIVE: { r: 70, time: 2.2, hp: 0.4, inv: 1.5 },
+  REVIVE: { r: 70, time: 2.2, hp: 0.4, inv: 2.5 },
   HP_N: [1, 2, 4, 6],                // 精英的血照全隊人數乘幾倍（1～4 人；王的在 BOSSES 的 hp）。三、四人會互相救，跳得比較多
   ELITE_WAIT: [1, 1.15, 1.3, 1.4],   // 精英出招之間等的時間（enemies.js WAIT_KEYS）照全隊人數除以幾；預兆多久不變，才躲得掉
   HP_MOB: [1, 1.5, 2.4, 3.5],        // 小怪的血照全隊人數乘幾倍：隻數（WAVES.count）已經照人數變多，兩個會乘在一起，所以比精英低
@@ -114,7 +114,7 @@ const CFG = {
   // 地圖（floor.js）：每層有哪些房間各幾間（另外有起點、王房、一間密室）；depthPer：每下一層，蟲的強度算深幾間
   FLOOR: { rooms: { fight: 4, elite: 1, chest: 1, cell: 1, rest: 1, shop: 1 }, depthPer: 5, eliteMin: [5, 1, 1] },   // rooms：每種房幾間（那一層要不一樣寫在 FLOORS 的 rooms）；eliteMin：每層的精英房離起點至少幾間（隔壁＝1）
   FLOORS: [{ boss: ['mother', 'queen'], elites: ['lich', 'butcher'] }, { boss: ['worm', 'golem'], elites: ['brood', 'horn', 'spike'] }, { boss: ['king'], elites: ['general', 'casket'], rooms: { fight: 3 } }],
-  // 一局：offer 拿招式幾選一、relicOffer 遺物幾選一（密室；bossRelicOffer 王）；gold 打完房間每人拿多少金幣；price 商店全隊貨架的價錢；shopPotions／shopRelics 全隊貨架幾樣；
+  // 一局：offer 拿招式幾選一、relicOffer 遺物幾選一（密室；bossRelicOffer 王）；gold 打完房間每人拿多少金幣；price 商店全隊貨架的價錢；shopPotions／shopRelics 全隊貨架幾樣（紅水瓶人多就跟人數一樣多）；
   //   secret 密室抽哪種獎勵的機率；
   //   restHeal 休息回幾成血；floorHeal 往下一層時每人回幾成血（倒地的也站起來）；clearRevive 清完房間倒地的人站起來時的血；doorWait 精英／王房把全隊拉進來、往下一層的倒數；soloWait 一個人玩跳洞的倒數；clearWait 最後一隻死掉後多久算清完；endWait 整局結束多久跳結算；intro 進戰鬥房幾秒後出怪；
   //   hall 門外走道多長（一層是連起來的地圖）；door 門的寬度；objR 離房間中間的東西多近能按 E；crackR 離裂牆多近揮刀能打開

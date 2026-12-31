@@ -24,7 +24,7 @@ const HutUI = {
   info: {
     gate() {
       const H = Run.hut, n = W.players.filter(p => !p.gone).length;
-      return { name: '往下走', lines: [n > 1 ? `全隊站到門口就出發：${hutReady().length}／${n} 人` : H.grade ? '' : '站到門口就出發', ...(H.grade ? gradeLines(H.grade).map((t, i) => (i ? t : `難度 ${H.grade}：${t}`)) : [''])] };
+      return { name: '出發', lines: [n > 1 ? `全隊站到門口就出發：${hutReady().length}／${n} 人` : H.grade ? '' : '站到門口就出發', ...(H.grade ? gradeLines(H.grade).map((t, i) => (i ? t : `難度 ${H.grade}：${t}`)) : [''])] };
     },
     lever() {
       const H = Run.hut; if (!H.top) return { name: '拉桿', lines: ['通關一次才拉得動'] };

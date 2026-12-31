@@ -269,7 +269,7 @@ const Fx = {
       case 'uring': this.ring(ev.x, ev.y, 10, ev.r, 0.4, ev.c, 4); break;
       case 'bossdie': this.burst(ev.x, ev.y, 120, '#ff5ad1', 600, 1.4, 9); this.ring(ev.x, ev.y, 20, 400, 1, '#ffd84d', 12); this.shake = 20; this.endT = Math.max(this.endT, 1.4); if (ev.mid) { this.banner(`打倒${BOSSES[ev.kind].name}！`, '中間的洞通往下一層', null, 2.4, true); this.endT = Math.max(this.endT, 2.4); } break;
       case 'buff': { const p = pl(ev.s); this.ring(ev.x, ev.y, 10, ev.r, 0.4, '#ff8a8a', 4); } break;
-      case 'left': { const p = pl(ev.s); this.banner((p ? p.name : '') + ' 斷線了', '', null, 2); } break;
+      case 'left': { const p = pl(ev.s); this.banner((p ? p.name : '') + (ev.bye ? ' 離開了' : ' 斷線了'), '', null, 2); } break;
     }
   },
   update(dt) {

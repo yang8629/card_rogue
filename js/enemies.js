@@ -49,7 +49,7 @@ const ENEMY_COST = { mite: 1, spitter: 2.5, charger: 3, shield: 3.5, bomber: 1.5
 // 怪一組一組出來、互相掩護：每層只抽自己的幾組。同一組從同一個地方出來；split 的分兩邊夾
 const ENEMY_PACKS = [
   {
-    wall: { name: '盾牆', list: [['shield', 1], ['spitter', 2]] },
+    wall: { name: '盾牆', late: 1, list: [['shield', 1], ['spitter', 2]] },
     pincer: { name: '包夾', split: 1, list: [['leaper', 2], ['bomber', 2]] },
     swarm: { name: '蟲群', list: [['charger', 1], ['mite', 4]] },
     chase: { name: '追兵', list: [['charger', 1], ['leaper', 1], ['mite', 2]] },
@@ -72,7 +72,8 @@ const packCost = P => P.list.reduce((s, [k, n]) => s + ENEMY_COST[k] * n, 0);
 // 一間戰鬥房的蟲：kind 房間種類（floor.js 的 ROOM_KINDS）、depth 深度（離起點幾間＋每層 CFG.FLOOR.depthPer）→ { packs 照順序出的組, list [[種類, 隻數]] }
 //   剩的點數夠一組的一半就再放一組，至少一組
 //   bag：這一層的袋子，每間接著抽，全部出過才重複（同一間裡也不重複，除非每組都有了）
-function roomEnemies(kind, depth, floor = 0, bag = []) {
+//   first：離起點 1 間的不出標 late 的組（盾牆：人多時一次五面盾，剛開局打不動）
+function roomEnemies(kind, depth, floor = 0, bag = [], first = false) {
   if (ROOM_KINDS[kind].solo) {   // 級數 1：多一組這層的小怪；級數 5：兩隻不同的精英（那組小怪不出）
     const E = shuffle(CFG.FLOORS[floor].elites.slice()), two = gradeAt(5);
     return { packs: null, list: E.slice(0, two ? 2 : 1).map(t => [t, 1]), extra: gradeAt(1) && !two ? pick(Object.keys(ENEMY_PACKS[floor])) : null };
@@ -81,7 +82,7 @@ function roomEnemies(kind, depth, floor = 0, bag = []) {
   let pts = (WV.budget + WV.budgetPer * depth) * (ROOM_KINDS[kind].budget || 1);
   const F = ENEMY_PACKS[floor], packs = [], list = {};
   for (;;) {
-    const all = Object.keys(F), dup = k => packs.includes(k) && !all.every(q => packs.includes(q)); if (!bag.some(k => !dup(k))) bag.unshift(...shuffle(all));
+    const all = Object.keys(F).filter(k => !(first && F[k].late)), dup = k => !all.includes(k) || (packs.includes(k) && !all.every(q => packs.includes(q))); if (!bag.some(k => !dup(k))) bag.unshift(...shuffle(Object.keys(F)));
     const i = bag.findLastIndex(k => !dup(k)), k = bag[i], c = packCost(F[k]);
     if (packs.length && pts < c / 2) break;
     bag.splice(i, 1); packs.push(k); pts -= c;

@@ -28,7 +28,7 @@ const ROOM_KINDS = {
   table: { name: '賭桌', col: '#ffd84d', mark: '賭', shapes: ['hall'], obj: 'table', desc: '押金幣或血，指對了遺物三選一・每人一次' },
   altar: { name: '祭壇', col: '#e5484d', mark: '祭', shapes: SMALL_ROOMS, obj: 'altar', desc: '獻掉一張招式，換一張別色的・每人一次' },
   train: { name: '訓練場', col: '#c8b898', mark: '練', shapes: ['train'], desc: '打不死的假人，隨便換牌試' },
-  hut: { name: '守墓人小屋', col: '#c8b898', mark: '屋', shapes: ['hut'], desc: '走到大門往下走' },
+  hut: { name: '守墓人小屋', col: '#c8b898', mark: '屋', shapes: ['hut'], desc: '走到大門出發' },
   boss: { name: '王', col: '#e8503a', mark: '王', shapes: ['throne'], fight: 1, boss: 1, gold: 'boss', relic: 1, desc: '打倒牠往下一層・遺物三選一、強化三選一' },
 };
 const DIRS = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }, OPP = { n: 's', s: 'n', w: 'e', e: 'w' };
@@ -198,7 +198,7 @@ function makeFloor(fl) {
   // 房型：照種類抽（shapes 沒寫的從 ROOM_SHAPE_POOL 抽），隨機翻面；seed 讓每台電腦算出一樣的邊緣和通路
   for (const r of rooms) Object.assign(r, { shape: pick(ROOM_KINDS[r.kind].shapes || ROOM_SHAPE_POOL), fx: Math.random() < 0.5 ? 1 : 0, fy: Math.random() < 0.5 ? 1 : 0, seed: 1 + Math.floor(Math.random() * 2e9) });
   for (const r of rooms) r.depth = depth[r.id] + fl * CFG.FLOOR.depthPer;
-  const bag = []; for (const r of rooms.filter(r => isFight(r) && !ROOM_KINDS[r.kind].boss).sort((a, b) => a.depth - b.depth)) Object.assign(r, roomEnemies(r.kind, r.depth, fl, bag));
+  const bag = []; for (const r of rooms.filter(r => isFight(r) && !ROOM_KINDS[r.kind].boss).sort((a, b) => a.depth - b.depth)) Object.assign(r, roomEnemies(r.kind, r.depth, fl, bag, depth[r.id] === 1));
   return rooms;
 }
 
@@ -336,7 +336,7 @@ function makeShop() {
     cards[s] = cardChoices(s, B.shopMoves).map(c => ({ k: 'card', c, cost: B.price.move }));
     goods[s] = boostGoods(s, B.shopBoosts).map(c => ({ k: 'boost', c, cost: B.price.boost }));
   }
-  for (let i = 0; i < RN.shopPotions; i++) wares.push({ k: 'potion', cost: RN.price.potion });
+  for (let i = 0; i < Math.max(RN.shopPotions, W.players.filter(p => !p.gone).length); i++) wares.push({ k: 'potion', cost: RN.price.potion });
   for (const id of shuffle(RELIC_IDS.filter(id => relicFits(id))).slice(0, RN.shopRelics)) wares.push({ k: 'relic', id, cost: RN.price.relic });
   return { cards, goods, wares };
 }

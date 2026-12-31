@@ -38,7 +38,7 @@ function newPlayer(r, i, n) {
     room: 0, go: null, enterT: 0,   // 在哪間、正在往哪走（{ to, d, t }）、什麼時候進來的
   };
 }
-const newStats = () => ({ dmg: 0, assist: 0, poison: 0, taken: 0, downs: 0, heal: 0, status: { vuln: 0, weak: 0, poison: 0, chill: 0, shock: 0, str: 0 }, played: {}, crit: { room: { all: 0, crit: 0, src: {} }, boss: { all: 0, crit: 0, src: {} } } });
+const newStats = () => ({ dmg: 0, assist: 0, poison: 0, taken: 0, downs: 0, heal: 0, status: { vuln: 0, weak: 0, poison: 0, chill: 0, shock: 0, stun: 0, str: 0 }, played: {}, crit: { room: { all: 0, crit: 0, src: {} }, boss: { all: 0, crit: 0, src: {} } } });
 function worldStart(roster, train) {   // train：訓練場（train.js）或小屋（hut.js，{ hut: 1 }），不蓋一層地圖
   const n = roster.length;
   Object.assign(W, { mode: 'fight', t: 0, enemies: [], boss: null, eb: [], lobs: [], grubs: [], jobs: [], tele: [], orbs: [], stones: [], zones: [], pits: [], marks: [], acids: [], souls: [], moons: [], webs: [], echo: null, nextId: 1, result: null, hpMul: byCount(CFG.HP_N, n), mobMul: byCount(CFG.HP_MOB, n), pending: [], room: null, stepOn: false, stepT: 0 });
@@ -129,7 +129,7 @@ function hitEnemy(e, base, slot, mods = {}) {
     if (!boss && e.chill >= C.max && !braced(e)) { e.chill = 0; if (stagger(e, C.freeze, 1)) { e.frozen = C.freeze; emitFx({ k: 'freeze', x: Math.round(e.x), y: Math.round(e.y) }); } }   // 有甲凍不住：層數留著，甲破了再疊一下就凍
   }
   if (!boss) {
-    if (mods.stun) stagger(e, mods.keep ? mods.stun : foeStun(mods.stun), mods.fin || mods.free);
+    if (mods.stun) { const sec = mods.keep ? mods.stun : foeStun(mods.stun); if (stagger(e, sec, mods.fin || mods.free) && st && sec >= CFG.CRIT.stunMin) st.status.stun++; }   // 結算的「暈」：擊退那種一下下的不算
     if (mods.kb && mods.from) knockBack(e, mods.kb, mods.from, mods.kbA);
     if (mods.wallDmg || mods.wallStun) e.slam = { t: CFG.CARD.slamT, by: slot, src: mods.src, bst: mods.bst, dmg: mods.wallDmg || 0, stun: mods.wallStun, pile: mods.pile, free: mods.fin };
   }
@@ -143,7 +143,7 @@ function bossDaze(e, v, slot, src) {
   if (e !== W.boss || !(v > 0) || e.dead || e.hp <= 0 || e.stun > 0 || deep(e)) return;
   e.dz += v; if (e.dz < e.dzMax) return;
   const K = CFG.DAZE; Object.assign(e, { dz: 0, dzMax: Math.round(e.dzMax * K.grow), m: null, under: false, cd: BOSSES[e.kind].rest[e.phase - 1] });
-  e.uni = {}; setStun(e, K.down); if (BOSSES[e.kind].down) BOSSES[e.kind].down(e); W.tele = W.tele.filter(c => c.src != null);
+  if (W.stats[slot]) W.stats[slot].status.stun++; e.uni = {}; setStun(e, K.down); if (BOSSES[e.kind].down) BOSSES[e.kind].down(e); W.tele = W.tele.filter(c => c.src != null);
   pushOutOfPillars(e); Object.assign(e, clampTo(fightRoom(), e.x, e.y, e.r)); emitFx({ k: 'bossdown', x: Math.round(e.x), y: Math.round(e.y) });
 }
 // 爆殼（雙人合體收尾）：王倒著的時候，兩個不同的人的收尾都打中 → 兩下加起來再打一次。每倒一次只有一次（e.uni 倒下時換新的）；要在 dazeBy 之後叫，把王打倒的那一下才算得到

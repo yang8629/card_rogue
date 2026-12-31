@@ -159,7 +159,7 @@
     clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut)); }   /* 四個角一樣切；玩家顏色那條左右對稱 */
   .rp .nm { font-family: "Noto Serif TC", serif; font-size: 20px; font-weight: 900; color: #f3e6cc; } .rp .nm small { color: var(--dim); font-size: 13px; margin-left: 6px; }
   .rp .big { font-size: 40px; font-weight: 900; color: #f3e6cc; } .rp .big small { font-size: 13px; color: var(--dim); margin-left: 4px; }
-  .rp .ln { display: flex; justify-content: space-between; font-size: 13px; color: #dacdc2; } .rp .ln b { color: #fff; } .rp .ln span { white-space: nowrap; }
+  .rp .ln { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: #dacdc2; } .rp .ln b { color: #fff; text-align: right; } .rp .ln span { white-space: nowrap; }
   .rp .ln.as b { color: #f3e6cc; }
   .rp .arts { display: grid; grid-template-columns: repeat(6, 54px); gap: 5px 4px; margin-top: 4px; }   /* 一排 6 張 */
   .rp .arts img { width: 54px; height: 36px; image-rendering: pixelated; border-bottom: 3px solid var(--fc, #4a3e32); outline: 1px solid #16100c; }   /* 牌圖原寸（縮小格子會對不齊）；底下一條收尾色，基本牌石板灰 */
@@ -668,6 +668,7 @@
   /* 商店：貨架一排招式＋強化（同一種直的小牌、價錢在下面）、全隊搶 2×2、賣強化自己一區 */
   .shop-mine { flex-direction: row; gap: 16px; align-items: flex-start; } .shop-mine .shelf, .goods { display: flex; gap: 16px; }
   .goods .good { --cut: 9px; --s: 3px; width: 104px; height: 128px; padding: 12px 6px 6px; flex-direction: column; gap: 6px; text-align: center; background: #221a13; box-shadow: inset 1px 1px 0 #4a3e32, inset -1px -1px 0 #16100c; clip-path: polygon(0 var(--cut), var(--s) var(--cut), var(--s) calc(var(--s) * 2), calc(var(--s) * 2) calc(var(--s) * 2), calc(var(--s) * 2) var(--s), var(--cut) var(--s), var(--cut) 0, calc(100% - var(--cut)) 0, calc(100% - var(--cut)) var(--s), calc(100% - var(--s) * 2) var(--s), calc(100% - var(--s) * 2) calc(var(--s) * 2), calc(100% - var(--s)) calc(var(--s) * 2), calc(100% - var(--s)) var(--cut), 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--s)) calc(100% - var(--cut)), calc(100% - var(--s)) calc(100% - var(--s) * 2), calc(100% - var(--s) * 2) calc(100% - var(--s) * 2), calc(100% - var(--s) * 2) calc(100% - var(--s)), calc(100% - var(--cut)) calc(100% - var(--s)), calc(100% - var(--cut)) 100%, var(--cut) 100%, var(--cut) calc(100% - var(--s)), calc(var(--s) * 2) calc(100% - var(--s)), calc(var(--s) * 2) calc(100% - var(--s) * 2), var(--s) calc(100% - var(--s) * 2), var(--s) calc(100% - var(--cut)), 0 calc(100% - var(--cut))); }
+  @media (max-height: 800px) { .wares:has(.ware:nth-child(5)) .good { height: 62px; padding-top: 4px; padding-bottom: 4px; } .wares:has(.ware:nth-child(5)) .good .r-art { width: 40px; height: 40px; } }   /* 人多紅水瓶多，三排：矮視窗縮一點，不用捲 */
   .price.gone { visibility: hidden; } .good.sold { opacity: .7; } .shelf .good.sold.mv { width: 104px; height: 128px; } .wares .good.sold { height: 88px; }   /* 賣掉的格子跟原本一樣大，旁邊的不會擠過來 */
   .goods .good .lvs { justify-content: center; margin: 2px 0; } .goods .good span { font-size: 12px; }
   .shelf.wares:has(.good) { display: grid; grid-template-columns: repeat(2, 272px); gap: 10px; } .wares .good { width: 272px; } .wares .ware { position: relative; }
