@@ -6,6 +6,8 @@
 
 const RMB_COL = { R: { w: '多砸一下', s: '＋砸' }, B: { w: '冷卻減半', s: '快一半' }, Y: { w: '範圍變大', s: '變大' } };
 const rmbColOf = p => (p && p.rmbC ? p.rmbC.c : '');
+// 圓鈕亮哪一色：竊影者還能「衝回去」、正在衝回去的時候用不到顏色，先不亮
+const rmbLit = p => (p && ((p.recast && p.recast.x != null) || (p.act && p.act.kind === 'dashslash' && p.act.back)) ? '' : rmbColOf(p));
 const RmbFx = {
   list: [], col: '', old: '', t: 9, used: null, cut: 0,   // col 圓鈕現在畫的顏色、old 換掉的那色、t 換上多久；used 剛用掉的 { c, t }；cut 這次冷卻被砍過一半
   reset() { this.list = []; this.col = this.old = ''; this.t = 9; this.used = null; this.cut = 0; },
@@ -16,7 +18,7 @@ const RmbFx = {
     if (ev.k === 'rmbsmashhit' && ev.s === Net.mySlot) { FinFx.jolt(6, 'd'); for (const id of ev.ids || []) { const e = enemyById(id); if (!e) continue; const v = viewPos(e); Feel.hit(e, angTo(ev, v), 0); PFX.hitAt.set(e.id, PFX.t); PFX.add('hit', v.x, v.y, { aim: -Math.PI / 2, height: PFX.heightOf(e) }); } }
   },
   update(dt) {
-    const me = playerBySlot(Net.mySlot), c = rmbColOf(me); this.t += dt;
+    const me = playerBySlot(Net.mySlot), c = rmbLit(me); this.t += dt;
     if (c !== this.col) { this.old = c ? this.col : ''; this.col = c; if (c) { this.t = 0; } }
     if (this.used && (this.used.t += dt) > 0.9) this.used = null; if (me && me.cd <= 0 && !this.used) this.cut = 0;
     for (const q of this.list) {
@@ -42,7 +44,7 @@ const RmbFx = {
   },
   // 下一招旁邊一隻小滑鼠：右鍵好了、又帶著顏色才畫；不動、不閃（render.js drawNextCards 已經 upright，x＝最後一張小圖的右邊）
   pip(ctx, me, x, y) {
-    const col = rmbColOf(me); if (!col || me.cd > 0) return; const u = 1.25, F = FIN_COLS[col].col, B = (X, Y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x + X * u, y + Y * u, w * u, h * u); };
+    const col = rmbLit(me); if (!col || me.cd > 0) return; const u = 1.25, F = FIN_COLS[col].col, B = (X, Y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x + X * u, y + Y * u, w * u, h * u); };
     B(1, 0, 10, 15, INK); B(0, 1, 12, 13, INK); B(1, 1, 10, 13, '#cbbeb3'); B(6, 1, 5, 5, F); B(5, 1, 1, 5, INK); B(1, 6, 10, 1, INK);   // 滑鼠，右鍵那半塊是顏色
     ctx.save(); ctx.translate(x + 23 * u, y + 7.5 * u); ctx.scale(u * 0.36, u * 0.36); this.shape(ctx, col, 7, 1); ctx.restore();
   },

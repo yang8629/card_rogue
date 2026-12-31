@@ -98,6 +98,18 @@ await p.bringToFront();
 // 王衝很快：白邊的小圖要跟著這一幀的位置（不然頭被切掉）
 for (const kind of ['mother', 'worm']) { const d = await p.evaluate(kind => { const me = playerBySlot(1); W.enemies = []; spawnBoss(kind); const B = W.boss, D0 = drawOutlined; Object.assign(B, { x: me.x + 60, y: me.y - 40 }); renderFight(1 / 60); let at = null; drawOutlined = function (c, k, v, ...a) { if (k === 'boss') at = { x: v.x, y: v.y }; return D0(c, k, v, ...a); }; B.x += 60; renderFight(1 / 60); drawOutlined = D0; const v = viewPos(B), r = at && Math.hypot(at.x - v.x, at.y - v.y); W.boss = null; return r; }, kind); ok(`王的白邊跟得上：${kind}`, d != null && d < 0.01, String(d)); }
 
+// 右鍵記顏色的說明：打架中不跳，那間清完才跳（顏色清完就沒了也看滿 9 秒）；竊影者還能「衝回去」的時候圓鈕不亮顏色。開新的一局，房間流程才是真的
+{ const q = await browser.newPage(); q.on('pageerror', e => errors.push(String(e.stack || e))); await q.goto(pathToFileURL(path.join(here, '..', 'index.html')).href); await wait(700); await quickStart(q, 'blade'); await wait(600); await pickFirst(q);
+  const see = () => q.evaluate(() => [Hint.cur && Hint.cur.id, RmbFx.col, rmbColOf(playerBySlot(1)), roomCalm(myRoom())]), snap = (n, clip) => q.screenshot({ path: path.join(OUT, `notice_${n}.png`), clip }), B = { x: 560, y: 560, width: 300, height: 160 };
+  await q.evaluate(() => { const me = playerBySlot(1); HINTS.forEach(h => { if (h.id !== 'rmbcol') Hint.seen.add(h.id); }); Hint.seen.delete('rmbcol'); Hint.cur = null; enterRoom(me, Run.rooms.find(x => x.kind === 'fight').id, null); setInterval(() => { me.inv = 9; W.pending = window.DIE ? [] : W.pending; for (const e of W.enemies) if (window.DIE && !e.dead) { e.hp = 0; checkDeath(e); } }, 50); });
+  await q.waitForFunction(() => W.enemies.length > 0, { polling: 'raf', timeout: 20000 });
+  await q.evaluate(() => { Object.assign(playerBySlot(1), { cd: 0, recast: null, rmbC: { c: 'R', id: 1 } }); }); await wait(300); const a = await see(); await snap('rmb_lit', B);
+  await q.evaluate(() => { const me = playerBySlot(1); me.recast = { t: 3, x: me.x - 60, y: me.y, rm: me.room }; }); await wait(200); const b = await see(); await snap('rmb_back', B);
+  await q.evaluate(() => { playerBySlot(1).recast = null; }); await wait(200); const c = await see();
+  ok('右鍵顏色的說明：打架中不跳', !a[0] && a[2] === 'R' && !a[3] && !c[0], JSON.stringify(a)); ok('「衝回去」的時候圓鈕不亮顏色，回到突進斬再亮', a[1] === 'R' && b[1] === '' && b[2] === 'R' && c[1] === 'R', [a[1], b[1], c[1]].join());
+  await q.evaluate(() => { window.DIE = 1; }); await q.waitForFunction(() => roomCalm(myRoom()), { polling: 'raf', timeout: 20000 }); await q.evaluate(() => { Run.offers[1] = []; RoomUI.auto = false; RoomUI.close(); }); await wait(500); const d = await see(); await snap('rmbcol_hint', { x: 140, y: 40, width: 1000, height: 90 }); await wait(6500); const e = await see(); await wait(3000); const f = await see();
+  ok('右鍵顏色的說明：那間清完才跳，顏色沒了也看滿 9 秒', d[0] === 'rmbcol' && !d[2] && e[0] === 'rmbcol' && f[0] !== 'rmbcol', JSON.stringify([d, e, f])); await q.close(); await p.bringToFront(); }
+
 // 5. 結算
 await p.evaluate(() => { const me = playerBySlot(1); me.inv = 0; me.dInv = 0; hurtPlayer(me, 9999, FOE('charger', 40)); }); await wait(4500);
 t = await p.evaluate(() => document.body.innerText); ok('結算：打倒你的', /打倒你的\s*\S+/.test(t), (t.match(/打倒你的\s*\S+/) || [''])[0].replace(/\s+/, ' ')); await shot('end');

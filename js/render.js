@@ -2290,7 +2290,7 @@ const ST_HINT = (k, n, txt) => ({ id: 'st_' + k, when: () => W.enemies.some(e =>
 const HINTS = [
   { id: 'ult', when: me => ultFull(me) && ultCan(me), done: (s, me) => !ultFull(me), max: 9, keys: me => [['R', `大招集滿了：放${ultOf(me).name}・沒放會一直留著`]] },
   { id: 'lap', when: me => me.lcd > 0 && me.lcdWhy === 'lap', dur: 5, keys: () => [['', `打完一輪停 ${CFG.FINISH.lap} 秒，再從第一張開始`]] },
-  { id: 'rmbcol', when: me => !!rmbColOf(me), done: (s, me) => s.t > 1 && !rmbColOf(me), max: 9, keys: () => [['右鍵', '記住收尾的顏色，按一次用掉'], ...Object.keys(RMB_COL).map(c => ['', RMB_COL[c].w, c])] },
+  { id: 'rmbcol', when: me => Hint.col === hintRoom(me) && roomCalm(myRoom()), dur: 9, keys: () => [['右鍵', '記住收尾的顏色，按一次用掉'], ...Object.keys(RMB_COL).map(c => ['', RMB_COL[c].w, c])] },
   { id: 'shield', when: () => Notice.bumped, dur: 6, keys: me => { const c = deckOf(me.slot).find(x => CARDS[x.id].breakShield); return [['', `盾兵正面打不動：繞到側面打${c ? `，或用 ${CARDS[c.id].name} 打開` : ''}`]]; } },
   { id: 'gap', when: me => W.enemies.concat(W.boss || []).some(e => gapOf(e) && dist(e, me) < 500), dur: 6, keys: () => [['', '怪暈住或在喘，這時候打比較痛']] },
   { id: 'move', when: () => Run.floor === 0, done: s => s.moved > 0.6, max: 25, keys: () => [['WASD', '移動']] },
@@ -2310,9 +2310,10 @@ const HINTS = [
   ST_HINT('shock', '帶電', () => `受傷分 ${Math.round(CFG.STATUS.shock.share * 100)}% 給 ${CFG.STATUS.shock.r} 內帶電的怪`),
   ST_HINT('chill', '冰冷', () => { const C = CFG.STATUS.chill; return `每層慢 ${Math.round(C.slow * 100)}%，${C.max} 層凍住 ${C.freeze} 秒・王只變慢`; }),
 ];
+const hintRoom = me => `${Run.floor}:${me.room}`;
 const Hint = {
   seen: (() => { try { return new Set(JSON.parse(localStorage.getItem('deckstrike.hints') || '[]')); } catch (e) { return new Set(); } })(),
-  cur: null, s: null, last: 0,
+  cur: null, s: null, last: 0, col: '',   // col：哪一間拿過收尾給右鍵的顏色（說明等那間清完才跳）
   finish(id) { this.seen.add(id); if (this.cur && this.cur.id === id) this.cur = null; try { localStorage.setItem('deckstrike.hints', JSON.stringify([...this.seen])); } catch (e) { } },
 };
 // 同一個位置、同一個樣子的一句話（沒有按鍵、不會自己收）
@@ -2323,6 +2324,7 @@ function drawLine(ctx, w, text) {
 }
 function drawHint(ctx, me, w) {
   const now = performance.now() / 1000, dt = Math.min(0.1, now - (Hint.last || now)); Hint.last = now;
+  if (rmbColOf(me)) Hint.col = hintRoom(me);
   if (RoomUI.on || W.mode !== 'fight' || me.down || Run.train || Run.hut || Net.away()) return;
   if (!Hint.cur) { Hint.cur = HINTS.find(h => !Hint.seen.has(h.id) && h.when(me)) || null; Hint.s = { t: 0, moved: 0, lmb: false, rmb: false, dash: false }; }
   const H = Hint.cur; if (!H) return;
