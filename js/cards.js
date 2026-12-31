@@ -30,7 +30,7 @@ const flyPart = (d, dirs) => Object.assign({ shape: 'fly', range: K.flyLen, widt
 const flyDirs = d => (SHAPES[d.shape].round ? [0, 1, 2, 3, 4, 5].map(i => i * RING / 6) : [0]);
 const stunT = s => +(s / CFG.STUN.foe).toFixed(1);   // 說明寫的暈幾秒：打在小怪、精英身上真正暈多久
 const firmText = () => `精英暈完 ${CFG.FIRM.keep} 秒內不會再暈`;   // 站穩（sim.js stagger）
-const VULN_SAY = `受傷 ×${CFG.STATUS.vuln.mul}`;
+const VULN_SAY = `怪受傷 ×${CFG.STATUS.vuln.mul}`;
 const TRAITS = {
   // 連擊：有這個特性的牌只負責存（打中 +1 層、打空歸零）；下一張沒有連擊的牌出手時一次用掉（sim.js 的 startCard／cardHit）
   //   要在自己電腦知道打中沒，所以只有近身形狀能有
@@ -71,7 +71,7 @@ const TRAITS = {
   chase: { name: '追身', col: '#ff8fb0', on: MELEE, text: () => `衝刺結束自動往前打出` },
   // 搭箭／齊射：搭箭的牌不射出去，箭存在弓上（自己電腦的 p.nock）；齊射出手時一起射出去，每支多一道（招式代號加 #支數）
   nock: { name: '搭箭', col: '#d8c08a', on: ['line'], text: () => `搭箭，最多 ${K.nockMax} 支，出手快；下次齊射一起射`, needs: C => C.pool.some(id => CARDS[id].tr.includes('volley')) },
-  volley: { name: '齊射', col: '#ffc46b', on: ['line'], text: () => `射出搭好的箭，每支多一道`, needs: C => C.pool.some(id => CARDS[id].tr.includes('nock')) },
+  volley: { name: '齊射', col: '#ffc46b', on: ['line'], text: () => `射出「搭箭」存的箭，每支多一道`, needs: C => C.pool.some(id => CARDS[id].tr.includes('nock')) },
   // 聖域：砸完在地上留一片光（房主的 W.zones）：隊友站在裡面比較不痛、怪走進來變虛弱
   sanctum: { name: '聖域', col: '#fff3b0', on: ['circle', 'ring'], text: () => `留一片光 ${K.zoneLife} 秒：裡面的人受傷 ×${K.zoneCut}，怪變虛弱` },
   // 放掉弱化：打中身上有那種弱化的怪，把它用掉、換成一個動作（房主算，sim.js 的 RELEASE）；一個角色只出一種弱化，所以各角色只有自己那種
@@ -135,7 +135,7 @@ const CARDS = {
   halo: { name: '聖環', shape: 'ring', dmg: 29, dz: 33, range: 112, dur: 0.72, hitAt: 0.22, cancel: 0.55, kb: 50, hitStop: 0.04, pic: 'halo', tr: ['orb'], feel: '身邊一圈，打中的都掉光球' },
   tridart: { name: '三毒鏢', shape: 'line', shot: 1, dmg: 6, dz: 16, range: 260, width: 12, poison: 5, dirs: [-0.2, 0, 0.2], dur: 0.45, hitAt: 0.08, cancel: 0.42, hitStop: 0.03, pic: 'dart', tr: [], feel: '三支毒鏢張開射，打一排' },
   pushvial: { name: '震開瓶', shape: 'lob', dmg: 8, dz: 36, range: 300, r: 84, poison: 4, fly: 0.3, dur: 0.4, hitAt: 0.03, cancel: 0.6, hitStop: 0.03, pic: 'burst', tr: ['knock'], feel: '丟到腳邊，把圍上來的怪全部炸開' },
-  shieldslam: { name: '落盾', shape: 'circle', dmg: 15, dz: 50, reach: 64, range: 72, dur: 0.44, hitAt: 0.16, cancel: 0.5, kb: 60, hitStop: 0.05, heavy: 1, pic: 'dent', tr: ['plate'], feel: '往前砸一圈，打中變硬' },
+  shieldslam: { name: '落盾', shape: 'circle', dmg: 15, dz: 50, reach: 64, range: 72, dur: 0.44, hitAt: 0.16, cancel: 0.5, kb: 60, hitStop: 0.05, heavy: 1, pic: 'dent', tr: ['plate'], feel: '往前砸一圈，打中加護甲' },
   hookspade: { name: '勾鏟', shape: 'ring', dmg: 22, dz: 45, range: 130, dur: 0.56, hitAt: 0.2, cancel: 0.44, hitStop: 0.04, pic: 'hook', tr: ['pull'], feel: '繞一圈把四周的怪勾到身邊' },
   gspin: { name: '迴身斬', art: 'turn', shape: 'ring', dmg: 28, dz: 33, range: 108, dur: 0.69, hitAt: 0.2, cancel: 0.55, kb: 45, hitStop: 0.06, tr: [], feel: '大劍轉一圈' },
   // 盜墓遊俠（shot：畫成子彈的光，不是刀光）
@@ -149,7 +149,7 @@ const CARDS = {
   twinshot: { name: '連射', shape: 'line', shot: 1, dmg: 9, dz: 16, range: 264, width: 12, dur: 0.55, hitAt: 0.07, cancel: 0.46, hitStop: 0.02, tr: ['twice'], feel: '一張牌兩發' },
   pinshot: { name: '定身箭', shape: 'line', shot: 1, dmg: 10, dz: 23, range: 288, width: 12, dur: 0.52, hitAt: 0.09, cancel: 0.41, hitStop: 0.03, tr: ['stun'], feel: '打斷怪正要出的招' },
   nockcard: { name: '搭箭', shape: 'line', shot: 1, dmg: 0, dz: 0, range: 264, width: 12, dur: 0.18, hitAt: 0.06, cancel: 0.14, tr: ['nock'], feel: '不射，搭一支箭，出手很快' },
-  volley: { name: '齊射', shape: 'line', shot: 1, dmg: 13, dz: 25, range: 288, width: 12, dur: 0.57, hitAt: 0.12, cancel: 0.48, cd: 0.23, kb: 30, hitStop: 0.04, tr: ['volley'], feel: '把搭著的箭一起射出去' },
+  volley: { name: '齊射', shape: 'line', shot: 1, dmg: 13, dz: 25, range: 288, width: 12, dur: 0.57, hitAt: 0.12, cancel: 0.48, cd: 0.23, kb: 30, hitStop: 0.04, tr: ['volley'], feel: '把「搭箭」存的箭一起射出去' },
   loadshot: { name: '蓄勢箭', shape: 'line', shot: 1, dmg: 12, dz: 14, range: 264, width: 12, dur: 0.52, hitAt: 0.07, cancel: 0.41, hitStop: 0.02, tr: ['load'], feel: '存起來，下一次翻滾滾更遠、箭更粗' },
   chaseshot: { name: '追身射', shape: 'line', shot: 1, dmg: 14, dz: 14, range: 272, width: 12, dur: 0.52, hitAt: 0.07, cancel: 0.41, hitStop: 0.03, tr: ['chase'], feel: '衝刺完自動射一箭' },
   relayshot: { name: '接力箭', shape: 'line', shot: 1, dmg: 10, dz: 14, range: 272, width: 12, dur: 0.52, hitAt: 0.08, cancel: 0.41, hitStop: 0.02, tr: ['rally'], feel: '給旁邊的隊友連擊' },
@@ -194,8 +194,8 @@ const CARDS = {
   bash: { name: '盾擊', shape: 'fan', dmg: 30, dz: 59, range: 72, arc: 1.9, dur: 0.34, hitAt: 0.1, cancel: 0.5, stun: 0.45, kb: 260, breakShield: 1, hitStop: 0.06, tr: [], feel: '破盾、打暈' },
   shove: { name: '盾推', shape: 'fan', dmg: 14, dz: 72, range: 92, arc: 2.4, dur: 0.4, hitAt: 0.14, cancel: 0.55, breakShield: 1, hitStop: 0.06, heavy: 1, tr: ['knock'], feel: '把一排推開' },
   charge: { name: '盾衝', mode: 'lunge', shape: 'fan', dmg: 14, dz: 52, range: 76, arc: 1.9, dur: 0.36, hitAt: 0.16, cancel: 0.5, stun: 0.3, kb: 120, breakShield: 1, hitStop: 0.06, tr: [], feel: '衝上去頂人・無敵' },
-  wall: { name: '鐵壁', shape: 'fan', dmg: 11, dz: 29, range: 76, arc: 2.0, dur: 0.32, hitAt: 0.1, cancel: 0.45, kb: 80, hitStop: 0.05, tr: ['plate'], feel: '邊打邊變硬' },
-  crush: { name: '盾砸', shape: 'fan', dmg: 12, dz: 50, range: 80, arc: 1.8, dur: 0.44, hitAt: 0.16, cancel: 0.55, cd: 0, kb: 200, breakShield: 1, hitStop: 0.09, heavy: 1, tr: ['slam'], feel: '把護甲砸出去' },
+  wall: { name: '鐵壁', shape: 'fan', dmg: 11, dz: 29, range: 76, arc: 2.0, dur: 0.32, hitAt: 0.1, cancel: 0.45, kb: 80, hitStop: 0.05, tr: ['plate'], feel: '邊打邊加護甲' },
+  crush: { name: '盾砸', shape: 'fan', dmg: 12, dz: 50, range: 80, arc: 1.8, dur: 0.44, hitAt: 0.16, cancel: 0.55, cd: 0, kb: 200, breakShield: 1, hitStop: 0.09, heavy: 1, tr: ['slam'], feel: '用掉護甲砸更痛' },
   call: { name: '號令', shape: 'fan', dmg: 11, dz: 29, range: 90, arc: 2.4, dur: 0.32, hitAt: 0.1, cancel: 0.45, kb: 80, hitStop: 0.05, tr: ['rally'], feel: '給旁邊的隊友連擊' },
   loadbash: { name: '蓄力盾', shape: 'fan', dmg: 12, dz: 29, range: 76, arc: 1.9, dur: 0.34, hitAt: 0.1, cancel: 0.45, kb: 80, hitStop: 0.05, tr: ['load'], feel: '存起來，下一次衝撞衝更遠、震更大' },
   chasebash: { name: '追身盾', shape: 'fan', dmg: 14, dz: 29, range: 80, arc: 2.0, dur: 0.36, hitAt: 0.1, cancel: 0.45, kb: 120, hitStop: 0.06, tr: ['chase'], feel: '衝刺完自動撞一下' },

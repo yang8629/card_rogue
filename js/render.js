@@ -2303,11 +2303,11 @@ const HINTS = [
     keys: () => [['M', '地圖：點走過的房間過去']] },
   // 力量：一段時間內的 buff（誰給的不寫在這：給隊友是技能的效果）
   { id: 'st_str', when: me => me.str > 0, dur: 5, keys: () => [['', `力量：每層每下 +${CFG.STATUS.str.per} 傷害，${CFG.STATUS.str.dur} 秒`]] },
-  ST_HINT('vuln', '易傷', () => `受傷 ×${CFG.STATUS.vuln.mul}`),
+  ST_HINT('vuln', '易傷', () => VULN_SAY),
   { id: 'popfull', when: () => W.enemies.some(e => PopFx.full(e)) || !!W.boss && PopFx.full(W.boss), dur: 6, keys: () => [['右鍵', `毒滿 ${CHARS.alch.rmb.full} 層的，引爆加倍`]] },
   ST_HINT('weak', '虛弱', () => `傷害 ×${CFG.STATUS.weak.mul}`),
   ST_HINT('poison', '中毒', () => '每秒扣層數的血'),
-  ST_HINT('shock', '帶電', () => `受傷分 ${Math.round(CFG.STATUS.shock.share * 100)}% 給 ${CFG.STATUS.shock.r} 內帶電的怪`),
+  ST_HINT('shock', '帶電', () => `受傷分 ${Math.round(CFG.STATUS.shock.share * 100)}% 給附近帶電的怪`),
   ST_HINT('chill', '冰冷', () => { const C = CFG.STATUS.chill; return `每層慢 ${Math.round(C.slow * 100)}%，${C.max} 層凍住 ${C.freeze} 秒・王只變慢`; }),
 ];
 const hintRoom = me => `${Run.floor}:${me.room}`;

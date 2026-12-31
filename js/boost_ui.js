@@ -11,7 +11,7 @@ const BOOST_UI = {
   pull: v => `吸 ${v} 內`,
   fly: v => `撞到 ${pctN(v)}`,
   fast: (v, right) => (right ? `冷卻 −${pctN(v)}` : `時間 −${pctN(v)}`),
-  vuln: v => `受傷 ×${CFG.STATUS.vuln.mul}・${v} 秒`,
+  vuln: v => `${VULN_SAY}・${v} 秒`,
   guard: v => `護甲 +${v}`,
   exec: v => `殘血 +${pctN(v)}`,
   drain: v => `打死回 ${v}`,
@@ -49,7 +49,7 @@ function moveHTML(c, o = {}) {
 function boostHTML(c, o = {}) {
   return `<div class="bc b${o.cls || ''}" ${o.attr || ''}>
     <div class="lv">${lvDots(c.lv)}</div><div class="med"><img class="px" src="${boostIconURL(c.id)}" alt=""></div>
-    <div class="nm">${BOOSTS[c.id].name}</div><div class="val">${esc(BOOST_UI[c.id](bVal(c, o.right), o.right))}</div>
+    <div class="nm">${BOOSTS[c.id].name}</div><div class="val">${esc(BOOST_UI[c.id](bVal(c, o.right), o.right).replace(/・(?=\d+ 秒$)/, '\n'))}</div>
     <div class="give"${o.foot ? ` data-give="${c.u}"` : ''}></div>${o.extra || ''}</div>`;
 }
 // 右鍵卡：寬照牌腳格數長（格數＝上限），牌圖跟著變寬
@@ -291,9 +291,9 @@ const BoostUI = {
   // 商店：自己的強化；賣強化（點兩次）
   good(it, g, gold) {
     if (!it) return '<div class="ware"><div class="good sold">賣掉了</div><div class="price gone">◆ 0</div></div>';
-    const no = !canBuy(Net.mySlot, it), c = it.c;
+    const no = !canBuy(Net.mySlot, it), c = it.c, say = BOOST_UI[c.id](bVal(c)), long = say.length > 11;   // 太長的（破甲）：拿掉空格、字擠一點，一行放得下
     return `<div class="ware"><div class="good${no ? ' dis' : ''}"${no ? '' : ` data-good="${g}"`} data-info="${esc(boostInfo(c))}"><div class="gl"><div class="med"><img class="px" src="${boostIconURL(c.id)}" alt=""></div></div>
-      <div><b>${BOOSTS[c.id].name}</b><div class="lvs">${lvDots(c.lv)}</div><span>${esc(BOOST_UI[c.id](bVal(c)))}</span></div></div><div class="price${gold < it.cost ? ' no' : ''}">◆ ${it.cost}</div></div>`;
+      <div><b>${BOOSTS[c.id].name}</b><div class="lvs">${lvDots(c.lv)}</div><span${long ? ' style="letter-spacing:-.6px"' : ''}>${esc(long ? say.replace(/ /g, '') : say)}</span></div></div><div class="price${gold < it.cost ? ' no' : ''}">◆ ${it.cost}</div></div>`;
   },
   // 商店的招式：跟備用區一樣的招式牌，下面價錢；買了進備用區
   shopCard(it, n, gold) {

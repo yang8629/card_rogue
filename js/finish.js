@@ -38,12 +38,12 @@ const FIN_KIT = {
     Y: { say: '毒分給旁邊的怪', name: '散', icon: ['.........', '.........', '..W...W..', '.WW...WW.', 'WWW.W.WWW', '.WW...WW.', '..W...W..', '.........', '.........'], text: '那隻身上的毒分一半給旁邊的怪', mod(d) { d.fx.push('fspread'); } },
   },
   guard: {
-    R: { say: '把護甲砸出去', text: `這串存的護甲 ${CFG.FINISH.kit.armOut * 100}% 砸出去`, mod(d, S, K) { d.armOut = Math.round((S.arm || 0) * K.armOut); d.fx.push('farm'); } },
+    R: { say: '用掉護甲砸更痛', text: `用掉這串存的護甲 ${CFG.FINISH.kit.armOut * 100}%，加進這一砸`, mod(d, S, K) { d.armOut = Math.round((S.arm || 0) * K.armOut); d.fx.push('farm'); } },
     B: { say: '頂著怪去撞牆', text: '頂著怪衝，撞到牆就暈', mod(d, S, K) { Object.assign(d, { push: 1, kb: K.pushKb, wallStun: K.wallStun }); } },
     Y: { say: '擋一下，再掃一圈', text: `擋一下再掃一圈，擋到的話傷害 ×${CFG.FINISH.kit.parryMul}`, mod(d, S, K) { Object.assign(d, { stance: K.parry }); d.fx.push('stance'); } },
   },
   gunner: {
-    R: { say: '一支很重的箭', name: '射', icon: ['.....W...', '.....WW..', 'W.W..WWW.', 'WWWWWWWWW', 'W.W..WWW.', '.....WW..', '.....W...'], text: '一支重箭，搭著的箭一起射', mod(d, S, K) { Object.assign(d, { self: 1, one: 0, shape: 'line', shot: 1, range: K.arrow, width: K.arrowW }); d.fx.push('volley'); } },
+    R: { say: '一支很重的箭', name: '射', icon: ['.....W...', '.....WW..', 'W.W..WWW.', 'WWWWWWWWW', 'W.W..WWW.', '.....WW..', '.....W...'], text: '一支重箭，「搭箭」存的箭一起射', mod(d, S, K) { Object.assign(d, { self: 1, one: 0, shape: 'line', shot: 1, range: K.arrow, width: K.arrowW }); d.fx.push('volley'); } },
     B: { say: '往後翻，回頭射', name: '翻', icon: ['...WWWW..', '..WW..WW.', '..W....WW', '..W.....W', 'WWWWW...W', '.WWW....W', '..W.....W', '.........', 'WWWWWWWWW'], text: '往後翻一段，回頭射一箭', mod(d, S, K) { Object.assign(d, { flip: 1, shot: 1, dist: K.flip, range: K.arrow, width: K.arrowW }); } },
     Y: { say: '落點炸一圈冰', name: '凍', icon: ['W...W...W', '.W.WWW.W.', '..W.W.W..', '.W.WWW.W.', 'WWWW.WWWW', '.W.WWW.W.', '..W.W.W..', '.W.WWW.W.', 'W...W...W'], text: '落點一圈冰', mod(d, S, K) { d.chill = (d.chill || 0) + K.chill; } },
   },
