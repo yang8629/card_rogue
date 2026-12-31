@@ -86,7 +86,7 @@ const CFG = {
   META: { cost: 100, up: { hp: { max: 3, per: 0.1 }, dmg: { max: 3, per: 0.08 }, pot: { max: 1 } }, xp: [25, 65, 120, 190, 275, 370, 480, 600, 720], maxLv: 10, at: { start2: 2, dash: 3, pick4: 4, reroll: 4, ult: 5, boost: 6, up: 6, trait: 7, relic: 8, fin: 9, reroll2: 10, ultUp: 10, look: 5, look2: 10 }, was: { pick4: 2, reroll2: 9 },
     soul: { fight: 3, elite: 8, boss: [20, 25, 40], in: 5 }, soulGrade: 0.25, grades: 5, grade: { phase2: 0.65, foe: [1, 1.1, 1.25, 1.4, 1.45, 1.5], heal: 0.5, twin: 0.6 } },
   // 角色倍率（chars.js charDmg）：dmg 左鍵牌的傷害、毒的層數、引爆每層的傷害（右鍵其他的傷害看 BOOST.rmbMul）；col 那個顏色的牌再乘多少（傷害、毒）；沒寫的 ×1。血量只寫在 chars.js
-  CHAR: { blade: { dmg: 1.35, col: { R: 1.2, B: 1.32 } }, great: { dmg: 0.97, col: { R: 1.2, B: 1.5, Y: 0.9 } }, alch: { dmg: 0.72 }, guard: { dmg: 0.66, col: { R: 1.2, B: 0.7 } }, gunner: { dmg: 1.26, col: { R: 0.7, B: 1.15, Y: 1.35 } }, medic: { dmg: 0.82, col: { R: 1.15, B: 0.82, Y: 1.25 } }, digger: { col: { R: 1.15, B: 1.38, Y: 1.6 } } },
+  CHAR: { blade: { dmg: 1.2, col: { R: 1.2, B: 1.32 } }, great: { dmg: 0.97, col: { R: 1.2, B: 1.5, Y: 0.9 } }, alch: { dmg: 0.72 }, guard: { dmg: 0.66, col: { R: 1.2, B: 0.7 } }, gunner: { dmg: 1.26, col: { R: 0.7, B: 1.15, Y: 1.35 } }, medic: { dmg: 0.82, col: { R: 1.15, B: 0.82, Y: 1.25 } }, digger: { col: { R: 1.15, B: 1.38, Y: 1.6 } } },
   // 連擊（特性）：chainMax 最多存幾層、chainDmg 用掉時每層加幾點傷害
   // 光球：一刀最多掉 orbMax 顆；orbPick 內撿到回 orbHeal（滿血撿不起來）；orbLife 秒消失；一間最多 orbCap 顆
   // 給隊友（接力）：giftR 給多遠內的隊友（連擊一次給 1 層）

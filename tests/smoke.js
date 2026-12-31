@@ -404,7 +404,7 @@ if (PROBE) {
     console.log(`[probe] 右鍵冷卻被縮短（${ch}，每局秒）：` + (Object.entries(C).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(v / N).toFixed(1)}`).join('、') || '無') + `；右鍵每局 ${(sum(n) / N).toFixed(1)} 次、間隔不到原冷卻 ${(sum(f) / N).toFixed(1)} 次`); }
   for (const [ch, S] of Object.entries(PB.strSrc)) console.log(`[probe] 力量從哪來（${ch}，每局幾層）：` + Object.entries(S).map(([k, v]) => `${k} ${(v / N).toFixed(1)}`).join('、'));
   for (const [ch, M] of Object.entries(PB.strMax)) console.log(`[probe] 力量最高同時幾層（${ch}，每局）：${Array.from({ length: N }, (_, i) => M[i] || 0).join(' ')}`);
-  console.log(`[probe] 每局戰吼給全隊的護甲：${Array.from({ length: N }, (_, i) => Math.round(PB.roarGame[i] || 0)).join(' ')}`);
+  console.log(`[probe] 每局戰吼給自己的護甲：${Array.from({ length: N }, (_, i) => Math.round(PB.roarGame[i] || 0)).join(' ')}`);
   for (const [bn, B] of Object.entries(PB.block)) console.log(`[probe] ${bn}的攻擊被無敵擋掉（每局次數）：` + Object.entries(B).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(v / N).toFixed(1)}`).join('、'));
   for (const [ch, D] of Object.entries(PB.dmgSrc)) { const tot = Object.values(D).reduce((a, b) => a + b, 0); console.log(`[probe] 傷害來源（${ch}，每局 ${(tot / N).toFixed(0)}）：` + Object.entries(D).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(v / N).toFixed(0)}`).join('、')); }
 }

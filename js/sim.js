@@ -455,7 +455,7 @@ function pushPlayer(p, fx, fy, speed) {
   emitFx({ k: 'push', s: p.slot, vx: Math.round(vx), vy: Math.round(vy) });
 }
 
-// 給隊友的東西（特性接力）：新增一種只加一行；右鍵本來就有的（力量、護甲＝戰吼）不放這裡
+// 給隊友的東西（特性接力）：新增一種只加一行；右鍵本來就有的（戰吼的力量、護甲只給自己）不放這裡
 //   give(隊友, 給的人) 回傳畫面上寫的字；own：這個東西在隊友自己電腦算（連擊、右鍵冷卻），要照 OWN_FX.gift 改
 const GIFTS = {
   chain: { own: 1, give: q => { q.chain = Math.min(CFG.CARD.chainMax, (q.chain || 0) + 1); return `連擊 ${q.chain}`; } },
@@ -847,7 +847,7 @@ const ACT_APPLY = {
     if (!R0) return;
     const r = R0.r;
     emitFx({ k: 'roar', s: p.slot, x: Math.round(p.x), y: Math.round(p.y), r: Math.round(r), rm: p.room });
-    for (const q of alivePlayers()) if (q.room === p.room && dist(q, p) <= r) { giveStr(q, R0.str, p.slot); q.armor = Math.min(S.armor.max, q.armor + R0.armor); }
+    giveStr(p, R0.str, p.slot); p.armor = Math.min(S.armor.max, p.armor + R0.armor);   // 只給自己，隊友拿不到
     for (const e of foesOf(p)) if (dist(e, p) <= r + 120) { e.taunt = R0.taunt; e.tauntBy = p.slot; }
   },
   // 走過門：只有自己過去；那間還沒打完、又有人在別間打架 → 進不去

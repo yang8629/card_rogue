@@ -1,6 +1,6 @@
 // 兩個 Chrome 分頁真的連線（PeerJS 公用伺服器，要有網路）：
 //   選角色 → 兩邊同一張地圖 → 隊友走進門、全隊倒數一起過去 → 隊友翻牌出招（房主算傷害、易傷算誰的）→ 飛出去的刀光也算 →
-//   守墓騎士衝撞（戰吼升級）給隊友力量 → 吃隊友的易傷算「幫隊友多打」→ 清完兩邊都拿金幣 → 隊友按 E 開寶箱、在自己面板選牌，房主那邊牌組跟著變 →
+//   守墓騎士衝撞（戰吼升級）只給自己力量 → 吃隊友的易傷算「幫隊友多打」→ 清完兩邊都拿金幣 → 隊友按 E 開寶箱、在自己面板選牌，房主那邊牌組跟著變 →
 //   隊友在加格台加一格 → 隊友對裂牆揮刀打開密室 → 王 → 隊友跳進洞、兩邊到第 2 層 → 結算 → 再打一次
 //   node coop.mjs
 import puppeteer from 'puppeteer-core';
@@ -215,16 +215,17 @@ const sb = await mate.evaluate(s => { const p = playerBySlot(Net.mySlot); return
 check(sb.seen && sb.d >= sb.need, `墓碑：隊友看得到、往前走被擋住（離墓碑 ${sb.d}）`);
 await host.evaluate(() => { W.stones = []; });
 await mate.keyboard.down('a'); await wait(300); await mate.keyboard.up('a'); await wait(200);
-// 房主（守墓騎士）拿了右鍵升級「戰吼」，朝隊友衝撞，停下來時吼：隊友拿到力量
+// 房主（守墓騎士）拿了右鍵升級「戰吼」，朝隊友衝撞，停下來時吼：自己拿到力量，隊友沒有
 // 從隊友後面 200 衝過去：停在隊友前面 100，吼得到隊友、撞不到右邊的測試怪
+const was0 = await host.evaluate(() => { const q = playerBySlot(2); return [q.str, q.armor]; });
 const mp = await host.evaluate(() => { Run.ups[1].push('roar'); Run.changed(); const q = playerBySlot(2), p = playerBySlot(1), rm = roomOf(q);
   const at = [[-200, 0], [0, -200], [0, 200], [200, 0]].map(([x, y]) => ({ x: q.x + x, y: q.y + y, r: p.r })).find(o => { const k = keepOnFloor(rm, { x: o.x, y: o.y }, p.r); return Math.hypot(k.x - o.x, k.y - o.y) < 1 && clearLine(o, rm, q.x, q.y, p.r); }) || { x: q.x - 200, y: q.y };   // 地圖每局不同：挑沒石頭、中間沒擋的那邊
   p.x = at.x; p.y = at.y; return { x: q.x, y: q.y }; });
 { let a = null; for (let i = 0; i < 40; i++) { await wait(100); s = await toScreen(host, mp.x, mp.y); if (a && Math.hypot(s.x - a.x, s.y - a.y) < 0.5) break; a = s; } }   // 瞬移後鏡頭還在追：停了才瞄
 await host.mouse.move(s.x, s.y);
 await host.mouse.down({ button: 'right' }); await host.mouse.up({ button: 'right' }); await wait(500);
-const str = await mate.evaluate(() => playerBySlot(2).str);
-check(str >= 2, `守墓騎士衝撞＋戰吼升級 → 隊友那邊看到自己有力量 ${str}${str >= 2 ? '' : '　' + JSON.stringify(await host.evaluate(() => { const p = playerBySlot(1), q = playerBySlot(2); return { d: Math.round(dist(p, q)), rooms: [p.room, q.room], cd: p.cd, act: p.act && p.act.kind, recast: !!p.recast, up: Run.ups[1], hostStr: q.str, screen: App.screen, open: RoomUI.kind, offers: Run.offers[1].length }; }))}`);
+const str = await mate.evaluate(() => [playerBySlot(1).str, playerBySlot(2).str, playerBySlot(2).armor]);
+check(str[0] >= 2 && str[1] <= was0[0] && str[2] <= was0[1], `守墓騎士衝撞＋戰吼升級 → 隊友那邊看到：騎士有力量，自己的力量、護甲不變 ${str}（之前 ${was0}）`);
 // 房主盾擊吃到隊友上的易傷 → 隊友的「幫隊友多打」增加
 const ep = await host.evaluate(() => { const e = enemyById(777); e.vuln = 3; e.vulnBy = 2; const p = playerBySlot(1); p.x = e.x - 40; p.y = e.y; return { x: e.x, y: e.y }; });
 await wait(100);
