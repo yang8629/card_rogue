@@ -26,8 +26,9 @@ function cardHTML(c, size = 'm', attr = '', extra = '', cls = '', at = {}) {
 // 三選一的大卡（強化、右鍵升級）：石板牌身＋牌圖的位置放圖＋名字＋類別小標＋一句
 const pickTile = (attr, art, name, line, tag = '') => `<div class="card l pickt" ${attr}><div class="pt-art">${art}</div><div class="c-name">${esc(name)}</div>${tag}<div class="c-feel">${esc(line)}</div></div>`;
 // 右鍵升級（精英的三選一）：跟牌、強化同一種大卡（192×284），說明放滑鼠停著的說明框
+//   卡片上只放得下兩行：預設取說明的第一句，要自己寫就給 line
 const upTile = (id, p, attr) => { const U = RMB_UPS[id], C = CHARS[U.ch], t = U.text(p && p.char === U.ch ? rmbDef(p) : C.rmb);
-  return pickTile(`${attr} data-upid="${id}" data-info="${esc(infoHTML(U.name, '', `<li>${esc(t)}</li>`, `<span class="gtag" style="--tc:${UP_COL}">右鍵${C.rmb.name}升級</span>`))}"`, `<img src="${relicArtURL('_up')}" alt="" style="width:76px;height:76px">`, U.name, shortLine(t)); };
+  return pickTile(`${attr} data-upid="${id}" data-info="${esc(infoHTML(U.name, '', `<li>${esc(t)}</li>`, `<span class="gtag" style="--tc:${UP_COL}">右鍵${C.rmb.name}升級</span>`))}"`, `<img src="${relicArtURL('_up')}" alt="" style="width:76px;height:76px">`, U.name, U.line ? U.line() : shortLine(t)); };
 // 說明框（牌組下面）寫的：名字、一行一件事、加成的算式
 // 第一行只寫形狀和範圍（傷害看牌上的數字）；特性名用特性的顏色
 function cardInfo(c, d, dmg, why, where, ch) {

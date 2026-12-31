@@ -543,8 +543,8 @@ const UP_TESTS = {
     const S1 = arena([U.ch]); S1.Run.ups[1].push(id); const withIt = UP_TESTS[id](S1.G, S1);
     ok(`右鍵升級「${U.name}」有／沒有不一樣`, JSON.stringify(without) !== JSON.stringify(withIt), `沒有 ${without}　有 ${withIt}`);
   }
-  { const S2 = arena(['guard', 'blade']), a = S2.W.players[0], b = S2.W.players[1], e = foe(S2.G, 900, 500); S2.Run.ups[1].push('roar'); Object.assign(b, { x: a.x + 60, y: a.y + 60, str: 0, strL: [], armor: 0, room: a.room }); const s0 = a.str, a0 = a.armor; S2.G.vm('ACT_APPLY').roar(a, {});
-    ok('戰吼：力量 2、護甲 3 只給自己，旁邊的隊友不變；怪來打他 3 秒', a.str - s0 === 2 && a.armor - a0 === 3 && b.str === 0 && b.armor === 0 && e.taunt === 3 && e.tauntBy === 1, [a.str, a.armor, b.str, b.armor, e.taunt].join()); }
+  { const S2 = arena(['guard', 'blade']), a = S2.W.players[0], b = S2.W.players[1], e = foe(S2.G, 900, 500), near = foe(S2.G, 900, 500), far = foe(S2.G, 900, 500); S2.Run.ups[1].push('roar'); Object.assign(near, { x: a.x + 350, y: a.y }); Object.assign(far, { x: a.x + 370, y: a.y }); let ring = 0; S2.W.onFx = ev => { if (ev.k === 'roar') ring = ev.r; }; Object.assign(b, { x: a.x + 60, y: a.y + 60, str: 0, strL: [], armor: 0, room: a.room }); const s0 = a.str, a0 = a.armor; S2.G.vm('ACT_APPLY').roar(a, {});
+    ok('戰吼：力量 2、護甲 3 只給自己，旁邊的隊友不變；怪來打他 3 秒', a.str - s0 === 2 && a.armor - a0 === 3 && b.str === 0 && b.armor === 0 && e.taunt === 3 && e.tauntBy === 1, [a.str, a.armor, b.str, b.armor, e.taunt].join()); ok('戰吼：圈畫多大就引多遠（360）', ring === 360 && near.taunt === 3 && !(far.taunt > 0), [ring, near.taunt, far.taunt].join()); }
   // 拿了就疊上去、同一個不會拿兩次；寶箱不會出現（精英給：systems.js「拿牌：精英」）
   const S = arena(['guard']), { Run } = S;
   const chest = (() => { let n = 0; for (let i = 0; i < 40; i++) { S.G.vm('addCardOffer')(1); n += Run.offers[1].pop().list.filter(c => c.up).length; } return n; })();

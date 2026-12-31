@@ -848,7 +848,7 @@ const ACT_APPLY = {
     const r = R0.r;
     emitFx({ k: 'roar', s: p.slot, x: Math.round(p.x), y: Math.round(p.y), r: Math.round(r), rm: p.room });
     giveStr(p, R0.str, p.slot); p.armor = Math.min(S.armor.max, p.armor + R0.armor);   // 只給自己，隊友拿不到
-    for (const e of foesOf(p)) if (dist(e, p) <= r + 120) { e.taunt = R0.taunt; e.tauntBy = p.slot; }
+    for (const e of foesOf(p)) if (dist(e, p) <= r) { e.taunt = R0.taunt; e.tauntBy = p.slot; }
   },
   // 走過門：只有自己過去；那間還沒打完、又有人在別間打架 → 進不去
   door(p, m) {

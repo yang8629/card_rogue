@@ -103,7 +103,7 @@ const RMB_UPS = {
   backcut: { ch: 'blade', name: '回馬斬', text: r => `衝回時也砍，${r.dmg} 傷害、帶電`, mod(r) { r.backCut = 1; } },
   reap: { ch: 'blade', name: '收割', text: () => '突進斬殺怪，冷卻重置', mod(r) { r.reap = 1; } },
   widecut: { ch: 'blade', name: '寬刃', text: () => `突進斬寬 ×2、帶電 +${UPS_K.wideShock} 秒`, mod(r) { r.width *= 2; r.shock += UPS_K.wideShock; } },
-  roar: { ch: 'guard', name: '戰吼', text: () => { const k = UPS_K.roar; return `衝撞停下吼：自己力量 +${k.str}、護甲 +${k.armor}，附近的怪都來打你 ${k.taunt} 秒`; }, mod(r) { r.roar = UPS_K.roar; } },
+  roar: { ch: 'guard', name: '戰吼', text: () => { const k = UPS_K.roar; return `衝撞停下吼：自己力量 +${k.str}、護甲 +${k.armor}，附近的怪都來打你 ${k.taunt} 秒`; }, line: () => { const k = UPS_K.roar; return `怪來打你 ${k.taunt} 秒，力量 +${k.str}、甲 +${k.armor}`; }, mod(r) { r.roar = UPS_K.roar; } },
   pile: { ch: 'guard', name: '連環撞', text: r => `推的怪撞怪也算撞牆，兩隻都 ${r.wallDmg} 傷害、暈`, mod(r) { r.pile = 1; } },
   heavyram: { ch: 'guard', name: '重盾', text: () => `撞牆傷害 ×${UPS_K.heavyMul}、暈 +${stunT(UPS_K.heavyStun)} 秒`, mod(r) { r.wallDmg = Math.round(r.wallDmg * UPS_K.heavyMul); r.wallStun += UPS_K.heavyStun; } },
   reroll: { ch: 'gunner', name: '連滾', text: () => `滾完 ${UPS_K.again} 秒內可再滾`, mod(r) { r.again = UPS_K.again; } },
@@ -122,7 +122,7 @@ const RMB_UPS = {
   flip: { ch: 'digger', name: '撬翻', text: () => `撬王時，王的暈條多漲 ${pctN(UPS_K.flipDz)}`, mod(r) { r.dz = Math.round(r.dz * (1 + UPS_K.flipDz)); } },
   walkpray: { ch: 'medic', name: '邊走邊禱', text: () => '祈禱時可走', mod(r) { r.lock = 0; } },
 };
-const UPS_K = { wideShock: 2, roar: { r: 240, str: 2, armor: 3, taunt: 3 }, heavyMul: 2, heavyStun: 1, again: 1, splitA: 0.22, pinStun: 1.2, wide: 1.5, blastKb: 420, haloArmor: 4, linger: 2, flipDz: 0.5 };
+const UPS_K = { wideShock: 2, roar: { r: 360, str: 2, armor: 3, taunt: 3 }, heavyMul: 2, heavyStun: 1, again: 1, splitA: 0.22, pinStun: 1.2, wide: 1.5, blastKb: 420, haloArmor: 4, linger: 2, flipDz: 0.5 };
 const upsOf = slot => (Run.ups && Run.ups[slot]) || [];
 // 這個人現在的右鍵（角色的右鍵＋拿到的升級）；房主和自己電腦都用這個算
 // n：蓄右鍵用掉幾層（grow 列的那幾個數字每層變大）
