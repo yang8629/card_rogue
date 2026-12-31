@@ -9,11 +9,12 @@ const rowRel = id => hasRelic(Net.mySlot, id);
 const pctT = v => Math.round(v * 100) + '%';
 // 收尾的比例（乘過這個角色的 finChar）；祕術師紅沒有傷害，寫毒
 const finCh = () => Run.chars[Net.mySlot], finShow = (n, c) => finPct(n, c) * (CFG.FINISH.finChar[finCh()] || 1), finTox = c => !!((FIN_KIT[finCh()] || {})[c] || {}).tox;
-// 這串大概打幾點：牌上的數字加起來（連放的「多一下」也算；爆擊看運氣不算）× 比例。us 這串有誰、L 那排招式（可以是還沒放下去的樣子）
-const finAbout = (us, c, L) => {
+// 這串大概打幾點：牌上的數字加起來（連放的「多一下」也算；爆擊看運氣不算）× 比例，最少＝基本牌打一下（finLow，跟 finDef 一樣；raw＝不補，看有沒有補到）。us 這串有誰、L 那排招式（可以是還沒放下去的樣子）
+const finAbout = (us, c, L, raw) => {
   const p = playerBySlot(Net.mySlot), ms = L.filter(x => !isBoost(x)), AA = aaCount(ms), R = rowR(), P = duoOf(us, ms, R), T = triOf(us, ms, R), kinds = (finChains(ms, R).find(r => r.us.includes(us[0])) || { n: 0 }).n;
   const sum = (T ? T.flatMap(r => r.us).concat(us) : P ? P.us.concat(us) : us).reduce((t, u) => { const i = ms.findIndex(m => m.u === u), d = realDmg(ms[i], p, false, null, finCh(), ms); return t + d + (AA[i] === 1 ? Math.round(d * CFG.FINISH.aa.part) : 0); }, 0);   // 接在別色後面：兩串加起來
-  return Math.round((P && kinds >= finMin(R) ? (T ? CFG.FINISH.duo.tri : CFG.FINISH.duo.pct) * (CFG.FINISH.finChar[finCh()] || 1) : finShow(kinds, c)) * sum);
+  const A = altOf(p, 'fin'), v = (P && kinds >= finMin(R) ? (T ? CFG.FINISH.duo.tri : CFG.FINISH.duo.pct) * (CFG.FINISH.finChar[finCh()] || 1) : finShow(kinds, c)) * sum * (A ? A.body : 1);
+  return Math.round(raw ? v : Math.max(v, finLow(Net.mySlot, finCh())));
 };
 // 這串的毒大概幾層：每一下打中都算（連放的多一下也算），接在別色後面的加上前一串
 const finPois = (us, L) => {
@@ -104,7 +105,7 @@ const FinUI = {
   // 停在收尾牌子上寫的：做什麼、多痛、再接一張變多少。ms＝這排招式
   finInfo(r, ms) {
     const F = FIN_COLS[r.c], n = r.n, m = r.us.length, kit = (FIN_KIT[finCh()] || {})[r.c], P = duoOf(r.us, ms, rowR()), T = triOf(r.us, ms, rowR()), a = finShow(n, r.c), b = finShow(n + 1, r.c);
-    return infoHTML(`收尾・${T ? triWord(r.c, finCh()) : finName(r.c, finCh())}`, `${F.cn}串`, `<li>打完這串${F.cn}，自動多放一招${kit ? `：${esc(kit.text)}` : ''}</li>${P && !finTox(r.c) ? `<li>${T ? `傷害＝${T.concat(r).map(q => FIN_COLS[q.c].cn).join('、')}三串加起來` : `傷害＝${FIN_COLS[P.c].cn}串＋${F.cn}串加起來`} × ${pctT((T ? CFG.FINISH.duo.tri : CFG.FINISH.duo.pct) * (CFG.FINISH.finChar[finCh()] || 1))}</li>` : ''}${finTox(r.c) || P ? '' : `<li>傷害＝這 ${m} 張打出來的加起來 × ${pctT(a)}</li><li>${b > a ? `再多 1 招${F.cn} → ${pctT(b)}` : `${CFG.FINISH.min + F.pct.length - 1} 招以上，比例到頂了`}</li>`}${P ? `<li>前一串${FIN_COLS[P.c].cn}的收尾有放出來：${duoSay(P.c, r.c, finCh())}${P.c === 'R' ? `（前一個收尾的 ${pctT(CFG.FINISH.duo.part)}）` : ''}</li><li>${FIN_COLS[P.c].cn}串最後一張插的強化，這個收尾也有</li>` : ''}`);
+    return infoHTML(`收尾・${T ? triWord(r.c, finCh()) : finName(r.c, finCh())}`, `${F.cn}串`, `<li>打完這串${F.cn}，自動多放一招${kit ? `：${esc(kit.text)}` : ''}</li>${P && !finTox(r.c) ? `<li>${T ? `傷害＝${T.concat(r).map(q => FIN_COLS[q.c].cn).join('、')}三串加起來` : `傷害＝${FIN_COLS[P.c].cn}串＋${F.cn}串加起來`} × ${pctT((T ? CFG.FINISH.duo.tri : CFG.FINISH.duo.pct) * (CFG.FINISH.finChar[finCh()] || 1))}</li>` : ''}${finTox(r.c) || P ? '' : `<li>傷害＝這 ${m} 張打出來的加起來 × ${pctT(a)}</li><li>${b > a ? `再多 1 招${F.cn} → ${pctT(b)}` : `${CFG.FINISH.min + F.pct.length - 1} 招以上，比例到頂了`}</li>`}${P ? `<li>前一串${FIN_COLS[P.c].cn}的收尾有放出來：${duoSay(P.c, r.c, finCh())}${P.c === 'R' ? `（前一個收尾的 ${pctT(CFG.FINISH.duo.part)}）` : ''}</li><li>${FIN_COLS[P.c].cn}串最後一張插的強化，這個收尾也有</li>` : ''}${!finTox(r.c) && finAbout(r.us, r.c, ms, 1) < finLow(Net.mySlot, finCh()) ? `<li>太少的話照基本牌打：${Math.round(finLow(Net.mySlot, finCh()))}</li>` : ''}`);
   },
   // 停在「多一下」「大招」標籤、扣環上寫的
   aaInfo(k) {

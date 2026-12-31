@@ -33,6 +33,8 @@ if (want.includes('deck')) {
   await p.keyboard.press('Tab'); await wait(500);
   const B = await box('#panel .ov-bag'), clip = { x: B.x, y: B.y, width: Math.min(B.width, 1440 - B.x), height: Math.min(B.height, 620) };
   await shot('deck', clip);
+  // 「多打 N」跟打出來的一樣：每個角色每一色，把牌上的數字加起來交給 finDef 算一次
+  const say = await p.evaluate(() => { const bad = [], me = playerBySlot(1), L0 = Run.rows[1].left, c0 = me.char; for (const ch of CHAR_IDS) { me.char = Run.chars[1] = ch; for (const c of ['R', 'B', 'Y']) { if (FIN_KIT[ch][c].tox) continue; Run.rows[1].left = CHARS[ch].pool.filter(i => CARD_COL[i] === c).slice(0, 2).map(makeCard); syncDeck(1); const L = Run.rows[1].left, us = L.map(x => x.u), a = finAbout(us, c, L), b = finDef(1, ch, us[1], L.reduce((t, x) => t + realDmg(x, me, false, null, ch, L), 0)).dmg; if (Math.abs(a - b) > 1 || a < Math.round(baseHit(me))) bad.push(`${ch}${c} 寫 ${a}、打 ${b}、基本 ${baseHit(me)}`); } } me.char = Run.chars[1] = c0; Run.rows[1].left = L0; syncDeck(1); return bad; }); ok('牌組寫的「多打 N」跟打出來一樣、不比基本牌少', !say.length, say.join('　'));
   const T = await text('#panel .qfin'); ok('牌組：收尾牌子', T.length === 2 && /^砸 ?\d+$/.test(T[0]) && /^衝 ?\d+ ?再砸$/.test(T[1]), T.join('｜'));
   const FB = () => text('#panel .fbc'), F1 = await FB(); ok('串框：每一串幾招、約幾點，只有 1 招的不寫', F1.length === 2 && /^紅串 3 招 → 砸 多打 \d+(＋炸 \d+)? ?＋$/.test(F1[0]) && /^藍串 2 招 → 衝 多打 \d+(＋炸 \d+)? ?＋ ?紅接藍：衝完再砸一記，多打 \d+$/.test(F1[1]), F1.join('｜'));
   await p.hover('#panel .fbc'); await wait(80); ok('串框：停在那格，整串的牌亮框', await p.evaluate(() => document.querySelectorAll('.qs.chain').length) === 3); await p.mouse.move(5, 5);

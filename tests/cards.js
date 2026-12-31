@@ -9,7 +9,7 @@ const DT = 1 / 60;
 // 開一局、進一間戰鬥房（不放蟲、不會清完），玩家站在中間朝右
 function arena(team = ['blade'], pre) {
   const G = loadGame(), { W, Run } = G;
-  G.CFG.CHAR = {}; G.CFG.CARD.moveMul = 1; G.CFG.FINISH.finChar = {}; G.CFG.FINISH.aa.max = 1;   // 牌的數字照沒有角色倍率比，倍率、連放（aa）另外測
+  G.CFG.CHAR = {}; G.CFG.CARD.moveMul = 1; G.CFG.FINISH.finChar = {}; G.CFG.FINISH.low = 0; G.CFG.FINISH.aa.max = 1;   // 牌的數字照沒有角色倍率比，倍率、收尾最少（low）、連放（aa）另外測
   if (pre) pre(G);   // 開局前改設定
   G.worldStart(team.map((c, i) => ({ slot: i + 1, name: c, char: c })));
   pickFirst(G);
@@ -961,7 +961,7 @@ const UP_TESTS = {
   const row = (G, s, same) => s.split(' ').flatMap((x, i, L) => { const [id0, ...b] = x.split('+'), k = same ? 0 : L.slice(0, i).filter(y => y.split('+')[0] === id0).length, id = k ? `${id0}_${k + 1}` : id0;
     if (k && !G.CARDS[id]) { G.CARDS[id] = G.CARDS[id0]; if (G.vm('CARD_COL')[id0]) G.vm('CARD_COL')[id] = G.vm('CARD_COL')[id0]; } return [card(G, id), ...b.map(q => { const [k, lv] = q.split('@'); return G.vm('makeBoost')(k, +lv); })]; });
   const lap = (ch, s, o = {}) => {
-    const S = arena(o.net ? ['blade', ch] : [ch], G => { if (o.aa) G.CFG.FINISH.aa.max = F.aa.max; if (o.zero) for (const X of Object.values(G.vm('FIN_COLS'))) X.pct = [0]; }), { G, W, Run } = S, p = W.players[o.net ? 1 : 0], log = [];
+    const S = arena(o.net ? ['blade', ch] : [ch], G => { if (o.aa) G.CFG.FINISH.aa.max = F.aa.max; if (o.low) G.CFG.FINISH.low = o.low; if (o.zero) for (const X of Object.values(G.vm('FIN_COLS'))) X.pct = [0]; }), { G, W, Run } = S, p = W.players[o.net ? 1 : 0], log = [];
     Run.rows[p.slot].left = row(G, s, o.same || o.aa); G.vm('syncDeck')(p.slot); if (o.net) { S.W.players[0].x = 200; const A = G.vm('applyAct'); W.report = (q, m) => { if (m.k === 'play') log.push(m.key); A(q, JSON.parse(J(m))); }; }
     else { const A = G.vm('applyAct'); W.report = (q, m) => { if (m.k === 'play') log.push(m.key); A(q, m); }; }
     Object.assign(p, { x: 600, y: 500 }, o.at); const es = (o.es || [[650, 500]]).map(([x, y]) => foe(G, x, y)), n = Run.decks[p.slot].length, inv = []; let c0 = 0, t = 0, from = null, to = null, one = [];
@@ -1007,6 +1007,12 @@ const UP_TESTS = {
     ok('招式牌都乘 moveMul，基本牌不乘', (() => { const f = id => G.vm('cardDef')({ id, tr: [] }).dmg, b = id => G.CARDS[id].dmg; return f('spade') === Math.round(b('spade') * G.CFG.CARD.moveMul) && f('dig') === b('dig'); })());
     ok('顏色倍率：CHAR 的 col 乘那個顏色的牌，別色和沒給角色的不變', (() => { const C = G.CFG.CHAR.digger, f = (id, ch) => G.vm('cardDef')({ id, tr: [] }, ch).dmg, m = (C.dmg || 1) * G.CFG.CARD.moveMul, b = id => G.CARDS[id].dmg; return f('spade', 'digger') === Math.round(b('spade') * m * C.col.R) && f('stomp', 'digger') === Math.round(b('stomp') * m * C.col.Y) && C.col.Y !== C.col.R; })());
     ok('重箭：只有這串最後一張兩倍（自己一張也算），畫面寫的跟打出去的一樣', (() => { const X = arena(['gunner']), hv = r => { X.Run.rows[1].left = row(X.G, r, 1); X.G.vm('syncDeck')(1); X.p.pile = []; return X.G.vm('peekCards')(X.p, X.Run.decks[1].length).map(q => [q.card.id === 'aimshot' ? (q.hv ? 1 : 0) : '-', X.G.vm('realDmg')(q.card, X.p) === X.G.moveDef(X.p, q.key).dmg ? '' : '不一樣'].join('')).join(); }; const r = [hv('shot aimshot'), hv('aimshot aimshot'), hv('aimshot shot aimshot')]; return r[0].endsWith('1') && r[1] === '0,1' && r[2].startsWith('0') && r[2].endsWith('1') && !r.join().includes('不一樣'); })());
+    // 收尾傷害最少＝基本牌打一下：整串打空也一樣、厚葬第二次六成；祕術師疊毒的那色照舊沒有傷害；打得多的照比例，不多補
+    { const bad = [], C = G.vm('CARD_COL'), KIT = G.vm('FIN_KIT'); for (const ch of G.CHAR_IDS) for (const c of ['R', 'B', 'Y']) {
+        const X = arena([ch], G => { G.CFG.FINISH.low = 1; }), ids = G.CHARS[ch].pool.filter(i => C[i] === c), D = X.G.vm('finDef'), low = X.G.vm('baseHit')(X.p), P = X.G.vm('finPct')(2, c); X.Run.rows[1].left = ids.slice(0, 2).map(i => card(X.G, i)); X.G.vm('syncDeck')(1); const u = X.Run.decks[1][1].u, f = (S, h) => (D(1, ch, u, S, 0, null, null, 0, h) || {}).dmg;
+        const got = [f(undefined), f(10), f(1000), f(10, 1)], want = KIT[ch][c].tox ? [0, 0, 0, 0] : [low, low, Math.round(1000 * P), Math.round(low * 0.6)]; if (!(low > 0) || J(got) !== J(want)) bad.push(`${ch}${c} ${got}／要 ${want}`); }
+      ok('收尾最少＝基本牌打一下：七個角色三色，打空、打很少、厚葬第二次六成；疊毒的不補', !bad.length, bad.join('　')); }
+    { const v = lap('blade', 'zap zap', { low: 1, es: [[900, 500]], each: (S, p, i, c) => { if (c === 2 && !S.mv) S.mv = i; if (S.mv && i > S.mv + 12) { Object.assign(S.W.enemies[0], { x: 660, y: 500 }); } } }); ok('收尾最少：整串打空，收尾還是打一下基本牌', v.fin === 1 && !v.before[0] && v.dmg[0] > 0, J([v.before, v.dmg, v.S.G.vm('baseHit')(v.p)])); }
     ok('收尾：只有最後一張有收尾', k('upper upper', 0) === null && k('upper upper', 1).dmg === Math.round(100 * G.vm('FIN_COLS').R.pct[0])); }
   { const b = lap('blade', 'zap zap+again@1'), c = lap('blade', 'zap+again@1 zap'); ok('收尾：吃到插在最後一張的強化，插在前面的不算', b.log.length === 3 && b.p.slot === 1 && b.S.G.vm('finDef')(1, 'blade', b.S.Run.decks[1][1].u, 100).parts.length === 1 && c.S.G.vm('finDef')(1, 'blade', c.S.Run.decks[1][1].u, 100).parts.length === 0); }
   // 裂地晚炸的不算進這串；瓶子等落地才出收尾；毒＝層數×引爆每層

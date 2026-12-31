@@ -145,6 +145,8 @@ const longestRun = slot => finChains(deckOf(slot), rowRule(slot)).filter(r => r.
 //   代號 f<這串最後一張的編號>@<第幾次打這串>，只打了一段（急收、頭尾相連第一輪的排頭）再加 :<打了幾種>，厚葬的第二次再加 x，接在別色的串後面的（雙色）再加 -<前一串第幾次>（後面照舊接 .p、~集氣幾格、% 擋到、#搭著幾支、.q）；傷害＝房主記的「這串每一下打中最痛那隻」加總（p.finS）× 比例
 const FIN_KEY = /^f(\d+)@(\d+)(?::\d+)?x?(?:\.p(\d+))?(?:~([0-4]))?(%)?(?:#(\d))?(\.q)?$/, FIN_JOIN = /^(f\d+@\d+(?::\d+)?x?)-(\d+)(?:-(\d+))?/, FIN_PART = /^f\d+@\d+(?::(\d+))?(x)?/;
 const FIN_STATUS = ['vuln', 'weak', 'poison', 'chill', 'shock'];
+// 收尾傷害最少＝自己基本牌打一下（打出來的加起來太少、整串打空也有；厚葬第二次照 thick.part）；疊毒的那色沒有傷害，不補
+const finLow = (slot, ch) => baseHit({ char: ch }) * dmgUp(slot) * CFG.FINISH.low;
 const finShape = c => Object.assign(FIN_COLS[c].form(CFG.FINISH), CFG.FINISH.time[c]);
 // 這串最後一張 u 的收尾；S＝這串記到的 { sum, pois, arm }（只給數字＝sum）；n 集氣幾格；J 雙色：前一串記到的（兩串的傷害、毒、護甲、招數加起來，也吃前一串最後一張的強化）；kind 只打了一段時算幾種招、half 厚葬的第二次
 function finDef(slot, ch, u, S, n, J, J2, kind, half) {
@@ -154,12 +156,14 @@ function finDef(slot, ch, u, S, n, J, J2, kind, half) {
   const R = s.run.R, A = J && duoOf(u, deckOf(slot), R), T = A && J2 && triOf(u, deckOf(slot), R), len = N + (A ? A.n : 0) + (T ? T[0].n : 0), pct = T ? CFG.FINISH.duo.tri : A ? CFG.FINISH.duo.pct : finPct(N, s.run.c);
   for (const X of [A && J, T && J2]) if (X) S = { sum: (S.sum || 0) + (X.sum || 0), pois: (S.pois || 0) + (X.pois || 0), arm: (S.arm || 0) + (X.arm || 0) };
   if (half) { const k = CFG.FINISH.thick.part; S = { sum: (S.sum || 0) * k, pois: (S.pois || 0) * k, arm: (S.arm || 0) * k }; }
-  const last = cardDef(findCard(slot, u), ch), d = Object.assign(finShape(s.run.c), { fin: s.run.c, dmg: Math.round((S.sum || 0) * pct * (CFG.FINISH.finChar[ch] || 1) * (1 + (CFG.FINISH.kit.holdMul - 1) * (n || 0) / 4)), heavy: 1, noStr: 1, tr: [], fx: [], parts: [] });
+  const low = Math.round(finLow(slot, ch) * (half ? CFG.FINISH.thick.part : 1)), hold = 1 + (CFG.FINISH.kit.holdMul - 1) * (n || 0) / 4;
+  const last = cardDef(findCard(slot, u), ch), d = Object.assign(finShape(s.run.c), { fin: s.run.c, dmg: Math.round(Math.max(low, (S.sum || 0) * pct * (CFG.FINISH.finChar[ch] || 1)) * hold), heavy: 1, noStr: 1, tr: [], fx: [], parts: [] });
   for (const f of FIN_STATUS) if (last[f]) d[f] = last[f];
   const feel = finFeel(ch, s.run.c); Object.assign(d, { hitStop: byLen(feel.stop, len), kb: feel.kb || 0, len, each: feel.each || 0 });
   if (feel.full) d.hitStop = lerp(d.hitStop, feel.full, (n || 0) / 4);
   const kit = FIN_KIT[ch] && FIN_KIT[ch][s.run.c]; if (kit) kit.mod(d, S, CFG.FINISH.kit);
-  const A2 = altOf({ slot, char: ch }, 'fin'); if (A2) { d.dmg = Math.round(d.dmg * A2.body); if (kit && kit.tox) d.poison = Math.round((d.poison || 0) * A2.body); }   // 9 級的新收尾（alt.js）：本體輕一點
+  const A2 = altOf({ slot, char: ch }, 'fin'); d.full = d.dmg; if (A2) { d.dmg = Math.round(d.dmg * A2.body); if (kit && kit.tox) d.poison = Math.round((d.poison || 0) * A2.body); }   // 9 級的新收尾（alt.js）：本體輕一點；full 沒變輕的，影子照它算
+  if (!(kit && kit.tox)) d.dmg = Math.max(low, d.dmg);
   if (T) d.three = 1;
   d.dz = byLen(CFG.DAZE.fin, N);   // 照自己這串幾招（雙色不加前一串的）
   return boostDef(d, boostsOf(slot, u, A ? A.us[A.us.length - 1] : null));

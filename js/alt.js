@@ -58,7 +58,7 @@ function altDef(p, key) {
   const t = key[0], fin = key[1] === 'f', A = t === 's' ? altOf(p, 'trait') : altOf(p, fin ? 'fin' : 'dash'); if (!A || (t === 's' ? !A.wait || fin : !A.at)) return null;
   const d = moveDef(p, key.slice(1)); if (!d) return null;
   if (t === 's') return !d.shot ? null : Object.assign({}, d, { still: 1 - 1 / A.mul, dmg: Math.round(d.dmg * A.mul), parts: d.parts && d.parts.map(q => Object.assign({}, q, { dmg: Math.round(q.dmg * A.mul) })) });
-  const sum = fin ? d.dmg / A.body : [d, ...d.parts].reduce((a, q) => a + (q.dmg || 0), 0), o = { alt: fin ? 'fin' : 'dash', dmg: Math.round(sum * A.part), dz: 0, kb: 0, hitStop: 0, hitAt: 0, dur: 0, cancel: 0, noStr: 1, tr: [], fx: [], parts: [] };
+  const sum = fin ? d.full : [d, ...d.parts].reduce((a, q) => a + (q.dmg || 0), 0), o = { alt: fin ? 'fin' : 'dash', dmg: Math.round(sum * A.part), dz: 0, kb: 0, hitStop: 0, hitAt: 0, dur: 0, cancel: 0, noStr: 1, tr: [], fx: [], parts: [] };
   for (const k of ['shape', 'range', 'arc', 'width', 'dirs', 'reach', 'one', 'fin']) if (d[k] != null) o[k] = d[k];
   return o;
 }
