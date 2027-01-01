@@ -311,7 +311,8 @@ const MODE_TESTS = {
   const share = (n, orbs, o = {}) => { const S = arena(['medic', 'blade', 'guard', 'great'].slice(0, n)), { G, W, p } = S; if (o.halo) S.Run.ups[1] = ['halo']; W.players.forEach((q, i) => Object.assign(q, { x: p.x + i * 30, y: p.y, hp: 20, armor: 0 })); if (o.out) W.players[n - 1].x = p.x + 400; if (o.down) Object.assign(W.players[n - 1], { down: true, hp: 0 });
     for (let i = 0; i < orbs; i++) W.orbs.push({ id: 900 + i, slot: 1, rm: p.room, x: p.x - 120, y: p.y + 100, t: 0 }); G.applyAct(p, { k: 'repair' }); return W.players.map(q => Math.round(q.hp) - (q.down ? 0 : 20) + (o.halo ? ':' + q.armor : '')).join(); };
   const T = [share(1, 6), share(2, 6), share(4, 6), share(4, 1), share(2, 6, { out: 1 }), share(2, 6, { down: 1 }), share(4, 6, { halo: 1 })], ha = Math.min(60, 6 * loadGame().vm('UPS_K').haloArmor);
-  ok('祈禱平分：6 顆共 12 血，1 人 12、2 人各 6、4 人各 3；4 人 1 顆每人最少 1；圈外和倒地的不算；光盾每人都拿整份', T.join(' ') === `12 6,6 3,3,3,3 1,1,1,1 12,0 12,0 ${Array(4).fill('3:' + ha).join()}`, T.join(' '));
+  ok('祈禱平分：組隊 6 顆共 12 血，2 人各 6、4 人各 3；一個人玩每顆 4；4 人 1 顆每人最少 1；圈外和倒地的不算；光盾每人都拿整份', T.join(' ') === `24 6,6 3,3,3,3 1,1,1,1 12,0 12,0 ${Array(4).fill('3:' + ha).join()}`, T.join(' '));
+  const say = n => { const S = arena(['medic', 'blade'].slice(0, n)), t = S.G.CHARS.medic.rmbText(S.G.vm('rmbDef')(S.p)); return t.split('；')[1]; }; ok('祈禱的字照當下隊伍寫', say(1) === '每顆回 4 血' && say(2) === '每顆回 2 血，260 內的人平分', say(1) + '／' + say(2));
   ok('祈禱：附近沒有光球放不出來（不回血、不進冷卻、照常走）', f0.me === 20 && f0.cd === 0 && f0.moved > 0 && f0.orbs === 2, JSON.stringify(f0));
   ok('祈禱：房主照地上真的有的光球算（地上沒有，隊友亂送也不回血）', (() => { const S = arena(['medic']), { G, p } = S; p.hp = 10; G.applyAct(p, { k: 'repair', n: 99 }); return Math.round(p.hp) === 10; })());
   // 撿光球：受傷的人走過去回 orbHeal 血；滿血的人撿不起來（留給隊友）；放久了消失

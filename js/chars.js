@@ -62,8 +62,8 @@ const CHARS = {
     role: '近戰。打怪掉光球回血，右鍵吸球',
     basic: 'wrench',
     pool: ['holyray', 'halo', 'wrench', 'clamp', 'bigwrench', 'bind', 'callwr', 'scan', 'judge', 'ward', 'holybolt', 'smite', 'sanct', 'loadstaff'],
-    rmb: { kind: 'repair', name: '祈禱', grow: ['pull', 'r'], cd: 5, pull: 320, r: 260, per: 2, lock: 0.5 },
-    rmbText: r => `吸 ${r.pull} 內光球；每顆回 ${r.per} 血，${r.r} 內的人平分；定身 ${r.lock} 秒・沒光球放不出・冷卻 ${r.cd} 秒`,
+    rmb: { kind: 'repair', name: '祈禱', grow: ['pull', 'r'], cd: 5, pull: 320, r: 260, per: 2, solo: 4, lock: 0.5 },
+    rmbText: r => `吸 ${r.pull} 內光球；每顆回 ${prayPer(r)} 血${W.players.length > 1 ? `，${r.r} 內的人平分` : ''}；定身 ${r.lock} 秒・沒光球放不出・冷卻 ${r.cd} 秒`,
     ult: { name: '復甦', need: 16, at: 0.4, lock: 0.6, r: 260, heal: 0.1, rise: 0.5, hp: 0.5, weak: 4, k: 1.5, up: { self: 1 } },
     passive: { revive: 1.25, reviveHp: 0.5, text: () => '救人 +25%・救起 50% 血' },
   },
@@ -123,6 +123,7 @@ const RMB_UPS = {
   walkpray: { ch: 'medic', name: '邊走邊禱', text: () => '祈禱時可走', mod(r) { r.lock = 0; } },
 };
 const UPS_K = { wideShock: 2, roar: { r: 360, str: 2, armor: 3, taunt: 3 }, heavyMul: 2, heavyStun: 1, again: 1, splitA: 0.22, pinStun: 1.2, wide: 1.5, blastKb: 420, haloArmor: 4, linger: 2, flipDz: 0.5 };
+const prayPer = R0 => (W.players.length > 1 ? R0.per : R0.solo);   // 祈禱一顆光球總共回多少：一個人玩 solo，組隊 per（圈裡的人平分）
 const upsOf = slot => (Run.ups && Run.ups[slot]) || [];
 // 這個人現在的右鍵（角色的右鍵＋拿到的升級）；房主和自己電腦都用這個算
 // n：蓄右鍵用掉幾層（grow 列的那幾個數字每層變大）

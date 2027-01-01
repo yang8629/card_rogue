@@ -314,10 +314,10 @@ function makeBots(G, opt = {}) {
       });
       return m && m.v >= (c.wait > 1.2 ? 1 : R0.wallDmg) ? { a: m.x, d: R0.dist } : null;
     },
-    // 祈禱：附近 2 顆以上、範圍內有人（含自己）缺的血吃得下 2 顆；定身的時候不會被打
+    // 祈禱：附近 2 顆以上、範圍內有人（含自己）缺 6 血以上（平衡是照這個量的）；定身的時候不會被打
     medic(c) {
       const { p, R0 } = c;
-      if (F.nearOrbs(p, R0.pull).length < 2 || !W.players.some(q => !q.down && !q.gone && q.room === p.room && dist(q, p) < R0.r && q.maxhp - q.hp >= R0.per * 2)) return null;
+      if (F.nearOrbs(p, R0.pull).length < 2 || !W.players.some(q => !q.down && !q.gone && q.room === p.room && dist(q, p) < R0.r && q.maxhp - q.hp >= 6)) return null;
       trace(p, null, 0, 0, 0); return risk(c.L, c.inv).t > R0.lock + 0.1 ? { a: p.aim, d: 60 } : null;
     },
     // 鏟起：冷卻好就鏟最近的；牌組有掄擊、砸地就等快輪到那張再鏟（太早鏟，怪會先被打死；最多等 2.5 秒）。鏟著：快沒時間才拋，朝別的怪、牆、坑；王插到最後再撬

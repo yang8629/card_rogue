@@ -57,7 +57,7 @@ function makeBuild(G, mode, color, { mix: mixed, mix2, one, cell, duo, mono, nor
   }
   // 右鍵要靠左鍵餵的角色（只有 good）：左鍵排打一輪放上去多少毒、掉幾顆光球，換算成每秒
   //   引爆：同一隻身上疊到右鍵好的那一刻（毒每秒自己掉 1 層；毒不消失，算第一次和第二次的平均）；右鍵的強化照引爆的傷害；沒算蓄爆
-  //   祈禱：打一隻，一招掉一顆；光球 orbLife 秒就消失、一間最多 orbCap 顆。HEAL 每秒回 1 血分數多幾成（暫定）、最多 HEAL_MAX 倍
+  //   祈禱：打一隻，一招掉一顆；光球 orbLife 秒就消失、一間最多 orbCap 顆。一顆算 3 血（平衡是照這個量的）；HEAL 每秒回 1 血分數多幾成（暫定）、最多 HEAL_MAX 倍
   const HEAL = 0.1, HEAL_MAX = 1.5;
   const FEED = {
     detonate(v, R, cd, lap, defs, w) {
@@ -67,7 +67,7 @@ function makeBuild(G, mode, color, { mix: mixed, mix2, one, cell, duo, mono, nor
     },
     repair(v, R, cd, lap, defs) {
       const K = G.CFG.CARD, orbs = defs.filter(d => V('hasFx')(d, 'orb')).length / lap.t, n = Math.min(orbs * Math.min(cd, K.orbLife), K.orbCap);
-      return v * Math.min(HEAL_MAX, 1 + HEAL * n * R.per / cd);
+      return v * Math.min(HEAL_MAX, 1 + HEAL * n * 3 / cd);
     },
   };
   function feed(slot, v, lap, style) {
