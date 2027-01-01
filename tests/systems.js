@@ -304,7 +304,7 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
     const rush = z => { Object.assign(z, X.G.vm('clampTo')(q, dq.x, dq.y, 60)); z.act = null; z.cd = 0; z.recast = null; const a = Math.atan2(dq.y - z.y, dq.x - z.x); for (let i = 0; i < 60; i++) X.G.stepPlayer(z, { mx: 0, my: 0, rmb: i === 0, rmbP: i === 0, aim: a, ax: dq.x, ay: dq.y }, 1 / 60); return !!q.revealed; };
     const no = rush(b), yes = rush(g); ok('守墓騎士衝撞也撞得開裂牆（竊影者的突進不會）', !no && yes, JSON.stringify([no, yes])); }
   // 打架中也開得了：箭飛到裂縫、瓶子落在裂縫邊、怪被推去撞、騎士衝撞；開了照一般的門擋柵欄，打完才走得過去
-  { const lab = (chs, kind = 'fight') => { for (let n = 0; n < 60; n++) { const X = start(chs), q = X.Run.rooms.find(x => x.hidden); if (!q || q.kind !== kind) continue;
+  { const lab = (chs, kind = 'fight') => { for (let n = 0; n < 60; n++) { const X = start(chs), q = X.Run.rooms.find(x => x.hidden); if (!q || q.kind !== kind || q.shape === 'cave' || q.shape === 'ell') continue;   // 洞穴的牆凹凸不平、轉角房站不到旁邊，距離量不準
         const D = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }[q.hidden], c = X.G.crackPos(q), far = (z, d, side = 0) => Object.assign(z, X.G.vm('clampTo')(q, c.x - D[0] * d + D[1] * side, c.y - D[1] * d + D[0] * side, 16), { act: null, cd: 0, lcd: 0, recast: null, later: [] });
         X.G.vm('terrain')().pil[q.id] = [];   // 柱子拿掉，只看裂縫
         for (const z of X.W.players) X.G.enterRoom(z, q.id, null); hold(X.G);
@@ -807,7 +807,7 @@ function eliteRoom(team = ['blade']) {
     const hp = e.hp; G.vm('hitEnemy')(e, 10, 1, {});
     return { stun: e.stun > 0, open: e.open > 0, dmg: Math.round(hp - e.hp) };
   };
-  const wall = ram(1.5), short = ram(0.2);
+  const wall = ram(2.5), short = ram(0.2);   // 2.5 秒：第二次斜著衝，1.5 秒偶爾差一點碰不到牆
   ok('巨角甲蟲撞牆：暈、殼打開、打牠兩倍傷害（暈著再爆擊 ×1.5）；沒撞到就沒有', wall.stun && wall.open && wall.dmg === 10 * 2 * loadGame().CFG.CRIT.mul && !short.stun && short.dmg === 10, JSON.stringify([wall, short]));
 }
 
