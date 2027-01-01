@@ -48,6 +48,6 @@ const wt = await host.evaluate(() => (W.t - T0) / ((performance.now() - R0) / 10
 check(calm[1] === 0 && hit[1] === 1, '隊友那台：被打中的怪畫面上定住一下 ' + hit[1]); check(wt > 0.94, '房主的世界沒有停：時間走 ' + wt.toFixed(2) + ' 倍'); await wait(300); check(await mate.evaluate(() => UltFx.held.size === 0), '定住的怪放開了');
 // 復甦：倒地的隊友站起來、自己走得動
 await host.evaluate(() => { const q = playerBySlot(2); q.down = true; q.hp = 0; playerBySlot(1).x = roomMid(myRoom()).x - 400; }); await wait(500); check(await mate.evaluate(() => playerBySlot(2).down), '隊友倒地');
-await host.evaluate(() => { const p = playerBySlot(1); p.char = 'medic'; Object.assign(p, { ult: 12, ultX: 100 }); ultApply(p, { x: p.x, y: p.y }); }); await wait(1300);
+await host.evaluate(() => { const p = playerBySlot(1); p.char = 'medic'; Object.assign(p, { ult: ultOf(p).need, ultX: 100 }); ultApply(p, { x: p.x, y: p.y }); }); await wait(1300);
 const x0 = await mate.evaluate(() => playerBySlot(2).x); await mate.keyboard.down('a'); await wait(500); await mate.keyboard.up('a'); const up = await mate.evaluate(x0 => { const p = playerBySlot(2); return [p.down, Math.round(p.hp), Math.round(x0 - p.x)]; }, x0); check(!up[0] && up[1] > 50 && up[2] > 40, '救起來：一半血、走得動 ' + up);
 check(!errors.length, '沒有頁面錯誤 ' + errors.slice(0, 3).join('｜')); await browser.close(); console.log(fails.length ? '沒過 ' + fails.length : '全部通過'); process.exit(fails.length ? 1 : 0);
