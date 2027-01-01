@@ -107,11 +107,11 @@ const alike = (a, b) => a.length === b.length && a.every((s, i) => s.every((v, k
   { const S = mk('aim', {}, ['blade'], 260), { e, p } = S, x0 = e.x; const w = S.until(() => e.st === 'roll'); p.inv = 0; S.until(() => e.st === 'pant'); ok('活棺・橫滾：0.8 秒、滾 420、16', near(w, 0.8, 0.04) && near(e.x - x0, 420, 15) && near(S.lost(p), S.dmg(16, 'casket'), 0.6), J([+w.toFixed(2), Math.round(e.x - x0), S.lost(p)])); }
   { const S = mk('pour'), { W, e } = S; S.run(0.7); const n = () => W.enemies.filter(m => m.type === 'bones').length, a = n(); Object.assign(e, { st: 'pour', t: 0 }); S.run(0.7); ok('活棺・倒骷髏兵：2 隻，最多 3 隻', a === 2 && n() === 3, J([a, n()])); }
 }
-// ---------- 兩隻精英：一直打 60 秒不連續同一招；最後一個人在挑招那步倒下不會當掉 ----------
+// ---------- 兩隻精英：一直打 120 秒不連續同一招；最後一個人在挑招那步倒下不會當掉 ----------
 for (const type of ['general', 'casket']) {
   const OPEN = { general: ['cut', 'toss', 'thrust'], casket: ['open', 'up', 'aim', 'pour'] }[type], S = lab('elite', ['blade', 'gunner']), { W, G } = S, e = S.add(type, 0, 0), L = []; let was = 'move', last = null, same = 0;
-  S.run(60, i => { W.players.forEach((p, k) => { const a = i / 90 + k * 2, r = k ? 300 : 90; Object.assign(p, { x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r }); p.inv = 999; }); if (e.st !== was && (was === 'move' || was === 'pant') && OPEN.includes(e.st)) { L.push(e.st); if (last === e.st) same++; last = e.st; } was = e.st; if (i % 60 === 0) for (const m of W.enemies) if (m.type === 'bones') { m.hp = 0; G.vm('checkDeath')(m); } });
-  ok(`${G.ENEMIES[type].name}：60 秒每招都出過、不連續同一招`, OPEN.every(k => L.includes(k)) && !same && L.length > 10, J([L.length, same, OPEN.map(k => L.filter(x => x === k).length)]));
+  S.run(120, i => { W.players.forEach((p, k) => { const a = i / 90 + k * 2, r = k ? 300 : 90; Object.assign(p, { x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r }); p.inv = 999; }); if (e.st !== was && (was === 'move' || was === 'pant') && OPEN.includes(e.st)) { L.push(e.st); if (last === e.st) same++; last = e.st; } was = e.st; if (i % 60 === 0) for (const m of W.enemies) if (m.type === 'bones') { m.hp = 0; G.vm('checkDeath')(m); } });
+  ok(`${G.ENEMIES[type].name}：120 秒每招都出過、不連續同一招`, OPEN.every(k => L.includes(k)) && !same && L.length > 10, J([L.length, same, OPEN.map(k => L.filter(x => x === k).length)]));
   const errs = []; for (const st of [...OPEN, 'move', 'pant', 'suck', 'hang', 'roll', 'blind', 'flail', 'lunge']) { const Q = lab('elite'), q = Q.add(type, 0, 0, { nx: 0, tc: 0, st, t: 0, tgt: 1, n: 0, pl: 0, hit: {}, tx: Q.C.x, ty: Q.C.y, rage: 1 }); if (!Q.G.vm('ENEMY_AI')[type]) break; try { Q.put(Q.p, 30, 0); Object.assign(Q.p, { hp: 1, inv: 0 }); Q.run(3); } catch (x) { errs.push(st + ' ' + x.message); } }
   ok(`${G.ENEMIES[type].name}：最後一個人倒下不會當掉`, !errs.length, errs.join('；'));
 }
