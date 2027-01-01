@@ -41,7 +41,7 @@ const FinUI = {
 
   // ---------- 牌組：左鍵排 ----------
   title(rw, used, hint) {
-    return `<div class="hand-title">左鍵 <b>${rw.left.filter(c => !isBoost(c)).length}${rowRel('light') ? `<small>／${CFG.FINISH.light}</small>` : ''}</b> 招<small>・</small>強化格 <small>${Run.train ? used : `${used}／${rw.cap}`}</small>${hint ? `<span class="hint">${hint}</span>` : ''}</div>`;
+    return `<div class="hand-title">左鍵 <b>${rw.left.filter(c => !isBoost(c)).length}${rowRel('light') ? `<small>／${CFG.FINISH.light}</small>` : ''}</b> 招${Run.train ? `<small>・</small>強化格 <small>${used}</small>` : BoostUI.known(rw) ? `<small>・</small>強化格 <span class="hcells">${Array.from({ length: Math.max(used, rw.cap) }, (_, i) => `<i class="${i < used ? 'on' : ''}"></i>`).join('')}</span>` : ''}${hint ? `<span class="hint">${hint}</span>` : ''}</div>`;
   },
   // 畫左鍵排。rw2：拖牌中放下去之後的樣子，跟現在的比：新接上的線淡＋虛線框、斷掉的灰虛線、收尾牌子 ▲▼；u：拖著的那張
   drawRow(rw, rw2, u) {

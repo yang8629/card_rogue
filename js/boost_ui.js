@@ -100,6 +100,8 @@ const BoostUI = {
     const tag = sel === ' sel' ? `<span class="tag">賣 ◆${CFG.RUN.boost.sell[c.lv - 1]}<br>再點一次</span>` : '';
     return boostHTML(c, { cls: sel, extra: tag, right: z === 'right', foot: z !== 'bag', attr: `data-bu="${c.u}" data-info="${esc(boostInfo(c, z === 'bag' ? '備用區' : ''))}"` });
   },
+  // 強化格要不要寫：拿過強化、加過格、或正在加格台（不然新手看不懂那是什麼）
+  known: rw => [...rw.left, ...rw.right, ...rw.bag].some(isBoost) || rw.cap > CFG.BOOST.cells || RoomUI.obj === 'cell',
   // 牌腳：招式吃到的強化、強化給了哪邊。rw2 是放下去之後的樣子時（拖牌中），跟現在比：多的火光框＋新格閃、少的灰框＋斜線
   paint(rw2) {
     const me = Net.mySlot, rw = Run.rows[me];
@@ -111,7 +113,8 @@ const BoostUI = {
       card.classList.toggle('up', !!rw2 && weighB(now) > weighB(was)); card.classList.toggle('down', !!rw2 && weighB(now) < weighB(was));
       const L = now.map(x => ({ u: x, st: rw2 && !was.includes(x) ? 'new' : ''}))
         .concat(rw2 ? was.filter(x => !now.includes(x)).map(x => ({ u: x, st: 'gone'})) : []);
-      el.innerHTML = Array.from({ length: u === 'rmb' ? rmbMax() : CFG.BOOST.eat }, (_, i) => chipHTML(L[i])).join('');
+      const d = this.drag, inn = d && [...rw.left, ...rw.right].some(c => c.u === d.u), hole = d && d.on && isBoost(this.byU[d.u] || {}) && (inn || [...rw.left, ...rw.right].filter(isBoost).length < rw.cap) && !L.some(x => x.u === d.u) && L.length < (u === 'rmb' ? rmbMax() : CFG.BOOST.eat);   // 空格只在拖著強化的時候出現：這裡可以插
+      el.innerHTML = L.map(x => chipHTML(x)).join('') + (hole ? '<i class="hole"></i>' : '');
     }
     for (const el of document.querySelectorAll('#panel [data-give]')) {
       const u = +el.dataset.give, w = F.why[u], to = F.to[u] || [];

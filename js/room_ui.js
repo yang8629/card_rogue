@@ -285,6 +285,7 @@ const RoomUI = {
       side += '</div>';
     }
     // 牌組在右邊（每個面板都一樣）；左邊放牌以外的東西
+    if (Run.floor === 0 && myRoom() && myRoom().kind === 'start') side += '<button class="btn main go1" data-close="1">出發</button>';   // 開局選完第一張：一顆大的
     return ['牌組', '', '', `<div class="bag top">${side}</div>`];
   },
 
@@ -293,6 +294,7 @@ const RoomUI = {
     const d = b.dataset, me = Net.mySlot;
     const r = BoostUI.click(b); if (r !== undefined) return r;
     if (d.tr) return TrainUI.click(d.tr);   // 訓練場的面板
+    if (d.close) { this.close(); return true; }
     if (d.altar) { runDo({ k: 'altar', u: +d.altar }); AltarUI.u = null; this.close(); return true; }   // 關掉面板看它燒，燒完三選一自己跳出來
     if (d.rr) runDo({ k: 'reroll', n: 0 });
     else if (d.pick) { const [n, c] = d.pick.split(',').map(Number); runDo({ k: 'pick', n, c }); }
@@ -305,7 +307,7 @@ const RoomUI = {
   },
 
   init() {
-    const SEL = '[data-pick],[data-rr],[data-buy],[data-ware],[data-rest],[data-warp],[data-good],[data-cell],[data-bu],[data-bmode],[data-tr],[data-altar]';
+    const SEL = '[data-pick],[data-rr],[data-buy],[data-ware],[data-rest],[data-warp],[data-good],[data-cell],[data-bu],[data-bmode],[data-tr],[data-altar],[data-close]';
     $('panel').addEventListener('click', e => {
       const b = e.target.closest(SEL);
       if (!b || b.disabled || b.classList.contains('dis') || this.dragged) return;
