@@ -8,7 +8,7 @@ const GRADE_TEXT = [
   '', '精英房多帶一組小怪', `墓王一開場就有影子；其他的王血剩 ${pctT(META.grade.phase2)} 就進第二段`, '',
   '往下一層、休息的回血減半', `精英房一次兩隻，血各 ${pctT(META.grade.twin)}（不帶小怪）`,
 ];
-const gradeLines = g => [GRADE_TEXT[g], `怪和王的血、打人 +${pctT(META.grade.foe[g] - 1)}`].filter(Boolean);
+const gradeLines = g => [GRADE_TEXT[g], `怪和王的血、打人 +${pctT(foeUp(g) - 1)}`].filter(Boolean);
 // 沒解鎖的怎麼解鎖
 const unlockHow = id => (Save.done(id) ? '蓋回去了' : TASKS[id].text);
 const UP_TEXT = { hp: ['火爐', n => `最大血 +${pctT(META.up.hp.per * n)}`, n => `+${pctT(META.up.hp.per * n)}`], dmg: ['磨刀石', n => `傷害 +${pctT(META.up.dmg.per * n)}`, n => `+${pctT(META.up.dmg.per * n)}`], pot: ['水瓶架', n => `開局 ${CFG.RUN.potion.start + n} 瓶${n ? `，最多帶 ${CFG.RUN.potion.max + n} 瓶` : ''}`, n => `${CFG.RUN.potion.start + n} 瓶`] };   // 名字、現在、下一級
