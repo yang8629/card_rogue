@@ -233,7 +233,7 @@ const Fx = {
       case 'noscoop': if (ev.s === me) this.num({ x: ev.x, y: ev.y - 70, v: '面前沒有怪', c: '#b1a8a1', life: 0.7 }); break;
       case 'detonate': this.ring(ev.x, ev.y, 20, ev.r, 0.5, '#8cff5a', 6); this.shake = Math.max(this.shake, 6); break;
       case 'roar': if (ev.id) { EliteFx.on(ev); break; } { const p = pl(ev.s); this.ring(ev.x, ev.y, 20, ev.r, 0.55, p ? p.color : '#fff', 8); this.ring(ev.x, ev.y, 10, ev.r * 0.7, 0.45, '#ff5a5a', 5); this.num({ x: ev.x, y: ev.y - 40, v: '戰吼！力量＋護甲', c: '#ff8a8a', life: 1.2, big: 1 }); this.shake = Math.max(this.shake, 6); } break;
-      case 'eswing': if (TombView.on(ev) || EliteFx.on(ev)) break; this.arcs.push({ x: ev.x, y: ev.y, a: ev.a, r: ev.r, arc: ev.arc, life: 0.22, max: 0.22, c: '#ff4060' }); break;
+      case 'eswing': if (PriestView.on(ev) || TombView.on(ev) || EliteFx.on(ev)) break; this.arcs.push({ x: ev.x, y: ev.y, a: ev.a, r: ev.r, arc: ev.arc, life: 0.22, max: 0.22, c: '#ff4060' }); break;
       case 'lampon': case 'lampoff': case 'darkhit': case 'darkstop': case 'crossfire': PriestView.on(ev); break;
       case 'handslam': case 'handclap': case 'handsweep': case 'handbreak': case 'handgrow': GolemView.on(ev); break;
       case 'webtear': case 'webcut': case 'websnap': case 'webpop': case 'qstab': QueenView.on(ev); break;
@@ -383,7 +383,7 @@ function renderFight(dt) {
   if (fightOn) safe(ctx, () => { Notice.drawSelf(ctx, me); PowerFx.mine(ctx, me); });
   for (const f of [() => MateFx.draw(ctx), () => DuoFx.draw(ctx, false), () => FinUI.drawNames(ctx), () => UniteFx.shrink(), () => drawNums(ctx), () => UniteFx.num(ctx), () => SoulFx.drawNum(ctx), () => Notice.drawWords(ctx)]) safe(ctx, f);
   ctx.restore();
-  if (!Run.hut) safe(ctx, () => drawHud(ctx, me));   // 小屋沒有血條、牌、小地圖
+  if (!Run.hut) { safe(ctx, () => PriestView.hud(ctx)); safe(ctx, () => drawHud(ctx, me)); }   // 小屋沒有血條、牌、小地圖
 }
 
 // 房間在不在鏡頭裡（多留一段，走道和牆也算）
@@ -411,7 +411,7 @@ function drawMarks(ctx, fightOn, dt) {
     safe(ctx, () => TombView.souls(ctx));
     for (const e of W.enemies) safe(ctx, () => drawEnemyTelegraph(ctx, e, dt));
     if (W.boss && W.boss.hp > 0) safe(ctx, () => drawBossTelegraph(ctx, W.boss));
-    safe(ctx, () => TombFx.draw(ctx, false, true));
+    safe(ctx, () => TombFx.draw(ctx, false, true)); safe(ctx, () => PriestView.draw(ctx));
   }
   for (const o of W.lobs) safe(ctx, () => drawLobShadow(ctx, o));
   for (const z of W.zones || []) safe(ctx, () => drawZone(ctx, z));
@@ -436,7 +436,7 @@ function drawZone(ctx, z) {
 function drawStanding(ctx, near, fightOn, me, dt) {
   const stand = [], boss = fightOn && W.boss && W.boss.hp > 0;
   if (fightOn) for (const e of W.enemies) stand.push([viewPos(e).y, () => { const v = R.eased('e' + e.id, e.x, e.y, dt); spawnRing(ctx, e, v); Feel.drawGhosts(ctx, e); PFX.drawOn(ctx, 'e' + e.id, 'back', v); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'e' + e.id, v, monBox(e.type), g => drawEnemy(g, e, dt), ENEMIES[e.type].noRim ? 0 : 1, Notice.rim(e)); if (e.buried > 0 && !(UltFx.sink(e) > 0 && UltFx.sink(e) < 1)) drawMound(ctx, v, e.r, e); if (e.frozen > 0) drawIce(ctx, v, e.r, e); ctx.restore(); if (e.chill > 0 && !(e.frozen > 0)) drawChill(ctx, v, e.r, e.chill); PFX.drawOn(ctx, 'e' + e.id, 'front', v); }]);
-  if (boss) stand.push([W.boss.y, () => { const B = W.boss, flat = B.kind === 'worm', v = R.eased('b' + B.id, B.x, B.y, dt); ctx.save(); if (flat) { drawWormAll(ctx, B, v); } else { drawLeapTrail(ctx); PFX.drawOn(ctx, 'e' + B.id, 'back', v); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'boss', v, B.kind === 'king' ? KING_BOX : isQueen(B) ? QueenView.box(B) : BOSS_BOX, g => { drawBoss(g, B, dt); UniteFx.shell(g, B); }, 1, Notice.rim(B)); ctx.restore(); if (B.chill > 0) drawChill(ctx, v, B.r, B.chill); PFX.drawOn(ctx, 'e' + B.id, 'front', v); } ctx.restore(); }]);   // 鑽地巨蟲是貼地的長條：小圖開大、腳底放中間；鑽在地下只有土堆，不描
+  if (boss) stand.push([W.boss.y, () => { const B = W.boss, flat = B.kind === 'worm', v = R.eased('b' + B.id, B.x, B.y, dt); ctx.save(); if (flat) { drawWormAll(ctx, B, v); } else { drawLeapTrail(ctx); PFX.drawOn(ctx, 'e' + B.id, 'back', v); ctx.save(); upright(ctx, v.x, v.y); drawOutlined(ctx, 'boss', v, B.kind === 'king' ? KING_BOX : isQueen(B) ? QueenView.box(B) : isPriest(B) ? PRIEST_BOX : BOSS_BOX, g => { drawBoss(g, B, dt); UniteFx.shell(g, B); }, 1, Notice.rim(B)); ctx.restore(); if (B.chill > 0) drawChill(ctx, v, B.r, B.chill); PFX.drawOn(ctx, 'e' + B.id, 'front', v); } ctx.restore(); }]);   // 鑽地巨蟲是貼地的長條：小圖開大、腳底放中間；鑽在地下只有土堆，不描
   for (const d of W.dummies) if (near.some(r => r.id === d.room)) stand.push([viewPos(d).y, () => drawDummy(ctx, d, dt)]);
   for (const p of W.players) if (!p.gone) stand.push([MateFx.y(p, me), () => drawPlayer(ctx, p, p === me, dt)]);
   for (const r of near) (terrain().obs[r.id] || []).forEach((o, i) => { if (!(r.broke || []).includes(i)) stand.push([o.y, () => drawObstacle(ctx, o)]); });
@@ -668,6 +668,7 @@ function candlesOf(room) {
   M.set(room.id, L); return L;
 }
 function drawCandles(ctx, room) {
+  if (noFire(room)) return;
   const P = CFG.VIEW.worldPx, G = CANDLE.glow;
   for (const c of candlesOf(room)) {
     glow(ctx, c.x, c.y - 6, G.col, G.r, G.a);
@@ -1718,7 +1719,7 @@ function drawSteady(ctx, e, v, top) {
 }
 const gapAt = new Map();   // 怪的 id → 頭上的東西（血條、字條）頂端在牠腳上面多高（notice_fx.js 的「盾開了」放在它上面）
 // 王頭頂上：圖框（FRAME.boss）比畫出來的身體高很多，照身體半徑放（量過：2.5 個半徑在蟲母頭頂外面）
-const bossTop = b => (b.kind === 'worm' ? Worm.top : b.kind === 'king' ? TOMB_TOP.king : b.r * 2.5);
+const bossTop = b => (b.kind === 'worm' ? Worm.top : b.kind === 'king' ? TOMB_TOP.king : isPriest(b) ? PRIEST_TOP / CFG.VIEW.worldPx : b.r * 2.5);
 // 跳出：pop 秒內放大到 over 倍再縮回（NUM_ANIM）
 function popScale(t, over = NUM_ANIM.over) {
   const K = NUM_ANIM;
@@ -1749,7 +1750,7 @@ function drawBullets(ctx) {
   ctx.globalCompositeOperation = 'lighter';
   for (const e of L) if (e.by !== 'golem' && e.by !== 'priest') glow(ctx, e.x, e.y, '#ff5a3d', e.r + 3);
   ctx.globalCompositeOperation = 'source-over';
-  for (const e of L) if (e.by === 'spike') quill(ctx, e); else if (e.by === 'golem') GolemFx.bone(ctx, e); else if (e.by === 'priest') PriestView.shot(ctx, e); else blit(ctx, spriteOf(`eb|${e.r}`, e.r, g => { g.fillStyle = '#ffe8d0'; g.beginPath(); g.arc(0, 0, e.r * 0.55, 0, 7); g.fill(); }, { flat: true }), e.x, e.y);
+  for (const [i, e] of L.entries()) if (e.by === 'spike') quill(ctx, e); else if (e.by === 'golem') GolemFx.bone(ctx, e); else if (e.by === 'priest') PriestView.shot(ctx, e, i); else blit(ctx, spriteOf(`eb|${e.r}`, e.r, g => { g.fillStyle = '#ffe8d0'; g.beginPath(); g.arc(0, 0, e.r * 0.55, 0, 7); g.fill(); }, { flat: true }), e.x, e.y);
 }
 
 
@@ -1761,7 +1762,7 @@ function drawLobShadow(ctx, o) {
 }
 
 function drawFx(ctx) {
-  safe(ctx, () => QueenView.over(ctx)); safe(ctx, () => GolemView.over(ctx)); safe(ctx, () => PriestView.over(ctx)); safe(ctx, () => Feel.drawBits(ctx));
+  safe(ctx, () => QueenView.over(ctx)); safe(ctx, () => GolemView.over(ctx)); safe(ctx, () => Feel.drawBits(ctx));
   { const PX = CFG.VIEW.worldPx, PY = PX * CFG.VIEW.tilt, F = RUBBLE.fly;   // 碎塊：不發光，1 格黑邊；落地停 stay 秒後分 3 階縮
     for (const c of Fx.chunks) {
       const k = c.land == null ? 1 : 1 - Math.floor(clamp((c.t - c.land - F.stay) / F.fade, 0, 0.99) * 3) / 3, n = Math.max(2, Math.round(c.n * k)), y = c.y - c.z / CFG.VIEW.tilt;
@@ -1845,6 +1846,7 @@ const OBJ_LOOK = {
 };
 // 密室照獎勵換字（台座上浮的東西也跟著換：OBJ_ART.relic）
 const SECRET_LOOK = { relic: OBJ_LOOK.relic, boost: { col: '#ff8ad8', text: '強化', act: '按 E 拿強化' }, card: { col: '#ff8ad8', text: '招式', act: '按 E 拿招式' } };
+const noFire = room => room.kind === 'boss' && Run.boss === 'priest';   // 熄燈祭司的房間：會亮的只有能打的那四盞
 const ROOM_FIRE = { elite: '#ff8a3d', boss: '#ff3d2a' };   // 精英、王房的火盆（角落＋入口兩邊）
 function drawDoorDecor(ctx, room, d, dp, [lo, hi]) {   // [lo, hi]：通路在房間邊上的開口（passSpan）
   const art = DOOR_DECOR[room.kind]; if (!art) return;
@@ -1933,7 +1935,7 @@ function drawRoom(ctx, room, me) {
     if (near && !own) keyPrompt(cx, cy - (obj === 'shop' ? 122 : 96), 'E', used ? ((Run.offers[Net.mySlot] || []).length ? '選獎勵' : '用過了（看牌組）') : L.act.replace('按 E ', ''));   // 用過了但還有獎勵沒選：按 E 會先跳獎勵
   }
   // 精英、王房：四個角落的火盆（精英橘火、王房紅火），從走道看過去就知道
-  const fire = ROOM_FIRE[room.kind];
+  const fire = noFire(room) ? null : ROOM_FIRE[room.kind];
   if (fire && !room.stairs) for (const [fx, fy] of firesOf(room).concat(room.kind === 'elite' ? mouthFires(room) : [])) {
     glow(ctx, fx, fy - 26, room.kind === 'boss' ? '#d0342c' : '#f08a34', 62, 0.24 + 0.05 * Math.sin(W.t * 7 + fx)); pxShadow(ctx, fx, fy, 13, 8);
     ctx.save(); upright(ctx, fx, fy); ctx.translate(fx, fy); drawBrazier(ctx, fire); ctx.restore();
@@ -2281,7 +2283,7 @@ function drawHud(ctx, me) {
   }
   if (!me) return;
   drawMyPanel(ctx, me);
-  drawStatusIcons(ctx, me, SX + PowerFx.status(ctx, SX, SY + MY_PANEL_H + 8, STATUS_S), SY + MY_PANEL_H + 8, STATUS_S, 8);
+  HudL.y = ty; drawStatusIcons(ctx, me, SX + PowerFx.status(ctx, SX, SY + MY_PANEL_H + 8, STATUS_S), SY + MY_PANEL_H + 8, STATUS_S, 8);
   drawActionBar(ctx, me, w, h);
   drawHint(ctx, me, w); UnlockNote.draw(ctx, w); PowerFx.line(ctx, w, SY + 106); MateLine.draw(ctx, w, h - HUD_H() - 34);
   // 準星
@@ -2376,7 +2378,7 @@ const safeX = () => Math.round(R.w * 0.05), safeY = () => Math.round(R.h * 0.05)
 // HUD 的高度：鏡頭在房間下緣時多讓出這麼多，南邊的門和怪不會被擋住
 const HUD_H = () => 146 + safeY();
 // 左上：自己（上緣玩家顏色；頭像、職業名＋Lv、血條每 10% 一格、經驗細條、金幣、一行操作提示）；加成、弱化在下面的狀態列
-const XP_C = '#f3e6cc', MY_PANEL_H = 96, HudL = { w: 0 };   // HudL.w：左上角血條框下面（狀態圖示、隊友列）這一幀畫多寬，跳字要避開（unite_fx.js）
+const XP_C = '#f3e6cc', MY_PANEL_H = 96, HudL = { w: 0, y: 0 };   // HudL.y：隊友列畫到多低；HudL.w：左上角血條框下面（狀態圖示、隊友列）這一幀畫多寬，跳字要避開（unite_fx.js）
 function drawMyPanel(ctx, me) {
   const x = safeX(), y = safeY(), C = CHARS[me.char];
   plate(ctx, x, y, 320, MY_PANEL_H, me.color, 14);

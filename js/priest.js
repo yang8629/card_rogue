@@ -1,4 +1,4 @@
-// DECKSTRIKE · priest.js：第 3 層的第二隻王「熄燈祭司」和房間裡的四盞燈（規則；畫面先用簡單形狀，priest_view.js）
+// DECKSTRIKE · priest.js：第 3 層的第二隻王「熄燈祭司」和房間裡的四盞燈（規則；畫面 priest_view.js）
 //   b.lamps ＝ [{ i, x, y, on 亮著, t 這樣幾秒了 }]：不擋路、不擋子彈。黑火碰到就熄；熄掉的，玩家任何一招打到就亮（自己電腦照招式的範圍看：lampTry → 報給房主；房主算的那些招：lampArea）
 //   只有「天黑」和「殘火」看燈。天黑 m.i ＝ 留著的那一盞：dark.wait 秒後整間一起打，站在亮著的光圈裡沒事；在那之前亮到 lampNeed() 盞＝取消，牠翻倒（招式 drop）
 //   天黑的時候燈不會被還在飛的黑火弄熄（不然最後一盞沒了，誰都躲不掉）
@@ -39,7 +39,7 @@ const priestShot = (b, x, y, r, a) => enemyShoot({ x, y, r, id: b.id, type: 'bos
 const nearTo = o => fighters().reduce((a, p) => (!a || dist(p, o) < dist(a, o) ? p : a), null);
 BOSSES.priest = {
   name: '熄燈祭司', col: '#cfc8b4', hp: [6800, 14000, 29000, 48000], r: 40, speed: 90, stop: 240, phase2: 0.5, phase3: 0.3, rest: [1.1, 0.8, 0.56], touch: 3.5,   // stop：走到離人多遠就不再靠近
-  link: { blow: 'dark', fire: 'staff', cross: 'ember', dark: 'fire' }, spare: 'fire',
+  link: { blow: 'dark', fire: 'staff', cross: 'ember', dark: 'fire', staff: 'fire', ember: 'fire' }, spare: 'fire',
   intro: '天黑的時候站進燈光裡；熄掉的燈，打一下就亮', p2: '新招式：十字火；熄掉的燈會射出黑火', p3: '兩招連著出，休息更短',
   needT: 1,
   tick(b) { if (!b.lamps) b.lamps = lampsNew(); },

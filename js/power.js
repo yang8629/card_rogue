@@ -31,7 +31,7 @@ const powReset = () => { W.pow = null; W.powUsed = 0; };   // 換層才能再用
 const actWalk = p => { const V = passiveOf(p), k = V.noSlow ? 1 : V.actSlow || CFG.PLAYER.actSlow; return powOn('golem') ? Math.max(k, POWERS.golem.walk) : k; };
 const powSlow = boss => (powOn('queen') ? POWERS.queen[boss ? 'king' : 'foe'] : 1);
 // 祭司：房主收到「放了收尾」（跟大招集格同一個地方；厚葬的第二次、打完的房間不算）
-function powFin(p, key) { const x = FIN_PART.exec(key); if (powOn('priest') && x && !x[2] && p.room === W.room && !roomCalm(roomOf(p))) p.armor = Math.min(S.armor.max, p.armor + POWERS.priest.arm); }
+function powFin(p, key) { const x = FIN_PART.exec(key); if (powOn('priest') && x && !x[2] && p.room === W.room && !roomCalm(roomOf(p))) { p.armor = Math.min(S.armor.max, p.armor + POWERS.priest.arm); emitFx({ k: 'powwax', s: p.slot }); } }
 // 自己的角色每一步：巨蟲開著冷卻最多剩 1.5 秒；墓王開著，換色正在停的馬上不停（打完一輪的停、牌自己的冷卻照等）
 function powMine(p) {
   if (powOn('worm')) p.dashCd = Math.min(p.dashCd, POWERS.worm.dash);

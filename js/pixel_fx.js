@@ -128,12 +128,12 @@ const PFX = {
   actorOf(e) {
     const boss = e === W.boss, dn = boss ? BossDaze.fallT(e) : -1, king = boss && e.kind === 'king', act = king ? (dn >= 0 ? 'daze' : 'idle') : boss && isPriest(e) ? PriestView.act(e) : boss && isGolem(e) ? (dn < 0 ? 'rest' : dn > 0.3 && e.stun > 0.42 ? 'heap' : 'reel') : dn >= 0 ? (isQueen(e) ? queenDown(dn) : broodDown(dn)) : 'idle/0', key = boss ? `B${e.kind}|${e.r}|${e.phase || 1}|${act}` : `${e.type}|${e.r}`;
     let A = this.actors.get(key); if (A) return boss && UniteFx.cracked(e) ? A.bare : A;
-    const s = king ? kingSprite(act, e.phase || 1, false, 0)  : boss && isPriest(e) ? priestSprite(e.phase || 1, false, act) : boss && isGolem(e) ? golemSprite(e.phase || 1, false, act) : boss ? (isQueen(e) ? queenSprite : bossSprite)(e.r, e.phase || 1, false, act, isQueen(e) && dn >= 0) : monSprite(e.type, e.r, MON_STAND), w = s.cv.width, h = s.cv.height;
+    const s = king ? kingSprite(act, e.phase || 1, false, 0)  : boss && isPriest(e) ? priestSprite(act, false, 0) : boss && isGolem(e) ? golemSprite(e.phase || 1, false, act) : boss ? (isQueen(e) ? queenSprite : bossSprite)(e.r, e.phase || 1, false, act, isQueen(e) && dn >= 0) : monSprite(e.type, e.r, MON_STAND), w = s.cv.width, h = s.cv.height;
     const px = new Uint32Array(s.cv.getContext('2d').getImageData(0, 0, w, h).data.buffer), data = new Uint8Array(w * h);
     for (let i = 0; i < w * h; i++) if (px[i] >>> 24) { data[i] = 1; px[i] |= 0xff000000; } else px[i] = 0;
     if (!data.includes(1)) return null;   // 畫布剛好空掉（瀏覽器的 contextlost）：不留著，下一幀再讀一次
     A = { mask: { w, h, data }, pixels: px, x: -s.ax, y: -s.ay, w, h, k: 2, head: [0, -s.ay], chest: [0, Math.round(-s.ay * 0.6)] };
-    if (boss) { const [l, , up, dn] = frameBox(king ? FRAME.king : FRAME.boss); A.box = { x: -l, y: -up, w: 2 * l, h: up + dn }; } else A.box = A;   // 蟲母的姿勢會換，照最大的框開
+    if (boss) { const [l, , up, dn] = (boss && isPriest(e) ? PRIEST_BOX : frameBox(king ? FRAME.king : FRAME.boss)); A.box = { x: -l, y: -up, w: 2 * l, h: up + dn }; } else A.box = A;   // 蟲母的姿勢會換，照最大的框開
     A.bare = Object.assign({}, A, { pixels: new Uint32Array(w * h) });   // 身體不閃，只留電弧、外框：殼上有裂縫、破口的時候用，不然會蓋掉
     this.actors.set(key, A);
     return boss && UniteFx.cracked(e) ? A.bare : A;

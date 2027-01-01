@@ -9,7 +9,7 @@ const POWER_PX = {
   queen: [{ b: '#565c78', h: '#8a90a8', d: '#343950', w: '#cfc3a6', k: '#1a1826', l: '#444a62' }, ['.w............w.', '..l..hhhhhb..l..', '..l.hbbbbbbd.l..', '...lbwwwwwwbl...', '...hwwwwwwwwd...', '..hbwkkwwkkwbd..', '..hbwkkwwkkwbd..', '..hbwwwkkwwwbd..', '..hbbwwwwwwbbd..', '..hbbwkwkwkbdd..', '...hbwkwkwkbd...', '...lbbbbbbbdl...', '..l.dbbbbbdd.l..', '.l...dddddd...l.', '.w............w.', '................']],
   worm: [{ b: '#7a4a4a', h: '#a86a62', d: '#523032', k: '#1a0a0c', w: '#e0d2b6' }, ['................', '.....hhhhbb.....', '...hhbbbbbbbd...', '..hbbwbbbwbbbd..', '..hbwwkkkwwbbd..', '.hbbkkkkkkkkbbd.', '.hwwkkkkkkkkwwd.', '.hbkkkkkkkkkkbd.', '.hbkkkkkkkkkkbd.', '.hwwkkkkkkkkwwd.', '.hbbkkkkkkkkbbd.', '..hbwwkkkwwbbd..', '..hbbwbbbwbbdd..', '...dbbbbbbbdd...', '.....dddddd.....', '................']],
   golem: [{ b: '#b3ac9c', h: '#e2dccb', d: '#7a7164', r: '#6a3a30', k: '#2a2018' }, ['................', '......h..h......', '...h..b..b..h...', '...b..h..h..b...', '...h..b..b..h...', '...bb.h..h.bb...', '....h.b..b.h....', '.h..bbhbbhbb....', '.bb..hbbbbbd..h.', '..hb.hbkkbbd.hb.', '...bbhbbbbbdbb..', '....bhbbbbbdb...', '.....dbbbbd.....', '......rrrr......', '......hd.hd.....', '......bd.bd.....']],
-  priest: [{ b: '#6a6c78', h: '#9a9caa', d: '#43454f', g: '#a87c34', k: '#14101a', w: '#8a7aa8' }, ['................', '.......hh.......', '......hbbd......', '.....hbbbbd.....', '.....hbbbbd.....', '....hbbbbbbd....', '....hbbbbbbd....', '...hbbbbbbbbd...', '...gggggggggg...', '......kkkk......', '......kwkk......', '.....kwwkk......', '.....kwwwk......', '.....kkwkk......', '......kkk.......', '................']],
+  priest: [{ b: '#565a66', h: '#8f96a6', d: '#343843', g: '#d0a650', o: '#7a5a28', w: '#c4cad4', k: '#0d0912' }, ['.......gg.......', '......g..o......', '.......go.......', '.....hhbbbd.....', '....hhbbbbbd....', '....hbbbbbbd....', '...hhbbbbbbbd...', '...hbbbbbbbbd...', '...hbbbbbbbbd...', '..gggggggggggg..', '..oooooooooooo..', '...wkkkkkkkkw...', '....wkkkkkkw....', '....wkkwkkkw....', '.....ww.wkw.....', '.........w......']],   // 滅燭罩，底下漏黑火
   king: [{ b: '#94702f', h: '#d0a650', d: '#5e4520', s: '#4fa3ff' }, ['................', '.......h........', '.......h........', '.h....hbb....h..', '.h....hbb....h..', '.hb.h.hbb.h.hb..', '.hb.hbhbbhb.hb..', '.hbbhbhbbhbbbb..', '.hbbbbhbbbbbbb..', '.hhhhhhhhhhhhh..', '.bbsbbbsbbbsbb..', '.bbsbbbsbbbsbb..', '.bbbbbbbbbbbbb..', '.ddddddddddddd..', '................', '................']],
 };
 const powerIcon = (k, grey) => { const id = k + (grey ? '|g' : ''), C = powerIcon.C || (powerIcon.C = {}); if (C[id]) return C[id]; const [pal, L] = POWER_PX[k], cv = newCv(16, 16), g = cv.getContext('2d'), on = (x, y) => L[y] && L[y][x] && L[y][x] !== '.';
@@ -17,9 +17,13 @@ const powerIcon = (k, grey) => { const id = k + (grey ? '|g' : ''), C = powerIco
   return (C[id] = cv); };
 const drawPowerIcon = (ctx, k, x, y, s, grey) => { const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.drawImage(powerIcon(k, grey), x, y, s, s); ctx.imageSmoothingEnabled = sm; };
 
+// 開著：兩邊肩上各飄一支點著的小白蠟燭。放收尾：蠟從肩膀流下來包住身體（0.25 秒），硬掉、裂開掉下去（0.35 秒）
+const shoulderCandle = (n, hot) => spriteOf(`pwcd|${n}|${hot ? 1 : 0}`, 22, g => { const { R } = obsPen(g, FLOOR_LOOK[0]); R(-2, -8, 5, 8, '#d8ccb0'); R(-2, -8, 2, 8, '#f6eed8'); R(2, -6, 1, 6, '#9c927a'); R(-3, -2, 7, 2, '#b8ad92'); R(0, -10, 1, 2, '#120e0c'); const h = hot ? 9 : 5 + n % 2; R(-1, -10 - h + 1, 3, h - 1, '#f4b45a'); R(0, -10 - h, 1, 2, '#f4b45a'); R(0, -12, 1, 2, '#fff4c8'); if (hot) R(-2, -14, 5, 4, '#ffd88a'); });
+// k 1～6 流到哪：從兩肩往下一條一條，只蓋身體、不蓋臉
+const waxCoat = k => spriteOf(`pwwx|${k}`, 40, g => { const q = new Pix(18, 34, 6), C = tone('#e4dabf'); q.shape(-13, -24, 13, 2, (X, Y) => { const i = Math.floor((X + 20) / 3), u = X / 11.5, top = -20 + 4 * u * u, gap = Math.abs(X) < 2.5 ? 3 : 0, end = top + 4 + (k / 6) * 15 * (0.35 + 0.75 * hash2(i, 2, 6)) - gap, m = mod(X + 20, 3); return Math.abs(u) > 1 || Y < top || Y > end || (Y > top + 5 && m < 1 && hash2(i, 5, 1) > 0.35) ? 0 : C[Y > end - 1.5 ? 3 : cIdx(0.78 - 0.3 * u * u - 0.16 * u + (m < 1 ? -0.18 : 0.06))]; }); q.to(g); });
 const PowerFx = {
-  casts: [], hits: {}, trails: [], word: null, pos: {}, lag: {},
-  reset() { this.casts = []; this.hits = {}; this.trails = []; this.word = null; this.pos = {}; this.lag = {}; },
+  casts: [], hits: {}, waxT: {}, trails: [], word: null, pos: {}, lag: {},
+  reset() { this.casts = []; this.hits = {}; this.waxT = {}; this.trails = []; this.word = null; this.pos = {}; this.lag = {}; },
   // 最後 1.5 秒一閃一閃＝快沒了
   on(k) { const P = W.pow; if (!P || P.t <= 0 || (k && P.k !== k)) return 0; return P.t < 1.5 && P.t * 5 % 1 < 0.42 ? 0.25 : 1; },
   // 力量飄到這個人身上了沒（按的人馬上有，隊友晚 0.35 秒）
@@ -27,7 +31,8 @@ const PowerFx = {
   at(p) { return p.slot === Net.mySlot ? p : R.ease.get('p' + p.slot) || p; },
   cast(slot, k) { this.casts.push({ slot, k, t: 0 }); this.word = { slot, k, t: 0 }; },
   hit(slot) { this.hits[slot] = W.t; },
-  add(ev) { if (ev.k === 'power') this.cast(ev.s, ev.b); if (ev.k === 'powhit') this.hit(ev.s); },
+  wax(slot) { this.waxT[slot] = W.t; },   // 祭司的力量：這個人放了收尾、拿到護甲
+  add(ev) { if (ev.k === 'power') this.cast(ev.s, ev.b); if (ev.k === 'powhit') this.hit(ev.s); if (ev.k === 'powwax') this.wax(ev.s); },
   update(dt) {
     for (const c of this.casts) c.t += dt; this.casts = this.casts.filter(c => c.t < 0.9); if (this.word && (this.word.t += dt) > 2.2) this.word = null;
     for (const q of this.trails) q.t += dt; this.trails = this.trails.filter(q => q.t < 0.55);
@@ -42,12 +47,16 @@ const PowerFx = {
   stand(ctx, stand) {
     const P = CFG.VIEW.worldPx, up = (x, y, f) => { ctx.save(); upright(ctx, x, y); f(); ctx.restore(); ctx.globalAlpha = 1; };
     for (const q of this.trails) stand.push([q.y - 2, () => up(q.x, q.y, () => { const h = q.t < 0.08 ? q.t / 0.08 : 1 - Math.max(0, q.t - 0.2) / 0.35; blit(ctx, mudSpr(q.n % 3, Math.max(1, Math.ceil(h * 4))), q.x, q.y); })]);
+    // 祭司：蠟從肩膀流下來包住身體，硬掉、裂開掉下去（力量剛好用完也演完）
+    for (const p of W.players) { const t = this.waxT[p.slot] == null ? 9 : W.t - this.waxT[p.slot]; if (p.down || p.gone || !(t >= 0 && t < 0.6)) continue; const e = this.at(p);
+      stand.push([e.y + 0.72, () => up(e.x, e.y, () => { const f = clamp((t - 0.3) / 0.3, 0, 1); ctx.globalAlpha = 1 - f; blit(ctx, waxCoat(Math.max(1, Math.min(6, Math.ceil(t / 0.25 * 6)))), e.x, e.y + 3 * f / P); if (t > 0.3) for (let i = 0; i < 8; i++) { const an = i * TAU / 8, d = (12 + 16 * f) / P, h = 20 * (1 - f) + 14 * Math.sin(Math.PI * f) * hash2(i, 1, 4); ctx.globalAlpha = 1 - f * f; ctx.fillStyle = i % 2 ? '#f6eed8' : '#b8ad92'; ctx.fillRect(e.x + Math.cos(an) * d, e.y - h / P, 3 / P, 3 / P); } })]); }
     const k = W.pow && W.pow.t > 0 ? W.pow.k : '', a = this.on(); if (!k) return;
     if (k === 'golem') return void golemHands(ctx, stand, a);
     if (k === 'queen') { for (const e of W.enemies.concat(W.boss && W.boss.hp > 0 ? [W.boss] : [])) if (!(e.spawnT > 0) && !e.dead) stand.push([viewPos(e).y + 0.6, () => silkOn(ctx, e, a)]); return; }
     for (const p of W.players) {
       if (p.down || p.gone || !this.got(p)) continue; const e = this.at(p);
       if (k === 'mother') for (const q of this.plates(p)) stand.push([e.y + (q.s > 0 ? 0.7 : -0.7), () => this.plate(ctx, e, q, a)]);
+      if (k === 'priest') for (const s of [-1, 1]) stand.push([e.y + 0.75, () => up(e.x, e.y, () => { ctx.globalAlpha = a; blit(ctx, shoulderCandle(Math.floor(W.t * 8 + s) % 2, W.t - (this.waxT[p.slot] ?? -9) < 0.3), e.x + s * 17 / P, e.y - (27 + Math.round(1.5 * Math.sin(W.t * 3 + s + p.slot))) / P); })]);
       if (k === 'worm') for (let i = 0; i < 6; i++) { const an = i * TAU / 6 + p.slot, u = mod(W.t * 1.7 + i * 0.37, 1), x = e.x + Math.cos(an) * 21 / P, y = e.y + Math.sin(an) * 20 / P; stand.push([y + 0.3, () => up(x, y, () => { ctx.globalAlpha = a; blit(ctx, clodSpr(i % 3), x, y - Math.max(0, Math.sin(u * Math.PI * 1.6)) * 9 / P); })]); }
       if (k === 'king') { const c = Math.cos(p.aim) < 0 ? 1 : -1; stand.push([e.y - 0.8, () => up(e.x, e.y, () => { ctx.globalAlpha = 0.45 * a; drawHero(ctx, Object.assign({}, p, { bare: 1 }), e.x + c * 13 / P, e.y - 2 / P, false, null); })]);
         stand.push([e.y + 0.7, () => up(e.x, e.y, () => { ctx.globalAlpha = 0.85 * a; blit(ctx, crownSpr(), e.x, e.y - ((p.slot === Net.mySlot ? 47 : 63) + Math.round(1.5 * Math.sin(W.t * 3 + p.slot))) / P); })]); }

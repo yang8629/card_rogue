@@ -516,7 +516,7 @@ const Warm = {
       if (kind === 'worm') this.list = wormWarm();
       else if (kind === 'king') this.list = kingWarm();
       else if (kind === 'golem') this.list = golemWarm();
-      else if (kind === 'priest') { for (const fl of [false, true]) for (const p of [1, 2, 3]) for (const a of ['rest', 'blow', 'fall']) this.list.push(() => priestSprite(p, fl, a)); }
+      else if (kind === 'priest') this.list = PriestView.warm();
       else if (kind === 'queen') { for (const fl of [false, true]) for (const p of [1, 2, 3]) for (const a of QUEEN_ACTS) this.list.push(() => queenSprite(r, p, fl, a, a.startsWith('d'))); }
       else for (const fl of [false, true]) for (const p of [1, 2, 3]) for (const a of BROOD_ACTS) this.list.push(() => bossSprite(r, p, fl, a, false));   // 被打閃白的也先做：打的時候才做會頓
     }
