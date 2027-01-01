@@ -16,7 +16,7 @@ const pantF = t => Math.floor(t / (PANT.t / 2) + 1e-6) % 2;   // 0 頭最低、�
 // 正在喘（出完招站著喘，不是暈）：喘了幾秒；沒有＝-1。喘著被打出一點點暈（斬 0.15 秒，不算破綻的那種）照樣喘
 const panting = e => { const g = !(e.frozen > 0) && gapOf(e); return g && g.src !== 'stun' ? (e.type === 'boss' ? (e.m ? e.m.t : 0) : e.t) : -1; };
 
-const toppled = e => e.kind === 'queen' && !!e.m && e.m.id === 'drop' && e.m.t > 0.2 && e.m.t < 0.9;   // 蛛后被衝斷線翻倒：不是暈，星星一樣轉
+const toppled = e => (e.kind === 'queen' || e.kind === 'priest') && !!e.m && e.m.id === 'drop' && e.m.t > 0.2 && e.m.t < (e.kind === 'priest' ? 0.8 : 0.9);   // 蛛后被衝斷線、祭司的天黑被取消：翻倒，不是暈，星星一樣轉
 
 const GapFx = {
   hitAt: new Map(), q: [], head: new Map(),     // head：王的頭在哪（drawBoss 每幀記，星星繞著它）
