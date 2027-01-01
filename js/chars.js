@@ -62,10 +62,10 @@ const CHARS = {
     role: '近戰。打怪掉光球回血，右鍵吸球',
     basic: 'wrench',
     pool: ['holyray', 'halo', 'wrench', 'clamp', 'bigwrench', 'bind', 'callwr', 'scan', 'judge', 'ward', 'holybolt', 'smite', 'sanct', 'loadstaff'],
-    rmb: { kind: 'repair', name: '祈禱', grow: ['pull', 'r'], cd: 5, pull: 320, r: 260, per: 3, lock: 0.5 },
-    rmbText: r => `吸 ${r.pull} 內光球，每顆 ${r.r} 內隊友回 ${r.per} 血；定身 ${r.lock} 秒・沒光球放不出・冷卻 ${r.cd} 秒`,
-    ult: { name: '復甦', need: 12, at: 0.4, lock: 0.6, r: 260, heal: 0.15, rise: 0.5, hp: 0.5, weak: 4, k: 1.5, up: { self: 1 } },
-    passive: { revive: 1.5, reviveHp: 0.6, text: () => '救人 +50%・救起 60% 血' },
+    rmb: { kind: 'repair', name: '祈禱', grow: ['pull', 'r'], cd: 5, pull: 320, r: 260, per: 2, lock: 0.5 },
+    rmbText: r => `吸 ${r.pull} 內光球，每顆回 ${r.per} 血，${r.r} 內的人平分；定身 ${r.lock} 秒・沒光球放不出・冷卻 ${r.cd} 秒`,
+    ult: { name: '復甦', need: 16, at: 0.4, lock: 0.6, r: 260, heal: 0.1, rise: 0.5, hp: 0.5, weak: 4, k: 1.5, up: { self: 1 } },
+    passive: { revive: 1.25, reviveHp: 0.5, text: () => '救人 +25%・救起 50% 血' },
   },
   // 葬劍士：大劍，範圍大、出手慢；竊影者原本慢而重的那兩套（存連擊一刀打出去、蓄力）搬來這裡
   great: {

@@ -841,7 +841,8 @@ const ACT_APPLY = {
     for (const o of got) o.done = true;
     W.orbs = W.orbs.filter(o => !o.done);
     emitFx({ k: 'repair', s: p.slot, n: got.length, x: Math.round(p.x), y: Math.round(p.y), r: R0.r, rm: p.room, from: got.slice(0, 12).map(o => [Math.round(o.x), Math.round(o.y)]) });
-    for (const q of alivePlayers()) if (q.room === p.room && dist(q, p) <= R0.r) { healBy(q, got.length * R0.per, p.slot); if (R0.armorPer) q.armor = Math.min(S.armor.max, q.armor + got.length * R0.armorPer); }
+    const inR = alivePlayers().filter(q => q.room === p.room && dist(q, p) <= R0.r), each = Math.max(1, Math.round(got.length * R0.per / inR.length));   // 血由圈裡的人平分（護甲每人都拿）
+    for (const q of inR) { healBy(q, each, p.slot); if (R0.armorPer) q.armor = Math.min(S.armor.max, q.armor + got.length * R0.armorPer); }
   },
   roar(p) {
     const R0 = moveDef(p, 'rmb').roar;

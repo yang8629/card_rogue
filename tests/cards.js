@@ -297,7 +297,7 @@ const MODE_TESTS = {
   const walk = ch => { const S = arena([ch]), { G, p } = S; S.Run.decks[1] = [G.makeCard(G.CHARS[ch].basic)]; p.pile = []; const x0 = p.x; for (let i = 0; i < 12; i++) { G.stepPlayer(p, { mx: 0, my: 1, lmb: true, lmbP: i === 0, aim: 0, ax: p.x + 200, ay: p.y }, DT); G.worldUpdate(DT); } return [(p.y - 500) / (12 * DT) / G.CHARS[ch].speed, p.x - x0]; };
   const wg = walk('gunner'), wb = walk('blade');
   ok('盜墓遊俠被動：出招時走路是全速；竊影者出招會變慢', Math.abs(wg[0] - 1) < 0.02 && wb[0] < 0.9, `盜墓遊俠 ${wg[0].toFixed(2)}　竊影者 ${wb[0].toFixed(2)}`);
-  // 祈禱：身邊的光球全部吸過來，每顆讓自己和隊友回 per 血、吸走的光球消失、站著不能動；附近沒有光球放不出來（也不進冷卻）；太遠的不吸
+  // 祈禱：身邊的光球全部吸過來，總共回 顆數×per 血、圈裡的人平分、吸走的光球消失、站著不能動；附近沒有光球放不出來（也不進冷卻）；太遠的不吸
   const fix = (near, far) => { const S = arena(['medic', 'blade']), { G, W, p } = S, q = W.players[1]; q.x = 650; p.hp = q.hp = 20; p.cd = 0;
     // 光球放在人撿不到的地方，只靠祈禱拿
     for (let i = 0; i < near; i++) W.orbs.push({ id: 900 + i, slot: p.slot, rm: p.room, x: p.x - 120, y: p.y + 100, t: 0 });
@@ -306,7 +306,12 @@ const MODE_TESTS = {
     const x0 = p.x; for (let i = 0; i < 10; i++) { G.stepPlayer(p, { mx: 1, my: 0, aim: 0, ax: 900, ay: 500 }, DT); G.worldUpdate(DT); }
     return { me: Math.round(p.hp), mate: Math.round(q.hp), orbs: W.orbs.length, cd: p.cd, moved: Math.round(p.x - x0) }; };
   const f0 = fix(0, 2), f3 = fix(3, 2), per = loadGame().CHARS.medic.rmb.per;
-  ok('祈禱：身邊 3 顆光球 → 自己和隊友各回 3×每顆、吸走的不見（遠的 2 顆留著）、站著不動', f3.me === 20 + 3 * per && f3.mate === 20 + 3 * per && f3.orbs === 2 && f3.moved === 0, JSON.stringify(f3));
+  ok('祈禱：身邊 3 顆光球 → 自己和隊友平分 3×每顆、吸走的不見（遠的 2 顆留著）、站著不動', f3.me === 20 + 3 * per / 2 && f3.mate === 20 + 3 * per / 2 && f3.orbs === 2 && f3.moved === 0, JSON.stringify(f3));
+  // 平分：照圈裡活著的人數，四捨五入、最少 1；圈外、倒地的不算也不回；光盾的護甲每人照拿
+  const share = (n, orbs, o = {}) => { const S = arena(['medic', 'blade', 'guard', 'great'].slice(0, n)), { G, W, p } = S; if (o.halo) S.Run.ups[1] = ['halo']; W.players.forEach((q, i) => Object.assign(q, { x: p.x + i * 30, y: p.y, hp: 20, armor: 0 })); if (o.out) W.players[n - 1].x = p.x + 400; if (o.down) Object.assign(W.players[n - 1], { down: true, hp: 0 });
+    for (let i = 0; i < orbs; i++) W.orbs.push({ id: 900 + i, slot: 1, rm: p.room, x: p.x - 120, y: p.y + 100, t: 0 }); G.applyAct(p, { k: 'repair' }); return W.players.map(q => Math.round(q.hp) - (q.down ? 0 : 20) + (o.halo ? ':' + q.armor : '')).join(); };
+  const T = [share(1, 6), share(2, 6), share(4, 6), share(4, 1), share(2, 6, { out: 1 }), share(2, 6, { down: 1 }), share(4, 6, { halo: 1 })], ha = Math.min(60, 6 * loadGame().vm('UPS_K').haloArmor);
+  ok('祈禱平分：6 顆共 12 血，1 人 12、2 人各 6、4 人各 3；4 人 1 顆每人最少 1；圈外和倒地的不算；光盾每人都拿整份', T.join(' ') === `12 6,6 3,3,3,3 1,1,1,1 12,0 12,0 ${Array(4).fill('3:' + ha).join()}`, T.join(' '));
   ok('祈禱：附近沒有光球放不出來（不回血、不進冷卻、照常走）', f0.me === 20 && f0.cd === 0 && f0.moved > 0 && f0.orbs === 2, JSON.stringify(f0));
   ok('祈禱：房主照地上真的有的光球算（地上沒有，隊友亂送也不回血）', (() => { const S = arena(['medic']), { G, p } = S; p.hp = 10; G.applyAct(p, { k: 'repair', n: 99 }); return Math.round(p.hp) === 10; })());
   // 撿光球：受傷的人走過去回 orbHeal 血；滿血的人撿不起來（留給隊友）；放久了消失
@@ -328,7 +333,7 @@ const MODE_TESTS = {
   // 被動：驅魔神官在旁邊救人比較快、救起來血比較多
   const rev = ch => { const S = arena(['blade', ch]), { G, W } = S, [a, b] = W.players; a.hp = 0; a.down = true; a.rev = 0; b.x = a.x + 20; let t = 0; while (a.down && t < 10) { G.worldUpdate(DT); t += DT; } return [+t.toFixed(2), Math.round(a.hp / a.maxhp * 100)]; };
   const rm = rev('medic'), rg = rev('guard');
-  ok('驅魔神官被動：救人快 50%、救起來 60% 血（守墓騎士救照平常）', rm[0] < rg[0] * 0.7 && rm[1] === 60 && rg[1] === Math.round(loadGame().CFG.REVIVE.hp * 100), `驅魔神官 ${rm[0]} 秒 ${rm[1]}%　守墓騎士 ${rg[0]} 秒 ${rg[1]}%`);
+  ok('驅魔神官被動：救人快 25%、救起來 50% 血（守墓騎士救照平常）', Math.abs(rg[0] / rm[0] - 1.25) < 0.03 && rm[1] === 50 && rg[1] === Math.round(loadGame().CFG.REVIVE.hp * 100), `驅魔神官 ${rm[0]} 秒 ${rm[1]}%　守墓騎士 ${rg[0]} 秒 ${rg[1]}%`);
 }
 
 // ---------- 3. 形狀：直線打得到一排、一圈打得到背後；丟的毒瓶在房主飛、落地上毒 ----------
