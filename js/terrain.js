@@ -253,7 +253,7 @@ function roomSpots(room) {
 // 怪繞路：直直走會撞牆時，照「離目標幾步」的地圖（從目標那格往外一格一格數）挑下一格
 //   只算打架那間；目標換了一格才重算
 function flowTo(room, tx, ty) {
-  const T = terrain(), o = roomOrg(room), CW = A.w / MT, CH = A.h / MT, ti = Math.floor((tx - o.x) / MT), tj = Math.floor((ty - o.y) / MT), key = room.id + ':' + ti + ',' + tj + ':' + brokeN(room), P = pillarsIn(room);
+  const T = terrain(), o = roomOrg(room), CW = A.w / MT, CH = A.h / MT, ti = Math.floor((tx - o.x) / MT), tj = Math.floor((ty - o.y) / MT), key = room.id + ':' + ti + ',' + tj + ':' + brokeN(room) + ':' + (room.revealed || 0), P = pillarsIn(room);
   if (T.flow[key]) return T.flow[key];
   const D = new Int16Array(CW * CH).fill(-1), ok = (i, j) => i >= 0 && j >= 0 && i < CW && j < CH && tileOpen(Math.floor(o.x / MT) + i, Math.floor(o.y / MT) + j) &&
     !P.some(([px, py, pr]) => Math.hypot(o.x + (i + 0.5) * MT - px, o.y + (j + 0.5) * MT - py) < pr + 8);

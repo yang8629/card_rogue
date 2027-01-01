@@ -285,6 +285,17 @@ await mate.evaluate(() => document.querySelector('[data-cell]').click()); await 
 check(await host.evaluate(c0 => Run.rows[2].cap === c0 + 1, cap0), '隊友在加格台加一格 → 房主那邊看到強化格 +1');
 if (await mate.evaluate(() => RoomUI.on)) await mate.keyboard.press('Escape');
 
+// 密室：打架中隊友（暫時換成盜墓遊俠）從 200 外射箭射中裂縫 → 兩邊都開了、隊友看得到牆裂開、柵欄擋著
+if (await host.evaluate(() => { const r = Run.rooms.find(x => x.hidden); if (!r) return false; r.kind = 'fight'; r.cleared = 0; W.room = null; for (const q of W.players) { q.inv = 99; enterRoom(q, r.id, null); } r.step = 0; W.stepOn = true; W.stepT = -1e9; W.pending = []; W.enemies = []; Run.changed(); return true; })) {
+  await wait(900); const was = await host.evaluate(() => JSON.stringify(Run.rows[2])), be = (ch, row) => Promise.all([host, mate].map(pg => pg.evaluate((ch, row) => { const p = playerBySlot(2); p.char = Run.chars[2] = ch; Run.rows[2] = JSON.parse(row); syncDeck(2); resetPile(p); Object.assign(p, { act: null, lcd: 0, owe: 0 }); }, ch, row)));
+  await be('gunner', await host.evaluate(() => JSON.stringify(Object.assign({}, Run.rows[2], { left: [makeCard('shot')], right: [] }))));
+  const rc = await mate.evaluate(() => { const r = myRoom(), c = crackPos(r), D = DIRS[r.hidden], p = playerBySlot(2); terrain().pil[r.id] = []; Object.assign(p, clampTo(r, c.x - D[0] * 200, c.y - D[1] * 200, 16)); window.__ck = 0; const f = Fx.add; Fx.add = function (ev) { if (ev.k === 'crack' && ev.rm === r.id) window.__ck++; return f.apply(this, arguments); }; return { x: p.x + D[0] * 60, y: p.y + D[1] * 60 }; }); await host.evaluate(() => { terrain().pil[Run.rooms.find(x => x.hidden).id] = []; });
+  await wait(600); s = await toScreen(mate, rc.x, rc.y); await mate.mouse.move(s.x, s.y); await wait(100); await mate.mouse.down(); await wait(250); await mate.mouse.up(); await wait(600);
+  const see = pg => pg.evaluate(() => { const r = Run.rooms.find(x => x.hidden), p = playerBySlot(Net.mySlot); return [!!r.revealed, roomCalm(r), openDoors(r).includes(r.hidden), walkBoxes(p).length, fenceK(r) > 0].join(); }), hs = await see(host), ms = await see(mate), ck = await mate.evaluate(() => window.__ck);
+  check(hs === 'true,false,true,1,true' && ms === hs && ck === 1, '打架中隊友射箭射開裂牆 → 兩邊都開了、柵欄擋著：' + hs + '｜' + ms + '｜' + ck);
+  await mate.screenshot({ path: path.join(OUT, 'coop_裂牆_柵欄.png') });
+  await be('blade', was); await host.evaluate(() => { Run.rooms.find(x => x.hidden).revealed = 0; terrainReset(); Run.changed(); }); await mate.evaluate(() => terrainReset()); await wait(300);
+}
 // 密室：隊友對著裂牆揮刀 → 房主那邊牆打開
 const hasHidden = await host.evaluate(() => { const r = Run.rooms.find(x => x.hidden); if (!r) return false; for (const q of W.players) enterRoom(q, r.id, null); if (W.room === r.id) { r.step = ROOM_FLOW[r.kind].length; r.cleared = 1; W.room = null; W.enemies = []; } Run.changed(); return true; });
 if (hasHidden) {

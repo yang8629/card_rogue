@@ -303,6 +303,7 @@ function finRushEnd(p, act) {
   const F = finFeel(cardOwner(p), def.fin); if (F.wall && act.got && act.got.length && Math.hypot(p.x - o.x, p.y - o.y) < def.dist * 0.9) { p.hitStop = Math.max(p.hitStop || 0, F.wall); if (W.onLocalHit) W.onLocalHit(p, act.got, { a, def, wall: 1 }, false); }   // 頂到牆
   runFx(def, 'hit', { p, def, key: act.key, a, ids, o: at });
   fireRest(p, act.key, def, a, ids, 0, at);
+  if (def.flip) arrowCrack(p, act.key, def, a, at);
   const again = finDone(p, act.due, def, ids, at, a);
   if (def.ret && again) { const t = CFG.FINISH.duo.at + 2 * CFG.SIM.step; p.act = { kind: 'finwait', key: act.key, def, t: 0, dur: t, a: act.a, root: 1, lockAim: 1, origin: o }; p.dInv = Math.max(p.dInv, t); }   // 前紅：在砍到的地方砸完再跳回去
   else finBack(p, act.key, def, o);

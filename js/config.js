@@ -117,7 +117,7 @@ const CFG = {
   // 一局：offer 拿招式幾選一、relicOffer 遺物幾選一（密室；bossRelicOffer 王）；gold 打完房間每人拿多少金幣；price 商店全隊貨架的價錢；shopPotions／shopRelics 全隊貨架幾樣（紅水瓶人多就跟人數一樣多）；
   //   secret 密室抽哪種獎勵的機率；
   //   restHeal 休息回幾成血；floorHeal 往下一層時每人回幾成血（倒地的也站起來）；clearRevive 清完房間倒地的人站起來時的血；doorWait 精英／王房把全隊拉進來、往下一層的倒數；soloWait 一個人玩跳洞的倒數；clearWait 最後一隻死掉後多久算清完；endWait 整局結束多久跳結算；intro 進戰鬥房幾秒後出怪；
-  //   hall 門外走道多長（一層是連起來的地圖）；door 門的寬度；objR 離房間中間的東西多近能按 E；crackR 離裂牆多近揮刀能打開
+  //   hall 門外走道多長（一層是連起來的地圖）；door 門的寬度；objR 離房間中間的東西多近能按 E；crackR 離裂牆多近揮刀能打開、crackW 箭、瓶子、被推的怪撞在裂縫左右多遠內算打到
   //   xp 經驗：全隊一條，打死房間的怪拿那隻的點數（ENEMY_COST，照人數攤）；升第 n 級要 base＋grow×(n−1)，每升一級每人三選一（boost.moveEvery）
   RUN: {
     offer: 3, relicOffer: 2, bossRelicOffer: 3, gold: { fight: 15, elite: 18, boss: 30 }, price: { potion: 20, relic: 45 }, shopPotions: 2, shopRelics: 2,
@@ -126,7 +126,7 @@ const CFG = {
     xp: { base: 18, grow: 2 },
     // 招式牌＋強化牌（floor.js）：moveEvery 每幾級給招式（其他級給強化）；offer 強化幾選一；shopBoosts／shopMoves 商店每人幾張；price 價錢；sell 賣強化 1／2／3 級
     boost: { moveEvery: 3, offer: 3, shopBoosts: 3, shopMoves: 1, price: { boost: 25, move: 25 }, sell: [12, 24, 48] },
-    restHeal: 0.2, floorHeal: 0.3, clearRevive: 0.3, doorWait: 2.5, soloWait: 0.4, clearWait: 0.6, endWait: 1.2, intro: 1.2, hall: 240, objR: 150, crackR: 150,
+    restHeal: 0.2, floorHeal: 0.3, clearRevive: 0.3, doorWait: 2.5, soloWait: 0.4, clearWait: 0.6, endWait: 1.2, intro: 1.2, hall: 240, objR: 150, crackR: 150, crackW: 60,
   },
 };
 

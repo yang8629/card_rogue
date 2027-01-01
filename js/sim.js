@@ -251,6 +251,7 @@ function slamCheck(e, hitWall, dt) {
   s.t -= dt;
   const fast = Math.hypot(e.kx, e.ky) > CFG.CARD.slamV, list = e.dummy ? dummiesIn(e.room) : W.enemies;
   const other = s.pile && fast ? list.find(o => o !== e && !o.dead && !(o.spawnT > 0) && !(s.grp && o.slam && o.slam.grp === s.grp) && !(s.got && s.got.includes(o.id)) && dist(o, e) < o.r + e.r + 2) : null;
+  if (fast && hitWall) wallCrack(e, hitWall);
   if (fast && (hitWall || e.bumped || other)) {
     if (s.go) { slamGo(e, s, other, hitWall); return; }
     e.slam = null; e.kx = e.ky = 0;
@@ -677,7 +678,7 @@ function syncStr(p) {
 
 // ---------- 套用玩家的招（房主） ----------
 // m = { k: 'hit', key, ids, a, cb? } | { k: 'lob', key, tx, ty, cb? }（cb：這一刀用掉幾層連擊） | { k: 'play', key } | { k: 'boost', f, key, … }（強化：BOOST_FX） | { k: 'detonate' } | { k: 'roar' }（衝撞停下的戰吼） | { k: 'repair' } | { k: 'dash' }
-//   | { k: 'door', d, x, y } | { k: 'crack', x, y } | { k: 'down', x, y }（走進門、打開裂牆、跳進往下一層的洞；帶著自己電腦上的位置）
+//   | { k: 'door', d, x, y } | { k: 'crack', x, y, ram 騎士衝撞、key＋a 射出去的 } | { k: 'down', x, y }（走進門、打開裂牆、跳進往下一層的洞；帶著自己電腦上的位置）
 const posOf = (p, m) => (m && Number.isFinite(m.x) && Number.isFinite(m.y) ? { x: m.x, y: m.y } : p);
 const srcOf = key => { key = String(key); if (/^rmb/.test(key)) return 'r'; const x = /^e?[fd]\d+@(\d+)/.exec(key); return x ? 'f' + x[1] : ''; };   // 這一下是右鍵（r）、第幾次收尾（f12），其他空的
 const ACT_APPLY = {
@@ -862,12 +863,11 @@ const ACT_APPLY = {
   },
   crack(p, m) {
     const room = roomOf(p);
-    if (!room || !room.hidden || room.revealed || !roomCalm(room)) return;
+    if (!room || !room.hidden || room.revealed) return;
     const dp = crackPos(room), at = posOf(p, m);
-    if (Math.hypot(at.x - dp.x, at.y - dp.y) > CFG.RUN.crackR + 120) return;
-    room.revealed = 1; taskAdd('eye'); Run.rooms[room.doors[room.hidden]].known = 1;
-    emitFx({ k: 'crack', x: Math.round(dp.x), y: Math.round(dp.y), rm: room.id });
-    Run.changed();
+    if (m.key != null) { const def = moveDef(p, m.key); if (def && def.shot && dist(at, p) < 300 && shotCrack(room, at, def, +m.a || 0)) openCrack(room); return; }   // 射的：照它飛的路再算一次
+    if (!roomCalm(room) && !(m.ram && rmbDef(p).kind === 'ram')) return;   // 近身揮刀打完才開；騎士衝撞打架中也開
+    if (Math.hypot(at.x - dp.x, at.y - dp.y) <= CFG.RUN.crackR + 120) openCrack(room);
   },
   // 跳進往下一層的洞：全隊倒數一起往下（換層大家都要走）
   down(p, m) {
@@ -1292,13 +1292,34 @@ function cardHit(p, key, def, a, local, cb, more, at) {
     p.hitStop = Math.max(p.hitStop || 0, ((def.hitStop || 0) + (def.each || 0) * (ids.length - 1)) * (blocked ? 0.5 : 1));
     if (W.onLocalHit && !def.alt) W.onLocalHit(p, ids, { a, def }, blocked);
   }
-  if (local) hitCrack(p);
+  if (local) hitCrack(p); arrowCrack(p, key, def, a, o);
   return ids;
 }
-// 密室：對著裂牆揮刀、守墓騎士衝撞撞過去，就打開
-function hitCrack(p) {
-  const room = roomOf(p); if (!room || !room.hidden || room.revealed || !roomCalm(room)) return;
-  const dp = crackPos(room); if (Math.hypot(p.x - dp.x, p.y - dp.y) < CFG.RUN.crackR) report(p, { k: 'crack', x: Math.round(p.x), y: Math.round(p.y) });
+// ---------- 密室的裂牆：怎麼打開（每種都是房主開，打架中開的照一般的門擋柵欄） ----------
+//   近身揮刀（站在 crackR 內，打完才行）、守墓騎士衝撞（同樣距離）→ hitCrack；射出去的箭飛到裂縫 → arrowCrack；丟的瓶子落在裂縫邊 → updateLobs；被推、被丟的怪撞在裂縫上 → wallCrack
+function openCrack(room) {
+  const dp = crackPos(room); room.revealed = 1; taskAdd('eye'); Run.rooms[room.doors[room.hidden]].known = 1;
+  emitFx({ k: 'crack', x: Math.round(dp.x), y: Math.round(dp.y), rm: room.id });
+  Run.changed();
+}
+const shutCrack = room => !!room && !!room.hidden && !room.revealed;
+// (x, y) 在不在裂縫上：沿牆左右 crackW 內、離牆 deep 內
+function onCrack(room, x, y, deep) {
+  const c = crackPos(room), v = room.hidden === 'n' || room.hidden === 's', dx = Math.abs(x - c.x), dy = Math.abs(y - c.y);
+  return (v ? dx : dy) <= CFG.RUN.crackW && (v ? dy : dx) <= deep;
+}
+// 射出去的每一道：真的飛到牆才算（被柱子擋住、飛不到的不算）
+const shotCrack = (room, o, def, a) => (def.dirs || [0]).some(off => { const L = rayLen(room, o.x, o.y, a + off, def.range); return L < def.range && onCrack(room, o.x + Math.cos(a + off) * L, o.y + Math.sin(a + off) * L, CFG.RUN.crackW); });
+function hitCrack(p, ram) {
+  const room = roomOf(p); if (!shutCrack(room) || !(ram || roomCalm(room))) return;
+  const dp = crackPos(room); if (Math.hypot(p.x - dp.x, p.y - dp.y) < CFG.RUN.crackR) report(p, Object.assign({ k: 'crack', x: Math.round(p.x), y: Math.round(p.y) }, ram ? { ram: 1 } : null));
+}
+function arrowCrack(p, key, def, a, o) {
+  const room = roomOf(p); if (def.shot && !/\.q$/.test(key) && shutCrack(room) && shotCrack(room, o, def, a)) report(p, { k: 'crack', key, a: +a.toFixed(3), x: Math.round(o.x), y: Math.round(o.y) });
+}
+function wallCrack(e, wall) {
+  const room = e.dummy ? Run.rooms[e.room] : fightRoom(); if (!shutCrack(room)) return;
+  const v = room.hidden === 'n' || room.hidden === 's'; if ((v ? wall.y : wall.x) && onCrack(room, e.x, e.y, CFG.RUN.crackW + e.r)) openCrack(room);
 }
 // 頂著怪衝：離自己中心多近算碰到（右鍵帶黃的衝撞 wideK 倍）
 const ramW = (p, def) => (p.r + 12) * (def.wideK || 1);
@@ -1334,7 +1355,7 @@ function stepAct(p, dt) {
     if (act.kind === 'finrush') finRushEnd(p, act);
     if (act.kind === 'finduo') finGo(p, act.due, act.key, act.def);
     if (act.kind === 'finwait') finBack(p, act.key, act.def, act.origin);
-    if (act.kind === 'ram') { hitCrack(p); if (act.def.roar) report(p, { k: 'roar' }); }
+    if (act.kind === 'ram') { hitCrack(p, 1); if (act.def.roar) report(p, { k: 'roar' }); }
     if (act.kind === 'leap') report(p, { k: 'quake', key: act.key, x: Math.round(p.x), y: Math.round(p.y) });
     if (act.kind === 'roll') { p.rollT = act.def.keep; const x = RMB_KEY.exec(act.key) || []; p.rollN = +(x[1] || 0); p.rollY = x[2] === 'Y' || (act.again && p.rollY); }
     const rd = act.def || act.rd;   // rd：引爆、祈禱的右鍵（施法的 act 沒有 def）
@@ -1633,6 +1654,7 @@ function updateLobs(dt) {
     if (!p) continue;
     const L = moveDef(p, o.key);
     if (!L) continue;
+    if (shutCrack(roomOf(p)) && onCrack(roomOf(p), o.x1, o.y1, CFG.RUN.crackW)) openCrack(roomOf(p));
     const r = L.r, got = oneBoss((inFightRoom(o.x1, o.y1) ? handParts(allEnemies()) : []).concat(W.dummies).filter(e => Math.hypot(e.x - o.x1, e.y - o.y1) < r + e.r));
     emitFx(Object.assign({ k: 'splash', rm: p.room, x: Math.round(o.x1), y: Math.round(o.y1), r: Math.round(r) }, L.pic === 'thick' ? { n: L.poison } : L.pic === 'burst' ? { out: 1 } : null));   // n：濃毒瓶，畫濺開的毒漿和大字「毒 +n」；out：震開瓶，畫一圈往外推的箭頭
     // 毒不怕盾；擊退從落點往外推
