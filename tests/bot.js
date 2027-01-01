@@ -189,8 +189,8 @@ function makeBots(G, opt = {}) {
         for (let i = 0; i < NS; i++) { const t = (i + 1) * DS, g = (t - th.T) * th.sp; if (g < 0 || t <= inv) continue; if (g > th.go + th.sp * DS) break; const dx = px[i] - th.x, dy = py[i] - th.y; if (Math.abs(dy * c - dx * s) < th.half && Math.abs(dx * c + dy * s - g) < th.r + th.sp * DS / 2) { hits.push([t, th.dmg]); break; } }
         continue;
       }
+      if (th.k === 'd') { const i = Math.max(0, Math.round(th.T / DS) - 1); if (i < NS && !th.L.some(q => Math.hypot(px[i] - q.x, py[i] - q.y) < LAMP.light - 6)) hits.push([th.T, th.dmg]); continue; }   // 無敵擋不掉
       if (th.T <= inv) continue;
-      if (th.k === 'd') { const i = Math.max(0, Math.round(th.T / DS) - 1); if (i < NS && !th.L.some(q => Math.hypot(px[i] - q.x, py[i] - q.y) < LAMP.light - 6)) hits.push([th.T, th.dmg]); continue; }
       const i = Math.max(0, Math.min(NS - 1, Math.round(th.T / DS) - 1)), d = Math.hypot(px[i] - th.x, py[i] - th.y);
       if (d >= th.R || d < (th.R0 || 0)) continue;
       if (th.k === 'f' && Math.abs(angDiff(th.a, Math.atan2(py[i] - th.y, px[i] - th.x))) > th.half + th.turn * Math.max(0, th.T) && d > 30) continue;

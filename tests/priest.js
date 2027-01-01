@@ -41,6 +41,10 @@ for (const on of [[1, 1, 1, 1], [0, 1, 0, 0], [0, 0, 0, 0], [1, 0, 1, 0]]) { con
   const S = lab(['blade', 'alch', 'guard', 'gunner']), { b, W, G } = S, m = S.go('dark'), q = b.lamps[m.i], [p1, p2, p3, p4] = W.players; S.at(p1, q); S.at(p2, q, 128); S.at(p3, q, 134); S.put(p4, 0, 200); const o = b.lamps.find(x => !x.on); const h = W.players.map(p => p.hp); let keep = () => { S.at(p1, q); S.at(p2, q, 128); S.at(p3, q, 134); }; S.run(2.95, () => { keep(); return true; });
   ok('3 秒內還不痛', W.players.every((p, i) => p.hp === h[i])); S.run(0.1, () => { keep(); return true; }); const d = W.players.map((p, i) => h[i] - p.hp); ok('站在亮著的光圈裡（半徑 130）沒事', d[0] === 0 && d[1] === 0, J(d)); ok('光圈外面一步、遠遠的都痛 2 格', d[2] > 0 && near(d[3], S.big * G.CFG.HIT.bossN[3], 1.5), J(d));
 }
+{ // 衝刺、架勢、大招的無敵和盾都躲不掉；救起來、接回的無敵照樣有效；光圈裡照樣沒事
+  const t = (o, at) => { const S = lab(['guard']), m = S.go('dark'), q = at ? S.b.lamps[m.i] : S.b.lamps.find(x => !x.on), h = S.p.hp; S.run(3.05, () => { S.at(S.p, q); Object.assign(S.p, o); return true; }); return Math.round(h - S.p.hp); }, R = [t({}), t({ dInv: 1 }), t({ dInv: 1, stance: 1 }), t({ wall: { t: 9, n: 0, X: 1 } }), t({ inv: 1 }), t({ dInv: 1 }, 1)];
+  ok('天黑：衝刺的無敵、架勢、盾都躲不掉；救起來的無敵和光圈裡沒事', R[0] > 0 && R[1] === R[0] && R[2] === R[0] && R[3] === R[0] && !R[4] && !R[5], J(R));
+}
 { const S = lab(), m = S.go('dark'), q = S.b.lamps.find(x => !x.on); S.at(S.p, q); const h = S.p.hp; S.run(3.05, () => { S.at(S.p, q); return true; }); ok('站在熄掉的那圈裡照樣痛', S.p.hp < h); }
 { const S = lab(), m = S.go('dark'), q = S.b.lamps.find(x => !x.on); S.at(S.p, q); S.act(S.p, { k: 'lamp', i: q.i }); const h = S.p.hp; S.run(3.05, () => { S.at(S.p, q); return true; }); ok('打亮自己旁邊那盞：那圈也安全', S.p.hp === h && S.n('darkhit') === 1); ok('打完喘 0.8 秒', S.b.m && S.b.m.pant === 1 && near(S.run(2, () => !!S.b.m), 0.78, 0.06)); }
 for (const [n, need] of [[1, 3], [2, 3], [3, 4], [4, 4]]) {

@@ -44,13 +44,13 @@ BOSSES.priest = {
   needT: 1,
   tick(b) { if (!b.lamps) b.lamps = lampsNew(); },
   moves: {
-    // 天黑：熄到剩一盞，wait 秒後整間一起打，只有亮著的光圈裡沒事
+    // 天黑：熄到剩一盞，wait 秒後整間一起打，只有亮著的光圈裡沒事（衝刺的無敵也躲不掉）
     dark: {
       from: 1, w: 2, wait: 3, daze: 0.25, pant: 0.8,
       start(b) { const on = lampsOf(b, 1), keep = pick(on.length ? on : b.lamps); lampLit(b, keep); for (const q of b.lamps) if (q !== keep) lampOff(b, q); return { st: 'wind', t: 0, a: b.a, i: keep.i }; },
       update(b, m) {
         if (m.t < this.wait) return false;
-        b.hitBy = 'dark'; for (const p of fighters()) if (!inLight(b, p)) hurtPlayer(p, bossHit('big'), b); b.hitBy = '';
+        b.hitBy = 'dark'; for (const p of fighters()) if (!inLight(b, p)) hurtPlayer(p, bossHit('big'), b, undefined, 0, 1); b.hitBy = '';
         emitFx({ k: 'darkhit', x: Math.round(b.x), y: Math.round(b.y) }); return true;
       },
     },

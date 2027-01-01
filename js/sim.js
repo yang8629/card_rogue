@@ -414,16 +414,17 @@ const foeKind = e => (e ? (e.type === 'boss' ? e.kind : e.type) : undefined), fo
 // dot：地上的酸、刺球反彈：只扣血，不給被打後的無敵、不打斷集氣、架勢不反擊
 const hurtMulOf = by => { const M = CFG.HIT.mul, T = ENEMIES[by], n = W.players.length;
   return (M[by] || (T ? M[(T.elite ? 'elite' : 'foe') + (Run.floor + 1)] : 1)) * (T && T.elite ? byCount(CFG.HIT.eliteN, n) : BOSSES[by] ? byCount(CFG.HIT.bossN, n) * byCount(CFG.HIT.more[by] || [1, 1, 1, 1], n) : 1) * foeUp(); };
-function hurtPlayer(p, dmg, src, by = foeKind(src), dot = 0) {
+// sure：自己的招擋不掉（天黑）：衝刺、突進、架勢、大招的無敵和守墓騎士的盾都沒用；p.inv（救起來、接回、剛被打）照樣有效
+function hurtPlayer(p, dmg, src, by = foeKind(src), dot = 0, sure = 0) {
   if (!p || p.down || p.gone) return false;
   // 架勢（出招方式）：擺架勢時被打到 → 不扣血、馬上反擊（房主這邊的角色直接改；隊友的角色由他的電腦收到 counter 事件再做，OWN_FX）
-  if (p.stance && !dot) {
+  if (p.stance && !dot && !sure) {
     if (p.act && p.act.kind === 'stance') p.act.hit = 1;
     if (!(W.t - (p.cntT || -9) < 0.5)) { p.cntT = W.t; emitFx({ k: 'counter', s: p.slot, x: Math.round(p.x), y: Math.round(p.y) }); }
     return false;
   }
-  if (p.inv > 0 || p.dInv > 0) { if (p.dInv > 0 && !dot) taskDodge(p); return false; }
-  if (ultGuard(p, dot)) return false;   // 站在守墓騎士插的盾裡（ult.js）
+  if (p.inv > 0 || (p.dInv > 0 && !sure)) { if (p.dInv > 0 && !dot && !sure) taskDodge(p); return false; }
+  if (!sure && ultGuard(p, dot)) return false;   // 站在守墓騎士插的盾裡（ult.js）
   dmg *= hurtMulOf(by);
   if (p.exposeT > W.t) dmg *= CFG.CARD.exposeMul;   // 空門（代價）
   if (src && src.weak > 0) dmg *= S.weak.mul;
