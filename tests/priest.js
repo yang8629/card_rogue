@@ -20,10 +20,10 @@ function lab(team = ['blade'], phase = 1, meta) {
 
 // ---------- 燈 ----------
 {
-  const S = lab(), { b, G, L, C } = S; ok('血照墓王、打人 0.7', b.maxhp === G.BOSSES.king.hp[0] * G.CFG.WAVES.hp && G.CFG.HIT.mul.priest === 0.7, b.maxhp);
+  const S = lab(), { b, G, L, C } = S; ok('血照墓王、打人 1.25', b.maxhp === G.BOSSES.king.hp[0] * G.CFG.WAVES.hp && G.CFG.HIT.mul.priest === 1.25, b.maxhp);
   ok('一開始四盞全亮', S.on() === 4 && b.lamps.length === 4); const P = G.vm('solids')(S.W.room); ok('燈不擋路，光圈碰不到柱子', P.length === 4 && b.lamps.every(q => P.every(([x, y, r]) => Math.hypot(q.x - x, q.y - y) > r + L.light)) && G.vm('floorAt')(b.lamps[0].x, b.lamps[0].y));
   S.set(0, 1, 1, 1); S.act(S.p, { k: 'lamp', i: 0 }); ok('打熄掉的就亮', S.on() === 4 && S.n('lampon') === 1); S.act(S.p, { k: 'lamp', i: 0 }); ok('亮著的打了沒事', S.n('lampon') === 1);
-  S.set(0, 1, 1, 1); S.W.eb.push({ x: b.lamps[1].x - 100, y: b.lamps[1].y, vx: 320, vy: 0, r: 16, dmg: 1, life: 4, from: b.id, by: 'priest' }); S.run(0.6); ok('黑火飛過去就熄', S.on() === 2 && !b.lamps[1].on && S.n('lampoff') === 1);
+  S.set(0, 1, 1, 1); S.W.eb.push({ x: b.lamps[1].x - 100, y: b.lamps[1].y, vx: 400, vy: 0, r: 16, dmg: 1, life: 4, from: b.id, by: 'priest' }); S.run(0.6); ok('黑火飛過去就熄', S.on() === 2 && !b.lamps[1].on && S.n('lampoff') === 1);
   S.set(1, 1, 1, 1); S.W.eb = [{ x: b.lamps[1].x - 60, y: b.lamps[1].y, vx: 320, vy: 0, r: 8, dmg: 1, life: 4, from: 99, by: 'spike' }]; S.run(0.4); ok('別的子彈弄不熄', S.on() === 4);
 }
 // 每個角色：真的按左鍵、右鍵、大招，都打得亮
@@ -41,9 +41,9 @@ for (const on of [[1, 1, 1, 1], [0, 1, 0, 0], [0, 0, 0, 0], [1, 0, 1, 0]]) { con
   const S = lab(['blade', 'alch', 'guard', 'gunner']), { b, W, G } = S, m = S.go('dark'), q = b.lamps[m.i], [p1, p2, p3, p4] = W.players; S.at(p1, q); S.at(p2, q, 128); S.at(p3, q, 134); S.put(p4, 0, 200); const o = b.lamps.find(x => !x.on); const h = W.players.map(p => p.hp); let keep = () => { S.at(p1, q); S.at(p2, q, 128); S.at(p3, q, 134); }; S.run(2.95, () => { keep(); return true; });
   ok('3 秒內還不痛', W.players.every((p, i) => p.hp === h[i])); S.run(0.1, () => { keep(); return true; }); const d = W.players.map((p, i) => h[i] - p.hp); ok('站在亮著的光圈裡（半徑 130）沒事', d[0] === 0 && d[1] === 0, J(d)); ok('光圈外面一步、遠遠的都痛 2 格', d[2] > 0 && near(d[3], S.big * G.CFG.HIT.bossN[3], 1.5), J(d));
 }
-{ // 衝刺、架勢、大招的無敵和盾都躲不掉；救起來、接回的無敵照樣有效；光圈裡照樣沒事
+{ // 衝刺、架勢、大招的無敵都躲不掉；守墓騎士大招的盾、救起來和接回的無敵照樣有效；光圈裡照樣沒事
   const t = (o, at) => { const S = lab(['guard']), m = S.go('dark'), q = at ? S.b.lamps[m.i] : S.b.lamps.find(x => !x.on), h = S.p.hp; S.run(3.05, () => { S.at(S.p, q); Object.assign(S.p, o); return true; }); return Math.round(h - S.p.hp); }, R = [t({}), t({ dInv: 1 }), t({ dInv: 1, stance: 1 }), t({ wall: { t: 9, n: 0, X: 1 } }), t({ inv: 1 }), t({ dInv: 1 }, 1)];
-  ok('天黑：衝刺的無敵、架勢、盾都躲不掉；救起來的無敵和光圈裡沒事', R[0] > 0 && R[1] === R[0] && R[2] === R[0] && R[3] === R[0] && !R[4] && !R[5], J(R));
+  ok('天黑：衝刺的無敵、架勢都躲不掉；守墓騎士的盾、救起來的無敵和光圈裡沒事', R[0] > 0 && R[1] === R[0] && R[2] === R[0] && !R[3] && !R[4] && !R[5], J(R));
 }
 { const S = lab(), m = S.go('dark'), q = S.b.lamps.find(x => !x.on); S.at(S.p, q); const h = S.p.hp; S.run(3.05, () => { S.at(S.p, q); return true; }); ok('站在熄掉的那圈裡照樣痛', S.p.hp < h); }
 { const S = lab(), m = S.go('dark'), q = S.b.lamps.find(x => !x.on); S.at(S.p, q); S.act(S.p, { k: 'lamp', i: q.i }); const h = S.p.hp; S.run(3.05, () => { S.at(S.p, q); return true; }); ok('打亮自己旁邊那盞：那圈也安全', S.p.hp === h && S.n('darkhit') === 1); ok('打完喘 0.8 秒', S.b.m && S.b.m.pant === 1 && near(S.run(2, () => !!S.b.m), 0.78, 0.06)); }
@@ -53,12 +53,12 @@ for (const [n, need] of [[1, 3], [2, 3], [3, 4], [4, 4]]) {
 }
 { const S = lab(['blade', 'alch', 'guard']); S.W.players[2].gone = true; S.go('dark'); S.b.lamps.filter(q => !q.on).slice(0, 2).forEach(q => S.act(S.p, { k: 'lamp', i: q.i })); ok('三個人走了一個：照兩個人算', S.n('darkstop') === 1); }
 { const S = lab(), b = S.b; b.dz = b.dzMax * 0.9; S.go('dark'); S.b.lamps.filter(q => !q.on).slice(0, 2).forEach(q => S.act(S.p, { k: 'lamp', i: q.i })); ok('取消時暈條滿了：直接倒下', b.stun > 1 && !b.m); }
-{ const S = lab(), { b, W } = S, m = S.go('dark'), q = b.lamps[m.i]; W.eb.push({ x: q.x - 60, y: q.y, vx: 320, vy: 0, r: 16, dmg: 1, life: 4, from: b.id, by: 'priest' }); S.run(0.5); ok('天黑的時候，還在飛的黑火弄不熄最後那盞', q.on === 1); }
+{ const S = lab(), { b, W } = S, m = S.go('dark'), q = b.lamps[m.i]; W.eb.push({ x: q.x - 60, y: q.y, vx: 400, vy: 0, r: 16, dmg: 1, life: 4, from: b.id, by: 'priest' }); S.run(0.5); ok('天黑的時候，還在飛的黑火弄不熄最後那盞', q.on === 1); }
 { const S = lab(['blade'], 3), { b } = S; let same = 0, was = null, dark = 0; S.hold = 0; b.cd = 0; S.run(240, () => { S.p.hp = S.p.maxhp; b.hp = b.maxhp * 0.25; b.dz = 0; const id = b.m && b.m.id; if (id !== was && id) { if (id === 'dark') { dark++; if (was === 'dark' || S.last === 'dark') same++; } S.last = id; } was = id; if (S.on() < 3 && Math.random() < 0.02) S.set(1, 1, 1, 1); return true; }); ok('天黑不會連續出', dark > 5 && !same, `出了 ${dark} 次`); }
 
 // ---------- 其他五招 ----------
 {
-  const S = lab(['blade', 'alch']), { b, W } = S; S.go('fire'); ok('黑火：每人一條預兆 0.6 秒', S.warn().length === 2 && S.warn()[0].dur === 0.6 && S.warn()[0].w === 32); S.run(0.55); ok('還沒丟', !W.eb.length); S.run(0.1); ok('丟第一次：每人一團，半徑 16、速度 320、1 格', W.eb.length === 2 && W.eb.every(e => e.r === 16 && near(Math.hypot(e.vx, e.vy), 320, 0.5) && e.by === 'priest' && e.dmg === S.G.vm('bossHit("shot")')));
+  const S = lab(['blade', 'alch']), { b, W } = S; S.go('fire'); ok('黑火：每人一條預兆 0.6 秒', S.warn().length === 2 && S.warn()[0].dur === 0.6 && S.warn()[0].w === 32); S.run(0.55); ok('還沒丟', !W.eb.length); S.run(0.1); ok('丟第一次：每人一團，半徑 16、速度 400、1 格', W.eb.length === 2 && W.eb.every(e => e.r === 16 && near(Math.hypot(e.vx, e.vy), 400, 0.5) && e.by === 'priest' && e.dmg === S.G.vm('bossHit("shot")')));
   let c = 2; const seen = new Set(W.eb); const t = S.run(2, () => { for (const e of W.eb) if (!seen.has(e)) { seen.add(e); c++; } return c < 4; }); ok('隔 0.6 秒再丟一次', c === 4 && near(t, 0.57, 0.06), t.toFixed(2)); S.run(3); const P = lab(), q = P.b; P.put(q, -300, 0); P.put(P.p, 0, 0); const h = P.p.hp; P.go('fire'); P.run(3); ok('打中 1 格', near(h - P.p.hp, P.shot, 0.6) || near(h - P.p.hp, P.shot * 2, 1.2), h - P.p.hp);
 }
 {
@@ -100,7 +100,7 @@ for (const [n, need] of [[1, 3], [2, 3], [3, 4], [4, 4]]) {
   const S = lab(['blade', 'alch'], 2); S.go('dark'); S.run(1); const a = J(S.b.lamps.map(q => [Math.round(q.x), Math.round(q.y), +!!q.on])), L = S.G.vm('darkLeft')(S.b), P = [[0, 0], [-240, -170], [240, 170], [-240, 170], [240, -170]], f = b => P.map(([x, y]) => S.G.vm('inLight')(b, { x: S.C.x + x, y: S.C.y + y })); const A = f(S.b); snap(S); const c = S.W.boss;
   ok('快照：哪幾盞亮著、天黑剩幾秒、哪裡安全都一樣', a === J(c.lamps.map(q => [q.x, q.y, q.on])) && S.G.vm('darkOn')(c) && near(S.G.vm('darkLeft')(c), L, 0.02) && J(A) === J(f(c)) && A.filter(Boolean).length === 1, a);
   for (const id of Object.keys(S.V)) { const T = lab(['blade', 'alch'], 2); T.set(1, 0, 1, 0); T.go(id); let same = 1, n = 0; T.run(1.4, i => { if (i % 6) return true; const Z = J(T.warn().map(s => [s.k, Math.round(s.x / 12), Math.round(s.y / 12), +s.a.toFixed(1), Math.round(s.left * 10)])), o = T.W.boss; snap(T); const B = J(T.G.vm('WARN').boss(T.W.boss).map(s => [s.k, Math.round(s.x / 12), Math.round(s.y / 12), +s.a.toFixed(1), Math.round(s.left * 10)])); T.W.boss = o; n++; if (Z.length !== B.length) same = 0; return true; }); ok(`快照：${id} 的預兆兩邊一樣`, same && n > 5); }
-  const Q = lab(['blade', 'alch']); Q.W.eb = [{ x: Q.C.x, y: Q.C.y, vx: 320, vy: 0, r: 16, dmg: 1, life: 4, from: Q.b.id, by: 'priest' }, { x: 0, y: 0, vx: 1, vy: 0, r: 9, dmg: 1, life: 4, by: 'golem' }]; snap(Q); ok('快照：黑火看得出是祭司的', Q.W.eb[0].by === 'priest' && Q.W.eb[1].by === 'golem'); Q.W.boss.lamps[1].on = 0; const sent = []; Q.W.report = (p, m) => sent.push(m); const p2 = Q.W.players[1]; Q.at(p2, Q.W.boss.lamps[1], 60); Q.G.vm('lampTry')(p2, () => true); ok('隊友打到熄掉的燈：報給房主', J(sent) === '[{"k":"lamp","i":1}]', J(sent));
+  const Q = lab(['blade', 'alch']); Q.W.eb = [{ x: Q.C.x, y: Q.C.y, vx: 400, vy: 0, r: 16, dmg: 1, life: 4, from: Q.b.id, by: 'priest' }, { x: 0, y: 0, vx: 1, vy: 0, r: 9, dmg: 1, life: 4, by: 'golem' }]; snap(Q); ok('快照：黑火看得出是祭司的', Q.W.eb[0].by === 'priest' && Q.W.eb[1].by === 'golem'); Q.W.boss.lamps[1].on = 0; const sent = []; Q.W.report = (p, m) => sent.push(m); const p2 = Q.W.players[1]; Q.at(p2, Q.W.boss.lamps[1], 60); Q.G.vm('lampTry')(p2, () => true); ok('隊友打到熄掉的燈：報給房主', J(sent) === '[{"k":"lamp","i":1}]', J(sent));
   const K = lab(['blade', 'alch']); K.set(0, 1, 1, 1); K.G.enterRoom(K.W.players[1], 0, null); K.act(K.W.players[1], { k: 'lamp', i: 0 }); ok('不在這間的人點不亮', K.on() === 3);
 }
 // 每招每段都跑得完（人倒著、只剩 1 血）

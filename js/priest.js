@@ -38,13 +38,13 @@ function updateLamps(dt) {
 const priestShot = (b, x, y, r, a) => enemyShoot({ x, y, r, id: b.id, type: 'boss', kind: 'priest' }, a, BOSSES.priest.moves.fire.speed, bossHit('shot'), BOSSES.priest.moves.fire.r);
 const nearTo = o => fighters().reduce((a, p) => (!a || dist(p, o) < dist(a, o) ? p : a), null);
 BOSSES.priest = {
-  name: '熄燈祭司', col: '#cfc8b4', hp: [6800, 14000, 29000, 48000], r: 40, speed: 90, stop: 240, phase2: 0.5, phase3: 0.3, rest: [1.1, 0.8, 0.56], touch: 3.5,   // stop：走到離人多遠就不再靠近
+  name: '熄燈祭司', col: '#cfc8b4', hp: [6800, 14000, 29000, 48000], r: 40, speed: 90, stop: 240, phase2: 0.5, phase3: 0.3, rest: [0.9, 0.65, 0.45], touch: 3.5,   // stop：走到離人多遠就不再靠近
   link: { blow: 'dark', fire: 'staff', cross: 'ember', dark: 'fire', staff: 'fire', ember: 'fire' }, spare: 'fire',
   intro: '天黑的時候站進燈光裡；熄掉的燈，打一下就亮', p2: '新招式：十字火；熄掉的燈會射出黑火', p3: '兩招連著出，休息更短',
   needT: 1,
   tick(b) { if (!b.lamps) b.lamps = lampsNew(); },
   moves: {
-    // 天黑：熄到剩一盞，wait 秒後整間一起打，只有亮著的光圈裡沒事（衝刺的無敵也躲不掉）
+    // 天黑：熄到剩一盞，wait 秒後整間一起打，只有亮著的光圈裡沒事（衝刺的無敵也躲不掉，守墓騎士的盾擋得住）
     dark: {
       from: 1, w: 2, wait: 3, daze: 0.25, pant: 0.8,
       start(b) { const on = lampsOf(b, 1), keep = pick(on.length ? on : b.lamps); lampLit(b, keep); for (const q of b.lamps) if (q !== keep) lampOff(b, q); return { st: 'wind', t: 0, a: b.a, i: keep.i }; },
@@ -56,7 +56,7 @@ BOSSES.priest = {
     },
     // 黑火：往每個人丟一團，丟 times 次；as 每團的方向
     fire: {
-      from: 1, w: 3, wind: 0.6, lock: 0.4, times: 2, r: 16, speed: 320, len: 640, rec: 0.5,
+      from: 1, w: 3, wind: 0.6, lock: 0.4, times: 2, r: 16, speed: 400, len: 640, rec: 0.5,
       start(b, t) { const ps = fighters(); return { st: 'wind', t: 0, n: 0, a: angTo(b, t), slots: ps.map(p => p.slot), as: ps.map(p => angTo(b, p)) }; },
       update(b, m) {
         if (m.st === 'rec') return m.t >= this.rec;
