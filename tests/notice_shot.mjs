@@ -129,6 +129,8 @@ for (const kind of ['mother', 'worm']) { const d = await p.evaluate(kind => { co
   const fade = await q.evaluate(async () => { const r = myRoom(), m = playerBySlot(1), W8 = ms => new Promise(z => setTimeout(z, ms)); r.kind = 'fight'; r.cleared = 0; r.step = 1; W.room = r.id; W.stepOn = true; W.stepT = -1e9; W.pending = []; W.enemies = []; const o = roomMid(r), e = spawnEnemy('mite', o.x, o.y); e.spawnT = 0; let foe = null; m.inv = 99;
     const draw = window.DRAW; renderFight = function (...a) { m.x = o.x; m.y = o.y; e.stun = 9; const w = foe ? R.toWorld(...foe) : { x: o.x + 120, y: o.y }; e.x = w.x; e.y = w.y; return draw(...a); }; const al = async f => { foe = f; await W8(600); return ['room', 'mini', 'deck', 'card', 'rmb', 'dash', 'pot'].filter(k => FoeFade.m[k] && FoeFade.m[k].k > 0.9).join('+'); };
     const H = innerHeight, out = [await al(null), await al([innerWidth / 2, safeY() + 40]), await al([innerWidth - safeX() - 60, safeY() + 90]), await al([innerWidth / 2 + 70 , H - safeY() - 60])]; return out; }); await snap('foe_fade');
+  const fn = await q.evaluate(() => { const r = myRoom(), at = (on, t) => { FENCE_ST[r.id] = { on, t }; return fenceK(r); }, a = at(true, W.t + 60), b = at(false, W.t + 60); r.step = 99; W.room = null; const c = at(false, W.t + 60), d = at(true, W.t + 60); delete FENCE_ST[r.id]; return [a, b, c, d].join(); });
+  ok('柵欄：上一局留下的時間不算，打架中立著、打完沒有', fn === '1,1,0,0', fn);
   ok('怪在框底下：只淡那一塊', fade[0] === '' && fade[1] === 'room' && fade[2] === 'mini' && fade[3].includes('rmb') && !fade[3].includes('deck') && !fade[3].includes('pot'), JSON.stringify(fade)); await q.close(); await p.bringToFront(); }
 
 // 5. 結算

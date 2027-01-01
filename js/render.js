@@ -1867,6 +1867,7 @@ const FENCE = { rise: 0.25, steps: 3, hH: 14, gapH: 9, hV: 5, gapV: 12, look: [{
 const FENCE_ST = {};   // 房間 id → 開打／清完的時間：畫面自己記，只拿來演動畫
 function fenceK(room) {
   const on = !roomCalm(room) && W.room === room.id, S = FENCE_ST[room.id] || (FENCE_ST[room.id] = { on, t: -99 });
+  if (S.t > W.t + 1) { S.on = on; S.t = -99; }   // 上一局留下的（時間從 0 重算了）：不然沒在打的門口會豎著超高的柵欄
   if (S.on !== on) { S.on = on; S.t = W.t; }
   const k = Math.min(FENCE.steps, Math.ceil((W.t - S.t) / FENCE.rise * FENCE.steps)) / FENCE.steps;
   return on ? k : 1 - k;
