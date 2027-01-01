@@ -114,8 +114,9 @@ function makeBots(G, opt = {}) {
       if ((T.ai === 'hook' || T.ai === 'brood') && e.st === 'move' && e.cd < 0.3) fly(e, 0, 0, body + 3, Math.max(0, e.cd), 1, T.dmg, -9, { w: 0.6 });   // 碰到就痛的精英
     }
     if (W.boss && W.boss.kind === 'king') { warns(W.boss, 'echo', now, null, fly, add, G.vm('echoWarn')()); warns(W.boss, 'moon', now, null, fly, add, W.moons.map(G.vm('moonShape'))); warns(W.boss, 'king', now, null, fly, add); }
-    if (W.boss && (W.boss.kind === 'queen' || W.boss.kind === 'golem') && W.boss.hp > 0) warns(W.boss, W.boss.kind, now, null, fly, add);
+    if (W.boss && (W.boss.kind === 'queen' || W.boss.kind === 'golem' || W.boss.kind === 'priest') && W.boss.hp > 0) warns(W.boss, W.boss.kind, now, null, fly, add);
     const b = W.boss;
+    if (G.vm('darkOn')(b)) add({ k: 'd', id: 'dark' + (now - b.m.t).toFixed(1), L: LAMPS(b, 1), T: G.vm('darkLeft')(b), dmg: G.vm('bossHit("big")'), at: now - b.m.t });   // 天黑：整間，只有亮著的光圈裡沒事
     if (b && b.hp > 0 && !b.under && !(b.stun > 0)) {
       const B = BOSSES[b.kind], m = b.m, big = G.vm('bossHit("big")');
       if (!(m && m.id === 'pounce' && m.st !== 'rec')) fly(b, b.a, m ? 0 : B.speed, b.r + R + 4, 0, 1, B.touch, -9);   // 身體碰到
@@ -189,6 +190,7 @@ function makeBots(G, opt = {}) {
         continue;
       }
       if (th.T <= inv) continue;
+      if (th.k === 'd') { const i = Math.max(0, Math.round(th.T / DS) - 1); if (i < NS && !th.L.some(q => Math.hypot(px[i] - q.x, py[i] - q.y) < LAMP.light - 6)) hits.push([th.T, th.dmg]); continue; }
       const i = Math.max(0, Math.min(NS - 1, Math.round(th.T / DS) - 1)), d = Math.hypot(px[i] - th.x, py[i] - th.y);
       if (d >= th.R || d < (th.R0 || 0)) continue;
       if (th.k === 'f' && Math.abs(angDiff(th.a, Math.atan2(py[i] - th.y, px[i] - th.x))) > th.half + th.turn * Math.max(0, th.T) && d > 30) continue;
@@ -379,6 +381,20 @@ function makeBots(G, opt = {}) {
   }
   // 繃線那幾張網裡離自己最近的（過了反應時間才看到）；left 還剩幾秒割
   const HANDS = G.vm('HAND');
+  // 熄燈祭司的燈。天黑（過了反應時間才看到）：自己先有一盞站得到的，有空再去打下一盞（湊滿就取消）；平常：打不到王又剛好打得到熄掉的燈就順手打，剩一盞以下就去打最近的
+  //   回傳 { at 走去哪一盞, near 走多近, hit 現在打得到的那盞 }
+  const LAMP = G.vm('LAMP'), LAMPS = G.vm('lampsOf'), LN = new Map();   // LN：每個人要去打哪一盞
+  function lampGo(p, b, n, v) {
+    const o = W.boss; LN.delete(p.slot); if (!o || !o.lamps || !(o.hp > 0)) return null;
+    const dark = G.vm('darkOn')(o), off = LAMPS(o, 0), d = q => dist(q, p), can = q => d(q) - LAMP.r <= n.reach - 8 && d(q) >= n.min - LAMP.r + 4 && (!n.seg || clear(p.x, p.y, q.x, q.y)), hit = off.filter(can).sort((x, y) => d(x) - d(y))[0] || null;
+    if (!dark) { const q = LAMPS(o, 1).length <= 1 && off.sort((x, y) => d(x) - d(y))[0]; return { at: q && d(q) < 320 ? q : null, near: Math.max(40, n.reach * 0.8), hit }; }
+    const id = 'dark' + (W.t - o.m.t).toFixed(1); if (!b.react.has(id)) b.react.set(id, rnd(...react)); if (o.m.t < b.react.get(id)) return null;
+    const left = G.vm('darkLeft')(o), wait = n.hitAt + (n.hold || 0) + (n.stance ? 0.4 : 0) + (n.lob ? n.fly : 0) + 0.35, walk = (q, r) => Math.max(0, d(q) - r) / v, near = Math.max(40, Math.min(n.reach * 0.8, LAMP.light - 30));
+    const mine = q => !W.players.some(x => x !== p && !x.down && !x.gone && LN.get(x.slot) === q.i && LAMPS(o, 0).length > 1), lit = LAMPS(o, 1).sort((x, y) => d(x) - d(y))[0];
+    const go = off.filter(q => mine(q) && walk(q, near) + wait < left - 0.1).sort((x, y) => d(x) - d(y))[0];
+    if (go) { LN.set(p.slot, go.i); return { at: go, near, hit, dark: 1 }; }
+    return { at: lit || null, near: LAMP.light - 45, hit, dark: 1, stay: 1 };
+  }
   const WEB = G.BOSSES.queen.web, webOn = G.vm('webOn');
   function webCut(p, b) {
     const o = W.boss, m = o && o.kind === 'queen' && o.hp > 0 && o.m; if (!m || m.id !== 'line' || m.st !== 'wind') return null;
@@ -436,6 +452,8 @@ function makeBots(G, opt = {}) {
       if (at && (d0 > want + 130 || !(at === t ? open(p, at, n) : clear(p.x, p.y, at.x, at.y)))) { head = F.pathAngle(p, G.fightRoom(), at.x, at.y); at = null; }
       // 墓穴蛛后繃線：看到了就去衝破最近的一張（衝刺快好了才去）
       const cut = webCut(p, b); if (cut && !mate && p.dashCd <= Math.max(0, cut.left - 0.35)) { at = null; str = 2; head = Math.atan2(cut.w.y - p.y, cut.w.x - p.x); }
+      // 熄燈祭司：天黑先顧燈（救人也先放著），平常順便
+      const lamp = b.lamp = lampGo(p, b, n, v); if (lamp && lamp.at && (lamp.dark || (!mate && !L.length))) { const q = lamp.at, far1 = dist(p, q) > lamp.near; at = null; str = lamp.dark ? 2 : 1; head = far1 ? (clear(p.x, p.y, q.x, q.y) ? angTo(p, q) : F.pathAngle(p, G.fightRoom(), q.x, q.y)) : null; if (lamp.stay && !far1) { at = q; want = 0; str = 1; } }
       if (Math.random() < 0.02) b.side *= -1;
       // 近身被圍（2 隻以上、不在同一邊）：0＝全在同一邊、1＝四面都是。往人少的那邊退，把怪拉到同一側再打
       const ringed = far || mate ? [] : es.filter(e => e !== holding && dist(e, p) - e.r < RING);
@@ -507,6 +525,9 @@ function makeBots(G, opt = {}) {
       }
     }
 
+    // 打熄掉的燈：天黑的時候先打燈；平常打不到怪才打
+    const LQ = b.lamp && b.lamp.hit && W.boss && W.boss.lamps && !W.boss.lamps[b.lamp.hit.i].on && (b.lamp.dark || !hitT) ? b.lamp.hit : null;
+    if (LQ) { inp.ax = LQ.x; inp.ay = LQ.y; inp.aim = angTo(p, LQ); if (!charging) { inp.lmb = P.ok || !!b.lamp.dark; return inp; } }
     // 左鍵：打得到才按；蓄力先蓄，蓄滿、目標要跑出去、要躲了就放
     if (charging && p.act.due) inp.lmb = true;   // 收尾集氣：按到滿
     else if (charging) {

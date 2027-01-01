@@ -18,7 +18,7 @@ const TASKS = {
   light: { kind: 'relic', need: 1, text: '第一次通關' },
   egg: { kind: 'relic', need: 1, text: '第一次打倒第 1 層的王' },
   fang: { kind: 'relic', need: 1, text: '第一次打倒第 2 層的王' },
-  crown: { kind: 'relic', need: 1, text: '第一次打倒墓王' },
+  crown: { kind: 'relic', need: 1, text: '第一次打倒第 3 層的王' },
   eye: { kind: 'relic', need: 3, text: '打開 3 間密室' },
   bell: { kind: 'relic', need: 3, text: '輸給同一隻王 3 次' },
   exec: { kind: 'boost', need: 10, text: '打倒 10 隻精英' },
@@ -99,7 +99,7 @@ function fangGo(p, m) {
   const K = CL.fang, at = posOf(p, m), a = +m.a || 0; if (!hasRelic(p.slot, 'fang') || !closeTo(p, at, 200) || W.t - (p.fangT ?? -9) < 0.3) return;
   const n = Math.min(K.n, Math.floor(rayLen(roomOf(p), at.x, at.y, a, K.n * K.step) / K.step)), got = new Set(), v = baseHit(p); p.fangT = W.t; if (n < 1) return;
   altEv('fang', p, at, { a: +a.toFixed(3), n });
-  for (let i = 0; i < n; i++) job(K.gap * i, () => { const c = { x: at.x + Math.cos(a) * K.step * (i + 1), y: at.y + Math.sin(a) * K.step * (i + 1) }; for (const e of foesOf(p)) if (!got.has(e) && dist(e, c) < K.r + e.r) { got.add(e); altHit(p, 'fang', e, v); } });
+  for (let i = 0; i < n; i++) job(K.gap * i, () => { const c = { x: at.x + Math.cos(a) * K.step * (i + 1), y: at.y + Math.sin(a) * K.step * (i + 1) }; lampArea(p, c, K.r); for (const e of foesOf(p)) if (!got.has(e) && dist(e, c) < K.r + e.r) { got.add(e); altHit(p, 'fang', e, v); } });
 }
 // 王冠：精英和王每少四分之一的血，全隊回血（每一步看）
 function crownStep() {

@@ -314,7 +314,7 @@ function popHit(p, e, D, add) {
 }
 // 引爆：範圍內有毒的各炸一下，再照右鍵排的強化（都照那隻被引爆打的傷害 v）：再一次 → 裂地 → 炸飛
 function popAll(p, D, key, add) {
-  rmbWide(p, key, p, D.r);
+  rmbWide(p, key, p, D.r); lampArea(p, p, D.r);
   const K = CFG.BOOST, B = D.bst || {}, slot = p.slot, got = oneBoss(foesOf(p).filter(e => e.poison > 0 && dist(e, p) <= D.r)), hits = got.map(e => ({ e, full: e.poison >= D.full ? 1 : 0, v: popHit(p, e, D, add) }));
   { const e = nearOf(p, got); if (e) rmbRed(p, key, e, 1); }
   if (D.blast) for (const e of foesOf(p)) if (dist(e, p) <= D.r) hitEnemy(e, 0, slot, { kb: D.blast, from: p, ignoreShield: 1 });
@@ -337,7 +337,7 @@ function rmbRed(p, key, at, pop) {
   const v = Math.round((pop ? H.pois : H.most) * K.part), x0 = Math.round(at.x), y0 = Math.round(at.y), P = { x: x0, y: y0 }; if (!(v > 0)) return;
   emitFx({ k: 'rmbsmash', s: p.slot, x: x0, y: y0, r: K.r, t: K.at, pois: pop ? 1 : 0, rm: p.room });
   job(K.at, () => {
-    const L = foesOf(p).filter(e => dist(e, P) < K.r + e.r); if (!L.length) return;
+    lampArea(p, P, K.r); const L = foesOf(p).filter(e => dist(e, P) < K.r + e.r); if (!L.length) return;
     for (const e of L) {
       const d = hitEnemy(e, pop ? 0 : v, p.slot, pop ? { poison: v, ignoreShield: 1 } : { src: 'r', duo: 'R', heavy: 1, noStr: 1, ignoreShield: 1 });
       if (pop) { if (st) st.fin.rtox = (st.fin.rtox || 0) + v; } else if (!e.dummy) finStat(p.slot, 'rred', d);
@@ -782,7 +782,7 @@ const ACT_APPLY = {
   play(p, m) {
     const x = KEY_RE.exec(String(m.key)), c = x && findCard(p.slot, +x[1]);
     if (c && CARDS[c.id]) { const P = W.stats[p.slot].played; P[c.id] = (P[c.id] || 0) + 1; }
-    const d = moveDef(p, String(m.key)); if (d && d.fin) { finStat(p.slot, d.fin); if (d.three) W.stats[p.slot].fin.tris = (W.stats[p.slot].fin.tris || 0) + 1; duoNote(p, String(m.key), d); finMates(p, d.fin); ultGain(p, String(m.key)); }
+    const d = moveDef(p, String(m.key)); if (d && d.fin) { finStat(p.slot, d.fin); if (d.three) W.stats[p.slot].fin.tris = (W.stats[p.slot].fin.tris || 0) + 1; duoNote(p, String(m.key), d); finMates(p, d.fin); ultGain(p, String(m.key)); powFin(p, String(m.key)); }
     if (d) taskPlay(p, String(m.key), d);
     if (d) runFx(d, 'played', { p, def: d });
     runBoost(d, 'played', { p, def: d, c: x ? x[1] : guardId(String(m.key)) });
@@ -825,7 +825,7 @@ const ACT_APPLY = {
     const D = moveDef(p, m.key || 'rmb'), at = posOf(p, m);
     if (!D) return;
     if (!D.quakeR || Math.hypot(at.x - p.x, at.y - p.y) > 200) return;
-    emitFx({ k: 'quake', x: Math.round(at.x), y: Math.round(at.y), r: D.quakeR, rm: p.room }); rmbWide(p, m.key, at, D.quakeR);
+    emitFx({ k: 'quake', x: Math.round(at.x), y: Math.round(at.y), r: D.quakeR, rm: p.room }); rmbWide(p, m.key, at, D.quakeR); lampArea(p, at, D.quakeR);
     for (const e of foesOf(p)) if (dist(e, at) <= D.quakeR + e.r) { if (D.kind === 'leap') rmbHitNote(p, m.key, [e]); hitEnemy(e, D.quakeDmg, p.slot, { stun: D.quakeStun, heavy: 1, ignoreShield: 1 }); if (D.kind === 'leap') dazeBy(e, D, p.slot); }
     const broke = W.stones.filter(s => s.rm === p.room && Math.hypot(s.x - at.x, s.y - at.y) < s.r + p.r + 20);
     for (const s of broke) emitFx({ k: 'stone', x: Math.round(s.x), y: Math.round(s.y), rm: s.rm });
@@ -1293,7 +1293,7 @@ function cardHit(p, key, def, a, local, cb, more, at) {
     p.hitStop = Math.max(p.hitStop || 0, ((def.hitStop || 0) + (def.each || 0) * (ids.length - 1)) * (blocked ? 0.5 : 1));
     if (W.onLocalHit && !def.alt) W.onLocalHit(p, ids, { a, def }, blocked);
   }
-  if (local) hitCrack(p); arrowCrack(p, key, def, a, o);
+  if (local) hitCrack(p); arrowCrack(p, key, def, a, o); lampTry(p, q => inShape(o, def, a, q));
   return ids;
 }
 // ---------- 密室的裂牆：怎麼打開（每種都是房主開，打架中開的照一般的門擋柵欄） ----------
@@ -1353,6 +1353,7 @@ function stepAct(p, dt) {
       if (ids.length) reportHit(p, act.key, ids, act.a);
       if (ids.length && !act.back) p.recast = { t: act.def.back, x: act.x0, y: act.y0, rm: p.room };
     }
+    if (act.kind === 'dashslash' || act.kind === 'ram') lampTry(p, q => segDist(q, { x: act.x0, y: act.y0 }, p) < (act.kind === 'ram' ? ramW(p, act.def) : act.def.width) + q.r);
     if (act.kind === 'finrush') finRushEnd(p, act);
     if (act.kind === 'finduo') finGo(p, act.due, act.key, act.def);
     if (act.kind === 'finwait') finBack(p, act.key, act.def, act.origin);
@@ -1502,7 +1503,7 @@ function worldUpdate(dt) {
   runJobs(dt); updateGrubs(dt);
   if (W.boss && W.boss.hp > 0) { if (W.boss.held) holdStep(W.boss, dt); if (W.boss.stun > 0) W.boss.stun = Math.max(0, W.boss.stun - dt); else updateBoss(dt * powSlow(1)); }
   ultStep(dt); crownStep();
-  updateEcho(dt * powSlow(1)); updateMoons(dt); updateWebs(dt);
+  updateEcho(dt * powSlow(1)); updateMoons(dt); updateWebs(dt); updateLamps(dt);
   W.enemies = W.enemies.filter(e => !e.dead);
   updateLobs(dt);
   updateZones(dt); updateMarks(dt);
@@ -1656,6 +1657,7 @@ function updateLobs(dt) {
     const L = moveDef(p, o.key);
     if (!L) continue;
     if (shutCrack(roomOf(p)) && onCrack(roomOf(p), o.x1, o.y1, CFG.RUN.crackW)) openCrack(roomOf(p));
+    lampArea(p, { x: o.x1, y: o.y1 }, L.r);
     const r = L.r, got = oneBoss((inFightRoom(o.x1, o.y1) ? handParts(allEnemies()) : []).concat(W.dummies).filter(e => Math.hypot(e.x - o.x1, e.y - o.y1) < r + e.r));
     emitFx(Object.assign({ k: 'splash', rm: p.room, x: Math.round(o.x1), y: Math.round(o.y1), r: Math.round(r) }, L.pic === 'thick' ? { n: L.poison } : L.pic === 'burst' ? { out: 1 } : null));   // n：濃毒瓶，畫濺開的毒漿和大字「毒 +n」；out：震開瓶，畫一圈往外推的箭頭
     // 毒不怕盾；擊退從落點往外推

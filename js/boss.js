@@ -260,7 +260,7 @@ function updateBoss(dt) {
   b.cd -= dt;
   if (b.cd <= 0 && t) { const id = bossPickMove(b, t); b.m = Object.assign({ id }, B.moves[id].start(b, t)); return; }
   // 走位：靠近目標；被障礙物擋住就照格子繞過去（pathAngle），不頂著不動
-  if (t && dist(b, t) > 130) {
+  if (t && dist(b, t) > (B.stop || 130)) {
     b.a = pathAngle(b, fightRoom(), t.x, t.y);
     const sp = B.speed * (pitAt(b) ? CFG.CARD.pitSlow : 1) * chillMul(b);   // 王埋不住、凍不住：走過坑、冰冷只會變慢
     const back = { x: b.x, y: b.y };

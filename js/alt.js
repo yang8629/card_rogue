@@ -164,7 +164,7 @@ const ALT_DASH = {
   gunner(p, A, at, o, a) {
     const B = cardDef({ id: CHARS[p.char].basic, tr: [] }, p.char), b = closeTo(at, o, 10) ? a + Math.PI : angTo(at, o), src = finAt(p, at), dirs = Array.from({ length: A.n }, (_, i) => (i - (A.n - 1) / 2) * A.spread);
     altEv('alttrack', p, at, { a: +b.toFixed(2), n: A.n, sp: A.spread, len: B.range });
-    for (const off of dirs) { const L = lenOf(src, B, b + off); for (const id of segmentHits(foesOf(p), at.x, at.y, at.x + Math.cos(b + off) * L, at.y + Math.sin(b + off) * L, B.width, L < B.range)) altHit(p, 'dash', enemyById(id), B.dmg * A.mul, { chill: A.chill }); }
+    for (const off of dirs) { const L = lenOf(src, B, b + off); for (const q of lampsDark(p)) if (segDist(q, at, { x: at.x + Math.cos(b + off) * L, y: at.y + Math.sin(b + off) * L }) < B.width + LAMP.r) lampLit(W.boss, q, p.slot); for (const id of segmentHits(foesOf(p), at.x, at.y, at.x + Math.cos(b + off) * L, at.y + Math.sin(b + off) * L, B.width, L < B.range)) altHit(p, 'dash', enemyById(id), B.dmg * A.mul, { chill: A.chill }); }
   },
   digger(p, A, at) { altEv('altpop', p, at, { r: A.r }); for (const e of foesIn(p.room)) if (smallFoe(e) && dist(e, at) < A.r + e.r) hitEnemy(e, 0, p.slot, { stun: A.stun, keep: 1, ignoreShield: 1 }); },
 };

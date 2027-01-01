@@ -98,7 +98,7 @@ for (let g = 0; g < N; g++) {
   const LK = ['quick', 'cloth', 'loop', 'both', 'bones', 'joint', 'seal', 'thick', 'light'], META0 = { half: { hp: 2, dmg: 1, pot: 1, lv: 5, open: ['quick', 'cloth', 'loop', 'both', 'joint'] }, max: { hp: 3, dmg: 3, pot: 1, lv: 9, old: 9, open: LK, relic: 'coffin' } }[args.meta] || (args.s2 ? { lv: 4 } : {});
   // --cellar=all|none|id,id：地窖掀開哪些（沒給＝第一批的 9 個遺物，跟以前量的能比）
   if (args.cellar) META0.open = args.cellar === 'all' ? G.vm('TASK_IDS') : args.cellar === 'none' ? [] : String(args.cellar).split(',');
-  // --pow=mother|queen|worm|king[@幾級]|none：每個人都帶這隻王的力量；none＝都打倒過但不帶（跟有帶的比，第 1 層兩隻王一樣都會出）
+  // --pow=mother|queen|worm|golem|king|priest[@幾級]|none：每個人都帶這隻王的力量；none＝都打倒過但不帶（跟有帶的比，第 1 層兩隻王一樣都會出）
   if (args.pow) { const [k, lv] = String(args.pow).split('@'); Object.assign(META0, { beat: G.vm('POWER_IDS'), pow: k, powLv: +lv || 1 }); }
   if (args.lv) META0.lv = +args.lv;   // --lv=5：只改角色等級
   if (args.alt) META0.alt = Object.fromEntries((args.alt === true || args.alt === 'all' ? 'dash,trait,fin' : String(args.alt)).split(',').map(k => { if (!G.vm('ALT_KINDS').includes(k)) throw new Error(`--alt 只有 dash,trait,fin：${k}`); return [k, 1]; }));   // --alt=dash|trait|fin（可以逗號連）|all：用新打法（要 3／7／9 級，配 --meta=max）
@@ -120,7 +120,7 @@ for (let g = 0; g < N; g++) {
     const who = src ? (src.kind && G.BOSSES[src.kind] ? 'boss:' + src.kind : src.type || '其他') : by || '其他(紅圈等)';
     if (src && src.kind && G.BOSSES[src.kind]) {   // 王每一招各打多少：蟲母照傳進來的傷害分（一樣痛的幾招再看正在出哪招）
       const raw = G.vm('globalThis').__hurtRaw, mid = src.m && src.m.id, BK = G.BOSSES[src.kind];
-      const mv = raw === BK.touch ? '碰到' : src.kind === 'king' ? ({ slash: '三段斬', dash: '直衝', graves: '落碑', wave: '劍氣', doom: '處刑' }[src.hitBy] || src.hitBy || '?') : src.kind === 'queen' ? ({ spit: '吐網', rain: '滿地網', line: '繃線', stab: '前腳連刺', hang: '吊上去' }[src.hitBy] || '?') : src.kind === 'golem' ? ({ slap: '拍下去', sweep: '掃過去', clap: '合掌', flurry: '連拍', hammer: '槌地' }[src.hitBy] || '噴骨頭') : src.kind === 'mother' ? ({ [G.vm('bossHit("shot")')]: '酸液扇', [G.vm('bossHit("rain")')]: '酸雨' }[raw] || ({ pounce: '撲擊', sweep: '橫掃', charge: '連續衝撞', jet: '長噴' }[mid]) || `撲擊(落地時已換招)`) : (mid || '?') + '/' + raw;
+      const mv = raw === BK.touch ? '碰到' : src.kind === 'king' ? ({ slash: '三段斬', dash: '直衝', graves: '落碑', wave: '劍氣', doom: '處刑' }[src.hitBy] || src.hitBy || '?') : src.kind === 'queen' ? ({ spit: '吐網', rain: '滿地網', line: '繃線', stab: '前腳連刺', hang: '吊上去' }[src.hitBy] || '?') : src.kind === 'golem' ? ({ slap: '拍下去', sweep: '掃過去', clap: '合掌', flurry: '連拍', hammer: '槌地' }[src.hitBy] || '噴骨頭') : src.kind === 'priest' ? ({ dark: '天黑', staff: '杖掃', cross: '十字火' }[src.hitBy] || '黑火、殘火') : src.kind === 'mother' ? ({ [G.vm('bossHit("shot")')]: '酸液扇', [G.vm('bossHit("rain")')]: '酸雨' }[raw] || ({ pounce: '撲擊', sweep: '橫掃', charge: '連續衝撞', jet: '長噴' }[mid]) || `撲擊(落地時已換招)`) : (mid || '?') + '/' + raw;
       const K = BOSSMV[BK.name] = BOSSMV[BK.name] || {}; K[mv] = (K[mv] || 0) + Math.max(0, hp0 - p.hp);
       if (PROBE) { const A = PB.bossArm[BK.name] = PB.bossArm[BK.name] || {}, R = PB.bossRaw[BK.name] = PB.bossRaw[BK.name] || {}; A[mv] = (A[mv] || 0) + Math.max(0, arm0 - p.armor); R[mv] = (R[mv] || 0) + raw; }
       if (src.kind === 'worm' && raw === G.vm('bossHit("big")')) { const c = W.tele.filter(x => x.r === 115).sort((u, v) => Math.hypot(u.x - p.x, u.y - p.y) - Math.hypot(v.x - p.x, v.y - p.y))[0];

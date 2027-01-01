@@ -159,6 +159,7 @@ const r1 = v => Math.round(v), r2 = v => Math.round(v * 100) / 100;
 const packEnemy = e => [e.id, e.type, r1(e.x), r1(e.y), r2(e.a), r1(e.hp), e.maxhp, e.st, r2(e.t), r2(e.stun), r2(e.vuln), r2(e.weak), e.poison, r2(e.spawnT), r2(e.taunt), e.tauntBy || 0, e.held ? [e.held.by, e.held.pin || 0] : 0, r2(e.buried || 0), e.chill || 0, r2(e.frozen || 0), r2(e.shock || 0), r1(e.tx || 0), r1(e.ty || 0), r2(e.open || 0), r2(e.firm || 0), Math.ceil(e.armor || 0), r2(e.ward || 0), e.sham || 0, r2(Math.max(0, e.hopT || 0)), r2(e.stun0 || 0), e.rage || 0, foeExtra(e), r2(e.tripT || 0)];   // held：鏟子上（王是插著）
 const unpackEnemy = a => { const e = unpackBase(a); if (a[31] && EXTRA[e.type]) EXTRA[e.type][1](e, a[31]); return e; };
 const unpackBase = a => ({ id: a[0], type: a[1], x: a[2], y: a[3], a: a[4], hp: a[5], maxhp: a[6], st: a[7], t: a[8], stun: a[9], vuln: a[10], weak: a[11], poison: a[12], spawnT: a[13], taunt: a[14], tauntBy: a[15], held: a[16] ? { by: a[16][0], pin: a[16][1] } : null, buried: a[17] || 0, chill: a[18] || 0, frozen: a[19] || 0, shock: a[20] || 0, tx: a[21] || 0, ty: a[22] || 0, open: a[23] || 0, firm: a[24] || 0, armor: a[25] || 0, ward: a[26] || 0, sham: a[27] || 0, hopT: a[28] || 0, stun0: a[29] || 0, rage: a[30] || 0, tripT: a[32] || 0, r: a[1] === 'boss' ? 40 : (ENEMIES[a[1]] || CFG.DUMMY).r });
+const EB_BY = ['', 'spike', 'golem', 'priest'];   // 子彈長得不一樣的：誰射的
 function packSnap(fx) {
   const b = W.boss;
   return {
@@ -168,7 +169,7 @@ function packSnap(fx) {
     e: W.enemies.map(packEnemy),
     dm: W.dummies.map(d => packEnemy(d).concat([d.room, r2(d.hitT), d.hitDir, d.dps, d.hx, d.hy])),   // 練習木樁：在哪間、上次被打（晃）、每人的每秒傷害
     b: b ? packEnemy(b).concat([b.phase, b.m ? b.m.id : '', b.m ? b.m.st : '', b.m ? r2(b.m.t) : 0, b.m && b.m.a != null ? r2(b.m.a) : null, b.kind, b.under ? 1 : 0, r2(b.cd || 0), b.m && b.m.as ? b.m.as.map(r2) : 0, Math.round(b.dz), b.dzMax]) : null,
-    eb: W.eb.map(e => (e.by === 'spike' || e.by === 'golem' ? [r1(e.x), r1(e.y), r1(e.vx), r1(e.vy), e.r, e.by === 'golem' ? 2 : 1] : [r1(e.x), r1(e.y), r1(e.vx), r1(e.vy), e.r])),
+    eb: W.eb.map(e => (EB_BY.indexOf(e.by) > 0 ? [r1(e.x), r1(e.y), r1(e.vx), r1(e.vy), e.r, EB_BY.indexOf(e.by)] : [r1(e.x), r1(e.y), r1(e.vx), r1(e.vy), e.r])),
     ob: W.orbs.map(o => [o.id, r1(o.x), r1(o.y), o.rm, r2(o.t)]),   // 隊友要畫、要判斷能不能祈禱
     sn: W.stones.map(s => [s.id, r1(s.x), r1(s.y), s.rm, s.r, r2(s.t), s.life]),   // 隊友自己電腦算走路要被擋
     zn: W.zones.map(z => [z.id, r1(z.x), r1(z.y), z.r, r2(z.t), z.life]),   // 聖域：隊友要畫
@@ -179,6 +180,7 @@ function packSnap(fx) {
     mo: W.moons.map(o => [o.id, r1(o.x), r1(o.y), r2(o.a), o.half, o.sp, r1(o.go), o.w]),   // 墓王的月牙
     pw: W.pow ? [W.pow.k, r2(W.pow.t), W.pow.dur, W.pow.by] : W.powUsed ? 1 : undefined,   // 王的力量：開著、這層用過了
     hd: packHands(b),   // 拼骨巨像的手
+    lp: packLamps(b),   // 熄燈祭司的燈
     wb: W.webs.length ? W.webs.map(w => [w.id, r1(w.x), r1(w.y), r2(w.t), r2(w.life), r2(w.sac)]) : undefined,   // 墓穴蛛后的網
     ec: W.echo ? W.echo.L.map(q => [q.mv, r1(q.x), r1(q.y), r2(q.a), r2(q.left), q.dur, q.S.map(packShape), q.n]) : 0,   // 墓王的影子
     so: W.souls.map(s => [s.id, r1(s.x), r1(s.y), r2(s.t), s.life, s.type, r2(s.step)]),   // 魂火
@@ -211,9 +213,9 @@ function applySnap(s) {
     const o = s.b.length - 11;   // 王多的 11 欄接在 packEnemy 後面（最後兩欄暈條；cd：休息還剩幾秒，畫破綻記號；as：長噴每一道的方向）
     b.phase = s.b[o]; b.m = s.b[o + 1] ? { id: s.b[o + 1], st: s.b[o + 2], t: s.b[o + 3], a: s.b[o + 4], as: s.b[o + 8] || null } : null; if (b.m && b.mx) Object.assign(b.m, b.mx);
     b.kind = s.b[o + 5]; b.under = !!s.b[o + 6]; b.cd = s.b[o + 7]; b.dz = s.b[o + 9]; b.dzMax = s.b[o + 10]; b.r = BOSSES[b.kind].r;
-    b.hands = unpackHands(s.hd); W.boss = b;
+    b.hands = unpackHands(s.hd); b.lamps = unpackLamps(s.lp); W.boss = b;
   } else W.boss = null;
-  W.eb = s.eb.map(a => ({ x: a[0], y: a[1], vx: a[2], vy: a[3], r: a[4], by: ['', 'spike', 'golem'][a[5] || 0] }));
+  W.eb = s.eb.map(a => ({ x: a[0], y: a[1], vx: a[2], vy: a[3], r: a[4], by: EB_BY[a[5] || 0] }));
   W.orbs = (s.ob || []).map(a => ({ id: a[0], x: a[1], y: a[2], rm: a[3], t: a[4] }));
   W.stones = (s.sn || []).map(a => ({ id: a[0], x: a[1], y: a[2], rm: a[3], r: a[4], t: a[5], life: a[6] }));
   W.zones = (s.zn || []).map(a => ({ id: a[0], x: a[1], y: a[2], r: a[3], t: a[4], life: a[5] }));
@@ -250,5 +252,6 @@ function clientExtrapolate(dt) {
   for (const e of W.enemies) { e.t += dt * powSlow(); if (e.gt != null) e.gt += dt; if (e.hopT > 0) e.hopT -= dt; }
   if (W.boss && W.boss.m) W.boss.m.t += dt * powSlow(1);
   if (W.boss && W.boss.hands) handStep(W.boss, dt * powSlow(1));
+  if (W.boss && W.boss.lamps) for (const q of W.boss.lamps) q.t += dt;
   W.t += dt;
 }

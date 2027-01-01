@@ -32,7 +32,7 @@ function ultApply(p, m) {
   const q = posOf(p, m), at = dist(q, p) <= 900 ? q : { x: p.x, y: p.y }, X = Math.max(p.ultX || 0, cardDef(makeUltBase(p)).dmg), rm = p.room, st = W.stats[p.slot];
   p.ult = 0; if (Run.train) p.ultT = U.at + (U.t || U.wall || U.bury || 0) + CFG.ULT.train; else p.ultX = 0; p.dInv = Math.max(p.dInv, U.wall ? U.at : U.lock); if (st) { st.ult = st.ult || { n: 0, dmg: 0 }; st.ult.n++; }
   emitFx({ k: 'ult', s: p.slot, x: Math.round(p.x), y: Math.round(p.y), tx: Math.round(at.x), ty: Math.round(at.y), t: U.at, rm });
-  const foes = () => (p.room === rm && !p.gone ? foesOf(p).filter(e => !e.dead && e.hp > 0) : []), end = (c, r) => emitFx({ k: 'ultend', s: p.slot, x: Math.round(c.x), y: Math.round(c.y), r: Math.round(r), rm });
+  const foes = () => (p.room === rm && !p.gone ? foesOf(p).filter(e => !e.dead && e.hp > 0) : []), end = (c, r) => { lampArea(p, c, r); emitFx({ k: 'ultend', s: p.slot, x: Math.round(c.x), y: Math.round(c.y), r: Math.round(r), rm }); };
   job(U.at, () => { if (!p.gone) ULT_GO[p.char](p, U, X, { x: at.x, y: at.y }, foes, end); });
 }
 const makeUltBase = p => ({ id: CHARS[p.char].basic, tr: [] });   // 一個收尾都沒打中：照基本牌算，不會是 0
@@ -41,6 +41,7 @@ const ULT_GO = {
   blade(p, U, X, at, foes, end) {
     const cut = new Map(), by = L => L.sort((a, b) => (cut.get(a) || 0) - (cut.get(b) || 0) || dist(a, at) - dist(b, at));
     const near = () => { let L = foes().filter(e => dist(e, at) <= U.r + e.r); if (!L.length) { const e = foes().sort((a, b) => dist(a, at) - dist(b, at))[0]; if (e) { at = { x: e.x, y: e.y }; L = foes().filter(o => dist(o, at) <= U.r + o.r); } } return by(L); };
+    lampArea(p, at, U.r);   // 旁邊沒有怪會換地方砍：準星這裡的燈先算
     for (let i = 0; i < U.n; i++) job(U.t / U.n * i, () => {
       const e = near()[0]; if (!e) return; cut.set(e, (cut.get(e) || 0) + 1);
       emitFx({ k: 'ultcut', s: p.slot, id: e.id, i, x: Math.round(e.x), y: Math.round(e.y) }); ultHit(p, e, X * U.k / U.n, { from: at });
@@ -51,7 +52,7 @@ const ULT_GO = {
   great(p, U, X, at, foes, end) {
     const o = { x: p.x, y: p.y }, c = { x: p.x + Math.cos(p.aim) * U.len, y: p.y + Math.sin(p.aim) * U.len }, ids = new Set(segmentHits(foes(), p.x, p.y, c.x, c.y, U.width / 2));
     const L = foes().filter(e => ids.has(e.id)); for (const e of L) { ultHit(p, e, X * U.k, { stun: U.stun, keep: 1 }); if (isBoss(e)) ultDaze(p, U.daze); }
-    ultStop(p, L); end(c, U.width / 2);
+    ultStop(p, L); end(c, U.width / 2); for (const q of lampsDark(p)) if (segDist(q, o, c) < U.width / 2 + LAMP.r) lampLit(W.boss, q, p.slot);
     if (U.after) job(U.after, () => { const F = foes(), got = new Set(segmentHits(F, o.x, o.y, c.x, c.y, U.width / 2)); emitFx({ k: 'ultafter', s: p.slot, x: Math.round(o.x), y: Math.round(o.y), x1: Math.round(c.x), y1: Math.round(c.y), w: U.width, rm: p.room }); for (const e of F) if (got.has(e.id)) ultHit(p, e, X * U.afterK); });   // 10 級：裂縫再炸一次
   },
   // 瘟疫：補到 full 層，已經夠的多 more 層；接著的引爆、補上去的毒（e.ultP 幾層）自己扣的血都算大招打的（統計）
@@ -101,7 +102,7 @@ function ultStep(dt) {
   for (const p of W.players) if (p.wall) {
     const B = p.wall, U = ultOf(p); if (p.down || p.gone || !U.wall) { p.wall = null; continue; }
     if ((B.t -= dt) > 0) continue;
-    const v = B.X * Math.min(U.max, U.k + U.per * B.n); p.wall = null; const L = foesOf(p).filter(e => !e.dead && dist(e, p) <= U.r + e.r); for (const e of L) ultHit(p, e, v, { from: p }); ultStop(p, L);
+    const v = B.X * Math.min(U.max, U.k + U.per * B.n); p.wall = null; const L = foesOf(p).filter(e => !e.dead && dist(e, p) <= U.r + e.r); for (const e of L) ultHit(p, e, v, { from: p }); ultStop(p, L); lampArea(p, p, U.r);
     emitFx({ k: 'ultend', s: p.slot, x: Math.round(p.x), y: Math.round(p.y), r: U.r, rm: p.room });
   }
 }

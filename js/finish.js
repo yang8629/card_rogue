@@ -304,6 +304,7 @@ function finRushEnd(p, act) {
   runFx(def, 'hit', { p, def, key: act.key, a, ids, o: at });
   fireRest(p, act.key, def, a, ids, 0, at);
   if (def.flip) arrowCrack(p, act.key, def, a, at);
+  lampTry(p, q => (here && !act.got ? inShape(at, def, a, q) : segDist(q, o, p) < def.width + q.r));
   const again = finDone(p, act.due, def, ids, at, a);
   if (def.ret && again) { const t = CFG.FINISH.duo.at + 2 * CFG.SIM.step; p.act = { kind: 'finwait', key: act.key, def, t: 0, dur: t, a: act.a, root: 1, lockAim: 1, origin: o }; p.dInv = Math.max(p.dInv, t); }   // 前紅：在砍到的地方砸完再跳回去
   else finBack(p, act.key, def, o);
