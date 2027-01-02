@@ -4,15 +4,16 @@
 //   rmbuse { s, c, x, y, w, t } 按下右鍵、用掉顏色（黃的直線類（突進斬、衝撞）才有 w 多寬、t 衝幾秒）；rmbwide { s, x, y, r } 黃的圓圈類炸開；rmbsmash { s, x, y, r, t 幾秒後砸到, pois } 紅的多砸一下；rmbsmashhit { s, x, y, ids } 砸到誰（只有自己用）
 'use strict';
 
-const RMB_COL = { R: { w: '多砸一下', s: '＋砸' }, B: { w: '冷卻減半', s: '快一半' }, Y: { w: '範圍變大', s: '變大' } };
+const RMB_COL = { R: { w: '多砸一下', s: '＋砸' }, B: { w: '冷卻減半', s: '快一半' }, Y: { w: '範圍變大', s: '變大' } }, RMB_SLOWER = { w: '冷卻少四分之一', s: '快一點' };   // 藍減得少的角色（CFG.FINISH.rmb.cdBy）
+const rmbWord = (c, ch) => (c === 'B' && CFG.FINISH.rmb.cdBy[ch] ? RMB_SLOWER : RMB_COL[c]);
 const rmbColOf = p => (p && p.rmbC ? p.rmbC.c : '');
 // 圓鈕亮哪一色：竊影者還能「衝回去」、正在衝回去的時候用不到顏色，先不亮
 const rmbLit = p => (p && ((p.recast && p.recast.x != null) || (p.act && p.act.kind === 'dashslash' && p.act.back)) ? '' : rmbColOf(p));
 const RmbFx = {
-  list: [], col: '', old: '', t: 9, used: null, cut: 0,   // col 圓鈕現在畫的顏色、old 換掉的那色、t 換上多久；used 剛用掉的 { c, t }；cut 這次冷卻被砍過一半
+  list: [], col: '', old: '', t: 9, used: null, cut: 0,   // col 圓鈕現在畫的顏色、old 換掉的那色、t 換上多久；used 剛用掉的 { c, t }；cut 這次冷卻被砍掉幾成
   reset() { this.list = []; this.col = this.old = ''; this.t = 9; this.used = null; this.cut = 0; },
   add(ev) {
-    if (ev.k === 'rmbuse') { if (ev.s === Net.mySlot) { this.used = { c: ev.c, t: 0 }; this.cut = ev.c === 'B' ? 1 : 0; } if (ev.w) this.list.push({ k: 'line', n: this.id = (this.id || 0) + 1, s: ev.s, x: ev.x, y: ev.y, x1: ev.x, y1: ev.y, w: ev.w, T: ev.t, age: 0 }); }
+    if (ev.k === 'rmbuse') { if (ev.s === Net.mySlot) { this.used = { c: ev.c, t: 0 }; this.cut = ev.c === 'B' ? 1 - rmbBlue((playerBySlot(ev.s) || {}).char) : 0; } if (ev.w) this.list.push({ k: 'line', n: this.id = (this.id || 0) + 1, s: ev.s, x: ev.x, y: ev.y, x1: ev.x, y1: ev.y, w: ev.w, T: ev.t, age: 0 }); }
     if (ev.k === 'rmbwide') { this.list.push({ k: 'ring', n: this.id = (this.id || 0) + 1, s: ev.s, x: ev.x, y: ev.y, r: ev.r, T: 0.12, age: 0 }); FinFx.drops(ev, 8, [FIN_COLS.Y.col, '#6e5214']); }
     if (ev.k === 'rmbsmash') this.list.push({ k: 'smash', n: this.id = (this.id || 0) + 1, s: ev.s, x: ev.x, y: ev.y, r: ev.r, t: ev.t, T: ev.t, pois: ev.pois, age: 0 });
     if (ev.k === 'rmbsmashhit' && ev.s === Net.mySlot) { FinFx.jolt(6, 'd'); for (const id of ev.ids || []) { const e = enemyById(id); if (!e) continue; const v = viewPos(e); Feel.hit(e, angTo(ev, v), 0); PFX.hitAt.set(e.id, PFX.t); PFX.add('hit', v.x, v.y, { aim: -Math.PI / 2, height: PFX.heightOf(e) }); } }
@@ -63,24 +64,24 @@ const RmbFx = {
     if (icon) { const s = 22, ix = -r - 5, iy = -r - 3; ctx.fillStyle = INK; ctx.fillRect(ix - 2, iy - 2, s + 4, s + 4); ctx.fillStyle = F.col; ctx.fillRect(ix, iy, s, s); ctx.fillStyle = INK; F.icon.forEach((q, j) => [...q].forEach((ch, i) => { if (ch === 'W') ctx.fillRect(ix + 2 + i * 2, iy + 2 + Math.floor((9 - F.icon.length) / 2) * 2 + j * 2, 2, 2); })); }
     ctx.restore();
   },
-  // 字的下面：底色換成牌身那種暗色；藍用掉的時候，砍掉的那一半 0.4 秒內收乾淨
+  // 字的下面：底色換成牌身那種暗色；藍用掉的時候，砍掉的那一段 0.4 秒內收乾淨
   under(ctx, x, y, r) {
     if (this.col) { ctx.fillStyle = FIN_COLS[this.col].body; ctx.beginPath(); ctx.arc(x, y, r - 3, 0, 7); ctx.fill(); }
-    const u = this.cut && this.used ? Math.min(1, this.used.t / 0.4) : 1, a0 = -Math.PI / 2; if (u < 1) { ctx.fillStyle = 'rgba(79,163,255,0.75)'; ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, r - 3, a0 + Math.PI, a0 + Math.PI + Math.PI * (1 - u * u)); ctx.closePath(); ctx.fill(); }
+    const u = this.cut && this.used ? Math.min(1, this.used.t / 0.4) : 1, a0 = -Math.PI / 2; if (u < 1) { ctx.fillStyle = 'rgba(79,163,255,0.75)'; ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, r - 3, a0 + TAU * (1 - this.cut), a0 + TAU * (1 - this.cut * u * u)); ctx.closePath(); ctx.fill(); }
   },
   over(ctx, x, y, r, me, max) {
     const c = this.col, k = Math.min(1, this.t / 0.35), e = (1 - k) ** 2, U = this.used;
-    // 藍：砍掉的那一半外圈一直是藍的虛線，看得出少轉了半圈（還能再按一次時外圈是倒數，不畫）
+    // 藍：砍掉的那一段外圈一直是藍的虛線，看得出少轉了多少（還能再按一次時外圈是倒數，不畫）
     if (this.cut && me.cd > 0) {
       const a0 = -Math.PI / 2, F = FIN_COLS.B.col; ctx.save();
-      if (!me.recast) { ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.beginPath(); ctx.arc(x, y, r + 2, a0 + Math.PI, a0 + TAU); ctx.stroke(); ctx.lineWidth = 3; ctx.strokeStyle = F; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.arc(x, y, r + 2, a0 + Math.PI, a0 + TAU); ctx.stroke(); } ctx.restore();
-      if (U) { ctx.save(); ctx.globalAlpha = U.t < 0.6 ? 1 : (0.9 - U.t) / 0.3; ctx.font = '900 14px ' + GAME_FONT; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.lineJoin = 'round'; ctx.strokeText('冷卻減半', x, y - r - 14 - 6 * Math.min(1, U.t * 4)); ctx.fillStyle = F; ctx.fillText('冷卻減半', x, y - r - 14 - 6 * Math.min(1, U.t * 4)); ctx.restore(); }
+      if (!me.recast) { ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.beginPath(); ctx.arc(x, y, r + 2, a0 + TAU * (1 - this.cut), a0 + TAU); ctx.stroke(); ctx.lineWidth = 3; ctx.strokeStyle = F; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.arc(x, y, r + 2, a0 + TAU * (1 - this.cut), a0 + TAU); ctx.stroke(); } ctx.restore();
+      if (U) { ctx.save(); ctx.globalAlpha = U.t < 0.6 ? 1 : (0.9 - U.t) / 0.3; ctx.font = '900 14px ' + GAME_FONT; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.lineJoin = 'round'; ctx.strokeText(rmbWord('B', me.char).w, x, y - r - 14 - 6 * Math.min(1, U.t * 4)); ctx.fillStyle = F; ctx.fillText(rmbWord('B', me.char).w, x, y - r - 14 - 6 * Math.min(1, U.t * 4)); ctx.restore(); }
     }
     if (U && U.t < 0.25) this.frame(ctx, x, y, r, U.c, 1 + U.t * 1.6, 1 - U.t / 0.25, 0);   // 用掉：整圈往外散
     if (!c) return;
     if (this.old && k < 1) this.frame(ctx, x, y, r, this.old, 1 + k * 0.35, 1 - k, 0);   // 被蓋掉的那色往外散
     if (k < 1) { ctx.save(); ctx.globalAlpha = 1 - k; ctx.lineWidth = 5; ctx.strokeStyle = FIN_COLS[c].col; ctx.beginPath(); ctx.arc(x, y, r + 34 * e, 0, 7); ctx.stroke(); if (this.t < 0.1) { ctx.globalAlpha = 0.7; ctx.fillStyle = '#fff6e6'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); } ctx.restore(); }   // 換上：一圈往裡收、閃一下
     this.frame(ctx, x, y, r, c, 1 + 0.3 * e);
-    if (!(me.cd > 0) && !me.recast) { ctx.font = '900 11px ' + GAME_FONT; ctx.textAlign = 'center'; ctx.fillStyle = FIN_COLS[c].col; ctx.fillText(RMB_COL[c].s, x, y + 14); }
+    if (!(me.cd > 0) && !me.recast) { ctx.font = '900 11px ' + GAME_FONT; ctx.textAlign = 'center'; ctx.fillStyle = FIN_COLS[c].col; ctx.fillText(rmbWord(c, me.char).s, x, y + 14); }
   },
 };

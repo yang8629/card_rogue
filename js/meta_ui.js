@@ -64,7 +64,7 @@ const lvTrack = ch => { const c = FIN_COLS[CARD_COL[CHAR_META[ch].start[0]]].cn,
     t: R.map((r, j) => (j ? r[2] : `${r[2]}：${r[3]}`)).concat(l === A.look || l === A.look2 ? '換外觀' : []).join('；') };
 }); };
 // 原本的打法一句：新的衝短一點＝原本比較遠、新的無敵短＝原本比較久
-const altOld = (ch, k) => { const N = ALT[ch][k], D = CFG.PLAYER.dash; return k === 'trait' ? CHARS[ch].passive.text() : k === 'fin' ? '一次打完，自己那下比較痛' : N.speed ? '在地上衝過去' : N.time ? '衝得比較遠' : N.inv < D.inv ? '無敵比較久' : '沒有多的'; };
+const altOld = (ch, k) => { const N = ALT[ch][k], D = CFG.PLAYER.dash; return k === 'trait' ? (CHARS[ch].passive.lose || CHARS[ch].passive.text)() : k === 'fin' ? '一次打完，自己那下比較痛' : N.speed ? '在地上衝過去' : N.time ? '衝得比較遠' : N.inv < D.inv ? '無敵比較久' : '沒有多的'; };
 // 下一級給的（一級可能不只一樣）：{ lv, ic 第一樣的圖示, t 名字 }；練滿了沒有
 const nextUp = (ch, lv) => { const L = metaRows(ch).filter(r => r[0] > lv), a = L[0]; return a && { lv: a[0], ic: a[1], t: L.filter(r => r[0] === a[0]).map(r => r[2]).join('＋') }; };
 const xpBar = xp => { const l = lvOf(xp), a = l > 1 ? META.xp[l - 2] : 0, b = META.xp[l - 1]; return l >= META.maxLv ? { k: 100, left: 0 } : { k: ((xp || 0) - a) / (b - a) * 100, left: b - (xp || 0) }; };   // 這一級練了幾 %、還差多少

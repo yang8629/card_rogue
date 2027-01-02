@@ -73,8 +73,8 @@ const CFG = {
   //   遺物用的：idle 頭尾相連停手幾秒就斷；thick 厚葬（幾種招以上才收尾、第二次隔幾秒、幾成）；seal 封棺（最多存幾個、放的間隔）；light 輕裝最多幾張招式；mate 合葬隔幾秒內
   FINISH: { passMax: 0.1, min: 2, low: 1, dash: 160, dashW: 30, spinR: 110, redR: 50, front: 60, near: 150, lap: 0.5, idle: 1, thick: { min: 4, at: 0.3, part: 0.6 }, seal: { max: 3, gap: 0.2 }, light: 3, mate: 2, aa: { max: 3, part: 0.2, big: 0.25, stun: 0.3, wind: 0.08, stop: [0.035, 0.09] }, kit: { shock: 5, wave: 160, ret: 0.14, hold: 1, holdMul: 1.6, leapR: 80, leapStun: 0.3, vuln: 3, hop: 160, vortR: 110, vortD: 60, vortT: 0.2, pushKb: 1200, wallStun: 1, parry: 0.3, parryMul: 1.5, armOut: 0.7, arrow: 320, arrowW: 16, flip: 130, chill: 2, hammerR: 62, weak: 3, spade: 75, spadeR: 60, outKb: 380 }, finChar: { digger: 0.8, gunner: 0.85 },
     // 雙色收尾（finish.js duoStart）：pct 第二個收尾＝前一串＋這一串打出來的幾成；前紅 at 秒後在 r 內再砸一記，part＝前一個收尾最痛那隻的幾成，feel 頓幀和震是紅收尾的幾成；前藍 t 秒衝到離牠 stop（最多 rush），遠程改往後跳 hop，掘墓人鏟上有怪時改衝向 carry 內最近的另一隻；前黃 t 秒把 pullR 內的怪拉近 pull；est 電腦排牌估前藍值收尾的幾成
-    // 右鍵接上左鍵（一次右鍵帶一個收尾的顏色）：紅＝at 秒後在右鍵打中最近那隻身上砸 r 內，part＝那個收尾最痛那隻的幾成（祕術師是毒）；藍＝冷卻 ×cd；黃＝範圍 +wide
-    rmb: { part: 0.4, r: 60, at: 0.15, cd: 0.5, wide: 0.6 }, duo: { pct: 0.6, tri: 0.8, at: 0.15, r: 50, part: 0.4, feel: 0.7, t: 0.12, rush: 120, stop: 60, hop: 70, carry: 180, pullR: 150, pull: 70, est: 0.1 },
+    // 右鍵接上左鍵（一次右鍵帶一個收尾的顏色）：紅＝at 秒後在右鍵打中最近那隻身上砸 r 內，part＝那個收尾最痛那隻的幾成（祕術師是毒）；藍＝冷卻 ×cd（cdBy 這個角色不一樣）；黃＝範圍 +wide
+    rmb: { part: 0.4, r: 60, at: 0.15, cd: 0.5, cdBy: { guard: 0.75 }, wide: 0.6 }, duo: { pct: 0.6, tri: 0.8, at: 0.15, r: 50, part: 0.4, feel: 0.7, t: 0.12, rush: 120, stop: 60, hop: 70, carry: 180, pullR: 150, pull: 70, est: 0.1 },
     time: { R: { hitAt: 0.14, cancel: 0.3, dur: 0.4, hitStop: 0.08 }, B: { hitAt: 0, cancel: 0.2, dur: 0.2, hitStop: 0.05 }, Y: { hitAt: 0.12, cancel: 0.28, dur: 0.38, hitStop: 0.05 } } },
   // 場外成長（meta.js）：cost 變強一級幾魂；up 每種最多幾級、每級加多少；xp 角色 2、3…10 級累計要幾經驗、maxLv 最高幾級；at 第幾級給什麼（relic 開局帶一個遺物、dash／trait／fin 新打法 alt.js、ultUp 大招變強、look／look2 換外觀…）；was 等級表重排之前比較早給的：那時候已經練到的人照舊有；
   //   soul 打完一間拿多少魂（王照第幾層；in 走進王房就給，輸了也有）、soulGrade 每一級數多幾成；grades 最高第幾級數；grade 各級數的數字：phase2 蟲母巨蟲剩幾成血進第二段、foe 怪和王的血、打人乘多少（照人數各一排，每排是級數 0～5）、heal 回血乘多少、twin 精英兩隻時各幾成血
@@ -86,7 +86,7 @@ const CFG = {
   META: { cost: 100, up: { hp: { max: 3, per: 0.1 }, dmg: { max: 3, per: 0.08 }, pot: { max: 1 } }, xp: [25, 65, 120, 190, 275, 370, 480, 600, 720], maxLv: 10, at: { start2: 2, dash: 3, pick4: 4, reroll: 4, ult: 5, boost: 6, up: 6, trait: 7, relic: 8, fin: 9, reroll2: 10, ultUp: 10, look: 5, look2: 10 }, was: { pick4: 2, reroll2: 9 },
     soul: { fight: 3, elite: 8, boss: [20, 25, 40], in: 5 }, soulGrade: 0.25, grades: 5, grade: { phase2: 0.65, foe: [[1, 1.1, 1.25, 1.4, 1.45, 1.5], [1, 1.11, 1.275, 1.44, 1.495, 1.55], [1, 1.25, 1.36, 1.46, 1.52, 1.58], [1, 1.32, 1.52, 1.72, 1.81, 1.9]], heal: 0.5, twin: 0.6 } },
   // 角色倍率（chars.js charDmg）：dmg 左鍵牌的傷害、毒的層數、引爆每層的傷害（右鍵其他的傷害看 BOOST.rmbMul）；col 那個顏色的牌再乘多少（傷害、毒）；沒寫的 ×1。血量只寫在 chars.js
-  CHAR: { blade: { dmg: 1.2, col: { R: 1.2, B: 1.32 } }, great: { dmg: 0.97, col: { R: 1.2, B: 1.5, Y: 0.9 } }, alch: { dmg: 0.72 }, guard: { dmg: 0.66, col: { R: 1.2, B: 0.7 } }, gunner: { dmg: 1.26, col: { R: 0.7, B: 1.15, Y: 1.35 } }, medic: { dmg: 0.78, col: { R: 1.15, B: 0.82, Y: 1.25 } }, digger: { col: { R: 1.15, B: 1.38, Y: 1.6 } } },
+  CHAR: { blade: { dmg: 1.2, col: { R: 1.2, B: 1.32, Y: 0.93 } }, great: { dmg: 0.97, col: { R: 1.45, B: 1.4, Y: 1 } }, alch: { dmg: 0.72, col: { B: 1.15, Y: 1.35 } }, guard: { dmg: 0.66, col: { R: 1.5, B: 0.6, Y: 1.35 } }, gunner: { dmg: 1.26, col: { R: 0.7, B: 1.15, Y: 1.35 } }, medic: { dmg: 0.78, col: { R: 1, B: 0.65, Y: 0.95 } }, digger: { col: { R: 1.28, B: 1.38, Y: 1.95 } } },
   // 連擊（特性）：chainMax 最多存幾層、chainDmg 用掉時每層加幾點傷害
   // 光球：一刀最多掉 orbMax 顆；orbPick 內撿到回 orbHeal（滿血撿不起來）；orbLife 秒消失；一間最多 orbCap 顆
   // 給隊友（接力）：giftR 給多遠內的隊友（連擊一次給 1 層）

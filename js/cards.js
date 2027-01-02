@@ -41,7 +41,6 @@ const TRAITS = {
   //   右鍵的效果不放到牌上（不然右鍵沒存在感），牌只能「餵」右鍵：充能、蓄爆
   // 給隊友：打中時給旁邊的隊友一樣東西（給什麼查 sim.js 的 GIFTS）
   rally: { name: '接力', team: 1, col: '#ffb347', on: ALL, text: () => `打中時 ${K.giftR} 內隊友 +1 層連擊` },
-  orb: { name: '光球', col: '#fff0a0', on: ALL, text: () => `每隻怪掉光球，撿到回 ${K.orbHeal} 血；最多 ${K.orbMax} 顆、留 ${K.orbLife} 秒`, needs: C => C.rmb.kind === 'repair' },
   prime: { name: '蓄爆', col: '#b6ff3d', on: ALL, text: d => `打中 +1 層，最多 ${K.primeMax}；下次引爆每層毒 +層數×${+(K.primePer * (d.cm || 1)).toFixed(1)} 傷害`, needs: C => C.rmb.kind === 'detonate' && C.pool.some(id => CARDS[id].poison) },
   plate: { name: '上甲', col: '#9ec3ff', on: ALL, text: () => `打中 +${K.plateArm} 護甲` },
   slam: { name: '甲擊', col: '#7fa8ff', on: ALL, text: () => `打中時護甲全轉傷害，每點 +${K.slamMul}`, needs: C => C.pool.some(id => CARDS[id].tr.includes('plate')) },
@@ -132,7 +131,7 @@ const CARDS = {
   hookcut: { name: '勾劍', shape: 'fan', dmg: 35, dz: 33, range: 130, arc: 1.8, dur: 0.56, hitAt: 0.17, cancel: 0.42, hitStop: 0.05, pic: 'hook', tr: ['pull'], feel: '把前面的怪勾到身邊，好接重的' },
   windcut: { name: '劍風', shape: 'fan', dmg: 25, dz: 30, range: 112, arc: 2.6, dur: 0.56, hitAt: 0.17, cancel: 0.42, kb: 45, hitStop: 0.05, pic: 'wind', tr: ['fly'], feel: '砍完劍風再往前飛一段' },
   holyray: { name: '光柱', shape: 'line', dmg: 47, dz: 48, range: 240, width: 34, dur: 0.76, hitAt: 0.27, cancel: 0.6, kb: 60, hitStop: 0.05, heavy: 1, pic: 'ray', tr: [], feel: '一道光穿過一整排' },
-  halo: { name: '聖環', shape: 'ring', dmg: 29, dz: 33, range: 112, dur: 0.72, hitAt: 0.22, cancel: 0.55, kb: 50, hitStop: 0.04, pic: 'halo', tr: ['orb'], feel: '身邊一圈，打中的都掉光球' },
+  halo: { name: '聖環', shape: 'ring', dmg: 29, dz: 33, range: 112, dur: 0.72, hitAt: 0.22, cancel: 0.55, kb: 50, hitStop: 0.04, pic: 'halo', tr: [], feel: '身邊一圈' },
   tridart: { name: '三毒鏢', shape: 'line', shot: 1, dmg: 6, dz: 16, range: 260, width: 12, poison: 5, dirs: [-0.2, 0, 0.2], dur: 0.45, hitAt: 0.08, cancel: 0.42, hitStop: 0.03, pic: 'dart', tr: [], feel: '三支毒鏢張開射，打一排' },
   pushvial: { name: '震開瓶', shape: 'lob', dmg: 8, dz: 36, range: 300, r: 84, poison: 4, fly: 0.3, dur: 0.4, hitAt: 0.03, cancel: 0.6, hitStop: 0.03, pic: 'burst', tr: ['knock'], feel: '丟到腳邊，把圍上來的怪全部炸開' },
   shieldslam: { name: '落盾', shape: 'circle', dmg: 15, dz: 50, reach: 64, range: 72, dur: 0.44, hitAt: 0.16, cancel: 0.5, kb: 60, hitStop: 0.05, heavy: 1, pic: 'dent', tr: ['plate'], feel: '往前砸一圈，打中加護甲' },
@@ -174,9 +173,9 @@ const CARDS = {
   fog: { name: '毒霧', shape: 'ring', dmg: 6, dz: 13, range: 110, poison: 5, dur: 0.45, hitAt: 0.15, cancel: 0.38, hitStop: 0.02, tr: [], feel: '身邊全部上毒' },
   // 驅魔神官
   judge: { name: '審判', mode: 'hold', shape: 'ring', dmg: 46, dz: 131, range: 120, dur: 0.88, hitAt: 0.29, cancel: 0.76, cd: 0.63, kb: 120, weak: 3, hitStop: 0.08, tr: [], feel: '蓄滿放出聖光，上虛弱' },
-  ward: { name: '驅散', shape: 'fan', dmg: 21, dz: 23, range: 96, arc: 2.6, dur: 0.59, hitAt: 0.15, cancel: 0.42, kb: 40, hitStop: 0.03, tr: ['deflect', 'orb'], feel: '把子彈驅散、掉光球' },
-  holybolt: { name: '聖光彈', shape: 'line', shot: 1, one: 1, dmg: 18, dz: 19, range: 300, width: 16, dur: 0.45, hitAt: 0.16, cancel: 0.35, hitStop: 0.05, pic: 'bolt', tr: ['orb'], feel: '遠遠射一顆光彈，打中掉光球' },
-  wrench: { name: '杖擊', shape: 'fan', dmg: 23, dz: 23, range: 80, arc: 2.0, dur: 0.59, hitAt: 0.17, cancel: 0.42, kb: 40, hitStop: 0.045, tr: ['orb'], feel: '基本，打中掉光球' },
+  ward: { name: '驅散', shape: 'fan', dmg: 21, dz: 23, range: 96, arc: 2.6, dur: 0.59, hitAt: 0.15, cancel: 0.42, kb: 40, hitStop: 0.03, tr: ['deflect'], feel: '把子彈驅散' },
+  holybolt: { name: '聖光彈', shape: 'line', shot: 1, one: 1, dmg: 18, dz: 19, range: 300, width: 16, dur: 0.45, hitAt: 0.16, cancel: 0.35, hitStop: 0.05, pic: 'bolt', tr: [], feel: '遠遠射一顆光彈' },
+  wrench: { name: '杖擊', shape: 'fan', dmg: 23, dz: 23, range: 80, arc: 2.0, dur: 0.59, hitAt: 0.17, cancel: 0.42, kb: 40, hitStop: 0.045, tr: [], feel: '基本' },
   clamp: { name: '聖印', team: 1, shape: 'fan', dmg: 27, dz: 28, range: 80, arc: 1.8, dur: 0.63, hitAt: 0.19, cancel: 0.5, kb: 30, hitStop: 0.04, tr: [], feel: '隊友的右鍵快點好' },
   bigwrench: { name: '重杖', shape: 'fan', dmg: 63, dz: 113, range: 92, arc: 2.4, dur: 0.92, hitAt: 0.32, cancel: 0.71, cd: 0.32, hitStop: 0.09, heavy: 1, tr: ['knock'], feel: '慢、痛、推開' },
   bind: { name: '束縛', shape: 'fan', dmg: 23, dz: 44, range: 84, arc: 2.0, weak: 3, dur: 0.63, hitAt: 0.19, cancel: 0.5, hitStop: 0.04, tr: ['stun'], feel: '上虛弱、打暈' },
@@ -230,13 +229,13 @@ const hasFx = (d, f) => !!d && !!d.fx && d.fx.includes(f);
 //   ch：誰的牌（CFG.CHAR 的 dmg × 這張顏色的 col 乘傷害和毒；cm 只記角色倍率，蓄爆用）；沒給＝×1（圖鑑、還沒選角）
 const CHAR_DMG_KEYS = ['dmg', 'poison'];
 function cardDef(c, ch) {
-  const cm = charDmg(ch), mul = cm * colDmg(ch, c.id), ck = c.id + '|' + c.tr.join(',') + '|' + mul;
+  const cm = charDmg(ch), mul = cm * colDmg(ch, c.id), own = (CHARS[ch] && CHARS[ch].cardFx) || [], ck = c.id + '|' + c.tr.join(',') + '|' + mul + '|' + own.join();
   if (defCache.has(ck)) return defCache.get(ck);
   const d = JSON.parse(JSON.stringify(CARDS[c.id]));
   delete d.feel; delete d.name;
   Object.assign(d, SHAPES[d.shape].fix);
   d.tr = c.tr.slice(); d.parts = [];
-  d.fx = [...new Set([d.mode, ...(d.fx || []), ...c.tr].filter(Boolean))];   // 效果名單：sim.js 的 CARD_FX 照名字跑（牌的底層）
+  d.fx = [...new Set([d.mode, ...(d.fx || []), ...c.tr, ...own].filter(Boolean))];   // own：這個角色每張牌都有的（chars.js cardFx）。效果名單：sim.js 的 CARD_FX 照名字跑（牌的底層）
   if (d.mode) MODES[d.mode].mod(d);   // 出招方式先算（三段的後兩下照特性改完之前的傷害，下面的特性再各自改）
   for (const t of c.tr) if (TRAITS[t] && TRAITS[t].mod) TRAITS[t].mod(d);
   // 打中後的那幾段一打中就排進 p.later（stepPlayer），接下一張、衝刺都不會吃掉

@@ -48,9 +48,9 @@ const FIN_KIT = {
     Y: { say: '落點炸一圈冰', name: '凍', icon: ['W...W...W', '.W.WWW.W.', '..W.W.W..', '.W.WWW.W.', 'WWWW.WWWW', '.W.WWW.W.', '..W.W.W..', '.W.WWW.W.', 'W...W...W'], text: '落點一圈冰', mod(d, S, K) { d.chill = (d.chill || 0) + K.chill; } },
   },
   medic: {
-    R: { say: '遠遠砸下聖錘', text: '隔一段距離砸一個聖錘，打中的怪掉光球', mod(d, S, K) { Object.assign(d, { one: 0, range: K.hammerR }); d.fx.push('forbs'); } },
-    B: { say: '衝過去，撞出光球', text: '衝過去，打中的怪都掉光球', mod(d) { d.fx.push('forbs'); } },
-    Y: { say: '一圈聖光，上虛弱', text: '一圈聖光，上虛弱，打中的怪掉光球', mod(d, S, K) { d.weak = Math.max(d.weak || 0, K.weak); d.fx.push('forbs'); } },
+    R: { say: '遠遠砸下聖錘', text: '隔一段距離砸一個聖錘', mod(d, S, K) { Object.assign(d, { one: 0, range: K.hammerR }); d.fx.push('forbs'); } },
+    B: { say: '衝過去，沿路都打到', text: '衝過去，沿路的怪都打到', mod(d) { d.fx.push('forbs'); } },
+    Y: { say: '一圈聖光，上虛弱', text: '一圈聖光，上虛弱', mod(d, S, K) { d.weak = Math.max(d.weak || 0, K.weak); d.fx.push('forbs'); } },
   },
   digger: {
     R: { say: '把怪掄起來砸', text: '鏟上有怪就砸下去，沒有就重鏟一下', mod(d, S, K) { Object.assign(d, { self: 1, one: 0, shape: 'circle', reach: K.spade, range: K.spadeR }); d.fx.push('fdrop'); } },
@@ -81,6 +81,7 @@ const FIN_FX = {
   farm: { bonus(ev) { const p = ev.p, n = Math.round(Math.min(p.armor, ev.def.armOut)); if (!(n > 0)) return; p.armor -= n; ev.bonus += n * dmgUp(p.slot); emitFx({ k: 'finarm', s: p.slot, n, x: Math.round(p.x), y: Math.round(p.y) }); } },
   // 瓶子炸開打中的怪往圓心拉 vortD（跟強化「吸引」同一套 pullStep）；王、被抓著的、鑽在地下的不動
   fvort: { host(ev) { const K = CFG.FINISH.kit; for (const e of ev.got) if (!e.dead && e.hp > 0 && !isBoss(e) && !e.held && !(e.buried > 0)) { const d = dist(e, ev.at), u = d > 0 ? Math.min(1, K.vortD / d) : 0; e.pull = { x: lerp(e.x, ev.at.x, u), y: lerp(e.y, ev.at.y, u), t: K.vortT }; } } },
+  // 驅魔神官的收尾打中幾隻就掉幾顆（一般的牌一刀最多 orbMax 顆）
   forbs: { host: ev => dropOrbs(ev.p, ev.got, ev.got.length) },
   fdrop: { hit(ev) { const p = ev.p; if (!ev.held || p.recast.boss) return; const c = shapeCenter(ev.o, ev.def, ev.a); report(p, { k: 'drop', key: ev.key, x: Math.round(c.x), y: Math.round(c.y) }); p.recast = null; } },
   // 路上打中的裡面最近那隻：直接鏟起來（鏟子上已經有怪就不鏟）

@@ -4,7 +4,7 @@
 //   rmb 的欄位：cd 冷卻、dist 衝多遠、dur 多久、dmg 傷害、width 寬、r 範圍、per 每層多少、lock 定住幾秒；狀態：vuln 易傷秒數
 //     back 打中後幾秒內可以再按一次衝回去；kb 推多大力、wallDmg／wallStun 被推去撞牆的傷害和暈、quakeR／quakeDmg／quakeStun 自己撞到牆震一圈；keep 滾完幾秒內的下一箭變強、big 變粗幾倍
 //   passive：被動（跟著角色走，照搬 Cubeborn 的職業被動）；noSlow 出招時走路不減速、revive 救人速度倍率、reviveHp 救起來的血、
-//     rush [秒, 倍率] 衝刺、突進斬後這麼多秒內出招加快、cdMul 右鍵冷卻倍率、hurtMul 受到傷害倍率、arc 盾擋多寬（沒寫照 shieldArc，換了 7 級特色也照它）；text 選角畫面寫的
+//     rush [秒, 倍率] 衝刺、突進斬後這麼多秒內出招加快、cdMul 右鍵冷卻倍率、hurtMul 受到傷害倍率、arc 盾擋多寬（沒寫照 shieldArc，換了 7 級特色也照它）；text 選角畫面寫的、lose 換 7 級特色會沒有的那幾樣（沒寫＝全部）；cardFx 這個角色每張左鍵牌都有的效果
 //   brief：選角色列表上的一句話
 //   ult：專屬大招（ult.js）；up 10 級變強的時候換掉的數字（r2 最後帶電的範圍、after 幾秒後再炸一次、auto 幾秒後自己引爆、follow 跟著滑鼠每秒走多遠、self 自己倒地也放、fly 小怪炸飛多遠）
 //   流派只寫在 docs/開發規劃.md，不上畫面
@@ -65,7 +65,8 @@ const CHARS = {
     rmb: { kind: 'repair', name: '祈禱', grow: ['pull', 'r'], cd: 5, pull: 320, r: 260, per: 2, solo: 4, lock: 0.5 },
     rmbText: r => `吸 ${r.pull} 內光球；每顆回 ${prayPer(r)} 血${W.players.length > 1 ? `，${r.r} 內的人平分` : ''}；定身 ${r.lock} 秒・沒光球放不出・冷卻 ${r.cd} 秒`,
     ult: { name: '復甦', need: 16, at: 0.4, lock: 0.6, r: 260, heal: 0.1, rise: 0.5, hp: 0.5, weak: 4, k: 1.5, up: { self: 1 } },
-    passive: { revive: 1.25, reviveHp: 0.5, text: () => '救人 +25%・救起 50% 血' },
+    passive: { revive: 1.25, reviveHp: 0.5, text: () => '打中怪就掉光球・救人 +25%・救起 50% 血', lose: () => '救人 +25%・救起 50% 血' },
+    cardFx: ['orb'],   // 每張牌打中怪都掉光球（CARD_FX.orb）：算被動，但換了 7 級特色也留著
   },
   // 葬劍士：大劍，範圍大、出手慢；竊影者原本慢而重的那兩套（存連擊一刀打出去、蓄力）搬來這裡
   great: {
@@ -128,7 +129,8 @@ const upsOf = slot => (Run.ups && Run.ups[slot]) || [];
 // 這個人現在的右鍵（角色的右鍵＋拿到的升級）；房主和自己電腦都用這個算
 // n：蓄右鍵用掉幾層（grow 列的那幾個數字每層變大）
 // 招式牌＋強化牌：bst＝右鍵排吃到的強化（落地、撬王時照 sim.js 的 rmbSmash 做），快手直接減冷卻
-//   c：收尾給的顏色（CFG.FINISH.rmb）——藍 冷卻減半、黃 範圍變大（跟強化「變大」相加）；紅在右鍵結束的地方再砸一下（sim.js rmbRed）
+//   c：收尾給的顏色（CFG.FINISH.rmb）——藍 冷卻變短（rmbBlue）、黃 範圍變大（跟強化「變大」相加）；紅在右鍵結束的地方再砸一下（sim.js rmbRed）
+const rmbBlue = ch => CFG.FINISH.rmb.cdBy[ch] || CFG.FINISH.rmb.cd;   // 右鍵帶藍：冷卻乘多少
 function rmbDef(p, n = 0, c = '') {
   const base = CHARS[p.char].rmb, ups = upsOf(p.slot), C = CFG.FINISH.rmb, B0 = Run.rows && Run.rows[p.slot] ? boostsOf(p.slot, 'rmb') : null, B = c === 'Y' ? Object.assign(B0 || boostSum([]), { big: (B0 ? B0.big : 0) + C.wide }) : B0;   // 選角畫面還沒有右鍵排
   const mul = charDmg(p.char), pf = mul !== 1 && RMB_POISON[base.kind];
@@ -137,7 +139,7 @@ function rmbDef(p, n = 0, c = '') {
   for (const id of ups) if (RMB_UPS[id] && RMB_UPS[id].ch === p.char) RMB_UPS[id].mod(r);
   if (pf) for (const f of pf) if (r[f]) r[f] = Math.round(r[f] * mul * 10) / 10;
   if (n) for (const f of base.grow || []) r[f] *= 1 + CFG.CARD.loadPer * n;
-  if (c === 'B') r.cd *= C.cd;
+  if (c === 'B') r.cd *= rmbBlue(p.char);
   if (c === 'Y' && r.kind === 'ram') r.wideK = 1 + C.wide;   // 衝撞碰得到怪的寬度（沒撞牆也有用）
   if (c === 'Y') for (const f of ['pull'].concat(r.kind === 'roll' ? 'big' : [])) if (r[f]) r[f] *= 1 + C.wide;   // 光球吸更遠、滾完的箭更粗
   if (B) {

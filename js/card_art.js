@@ -24,9 +24,6 @@ function star(ctx, x, y, s, col) {
 
 // 每個特性的徽章小圖示（icon：畫在 s×s 的方格裡）；牌圖上的動作在 ART_TRAIT
 const TRAIT_ART = {
-  orb: {
-    icon(ctx, s, col) { ctx.fillStyle = col; ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.arc(s * 0.5, s * 0.5, s * 0.45, 0, 7); ctx.fill(); ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(s * 0.5, s * 0.5, s * 0.26, 0, 7); ctx.fill(); },
-  },
   // 接力：往旁邊遞出去的箭頭
   rally: {
     icon(ctx, s, col) { arrow(ctx, s * 0.5, s * 0.75, s * 0.9, s * 0.35, col, s * 0.1); arrow(ctx, s * 0.5, s * 0.75, s * 0.1, s * 0.35, col, s * 0.1); },

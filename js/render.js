@@ -2312,7 +2312,7 @@ const ST_HINT = (k, n, txt) => ({ id: 'st_' + k, when: () => W.enemies.some(e =>
 const HINTS = [
   { id: 'ult', when: me => ultFull(me) && ultCan(me), done: (s, me) => !ultFull(me), max: 9, keys: me => [['R', `大招集滿了：放${ultOf(me).name}・沒放會一直留著`]] },
   { id: 'lap', when: me => me.lcd > 0 && me.lcdWhy === 'lap', dur: 5, keys: () => [['', `打完一輪停 ${CFG.FINISH.lap} 秒，再從第一張開始`]] },
-  { id: 'rmbcol', when: me => Hint.col === hintRoom(me) && roomCalm(myRoom()), dur: 9, keys: () => [['右鍵', '記住收尾的顏色，按一次用掉'], ...Object.keys(RMB_COL).map(c => ['', RMB_COL[c].w, c])] },
+  { id: 'rmbcol', when: me => Hint.col === hintRoom(me) && roomCalm(myRoom()), dur: 9, keys: () => [['右鍵', '記住收尾的顏色，按一次用掉'], ...Object.keys(RMB_COL).map(c => ['', rmbWord(c, (playerBySlot(Net.mySlot) || {}).char).w, c])] },
   { id: 'shield', when: () => Notice.bumped, dur: 6, keys: me => { const c = deckOf(me.slot).find(x => CARDS[x.id].breakShield); return [['', `盾兵正面打不動：繞到側面打${c ? `，或用 ${CARDS[c.id].name} 打開` : ''}`]]; } },
   { id: 'gap', when: me => W.enemies.concat(W.boss || []).some(e => gapOf(e) && dist(e, me) < 500), dur: 6, keys: () => [['', '怪暈住或在喘，這時候打比較痛']] },
   { id: 'move', when: () => Run.floor === 0, done: s => s.moved > 0.6, max: 25, keys: () => [['WASD', '移動']] },
