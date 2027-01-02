@@ -135,7 +135,7 @@ const Fx = {
   // 房間收尾的動畫還要演多久（怪死掉的爆開、王倒下、「清完了」的大字）：演完才算這間結束，選牌畫面才跳出來
   endT: 0,
   settled() { return this.endT <= 0; },   // 出招的動畫：[{ s 誰, key 招式代號, a 方向, x, y 出手的位置, t, dir 這一刀往哪邊揮 }]（一個人可以同時有好幾個：主刀＋飛出去的刀光）
-  reset() { MateFx.reset(); QueenView.reset(); GolemView.reset(); PriestView.reset(); PowerFx.reset(); EliteFx.reset(); UltFx.reset(); AltFx.reset(); RelicFx.reset(); CellarRooms.reset(); UnlockNote.reset(); TombFx.reset(); TombView.reset(); this.whits = []; this.spills = []; this.flares = []; this.bursts = []; this.waves = []; this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; FinUI.reset(); FinFx.reset(); DuoFx.reset(); TriFx.reset(); RmbFx.reset(); PopFx.reset(); SoulFx.reset(); UniteFx.reset(); Notice.reset(); Dash.reset(); PFX.reset(); Feel.reset(); },
+  reset() { MateFx.reset(); QueenView.reset(); GolemView.reset(); PriestView.reset(); PowerFx.reset(); EliteFx.reset(); UltFx.reset(); AltFx.reset(); RelicFx.reset(); PriceFx.reset(); CellarRooms.reset(); UnlockNote.reset(); TombFx.reset(); TombView.reset(); this.whits = []; this.spills = []; this.flares = []; this.bursts = []; this.waves = []; this.parts = []; this.chunks = []; this.rings = []; this.nums = []; this.banners = []; this.arcs = []; this.slashes = []; this.bolts = []; this.anims = []; this.flip = {}; this.prep = {}; this.prepN = {}; this.shake = 0; this.hurtFlash = 0; this.endT = 0; FinUI.reset(); FinFx.reset(); DuoFx.reset(); TriFx.reset(); RmbFx.reset(); PopFx.reset(); SoulFx.reset(); UniteFx.reset(); Notice.reset(); Dash.reset(); PFX.reset(); Feel.reset(); },
   burst(x, y, n, color, sp, life, size) { for (let i = 0; i < n; i++) { const a = rand(0, 7), v = rand(sp * 0.3, sp); this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life, max: life, size: rand(size * 0.5, size), color }); } },
   // 跳出的字（傷害、提示）：一律跳出放大 → 往上飛 → 淡出（drawNums）；life＝留多久
   num(o) { TriFx.tag(o); o.max = o.life; o.y0 = o.y; this.nums.push(o); },
@@ -173,7 +173,7 @@ const Fx = {
   add(ev) { safe(null, () => this.play(ev)); },   // 特效出錯不能讓模擬那一步斷在一半
   play(ev) {
     if (!fxHere(ev) || (/^(finduo|fintri|rmbuse|altecho|altshot)$/.test(ev.k) && ev.s === Net.mySlot && !ev.local)) return;   // finduo、fintri、rmbuse、altecho、altshot：自己的已經馬上畫了，房主轉回來的不再演
-    for (const q of [FinUI, FinFx, DuoFx, TriFx, RmbFx, PopFx, SoulFx, UniteFx, UltFx, AltFx, RelicFx, CellarRooms, PowerFx, Notice]) safe(null, () => q.add(ev));
+    for (const q of [PriceFx, FinUI, FinFx, DuoFx, TriFx, RmbFx, PopFx, SoulFx, UniteFx, UltFx, AltFx, RelicFx, CellarRooms, PowerFx, Notice]) safe(null, () => q.add(ev));
     if (typeof Sfx !== 'undefined') Sfx.event(ev);
     const me = Net.mySlot, pl = s => playerBySlot(s);
     switch (ev.k) {
@@ -181,13 +181,13 @@ const Fx = {
       case 'num': { PFX.num(ev);   // 同一隻怪同一下挨好幾段（多段的牌、再一次）：加進同一個數字、變大字、越多段震越兇
         const mate = !!ev.w && ev.w !== me, o = ev.id != null && this.nums.find(n => n.id === ev.id && !!n.mate === mate && n.max - n.life < (ev.pop && n.pop ? 0.6 : UltFx.merge(ev.id)));   // 引爆連炸：一直加進同一個數字，不然一隻跳五個
         if (o) { if (ev.pop) o.pop = Math.max(o.pop || 0, ev.pop); o.v += ev.v; o.n++; o.big = 1; o.g = o.g || ev.g; o.cr = o.cr || ev.cr; o.fin = o.fin || ev.fin; o.fl = o.fl || ev.fl; o.life = o.max = mate ? 0.6 : 1; if (!mate) this.shake = Math.max(this.shake, 3 + 2 * o.n); }
-        else { const q = mate && pl(ev.w), side = q ? (q.x < ev.x ? -1 : 1) * 30 : 0; this.num({ id: ev.id, mate, pop: ev.pop, n: 1, g: ev.g, cr: ev.cr, fin: ev.fin, fl: ev.fl, x: ev.x + side, y: ev.y + (mate ? 14 : 0), v: ev.v, c: ev.c, life: mate ? 0.6 : ev.big ? 1 : 0.7, big: ev.big }); if (!mate && ev.big || !mate && (ev.cr && GapFx.hit(ev.id, performance.now() / 1000))) this.shake = Math.max(this.shake, 5); }
+        else { const q = mate && pl(ev.w), side = q ? (q.x < ev.x ? -1 : 1) * 30 : 0; this.num({ id: ev.id, mate, pop: ev.pop, n: 1, g: ev.g, cr: ev.cr, cd: ev.fin ? PriceFx.now[ev.w || me] : 0, fin: ev.fin, fl: ev.fl, x: ev.x + side, y: ev.y + (mate ? 14 : 0), v: ev.v, c: ev.c, life: mate ? 0.6 : ev.big ? 1 : 0.7, big: ev.big }); if (!mate && ev.big || !mate && (ev.cr && GapFx.hit(ev.id, performance.now() / 1000))) this.shake = Math.max(this.shake, 5); }
       } break;
       case 'act': if (ev.s !== me || ev.local) {
         // 每一刀換邊揮（第二刀反手），後面那幾段（.p）跟著主刀的方向
         const part = /\.p/.test(ev.key) || !!ev.at;   // 接在串裡的畫在它出手的地方
         if (!part) { this.flip[ev.s] = -(this.flip[ev.s] || -1); delete this.prep[ev.s]; }
-        this.anims.push({ s: ev.s, key: ev.key, a: ev.a, x: ev.x, y: ev.y, t: 0, dir: this.flip[ev.s] || 1, part, sx: ev.sx, sy: ev.sy });
+        this.anims.push({ s: ev.s, key: ev.key, a: ev.a, x: ev.x, y: ev.y, t: 0, dir: this.flip[ev.s] || 1, part, sx: ev.sx, sy: ev.sy, cd: /^f/.test(ev.key) ? PriceFx.now[ev.s] : 0 });
         if (this.anims.length > 80) this.anims.shift();
       } break;
       case 'prep': this.prep[ev.s] = { m: ev.m, fin: ev.fin, t: 0 }; break;
@@ -324,7 +324,7 @@ const BossCam = {
 // ---------- 畫一幀 ----------
 function renderFight(dt) {
   const main = R.ctx, me = playerBySlot(Net.mySlot);
-  PXC.frame(); for (const q of [Fx, PFX, Feel, FinUI, FinFx, DuoFx, TriFx, RmbFx, PopFx, SoulFx, UniteFx, UltFx, AltFx, RelicFx, CellarRooms, EliteFx, TombFx, MateFx, QueenView, GolemView, PriestView, PowerFx, Notice, HutArt]) safe(null, () => q.update(dt));
+  PXC.frame(); for (const q of [Fx, PFX, Feel, FinUI, FinFx, DuoFx, TriFx, RmbFx, PopFx, SoulFx, UniteFx, UltFx, AltFx, RelicFx, CellarRooms, EliteFx, TombFx, MateFx, QueenView, GolemView, PriestView, PowerFx, PriceFx, Notice, HutArt]) safe(null, () => q.update(dt));
   const pxs = R.pxs(), PX = CFG.VIEW.worldPx;
   R.Z = pxs * CFG.VIEW.worldPx;   // 鏡頭：至少看到 res／worldPx（1200×750）的範圍
   const T = CFG.VIEW.tilt, vw = R.w / R.Z, vh = R.h / (R.Z * T), fx = me ? me.x : A.w / 2, fy = me ? me.y : A.h / 2;
@@ -381,7 +381,7 @@ function renderFight(dt) {
   safe(ctx, () => PowerFx.over(ctx));   // 在收尾、大招底下
   safe(ctx, () => TriFx.draw(ctx, false)); safe(ctx, () => UniteFx.draw(ctx, false)); safe(ctx, () => UniteFx.mark(ctx)); safe(ctx, () => TriFx.hands(ctx)); safe(ctx, () => RmbFx.draw(ctx, false)); safe(ctx, () => PopFx.draw(ctx, false)); safe(ctx, () => UltFx.draw(ctx, false)); safe(ctx, () => AltFx.draw(ctx, false)); safe(ctx, () => RelicFx.draw(ctx, false));   // 在自己前面畫：自己永遠疊在光上面
   if (fightOn) safe(ctx, () => { Notice.drawSelf(ctx, me); PowerFx.mine(ctx, me); });
-  for (const f of [() => MateFx.draw(ctx), () => DuoFx.draw(ctx, false), () => FinUI.drawNames(ctx), () => UniteFx.shrink(), () => drawNums(ctx), () => UniteFx.num(ctx), () => SoulFx.drawNum(ctx), () => Notice.drawWords(ctx)]) safe(ctx, f);
+  for (const f of [() => MateFx.draw(ctx), () => DuoFx.draw(ctx, false), () => PriceFx.drawBurns(ctx), () => PriceFx.drawSips(ctx), () => FinUI.drawNames(ctx), () => UniteFx.shrink(), () => drawNums(ctx), () => UniteFx.num(ctx), () => SoulFx.drawNum(ctx), () => Notice.drawWords(ctx)]) safe(ctx, f);
   ctx.restore();
   if (!Run.hut) { safe(ctx, () => PriestView.hud(ctx)); safe(ctx, () => drawHud(ctx, me)); }   // 小屋沒有血條、牌、小地圖
 }
@@ -1787,7 +1787,7 @@ function drawFx(ctx) {
 }
 // 跳出的字：pop 秒內跳出（放大到 over 倍再縮回），再往上飛 rise（大字 riseBig），飛到 fadeAt 開始淡出
 const NUM_ANIM = { pop: 0.12, over: 1.45, overCrit: 1.7, rise: 38, riseBig: 48, fadeAt: 0.55 };
-const numH = n => (n.mate ? (n.fin || n.pop > 1 ? 15 : n.cr || n.big ? 13 : 10) : n.lg ? 24 : typeof n.v === 'string' ? 15 : n.top ? 42 : n.pop > 1 ? 32 : n.fl ? (n.cr ? 36 : 28) : n.cr ? (n.big ? 32 : 24) : n.big ? 24 : 15) / CFG.VIEW.worldPx;
+const numH = n => (n.mate ? (n.fin || n.pop > 1 ? 15 : n.cr || n.big ? 13 : 10) : n.lg ? 24 : typeof n.v === 'string' ? 15 : n.top ? 42 : n.pop > 1 ? 32 : n.cd > 0 ? 32 : n.cd < 0 ? 15 : n.fl ? (n.cr ? 36 : 28) : n.cr ? (n.big ? 32 : 24) : n.big ? 24 : 15) / CFG.VIEW.worldPx;
 // 收尾的數字排位置：最痛的先排，其他的找最近的空位（先往上）；不疊到別的收尾數字、自己、自己衝回來的路、自己頭上的字。排一次就不動，只跟著往上飄
 const FIN_LAY = []; for (let y = -200; y <= 90; y += 10) for (let x = -200; x <= 200; x += 10) FIN_LAY.push([x, y, Math.hypot(x, y > 0 ? y * 1.8 : y)]); FIN_LAY.sort((a, b) => a[2] - b[2]);
 function layFins(ctx, fins, me) {
@@ -1828,8 +1828,8 @@ function drawNums(ctx) {
     const nx = n.x + (n.lay ? n.lay.dx : me && !me.down && n.s !== me.slot ? dodgeSelf(n, n.x, y, ctx.measureText(n.v).width / 2 * Math.max(1, s), fh / 2 / CFG.VIEW.tilt, me) : 0);
     ctx.save(); upright(ctx, nx, y); ctx.translate(nx, y); ctx.scale(s, s);
     if (num && n.top) { ctx.lineJoin = 'round'; const tw = ctx.measureText(n.v).width + fh / 2, gr = ctx.createLinearGradient(-tw / 2, 0, tw / 2, 0); [...n.tri].forEach((c, i) => { gr.addColorStop(i / 3, FIN_COLS[c].col); gr.addColorStop((i + 1) / 3, FIN_COLS[c].col); }); ctx.lineWidth = fh / 4 + 6 / CFG.VIEW.worldPx; ctx.strokeStyle = gr; ctx.strokeText(n.v, 0, 0); }   // 三色大招：外圈左到右三色
-    else if (num && isF(n)) { ctx.lineJoin = 'round'; ctx.lineWidth = fh / 4 + 4 / CFG.VIEW.worldPx; ctx.strokeStyle = n.fin ? FIN_COLS[n.fin].col : STATUS_C.poison; ctx.strokeText(n.v, 0, 0); }   // 收尾打的（滿層引爆的＝毒綠）：黑邊外再一圈 2 格串色
-    ctx.lineWidth = typeof n.v === 'string' && !n.lg ? 4 / CFG.VIEW.worldPx : fh / 4; ctx.strokeStyle = '#0a0705'; ctx.strokeText(n.v, 0, 0); ctx.fillStyle = n.c; ctx.fillText(n.v, 0, 0);   // 字句（附近沒有光球…）只描 2px 黑邊
+    else if (num && isF(n)) { ctx.lineJoin = 'round'; ctx.lineWidth = fh / 4 + 4 / CFG.VIEW.worldPx; ctx.strokeStyle = n.cd < 0 ? '#6e6860' : n.cd > 0 ? '#ffb02e' : n.fin ? FIN_COLS[n.fin].col : STATUS_C.poison; ctx.strokeText(n.v, 0, 0); }   // 收尾打的（滿層引爆的＝毒綠）：黑邊外再一圈 2 格串色
+    ctx.lineWidth = typeof n.v === 'string' && !n.lg ? 4 / CFG.VIEW.worldPx : fh / 4; ctx.strokeStyle = '#0a0705'; ctx.strokeText(n.v, 0, 0); ctx.fillStyle = n.cd < 0 ? '#b8b4ac' : n.c; ctx.fillText(n.v, 0, 0);   // 字句（附近沒有光球…）只描 2px 黑邊
     ctx.restore();
   }
   ctx.globalAlpha = 1; ctx.textBaseline = 'alphabetic';
@@ -1989,10 +1989,10 @@ function plate(ctx, x, y, w, h, top = null, c = 12) {
 
 // 腳下的連擊層數：存滿是一排實心的格子（一眼看得出還能存幾層）
 function drawNextCards(ctx, me) {
-  if (hasRelic(me.slot, 'blind')) return;   // 蒙眼布（遺物）：看不到下一招
   const nx = peekCards(me, previewN(me));
   const x0 = me.x + 26;
   let x = x0;
+  if (hasRelic(me.slot, 'blind') && nx.length) { x += PriceFx.pip(ctx, me, x, me.y + 20) + 4; RmbFx.pip(ctx, me, x + 2, me.y + 24); return; }   // 蒙眼布：只有那顆頭骨
   nx.forEach((n, i) => {
     if (!n.card) return;
     const c = n.card, col = n.big ? '#ffd84d' : '#f3e6cc', sc = i ? 0.75 : 1;   // 名字骨白、不照形狀換色；加大的那張才金
@@ -2393,7 +2393,7 @@ function drawMyPanel(ctx, me) {
   ctx.textAlign = 'right'; ctx.font = '700 14px ' + GAME_FONT; ctx.fillStyle = '#ece0d6'; ctx.fillText(`${Math.ceil(me.hp)} / ${me.maxhp}`, bx + bw, y + 22);
   const hy = y + 34, hh = 14, k = clamp(me.hp / me.maxhp, 0, 1);
   ctx.fillStyle = '#16100c'; ctx.fillRect(bx, hy, bw, hh);
-  ctx.fillStyle = '#3fbf5f'; ctx.fillRect(bx, hy, bw * k, hh); ctx.fillStyle = '#8ff0a0'; ctx.fillRect(bx, hy, bw * k, 2);
+  ctx.fillStyle = '#3fbf5f'; ctx.fillRect(bx, hy, bw * k, hh); ctx.fillStyle = '#8ff0a0'; ctx.fillRect(bx, hy, bw * k, 2); PriceFx.bar(ctx, me, bx, hy, bw, hh);
   ctx.fillStyle = '#16100c'; for (let i = 1; i < 10; i++) ctx.fillRect(bx + bw * i / 10 - 1, hy, 2, hh);
   ctx.textAlign = 'left'; ctx.font = '700 13px ' + GAME_FONT;
   if (Run.train) { if (!RoomUI.on) { ctx.fillStyle = '#9e9287'; ctx.fillText('E 換角色、拿牌', bx, y + 70); } return; }   // 訓練場：沒有等級、經驗、金幣
@@ -2483,8 +2483,9 @@ function drawActionBar(ctx, me, w, h) {
   for (let i = 2; i >= 0; i--) plate(ctx, px + i * 3, py - i * 3, 58, 86, null, 7);   // 牌背疊起來
   ctx.strokeStyle = '#4a3e32'; ctx.lineWidth = 1; chamferRect(ctx, px + 8, py + 8, 42, 70, 5); ctx.stroke();
   const N = top ? top.n : deckOf(me.slot).length, at = top ? top.i + 1 : 0;   // 這一輪的第幾招（照自己排的順序）
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '900 22px ' + GAME_FONT; ctx.fillStyle = '#f3e6cc'; ctx.fillText(blind ? '？' : at ? `${at}/${N}` : '—', px + 29, py + 36);
-  ctx.font = '700 12px ' + GAME_FONT; ctx.fillStyle = '#9e9287'; ctx.fillText(me.lcd > 0 && me.lcdWhy === 'lap' ? '從頭來' : '第幾招', px + 29, py + 62);
+  if (blind) PriceFx.deck(ctx, px, py);   // 蒙眼布（遺物）：整疊綁起來
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; if (!blind) { ctx.font = '900 22px ' + GAME_FONT; ctx.fillStyle = '#f3e6cc'; ctx.fillText(at ? `${at}/${N}` : '—', px + 29, py + 36);
+  ctx.font = '700 12px ' + GAME_FONT; ctx.fillStyle = '#9e9287'; ctx.fillText(me.lcd > 0 && me.lcdWhy === 'lap' ? '從頭來' : '第幾招', px + 29, py + 62); }
   const kx = cx - 98, kw = 116; fade('card', kx, kx + kw);
   plate(ctx, kx, y, kw, kh, null, 9);
   if (nx && nx.card) {
@@ -2499,7 +2500,7 @@ function drawActionBar(ctx, me, w, h) {
     ctx.fillText(cardName(c) + (nx.big ? '！' : ''), kx + kw / 2, ay + ah + 13);
     if (me.guardNext) { ctx.font = '900 13px ' + GAME_FONT; ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.strokeText('＋格擋', kx + kw / 2, y - 10); ctx.fillStyle = TRAITS.parry.col; ctx.fillText('＋格擋', kx + kw / 2, y - 10); }   // 反擊架式
   }
-  if (blind) { ctx.textAlign = 'center'; ctx.font = `900 44px ${SERIF_FONT}`; ctx.fillStyle = '#9e9287'; ctx.fillText('？', kx + kw / 2, y + kh / 2); }   // 蒙眼布（遺物）
+  if (blind) PriceFx.card(ctx, me, kx, y, kw, kh);
   if (me.lcd > 0) drawWait(ctx, me, kx, y, kw, kh);   // 要等：蓋暗（notice_fx.js）
   keyCap(ctx, kx + kw / 2, ky, '左鍵');
   if (me.rollT > 0 && nx && nx.card && cardDef(nx.card).shot) { ctx.textAlign = 'center'; ctx.font = '900 13px ' + GAME_FONT; ctx.fillStyle = UP_COL; ctx.fillText(`滾完的箭：變粗、推開 ${me.rollT.toFixed(1)}`, kx + kw / 2, y - 12); }
@@ -2532,12 +2533,14 @@ function drawActionBar(ctx, me, w, h) {
   if (Run.train || Run.hut) { ctx.restore(); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; return; }   // 訓練場沒有紅水瓶
   // 紅水瓶：跟右鍵、衝刺同一種石板圓鈕；右下角骨白小數字牌是剩幾瓶；用完瓶子變空、整顆壓暗
   const pn = (Run.potions && Run.potions[me.slot]) || 0, qx = cx + 250; fade('pot', qx - 36, qx + 36);
+  const lock = hasRelic(me.slot, 'cup');   // 嗜血杯：瓶子還在，壓暗一點、鐵鍊鎖住
   disc(qx); drawFlask(ctx, qx, by, 2, pn > 0);
-  if (!pn || hasRelic(me.slot, 'cup')) { ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.beginPath(); ctx.arc(qx, by, r, 0, 7); ctx.fill(); }
+  if (!pn || lock) { ctx.fillStyle = `rgba(0,0,0,${lock ? 0.25 : 0.55})`; ctx.beginPath(); ctx.arc(qx, by, r, 0, 7); ctx.fill(); }
   ctx.fillStyle = INK; ctx.fillRect(qx + r - 24, by + r - 20, 20, 16); ctx.fillStyle = '#f3e6cc'; ctx.fillRect(qx + r - 22, by + r - 18, 16, 12);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '900 12px ' + GAME_FONT; ctx.fillStyle = INK; ctx.fillText(pn, qx + r - 14, by + r - 11);
-  if (!pn) { ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(qx + r - 24, by + r - 20, 20, 16); }   // 用完：數字牌也壓暗（不然是整顆最亮的）
-  keyCap(ctx, qx, ky, 'Q'); ctx.restore();
+  if (lock) PriceFx.chains(ctx, qx, by, r);
+  if (!pn || lock) { ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(qx + r - 24, by + r - 20, 20, 16); }   // 用完：數字牌也壓暗（不然是整顆最亮的）
+  if (lock) ctx.globalAlpha *= 0.45; keyCap(ctx, qx, ky, 'Q'); ctx.restore();
   ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
 }
 function keyCap(ctx, x, y, key) {

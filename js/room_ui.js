@@ -174,7 +174,7 @@ const RoomUI = {
         <div class="ov-bag bmode">${BoostUI.bagHTML(me, hint)}
         ${Run.train ? '' : this.relicBarHTML(me)}
         <div class="info-slot"><div class="hand-info">${PANEL_EMPTY}</div></div></div></div>`}`; placeTip(null); { const b = document.querySelector('#panel .ov-bag'); if (b) b.scrollTop = top; }
-    this.relicLand(fresh);
+    this.relicLand(fresh); DiceUI.mark(offers[0]);
     const sp = document.querySelector('#panel .st-panel'); if (sp) paintPortraits(sp, () => (playerBySlot(me) || {}).color || '#c8b898');
     if (Run.train) paintPortraits($('panel'), () => (playerBySlot(me) || {}).color || '#c8b898');
     const info = document.querySelector('#panel .hand-info');   // 說明框：滑鼠停在哪張寫哪張
@@ -244,17 +244,18 @@ const RoomUI = {
   rewardStage(offers) {
     const o = offers[0], more = offers.length > 1 ? ` 還有 ${offers.length - 1} 個` : '', me = playerBySlot(Net.mySlot);
     const key = i => `<span class="key">${i + 1}</span>`;
+    if (o.dice) return DiceUI.stage(o, offers.length - 1);   // 骰子：不能挑
     if (o.first) return FinUI.firstStage(o, key);   // 開局那一次：紅藍黃選一張
     if (o.k === 'boost') {   // 招式牌＋強化牌：強化三選一（拿了進備用區）
       const items = o.list.map((c, i) => `<div class="pick" data-pick="0,${i}">${boostTile(c, '')}${FinUI.offerTag(c)}${key(i)}</div>`).join('');
-      return [o.dice ? '骰子給你的強化' : '選一張強化', more.trim() || (o.dice ? '全部都拿，先放備用區' : '拿了先放備用區'), '', `<div class="picks${o.list.length > 3 ? ' fit' : ''}">${items}</div>${MetaUI.foot(o, 1)}`];
+      return ['選一張強化', more.trim() || '拿了先放備用區', '', `<div class="picks${o.list.length > 3 ? ' fit' : ''}">${items}</div>${MetaUI.foot(o, 1)}`];
     }
     const items = o.list.map((c, i) => c.up
       ? `<div class="pick" data-pick="0,${i}">${upTile(c.up, playerBySlot(me), '')}<span class="key">${i + 1}</span></div>`
       : o.k === 'card'
       ? `<div class="pick">${cardHTML(c, 'l', `data-pick="0,${i}"`, AltarUI.tag(o.bo && o.bo[i]), '', { where: '選牌', ch: Run.chars[Net.mySlot] })}${FinUI.offerTag(c)}<span class="key">${i + 1}</span></div>`
       : `<div class="pick"><div class="relic big" style="--rc:${RELICS[c].col}" data-pick="0,${i}" data-relic="${c}"><img class="r-art" src="${relicArtURL(c)}" alt=""><b>${RELICS[c].name}</b><span>${esc(RELICS[c].lock || RELICS[c].king ? RELICS[c].text() : shortLine(RELICS[c].text()))}${RELICS[c].cost ? `<span class="cost"><b>代價</b>：${esc(RELICS[c].cost())}</span>` : ''}</span></div><span class="key">${i + 1}</span></div>`).join('');
-    return [o.k === 'up' ? '選一個右鍵升級' : o.k === 'card' ? (o.dice ? '骰子給你的招式' : '選一張招式') : '選一個遺物', more.trim() || (o.altar ? '強化已經插好了' : o.k === 'card' ? (o.dice ? '全部都拿，先放備用區' : '拿了先放備用區') : ''), '',
+    return [o.k === 'up' ? '選一個右鍵升級' : o.k === 'card' ? '選一張招式' : '選一個遺物', more.trim() || (o.altar ? '強化已經插好了' : o.k === 'card' ? '拿了先放備用區' : ''), '',
       `<div class="picks${o.altar ? ' alt-p' : ''}${o.list.length > 3 ? (o.k === 'card' ? ' four' : ' fit') : ''}">${items}</div>${o.altar ? '' : MetaUI.foot(o, 1)}`];
   },
   shopStage(me, room, gold) {
@@ -316,6 +317,7 @@ const RoomUI = {
     BoostUI.init();
     // 選獎勵：1～4；R 重抽
     addEventListener('keydown', e => {
+      if (this.on && e.key === ' ' && ((Run.offers[Net.mySlot] || [])[0] || {}).dice) { const b = document.querySelector('#panel .dtake'); if (b && this.click(b)) { Sfx.play('ui'); this.refresh(); } return; }   // 骰子：空白鍵收下
       if (!this.on || !/^[1-5r]$/i.test(e.key)) return;
       if (!(Run.offers[Net.mySlot] || []).length) { const b = [...document.querySelectorAll('#panel [data-rest]')][+e.key - 1]; if (b) b.click(); return; }   // 休息：1 回血、2 強化
       const b = document.querySelector(/r/i.test(e.key) ? '#panel [data-rr]' : `#panel [data-pick="0,${+e.key - 1}"]`);

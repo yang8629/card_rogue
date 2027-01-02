@@ -76,7 +76,7 @@ function taskEnd(win, quit) {
 // ---------- 掀開的遺物做什麼（房主） ----------
 const pickN = (slot, n) => n + (hasRelic(slot, 'eye') ? 1 : 0);   // 獨眼骷髏：三選一多一個
 // 打死的算誰的：蟲卵只數自己打死的
-function relicKill(e, slot) { const p = slot && playerBySlot(slot); if (p && !p.down && hasRelic(slot, 'cup')) healBy(p, CFG.RELIC.cup, slot);   // 嗜血杯（遺物）
+function relicKill(e, slot) { const p = slot && playerBySlot(slot); if (p && !p.down && hasRelic(slot, 'cup')) healBy(p, CFG.RELIC.cup, slot, e);   // 嗜血杯（遺物）
   if (p && hasRelic(slot, 'egg')) { p.eggN = Math.min(CL.egg.n, (p.eggN || 0) + 1); p.eggAt = { x: e.x, y: e.y }; } }
 // 蟲卵：打死 n 隻孵一隻（場上滿了就等有空位）；W.grubs：{ id, s 誰的, x, y, a 朝哪, t 活了幾秒（前 born 秒是蛋）, bt 離上次咬幾秒, life 總共活幾秒 }
 function updateGrubs(dt) {

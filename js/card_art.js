@@ -364,24 +364,27 @@ function mouseIcon(ctx, x, y, col) {
   ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x, y - 10); ctx.arcTo(x + 7, y - 10, x + 7, y - 3, 6); ctx.lineTo(x + 7, y - 2); ctx.lineTo(x, y - 2); ctx.closePath(); ctx.fill();
   ctx.strokeStyle = '#d8c8b8'; ctx.beginPath(); ctx.moveTo(x, y - 11); ctx.lineTo(x, y - 2); ctx.moveTo(x - 8, y - 2); ctx.lineTo(x + 8, y - 2); ctx.stroke();
 }
-const RELIC_PAL = { K: '#0a0705', B: '#f3e6cc', b: '#b8a88c', W: '#8a6a48', L: '#b08a5c', D: '#5a4430', C: '#3a2a1c', Y: '#ffb02e', O: '#ff6a1a', S: '#8fd8ff', s: '#4f86a8', R: '#e5484d', r: '#8c2a28', H: '#9a9ea8', h: '#5e626c', G: '#d8a040', g: '#8f6224', A: '#4fa3ff', N: '#c8cbd0' };
+const RELIC_PAL = { K: '#0a0705', B: '#f3e6cc', b: '#b8a88c', W: '#8a6a48', L: '#b08a5c', D: '#5a4430', C: '#3a2a1c', Y: '#ffb02e', O: '#ff6a1a', S: '#8fd8ff', s: '#4f86a8', R: '#e5484d', r: '#8c2a28', H: '#9a9ea8', h: '#5e626c', G: '#d8a040', g: '#8f6224', A: '#4fa3ff', N: '#c8cbd0', V: '#8a78a8', P: '#5e4f7c' };
 // 每格的邊對到整數像素（圖常常縮放，6.25 一格會留下一條一條的細線）
 const relicPix = (g, rows) => { const k = g.getTransform().a, q = v => Math.round(v * k) / k, e = i => q(6.25 * (i + 1)); rows.forEach((r, y) => [...r].forEach((ch, x) => { if (RELIC_PAL[ch]) { g.fillStyle = RELIC_PAL[ch]; g.fillRect(e(x), e(y), e(x + 1) - e(x), e(y + 1) - e(y)); } })); };
 const BELL_PIX = ['.....KKKK.....', '....KBKKBK....', '....KbKKbK....', '.....KbbK.....', '....KGGGgK....', '...KGYGGGgK...', '...KGYGGGgK...', '..KGGYGGGGgK..', '..KGYGGGGGgK..', '..KGYGGGGGgK..', '.KGGGGGGGGGgK.', '.KggggggggggK.', '..KKKKAAKKKK..', '.....KSAK.....'];   // 招魂鈴：遺物圖、戰鬥裡頭上那個大的都用
+// 有代價的第二批（戰鬥裡也畫：price_fx.js）
+const RELIC_PIX = {
+  blind: ['...KKKKKK.....', '..KBBBBBbK....', '.KBBBBBBBbK...', '.KBBBBBBBbKKK.', 'KVVVVVVVVVKVVK', 'KVVVVVVVVVVVK.', 'KPPPPPPPPPKKVK', '.KKBBBBBbKPPK.', '.KBBBKBBbKKPPK', '..KKBBBbK..KK.', '..KBBBBbK.....', '..KBKBKBK.....', '..KBKBKBK.....', '...KKKKK......'],
+  cup: ['....R...R.....', '.KKKKRKKKKKKK.', 'KRRRRRRRRRRRrK', 'KGRRRRRRRRRrgK', 'KGRYGRGYGGRggK', 'KGRYGRGGGGGggK', 'KGGYGRGGGGGggK', '.KGGGGGGGGggK.', '..KGGGGGGggK..', '...KKGGggKK...', '.....KGgK.....', '.....KGgK.....', '...KKGGggKK...', '...KKKKKKKK...'],
+  stone: ['....KKKKKK....', '...KHHHHHhK...', '..KHKKKKKKhK..', '..KHKKKKKKhK..', '.KKHHKKKKhhKK.', 'KHHHHHKKhhhhhK', 'KHHKHHHHHhhKhK', 'KHHHKHHHKhhhhK', 'KHHKHHHKHhKhhK', 'KKKKHHKHHhKKKK', '..KHHHHKHhhK..', '..KHHKHHHhhK..', '.KHHHHHHHhhhK.', 'KKKKKKKKKKKKKK'],
+  offer: ['.....KKKK.....', '.....KWDK.....', '.....KWDK.....', '..KKKKGgKKKK..', '.KYGGGGGGGGgK.', '..KKKKNHKKKK..', '.KRRKKNHKKRRK.', 'KRYRRKNHKRRrrK', 'KRRRRKNHKRRrrK', '.KRRRKNHKRrrK.', '..KRRKNHKrrK..', '...KKKNHKKK...', '..R..KNHK..R..', '......KK......'],
+  candle: ['......Y.......', '......YY......', '.....YYYO.....', '.....YBYO.....', '.....YBBO.....', '......KO......', '...KKKKKKKK...', '...KRRrSAAK...', '...KRRrAAsK...', '...KRRrAAsK...', '...KRrrAAsK...', '.KKKRRrAssKKK.', 'KGYGGGGGGGGGgK', '.KKKKKKKKKKKK.'],
+  dice: ['..KKKKKKK.....', '.KBBBBBBbK....', '.KBKBBBKbK....', '.KBBBBBBbK....', '.KBBBKBBbK....', '.KBBBKKKKKKKK.', '.KBKBKRRRRRRrK', '.KBBBKRBRRBRrK', '..KKKKRRRRRRrK', '.....KRRRRRRrK', '.....KRBRRBRrK', '.....KRRRRRRrK', '.....KrrrrrrrK', '......KKKKKKK.'],
+};
 const RELIC_ART = {
+  ...Object.fromEntries(Object.keys(RELIC_PIX).map(k => [k, ctx => relicPix(ctx, RELIC_PIX[k])])),
   // 地窖的五個
   egg: ctx => relicPix(ctx, ['.....KKKK.....', '....KBBBbK....', '...KBBBBBbK...', '..KBBKBBKBbK..', '..KBKRKKRKbK..', '.KBBBKRRKBBbK.', '.KBBKRYRRKBbK.', '.KBBBKRRKBBbK.', '.KBBBBKKBBbbK.', '.KBBBBBBBbbbK.', '..KBBBBBbbbK..', '.KKKbBBbbbKKK.', 'KDWDKKKKKKDWDK', '.KKKKKKKKKKKK.']),
   fang: ctx => relicPix(ctx, ['..........KKK.', '........KKBBK.', '......KKBBbK..', '.....KBBBbK...', '....KBBBBbK...', '...KBBBBbK....', '...KBBBBbK....', '..KBBBBbbK....', '..KBBBBbK.....', '..KBBBBbK.....', '.KRRBBRrrK....', '.KRRRRRrrK....', '..KrrrrrK.....', '...KKKKK......']),
   crown: ctx => relicPix(ctx, ['......KK......', '.KK..KYYK..KK.', 'KYYK.KGGK.KYYK', '.KGK.KGGK.KGK.', '.KGGKGGGGKGGK.', '.KYGGGGGGGGgK.', '.KYGGKRRKGGgK.', '.KYGGRYRRGGgK.', '.KYGGKrrKGGgK.', '.KGGGGGGGGGgK.', '.KggggggggggK.', '.KBbBbBbBbBbK.', '..KKKKKKKKKK..', '..............']),
   eye: ctx => relicPix(ctx, ['...KKKKKKKK...', '..KBBBBBBBbK..', '.KBBBBBBBBBbK.', '.KBBKKKKKBBbK.', '.KBKOYYYOKBbK.', '.KBKYYKYYKBbK.', '.KBKOYYYOKBbK.', '.KBBKKKKKBBbK.', '.KBBBBBBBBbbK.', '..KKBBKBBbKK..', '...KBBKBBbK...', '...KBKBKBbK...', '...KBKBKBbK...', '....KKKKKK....']),
   bell: ctx => relicPix(ctx, BELL_PIX),
-  // 有代價的第二批：暫代的圖，等遊戲視覺的
-  blind: ctx => relicPix(ctx, ['..............', '..............', '..KKKKKKKKKK..', '.KBBBBBBBBBBK.', 'KBBbBBBBBBbBBK', 'KBBBBbBBbBBBBK', 'KBbBBBBBBBBbBK', '.KBBBBBBBBBBKK', '..KKKKKKKKKKBK', '..........KBbK', '.........KBbK.', '.........KBbK.', '..........KK..', '..............']),
-  cup: ctx => relicPix(ctx, ['..............', '.KKKKKKKKKKKK.', '.KRRRRRRRRRRK.', '.KGrRRRRRRrgK.', '.KGGrRRRRrGgK.', '..KGGGGGGGgK..', '..KGGRGGRGgK..', '...KGGGGGgK...', '....KGGGgK....', '.....KGgK.....', '.....KGgK.....', '....KGGGgK....', '...KGGGGGgK...', '...KKKKKKKK...']),
-  stone: ctx => relicPix(ctx, ['....KK..KK....', '..KKHHKKHHKK..', '.KHHHHHHHHHHK.', 'KHHHHHHHHHHHhK', 'KHHhKHHHHKHHhK', 'KHhKKHHhHKKHhK', '.KK.KHHHHhK.K.', '....KHhHHhK...', '....KHHHHhK...', '....KHHHhhK...', '....KHHHHhK...', '....KhHHHhK...', '....KhhhhhK...', '.....KKKKK....']),
-  offer: ctx => relicPix(ctx, ['...........KK.', '..........KBBK', '.........KBBbK', '........KBBbK.', '.......KBBbK..', '......KBBbK...', '.....KBBbK....', '..K.KRBbK.....', '.KGKRRbK......', '..KGGRK.......', '..KGGGK.......', '.KRRKGGK......', 'KRRK..KK......', '.KK...........']),
-  candle: ctx => relicPix(ctx, ['...A......R...', '..AAA....RRR..', '..AYA....RYR..', '..AYA....RYR..', '...K......K...', '..KKK....KKK..', '.KBBbK..KBBbK.', '.KBBbK..KBBbK.', '.KBBbK..KBBbK.', '.KBBbKKKKBBbK.', '.KBBbKGGKBBbK.', '.KKKKKGGKKKKK.', '..KGGGGGGGGK..', '...KKKKKKKK...']),
-  dice: ctx => relicPix(ctx, ['..............', '..KKKKKKKKKK..', '.KBBBBBBBBBbK.', '.KBKKBBBKKBbK.', '.KBKKBBBKKBbK.', '.KBBBBBBBBBbK.', '.KBBBBKKBBBbK.', '.KBBBBKKBBBbK.', '.KBBBBBBBBBbK.', '.KBKKBBBKKBbK.', '.KBKKBBBKKBbK.', '.KbbbbbbbbbbK.', '..KKKKKKKKKK..', '..............']),
   // 房間（地窖的格子、解鎖那行）
   _table: ctx => relicPix(ctx, ['..............', '....KKKKKK....', '...KBBBBBbK...', '..KBBBBBBBbK..', '..KBKKBKKBbK..', '..KBKKBKKBbK..', '..KBBBKBBBbK..', '...KBBBBBbK...', '...KBKBKBbK...', '..KKKKKKKKKK..', '.....KSSK.....', '....KSBAAK....', '....KAAAsK....', '.....KKKK.....']),
   _altar: ctx => relicPix(ctx, ['......YY......', '.....YOY......', '.....YYOY.....', '....YOYYO.....', '....OYBYYO....', '....OYBBYO....', '.....OYYO.....', '.KKKKKKKKKKKK.', 'KHHHHHHHHHHHhK', 'KhhhhhhhhhhhhK', '.KKHHHHHHHhKK.', '..KHHRRHHHhK..', '..KHHRRHHHhK..', '..KKKKKKKKKK..']),
@@ -439,12 +442,14 @@ function relicArtURL(id, s = 100) {
 function relicArt(ctx, id, col, c) {
   // 切角的小牌：暗色凹槽平塗
   ctx.beginPath(); ctx.moveTo(c, 1); ctx.lineTo(99, 1); ctx.lineTo(99, 100 - c); ctx.lineTo(100 - c, 99); ctx.lineTo(1, 99); ctx.lineTo(1, c); ctx.closePath();
-  ctx.fillStyle = '#211b16'; ctx.fill(); ctx.save(); ctx.clip();   // 暗色凹槽底，圖示自己帶顏色、不發光
+  const PR = (RELICS[id] || {}).king;   // 有代價的：格子底是暗血色、下緣右緣血紅
+  ctx.fillStyle = PR ? '#421619' : '#211b16'; ctx.fill(); ctx.save(); ctx.clip();   // 暗色凹槽底，圖示自己帶顏色、不發光
   (RELIC_ART[id] || ((g, cl) => { g.fillStyle = cl; g.font = '900 44px sans-serif'; g.textAlign = 'center'; g.fillText(RELICS[id].name[0], 50, 66); }))(ctx, col);
   ctx.restore();
   ctx.lineWidth = 3;   // 凹下去：上左暗、下右亮
   ctx.strokeStyle = '#16100c'; ctx.beginPath(); ctx.moveTo(1, 99); ctx.lineTo(1, c); ctx.lineTo(c, 1); ctx.lineTo(99, 1); ctx.stroke();
-  ctx.strokeStyle = '#4a3e32'; ctx.beginPath(); ctx.moveTo(99, 1); ctx.lineTo(99, 100 - c); ctx.lineTo(100 - c, 99); ctx.lineTo(1, 99); ctx.stroke();
+  if (PR) ctx.lineWidth = 5;
+  ctx.strokeStyle = PR ? '#c8303a' : '#4a3e32'; ctx.beginPath(); ctx.moveTo(99, 1); ctx.lineTo(99, 100 - c); ctx.lineTo(100 - c, 99); ctx.lineTo(1, 99); ctx.stroke();
 }
 
 // ---------- 介面的小像素圖（畫成 canvas 存成圖，照參數快取）----------

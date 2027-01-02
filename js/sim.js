@@ -616,11 +616,11 @@ function dropOrbs(p, got, max = CFG.CARD.orbMax) {
     W.orbs.push(Object.assign({ id: nid(), slot: p.slot, rm: p.room, t: 0 }, clampTo(fightRoom(), e.x + Math.cos(a) * e.r, e.y + Math.sin(a) * e.r, 20)));
   }
 }
-function healBy(q, v, by) {
+function healBy(q, v, by, from) {   // from：從哪裡吸來的（嗜血杯），畫面改成血飛回來
   v = Math.min(q.maxhp - q.hp, v);
   if (v <= 0) return 0;
   q.hp += v; altHeal(q, v, by); if (W.stats[by]) W.stats[by].heal += v;   // 結算算在驅魔神官身上
-  emitFx({ k: 'heal', s: q.slot, v: Math.round(v), x: Math.round(q.x), y: Math.round(q.y) });
+  emitFx(from ? { k: 'cupsip', s: q.slot, v: Math.round(v), x0: Math.round(from.x), y0: Math.round(from.y) } : { k: 'heal', s: q.slot, v: Math.round(v), x: Math.round(q.x), y: Math.round(q.y) });
   return v;
 }
 // 撿光球（房主算）
@@ -942,7 +942,8 @@ function stepPlayer(p, inp, dt) {
   p.cd = Math.max(0, p.cd - dt); p.askT = Math.max(0, p.askT - dt);
   // 按鍵緩衝：揮砍中、冷卻快好時按的鍵先記住，能出的時候馬上出
   const B = P.buffer;
-  if (inp.potion && !p.down) report(p, { k: 'potion' });   // 紅水瓶在房主那邊（瓶數是 Run 的）
+  if (inp.potion && !p.down && hasRelic(p.slot, 'cup')) emitLocal({ k: 'nopot', s: p.slot });   // 嗜血杯：鎖住的水瓶抖一下
+  else if (inp.potion && !p.down) report(p, { k: 'potion' });   // 紅水瓶在房主那邊（瓶數是 Run 的）
   p.bufL = inp.lmbP ? B : Math.max(0, (p.bufL || 0) - dt);
   p.bufR = inp.rmb ? B : Math.max(0, (p.bufR || 0) - dt);
   if (inp.pow && powCan(p)) report(p, { k: 'pow' }); powMine(p);

@@ -771,6 +771,15 @@
   .qin { position: absolute; left: -10px; top: -3px; width: 9px; height: 12px; background: var(--cc); clip-path: polygon(0 0, 100% 50%, 0 100%); }
   .finbox .frel { display: flex; align-items: center; gap: 6px; color: #f3e6cc; font-size: 13px; } .frel img { width: 24px; height: 24px; image-rendering: pixelated; } .finbox > small { align-items: center; } .hand-title b small { color: #9e9287; font-size: inherit !important; }
   .relic .cost { display: block; margin-top: 6px; color: #cbbeb3; font-size: 13px; } .relic .cost b { font-size: 13px; letter-spacing: 0; color: #ff8a3d; }
+  /* 有代價的遺物第二批（price_fx.js） */
+  .qfin .wick { width: 14px; height: 20px; margin: -6px -2px 0 2px; image-rendering: pixelated; }
+  .picks.dice { gap: 64px; margin-top: 56px; } .dpick { position: relative; cursor: default; } .dflip { position: relative; display: flex; } .picks.dice .card, .picks.dice .cup { cursor: default; }
+  .dback { position: absolute; inset: 0; z-index: 3; background: #2b231c; box-shadow: inset 0 0 0 3px #4a3e32, inset 0 0 0 14px #2b231c, inset 0 0 0 16px #4a3e32; animation: dback .24s calc(.5s + var(--i) * .12s + var(--t)) both linear; } .dflip { animation: dflip .24s calc(.5s + var(--i) * .12s + var(--t)) both linear; }
+  @keyframes dback { 0%, 49% { visibility: visible; } 50%, 100% { visibility: hidden; } } @keyframes dflip { 0% { transform: scaleX(1); } 50% { transform: scaleX(.04); } 100% { transform: scaleX(1); } }
+  .die { position: absolute; top: -66px; left: 50%; width: 44px; height: 44px; margin-left: -22px; z-index: 4; image-rendering: pixelated; animation: dieroll .45s var(--t) both steps(9); }
+  @keyframes dieroll { 0% { transform: translate(calc(var(--d) * 260px), -120px) rotate(calc(var(--d) * 540deg)); } 60% { transform: translate(calc(var(--d) * 40px), 8px) rotate(calc(var(--d) * 90deg)); } 80% { transform: translate(calc(var(--d) * 12px), -14px) rotate(0); } 100% { transform: none; } }
+  .bc.dnew { --cc: #ffd84d !important; } .bc.dnew:not(.fc) { box-shadow: inset 0 0 0 2px #ffd84d; } .dpick .fst, .dpick > :last-child:not(.dflip) { animation: dshow .01s calc(.74s + var(--t, 0s)) both; } @keyframes dshow { from { visibility: hidden; } to { visibility: visible; } }   /* 翻開之前不先露餡 */
+  .dback { clip-path: polygon(0 12px, 4px 12px, 4px 8px, 8px 8px, 8px 4px, 12px 4px, 12px 0, calc(100% - 12px) 0, calc(100% - 12px) 4px, calc(100% - 8px) 4px, calc(100% - 8px) 8px, calc(100% - 4px) 8px, calc(100% - 4px) 12px, 100% 12px, 100% calc(100% - 12px), calc(100% - 4px) calc(100% - 12px), calc(100% - 4px) calc(100% - 8px), calc(100% - 8px) calc(100% - 8px), calc(100% - 8px) calc(100% - 4px), calc(100% - 12px) calc(100% - 4px), calc(100% - 12px) 100%, 12px 100%, 12px calc(100% - 4px), 8px calc(100% - 4px), 8px calc(100% - 8px), 4px calc(100% - 8px), 4px calc(100% - 12px), 0 calc(100% - 12px)); }
 </style>
 </head>
 <body>
@@ -909,6 +918,7 @@
 <script src="js/relic_fx.js"></script><script src="js/cellar_rooms.js"></script>
 <script src="js/card_fx.js"></script>
 <script src="js/weapon_fx.js"></script>
+<script src="js/price_fx.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

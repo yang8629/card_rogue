@@ -39,7 +39,7 @@ const FinFx = {
   word(v, t, c) { Fx.num({ x: v.x, y: v.y - 50, v: t, c, life: 0.8 }); },
   drops(v, n, cols) { for (let i = 0; i < n; i++) { const a = i / n * 6.28 + 0.4; Fx.chunks.push({ x: v.x, y: v.y, vx: Math.cos(a) * 110, vy: Math.sin(a) * 80, z: 8, vz: RUBBLE.fly.g * 0.18, t: 0, n: 2 + i % 2, color: cols[i % cols.length] }); } },
   // 裂地：碎石火花用 pixelfx，光另外畫（pixelfx 的光會被畫布切成直邊）
-  quake(v, r, o) { PFX.add('quake', v.x, v.y, Object.assign({ reach: r * CFG.VIEW.worldPx, light: 0 }, o)); this.glows.push({ x: v.x, y: v.y, r: Math.max(60, r * 1.3), t: 0 }); },
+  quake(v, r, o) { PFX.add('quake', v.x, v.y, Object.assign({ reach: r * CFG.VIEW.worldPx * (o && o.dim ? 0.6 : 1), light: 0 }, o)); if (!(o && o.dim)) this.glows.push({ x: v.x, y: v.y, r: Math.max(60, r * 1.3), t: 0 }); },
   drawGlows(ctx) { for (const g of this.glows) { glow(ctx, g.x, g.y, '#ff9a4d', g.r, 0.18 * (1 - g.t / 0.35)); } ctx.globalAlpha = 1; },
 
   // ---------- 自己打中 ----------
@@ -51,8 +51,9 @@ const FinFx = {
     const F = d.fin ? finFeel(ch, d.fin) : null, K = bluntOf(p, d.shot ? d : Object.assign({}, d, { shape: 'fan' })), blockedBy = e => !d.ignoreShield && shieldBlocks(e, p);
     if (act.wall) { this.wall(p, es, act.a, F); return true; }
     const seen = act.cut || [], end = d.fin === 'B' && act.cut && !act.pass ? ids[ids.length - 1] : null, lean = F ? F.lean : d.twin ? -1 : d.aa === 2 || d.art === 'leap' ? 2 : 1;
+    const cd = d.fin ? PriceFx.now[p.slot] || 0 : 0;   // 雙色燭變弱：打中只有一般火花、震一半
     for (const e of es) {
-      const hv = lean === 2 || e.id === end; if (seen.includes(e.id) && !act.pass && e.id !== end) continue;   // 衝的最後一隻（最遠的）：路上砍過了，衝完再重擊一下
+      const hv = cd >= 0 && (lean === 2 || e.id === end); if (seen.includes(e.id) && !act.pass && e.id !== end) continue;   // 衝的最後一隻（最遠的）：路上砍過了，衝完再重擊一下
       const v = viewPos(e), a = d.fin === 'B' ? act.a : angTo(p, v);
       if (blockedBy(e)) { Fx.hitSpark(v, act.a, false, true, e, K); continue; }
       if (lean) Feel.hit(e, a, hv ? 1 : lean < 0 ? -1 : 0);
@@ -60,7 +61,7 @@ const FinFx = {
       const w = d.fin && FIN_WORD[ch] && FIN_WORD[ch][d.fin], W1 = w && w(d); if (W1) this.word(v, ...W1);
     }
     if (act.pass || blocked) return true;
-    if (F) this.jolt(F.fullShake && /~4/.test(p.act ? p.act.key : '') ? F.fullShake : byLen(F.shake, d.len) * (TriFx.on[p.slot] || TriFx.hits.some(h => h.s === p.slot && h.t < 0.1) ? 1.35 : 1), F.to, act.a);
+    if (F) this.jolt(F.fullShake && /~4/.test(p.act ? p.act.key : '') ? F.fullShake : byLen(F.shake, d.len) * (TriFx.on[p.slot] || TriFx.hits.some(h => h.s === p.slot && h.t < 0.1) ? 1.35 : 1) * (cd > 0 ? 1.3 : cd < 0 ? 0.5 : 1), F.to, act.a);
     else if (d.aa === 2) this.jolt(6); else if (d.art === 'leap') this.jolt(5, 'd'); else if (d.art === 'turn') this.jolt(4); else if (!d.twin) { Feel.nudge(act.a, d); if (d.heavy) this.jolt(3); }
     return true;
   },
@@ -107,13 +108,13 @@ const FinFx = {
   step(an) {
     const p = playerBySlot(an.s); if (!p || an.part && !/^f/.test(an.key)) return;
     const d = moveDef(p, an.key); if (!d || (!d.fin && !d.art)) return;
-    const o = { mate: an.s !== Net.mySlot }, ch = cardOwner(p), T = d.rush ? d.dur : d.hitAt || 0;
+    const o = { mate: an.s !== Net.mySlot, dim: an.cd < 0 }, ch = cardOwner(p), T = d.rush ? d.dur : d.hitAt || 0;
     if (d.fin === 'R' && ch === 'digger' && !/\.[pq]/.test(an.key) && an.t < T) this.lift(p, an, d, T);
     if (an.t >= T && !an.land) {
       an.land = 1; const v = d.rush ? { x: this.at(p).x, y: this.at(p).y } : d.reach ? shapeCenter(an, d, an.a) : an;
       if (d.art === 'leap') FinFx.quake(v, d.range, o);
       const f = d.fin && !/\.[pq]/.test(an.key) && FIN_LAND[ch] && FIN_LAND[ch][d.fin]; if (f) f(v, d, o, an);
-      if (d.fin && !/\.[pq]/.test(an.key)) TriFx.land(p, an, d, v);
+      if (d.fin && !/\.[pq]/.test(an.key)) { TriFx.land(p, an, d, v); PriceFx.land(v, d.range, an.cd); }
       if (an.up) this.flat.set(an.up, this.t + 0.1);
     }
     if (d.ret && !an.back && an.t >= d.dur + CFG.FINISH.kit.ret) { an.back = 1; Feel.puff(an.x, an.y, 14, 16); }
@@ -303,4 +304,4 @@ const FIN_SPIN = {
     for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + 0.2; bluntBit(ctx, e.x + Math.cos(a) * r * 0.88, e.y + Math.sin(a) * r * 0.88, 3 + 5 * f, f > 0.6 ? 1 : 2, i % 2 ? '#f3e6cc' : '#e0c884', 1); }
   },
 };
-function drawFinish(ctx, p, e, anim, def, ground) { FIN_DRAW[FIN_COLS[def.fin].act](ctx, p, e, anim, def, 'fin' + def.fin, ground, 1 / CFG.VIEW.worldPx); ctx.globalAlpha = 1; }
+function drawFinish(ctx, p, e, anim, def, ground) { FIN_DRAW[FIN_COLS[def.fin].act](ctx, p, e, anim, def, anim.cd < 0 ? 'ash' : 'fin' + def.fin, ground, 1 / CFG.VIEW.worldPx); ctx.globalAlpha = 1; }
