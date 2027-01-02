@@ -1053,7 +1053,7 @@ function moveIn(p, nx, ny) {
 }
 
 // 走路、衝刺正面頂到石頭角或柱子：往旁邊挪 SLIP 以內就能再往前走 40，就往那邊滑（這一步沒走完的份）；真的牆照停
-const SLIP = 24;
+const SLIP = 40;
 function slipBy(p, x0, y0, dx, dy) {
   const L = Math.hypot(dx, dy), left = L - Math.hypot(p.x - x0, p.y - y0); if (L < 0.01 || left < L * 0.5) return;
   const ux = dx / L, uy = dy / L, B = walkBoxes(p), S = solids(p.room), r = p.r - 0.5;
