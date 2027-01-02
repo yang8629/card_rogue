@@ -575,10 +575,10 @@
   .tr-sec b { font-family: "Noto Serif TC", serif; font-size: 18px; color: #f3e6cc; }
   .tr-moves { flex: 0 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 10px 12px; padding: 3px; }
   .tr-moves::-webkit-scrollbar { width: 3px; } .tr-moves::-webkit-scrollbar-thumb { background: #f3e6cc; }
-  .tr-row { flex: none; display: flex; gap: clamp(2px, calc(1.9vw - 22px), 8px); padding: 3px 0; } .tr-row .bc.b { flex: 0 1 auto; min-width: 0; }
+  .tr-row { flex: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; padding: 3px 0; } .tr-row .bc.b { width: auto; }
   .tr-stage .bc { cursor: pointer; } .tr-stage .bc:hover { box-shadow: 0 0 0 2px #f3e6cc; }
   .tr-stage .bc.m .eat { display: none; } .tr-stage .bc.m { height: 108px; }   /* 左邊只是拿：沒有插強化的牌腳，矮一點放得下三排 */
-  .tr-stage .bc.b .give { display: none; } .tr-stage .bc.b { height: 112px; }
+  .tr-stage .bc.b :is(.give, .lv, .val) { display: none; } .tr-stage .bc.b { height: 74px; padding-top: 5px; } .tr-stage .bc.b .med { width: 44px; height: 44px; margin-top: 0; } .tr-stage .bc.b .med img { width: 36px; height: 36px; } .tr-stage .bc.b .nm { margin-top: 2px; }   /* 一排六張、兩排：只有圖和名字，效果看右邊說明框（級數上面在選） */
   .tr-seg { display: inline-flex; box-shadow: 0 0 0 1px #6e5b4a; } .tr-seg button { all: unset; cursor: pointer; min-width: 30px; height: 24px; line-height: 24px; text-align: center; font-size: 13px; font-weight: 900; color: #cbbeb3; background: #1c150f; }
   .tr-seg .on { background: #ffd84d; color: #0d0a07; }
   .tr-ups { display: flex; gap: 8px; flex-wrap: wrap; } .tr-ups button { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; font-size: 13px; font-weight: 700; color: #ece0d6; background: #1c150f; box-shadow: inset 0 0 0 1px #6e5b4a; }
@@ -759,7 +759,7 @@
   /* 強化、遺物、右鍵升級四、五張：一起縮到放得下（一格最少約 100） */
   .ov-body .picks.fit { width: 100%; justify-content: center; gap: 8px; } .picks.fit .pick { flex: 0 1 192px; min-width: 0; } .ov-body .picks.fit .pick > .big { width: 100%; padding-left: 8px; padding-right: 8px; } .picks.fit .otag { width: 100%; box-sizing: border-box; font-size: 12px; padding: 0 2px; }
   .ov-body .picks.fit .bc.big .med { max-width: 100%; } .picks.fit .bc.big .ln { padding: 0; grid-template-columns: auto auto; justify-content: center; margin-top: 4px; } .picks.fit .bc.big .ln b { white-space: normal; }
-  @media (max-width: 1100px) { .picks.fit .bc.big .ln b { font-size: 11px; letter-spacing: -1px; } }   /* 最窄的五張：一行字不換行 */
+  @media (max-width: 1100px) { .bc.big .ln { padding: 0; gap: 4px 6px; } } @media (max-width: 1100px) { .picks.fit .bc.big .ln b { font-size: 11px; letter-spacing: -1px; } }   /* 最窄的五張：一行字不換行 */
   .ov-body .picks.four { gap: 4px; } .ov-body .picks.four .card.l { width: 146px; --ak: 2; } .picks.four .otag { width: 142px; box-sizing: border-box; font-size: 12px; gap: 4px; padding: 0 2px; } @media (max-width: 1439px) { .picks.four .otag { width: 126px; } } .picks.four .fst { width: 142px; } @media (max-width: 1439px) { .ov-body .picks.four .card.l { width: 128px; } .ov-body .picks.four .fst { width: 126px; padding-left: 2px; padding-right: 2px; } .picks.four .fs-say { font-size: 12px; } .ov-body .picks.four .fs-ar { display: none; } .ov-body .picks.four .fs-eq b { font-size: 20px; } } .picks.four .fs-eq { gap: 3px; } .picks.four .fs-m { width: 28px; } .picks.four .fs-m.want { font-size: 12px; }
   @media (max-width: 1100px) { .ov-body .picks.four .card.l { width: 112px; } .picks.four .otag { width: 110px; } }
   /* 窄視窗四、五張強化：圖示 ×5、「左鍵」和數字上下排，名字才不會被擠掉 */

@@ -289,7 +289,7 @@ const BoostUI = {
     const p = playerBySlot(me), heal = p ? Math.round(Math.min(p.maxhp - p.hp, p.maxhp * CFG.RUN.restHeal * healUp())) : 0;
     return ['休息', '選一個', '#6bff8f', `<div class="choices">
       <div class="pick"><div class="choice" data-rest="heal"><div class="pxbox">${PIX_HEART}</div><b>回血</b>${p ? `<i class="hpbar"><i style="width:${p.hp / p.maxhp * 100}%"></i><i class="add" style="width:${heal / p.maxhp * 100}%"></i></i>` : ''}<span>${heal ? `回 ${heal} 血` : '滿血'}</span></div><span class="key">1</span></div>
-      <div class="pick"><div class="choice" data-rest="boost"><div class="pxbox">${pxImg(PX_PICK3, 5)}</div><b>強化三選一</b><span>選一張強化<br>先放備用區</span></div><span class="key">2</span></div></div>`];
+      <div class="pick"><div class="choice" data-rest="boost"><div class="pxbox">${pxImg(PX_PICK3, 5)}</div><b>${hasRelic(me, 'dice') ? '拿兩張強化' : `強化${'一二三四五六'[boostOfferN(me) - 1]}選一`}</b><span>${hasRelic(me, 'dice') ? '骰子決定哪兩張' : '選一張強化'}<br>先放備用區</span></div><span class="key">2</span></div></div>`];
   },
   // 商店：自己的強化；賣強化（點兩次）
   good(it, g, gold) {

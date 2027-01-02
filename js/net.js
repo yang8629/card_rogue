@@ -83,7 +83,7 @@ const Net = {
     for (const c of all) try { c.send({ t: 'bye' }); } catch (e) {}
     const shut = () => { for (const c of [conn, ...peers.map(q => q.conn)]) try { if (c) c.close(); } catch (e) {} try { if (peer && peer.destroy) peer.destroy(); } catch (e) {} };
     if (all.length) setTimeout(shut, 300); else shut();
-    Object.assign(this, { role: null, peer: null, conn: null, peers: [], code: '', mySlot: 1, seats: {}, fxBuf: [], quiet: 0, gone: false, bye: false, joined: 0 });
+    Object.assign(this, { role: null, peer: null, conn: null, peers: [], code: '', mySlot: 1, seats: {}, fxBuf: [], quiet: 0, gone: false, bye: false, joined: 0 }); this.status('');   // 「把房號給朋友」這種字也收掉
   },
 
   status(s) { if (this.onStatus) this.onStatus(s); },

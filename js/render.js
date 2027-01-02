@@ -214,7 +214,9 @@ const Fx = {
       case 'bury': if (!UltFx.pit(ev)) this.num({ x: ev.x, y: ev.y - 40, v: '埋住', c: '#c8a070', life: 0.8 }); break;
       case 'reap': { const q = W.players.find(x => x.slot === ev.s); if (ev.s === me && q) this.num({ x: ev.x, y: ev.y - 56, v: CHARS[q.char].rmb.name + '好了', c: UP_COL, life: 0.8 }); break; }
       case 'land': if (ev.c) this.quakeWave(ev.x, ev.y, ev.r); else this.ring(ev.x, ev.y, 10, ev.r, 0.3, '#ffd84d', 5); this.shake = Math.max(this.shake, 4); break;   // 右鍵落地的再一次（c：裂地炸開）
-      case 'crack': this.ring(ev.x, ev.y, ev.r, ev.r, ev.t, 'quake', 2); break;   // 右鍵落地的裂痕，時間到才炸
+      case 'crack':   // 帶房號＝密室的牆裂開；沒帶＝右鍵落地的裂痕，時間到才炸
+        if (ev.rm == null) { this.ring(ev.x, ev.y, ev.r, ev.r, ev.t, 'quake', 2); break; }
+        this.burst(ev.x, ev.y, 40, '#ff8ad8', 320, 0.7, 6); this.ring(ev.x, ev.y, 10, 120, 0.6, '#ff8ad8', 6); this.shake = Math.max(this.shake, 8); this.banner('牆裂開了！', '後面有密室', null, 1.8, true); break;
       case 'stop': this.num({ x: ev.x, y: ev.y - 70, v: '停住', c: '#ffb14a', life: 0.9, big: 1 }); break;
       case 'guardbreak': this.shake = Math.max(this.shake, 3); break;   // 「盾開了」＋木屑在 notice_fx.js
       case 'armorbreak': this.num({ x: ev.x, y: ev.y - 78, v: '甲破了', c: PLATE.bar, life: 0.8 }); HardFx.crack(ev); this.shake = Math.max(this.shake, 3); break;
@@ -256,7 +258,6 @@ const Fx = {
       // 自己走門不用說；被拉進精英／王房、全隊往下一層才講
       case 'travel': if (ev.t > CFG.RUN.soloWait) { const T = Run.rooms[ev.to] && ROOM_KINDS[Run.rooms[ev.to].kind]; this.banner(ev.down ? '往下一層' : `隊友進了${T ? T.name : ''}房`, ev.down ? `${ev.t} 秒後全隊一起往下` : `${ev.t} 秒後把你拉過去`, null, ev.t, true); } break;
       case 'busy': { const q = pl(ev.s); if (q) this.num({ x: q.x, y: q.y - 44, v: '隊友在打架，打完才能進', c: '#ff8a8a', life: 1.2, big: 1 }); } break;
-      case 'crack': this.burst(ev.x, ev.y, 40, '#ff8ad8', 320, 0.7, 6); this.ring(ev.x, ev.y, 10, 120, 0.6, '#ff8ad8', 6); this.shake = Math.max(this.shake, 8); this.banner('牆裂開了！', '後面有密室', null, 1.8, true); break;
       // 連擊：存一層、一次打出去（只有自己看得到自己的連擊）
       case 'chain': if (ev.s === me) { const q = pl(me); if (q) this.num({ x: q.x, y: q.y - 46, v: `連擊 ${ev.n}`, c: TRAITS.chain.col, life: 0.6 }); } break;
       case 'chainGo': if (ev.s === me) { this.num({ x: ev.x, y: ev.y - 50, v: `連擊 ×${ev.n} 打出去！`, c: TRAITS.chain.col, life: 0.9, big: 1 }); this.shake = Math.max(this.shake, 3 + ev.n); } break;
@@ -465,7 +466,7 @@ const PASS_LOOK = {
   arcade: { stub: 1, rubble: 0.04 },
   rubble: { stub: 0, rubble: 0.25 },
 };
-const GROUND = { terr: null, boss: '', cv: {} };   // boss：王房照這層的王佈置（boss_den.js）
+const GROUND = { terr: null, key: '', cv: {} };   // key：地面還照什麼畫，變了就整層重畫——這層的王（王房的佈置，boss_den.js）、打開了哪些密室（通路本來是牆）
 const denGround = G => { const i = Math.round(G.x / MT), j = Math.round(G.y / MT); safe(null, () => DenArt.paint(G.cv.getContext('2d'), i, j, Math.round((G.x + G.w) / MT), Math.round((G.y + G.h) / MT))); return G; };
 const hash2 = (i, j, s) => { let h = (i * 374761393 + j * 668265263 + s * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 // 平滑的雜訊（格子點隨機、中間平滑內插）：斑塊用
@@ -475,8 +476,8 @@ function noise2(x, y, s) {
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
 function groundOf(room) {
-  const T = terrain();
-  if (GROUND.terr !== T || GROUND.boss !== Run.boss) { GROUND.terr = T; GROUND.boss = Run.boss; GROUND.cv = {}; }
+  const T = terrain(), key = Run.boss + Run.rooms.map(r => (r.revealed ? ',' + r.id : '')).join('');
+  if (GROUND.terr !== T || GROUND.key !== key) { GROUND.terr = T; GROUND.key = key; GROUND.cv = {}; }
   return GROUND.cv[room.id] || (GROUND.cv[room.id] = denGround(makeGround(room, T)));
 }
 // ---------- 地面圖集（像 Godot 的 TileSet）：每種圖塊畫一次排在一張圖上，地圖只記每格用哪一塊、畫的時候照編號貼 ----------
@@ -2345,6 +2346,11 @@ function drawLine(ctx, w, text) {
   const tw = ctx.measureText(text).width + 40, y = safeY() + 70;
   plate(ctx, (w - tw) / 2, y - 20, tw, 40, null, 9); ctx.textAlign = 'center'; ctx.fillStyle = '#ece0d6'; ctx.fillText(text, w / 2, y + 1);
 }
+// 提示排在左上自己的面板和右上小地圖中間（avail 寬）：一行放不下就換行，一段話自己就太長的從逗號、點的地方斷開。wid：一段要多寬
+function hintRows(parts, wid, avail) {
+  const cut = ([k, t, c]) => { if (wid([k, t, c]) <= avail) return [[k, t, c]]; const out = []; let s = ''; for (const q of t.split(/(?<=[，：・])/)) { if (s && wid([out.length ? '' : k, s + q, c]) > avail) { out.push([out.length ? '' : k, s, c]); s = ''; } s += q; } return [...out, [out.length ? '' : k, s, c]]; };
+  const rows = []; let w = 0; for (const p of parts.flatMap(cut)) { const q = wid(p); if (!rows.length || w + q > avail) { rows.push([]); w = 0; } rows[rows.length - 1].push(p); w += q; } return rows;
+}
 function drawHint(ctx, me, w) {
   const now = performance.now() / 1000, dt = Math.min(0.1, now - (Hint.last || now)); Hint.last = now;
   if (rmbColOf(me)) Hint.col = hintRoom(me);
@@ -2361,17 +2367,15 @@ function drawHint(ctx, me, w) {
   const parts = H.keys(me), a = clamp(Math.min(s.t * 4, ((H.dur || H.max) - s.t) * 2), 0, 1);
   ctx.font = '900 15px ' + GAME_FONT; ctx.textBaseline = 'middle';
   const kw = k => k ? Math.max(28, ctx.measureText(k).width + 14) : 0;
-  const total = parts.reduce((t, [k, x, c]) => t + (k ? kw(k) + 8 : 0) + (c ? 14 : 0) + ctx.measureText(x).width + 24, 0) + 16;
-  let x = (w - total) / 2; const y = safeY() + 70;
-  ctx.globalAlpha = a;
-  plate(ctx, x, y - 20, total, 40, null, 9);
-  x += 20;
-  for (const [k, t, c] of parts) {   // c 收尾的顏色：前面畫那色的尖角，字也用那色
+  const wid = ([k, x, c]) => (k ? kw(k) + 8 : 0) + (c ? 14 : 0) + ctx.measureText(x).width + 24, L = safeX() + 320 + 10, W1 = w - safeX() - MINI.size - 12 - 10 - L, rows = hintRows(parts, wid, W1 - 16), ws = rows.map(r => r.reduce((s, q) => s + wid(q), 0) + 16);
+  const total = Math.max(...ws), X = clamp((w - total) / 2, L, Math.max(L, L + W1 - total)), Y = safeY() + 70;
+  ctx.globalAlpha = a; Hint.box = [X, Y - 20, total, 40 + 30 * (rows.length - 1)]; plate(ctx, ...Hint.box, null, 9);
+  rows.forEach((row, n) => { let x = X + (total - ws[n]) / 2 + 20; const y = Y + 30 * n; for (const [k, t, c] of row) {   // c 收尾的顏色：前面畫那色的尖角，字也用那色
     if (c) { ctx.save(); ctx.translate(x + 2, y); ctx.scale(0.5, 0.5); RmbFx.shape(ctx, c, 0, 1); ctx.restore(); x += 14; }
     if (k) { const kk = kw(k); ctx.fillStyle = '#2b231c'; ctx.fillRect(x, y - 13, kk, 26); ctx.strokeStyle = '#9f7f63'; ctx.lineWidth = 1.5; ctx.strokeRect(x + 0.75, y - 12.25, kk - 1.5, 24.5);
       ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText(k, x + kk / 2, y + 1); x += kk + 8; }
     ctx.textAlign = 'left'; ctx.fillStyle = c ? FIN_COLS[c].col : '#ece0d6'; ctx.fillText(t, x, y + 1); x += ctx.measureText(t).width + 24;
-  }
+  } });
   ctx.globalAlpha = 1; ctx.textBaseline = 'alphabetic';
 }
 // 四邊各留 5%（畫面規範「介面標準」6）：戰鬥畫面的面板、字都從這裡開始排
