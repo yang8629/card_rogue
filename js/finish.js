@@ -81,8 +81,8 @@ const FIN_FX = {
   farm: { bonus(ev) { const p = ev.p, n = Math.round(Math.min(p.armor, ev.def.armOut)); if (!(n > 0)) return; p.armor -= n; ev.bonus += n * dmgUp(p.slot); emitFx({ k: 'finarm', s: p.slot, n, x: Math.round(p.x), y: Math.round(p.y) }); } },
   // 瓶子炸開打中的怪往圓心拉 vortD（跟強化「吸引」同一套 pullStep）；王、被抓著的、鑽在地下的不動
   fvort: { host(ev) { const K = CFG.FINISH.kit; for (const e of ev.got) if (!e.dead && e.hp > 0 && !isBoss(e) && !e.held && !(e.buried > 0)) { const d = dist(e, ev.at), u = d > 0 ? Math.min(1, K.vortD / d) : 0; e.pull = { x: lerp(e.x, ev.at.x, u), y: lerp(e.y, ev.at.y, u), t: K.vortT }; } } },
-  // 驅魔神官的收尾打中幾隻就掉幾顆（一般的牌一刀最多 orbMax 顆）
-  forbs: { host: ev => dropOrbs(ev.p, ev.got, ev.got.length) },
+  // 驅魔神官的收尾最多掉 orbFin 顆（一般的牌一刀最多 orbMax 顆）
+  forbs: { host: ev => dropOrbs(ev.p, ev.got, CFG.CARD.orbFin) },
   fdrop: { hit(ev) { const p = ev.p; if (!ev.held || p.recast.boss) return; const c = shapeCenter(ev.o, ev.def, ev.a); report(p, { k: 'drop', key: ev.key, x: Math.round(c.x), y: Math.round(c.y) }); p.recast = null; } },
   // 路上打中的裡面最近那隻：直接鏟起來（鏟子上已經有怪就不鏟）
   fscoop: { hit(ev) {

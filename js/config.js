@@ -84,11 +84,11 @@ const CFG = {
   //   強化 exec 剩幾成血以下、drainMax 一間最多回多少、trip（幾秒、精英和王打幾折）；room 每層多一間新房間的機會；賭桌 bet 押多少（金幣、幾成血）、mix 換幾次位置；late 猜中、燒完牌幾秒後三選一才跳出來（先演完）
   CELLAR: { cost: 150, dodge: 0.4, low: 0.2, egg: { n: 8, born: 0.55, life: 12, every: 1, mul: 0.5, max: 2, sp: 240, near: 34 }, fang: { n: 3, step: 40, gap: 0.06, r: 22 }, crown: 0.03, bell: 2, exec: 0.4, drainMax: 10, trip: { t: 2, big: 0.5 }, room: 0.5, bet: { gold: 30, blood: 0.2 }, mix: 5, late: 1.2 },
   META: { cost: 100, up: { hp: { max: 3, per: 0.1 }, dmg: { max: 3, per: 0.08 }, pot: { max: 1 } }, xp: [25, 65, 120, 190, 275, 370, 480, 600, 720], maxLv: 10, at: { start2: 2, dash: 3, pick4: 4, reroll: 4, ult: 5, boost: 6, up: 6, trait: 7, relic: 8, fin: 9, reroll2: 10, ultUp: 10, look: 5, look2: 10 }, was: { pick4: 2, reroll2: 9 },
-    soul: { fight: 3, elite: 8, boss: [20, 25, 40], in: 5 }, soulGrade: 0.25, grades: 5, grade: { phase2: 0.65, foe: [[1, 1.1, 1.25, 1.4, 1.45, 1.5], [1, 1.11, 1.275, 1.44, 1.495, 1.55], [1, 1.25, 1.36, 1.46, 1.52, 1.58], [1, 1.32, 1.52, 1.72, 1.81, 1.9]], heal: 0.5, twin: 0.6 } },
+    soul: { fight: 3, elite: 8, boss: [20, 25, 40], in: 5 }, soulGrade: 0.25, grades: 5, grade: { phase2: 0.65, foe: [[1, 1.1, 1.25, 1.4, 1.45, 1.5], [1, 1.15, 1.335, 1.52, 1.585, 1.65], [1, 1.28, 1.395, 1.51, 1.575, 1.64], [1, 1.33, 1.535, 1.74, 1.83, 1.92]], heal: 0.5, twin: 0.6 } },
   // 角色倍率（chars.js charDmg）：dmg 左鍵牌的傷害、毒的層數、引爆每層的傷害（右鍵其他的傷害看 BOOST.rmbMul）；col 那個顏色的牌再乘多少（傷害、毒）；沒寫的 ×1。血量只寫在 chars.js
-  CHAR: { blade: { dmg: 1.2, col: { R: 1.2, B: 1.32, Y: 0.93 } }, great: { dmg: 0.97, col: { R: 1.45, B: 1.4, Y: 1 } }, alch: { dmg: 0.72, col: { B: 1.15, Y: 1.35 } }, guard: { dmg: 0.66, col: { R: 1.5, B: 0.6, Y: 1.35 } }, gunner: { dmg: 1.26, col: { R: 0.7, B: 1.15, Y: 1.35 } }, medic: { dmg: 0.78, col: { R: 1, B: 0.65, Y: 0.95 } }, digger: { col: { R: 1.28, B: 1.38, Y: 1.95 } } },
+  CHAR: { blade: { dmg: 1.27, col: { R: 1.2, B: 1.32, Y: 0.93 } }, great: { dmg: 0.97, col: { R: 1.45, B: 1.4, Y: 1 } }, alch: { dmg: 0.72, col: { B: 1.15, Y: 1.35 } }, guard: { dmg: 0.66, col: { R: 1.5, B: 0.6, Y: 1.35 } }, gunner: { dmg: 1.26, col: { R: 0.7, B: 1.15, Y: 1.35 } }, medic: { dmg: 0.75, col: { R: 1, B: 0.88, Y: 0.74 } }, digger: { col: { R: 1.28, B: 1.38, Y: 1.95 } } },
   // 連擊（特性）：chainMax 最多存幾層、chainDmg 用掉時每層加幾點傷害
-  // 光球：一刀最多掉 orbMax 顆；orbPick 內撿到回 orbHeal（滿血撿不起來）；orbLife 秒消失；一間最多 orbCap 顆
+  // 光球：一刀最多掉 orbMax 顆、收尾 orbFin 顆；orbPick 內撿到回 orbHeal（滿血撿不起來）；orbLife 秒消失；一間最多 orbCap 顆
   // 給隊友（接力）：giftR 給多遠內的隊友（連擊一次給 1 層）
   // 蓄爆 primeMax 最多存幾層、primePer 每層讓下一次右鍵引爆每層毒多幾點；上甲 plateArm 打中給幾點護甲；甲擊 slamMul 每點護甲變成幾點傷害
   // 特性的數字：spin 轉一圈（半徑、傷害倍率、打中後幾秒）；fly 飛出去（距離、寬、傷害倍率、速度）；
@@ -102,7 +102,7 @@ const CFG = {
     dischargeR: 160, spreadR: 110, shatterR: 90, shatterPer: 8,
     swingStep: 8,   // 掄擊：鏟子上的怪每 8 半徑算一級（招式代號 #級數），範圍多 2 倍半徑
     pitR: 34, pitLife: 5, pitMax: 3, buryT: 3, buryV: 150, pitSlow: 0.5,   // 坑：半徑、留幾秒、每人最多幾個；被推進去（速度超過 buryV）埋幾秒；王走過去速度 ×幾
-    chainMax: 5, chainDmg: 8, orbMax: 2, orbHeal: 1, orbLife: 8, orbPick: 26, orbCap: 24, giftR: 300, primeMax: 5, primePer: 1, plateArm: 8, slamMul: 1, spinR: 95, spinDmg: 0.6, spinAt: 0.1, flyLen: 300, flyW: 22, flyDmg: 0.7, flySpeed: 1000,
+    chainMax: 5, chainDmg: 8, orbMax: 1, orbFin: 2, orbHeal: 1, orbLife: 8, orbPick: 26, orbCap: 24, giftR: 300, primeMax: 5, primePer: 1, plateArm: 8, slamMul: 1, spinR: 95, spinDmg: 0.6, spinAt: 0.1, flyLen: 300, flyW: 22, flyDmg: 0.7, flySpeed: 1000,
     twiceAt: 0.14, twiceDmg: 0.6, parry: 0.3, kb: 200, kbStun: 0.35, stun: 0.9, vuln: 3, big: 2, heavyMul: 2, slamT: 0.6, slamV: 80, stunRest: 1, stoneR: 26, stoneLife: 6, stoneMax: 2,   // heavyMul：重箭（一招最後一下）傷害倍率
     // 出招方式（牌本身的，融合跟著主牌）：hold 蓄力最久幾秒、蓄滿傷害多幾倍、範圍多幾倍；tri 三段的第二、三下在第幾秒、傷害倍率（第三下重擊）；
     //   lunge 突進衝多遠；stance 架勢擺多久、被打到反擊的傷害倍率；fuse 埋設落地後幾秒炸

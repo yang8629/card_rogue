@@ -304,13 +304,13 @@ const MODE_TESTS = {
     const x0 = p.x; for (let i = 0; i < 10; i++) { G.stepPlayer(p, { mx: 1, my: 0, aim: 0, ax: 900, ay: 500 }, DT); G.worldUpdate(DT); }
     return { me: Math.round(p.hp), mate: Math.round(q.hp), orbs: W.orbs.length, cd: p.cd, moved: Math.round(p.x - x0) }; };
   const f0 = fix(0, 2), f3 = fix(3, 2), per = loadGame().CHARS.medic.rmb.per;
-  ok('祈禱：身邊 3 顆光球 → 自己和隊友平分 3×每顆、吸走的不見（遠的 2 顆留著）、站著不動', f3.me === 20 + 3 * per / 2 && f3.mate === 20 + 3 * per / 2 && f3.orbs === 2 && f3.moved === 0, JSON.stringify(f3));
+  ok('祈禱：身邊 3 顆光球 → 自己和隊友平分 3×每顆（四捨五入）、吸走的不見（遠的 2 顆留著）、站著不動', f3.me === 20 + Math.round(3 * per / 2) && f3.mate === f3.me && f3.orbs === 2 && f3.moved === 0, JSON.stringify(f3));
   // 平分：照圈裡活著的人數，四捨五入、最少 1；圈外、倒地的不算也不回；光盾的護甲每人照拿
   const share = (n, orbs, o = {}) => { const S = arena(['medic', 'blade', 'guard', 'great'].slice(0, n)), { G, W, p } = S; if (o.halo) S.Run.ups[1] = ['halo']; W.players.forEach((q, i) => Object.assign(q, { x: p.x + i * 30, y: p.y, hp: 20, armor: 0 })); if (o.out) W.players[n - 1].x = p.x + 400; if (o.down) Object.assign(W.players[n - 1], { down: true, hp: 0 });
     for (let i = 0; i < orbs; i++) W.orbs.push({ id: 900 + i, slot: 1, rm: p.room, x: p.x - 120, y: p.y + 100, t: 0 }); G.applyAct(p, { k: 'repair' }); return W.players.map(q => Math.round(q.hp) - (q.down ? 0 : 20) + (o.halo ? ':' + q.armor : '')).join(); };
   const T = [share(1, 6), share(2, 6), share(4, 6), share(4, 1), share(2, 6, { out: 1 }), share(2, 6, { down: 1 }), share(4, 6, { halo: 1 })], ha = Math.min(60, 6 * loadGame().vm('UPS_K').haloArmor);
-  ok('祈禱平分：組隊 6 顆共 12 血，2 人各 6、4 人各 3；一個人玩每顆 4；4 人 1 顆每人最少 1；圈外和倒地的不算；光盾每人都拿整份', T.join(' ') === `24 6,6 3,3,3,3 1,1,1,1 12,0 12,0 ${Array(4).fill('3:' + ha).join()}`, T.join(' '));
-  const say = n => { const S = arena(['medic', 'blade'].slice(0, n)), t = S.G.CHARS.medic.rmbText(S.G.vm('rmbDef')(S.p)); return t.split('；')[1]; }; ok('祈禱的字照當下隊伍寫', say(1) === '每顆回 4 血' && say(2) === '每顆回 2 血，260 內的人平分', say(1) + '／' + say(2));
+  ok('祈禱平分：組隊 6 顆共 6 血，2 人各 3、4 人各 2（1.5 進位）；一個人玩每顆 3；4 人 1 顆每人最少 1；圈外和倒地的不算；光盾每人都拿整份', T.join(' ') === `18 3,3 2,2,2,2 1,1,1,1 6,0 6,0 ${Array(4).fill('2:' + ha).join()}`, T.join(' '));
+  const say = n => { const S = arena(['medic', 'blade'].slice(0, n)), t = S.G.CHARS.medic.rmbText(S.G.vm('rmbDef')(S.p)); return t.split('；')[1]; }; ok('祈禱的字照當下隊伍寫', say(1) === '每顆回 3 血' && say(2) === '每顆回 1 血，260 內的人平分', say(1) + '／' + say(2));
   ok('祈禱：附近沒有光球放不出來（不回血、不進冷卻、照常走）', f0.me === 20 && f0.cd === 0 && f0.moved > 0 && f0.orbs === 2, JSON.stringify(f0));
   ok('祈禱：房主照地上真的有的光球算（地上沒有，隊友亂送也不回血）', (() => { const S = arena(['medic']), { G, p } = S; p.hp = 10; G.applyAct(p, { k: 'repair', n: 99 }); return Math.round(p.hp) === 10; })());
   // 撿光球：受傷的人走過去回 orbHeal 血；滿血的人撿不起來（留給隊友）；放久了消失
@@ -1063,7 +1063,7 @@ const UP_TESTS = {
     { const v = lap('gunner', 'aimshot aimshot', { es: [[900, 500]], each: (S, p, i, c) => { if (c === 2 && p.act && !p.act.due) p.nock = 3; } }); ok('收尾：遊俠紅，搭著的箭一起射', up(v) > 0 && v.p.nock === 0, `${v.p.nock}`); }
     { const v = lap('gunner', 'backshot backshot', { es: [[800, 500]] }); ok('收尾：遊俠藍，往後翻再射中前面', v.p.x < 600 - 90 && up(v) > 0, `${v.p.x | 0} ${up(v)}`); }
     { const v = lap('gunner', 'scatter scatter', { es: [[800, 500]] }); ok('收尾：遊俠黃，冰冷 +2', v.es[0].chill === K.chill && up(v) > 0, `${v.es[0].chill}`); }
-    { const v = lap('medic', 'loadstaff loadstaff', { es: [[650, 500], [690, 510], [720, 490]] }); ok('收尾：神官藍，打中的都掉光球（前面兩招各打到一隻、各一顆，收尾三隻三顆，不會掉兩份）', v.S.W.orbs.length === 5, `${v.S.W.orbs.length}`);
+    { const v = lap('medic', 'loadstaff loadstaff', { es: [[650, 500], [690, 510], [720, 490]] }); ok('收尾：神官藍，打中三隻掉兩顆光球（加前面兩招各一顆，不會掉兩份）', v.S.W.orbs.length === 4 && v.S.G.CFG.CARD.orbFin === 2, `${v.S.W.orbs.length}`);
       const w = lap('medic', 'scan scan'); ok('收尾：神官黃，上虛弱', w.es[0].weak > 0); }
     { const v = lap('digger', 'dirt dirt'); ok('收尾：掘墓人藍，自動鏟起一隻、不用冷卻', !!v.S.W.enemies[0].held && v.p.cd === 0, J(v.log));
       const w = lap('digger', 'spade spade', { each: (S, p, i, c) => { if (c === 2 && !p.recast && !p.hh) { p.hh = 1; S.G.vm('grabFoe')(p, S.G.vm('rmbDef')(p), S.W.enemies[0], 'rmb'); } } }); ok('收尾：掘墓人紅，鏟上的怪砸下去', !w.p.recast && !w.S.W.enemies[0].held && up(w) > 0);
