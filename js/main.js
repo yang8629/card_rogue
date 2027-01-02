@@ -29,7 +29,7 @@ const App = {
     Save.resume(); Save.sync(Net.mySlot); RoomUI.refresh();
   },
   // 訓練場：小屋的木樁進去（只有單人），離開回小屋；角色用現在的，在裡面換
-  startTrain() { Net.leave(); Net.mySlot = 1; this.enter(() => trainStart(Lobby.myChar)); },
+  startTrain() { Net.leave(); Net.status(''); Net.mySlot = 1; this.enter(() => trainStart(Lobby.myChar)); },
   enter(start) {
     Fx.reset(); R.ease.clear(); Input.clear(); App.clock.acc = 0; Lerp.prev.clear();
     start();

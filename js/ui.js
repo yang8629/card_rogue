@@ -247,7 +247,7 @@ const UI = {
     $('mCols').textContent = `最多 ${CFG.MAX_PLAYERS} 人一起打`; $('tMax').textContent = CFG.MAX_PLAYERS;
     const fit = () => document.documentElement.style.setProperty('--ts', Math.min(innerWidth / 1600, innerHeight / 900));   // 標題、選模式、選角照 1600×900 排，整塊縮放
     fit(); addEventListener('resize', fit);
-    $('solo').onclick = () => { Net.leave(); Net.mySlot = 1; App.toHut(); };
+    $('solo').onclick = () => { Net.leave(); Net.status(''); Net.mySlot = 1; App.toHut(); };
     $('hostBtn').onclick = () => { Net.host(); App.toHut(); };
     $('joinBtn').onclick = () => { const c = $('code').value.trim(); if (c.length < 4) { $('menuMsg').textContent = '請輸入 4 碼房號'; return; } Net.join(c); };
     $('code').value = Seat.get().code || ''; $('code').onfocus = () => $('code').select();   // 重整後填好上次的房號；點進去整格選起來，直接打就換掉
