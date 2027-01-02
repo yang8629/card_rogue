@@ -188,8 +188,8 @@ const FinUI = {
     if (B) { wordLine(ctx, ...at([{ t: `斷了・${B.why}`, h: 10, c: '#9e9287' }]), Math.max(0, 1 - B.t / 0.7), 1); return; }
     const S = this.state(me, first); if (!S) return; const F = FIN_COLS[S.c];
     const P = duoNext(me), D = DUO[P], W1 = D && [{ t: D.w(me.char), h: 10, c: INK, bg: FIN_COLS[P].col }], go = { t: `放${finName(S.c, me.char)}`, h: 10, c: F.col }, TS = me.finTri === 2 && triSet(deckOf(me.slot)), T3 = TS && P && TS.r.us.includes(me.pile[0].u) && TS;   // 前一串帶過來的：前一色的小牌子，照先後放在「放衝」的前面或後面
-    PriceFx.wick(ctx, me, S.c, x + 40 - (S.last ? 32 : 30) * G, y + 13 * G);   // 雙色燭：這個收尾會變強還是變弱
-    wordLine(ctx, ...at([S.last ? { t: '這張打完', h: 10, c: '#f3e6cc' } : { t: `再 ${S.left} 招`, h: 10, c: '#cbbeb3' }, ...(D && !D.after ? W1 : []), ...(T3 ? [{ t: '放', h: 10, c: F.col }, { t: triWord(S.c, me.char), h: 11, c: INK, bg: [...T3.cs].map(c => FIN_COLS[c].col) }] : [go]), ...(D && D.after ? W1 : [])]), 1, 1);
+    const left = wordLine(ctx, ...at([S.last ? { t: '這張打完', h: 10, c: '#f3e6cc' } : { t: `再 ${S.left} 招`, h: 10, c: '#cbbeb3' }, ...(D && !D.after ? W1 : []), ...(T3 ? [{ t: '放', h: 10, c: F.col }, { t: triWord(S.c, me.char), h: 11, c: INK, bg: [...T3.cs].map(c => FIN_COLS[c].col) }] : [go]), ...(D && D.after ? W1 : [])]), 1, 1);
+    PriceFx.wick(ctx, me, S.c, left - 3 * G, y + 13 * G);   // 雙色燭：這個收尾會變強還是變弱
   },
   // 封棺：右鍵圓鈕正上方三格，存著的畫那色的收尾圖示＋2px 串色框（cx 中間、y 下緣）
   seals(ctx, me, cx, y) {
@@ -209,9 +209,9 @@ const FinUI = {
     const G = 1 / CFG.VIEW.worldPx;
     for (const n of this.names) {
       const p = playerBySlot(n.s); if (!p || p.room !== (myRoom() || {}).id) continue;
-      const v = (n.s !== Net.mySlot && R.ease.get('p' + n.s)) || p; if (Fx.nums.some(q => typeof q.v === 'string' && Math.abs(q.x - v.x) < 70 && v.y - q.y0 > 20 && v.y - q.y0 < 80)) n.up = 74; if (n.s === Net.mySlot) n.up = Math.max(n.up || 56, Notice.clear() * CFG.VIEW.worldPx);   // 頭上已經有一句（護甲砸出去、連擊）：再往上一行
+      const v = (n.s !== Net.mySlot && R.ease.get('p' + n.s)) || p; if (Fx.nums.some(q => typeof q.v === 'string' && Math.abs(q.x - v.x) < 70 && v.y - q.y0 > 20 && v.y - q.y0 < 80)) n.up = 74; if (n.s === Net.mySlot) n.up = Math.max(n.up || 56, Notice.clear() * CFG.VIEW.worldPx); const UP = n.s === Net.mySlot ? (n.up || 56) * G : MateFx.nameUp(p) + 28 + (n.up ? 18 * G : 0);   // 隊友：在他的名字上面，名字往上讓行時跟著走   // 頭上已經有一句（護甲砸出去、連擊）：再往上一行
       const F = FIN_COLS[n.c], mate = n.s !== Net.mySlot, k = mate ? 0.8 : 1, x = n.t / (n.aa ? 0.5 : n.tri ? 0.9 : 0.6);
-      ctx.save(); upright(ctx, v.x, v.y); ctx.globalAlpha = (x < 0.5 ? 1 : 2 - 2 * x) * (mate ? 0.6 : 1); ctx.translate(v.x, v.y - ((n.up || 56) + 10 * x) * G); ctx.lineJoin = 'round'; ctx.textBaseline = 'middle'; ctx.strokeStyle = INK; ctx.lineWidth = 2 * G;
+      ctx.save(); upright(ctx, v.x, v.y); ctx.globalAlpha = (x < 0.5 ? 1 : 2 - 2 * x) * (mate ? 0.6 : 1); ctx.translate(v.x, v.y - UP - 10 * x * G); ctx.lineJoin = 'round'; ctx.textBaseline = 'middle'; ctx.strokeStyle = INK; ctx.lineWidth = 2 * G;
       const word = (t, f, a, tx, ty, c) => { ctx.font = f; ctx.textAlign = a; ctx.strokeText(t, tx, ty); ctx.fillStyle = c; ctx.fillText(t, tx, ty); };
       if (n.aa) word(AA_NAME[2], `900 ${11 * k * G}px ${SERIF_FONT}`, 'center', 0, 0, '#f3e6cc');
       else { const H = 21 * k * G; if (n.tri) [...triWord(n.c, p.char)].forEach((t, i) => word(t, `900 ${H}px ${SERIF_FONT}`, 'center', (i - 1) * H, -2 * G, FIN_COLS[n.tri[i]].col)); else { const H2 = Math.round(15 * k * (n.cd > 0 ? 1.4 : n.cd < 0 ? 0.8 : 1)) * G; word(finName(n.c, p.char), `900 ${H2}px ${SERIF_FONT}`, 'center', 0, 0, n.cd < 0 ? '#9e9287' : F.col); if (n.cd) { const z = n.cd > 0 ? 1.5 * G : G; pricePix(ctx, wickPix(n.cd, PriceFx.t), -3.5 * z, -H2 / 2 - 12 * z, z, 1); } } const D = DUO[n.duo]; if (D) word(D.w(p.char), `900 ${11 * k * G}px ${SERIF_FONT}`, D.after ? 'left' : 'right', (D.after ? 1 : -1) * (n.tri ? 34 : 11) * k * G, G, FIN_COLS[n.duo].col); }

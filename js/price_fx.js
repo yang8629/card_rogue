@@ -81,17 +81,17 @@ const PriceFx = {
   // 自己血條：剛喝進來的那一小段閃骨白
   bar(ctx, me, x, y, w, h) { const q = this.gain; if (!q || Math.floor(q.t * 10) % 2 === 1 && q.t > 0.2) return; const k = clamp(me.hp / me.maxhp, 0, 1), d = Math.max(8, w * q.v / me.maxhp); ctx.fillStyle = '#f3e6cc'; ctx.fillRect(x + w * k - d, y - 1, d, h + 2); },
   // ---------- 雙色燭 ----------
-  // 角色旁邊那行字前面：要放的這串會變強＝火苗、會變弱＝熄掉冒煙
+  // 角色旁邊那行字前面（x＝火苗連黑邊的右緣）：要放的這串會變強＝火苗、會變弱＝熄掉冒煙
   wick(ctx, me, c, x, y) { const cd = hasRelic(me.slot, 'candle') ? wickOf((this.last[me.slot] || {}).c, c) : 0, G = 1 / CFG.VIEW.worldPx; if (cd) pricePix(ctx, wickPix(cd, this.t), x - 10 * G, y - 11 * G, 1.25 * G, 1); },
   // 收尾落地：變強＝一圈火苗竄起來；變弱＝幾團灰煙
-  land(v, r, cd) { if (cd) this.burns.push({ x: v.x, y: v.y, r, cd, t: 0 }); },
+  land(v, r, cd, s) { if (cd) this.burns.push({ x: v.x, y: v.y, r, cd, t: 0, al: s === Net.mySlot ? 1 : 0.6 }); },   // al：隊友的淡一點，跟他的收尾名字一樣
   drawBurns(ctx) {
     const G = 1 / CFG.VIEW.worldPx;
     for (const q of this.burns) { const n = q.cd > 0 ? 9 : 5;
       for (let i = 0; i < n; i++) { const a = i / n * TAU + 0.3, R = Math.min(q.r, 62 * G) * (q.cd > 0 ? 0.9 : 0.5), x = q.x + Math.cos(a) * R, y = q.y + Math.sin(a) * R;
-        ctx.save(); upright(ctx, x, y);
+        ctx.save(); upright(ctx, x, y); ctx.globalAlpha = q.al;
         if (q.cd > 0) { const u = clamp((q.t - (i % 3) * 0.03) / 0.44, 0, 1), k = u < 0.2 ? 1 + u * 5 : u < 0.6 ? 2 : u < 0.85 ? 1 : 0; if (u > 0 && k) { const s = (k >= 1.6 ? 2 : 1) * G, rows = WICK.on[(Math.floor(q.t * 14) + i) % 3].slice(0, 10); pricePix(ctx, rows, x - 3.5 * s, y - (10 + 6 * u) * s, s, 1); } }
-        else { const u = q.t / 0.7, s = Math.round(3 + 5 * u) * G, Y = y - (4 + 26 * u) * G; ctx.globalAlpha = u < 0.6 ? 0.85 : 0.45; ctx.fillStyle = '#3a342e'; ctx.fillRect(x - s - G, Y - s - G, 2 * s + 2 * G, 2 * s + 2 * G); ctx.fillStyle = i % 2 ? '#8f8a82' : '#6e6860'; ctx.fillRect(x - s, Y - s, 2 * s, 2 * s); ctx.fillStyle = '#b8b4ac'; ctx.fillRect(x - s, Y - s, s, 2 * G); }
+        else { const u = q.t / 0.7, s = Math.round(3 + 5 * u) * G, Y = y - (4 + 26 * u) * G; ctx.globalAlpha = (u < 0.6 ? 0.85 : 0.45) * q.al; ctx.fillStyle = '#3a342e'; ctx.fillRect(x - s - G, Y - s - G, 2 * s + 2 * G, 2 * s + 2 * G); ctx.fillStyle = i % 2 ? '#8f8a82' : '#6e6860'; ctx.fillRect(x - s, Y - s, 2 * s, 2 * s); ctx.fillStyle = '#b8b4ac'; ctx.fillRect(x - s, Y - s, s, 2 * G); }
         ctx.restore(); } }
     ctx.globalAlpha = 1;
   },

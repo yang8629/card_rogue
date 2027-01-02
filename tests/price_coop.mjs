@@ -27,7 +27,7 @@ await place();
 // 兩邊都記：誰的收尾、哪一色、變強變弱；落地後 0.13 秒拍那一塊
 await Promise.all(both.map(pg => pg.evaluate(() => { window.LOG = []; window.PIC = {}; const add = PriceFx.add, land = PriceFx.land, grab = k => { const s = R.toScreen(playerBySlot(2).x + 30, playerBySlot(2).y), cv = document.getElementById('cv'), z = cv.width / R.w, q = document.createElement('canvas'); q.width = 420; q.height = 300; q.getContext('2d').drawImage(cv, (s.x - 210) * z, (s.y - 160) * z, 420 * z, 300 * z, 0, 0, 420, 300); PIC[k] = q.toDataURL(); }; window.grab = grab;
   PriceFx.add = function (ev) { add.call(this, ev); const m = ev.k === 'act' && !/\.[pq]/.test(ev.key) && /^f(\d+)@(\d+)/.exec(String(ev.key)); if (m && ev.s === 2 && !(LOG.length && LOG[LOG.length - 1][0] === m[2])) LOG.push([m[2], finSpot(2, +m[1]).run.c, this.now[2]]); };
-  PriceFx.land = function (v, r, cd) { land.call(this, v, r, cd); if (cd) setTimeout(() => grab(cd > 0 ? '變強' : '變弱'), 130); }; })));
+  PriceFx.land = function (v, r, cd, s) { land.call(this, v, r, cd, s); if (cd) setTimeout(() => grab(cd > 0 ? '變強' : '變弱'), 130); }; })));
 const save = async (pg, who, k) => { const u = await pg.evaluate(k => PIC[k], k); if (u) fs.writeFileSync(OUT(`${k}_${who}`), Buffer.from(u.split(',')[1], 'base64')); return !!u; };
 // ---------- 雙色燭：紅紅藍藍藍紅紅＝第一個平常、藍變強、紅變強；之後只排紅＝變弱 ----------
 await relic(['candle']);

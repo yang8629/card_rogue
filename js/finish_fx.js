@@ -114,7 +114,7 @@ const FinFx = {
       an.land = 1; const v = d.rush ? { x: this.at(p).x, y: this.at(p).y } : d.reach ? shapeCenter(an, d, an.a) : an;
       if (d.art === 'leap') FinFx.quake(v, d.range, o);
       const f = d.fin && !/\.[pq]/.test(an.key) && FIN_LAND[ch] && FIN_LAND[ch][d.fin]; if (f) f(v, d, o, an);
-      if (d.fin && !/\.[pq]/.test(an.key)) { TriFx.land(p, an, d, v); PriceFx.land(v, d.range, an.cd); }
+      if (d.fin && !/\.[pq]/.test(an.key)) { TriFx.land(p, an, d, v); PriceFx.land(v, d.range, an.cd, an.s); }
       if (an.up) this.flat.set(an.up, this.t + 0.1);
     }
     if (d.ret && !an.back && an.t >= d.dur + CFG.FINISH.kit.ret) { an.back = 1; Feel.puff(an.x, an.y, 14, 16); }

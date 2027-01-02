@@ -67,9 +67,10 @@ const MateFx = {
     }
   },
   // 頭上的名字、血條：只寫隊友。跟自己疊在一起時往上讓到自己頭上面、一人一行，變淡；自己頭上什麼都不寫
+  nameUp(p, ey = this.at(p).y) { const me = playerBySlot(Net.mySlot), i = this.on(me).indexOf(p); return (i >= 0 ? 66 + this.ROW * i - (me.y - ey) * CFG.VIEW.tilt : 62) + (this.up.get(p.slot) || 0); },   // 名字在他腳下那點的上面多高
   name(c, p, ex, ey, mine) {
-    if (mine) return; const me = playerBySlot(Net.mySlot), i = this.on(me).indexOf(p), hid = i >= 0;
-    c.globalAlpha = this.alpha(p); c.font = '900 12px ' + GAME_FONT; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#0a0705'; c.fillStyle = p.color; const y = (hid ? ey + (me.y - ey) * CFG.VIEW.tilt - 66 - this.ROW * i : ey - 62) - (this.up.get(p.slot) || 0); c.strokeText(p.name, ex, y); c.fillText(p.name, ex, y);
+    if (mine) return;
+    c.globalAlpha = this.alpha(p); c.font = '900 12px ' + GAME_FONT; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#0a0705'; c.fillStyle = p.color; const y = ey - this.nameUp(p, ey); c.strokeText(p.name, ex, y); c.fillText(p.name, ex, y);
     c.fillStyle = '#300'; c.fillRect(ex - 18, ey + 8, 36, 4); c.fillStyle = '#6bff8f'; c.fillRect(ex - 18, ey + 8, 36 * p.hp / p.maxhp, 4); c.globalAlpha = 1;
   },
 };
