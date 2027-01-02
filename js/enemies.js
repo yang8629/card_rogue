@@ -70,10 +70,10 @@ const packOf = k => ENEMY_PACKS.map(F => F[k]).find(Boolean);
 const packCost = P => P.list.reduce((s, [k, n]) => s + ENEMY_COST[k] * n, 0);
 
 // 一間戰鬥房的蟲：kind 房間種類（floor.js 的 ROOM_KINDS）、depth 深度（離起點幾間＋每層 CFG.FLOOR.depthPer）→ { packs 照順序出的組, list [[種類, 隻數]] }
-//   剩的點數夠一組的一半就再放一組，至少一組
+//   剩的點數夠一組的一半就再放一組，至少一組；離起點 CFG.WAVES.twoAt 間以上至少兩組
 //   bag：這一層的袋子，每間接著抽，全部出過才重複（同一間裡也不重複，除非每組都有了）
-//   first：離起點 1 間的不出標 late 的組（盾牆：人多時一次五面盾，剛開局打不動）
-function roomEnemies(kind, depth, floor = 0, bag = [], first = false) {
+//   near：離起點幾間。1 間的不出標 late 的組（盾牆：人多時一次五面盾，剛開局打不動）
+function roomEnemies(kind, depth, floor = 0, bag = [], near = 2) {
   if (ROOM_KINDS[kind].solo) {   // 級數 1：多一組這層的小怪；級數 5：兩隻不同的精英（那組小怪不出）
     const E = shuffle(CFG.FLOORS[floor].elites.slice()), two = gradeAt(5);
     return { packs: null, list: E.slice(0, two ? 2 : 1).map(t => [t, 1]), extra: gradeAt(1) && !two ? pick(Object.keys(ENEMY_PACKS[floor])) : null };
@@ -82,9 +82,9 @@ function roomEnemies(kind, depth, floor = 0, bag = [], first = false) {
   let pts = (WV.budget + WV.budgetPer * depth) * (ROOM_KINDS[kind].budget || 1);
   const F = ENEMY_PACKS[floor], packs = [], list = {};
   for (;;) {
-    const all = Object.keys(F).filter(k => !(first && F[k].late)), dup = k => !all.includes(k) || (packs.includes(k) && !all.every(q => packs.includes(q))); if (!bag.some(k => !dup(k))) bag.unshift(...shuffle(Object.keys(F)));
+    const all = Object.keys(F).filter(k => !(near === 1 && F[k].late)), dup = k => !all.includes(k) || (packs.includes(k) && !all.every(q => packs.includes(q))); if (!bag.some(k => !dup(k))) bag.unshift(...shuffle(Object.keys(F)));
     const i = bag.findLastIndex(k => !dup(k)), k = bag[i], c = packCost(F[k]);
-    if (packs.length && pts < c / 2) break;
+    if (packs.length >= (near >= WV.twoAt ? 2 : 1) && pts < c / 2) break;
     bag.splice(i, 1); packs.push(k); pts -= c;
     for (const [t, n] of F[k].list) list[t] = (list[t] || 0) + n;
   }

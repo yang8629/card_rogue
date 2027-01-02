@@ -171,7 +171,14 @@ function floorLayout(fl, more = 0) {   // more：多幾間（賭桌、祭壇）
   const boss = far.find(r => Object.keys(r.doors).length === 1 && r.doors.n == null) || far[0];
   return { rooms, depth, boss, free, ok: boss.doors.n == null && depth[boss.id] === depth[far[0].id] };
 }
-function makeFloor(fl) {
+// 打精英之前走得到補給：從起點走，不穿過精英房、王房、密室，碰得到休息或商店（沒有精英的層算過）
+function supplyFirst(rooms) {
+  const seen = new Set([0]), q = [0];
+  while (q.length) { const r = rooms[q.shift()]; if (r.kind === 'rest' || r.kind === 'shop') return true; for (const [d, id] of Object.entries(r.doors)) if (!seen.has(id) && r.hidden !== d && !['elite', 'boss'].includes(rooms[id].kind)) { seen.add(id); q.push(id); } }
+  return !rooms.some(r => r.kind === 'elite');
+}
+function makeFloor(fl) { let R = layFloor(fl); for (let k = 0; k < 100 && !supplyFirst(R); k++) R = layFloor(fl); return R; }   // 排不出補給就整張重排
+function layFloor(fl) {
   // 精英房離起點至少 eliteMin 間（太早碰到還沒拿到牌）：這張排不出來就重排
   const min = CFG.FLOOR.eliteMin[fl] || 1, okAt = L => L.rooms.filter(r => r.id && r !== L.boss && L.depth[r.id] >= min);
   const news = taskIds('room').filter(openedAny), extra = news.length && Math.random() < CL.room ? [pick(news)] : [];
@@ -198,7 +205,7 @@ function makeFloor(fl) {
   // 房型：照種類抽（shapes 沒寫的從 ROOM_SHAPE_POOL 抽），隨機翻面；seed 讓每台電腦算出一樣的邊緣和通路
   for (const r of rooms) Object.assign(r, { shape: pick(ROOM_KINDS[r.kind].shapes || ROOM_SHAPE_POOL), fx: Math.random() < 0.5 ? 1 : 0, fy: Math.random() < 0.5 ? 1 : 0, seed: 1 + Math.floor(Math.random() * 2e9) });
   for (const r of rooms) r.depth = depth[r.id] + fl * CFG.FLOOR.depthPer;
-  const bag = []; for (const r of rooms.filter(r => isFight(r) && !ROOM_KINDS[r.kind].boss).sort((a, b) => a.depth - b.depth)) Object.assign(r, roomEnemies(r.kind, r.depth, fl, bag, depth[r.id] === 1));
+  const bag = []; for (const r of rooms.filter(r => isFight(r) && !ROOM_KINDS[r.kind].boss).sort((a, b) => a.depth - b.depth)) Object.assign(r, roomEnemies(r.kind, r.depth, fl, bag, depth[r.id]));
   return rooms;
 }
 
@@ -320,6 +327,7 @@ const diceable = o => (o.k === 'card' || o.k === 'boost') && !o.first && !o.alta
 const diceRoll = o => ({ k: o.k, dice: 1, list: shuffle(o.list).filter((c, i, L) => L.findIndex(x => x.id === c.id) === i).slice(0, CFG.RELIC.dice) });
 const giveOffer = (slot, o) => Run.offers[slot].push(hasRelic(slot, 'dice') ? diceRoll(o) : o);
 const addBoostOffer = slot => giveOffer(slot, { k: 'boost', list: boostChoices(slot, pickN(slot, RN.boost.offer)) });
+const boostOfferN = slot => pickN(slot, RN.boost.offer) + (boostPool(slot).some(id => BOOSTS[id].lock) ? 1 : 0);   // 強化會給幾張選（休息寫的數字）
 // 商店的強化：全部一起抽，新的最多 1 件
 function boostGoods(slot, n) { let k = 0; return shuffle(boostPool(slot)).filter(id => !BOOSTS[id].lock || k++ < 1).slice(0, n).map(id => makeBoost(id, 1)); }
 // ---------- 經驗（房主）：全隊一條；升級每人排一個三選一（打架中排著，房間打完才跳出來選） ----------

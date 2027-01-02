@@ -51,8 +51,8 @@ const CFG = {
   HP_N: [1, 2, 4, 6],                // 精英的血照全隊人數乘幾倍（1～4 人；王的在 BOSSES 的 hp）。三、四人會互相救，跳得比較多
   ELITE_WAIT: [1, 1.15, 1.3, 1.4],   // 精英出招之間等的時間（enemies.js WAIT_KEYS）照全隊人數除以幾；預兆多久不變，才躲得掉
   HP_MOB: [1, 1.5, 2.4, 3.5],        // 小怪的血照全隊人數乘幾倍：隻數（WAVES.count）已經照人數變多，兩個會乘在一起，所以比精英低
-  // 房間裡的蟲：點數 budget＋budgetPer×深度，人越多隻數越多（照人數查 count，乘在隻數上）；場上最多 field 隻（照人數查），少於就每 gap／人數 秒補一隻（每個人身邊一直有怪）
-  WAVES: { hp: 2, count: [1, 2.5, 4, 5], budget: 6, budgetPer: 2.2, field: [5, 10, 15, 17], gap: 0.4, hpPerDepth: 0.12 },
+  // 房間裡的蟲：點數 budget＋budgetPer×深度（離起點 twoAt 間以上至少兩組），人越多隻數越多（照人數查 count，乘在隻數上）；場上最多 field 隻（照人數查），少於就每 gap／人數 秒補一隻（每個人身邊一直有怪）
+  WAVES: { hp: 2, count: [1, 2.5, 4, 5], budget: 6, budgetPer: 2.2, twoAt: 3, field: [5, 10, 15, 17], gap: 0.4, hpPerDepth: 0.12 },
   // 王的招照人數（n＝隊伍人數，單人跟以前一樣）：蟲母連撲 n 次、撲之間收招 pounceGap 秒；橫掃、甩尾的半徑和出招距離每多一人 +rPer；
   //   生蟲隻數 ×(1＋broodPer×(n−1))、能生的上限每多一人 +capPer；連續衝撞至少 chargeMin 次；鑽地第 1 階段最多 burrowMax 次（第 2 階段再 +1）
   BOSS_N: { pounceGap: 0.3, rPer: 40, broodPer: 0.5, capPer: 4, chargeMin: 3, burrowMax: 3 },

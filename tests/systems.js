@@ -481,6 +481,16 @@ function hold(G) { const { W } = G, r = G.fightRoom(); r.step = G.ROOM_FLOW[r.ki
   ok('精英房：第 1 層離起點至少 5 間、每種房間的數量照表', !bad.length, JSON.stringify(n));
 }
 
+// 16a0. 打精英前走得到休息或商店（不穿過精英房、王房、密室）；離起點 3 間以上的戰鬥房至少兩組怪，1 間的照舊
+{
+  const { G } = start(['blade']), F = G.CFG.FLOOR, K = G.CFG.WAVES, bad = [0, 0, 0], one = {}, n = {};
+  for (let i = 0; i < 700; i++) for (const fl of [0, 1, 2]) {
+    const R = G.vm('makeFloor')(fl), seen = new Set([0]), q = [0]; let got = 0; while (q.length) { const r = R[q.shift()]; if (r.kind === 'rest' || r.kind === 'shop') got = 1; for (const d in r.doors) { const x = R[r.doors[d]]; if (!seen.has(x.id) && !['elite', 'boss', 'secret'].includes(x.kind)) { seen.add(x.id); q.push(x.id); } } } if (!got) bad[fl]++;
+    for (const r of R.filter(r => r.kind === 'fight')) { const d = Math.min(r.depth - fl * F.depthPer, 4); n[d] = (n[d] || 0) + 1; if (r.packs.length < 2) one[d] = (one[d] || 0) + 1; }
+  }
+  ok('地圖：每層 700 張，打精英前都走得到休息或商店', !bad.some(Boolean), bad.join()); ok('戰鬥房：離起點 3 間以上至少兩組怪', K.twoAt === 3 && n[3] > 200 && n[4] > 200 && !one[3] && !one[4], `只有一組的 ${JSON.stringify(one)}，總共 ${JSON.stringify(n)}`);
+}
+
 // 16a1. 王房的門不開在北邊（王站那裡、佈置最滿）、是最遠的死路：固定種子每層抽 800 張，多賭桌祭壇的也算
 {
   const { G } = start(['blade']), R0 = Math.random, bad = []; let far = 0, more = 0; Object.assign(G.vm('metaOf')(1), { open: ['table', 'altar'] });
