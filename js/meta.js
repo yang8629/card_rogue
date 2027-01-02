@@ -45,7 +45,7 @@ const baseHp = p => { const m = metaOf(p.slot); return m.hp ? Math.round(charHp(
 const potMax = slot => CFG.RUN.potion.max + metaOf(slot).pot;
 // 級數：n 級以上才有的
 const gradeAt = n => (Run.grade || 0) >= n;
-const foeUp = (g = Run.grade || 0) => 1 + ((META.grade.foe[g] || 1) - 1) * byCount(META.grade.foeN, W.players.length);   // 怪和王的血、打人：每一級都再強一點；多出來的那段再照人數乘（foeN）
+const foeUp = (g = Run.grade || 0) => byCount(META.grade.foe, W.players.length)[g] || 1;   // 怪和王的血、打人：grade.foe 照人數各一排，每排是級數 0～5
 const healUp = () => (gradeAt(4) ? META.grade.heal : 1);   // 休息、往下一層的回血
 // 開局多給的：第二種開局的牌（第一間前不能選招）、右鍵升級、一張強化、帶一個遺物
 function metaStart(slot) {

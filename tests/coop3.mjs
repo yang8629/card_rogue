@@ -40,7 +40,7 @@ for (const pg of [m2, m3]) {
 let n = 0;
 for (let i = 0; i < 40 && n < 3; i++) { await wait(250); n = await host.evaluate(() => W.players.length); }
 check(n === 3, '三人都在小屋');
-{ await wait(500); const g = await Promise.all(all.map(pg => pg.evaluate(() => [1, 3, 5].map(x => (gradeLines(x).join().match(/\+(\d+)%/) || [])[1]).join()))); check(g.every(x => x === '12,46,57'), '小屋寫的怪強幾成照三個人：' + g.join('｜')); }
+{ await wait(500); const g = await Promise.all(all.map(pg => pg.evaluate(() => [1, 3, 5].map(x => (gradeLines(x).join().match(/\+(\d+)%/) || [])[1]).join()))); check(g.every(x => x === '25,46,58'), '小屋寫的怪強幾成照三個人：' + g.join('｜')); }
 await depart(host); await wait(1500); await pickFirst(host); await wait(300); for (const pg of [m2, m3]) await pickFirst(pg);
 const st = await Promise.all(all.map(pg => pg.evaluate(() => ({ screen: App.screen, n: W.players.length, room: myRoom().kind, slot: Net.mySlot }))));
 check(st.every(s => s.screen === 'fight' && s.n === 3 && s.room === 'start'), '三邊都在起點：' + JSON.stringify(st));

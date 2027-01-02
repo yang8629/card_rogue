@@ -77,14 +77,14 @@ const CFG = {
     rmb: { part: 0.4, r: 60, at: 0.15, cd: 0.5, wide: 0.6 }, duo: { pct: 0.6, tri: 0.8, at: 0.15, r: 50, part: 0.4, feel: 0.7, t: 0.12, rush: 120, stop: 60, hop: 70, carry: 180, pullR: 150, pull: 70, est: 0.1 },
     time: { R: { hitAt: 0.14, cancel: 0.3, dur: 0.4, hitStop: 0.08 }, B: { hitAt: 0, cancel: 0.2, dur: 0.2, hitStop: 0.05 }, Y: { hitAt: 0.12, cancel: 0.28, dur: 0.38, hitStop: 0.05 } } },
   // 場外成長（meta.js）：cost 變強一級幾魂；up 每種最多幾級、每級加多少；xp 角色 2、3…10 級累計要幾經驗、maxLv 最高幾級；at 第幾級給什麼（relic 開局帶一個遺物、dash／trait／fin 新打法 alt.js、ultUp 大招變強、look／look2 換外觀…）；was 等級表重排之前比較早給的：那時候已經練到的人照舊有；
-  //   soul 打完一間拿多少魂（王照第幾層；in 走進王房就給，輸了也有）、soulGrade 每一級數多幾成；grades 最高第幾級數；grade 各級數的數字：phase2 蟲母巨蟲剩幾成血進第二段、foe 第幾級怪和王的血、打人乘多少（第 0 級 ×1）、heal 回血乘多少、twin 精英兩隻時各幾成血
+  //   soul 打完一間拿多少魂（王照第幾層；in 走進王房就給，輸了也有）、soulGrade 每一級數多幾成；grades 最高第幾級數；grade 各級數的數字：phase2 蟲母巨蟲剩幾成血進第二段、foe 怪和王的血、打人乘多少（照人數各一排，每排是級數 0～5）、heal 回血乘多少、twin 精英兩隻時各幾成血
   // 專屬大招（ult.js）：stop 打中的那一下停幾秒（單人整個世界、多人只有畫面和放的人）、back 多人的怪幾秒補回真的位置；train 訓練場放完幾秒再滿
   ULT: { stop: 0.12, back: 0.1, train: 3 },
   // 地窖（cellar.js）：cost 直接掀開幾魂；dodge 躲開一下之後幾秒內不再算；low 剩幾成血算「快死了」；遺物 egg（打死 n 隻孵一隻、蛋 born 秒、活 life 秒、每 every 秒咬一次、每秒基本牌 mul、最多 max 隻、走多快、站多近）、fang（n 根、隔多遠、隔幾秒、半徑）、crown 回幾成血、bell 無敵幾秒；
   //   強化 exec 剩幾成血以下、drainMax 一間最多回多少、trip（幾秒、精英和王打幾折）；room 每層多一間新房間的機會；賭桌 bet 押多少（金幣、幾成血）、mix 換幾次位置；late 猜中、燒完牌幾秒後三選一才跳出來（先演完）
   CELLAR: { cost: 150, dodge: 0.4, low: 0.2, egg: { n: 8, born: 0.55, life: 12, every: 1, mul: 0.5, max: 2, sp: 240, near: 34 }, fang: { n: 3, step: 40, gap: 0.06, r: 22 }, crown: 0.03, bell: 2, exec: 0.4, drainMax: 10, trip: { t: 2, big: 0.5 }, room: 0.5, bet: { gold: 30, blood: 0.2 }, mix: 5, late: 1.2 },
   META: { cost: 100, up: { hp: { max: 3, per: 0.1 }, dmg: { max: 3, per: 0.08 }, pot: { max: 1 } }, xp: [25, 65, 120, 190, 275, 370, 480, 600, 720], maxLv: 10, at: { start2: 2, dash: 3, pick4: 4, reroll: 4, ult: 5, boost: 6, up: 6, trait: 7, relic: 8, fin: 9, reroll2: 10, ultUp: 10, look: 5, look2: 10 }, was: { pick4: 2, reroll2: 9 },
-    soul: { fight: 3, elite: 8, boss: [20, 25, 40], in: 5 }, soulGrade: 0.25, grades: 5, grade: { phase2: 0.65, foe: [1, 1.1, 1.25, 1.4, 1.45, 1.5], foeN: [1, 1.1, 1.15, 1.8], heal: 0.5, twin: 0.6 } },
+    soul: { fight: 3, elite: 8, boss: [20, 25, 40], in: 5 }, soulGrade: 0.25, grades: 5, grade: { phase2: 0.65, foe: [[1, 1.1, 1.25, 1.4, 1.45, 1.5], [1, 1.11, 1.275, 1.44, 1.495, 1.55], [1, 1.25, 1.36, 1.46, 1.52, 1.58], [1, 1.32, 1.52, 1.72, 1.81, 1.9]], heal: 0.5, twin: 0.6 } },
   // 角色倍率（chars.js charDmg）：dmg 左鍵牌的傷害、毒的層數、引爆每層的傷害（右鍵其他的傷害看 BOOST.rmbMul）；col 那個顏色的牌再乘多少（傷害、毒）；沒寫的 ×1。血量只寫在 chars.js
   CHAR: { blade: { dmg: 1.2, col: { R: 1.2, B: 1.32 } }, great: { dmg: 0.97, col: { R: 1.2, B: 1.5, Y: 0.9 } }, alch: { dmg: 0.72 }, guard: { dmg: 0.66, col: { R: 1.2, B: 0.7 } }, gunner: { dmg: 1.26, col: { R: 0.7, B: 1.15, Y: 1.35 } }, medic: { dmg: 0.78, col: { R: 1.15, B: 0.82, Y: 1.25 } }, digger: { col: { R: 1.15, B: 1.38, Y: 1.6 } } },
   // 連擊（特性）：chainMax 最多存幾層、chainDmg 用掉時每層加幾點傷害
