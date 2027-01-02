@@ -1989,6 +1989,7 @@ function plate(ctx, x, y, w, h, top = null, c = 12) {
 
 // 腳下的連擊層數：存滿是一排實心的格子（一眼看得出還能存幾層）
 function drawNextCards(ctx, me) {
+  if (hasRelic(me.slot, 'blind')) return;   // 蒙眼布（遺物）：看不到下一招
   const nx = peekCards(me, previewN(me));
   const x0 = me.x + 26;
   let x = x0;
@@ -2476,13 +2477,13 @@ function drawStacks(ctx, me, spots) {
 // 中下：牌堆（第幾招）→ 現在這張（牌組小牌的樣子、框不照形狀換色）→ 右鍵、衝刺、水瓶三顆石板圓鈕，下面按鍵小標
 function drawActionBar(ctx, me, w, h) {
   const cx = w / 2 - (UltMeter.show(me) && !Run.train ? 45 : 0) - (PowerFx.show(me) ? 41 : 0), kh = 124, y = h - safeY() - 146, ky = y + kh + 13;
-  const nx = peekCards(me, 1)[0], top = (me.pile || [])[0];
+  const blind = hasRelic(me.slot, 'blind'), nx = blind ? null : peekCards(me, 1)[0], top = (me.pile || [])[0];
   const px = cx - 170, py = y + 24, fade = (k, x0, x1, y0 = y) => { ctx.restore(); ctx.save(); ctx.globalAlpha *= FoeFade.a(k, [x0, y0, x1, ky + 12]); };   // 這一塊底下有怪就淡
   ctx.save(); fade('deck', px, px + 64);
   for (let i = 2; i >= 0; i--) plate(ctx, px + i * 3, py - i * 3, 58, 86, null, 7);   // 牌背疊起來
   ctx.strokeStyle = '#4a3e32'; ctx.lineWidth = 1; chamferRect(ctx, px + 8, py + 8, 42, 70, 5); ctx.stroke();
   const N = top ? top.n : deckOf(me.slot).length, at = top ? top.i + 1 : 0;   // 這一輪的第幾招（照自己排的順序）
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '900 22px ' + GAME_FONT; ctx.fillStyle = '#f3e6cc'; ctx.fillText(at ? `${at}/${N}` : '—', px + 29, py + 36);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '900 22px ' + GAME_FONT; ctx.fillStyle = '#f3e6cc'; ctx.fillText(blind ? '？' : at ? `${at}/${N}` : '—', px + 29, py + 36);
   ctx.font = '700 12px ' + GAME_FONT; ctx.fillStyle = '#9e9287'; ctx.fillText(me.lcd > 0 && me.lcdWhy === 'lap' ? '從頭來' : '第幾招', px + 29, py + 62);
   const kx = cx - 98, kw = 116; fade('card', kx, kx + kw);
   plate(ctx, kx, y, kw, kh, null, 9);
@@ -2498,6 +2499,7 @@ function drawActionBar(ctx, me, w, h) {
     ctx.fillText(cardName(c) + (nx.big ? '！' : ''), kx + kw / 2, ay + ah + 13);
     if (me.guardNext) { ctx.font = '900 13px ' + GAME_FONT; ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.strokeText('＋格擋', kx + kw / 2, y - 10); ctx.fillStyle = TRAITS.parry.col; ctx.fillText('＋格擋', kx + kw / 2, y - 10); }   // 反擊架式
   }
+  if (blind) { ctx.textAlign = 'center'; ctx.font = `900 44px ${SERIF_FONT}`; ctx.fillStyle = '#9e9287'; ctx.fillText('？', kx + kw / 2, y + kh / 2); }   // 蒙眼布（遺物）
   if (me.lcd > 0) drawWait(ctx, me, kx, y, kw, kh);   // 要等：蓋暗（notice_fx.js）
   keyCap(ctx, kx + kw / 2, ky, '左鍵');
   if (me.rollT > 0 && nx && nx.card && cardDef(nx.card).shot) { ctx.textAlign = 'center'; ctx.font = '900 13px ' + GAME_FONT; ctx.fillStyle = UP_COL; ctx.fillText(`滾完的箭：變粗、推開 ${me.rollT.toFixed(1)}`, kx + kw / 2, y - 12); }
@@ -2522,7 +2524,7 @@ function drawActionBar(ctx, me, w, h) {
     ab(cx + 70, rc.scoop ? (rc.boss ? '撬' : '拋出') : rc.x != null ? '衝回去' : '再滾', '右鍵', 0, 1, 1);
     ctx.strokeStyle = '#ffd84d'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cx + 70, by, r + 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(rc.t / (rc.x != null ? rd.back : rd.again), 0, 1)); ctx.stroke();
   } else ab(cx + 70, rd.name, '右鍵', me.cd, rd.cd, 1);
-  fade('dash', cx + 124, cx + 196); ab(cx + 160, '衝刺', 'Space', me.dashCd, CFG.PLAYER.dash.cd);
+  fade('dash', cx + 124, cx + 196); ab(cx + 160, '衝刺', 'Space', me.dashCd, dashCdOf(me.slot));
   ctx.restore(); ctx.save();
   if (hasRelic(me.slot, 'seal')) FinUI.seals(ctx, me, cx + 70, by - r - 8);
   drawStacks(ctx, me, { card: { x: kx + kw / 2, y }, rmb: { x: cx + 70, y: by - 38 } });
@@ -2531,7 +2533,7 @@ function drawActionBar(ctx, me, w, h) {
   // 紅水瓶：跟右鍵、衝刺同一種石板圓鈕；右下角骨白小數字牌是剩幾瓶；用完瓶子變空、整顆壓暗
   const pn = (Run.potions && Run.potions[me.slot]) || 0, qx = cx + 250; fade('pot', qx - 36, qx + 36);
   disc(qx); drawFlask(ctx, qx, by, 2, pn > 0);
-  if (!pn) { ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.beginPath(); ctx.arc(qx, by, r, 0, 7); ctx.fill(); }
+  if (!pn || hasRelic(me.slot, 'cup')) { ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.beginPath(); ctx.arc(qx, by, r, 0, 7); ctx.fill(); }
   ctx.fillStyle = INK; ctx.fillRect(qx + r - 24, by + r - 20, 20, 16); ctx.fillStyle = '#f3e6cc'; ctx.fillRect(qx + r - 22, by + r - 18, 16, 12);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '900 12px ' + GAME_FONT; ctx.fillStyle = INK; ctx.fillText(pn, qx + r - 14, by + r - 11);
   if (!pn) { ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(qx + r - 24, by + r - 20, 20, 16); }   // 用完：數字牌也壓暗（不然是整顆最亮的）

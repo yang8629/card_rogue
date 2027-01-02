@@ -40,7 +40,7 @@ function teamMeta(roster) {
 // 級數：最高選到隊裡任何人開過的
 const teamGrade = (roster, meta) => int(roster[0] && roster[0].grade, 0, Math.max(0, ...Object.values(meta).map(m => m.top)));
 const metaOf = slot => (Run.meta && Run.meta[slot]) || cleanMeta();
-const dmgUp = slot => { const m = Run.meta && Run.meta[slot]; return m && m.dmg ? 1 + META.up.dmg.per * m.dmg : 1; };   // 打人的傷害乘多少
+const dmgUp = slot => { const m = Run.meta && Run.meta[slot]; return (m && m.dmg ? 1 + META.up.dmg.per * m.dmg : 1) * relicMul(slot, 'dmg'); };   // 打人的傷害乘多少（變強、獻祭刀）
 const baseHp = p => { const m = metaOf(p.slot); return m.hp ? Math.round(charHp(p.char) * (1 + META.up.hp.per * m.hp)) : charHp(p.char); };   // 角色原本的血＋變強（不含遺物）
 const potMax = slot => CFG.RUN.potion.max + metaOf(slot).pot;
 // 級數：n 級以上才有的
@@ -59,9 +59,9 @@ function metaStart(slot) {
 const REROLL = {
   card(slot, o) { const was = new Set(o.list.map(c => c.id)), N = Array.from({ length: 8 }, () => (o.first ? firstCards(slot, o.list.length > 3) : cardChoices(slot, o.list.length, true))), same = L => L.filter(c => was.has(c.id)).length; return N.reduce((a, b) => (same(b) < same(a) ? b : a)); },
   boost: (slot, o) => boostChoices(slot, o.list.filter(c => !BOOSTS[c.id].lock).length, o.list.map(c => c.id)),
-  relic(slot, o) { const L = relicChoices(slot, o.boss), N = [...L.filter(id => !o.list.includes(id)), ...L.filter(id => o.list.includes(id))]; return oneKing(N).slice(0, o.list.length); },
+  relic(slot, o) { const L = relicChoices(slot, o.boss), N = [...L.filter(id => !o.list.includes(id)), ...L.filter(id => o.list.includes(id))]; return kingMix(N, o.list.length); },
 };
-const canReroll = (slot, o) => !!o && !o.altar && !!REROLL[o.k] && metaOf(slot).rr > 0;
+const canReroll = (slot, o) => !!o && !o.altar && !o.dice && !!REROLL[o.k] && metaOf(slot).rr > 0;
 // 打完一間拿多少魂（每人一份，魂和那個角色的經驗都加這麼多）
 const soulsFor = room => { const v = ROOM_KINDS[room.kind].boss ? META.soul.boss[Run.floor] : META.soul[room.kind]; return v ? Math.round(v * (1 + META.soulGrade * (Run.grade || 0))) : 0; };
 const bossSouls = () => { if (!Run.train) { Run.souls += META.soul.in; emitFx({ k: 'souls', v: META.soul.in }); } };   // 走進王房

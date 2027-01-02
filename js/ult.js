@@ -29,7 +29,7 @@ const ultStop = (p, L) => { p.halt = CFG.ULT.stop; emitFx({ k: 'ultstop', s: p.s
 const ultDaze = (p, k) => { const b = W.boss; if (b) bossDaze(b, b.dzMax * k, p.slot, 'u'); };
 function ultApply(p, m) {
   const U = ultOf(p); if (!ultFull(p) || !ultCan(p)) return;
-  const q = posOf(p, m), at = dist(q, p) <= 900 ? q : { x: p.x, y: p.y }, X = Math.max(p.ultX || 0, cardDef(makeUltBase(p)).dmg), rm = p.room, st = W.stats[p.slot];
+  const q = posOf(p, m), at = dist(q, p) <= 900 ? q : { x: p.x, y: p.y }, X = Math.max(p.ultX || 0, cardDef(makeUltBase(p)).dmg * relicMul(p.slot, 'dmg')), rm = p.room, st = W.stats[p.slot];
   p.ult = 0; if (Run.train) p.ultT = U.at + (U.t || U.wall || U.bury || 0) + CFG.ULT.train; else p.ultX = 0; p.dInv = Math.max(p.dInv, U.wall ? U.at : U.lock); if (st) { st.ult = st.ult || { n: 0, dmg: 0 }; st.ult.n++; }
   emitFx({ k: 'ult', s: p.slot, x: Math.round(p.x), y: Math.round(p.y), tx: Math.round(at.x), ty: Math.round(at.y), t: U.at, rm });
   const foes = () => (p.room === rm && !p.gone ? foesOf(p).filter(e => !e.dead && e.hp > 0) : []), end = (c, r) => { lampArea(p, c, r); emitFx({ k: 'ultend', s: p.slot, x: Math.round(c.x), y: Math.round(c.y), r: Math.round(r), rm }); };

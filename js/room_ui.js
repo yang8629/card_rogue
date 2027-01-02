@@ -70,17 +70,17 @@ const fmtSec = v => Math.round(v * 10) / 10 + ' 秒';
 const fmtPct = v => Math.round(v * 100) + '%';
 const fmtInt = v => String(Math.round(v));
 const STAT_ROWS = [
-  { k: 'hp', name: '血量上限', base: p => baseHp(p), val: (p, S) => baseHp(p) + S.hp, fmt: fmtInt },
-  { k: 'def', name: '受到的傷害', base: () => 1, val: (p, S) => haste(S.def), fmt: fmtMul },
+  { k: 'hp', name: '血量上限', base: p => baseHp(p), val: p => maxHpOf(p), fmt: fmtInt },
+  { k: 'def', name: '受到的傷害', base: () => 1, val: p => hurtOf(p.slot), fmt: fmtMul },
   { k: 'speed', name: '移動速度', base: () => 1, val: (p, S) => 1 + S.speed, fmt: fmtPct },
-  { k: 'dash', name: '衝刺冷卻', base: () => CFG.PLAYER.dash.cd, val: (p, S) => CFG.PLAYER.dash.cd * haste(S.dash), fmt: fmtSec },
+  { k: 'dash', name: '衝刺冷卻', base: () => CFG.PLAYER.dash.cd, val: p => dashCdOf(p.slot), fmt: fmtSec },
   { k: 'rmb', name: '右鍵冷卻', base: p => rmbCd(p), val: p => rmbCd(p), fmt: fmtSec },
 ];
 function statsPanelHTML(me) {
   const p = playerBySlot(me); if (!p) return '';
   const S = relicStats(me);
   const rows = STAT_ROWS.map(R => { const b = R.base(p), v = R.val(p, S), up = R.fmt(v) !== R.fmt(b);
-    return `<div class="st-r${up ? ' up' : ''}" data-info="${esc(infoHTML(R.name, '', `<li>基本 ${R.fmt(b)}${up ? `，遺物加過 ＝ ${R.fmt(v)}` : ''}</li>`))}"><span>${R.name}</span><em>${R.fmt(v)}</em></div>`; }).join('');
+    return `<div class="st-r${up ? ' up' : ''}" data-info="${esc(infoHTML(R.name, '', `<li>基本 ${R.fmt(b)}${up ? `，遺物改過 ＝ ${R.fmt(v)}` : ''}</li>`))}"><span>${R.name}</span><em>${R.fmt(v)}</em></div>`; }).join('');
   return `<div class="st-panel"><div class="st-head"><canvas data-portrait="${p.char}" data-bust="1"></canvas><div><b>${CHARS[p.char].name}</b><small>Lv ${Run.lv + 1}</small></div></div>
     <div class="st-g">${rows}</div></div>`;
 }
@@ -247,14 +247,14 @@ const RoomUI = {
     if (o.first) return FinUI.firstStage(o, key);   // 開局那一次：紅藍黃選一張
     if (o.k === 'boost') {   // 招式牌＋強化牌：強化三選一（拿了進備用區）
       const items = o.list.map((c, i) => `<div class="pick" data-pick="0,${i}">${boostTile(c, '')}${FinUI.offerTag(c)}${key(i)}</div>`).join('');
-      return ['選一張強化', more.trim() || '拿了先放備用區', '', `<div class="picks${o.list.length > 3 ? ' fit' : ''}">${items}</div>${MetaUI.foot(o, 1)}`];
+      return [o.dice ? '骰子給你的強化' : '選一張強化', more.trim() || (o.dice ? '全部都拿，先放備用區' : '拿了先放備用區'), '', `<div class="picks${o.list.length > 3 ? ' fit' : ''}">${items}</div>${MetaUI.foot(o, 1)}`];
     }
     const items = o.list.map((c, i) => c.up
       ? `<div class="pick" data-pick="0,${i}">${upTile(c.up, playerBySlot(me), '')}<span class="key">${i + 1}</span></div>`
       : o.k === 'card'
       ? `<div class="pick">${cardHTML(c, 'l', `data-pick="0,${i}"`, AltarUI.tag(o.bo && o.bo[i]), '', { where: '選牌', ch: Run.chars[Net.mySlot] })}${FinUI.offerTag(c)}<span class="key">${i + 1}</span></div>`
-      : `<div class="pick"><div class="relic big" style="--rc:${RELICS[c].col}" data-pick="0,${i}" data-relic="${c}"><img class="r-art" src="${relicArtURL(c)}" alt=""><b>${RELICS[c].name}</b><span>${esc(RELICS[c].lock ? RELICS[c].text() : shortLine(RELICS[c].text()))}${RELICS[c].cost ? `<span class="cost"><b>代價</b>：${esc(RELICS[c].cost())}</span>` : ''}</span></div><span class="key">${i + 1}</span></div>`).join('');
-    return [o.k === 'up' ? '選一個右鍵升級' : o.k === 'card' ? '選一張招式' : '選一個遺物', more.trim() || (o.altar ? '強化已經插好了' : o.k === 'card' ? '拿了先放備用區' : ''), '',
+      : `<div class="pick"><div class="relic big" style="--rc:${RELICS[c].col}" data-pick="0,${i}" data-relic="${c}"><img class="r-art" src="${relicArtURL(c)}" alt=""><b>${RELICS[c].name}</b><span>${esc(RELICS[c].lock || RELICS[c].king ? RELICS[c].text() : shortLine(RELICS[c].text()))}${RELICS[c].cost ? `<span class="cost"><b>代價</b>：${esc(RELICS[c].cost())}</span>` : ''}</span></div><span class="key">${i + 1}</span></div>`).join('');
+    return [o.k === 'up' ? '選一個右鍵升級' : o.k === 'card' ? (o.dice ? '骰子給你的招式' : '選一張招式') : '選一個遺物', more.trim() || (o.altar ? '強化已經插好了' : o.k === 'card' ? (o.dice ? '全部都拿，先放備用區' : '拿了先放備用區') : ''), '',
       `<div class="picks${o.altar ? ' alt-p' : ''}${o.list.length > 3 ? (o.k === 'card' ? ' four' : ' fit') : ''}">${items}</div>${o.altar ? '' : MetaUI.foot(o, 1)}`];
   },
   shopStage(me, room, gold) {
@@ -265,7 +265,7 @@ const RoomUI = {
     const ware = (it, w) => {
       if (!it) return `<div class="ware"><div class="good sold">${soldTo(S.who && S.who[w])}</div><div class="price gone">◆ 0</div></div>`;
       const pot = it.k === 'potion', col = pot ? POTION_COL : RELICS[it.id].col, no = !canBuy(me, it);
-      const why = gold < it.cost ? '' : pot && no ? '帶滿了' : no ? '已經有了' : '';
+      const why = gold < it.cost ? '' : pot && no ? (hasRelic(me, 'cup') ? '不能喝' : '帶滿了') : no ? '已經有了' : '';
       const name = pot ? '紅水瓶' : RELICS[it.id].name, text = pot ? `Q 喝，回 ${Math.round(CFG.RUN.potion.heal * 100)}% 血` : RELICS[it.id].text();
       return `<div class="ware"><div class="good${no ? ' dis' : ''}" style="--rc:${col}" data-ware="${w}" data-info="${esc(infoHTML(name, pot ? '水瓶' : '遺物', `<li>${esc(text)}</li>`))}"><img class="r-art" src="${relicArtURL(pot ? '_potion' : it.id)}" alt=""><div><b>${name}</b><span>${esc(shortLine(text))}</span></div></div><div class="price${no ? ' no' : ''}">${why ? `<span class="own">${why}</span>` : '◆ ' + it.cost}</div></div>`;
     };

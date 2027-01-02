@@ -75,7 +75,7 @@ const HUT_ART = {
   // 遺物架：3 排 × 6 格，18 個位置。解鎖的擺實物、沒解鎖的是黑影；帶走的那格空著、亮一圈
   relics(R, S) {
     const W1 = 26, n = HUT.shelf.n, w = n * 13, x0 = -w, y0 = -100; R(-w - 10, -108, 2 * w + 20, 108, LC.beam); R(-w - 10, -108, 2, 108, LC.beamH); R(w + 8, -108, 2, 108, LC.beamL); R(-w - 14, -113, 2 * w + 28, 6, LC.beam); R(-w - 14, -113, 2 * w + 28, 1, LC.beamH); R(-w - 2, -104, 2 * w + 4, 88, '#1a130e'); R(-w - 10, -14, 2 * w + 20, 14, LC.beam); for (const x of [-66, -22, 22, 66]) R(x, -12, 1, 11, LC.beamL); R(-w - 10, -14, 2 * w + 20, 1, LC.beamH);
-    RELIC_IDS.forEach((id, i) => { const x = x0 + (i % n) * W1, y = y0 + Math.floor(i / n) * 29, has = S.relics.has(id), out = S.carry === id;
+    SHELF_IDS.forEach((id, i) => { const x = x0 + (i % n) * W1, y = y0 + Math.floor(i / n) * 29, has = S.relics.has(id), out = S.carry === id;
       R(x + 1, y + 1, W1 - 2, 23, has ? '#2b2018' : '#130e0b');
       if (out) { R(x + 5, y + 20, 16, 2, LC.brH); R(x + 9, y + 18, 8, 2, LC.br); return; }
       pxRows(R, hutRelic(id), x + 6, y + 9, has ? c => (c && c[0] === '#' ? c : RELIC_PAL[c]) : c => (!c || c === '.' ? null : '#2e2620')); });
@@ -165,7 +165,7 @@ const HutArt = {
   // 現在的樣子：房主的（變強、解鎖、打倒的王、難度）＋自己的（用哪個角色、幾級、帶什麼）
   now() {
     const H = Run.hut, L = H.look || {}, up = L.up || {}, me = playerBySlot(Net.mySlot), ch = me ? me.char : Lobby.myChar;
-    return { power: { beat: Save.d.beat, pick: Save.d.power || '' }, crypt: CryptUI.on ? 2 : Save.unseen().length ? 1 : 0, st: hutStage(), fire: up.hp || 0, blade: up.dmg || 0, pot: 2 + (up.pot || 0), grade: H.grade, gmax: H.top, beat: L.beat || [], ch, col: me ? me.color : '#c8b898', lv: Save.lv(ch), carry: (Save.d.pick[ch] || {}).relic || '', relics: new Set(RELIC_IDS.filter(id => !RELICS[id].lock || (L.relics || []).includes(id))) };
+    return { power: { beat: Save.d.beat, pick: Save.d.power || '' }, crypt: CryptUI.on ? 2 : Save.unseen().length ? 1 : 0, st: hutStage(), fire: up.hp || 0, blade: up.dmg || 0, pot: 2 + (up.pot || 0), grade: H.grade, gmax: H.top, beat: L.beat || [], ch, col: me ? me.color : '#c8b898', lv: Save.lv(ch), carry: (Save.d.pick[ch] || {}).relic || '', relics: new Set(SHELF_IDS.filter(id => !RELICS[id].lock || (L.relics || []).includes(id))) };
   },
   P: (X, Y) => { const o = roomOrg(Run.rooms[0]), P = CFG.VIEW.worldPx; return { x: o.x + HUT.o[0] + X / P, y: o.y + HUT.o[1] + Y / (P * CFG.VIEW.tilt) }; },   // 格 → 世界
   put(ctx, spr, X, Y) { const v = this.P(X, Y); ctx.save(); upright(ctx, v.x, v.y); blit(ctx, spr, v.x, v.y); ctx.restore(); },
@@ -194,8 +194,8 @@ const HutArt = {
     const hot = this.back ? Math.round(6 * Math.max(0, Math.sin(Math.PI * clamp((this.back.t - 0.8) / 1.2, 0, 1)))) : 0;   // 魂飄進來：火竄一下
     this.put(ctx, flameSprite(w, h + hot, animF(8, 8), FLAME.warm, 'warm'), hx, -3); for (const X of [-57, 57]) this.put(ctx, flameSprite(4, 12, animF(8, 8, X), FLAME.warm, 'warm'), X, -62);
     const cell = (i, c) => { const v = this.P(rx - HUT.shelf.n * 13 + (i % HUT.shelf.n) * 26, 0), y = v.y - (100 - Math.floor(i / HUT.shelf.n) * 29) / (P * CFG.VIEW.tilt), p = 2 / P; ctx.save(); upright(ctx, v.x, y); ctx.fillStyle = c; ctx.fillRect(v.x, y, 26 / P, p); ctx.fillRect(v.x, y + 23 / P, 26 / P, p); ctx.fillRect(v.x, y, p, 25 / P); ctx.fillRect(v.x + 24 / P, y, p, 25 / P); ctx.restore(); };
-    if (this.back && this.back.t < 4 && this.back.t * 4 % 2 < 1.3) for (const id of this.back.relics) cell(RELIC_IDS.indexOf(id), '#ff8a3d');   // 這局新解鎖的
-    if (near && near.k === 'relic') cell(RELIC_IDS.indexOf(near.id), '#ffd84d');
+    if (this.back && this.back.t < 4 && this.back.t * 4 % 2 < 1.3) for (const id of this.back.relics) cell(SHELF_IDS.indexOf(id), '#ff8a3d');   // 這局新解鎖的
+    if (near && near.k === 'relic') cell(SHELF_IDS.indexOf(near.id), '#ffd84d');
     if (near && near.k === 'power') { const v = this.P(...HUT_POWER.find(q => q[0] === near.id).slice(1)), p = 2 / P; ctx.save(); upright(ctx, v.x, v.y); ctx.fillStyle = '#ffd84d'; const x = v.x - 18 / P, y = v.y - 38 / P, w = 36 / P, h = 38 / P; ctx.fillRect(x, y, w, p); ctx.fillRect(x, y + h - p, w, p); ctx.fillRect(x, y, p, h); ctx.fillRect(x + w - p, y, p, h); ctx.restore(); }
     this.glow(ctx, S); ctx.restore();
   },

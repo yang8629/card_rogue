@@ -32,7 +32,7 @@ const hutDecor = () => { const st = hutStage(); return HUT.decor.filter(d => (d.
 // 擋路的圓（世界座標，跟障礙物同一種）；遺物架前面留一步：站在最下面那排，頭才不會蓋到格子
 const hutSolid = () => [{ k: 'shelf', x: HUT.o[0] + HUT.shelf.cx / CFG.VIEW.worldPx, y: 263 }, ...HUT.things, ...hutDecor()].filter(t => HUT.solid[t.k]).flatMap((t, i) => { const [w, r] = HUT.solid[t.k], n = Math.max(1, Math.ceil((w - r) / r) + 1), q = inRoom(Run.rooms[0], t.x, t.y - r * 0.7); return Array.from({ length: n }, (_, k) => [q.x + (n > 1 ? -(w - r) + 2 * (w - r) * k / (n - 1) : 0), q.y, r, i]); });
 const HUT_ROOM = () => ({ id: 0, gx: 0, gy: 0, kind: 'hut', shape: 'hut', fx: 0, fy: 0, seed: 7, depth: 0, doors: {}, used: {}, cleared: 1, seen: 1, known: 1 });
-const hutThings = () => [...HUT.things, ...HUT_POWER.map(([id, X, Y]) => ({ k: 'power', id, x: HUT.o[0] + X / CFG.VIEW.worldPx, y: Y < -50 ? 300 : 258, r: 46 })), ...RELIC_IDS.map((id, i) => ({ k: 'relic', id, x: HUT.shelf.x(i), y: HUT.shelf.y(i), r: HUT.shelf.r }))];
+const hutThings = () => [...HUT.things, ...HUT_POWER.map(([id, X, Y]) => ({ k: 'power', id, x: HUT.o[0] + X / CFG.VIEW.worldPx, y: Y < -50 ? 300 : 258, r: 46 })), ...SHELF_IDS.map((id, i) => ({ k: 'relic', id, x: HUT.shelf.x(i), y: HUT.shelf.y(i), r: HUT.shelf.r }))];
 // 站在哪樣東西旁邊：最近的那個；沒有 null
 function hutNear(p) {
   if (!Run.hut || !p) return null; let best = null, bd = 1e9;

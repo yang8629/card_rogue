@@ -78,7 +78,7 @@ const byLen = (v, n) => (Array.isArray(v) ? v[clamp(n - CFG.FINISH.min, 0, v.len
 // 收尾自己的效果（時間點跟 CARD_FX 一樣）
 const FIN_FX = {
   fspread: { host(ev) { const e = ev.got.filter(x => !x.dead && x.hp > 0).sort((a, b) => dist(a, ev.at) - dist(b, ev.at))[0], P = RELEASE.poison; if (e && P.has(e)) P.go(e, 0, ev.p.slot); } },
-  farm: { bonus(ev) { const p = ev.p, n = Math.round(Math.min(p.armor, ev.def.armOut)); if (!(n > 0)) return; p.armor -= n; ev.bonus += n * dmgUp(p.slot); emitFx({ k: 'finarm', s: p.slot, n, x: Math.round(p.x), y: Math.round(p.y) }); } },
+  farm: { bonus(ev) { const p = ev.p, n = Math.round(Math.min(p.armor, ev.def.armOut)); if (!(n > 0)) return; p.armor -= n; ev.bonus += n * dmgUp(p.slot) * (ev.def.cand || 1); emitFx({ k: 'finarm', s: p.slot, n, x: Math.round(p.x), y: Math.round(p.y) }); } },
   // 瓶子炸開打中的怪往圓心拉 vortD（跟強化「吸引」同一套 pullStep）；王、被抓著的、鑽在地下的不動
   fvort: { host(ev) { const K = CFG.FINISH.kit; for (const e of ev.got) if (!e.dead && e.hp > 0 && !isBoss(e) && !e.held && !(e.buried > 0)) { const d = dist(e, ev.at), u = d > 0 ? Math.min(1, K.vortD / d) : 0; e.pull = { x: lerp(e.x, ev.at.x, u), y: lerp(e.y, ev.at.y, u), t: K.vortT }; } } },
   // 驅魔神官的收尾最多掉 orbFin 顆（一般的牌一刀最多 orbMax 顆）
@@ -169,6 +169,17 @@ function finDef(slot, ch, u, S, n, J, J2, kind, half) {
   d.dz = byLen(CFG.DAZE.fin, N);   // 照自己這串幾招（雙色不加前一串的）
   return boostDef(d, boostsOf(slot, u, A ? A.us[A.us.length - 1] : null));
 }
+// 雙色燭（遺物）：收尾跟自己上一個放出來的不同色、同色各乘多少（第一個照平常）；祕術師紅只有毒，改乘毒
+const candleK = (was, c) => (!was ? 1 : was === c ? CFG.RELIC.candle.same : CFG.RELIC.candle.diff);
+function candleMul(B, k, ch) {
+  const tox = ((FIN_KIT[ch] || {})[B.fin] || {}).tox; B.cand = k; if (B.full) B.full *= k;
+  for (const x of [B, ...B.parts]) { if (x.dmg) x.dmg = Math.round(x.dmg * k); if (tox && x.poison) x.poison = Math.round(x.poison * k); }
+}
+// 房主：收尾放出來的那一刻定下這一次乘多少（同一次的再一次、厚葬第二次、影子都一樣）；p.candC 上一個的顏色，換房間照記
+function candleNote(p, key, d) {
+  const x = FIN_PART.test(key) && /@(\d+)/.exec(key); if (!x || d.alt || !hasRelic(p.slot, 'candle')) return;
+  const H = finNote(p, x[1]); if (H.cand) return; H.cand = candleK(p.candC, d.fin); p.candC = d.fin;
+}
 // 只打了一段也能收：急收的、頭尾相連第一輪的排頭
 const partOk = (s, n) => n >= finMin(s.run.R) && n <= s.n && (s.run.R.includes('q') || (s.last && s.run.head > 0));
 function finMoveDef(p, key) {
@@ -176,6 +187,7 @@ function finMoveDef(p, key) {
   const H = p.finH, was = (id, now) => (id != null && +id < +now && (!H || (H[id] && H[id].on)) ? (p.finS && p.finS[id]) || {} : null);   // 房主：前面的收尾真的放過才算（finH）
   const J = j && was(j[2], m[2]), B = finDef(p.slot, cardOwner(p), +m[1], p.finS && p.finS[m[2]], +m[4] || 0, J, J && was(j[3], j[2]), +c[1] || 0, !!c[2]);
   if (!B || (m[4] != null && !hasFx(B, 'hold'))) return null;
+  const C = H && H[m[2]] && H[m[2]].cand; if (C && C !== 1) candleMul(B, C, cardOwner(p));
   if (m[6] != null && !(hasFx(B, 'volley') && +m[6] >= 1 && +m[6] <= CFG.CARD.nockMax)) return null;
   if (m[5] && hasFx(B, 'stance')) B.dmg = Math.round(B.dmg * CFG.FINISH.kit.parryMul);   // 架勢擋到（代號有 %）：掃得更痛
   const d = m[6] != null ? volleyDef(B, +m[6]) : B;

@@ -407,6 +407,12 @@ const RELIC_TESTS = {
   seal(G, S) { return playLog(G, S, 'zap upper', 70); },
   thick(G, S) { return playLog(G, S, 'zap upper storm flurry toss whirl', 420); },
   light(G, S) { return playLog(G, S, 'slash slash slash slash', 150); },
+  blind(G, S) { return G.moveDef(S.p, 'c' + S.Run.decks[1][0].u).cancel.toFixed(3); },
+  cup(G, S) { S.p.hp = 50; G.vm('hitEnemy')(foe(G, 700, 500, 'mite', { hp: 1 }), 50, 1); G.worldUpdate(DT); return Math.round(S.p.hp); },
+  stone(G, S) { S.p.inv = 0; S.p.hp = 100; G.vm('hurtPlayer')(S.p, 30); return Math.round(S.p.hp); },
+  offer(G, S) { const e = foe(G, 700, 500); G.vm('hitEnemy')(e, 40, 1); return Math.round(dmgOf(e)); },
+  candle(G, S) { return G.vm('hasRelic')(1, 'candle') ? G.vm('candleK')('R', 'B') : 1; },
+  dice(G, S) { G.vm('addBoostOffer')(1); return G.Run.offers[1].pop().list.length; },
   recall(G, S) { const { p, Run } = S; Run.decks[1] = ['slash', 'heavy', 'thrust'].map(id => G.makeCard(id)); p.pile = []; G.vm('drawCard')(p); G.vm('startRmb')(p, 0, 0); return G.vm('peekCards')(p, 1)[0].card.id; },
 };
 {
@@ -417,6 +423,39 @@ const RELIC_TESTS = {
     RELIC_TESTS.on = true; const S1 = arena(); S1.G.vm('gainRelic')(1, id); const withIt = RELIC_TESTS[id](S1.G, S1);
     ok(`遺物「${G.RELICS[id].name}」有／沒有不一樣`, JSON.stringify(without) !== JSON.stringify(withIt), `沒有 ${without}　有 ${withIt}`);
   }
+}
+
+// 有代價的第二批：好處、代價各一條；多人只影響拿的人（1 號拿、2 號沒拿）
+{
+  const K = loadGame().CFG.RELIC, duo = (id, ch = ['blade', 'blade'], pre) => { const S = arena(ch, pre); S.q = S.W.players[1]; if (id) S.G.vm('gainRelic')(1, id); return S; }, near = (a, b, t = 0.02) => Math.abs(a - b) <= t;
+  { const S = duo('blind'), { G, p, q } = S, c = (x, id) => { S.Run.rows[x.slot].left = [G.makeCard(id)]; G.vm('syncDeck')(x.slot); return G.moveDef(x, 'c' + S.Run.decks[x.slot][0].u); }, a = c(p, 'flurry'), b = c(q, 'flurry'), T = ['dur', 'hitAt', 'cancel'];
+    S.Run.rows[1].left = ['zap', 'upper'].map(G.makeCard); G.vm('syncDeck')(1); p.finS = { 1: { sum: 100 } }; q.finS = p.finS; S.Run.rows[2].left = S.Run.rows[1].left.slice(); G.vm('syncDeck')(2); const k = `f${S.Run.decks[1][1].u}@1`, f = G.moveDef(p, k), g = G.moveDef(q, k), r = G.moveDef(p, 'rmb'), s = G.moveDef(q, 'rmb');
+    ok('蒙眼布：左鍵每招的時間 ÷1.25（多段的也是）、傷害不變，隊友照舊', T.every(x => near(a[x] * K.blind, b[x], 1e-6)) && a.dmg === b.dmg && a.parts.every((x, i) => near(x.at * K.blind, b.parts[i].at, 1e-6)) && a.parts.length > 0, `${a.cancel} ${b.cancel}`);
+    ok('蒙眼布：收尾、右鍵的時間不變', f.cancel === g.cancel && f.dur === g.dur && r.cd === s.cd && r.dur === s.dur);
+    const src = require('fs').readFileSync(__dirname + '/../js/render.js', 'utf8'); ok('蒙眼布（代價）：下一招的小圖和左下角都不畫', /function drawNextCards\(ctx, me\) \{\n  if \(hasRelic\(me\.slot, 'blind'\)\) return;/.test(src) && /nx = blind \? null/.test(src)); }
+  { const S = duo('cup'), { G, p, q } = S, kill = (slot, more) => { const e = foe(G, 700, 500, 'mite', { hp: 1, maxhp: 40 }); Object.assign(e, more); if (slot) G.vm('hitEnemy')(e, 50, slot); G.worldUpdate(DT); }, hp = () => [p, q].map(x => Math.round(x.hp)).join();
+    p.hp = q.hp = 50; kill(1); const a = hp(); kill(2); const b = hp(); const e = foe(G, 700, 500, 'mite', { hp: 2 }); G.vm('hitEnemy')(e, 0, 1, { poison: 9 }); for (let i = 0; i < 90 && !e.dead; i++) G.worldUpdate(DT); const c = hp();
+    ok('嗜血杯：自己打死一隻回 2 血（毒死的也算），隊友打死的不算、隊友不回', a === '52,50' && b === '52,50' && c === '54,50', [a, b, c].join(' '));
+    S.Run.potions[1] = S.Run.potions[2] = 1; for (const x of [p, q]) G.applyAct(x, { k: 'potion' }); S.Run.gold[1] = S.Run.gold[2] = 999; const buy = s => G.vm('canBuy')(s, { k: 'potion', cost: 1 });
+    ok('嗜血杯（代價）：紅水瓶不能喝（瓶子留著）、商店買不了，隊友照喝照買', Math.round(p.hp) === 54 && q.hp > 60 && S.Run.potions[1] === 1 && S.Run.potions[2] === 0 && !buy(1) && buy(2), hp()); }
+  { const S = duo('stone'), { G, p, q } = S, cd = x => { x.dashCd = 0; x.act = null; G.stepPlayer(x, { mx: 1, my: 0, dash: true, aim: 0, ax: 900, ay: 500 }, DT); return x.dashCd; };
+    const hurt = x => { x.inv = x.dInv = 0; x.hp = 100; G.vm('hurtPlayer')(x, 30); return 100 - x.hp; }, a = hurt(p), b = hurt(q);
+    ok('石衣：受傷 ×0.7，隊友照舊', near(a / b, K.stone.hurt), `${a} ${b}`); const c = cd(p), d = cd(q), D = G.CFG.PLAYER.dash.cd;
+    ok('石衣（代價）：衝刺冷卻 3 → 5 秒，隊友照舊', near(c, 5, 0.05) && near(d, D, 0.05), `${c} ${d}`);
+    G.vm('gainRelic')(1, 'gale'); G.vm('gainRelic')(1, 'bonemail'); ok('石衣跟疾風、骨甲相乘', near(G.vm('dashCdOf')(1), 5 / 1.25) && near(G.vm('hurtOf')(1), K.stone.hurt / 1.2)); }
+  { const S = duo('offer'), { G, p, q } = S, hit = (slot, v, m) => { const e = foe(G, 700, 500); G.vm('hitEnemy')(e, v, slot, m); return dmgOf(e); }, tick = slot => { const e = foe(G, 700, 900); G.vm('hitEnemy')(e, 0, slot, { poison: 9 }); const h = e.hp; for (let i = 0; i < 70; i++) G.worldUpdate(DT); return h - e.hp; };
+    ok('獻祭刀：打人、毒都 ×1.25，收尾照打出來的算（不乘兩次），隊友照舊', near(hit(1, 40) / hit(2, 40), K.offer.dmg) && near(tick(1) / tick(2), K.offer.dmg) && hit(1, 40, { fin: 'R' }) === 40);
+    const h0 = q.maxhp; p.hp = p.maxhp; G.vm('syncMaxHp')(p); G.vm('syncMaxHp')(q); const full = [p.hp, p.maxhp].join(); p.hp = 20; G.vm('syncMaxHp')(p); ok('獻祭刀（代價）：血量上限 ×0.7，超過的血降到上限、沒超過的不動，隊友照舊', p.maxhp === Math.round(h0 * K.offer.hp) && full === `${p.maxhp},${p.maxhp}` && p.hp === 20 && q.maxhp === h0, `${full} ${h0}`); }
+  // 雙色燭：三次收尾 紅 → 藍 → 藍，照有沒有帶比
+  { const run = (rel, ch, seq, id2) => { const S = duo(rel ? 'candle' : null, [ch, ch]), { G, p } = S, out = []; seq.forEach((ids, i) => { S.Run.rows[1].left = ids.split(' ').map(G.makeCard); G.vm('syncDeck')(1); const key = `f${S.Run.decks[1][1].u}@${i + 1}`; (p.finS = p.finS || {})[i + 1] = { sum: 100, pois: 10, arm: 0 }; G.applyAct(p, { k: 'play', key }); const d = G.moveDef(p, key); out.push(d.fin === 'R' && ch === 'alch' ? d.poison : d.dmg); if (i === 1) { G.applyAct(p, { k: 'play', key }); p.finH2 = G.moveDef(p, key).dmg; } }); return { out, again: p.finH2, S }; };
+    const C = loadGame().vm('CARD_COL'), G0 = loadGame(), two = (ch, c) => G0.CHARS[ch].pool.filter(id => C[id] === c).slice(0, 2).join(' '), q3 = ch => [two(ch, 'R'), two(ch, 'B'), two(ch, 'B')], a = run(1, 'blade', q3('blade')), b = run(0, 'blade', q3('blade')), R = a.out.map((v, i) => v / b.out[i]);
+    ok('雙色燭：第一個照平常、跟上一次不同色 ×1.4（同一次的再算一遍不變）', near(R[0], 1) && near(R[1], K.candle.diff) && a.again === a.out[1], R.join()); ok('雙色燭（代價）：同色 ×0.6', near(R[2], K.candle.same), R.join());
+    const c = run(1, 'alch', [two('alch', 'B'), two('alch', 'R')]), d = run(0, 'alch', [two('alch', 'B'), two('alch', 'R')]); ok('雙色燭：祕術師紅（只有毒）改乘毒', d.out[1] > 0 && near(c.out[1] / d.out[1], K.candle.diff, 0.06), `${c.out} ${d.out}`);
+    const S = duo('candle'), v = S.q; S.Run.rows[2].left = two('blade', 'R').split(' ').map(S.G.makeCard); S.G.vm('syncDeck')(2); S.G.applyAct(v, { k: 'play', key: `f${S.Run.decks[2][1].u}@1` }); ok('雙色燭：沒拿的隊友不記', !v.candC && !((v.finH || {})[1] || {}).cand); }
+  { const S = duo('dice'), { G, Run } = S, V = G.vm, n = s => Run.rows[s].bag.length; let bad = 0; Run.offers[1] = []; Run.offers[2] = [];
+    for (let i = 0; i < 60; i++) for (const f of ['addCardOffer', 'addBoostOffer']) { Run.offers[1] = []; V(f)(1); const o = Run.offers[1][0], b0 = n(1), ids = o.list.map(c => c.id); if (!o.dice || o.list.length !== K.dice || new Set(ids).size !== K.dice) bad++; Run.meta[1].rr = 1; if (V('canReroll')(1, o) || V('RUN_OPS').pick(1, { n: 0, c: -1 }) || !V('RUN_OPS').pick(1, { n: 0, c: 0 }) || n(1) !== b0 + K.dice || Run.offers[1].length) bad++; }
+    ok('骰子：招式、強化直接給兩個不一樣的，都進備用區', !bad, bad); V('addCardOffer')(2); V('addBoostOffer')(2); ok('骰子（代價）：不能重抽、不能不拿；隊友照舊三選一', !bad && Run.offers[2].every(o => !o.dice && o.list.length === 3));
+    const X = duo(null), Y = X.Run.offers; Y[1] = []; X.G.vm('addFirstOffer')(1); X.G.vm('addBoostOffer')(1); X.G.vm('addRelicOffer')(1, 3, 1); X.G.vm('gainRelic')(1, 'dice'); ok('骰子：拿到時排著的強化也變成直接給；開局那張、遺物照舊自己選', Y[1].map(o => o.dice ? 1 : 0).join() === '0,1,0'); }
 }
 
 // 新遺物的細節：比例、斷不斷、存幾個、誰掉
@@ -463,8 +502,10 @@ const RELIC_TESTS = {
     ok('合葬：隊友的顏色跟自己這串一樣就不帶；沒有遺物的人送也不算', !/帶/.test(log(S => { const m = S.G.vm('finMates'); S.W.players[1].x = 0; S.G.vm('(f => { finMates = f; })')((p, c) => m(p, 'Y')); })) && (() => { const S = arena(['great', 'blade']); mateLog(S); return S.G.vm('duoDef')(S.W.players[1], `d${S.Run.decks[2][1].u}@1-0`)?.dmg || 0; })() === 0); }
   // 誰掉、抽得到誰
   { const S = arena(['blade']), { G, Run } = S, all = X => { for (const s of X.Run.order) X.Run.meta[s].open = X.G.vm('taskIds')('relic'); return X; }, P = (b, s = 1) => G.vm('relicPool')(s, b), king = id => G.RELICS[id].king; all(S); let bad = 0, seen = new Set();
-    for (let i = 0; i < 300; i++) { Run.offers[1] = []; G.vm('addRelicOffer')(1, 3, 1); const L = Run.offers[1][0].list; if (L.filter(king).length > 1 || L.length !== 3) bad++; L.filter(king).forEach(id => seen.add(id)); }
-    ok('有代價的遺物：只有王掉、三選一裡最多一個、三個都抽得到', !bad && seen.size === 3 && !P(0).some(king), `${bad} ${[...seen]}`);
+    for (let i = 0; i < 300; i++) { Run.offers[1] = []; G.vm('addRelicOffer')(1, 3, 1); const L = Run.offers[1][0].list; if (L.filter(king).length !== 2 || L.length !== 3) bad++; L.filter(king).forEach(id => seen.add(id)); }
+    ok('有代價的遺物：只有王掉、三選一固定兩個、每個都抽得到', !bad && seen.size === G.RELIC_IDS.filter(king).length && !P(0).some(king), `${bad} ${[...seen]}`);
+    { const n = (have, eye) => { const X = all(arena(['blade'])); X.Run.relics[1] = X.G.RELIC_IDS.filter(have).concat(eye ? ['eye'] : []); X.Run.offers[1] = []; X.G.vm('addRelicOffer')(1, 3, 1); const o = X.Run.offers[1][0]; return o ? [o.list.length, o.list.filter(king).length].join() : '無'; };
+      ok('王掉的遺物：獨眼骷髏多的是普通的；有代價的、普通的哪邊不夠就拿另一邊補', n(() => false, 1) === '4,2' && n(id => king(id)) === '3,0' && n(id => king(id) && id !== 'dice') === '3,1' && n(id => !king(id) && id !== 'gale') === '4,3', [n(() => false, 1), n(id => king(id)), n(id => king(id) && id !== 'dice'), n(id => !king(id) && id !== 'gale')].join(' ')); }
     G.vm('gainRelic')(1, 'thick'); ok('厚葬、輕裝互斥；合葬單人不出、多人才出', !P(1).includes('light') && !P(1).includes('joint') && all(arena(['blade', 'great'])).G.vm('relicPool')(1, 0).includes('joint'));
     let w = 0; for (let i = 0; i < 100; i++) if (G.vm('makeShop')().wares.some(x => x.k === 'relic' && (king(x.id) || x.id === 'joint'))) w++; ok('商店不賣有代價的、單人不賣合葬', !w); }
 }

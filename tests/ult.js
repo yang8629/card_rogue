@@ -47,5 +47,7 @@ for (const ch of loadGame().CHAR_IDS) { const G = loadGame(), { W } = G; G.vm('t
 { const S = arena(['great'], 5, { dmg: 3 }), a = S.foe(900, 500, 'mite', { vuln: 9 }); S.cast(1.2); ok('易傷、變強：照最痛的收尾算，不再乘一次', near(S.lost(a), X * S.U.k), S.lost(a));
   const Z = arena(['great']), e = Z.foe(900, 500); Z.full(); Z.p.ultX = 0; Z.run(1.2, i => ({ ult: i === 0 })); ok('集滿但都沒打中：照基本牌的傷害', near(Z.lost(e), 23 * Z.U.k, 1), Z.lost(e)); }
 // ---------- 隊友按的：房主沒收到格數不夠的、快照帶格數 ----------
+{ const go = (rel, x) => { const S = arena(['great']); if (rel) S.G.vm('gainRelic')(1, 'offer'); const e = S.foe(760, 500); S.p.ult = S.U.need; S.p.ultX = x; S.run(3, i => ({ ult: i === 0 })); return S.lost(e); }, a = go(0, 0), b = go(1, 0), c = go(0, 200), d = go(1, 200);
+  ok('獻祭刀：大招照基本牌算的時候 ×1.25；照最痛的收尾算的已經乘過，不再乘', a > 0 && Math.abs(b / a - 1.25) < 0.05 && c === d, [a, b, c, d].join()); }
 { const S = arena(['blade', 'great']), { G, W } = S, q = W.players[1], e = S.foe(900, 500); G.vm('applyAct')(q, { k: 'ult', x: 900, y: 500 }); ok('沒集滿的隊友送來：房主不理', !W.stats[2].ult && !S.lost(e)); q.ult = 7; q.ultX = X; q.aim = 0; G.vm('applyAct')(q, { k: 'ult', x: 900, y: 500 }); for (let i = 0; i < 70; i++) G.worldUpdate(DT); ok('集滿的隊友送來：房主扣掉、照打', !q.ult && near(S.lost(e), X * G.CHARS.great.ult.k), S.lost(e)); }
 console.log(bad ? `沒過 ${bad} 項` : '全部通過'); process.exit(bad ? 1 : 0);

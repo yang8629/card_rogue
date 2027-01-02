@@ -43,9 +43,9 @@ await page.keyboard.press('Escape'); await wait(150);
 note('設定關掉', await page.evaluate(() => ({ open: Settings.on, mute: Sfx.mute })));
 await page.click('#solo'); await wait(300); await page.evaluate(() => HutUI.open()); await wait(150);
 await page.click(`[data-char="${CH}"]`); await wait(300);
-// 選角色同一個畫面：左名單、中站台、右說明（牌池只寫張數）；網頁不能捲、出發固定在最下面
+// 選角色同一個畫面：左名單、中站台、右說明；網頁不能捲、出發固定在最下面
 const lobby = await page.evaluate(() => { const L = document.getElementById('lobby'), go = document.getElementById('go').getBoundingClientRect();
-  return { name: document.querySelector('.cs-stage .nm').textContent, pool: +document.querySelector('.cs-pool b').textContent, deckDmg: [...document.querySelectorAll('.cs-hand .c-dmg')].map(b => b.textContent).join(','), scroll: L.scrollHeight > L.clientHeight + 1, goInView: go.bottom <= innerHeight }; });
+  return { name: document.querySelector('.cs-stage .nm').textContent, deckDmg: [...document.querySelectorAll('.cs-hand .c-dmg')].map(b => b.textContent).join(','), scroll: L.scrollHeight > L.clientHeight + 1, goInView: go.bottom <= innerHeight }; });
 note('選角色', lobby);
 if (lobby.scroll || !lobby.goInView) note('錯誤', '選角色畫面會捲動，或出發按鈕在畫面外');
 await shot('2_選角色');

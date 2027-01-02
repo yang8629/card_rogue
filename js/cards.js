@@ -285,7 +285,7 @@ function moveDef(p, key) {
   if (!m) return null;
   const c = findCard(p.slot, +m[1]);
   if (!c) return null;
-  const d = boostDef(aaDef(cardDef(c, cardOwner(p)), p.slot, c.u), boostsOf(p.slot, c.u));
+  let d = boostDef(aaDef(cardDef(c, cardOwner(p)), p.slot, c.u), boostsOf(p.slot, c.u)); if (hasRelic(p.slot, 'blind')) d = blindDef(d);
   const Q = x => (m[6] == null ? x : x && x.bst && x.bst.quake ? quakeDef(x) : null);
   if (m[2] != null) return Q(d.parts[+m[2]] || null);
   let out = d;
@@ -376,7 +376,7 @@ const stopAfter = nx => (nx.link ? 0 : nx.last && !nx.light ? CFG.FINISH.lap : p
 function deckLap(slot, hitsOf) {
   const q = { slot, pile: [] }, many = B => (B ? (1 + B.quake) * (1 + B.pull * CFG.BOOST.est.pull) : 1), out = { dmg: 0, dmg4: 0, t: 0, n: 0, cards: 0, fin: 0, combos: [] };
   const U0 = CFG.FINISH.thick, thick = hasRelic(slot, 'thick');   // 厚葬：收尾放兩次
-  let nock = 0, run = null, prev = null, flow = 0; const pp = finPoison(playerBySlot(slot));
+  let nock = 0, run = null, prev = null, flow = 0, lastC = ''; const pp = finPoison(playerBySlot(slot));
   for (let lap = 0, k = 0; lap < 2 && k < 400; k++) {
     const nx = drawCard(q);
     if (!nx) break;
@@ -399,6 +399,7 @@ function deckLap(slot, hitsOf) {
       run.sum += one; run.pois += pois; run.arm += (hasFx(d, 'plate') ? K.plateArm : 0) + ((d.bst && d.bst.guard) || 0);
       const J = prev && prev.c !== sp.run.c ? prev.run : null, J2 = J && prev.was;   // J2：三色大招的第一串
       let F = sp.last && finDef(slot, cardOwner(q), nx.card.u, run, 0, J, J2); if (F && hasFx(F, 'hold')) F = finDef(slot, cardOwner(q), nx.card.u, run, 4, J, J2);   // 集氣算按滿
+      if (F && hasRelic(slot, 'candle')) { candleMul(F, candleK(lastC, F.fin), cardOwner(q)); lastC = F.fin; }   // 雙色燭
       const U = CFG.FINISH.duo, P = F && prev && prev.c !== F.fin ? prev : null, TK = thick ? 1 + U0.part : 1, hf = (x, d) => hitsOf(x, d, P && P.c === 'Y' ? U.pull : 0);   // 雙色：前紅多一記、前藍估成收尾的幾成、前黃先把旁邊的拉近
       if (P) { if (P.c === 'R') { const v = P.dmg * U.part + P.pois * U.part * 3; dmg += v; if (hitsOf) dmg4 += v * hitsOf({ shape: 'ring', arc: RING, range: U.r }, { fin: 'R' }); if (F.ret) t += U.at; } else { t += U.t; if (P.c === 'B') { dmg += F.dmg * U.est; dmg4 += F.dmg * U.est; } } }
       if (F) prev = { c: F.fin, run, dmg: F.dmg, pois: F.poison || 0, was: J };
@@ -489,6 +490,8 @@ function boostShape(d, fx) {
   if (fx.vuln) o.vuln = Math.max(d.vuln || 0, fx.vuln);
   return o;
 }
+// 蒙眼布（遺物）：左鍵每招的時間一起縮短（跟快手相乘）；收尾、右鍵不經過這裡
+const blindDef = d => { const o = Object.assign({}, d, { parts: (d.parts || []).map(blindDef) }); for (const f of BOOST_TIME) if (d[f]) o[f] = d[f] / CFG.RELIC.blind; return o; };
 function boostDef(d, fx) {
   const o = boostShape(d, fx), T = K.twiceAt * (1 - fx.fast), tw = (d.tr && d.tr.includes('twice') ? 1 : 0) + (d.aa === 1 ? 1 : 0);
   o.parts = (d.parts || []).map(x => boostShape(x, fx));

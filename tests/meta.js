@@ -17,7 +17,7 @@ const foe = (G, type = 'mite') => { const o = G.vm('roomOrg')(G.fightRoom()); re
 {
   const G = mk(), { Run, p, CFG } = G, V = G.vm;
   ok('沒有場外成長：血、水瓶、傷害、獎勵都是原本的', p.maxhp === G.CHARS.blade.hp && p.hp === p.maxhp && Run.potions[1] === CFG.RUN.potion.start && V('potMax')(1) === CFG.RUN.potion.max && V('dmgUp')(1) === 1 && Run.offers[1].length === 1 && Run.offers[1][0].list.length === 3 && Run.rows[1].left.length === 1 && Run.relics[1].length === 0 && Run.grade === 0);
-  ok('沒有場外成長：抽得到的遺物只有原本 9 個', G.RELIC_IDS.filter(id => !G.RELICS[id].lock).length === 9 && [0, 1].every(b => V('relicPool')(1, b).length === 9 && V('relicPool')(1, b).every(id => !G.RELICS[id].lock)), V('relicPool')(1, 1).join());
+  ok('沒有場外成長：抽得到的遺物只有原本 9 個，王再多 6 個有代價的', G.RELIC_IDS.filter(id => !G.RELICS[id].lock).length === 15 && [0, 1].every(b => V('relicPool')(1, b).length === (b ? 15 : 9) && V('relicPool')(1, b).every(id => !G.RELICS[id].lock)), V('relicPool')(1, 1).join());
   into(G, 'fight'); const e = foe(G), T = G.ENEMIES.mite, r = G.fightRoom(); const hp = Math.round(T.hp * CFG.HP_MOB[0] * CFG.WAVES.hp * (1 + CFG.WAVES.hpPerDepth * r.depth));
   Object.assign(e, { hp: 1e4, maxhp: 1e4 }); const d = V('hitEnemy')(e, 37, 1, { ignoreShield: 1 });
   ok('沒有場外成長：怪的血、打牠的傷害、打人的倍率、回血不變', d === 37 && near(V('hurtMulOf')('mite'), CFG.HIT.mul.foe1) && V('healUp')() === 1 && mk() && (() => { const X = mk(); into(X, 'fight'); const q = foe(X); return q.maxhp === Math.round(T.hp * CFG.HP_MOB[0] * CFG.WAVES.hp * (1 + CFG.WAVES.hpPerDepth * X.fightRoom().depth)); })(), `${d} ${hp}`);
@@ -53,7 +53,7 @@ const foe = (G, type = 'mite') => { const o = G.vm('roomOrg')(G.fightRoom()); re
     const kinds = { card: () => G.vm('addCardOffer')(1), boost: () => G.vm('addBoostOffer')(1), relic: () => G.vm('addRelicOffer')(1, 3) }, out = {};
     for (const k in kinds) { Run.offers[1] = []; Run.meta[1].rr = 1; kinds[k](); const id = c => c.id || c, a = Run.offers[1][0].list.map(id), r = op(0), b = Run.offers[1][0].list.map(id); out[k] = r && !op(0) && b.length === a.length && new Set(b).size === b.length && b.filter(x => a.includes(x)).length < a.length; }
     ok('重抽：招式、強化、遺物都行，換成別的，用完就沒了', Object.values(out).every(Boolean), J(out));
-    Run.offers[1] = []; Run.meta[1].rr = 1; Run.meta[1].open = FULL.open; G.vm('addRelicOffer')(1, 3, 1); let k2 = 0; for (let i = 0; i < 60; i++) { Run.meta[1].rr = 1; op(0); if (Run.offers[1][0].list.filter(x => G.RELICS[x].king).length > 1) k2++; } ok('重抽王掉的遺物：有代價的照樣最多一個', !k2); }
+    Run.offers[1] = []; Run.meta[1].rr = 1; Run.meta[1].open = FULL.open; G.vm('addRelicOffer')(1, 3, 1); let k2 = 0; for (let i = 0; i < 60; i++) { Run.meta[1].rr = 1; op(0); if (Run.offers[1][0].list.filter(x => G.RELICS[x].king).length !== 2) k2++; } ok('重抽王掉的遺物：照樣兩個有代價的', !k2); }
 }
 // ---------- 4. 級數 ----------
 {

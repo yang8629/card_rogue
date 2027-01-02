@@ -434,7 +434,7 @@ function hurtPlayer(p, dmg, src, by = foeKind(src), dot = 0, sure = 0) {
   if (held && held.held) dmg *= passiveOf(p).holdHurt || 1;   // 掘墓人（被動）
   if (p.charging) dmg *= passiveOf(p).chargeHurt || 1;   // 葬劍士（被動）
   if (W.zones.some(z => dist(z, p) < z.r)) dmg *= CFG.CARD.zoneCut;   // 站在聖域裡
-  dmg *= haste(relicStats(p.slot).def);   // 骨甲（遺物）：×100/(100+防禦)
+  dmg *= hurtOf(p.slot);   // 骨甲、石衣（遺物）
   altGrudge(p, dmg); const absorbed = Math.min(p.armor, dmg);
   p.armor -= absorbed; dmg -= absorbed;
   p.hp -= dmg; if (!dot) p.inv = CFG.PLAYER.hitInv;
@@ -773,7 +773,7 @@ const ACT_APPLY = {
   quit(p) { if (p.slot === 1) endFight(false, 1); },
   // 紅水瓶：滿血不喝（不浪費）
   potion(p) {
-    if (!(Run.potions[p.slot] > 0) || p.hp >= p.maxhp) return;
+    if (!(Run.potions[p.slot] > 0) || p.hp >= p.maxhp || hasRelic(p.slot, 'cup')) return;   // 嗜血杯（遺物）：不能喝
     Run.potions[p.slot]--;
     healBy(p, p.maxhp * CFG.RUN.potion.heal, -1);
     Run.changed();
@@ -783,7 +783,7 @@ const ACT_APPLY = {
   play(p, m) {
     const x = KEY_RE.exec(String(m.key)), c = x && findCard(p.slot, +x[1]);
     if (c && CARDS[c.id]) { const P = W.stats[p.slot].played; P[c.id] = (P[c.id] || 0) + 1; }
-    const d = moveDef(p, String(m.key)); if (d && d.fin) { finStat(p.slot, d.fin); if (d.three) W.stats[p.slot].fin.tris = (W.stats[p.slot].fin.tris || 0) + 1; duoNote(p, String(m.key), d); finMates(p, d.fin); ultGain(p, String(m.key)); powFin(p, String(m.key)); }
+    const d = moveDef(p, String(m.key)); if (d && d.fin) { finStat(p.slot, d.fin); candleNote(p, String(m.key), d); if (d.three) W.stats[p.slot].fin.tris = (W.stats[p.slot].fin.tris || 0) + 1; duoNote(p, String(m.key), d); finMates(p, d.fin); ultGain(p, String(m.key)); powFin(p, String(m.key)); }
     if (d) taskPlay(p, String(m.key), d);
     if (d) runFx(d, 'played', { p, def: d });
     runBoost(d, 'played', { p, def: d, c: x ? x[1] : guardId(String(m.key)) });
@@ -976,7 +976,7 @@ function stepPlayer(p, inp, dt) {
     if (hasRelic(p.slot, 'sidestep')) { skipCard(p); emitLocal({ k: 'skip', s: p.slot, x: Math.round(p.x), y: Math.round(p.y) }); }
     p.bufD = 0; p.hitStop = 0;
     const A0 = altOf(p, 'dash') || {}, T0 = A0.time || D.time, rush = passiveOf(p).rush; if (rush) p.rushT = T0 + rush[0];   // 竊影者（被動）：衝刺完一小段時間出招加快
-    p.dashT = T0; p.dashV = A0.speed || D.speed; p.dashCd = D.cd * haste(relicStats(p.slot).dash); p.dInv = A0.inv || D.inv;   // 疾風（遺物）：衝刺急速
+    p.dashT = T0; p.dashV = A0.speed || D.speed; p.dashCd = dashCdOf(p.slot); p.dInv = A0.inv || D.inv;   // 疾風、石衣（遺物）改衝刺冷卻
     p.dashA = l > 0.1 ? Math.atan2(my, mx) : p.aim; if (A0.name) altDashGo(p, A0);
   }
   if (p.act && p.act.kind === 'hold') p.act.held = !!inp.lmb;

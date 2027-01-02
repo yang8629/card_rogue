@@ -198,7 +198,7 @@ function altJump(p, J, at, left, n) {
 }
 // 守墓騎士：被打多少記多少（護甲擋的也算）；下一個收尾全部加上去
 const altGrudge = (p, v) => { const A = altOf(p, 'trait'); if (A && A.max && p.char === 'guard') p.grudge = Math.min(A.max, (p.grudge || 0) + v); };
-function altPay(p, def, n) { if (!def.fin || def.alt || !(p.grudge > 0) || !altOf(p, 'trait')) return 0; const v = p.grudge, st = W.stats[p.slot]; p.grudge = 0; if (st) altStat(st, 'trait', v * n); return v; }
+function altPay(p, def, n) { if (!def.fin || def.alt || !(p.grudge > 0) || !altOf(p, 'trait')) return 0; const v = p.grudge * relicMul(p.slot, 'dmg'), st = W.stats[p.slot]; p.grudge = 0; if (st) altStat(st, 'trait', v * n); return v; }
 const altStat = (st, f, v) => { const L = st.alt = st.alt || {}; L[f] = (L[f] || 0) + v; };   // 新打法各打了多少（smoke 印）
 const altNote = (slot, f, v) => { const st = W.stats[slot]; if (st) altStat(st, f, v); };   // 不是傷害的：tox、tox0、spread 上了幾層毒，heal 補血，block 擋幾發，armor 給多少護甲
 // 驅魔神官補了誰 v 血：旁邊的怪燒一下

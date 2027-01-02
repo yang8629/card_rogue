@@ -85,6 +85,8 @@ const CFG = {
   CELLAR: { cost: 150, dodge: 0.4, low: 0.2, egg: { n: 8, born: 0.55, life: 12, every: 1, mul: 0.5, max: 2, sp: 240, near: 34 }, fang: { n: 3, step: 40, gap: 0.06, r: 22 }, crown: 0.03, bell: 2, exec: 0.4, drainMax: 10, trip: { t: 2, big: 0.5 }, room: 0.5, bet: { gold: 30, blood: 0.2 }, mix: 5, late: 1.2 },
   META: { cost: 100, up: { hp: { max: 3, per: 0.1 }, dmg: { max: 3, per: 0.08 }, pot: { max: 1 } }, xp: [25, 65, 120, 190, 275, 370, 480, 600, 720], maxLv: 10, at: { start2: 2, dash: 3, pick4: 4, reroll: 4, ult: 5, boost: 6, up: 6, trait: 7, relic: 8, fin: 9, reroll2: 10, ultUp: 10, look: 5, look2: 10 }, was: { pick4: 2, reroll2: 9 },
     soul: { fight: 3, elite: 8, boss: [20, 25, 40], in: 5 }, soulGrade: 0.25, grades: 5, grade: { phase2: 0.65, foe: [[1, 1.1, 1.25, 1.4, 1.45, 1.5], [1, 1.15, 1.335, 1.52, 1.585, 1.65], [1, 1.28, 1.395, 1.51, 1.575, 1.64], [1, 1.33, 1.535, 1.74, 1.83, 1.92]], heal: 0.5, twin: 0.6 } },
+  // 有代價的遺物第二批（relics.js）：blind 出招快幾倍；cup 打死一隻回幾血；stone 受傷、衝刺冷卻 ×幾；offer 傷害、血量上限 ×幾；candle 收尾跟上一次不同色、同色 ×幾；dice 一次給幾個
+  RELIC: { blind: 1.25, cup: 2, stone: { hurt: 0.7, dash: 5 / 3 }, offer: { dmg: 1.25, hp: 0.7 }, candle: { diff: 1.4, same: 0.6 }, dice: 2 },
   // 角色倍率（chars.js charDmg）：dmg 左鍵牌的傷害、毒的層數、引爆每層的傷害（右鍵其他的傷害看 BOOST.rmbMul）；col 那個顏色的牌再乘多少（傷害、毒）；沒寫的 ×1。血量只寫在 chars.js
   CHAR: { blade: { dmg: 1.27, col: { R: 1.2, B: 1.32, Y: 0.93 } }, great: { dmg: 0.97, col: { R: 1.45, B: 1.4, Y: 1 } }, alch: { dmg: 0.72, col: { B: 1.15, Y: 1.35 } }, guard: { dmg: 0.66, col: { R: 1.5, B: 0.6, Y: 1.35 } }, gunner: { dmg: 1.26, col: { R: 0.7, B: 1.15, Y: 1.35 } }, medic: { dmg: 0.75, col: { R: 1, B: 0.88, Y: 0.74 } }, digger: { col: { R: 1.28, B: 1.38, Y: 1.95 } } },
   // 連擊（特性）：chainMax 最多存幾層、chainDmg 用掉時每層加幾點傷害

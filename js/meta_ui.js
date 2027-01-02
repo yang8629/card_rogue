@@ -78,6 +78,7 @@ const MetaUI = {
   },
   // 三選一最下面那排：重抽（還有次數才有）＋都不要（no 沒有就不放）
   foot(o, no) {
+    if (o.dice) return '<button class="btn" data-pick="0,0">都收下</button>';
     const rr = canReroll(Net.mySlot, o) ? `<button class="btn rr" data-rr="1">${PIX_DIE}重抽<small>剩 ${metaOf(Net.mySlot).rr} 次</small><span class="key">R</span></button>` : '', x = no ? '<button class="btn ghost" data-pick="0,-1">都不要</button>' : '';
     return rr ? `<div class="pfoot">${rr}${x}</div>` : x;
   },

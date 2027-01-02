@@ -315,7 +315,11 @@ function boostChoices(slot, n, was = []) {
   const old = L => { const S = shuffle(L); return [...S.filter(id => !was.includes(id)), ...S.filter(id => was.includes(id))]; }, P = boostPool(slot);
   return [...old(P.filter(id => !BOOSTS[id].lock)).slice(0, n), ...old(P.filter(id => BOOSTS[id].lock)).slice(0, 1)].map(id => makeBoost(id, 1));
 }
-const addBoostOffer = slot => Run.offers[slot].push({ k: 'boost', list: boostChoices(slot, pickN(slot, RN.boost.offer)) });
+// 骰子（遺物）：招式、強化的選單換成「隨機兩個不一樣的，都給」（開局那張、祭壇不算）
+const diceable = o => (o.k === 'card' || o.k === 'boost') && !o.first && !o.altar && !o.dice;
+const diceRoll = o => ({ k: o.k, dice: 1, list: shuffle(o.list).filter((c, i, L) => L.findIndex(x => x.id === c.id) === i).slice(0, CFG.RELIC.dice) });
+const giveOffer = (slot, o) => Run.offers[slot].push(hasRelic(slot, 'dice') ? diceRoll(o) : o);
+const addBoostOffer = slot => giveOffer(slot, { k: 'boost', list: boostChoices(slot, pickN(slot, RN.boost.offer)) });
 // 商店的強化：全部一起抽，新的最多 1 件
 function boostGoods(slot, n) { let k = 0; return shuffle(boostPool(slot)).filter(id => !BOOSTS[id].lock || k++ < 1).slice(0, n).map(id => makeBoost(id, 1)); }
 // ---------- 經驗（房主）：全隊一條；升級每人排一個三選一（打架中排著，房間打完才跳出來選） ----------
@@ -330,16 +334,20 @@ function gainXp(v) {
 }
 // 還有獎勵沒選：走不出這間（走門、地圖傳送、跳洞都不行；選了或「都不要」才能走）
 const owesPick = slot => (Run.offers[slot] || []).length > 0 || Run.late.some(q => q.s === slot);
-function addCardOffer(slot) { Run.offers[slot].push({ k: 'card', list: cardChoices(slot, pickN(slot, RN.offer), true) }); }
+function addCardOffer(slot) { giveOffer(slot, { k: 'card', list: cardChoices(slot, pickN(slot, RN.offer), true) }); }
 // 升級：第 3、6、9…級招式三選一，其他級強化三選一
 const moveLv = lv => lv % RN.boost.moveEvery === 0;
 function addLevelOffer(slot) { if (moveLv(Run.lv)) addCardOffer(slot); else addBoostOffer(slot); }
 const upsLeft = slot => Object.keys(RMB_UPS).filter(id => RMB_UPS[id].ch === Run.chars[slot] && !upsOf(slot).includes(id) && !Run.offers[slot].some(o => (o.list || []).some(c => c && c.up === id)));
 const relicChoices = (slot, boss) => shuffle(relicPool(slot, boss).filter(id => !Run.offers[slot].some(o => o.k === 'relic' && o.list.includes(id))));   // 排著的獎勵裡已經有的不重複出
-const oneKing = L => { const k = L.find(id => RELICS[id].king); return L.filter(id => !RELICS[id].king || id === k); };   // 有代價的一次最多一個
+// 王掉的：兩個有代價的，其他普通的；哪邊不夠就拿另一邊補（不是王掉的，L 裡本來就沒有有代價的）
+function kingMix(L, n) {
+  const K = L.filter(id => RELICS[id].king), O = L.filter(id => !RELICS[id].king), k = Math.min(K.length, Math.max(Math.min(2, n), n - O.length));
+  return shuffle([...K.slice(0, k), ...O.slice(0, n - k)]);
+}
 function addRelicOffer(slot, n = RN.relicOffer, boss) {
-  const left = oneKing(relicChoices(slot, boss));
-  if (left.length) Run.offers[slot].push(Object.assign({ k: 'relic', list: left.slice(0, pickN(slot, n)) }, boss ? { boss: 1 } : null));
+  const left = kingMix(relicChoices(slot, boss), pickN(slot, n));
+  if (left.length) Run.offers[slot].push(Object.assign({ k: 'relic', list: left }, boss ? { boss: 1 } : null));
 }
 // 商店：招式每人自己一份（cards[slot]）；goods[slot]：每人自己的強化；紅水瓶、遺物全隊一個貨架（wares），誰買走了別人就沒得買
 function makeShop() {
@@ -353,7 +361,7 @@ function makeShop() {
   return { cards, goods, wares };
 }
 // 買不買得了：錢、紅水瓶帶滿了、遺物已經有了
-const canBuy = (slot, it) => !!it && Run.gold[slot] >= it.cost && (it.k === 'potion' ? (Run.potions[slot] || 0) < potMax(slot) : it.k === 'relic' ? !hasRelic(slot, it.id) : true);
+const canBuy = (slot, it) => !!it && Run.gold[slot] >= it.cost && (it.k === 'potion' ? !hasRelic(slot, 'cup') && (Run.potions[slot] || 0) < potMax(slot) : it.k === 'relic' ? !hasRelic(slot, it.id) : true);
 // 買了拿到什麼；回傳 false＝買不了（就不扣錢）
 const BUY_GOT = {
   boost: (slot, it) => gainCard(slot, it.c),
@@ -397,9 +405,10 @@ const RUN_OPS = {
     const L = Run.offers[slot], o = L && L[op.n];
     if (!o) return false;
     const c = o.list[op.c];
-    if ((o.first || o.altar) && c == null) return false;   // 祭壇：牌燒了，一定要選一張
+    if ((o.first || o.altar || o.dice) && c == null) return false;   // 祭壇：牌燒了，一定要選一張；骰子：點哪個都是全拿
     if (c != null) {
       if (o.k === 'relic') gainRelic(slot, c);
+      else if (o.dice) for (const x of o.list) gainCard(slot, x);
       else if (o.altar) altarGot(slot, c, o.bo[op.c]);
       else if (c.up) { if (!upsOf(slot).includes(c.up)) Run.ups[slot].push(c.up); }
       else if (o.first) { Run.rows[slot].left.push(c); syncDeck(slot); }

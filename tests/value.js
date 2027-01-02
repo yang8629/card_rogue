@@ -59,7 +59,7 @@ for (const ch of G.CHAR_IDS) {
   // ---- 整副牌打一輪（遊戲的 deckLap） ----
   const st = lap(ch);
   console.log(`  整副牌打一輪（單體）：起始 ${fmt(st)}`);
-  const sm = SMOKE[ch] && SMOKE[ch].decks ? SMOKE[ch].decks.map(d => lap(ch, d)) : [];
+  const sm = SMOKE[ch] && SMOKE[ch].decks ? SMOKE[ch].decks.filter(d => d.every(c => CARDS[c.id])).map(d => lap(ch, d)) : [];   // smoke_decks.json 是舊的：有拿掉的牌那副就不算
   if (sm.length) { const v = sm.map(r => r.dps), avg = v.reduce((a, b) => a + b, 0) / v.length;
     console.log(`    smoke 最後的牌組（${SMOKE[ch].team}，${v.length} 副）：平均 ${avg.toFixed(0)}（起始 ×${(avg / st.dps).toFixed(2)}）、最低 ${Math.min(...v).toFixed(0)}、最高 ${Math.max(...v).toFixed(0)}`);
     if (SHOW === ch) sm.forEach((r, i) => console.log(`    第 ${i + 1} 副 ${fmt(r)}\n      ${r.text.join('\n      ')}`)); }
